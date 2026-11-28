@@ -127,13 +127,15 @@ s=s.replace(anchor,anchor+'''
     assertTrue("retained tasks missing: "+taskIds,taskIds.containsAll(setOf("llm_chat","llm_test","llm_agent_chat","llm_mobile_actions","llm_xr_language_teacher")))
     android.util.Log.i("HITEL_GALLERY_LITE","TASK_REGISTRY_PASS ids="+taskIds.sorted().joinToString(","))
 ''')
-s+='''
+entry=base/"services/tts/LiteTaskRegistryEntry.kt"
+entry.write_text('''package com.google.ai.edge.gallery.services.tts
+
 @dagger.hilt.EntryPoint
 @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
 interface LiteTaskRegistryEntry {
   fun tasks(): Set<@JvmSuppressWildcards com.google.ai.edge.gallery.customtasks.common.CustomTask>
 }
-'''
+''')
 write(test,s)
 report={"removed":removed,"retained_candidate_files":retained,"dropped_gradle_dependencies":dropped,"removed_file_bytes":sum(x["bytes"] for x in removed),"removed_task_ids":sorted(removed_ids)}
 Path("gallery-lite-prune-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
