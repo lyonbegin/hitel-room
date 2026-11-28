@@ -1078,3 +1078,7 @@ s=s.replace("                  push(bytes)","                  push(bytes, cfg.t
 s=s.replace("val cfg=mixedCfg.copy(supertonicSteps=if(i++==0)4 else 8)","val cfg=mixedCfg.copy(supertonicSteps=if(i++==0)4 else 8, traceId=SpeechTimeline.nextId())")
 test.write_text(s)
 print("LINKED_WORD_PCM_HARDWARE_TIMELINE_APPLIED")
+
+from backlog_patch import apply as apply_backlog_patch
+apply_backlog_patch(root, here)
+
