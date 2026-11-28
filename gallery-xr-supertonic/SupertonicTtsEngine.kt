@@ -1,5 +1,6 @@
 package com.google.ai.edge.gallery.services.tts
 
+import com.google.ai.edge.gallery.common.HitelRealtimeTrace
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -162,7 +163,9 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
   internal suspend fun synthesizeToSink(text:String, config:TtsConfig?, sink:suspend (ByteArray)->Unit) = withContext(Dispatchers.IO) {
     val jobEpoch=epoch.get()
     val owner=currentCoroutineContext()
+    HitelRealtimeTrace.text("NATIVE_LOCK_WAIT", text)
     lock.withLock {
+      HitelRealtimeTrace.event("NATIVE_LOCK_ACQUIRED")
       val native=engine ?: throw TtsServiceError.EngineUnavailable("Supertonic not prepared")
       val effective=config ?: prepared ?: throw TtsServiceError.EngineUnavailable("No config")
       val lang=MIXED_LANGUAGE_CODE
@@ -173,7 +176,9 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
       var chunks=0L
       try {
         Log.i(TAG,"SYNTHESIS_BEGIN lang=$lang sid=$sid steps=${effective.supertonicSteps ?: 8} chars="+text.length+" instance="+System.identityHashCode(native)+" t="+android.os.SystemClock.elapsedRealtime())
+        HitelRealtimeTrace.text("NATIVE_GENERATE_BEGIN", text)
         native.generateWithConfigAndCallback(text,GenerationConfig(sid=sid,speed=effective.speed ?: 1f,numSteps=effective.supertonicSteps ?: 8,extra=mapOf("lang" to lang)), NativeAudioCallback { samples ->
+          HitelRealtimeTrace.event("NATIVE_CALLBACK", "samples="+samples.size+" rate="+native.sampleRate())
           if(!owner.isActive || epoch.get()!=jobEpoch) 0
           else {
             val sent=resampler.convertToSink(samples) { pcm ->
@@ -182,6 +187,7 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
                 if(samplesOut==0L) Log.i(TAG,"FIRST_PCM lang=$lang sid=$sid t="+android.os.SystemClock.elapsedRealtime())
                 runBlocking {
                   owner.ensureActive()
+                  HitelRealtimeTrace.event("NATIVE_PCM_EMIT", "bytes="+pcm.size+" offsetSamples="+samplesOut)
                   sink(pcm)
                 }
                 samplesOut+=pcm.size/2
@@ -193,6 +199,7 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
             if(sent && owner.isActive && epoch.get()==jobEpoch) 1 else 0
           }
         })
+        HitelRealtimeTrace.event("NATIVE_GENERATE_RETURN", "samples="+samplesOut+" chunks="+chunks)
         owner.ensureActive()
         if(epoch.get()==jobEpoch) {
           check(samplesOut>0) { "Supertonic produced no PCM" }

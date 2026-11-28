@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.customtasks.xrlanguageteacher.models
 
+import com.google.ai.edge.gallery.common.HitelRealtimeTrace
+
 /**
  * Incremental text-to-TTS adapter. Emit the newly completed words in each LLM
  * callback, without a sentence, character-count, timer, or final-reply gate.
@@ -26,10 +28,14 @@ internal class XrMixedSpeechBuffer {
     val remaining = plain.substring(committed.length)
     if (remaining.isBlank()) return emptyList()
     val cut = if (done) remaining.length else lastWordBoundary(remaining)
-    if (cut == 0) return emptyList()
+    if (cut == 0) {
+      HitelRealtimeTrace.text("WORD_PENDING", remaining, "done="+done)
+      return emptyList()
+    }
     val delta = remaining.substring(0, cut)
     committed += delta
     val text = delta.trim()
+    HitelRealtimeTrace.text("WORD_COMMIT", text, "done="+done+" committed="+committed.length)
     // Late punctuation can arrive after its word was already queued; don't
     // invoke the native engine for punctuation alone.
     return if (text.any { it.isLetterOrDigit() }) listOf(text) else emptyList()

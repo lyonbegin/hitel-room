@@ -979,3 +979,29 @@ s=s.replace(anchor,'''    val wordStream=com.google.ai.edge.gallery.customtasks.
 '''+anchor)
 test.write_text(s)
 print("XR_WORD_STREAM_WITHOUT_SENTENCE_GATE_APPLIED")
+
+# Diagnostic-only: every actual handoff, no new buffering or timing policy.
+shutil.copy2(here/"HitelRealtimeTrace.kt",base/"common/HitelRealtimeTrace.kt")
+hud="customtasks/xrlanguageteacher/views/cameraview/XrLanguageTeacherCameraHudView.kt"
+for path in [lesson,coord,player,hud]:
+    file=base/path
+    raw=file.read_text()
+    import re
+    raw=re.sub(r"(?m)^(package [^\n]+\n)",r"\1\nimport com.google.ai.edge.gallery.common.HitelRealtimeTrace\n",raw,count=1)
+    file.write_text(raw)
+replace(lesson,"  startStreamingTts(persona)","  HitelRealtimeTrace.event(\"TURN_START\", \"turn=\"+turnEpoch)\n  startStreamingTts(persona)")
+replace(lesson,"        resultListener = { partialResult, done, _ ->","        resultListener = { partialResult, done, _ ->\n          HitelRealtimeTrace.text(\"LLM_CALLBACK\", partialResult, \"turn=\"+turnEpoch+\" done=\"+done)")
+replace(lesson,"            _uiState.update { current ->\n              current.copy(\n                isWaitingForFirstToken = false,","            HitelRealtimeTrace.text(\"REPLY_RAW\", streamingState.rawReplyContent, \"turn=\"+turnEpoch+\" done=\"+done)\n            HitelRealtimeTrace.text(\"HUD_STATE\", streamingState.replyWithTargetTags, \"turn=\"+turnEpoch+\" done=\"+done)\n            _uiState.update { current ->\n              current.copy(\n                isWaitingForFirstToken = false,")
+replace(lesson,"          val sent = ttsChannel?.trySend(MultilingualTtsSegment(text = part, languageCode = \"na\", isTargetLanguage = false))","          HitelRealtimeTrace.text(\"TTS_ENQUEUE_BEGIN\", part, \"turn=\"+turnEpoch+\" done=\"+done)\n          val sent = ttsChannel?.trySend(MultilingualTtsSegment(text = part, languageCode = \"na\", isTargetLanguage = false))\n          HitelRealtimeTrace.event(\"TTS_ENQUEUE_END\", \"turn=\"+turnEpoch+\" success=\"+(sent?.isSuccess == true))")
+replace(lesson,"          Log.i(TAG, \"XR_HUD_INPUT_CLOSED t=${android.os.SystemClock.elapsedRealtime()}\")","          HitelRealtimeTrace.event(\"TTS_TEXT_CLOSE\", \"turn=\"+turnEpoch)\n          Log.i(TAG, \"XR_HUD_INPUT_CLOSED t=${android.os.SystemClock.elapsedRealtime()}\")")
+replace(hud,"  LaunchedEffect(dialogueText) { scrollState.animateScrollTo(scrollState.maxValue) }","  LaunchedEffect(dialogueText) {\n    HitelRealtimeTrace.text(\"HUD_RENDER\", dialogueText)\n    scrollState.animateScrollTo(scrollState.maxValue)\n  }")
+replace(coord,"  streamSupertonicPcmFifo(pcmAudioStreamPlayer) { push ->","  HitelRealtimeTrace.event(\"DIALOGUE_FIFO_BEGIN\")\n  streamSupertonicPcmFifo(pcmAudioStreamPlayer) { push ->")
+replace(coord,"      val text = TtsTextNormalizer.cleanMarkdownForSpeech(segment.text, stripEmojis = true)","      HitelRealtimeTrace.text(\"TTS_DEQUEUE\", segment.text, \"filler=\"+segment.isFiller)\n      val text = TtsTextNormalizer.cleanMarkdownForSpeech(segment.text, stripEmojis = true)\n      HitelRealtimeTrace.text(\"TTS_NORMALIZED\", text)")
+replace(coord,"          val service = prepareTtsServiceForConfig(baseConfig) as SupertonicTtsEngine","          HitelRealtimeTrace.event(\"TTS_PREPARE_BEGIN\")\n          val service = prepareTtsServiceForConfig(baseConfig) as SupertonicTtsEngine\n          HitelRealtimeTrace.event(\"TTS_PREPARE_END\")")
+replace(coord,"        fifo.send(bytes)\n        produced += bytes.size","        HitelRealtimeTrace.event(\"PCM_FIFO_PUSH_BEGIN\", \"offset=\"+produced+\" bytes=\"+bytes.size)\n        fifo.send(bytes)\n        produced += bytes.size\n        HitelRealtimeTrace.event(\"PCM_FIFO_PUSH_END\", \"total=\"+produced)")
+replace(coord,"        emit(bytes)\n        consumed += bytes.size","        HitelRealtimeTrace.event(\"PCM_FIFO_POP\", \"offset=\"+consumed+\" bytes=\"+bytes.size)\n        emit(bytes)\n        consumed += bytes.size")
+replace(coord,"    player.finishStream()\n    Log.i(TAG, \"XR_SINGLE_PCM_FIFO_PASS","    HitelRealtimeTrace.event(\"PCM_FINAL_DRAIN_BEGIN\", \"produced=\"+produced+\" consumed=\"+consumed)\n    player.finishStream()\n    HitelRealtimeTrace.event(\"PCM_FINAL_DRAIN_END\")\n    Log.i(TAG, \"XR_SINGLE_PCM_FIFO_PASS")
+replace(player,"        val written = writeChunk(track, pcm, offset, count)","        HitelRealtimeTrace.event(\"TRACK_WRITE_BEGIN\", \"offset=\"+totalBytesWritten+\" bytes=\"+count+\" head=\"+track.playbackHeadPosition)\n        val written = writeChunk(track, pcm, offset, count)\n        HitelRealtimeTrace.event(\"TRACK_WRITE_END\", \"bytes=\"+written+\" head=\"+track.playbackHeadPosition+\" state=\"+track.playState+\" underruns=\"+track.underrunCount)")
+replace(player,"    activeContinuousMode = continuous\n    track.play()","    activeContinuousMode = continuous\n    HitelRealtimeTrace.event(\"TRACK_PLAY_BEGIN\", \"continuous=\"+continuous+\" bufferFrames=\"+track.bufferSizeInFrames)\n    track.play()\n    HitelRealtimeTrace.event(\"TRACK_PLAY_END\", \"state=\"+track.playState+\" route=\"+track.routedDevice?.type)")
+replace(player,"          onHeadAdvanced?.invoke()","          HitelRealtimeTrace.event(\"TRACK_HEAD_FIRST\", \"head=\"+head+\" initial=\"+initialFrames)\n          onHeadAdvanced?.invoke()")
+print("FULL_REALTIME_TRACE_APPLIED")
