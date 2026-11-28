@@ -1143,3 +1143,137 @@ s=s.replace(anchor,anchor+'''
 ''',1)
 test.write_text(s)
 print("PCM_ONLY_IMMEDIATE_WRITER_APPLIED")
+
+# Dispatch ready live speech before publishing HUD state. Keep the same segmentation.
+replace(lesson,"            fullReplyBuilder.append(partialResult)\n            val accumulated = fullReplyBuilder.toString()",'''            HitelRealtimeTrace.text("LLM_APPEND_BEGIN", partialResult, "turn="+turnEpoch+" previousChars="+fullReplyBuilder.length)
+            fullReplyBuilder.append(partialResult)
+            val accumulated = fullReplyBuilder.toString()
+            HitelRealtimeTrace.text("LLM_APPEND_END", accumulated, "turn="+turnEpoch+" done="+done)
+            HitelRealtimeTrace.event("REPLY_PARSE_BEGIN", "turn="+turnEpoch)''')
+replace(lesson,'            HitelRealtimeTrace.text("REPLY_RAW", streamingState.rawReplyContent, "turn="+turnEpoch+" done="+done)', '''            HitelRealtimeTrace.event("REPLY_PARSE_END", "turn="+turnEpoch+" replyComplete="+streamingState.isReplyComplete)
+            HitelRealtimeTrace.text("REPLY_RAW", streamingState.rawReplyContent, "turn="+turnEpoch+" done="+done)
+            if (!ttsFinishedForReply && mixedSpeech != null) {
+              HitelRealtimeTrace.event("TTS_DISPATCH_BEFORE_UI_BEGIN", "turn="+turnEpoch)
+              enqueueMixedReply(streamingState.rawReplyContent, streamingState.isReplyComplete)
+              HitelRealtimeTrace.event("TTS_DISPATCH_BEFORE_UI_END", "turn="+turnEpoch)
+            }''')
+f=base/lesson
+s=f.read_text()
+a=s.index('            if (!ttsFinishedForReply && mixedSpeech != null) {\n              Log.i(TAG, "XR_HUD_INPUT')
+b=s.index('            } else if (!ttsFinishedForReply) {',a)+len('            } else if (!ttsFinishedForReply) {')
+assert 'enqueueMixedReply(streamingState.rawReplyContent, streamingState.isReplyComplete)' in s[a:b]
+f.write_text(s[:a]+'''            HitelRealtimeTrace.text("HUD_STATE_WRITE_END", _uiState.value.teacherDialogue, "turn="+turnEpoch)
+            if (!ttsFinishedForReply && mixedSpeech == null) {'''+s[b:])
+replace(lesson,'            _uiState.update { current ->\n              current.copy(\n                isWaitingForFirstToken = false,','            HitelRealtimeTrace.event("HUD_STATE_WRITE_BEGIN", "turn="+turnEpoch)\n            _uiState.update { current ->\n              current.copy(\n                isWaitingForFirstToken = false,')
+# Actual rendered string, without modifying layout or delaying display.
+viewport="customtasks/xrlanguageteacher/views/XrLanguageTeacherCameraViewport.kt"
+insert(viewport,"import androidx.compose.runtime.Composable","import com.google.ai.edge.gallery.common.HitelRealtimeTrace\n")
+replace(viewport,'''  val hudDialogue =
+    if (uiState.isSessionActive) uiState.teacherDialogue else uiState.sessionGreeting''','''  val hudDialogue =
+    if (uiState.isSessionActive) uiState.teacherDialogue else uiState.sessionGreeting
+  LaunchedEffect(hudDialogue) {
+    HitelRealtimeTrace.text("HUD_VIEWPORT_TEXT", hudDialogue)
+  }''')
+insert(hud,"import androidx.compose.runtime.Composable","import androidx.compose.ui.draw.drawWithContent\n")
+replace(hud,'''          )
+
+        Column(modifier = Modifier.weight(1f)) {''','''          )
+        val drawLogged = remember(annotatedDialogue.text) { java.util.concurrent.atomic.AtomicBoolean(false) }
+        LaunchedEffect(annotatedDialogue.text) {
+          HitelRealtimeTrace.text("HUD_FORMATTED_TEXT", annotatedDialogue.text)
+        }
+
+        Column(modifier = Modifier.weight(1f)) {''')
+replace(hud,"modifier = Modifier.fillMaxWidth().heightIn(max = 232.dp).verticalScroll(scrollState)",'''modifier = Modifier.fillMaxWidth().heightIn(max = 232.dp).verticalScroll(scrollState)
+              .drawWithContent {
+                drawContent()
+                if (drawLogged.compareAndSet(false, true)) {
+                  HitelRealtimeTrace.text("HUD_DRAW_SUBMITTED", annotatedDialogue.text, "width="+size.width+" height="+size.height)
+                }
+              }''')
+# Preserve predecessor cancellation barriers; measure each one individually.
+replace(coord,'''      previousPlaybackJob?.cancelAndJoin()
+      previousPrewarmJob?.cancelAndJoin()
+      pendingStopJob?.join()
+      stopTtsEnginesAndFlushAudio()''','''      HitelRealtimeTrace.event("WAIT_PREVIOUS_PLAYBACK_BEGIN", "active="+previousPlaybackJob?.isActive)
+      previousPlaybackJob?.cancelAndJoin()
+      HitelRealtimeTrace.event("WAIT_PREVIOUS_PLAYBACK_END")
+      HitelRealtimeTrace.event("WAIT_PREVIOUS_PREWARM_BEGIN", "active="+previousPrewarmJob?.isActive)
+      previousPrewarmJob?.cancelAndJoin()
+      HitelRealtimeTrace.event("WAIT_PREVIOUS_PREWARM_END")
+      HitelRealtimeTrace.event("WAIT_PENDING_STOP_BEGIN", "active="+pendingStopJob?.isActive)
+      pendingStopJob?.join()
+      HitelRealtimeTrace.event("WAIT_PENDING_STOP_END")
+      HitelRealtimeTrace.event("WAIT_ENGINE_STOP_FLUSH_BEGIN")
+      stopTtsEnginesAndFlushAudio()
+      HitelRealtimeTrace.event("WAIT_ENGINE_STOP_FLUSH_END")''')
+replace(coord,'''        prepareTtsJob?.join()
+        if (uiState.value.ttsReadiness == SpeechEngineReadiness.ERROR) {''','''        HitelRealtimeTrace.event("WAIT_PREPARE_JOB_BEGIN", "active="+prepareTtsJob?.isActive)
+        prepareTtsJob?.join()
+        HitelRealtimeTrace.event("WAIT_PREPARE_JOB_END")
+        if (uiState.value.ttsReadiness == SpeechEngineReadiness.ERROR) {''')
+# Remove the remaining unnecessary filler preparation for the live engine.
+manager="customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsEngineManager.kt"
+replace(manager,"      schedulePresynthesizeFillers()\n    } catch (e: CancellationException) {",'''      if (modelId != TtsModelIdentifier.SHERPA_SUPERTONIC_3) {
+        schedulePresynthesizeFillers()
+      }
+    } catch (e: CancellationException) {''')
+engine="services/tts/SupertonicTtsEngine.kt"
+replace(engine,"                   sink(pcm)\n",'''                   sink(pcm)
+                   HitelRealtimeTrace.event("NATIVE_PCM_EMIT_END", "bytes="+pcm.size+" offsetSamples="+samplesOut)
+''')
+replace(engine,"             val sent=resampler.convertToSink(samples) { pcm ->",'''             HitelRealtimeTrace.event("PCM_RESAMPLE_BEGIN", "nativeSamples="+samples.size)
+             val sent=resampler.convertToSink(samples) { pcm ->''')
+replace(engine,"             if(sent && owner.isActive && epoch.get()==jobEpoch) 1 else 0",'''             HitelRealtimeTrace.event("PCM_RESAMPLE_END", "outputSamples="+samplesOut+" accepted="+sent)
+             if(sent && owner.isActive && epoch.get()==jobEpoch) 1 else 0''')
+# Observe each accepted PCM write's first non-silent sample against the playback head.
+# Only frame indices are retained, not audio bytes.
+replace(player,"    var observer: kotlinx.coroutines.Job? = null",'''    var observer: kotlinx.coroutines.Job? = null
+    val signalMarkers = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    val headLock = Any()''')
+replace(player,"      if (head > initialFrames && headReported.compareAndSet(false, true)) {",'''      synchronized(headLock) {
+        while (true) {
+          val frame = signalMarkers.peek() ?: break
+          if (head < frame) break
+          signalMarkers.poll()
+          val timestamp = android.media.AudioTimestamp()
+          val valid = track.getTimestamp(timestamp)
+          HitelRealtimeTrace.event("TRACK_SIGNAL_FRAME_REACHED", "frame=$frame head=$head timestampValid=$valid timestampFrame="+timestamp.framePosition+" audioNanoTime="+timestamp.nanoTime+" observedNanoTime="+System.nanoTime())
+        }
+      }
+      if (head > initialFrames && headReported.compareAndSet(false, true)) {''')
+replace(player,'''        val written = writeChunk(track, pcm, offset, count)
+        HitelRealtimeTrace.event("TRACK_WRITE_END"''','''        val written = writeChunk(track, pcm, offset, count)
+        if (written > 0) {
+          var sampleOffset = 0
+          while (sampleOffset + 1 < written) {
+            val sample = ((pcm[offset+sampleOffset].toInt() and 255) or (pcm[offset+sampleOffset+1].toInt() shl 8)).toShort().toInt()
+            if (kotlin.math.abs(sample) >= 128) {
+              val frame = initialFrames + (totalBytesWritten + sampleOffset)/2L + 1L
+              signalMarkers.add(frame)
+              HitelRealtimeTrace.event("TRACK_SIGNAL_FRAME_QUEUED", "frame=$frame offsetBytes="+(totalBytesWritten+sampleOffset)+" amplitude="+sample)
+              break
+            }
+            sampleOffset += 2
+          }
+        }
+        HitelRealtimeTrace.event("TRACK_WRITE_END"''')
+replace(player,'''            withTimeoutOrNull(2000L) {
+              while (!headReported.get()) {
+                reportHead(track, initialFrames)
+                if (!headReported.get()) kotlinx.coroutines.delay(5)
+              }
+            }''','''            while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+              reportHead(track, initialFrames)
+              kotlinx.coroutines.delay(5)
+            }''')
+insert(player,"import kotlinx.coroutines.coroutineScope","import kotlinx.coroutines.isActive\n")
+replace(player,'''      observer?.cancelAndJoin()
+    }''','''      observer?.cancelAndJoin()
+      stream?.let { (track, initial) -> reportHead(track, initial) }
+      HitelRealtimeTrace.event("TRACK_INPUT_CLOSED", "bytes=$totalBytesWritten pendingSignalMarkers="+signalMarkers.size)
+    }''')
+replace(player,"    awaitDrain(track = track, initialFrames = 0L, totalBytesWritten = totalFrames * BYTES_PER_FRAME)",'''    HitelRealtimeTrace.event("TRACK_FINAL_DRAIN_BEGIN", "targetFrames=$totalFrames head="+track.playbackHeadPosition)
+    awaitDrain(track = track, initialFrames = 0L, totalBytesWritten = totalFrames * BYTES_PER_FRAME)
+    HitelRealtimeTrace.event("TRACK_FINAL_DRAIN_END", "targetFrames=$totalFrames head="+track.playbackHeadPosition)''')
+print("FULLTRACE_STAGE_BOUNDARIES_APPLIED")
