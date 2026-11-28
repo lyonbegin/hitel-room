@@ -6,12 +6,14 @@ package com.google.ai.edge.gallery.customtasks.xrlanguageteacher.models
  */
 internal class XrMixedSpeechBuffer {
   private var committed = ""
+  internal val lastEmittedSpans = mutableListOf<Pair<Int, Int>>()
   private val tags = Regex("<[^>]*>")
   private val abbreviations = setOf("mr.","mrs.","ms.","dr.","prof.","sr.","jr.","ph.d.","etc.","e.g.","i.e.","vs.","inc.","ltd.","co.","corp.","st.","ave.","blvd.")
   private val strong = ".!?…。！？"
   private val closers = "\"'’”)]}»›」』"
 
   fun offer(raw: String, done: Boolean, nowMs: Long): List<String> {
+    lastEmittedSpans.clear()
     com.google.ai.edge.gallery.services.tts.SpeechTimeline.event("BUFFER_OFFER", text = raw, detail = "done=$done offeredMs=$nowMs committed=${committed.length}")
     val open = raw.lastIndexOf('<')
     val stable = if (open > raw.lastIndexOf('>')) raw.substring(0, open) else raw
@@ -36,9 +38,11 @@ internal class XrMixedSpeechBuffer {
       }
       val cut = if (end < 0) rest.length else end
       val part = rest.substring(0, cut).trim()
+      val start = committed.length + spaces
       committed += remainder.substring(0, spaces + cut)
       if (part.isNotEmpty()) {
         out.add(part)
+        lastEmittedSpans.add(start to (start + part.length))
         com.google.ai.edge.gallery.services.tts.SpeechTimeline.event("BUFFER_EMIT", text = part, detail = "committed=${committed.length}")
       }
     }

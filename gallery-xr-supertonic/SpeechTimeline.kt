@@ -12,14 +12,17 @@ import org.json.JSONObject
 /** One monotonic clock for callback, UI draw, native synthesis and audio hardware observations. */
 internal object SpeechTimeline {
   private val sequence = AtomicLong()
+  private val eventSequence = AtomicLong()
   fun nextId(): Long = sequence.incrementAndGet()
   fun event(stage: String, id: Long = 0, text: String = "", detail: String = "") {
     val ns = SystemClock.elapsedRealtimeNanos()
+    val eventId = eventSequence.incrementAndGet()
+    val nanoTime = System.nanoTime()
     // Split long strings so Android's log-line limit cannot silently lose the text.
     val pieces = if (text.isEmpty()) listOf("") else text.chunked(500)
     pieces.forEachIndexed { index, part ->
       Log.i("HITEL_TIMELINE", JSONObject().put("event", stage).put("id", id)
-        .put("monoNs", ns).put("wallMs", System.currentTimeMillis())
+        .put("eventSeq", eventId).put("monoNs", ns).put("nanoTime", nanoTime).put("wallMs", System.currentTimeMillis())
         .put("thread", Thread.currentThread().name).put("textPart", index)
         .put("textParts", pieces.size).put("text", part).put("detail", detail).toString())
     }

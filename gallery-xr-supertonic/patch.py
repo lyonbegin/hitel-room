@@ -975,3 +975,106 @@ assert s.count(old)==1
 s=s.replace(old,'fun hudText(raw:String)=formatter.extractStreamingReply(raw).rawReplyContent')
 test.write_text(s)
 print("RAW_REPLY_NO_FILLER_DIRECT_PCM_SOURCE_APPLIED")
+
+# Restore correlation across the new direct FIFO, which bypasses the old
+# PreparedTtsSegment timeline path. Keep the one FIFO and native algorithm.
+shutil.copy2(here/"PcmPlaybackTimeline.kt",base/"customtasks/xrlanguageteacher/services/PcmPlaybackTimeline.kt")
+replace(coord,"        push(bytes)\n        emitted += bytes.size / 2","        push(bytes, segment.traceId)\n        emitted += bytes.size / 2")
+replace(coord,"      val text = TtsTextNormalizer.cleanMarkdownForSpeech(segment.text, stripEmojis = true)","      SpeechTimeline.event(\"TEXT_NORMALIZE_BEGIN\", segment.traceId, segment.text)\n      val text = TtsTextNormalizer.cleanMarkdownForSpeech(segment.text, stripEmojis = true)\n      SpeechTimeline.event(\"TEXT_NORMALIZE_END\", segment.traceId, text)")
+replace(coord,"          val service = prepareTtsServiceForConfig(baseConfig) as SupertonicTtsEngine","          SpeechTimeline.event(\"PREPARE_BEGIN\", segment.traceId, text)\n          val service = prepareTtsServiceForConfig(baseConfig) as SupertonicTtsEngine\n          SpeechTimeline.event(\"PREPARE_END\", segment.traceId)")
+replace(coord,"            (prepareTtsServiceForConfig(baseConfig, forceReprepare = true) as SupertonicTtsEngine).synthesizeToSink(text, config, send)","            SpeechTimeline.event(\"RETRY_PREPARE_BEGIN\", segment.traceId, text, e.toString())\n            val retryService = prepareTtsServiceForConfig(baseConfig, forceReprepare = true) as SupertonicTtsEngine\n            SpeechTimeline.event(\"RETRY_PREPARE_END\", segment.traceId)\n            retryService.synthesizeToSink(text, config, send)")
+replace(coord,"        Log.w(TAG, \"XR direct PCM segment failed; emitted samples=\"+emitted, e)","        SpeechTimeline.event(\"DIRECT_SEGMENT_ERROR\", segment.traceId, text, \"emitted=$emitted error=$e\")\n        Log.w(TAG, \"XR direct PCM segment failed; emitted samples=\"+emitted, e)")
+replace(coord,"      stopTtsEnginesAndFlushAudio()\n      if (trackPlaybackUiState)","      SpeechTimeline.event(\"STOP_FLUSH_BEGIN\")\n      stopTtsEnginesAndFlushAudio()\n      SpeechTimeline.event(\"STOP_FLUSH_END\")\n      if (trackPlaybackUiState)")
+replace(coord,"  produce: suspend (suspend (ByteArray) -> Unit) -> Unit,\n) = coroutineScope {\n  val fifo = Channel<ByteArray>(capacity = 64)","  produce: suspend (suspend (ByteArray, Long) -> Unit) -> Unit,\n) = coroutineScope {\n  val streamId = SpeechTimeline.nextId()\n  var packetId = 0L\n  val fifo = Channel<TracedPcmPacket>(capacity = 64)\n  SpeechTimeline.event(\"DIRECT_FIFO_OPEN\", detail = \"stream=$streamId capacity=64\")")
+replace(coord,"      produce { bytes ->\n        check(bytes.isNotEmpty() && bytes.size <= 1536 && bytes.size % 2 == 0)\n        SpeechTimeline.event(\"FIFO_SEND\", detail = \"bytes=${bytes.size}\")\n        fifo.send(bytes)\n        produced += bytes.size\n      }\n      fifo.close()",'''      produce { bytes, traceId ->
+        check(bytes.isNotEmpty() && bytes.size <= 1536 && bytes.size % 2 == 0)
+        val packet = TracedPcmPacket(bytes, traceId, streamId, ++packetId, produced)
+        val detail = "stream=$streamId packet=$packetId offset=$produced bytes=${bytes.size}"
+        SpeechTimeline.event("FIFO_SEND_BEGIN", traceId, detail = detail)
+        fifo.send(packet)
+        produced += bytes.size
+        SpeechTimeline.event("FIFO_SEND_END", traceId, detail = detail)
+      }
+      SpeechTimeline.event("DIRECT_FIFO_INPUT_CLOSED", detail = "stream=$streamId bytes=$produced")
+      fifo.close()''')
+replace(coord,"    val flow = kotlinx.coroutines.flow.flow<ByteArray> {\n      for (bytes in fifo) {\n        emit(bytes)\n        consumed += bytes.size\n      }\n    }\n    player.playStream(flow, onFirstWrite = onFirstWrite, continuousPcm = true, onHeadAdvanced = onHeadAdvanced)\n    producer.join()\n    check(produced == consumed) { \"PCM FIFO byte mismatch\" }\n    player.finishStream()",'''    val flow = kotlinx.coroutines.flow.flow<TracedPcmPacket> {
+      for (packet in fifo) {
+        check(packet.streamByteOffset == consumed) { "PCM FIFO offset mismatch" }
+        SpeechTimeline.event("FIFO_RECEIVE_PACKET", packet.traceId, detail = "stream=$streamId packet=${packet.packetId} offset=$consumed bytes=${packet.bytes.size}")
+        emit(packet)
+        consumed += packet.bytes.size
+      }
+    }
+    player.playTracedStream(flow, onFirstWrite, onHeadAdvanced)
+    producer.join()
+    check(produced == consumed) { "PCM FIFO byte mismatch" }
+    SpeechTimeline.event("DIRECT_FIFO_COMPLETE", detail = "stream=$streamId produced=$produced consumed=$consumed")''')
+# Add an independent observer that also observes the last packet after the
+# producer stops. No new buffering and no per-word wait.
+insert(player,"  // Same immediate small-write FIFO principle",'''  internal suspend fun playTracedStream(
+    packets: Flow<TracedPcmPacket>,
+    onFirstWrite: (() -> Unit)?,
+    onHeadAdvanced: (() -> Unit)?,
+  ): Boolean = kotlinx.coroutines.coroutineScope {
+    val timeline = PcmPlaybackTimeline()
+    var current: TracedPcmPacket? = null
+    val observer = launch(kotlinx.coroutines.Dispatchers.IO) {
+      while (isActive) {
+        timeline.observe()
+        kotlinx.coroutines.delay(10)
+      }
+    }
+    try {
+      val pcm = kotlinx.coroutines.flow.flow<ByteArray> {
+        packets.collect { packet ->
+          current = packet
+          emit(packet.bytes)
+        }
+      }
+      val wrote = playContinuousPcm(pcm, onFirstWrite, onHeadAdvanced, 0L, { current }, timeline)
+      finishStream()
+      wrote
+    } finally {
+      withContext(kotlinx.coroutines.NonCancellable) {
+        observer.cancelAndJoin()
+        timeline.finish()
+      }
+    }
+  }
+
+''')
+insert(player,"import kotlinx.coroutines.flow.Flow","import kotlinx.coroutines.launch\nimport kotlinx.coroutines.isActive\nimport kotlinx.coroutines.cancelAndJoin\n")
+replace(player,"    traceId: Long,\n  ): Boolean {\n    var stream: Pair<AudioTrack, Long>? = null","    traceId: Long,\n    packetProvider: (() -> TracedPcmPacket?)? = null,\n    playbackTimeline: PcmPlaybackTimeline? = null,\n  ): Boolean {\n    var stream: Pair<AudioTrack, Long>? = null")
+replace(player,"      SpeechTimeline.event(\"FIFO_RECEIVE\", traceId, detail = \"bytes=${pcm.size}\")","      val packet = packetProvider?.invoke()\n      val wordId = packet?.traceId ?: traceId\n      SpeechTimeline.event(\"FIFO_RECEIVE\", wordId, detail = \"bytes=${pcm.size} packet=${packet?.packetId}\")")
+replace(player,"SpeechTimeline.event(\"AUDIO_WRITE_BEGIN\", traceId, detail = \"offset=$offset count=$count total=$totalBytesWritten\")","SpeechTimeline.event(\"AUDIO_WRITE_BEGIN\", wordId, detail = \"offset=$offset count=$count total=$totalBytesWritten packet=${packet?.packetId} frameStart=${initialFrames+totalBytesWritten/2} head=${track.playbackHeadPosition}\")")
+replace(player,"SpeechTimeline.event(\"AUDIO_WRITE_END\", traceId, detail =","SpeechTimeline.event(\"AUDIO_WRITE_END\", wordId, detail =")
+replace(player,"        offset += written\n        if (totalBytesWritten == 0L)","        if (packet != null) playbackTimeline?.wrote(track, packet, offset, written, initialFrames+totalBytesWritten/2)\n        offset += written\n        if (totalBytesWritten == 0L)")
+replace(player,"SpeechTimeline.event(\"PLAYBACK_HEAD_ADVANCED\", traceId, detail =","SpeechTimeline.event(\"PLAYBACK_HEAD_ADVANCED\", wordId, detail =")
+replace(player,"          existing.play()\n        }\n        return@withLock existing to cumulativeFramesWritten","          SpeechTimeline.event(\"TRACK_REUSE_PLAY_BEGIN\", detail = \"head=${existing.playbackHeadPosition}\")\n          existing.play()\n          SpeechTimeline.event(\"TRACK_REUSE_PLAY_END\", detail = \"state=${existing.playState}\")\n        }\n        return@withLock existing to cumulativeFramesWritten")
+replace(player,"    activeContinuousMode = continuous\n    track.play()","    activeContinuousMode = continuous\n    SpeechTimeline.event(\"TRACK_CREATE_PLAY_BEGIN\", detail = \"continuous=$continuous bufferFrames=${track.bufferSizeInFrames} threshold=${if (android.os.Build.VERSION.SDK_INT >= 31) track.startThresholdInFrames else -1}\")\n    track.play()\n    SpeechTimeline.event(\"TRACK_CREATE_PLAY_END\", detail = \"state=${track.playState} route=${track.routedDevice?.type}\")")
+# Log the real displayed value and UI state-to-view propagation, no UI delay.
+viewport="customtasks/xrlanguageteacher/views/XrLanguageTeacherCameraViewport.kt"
+hud="customtasks/xrlanguageteacher/views/cameraview/XrLanguageTeacherCameraHudView.kt"
+for path in [viewport,hud]:
+    file=base/path
+    raw=file.read_text()
+    import re
+    raw=re.sub(r"(?m)^(package [^\n]+\n)",r"\1\nimport com.google.ai.edge.gallery.services.tts.SpeechTimeline\n",raw,count=1)
+    file.write_text(raw)
+replace(viewport,"    if (uiState.isSessionActive) uiState.teacherDialogue else uiState.sessionGreeting","    if (uiState.isSessionActive) uiState.teacherDialogue else uiState.sessionGreeting\n  LaunchedEffect(hudDialogue) { SpeechTimeline.event(\"HUD_VIEWPORT_VALUE\", text = hudDialogue) }")
+replace(hud,".speechDrawTrace(\"HUD\", dialogueText)",".speechDrawTrace(\"HUD\", annotatedDialogue.text)")
+replace(hud,"            AnnotatedTargetClickableText(\n              text = annotatedDialogue,","            LaunchedEffect(annotatedDialogue.text) { SpeechTimeline.event(\"HUD_DISPLAY_TEXT\", text = annotatedDialogue.text) }\n            AnnotatedTargetClickableText(\n              text = annotatedDialogue,")
+# Word source range survives duplicate words; all IDs are turn-scoped in logs.
+replace(lesson,"        for (part in buffer.offer(raw, done, android.os.SystemClock.elapsedRealtime())) {","        for ((wordIndex, part) in buffer.offer(raw, done, android.os.SystemClock.elapsedRealtime()).withIndex()) {")
+replace(lesson,"          SpeechTimeline.event(\"TEXT_ENQUEUE_BEGIN\", traceId, part)","          val span = buffer.lastEmittedSpans[wordIndex]\n          SpeechTimeline.event(\"TEXT_ENQUEUE_BEGIN\", traceId, part, \"epoch=$turnEpoch plainStart=${span.first} plainEndExclusive=${span.second} done=$done\")")
+replace(lesson,"          SpeechTimeline.event(\"TEXT_ENQUEUE_END\", traceId, part, \"success=${sent?.isSuccess}\")","          SpeechTimeline.event(\"TEXT_ENQUEUE_END\", traceId, part, \"epoch=$turnEpoch success=${sent?.isSuccess}\")")
+replace(lesson,"            val streamingState =\n              XrLanguageTeacherDialogueFormatter.extractStreamingReply(","            SpeechTimeline.event(\"REPLY_PARSE_BEGIN\", text = accumulated, detail = \"epoch=$turnEpoch\")\n            val streamingState =\n              XrLanguageTeacherDialogueFormatter.extractStreamingReply(")
+replace(lesson,"            SpeechTimeline.event(\"UI_STATE_BEGIN\", text = streamingState.replyWithTargetTags)","            SpeechTimeline.event(\"REPLY_PARSE_END\", text = streamingState.rawReplyContent, detail = \"epoch=$turnEpoch complete=${streamingState.isReplyComplete}\")\n            SpeechTimeline.event(\"UI_STATE_BEGIN\", text = streamingState.replyWithTargetTags, detail = \"epoch=$turnEpoch\")")
+replace(lesson,"SpeechTimeline.event(\"UI_STATE_END\", text = _uiState.value.teacherDialogue)","SpeechTimeline.event(\"UI_STATE_END\", text = _uiState.value.teacherDialogue, detail = \"epoch=$turnEpoch\")")
+# Retain test coverage using the very same packet queue and playback monitor.
+s=test.read_text()
+assert s.count("                  push(bytes)")==1
+s=s.replace("                  push(bytes)","                  push(bytes, cfg.traceId)")
+s=s.replace("val cfg=mixedCfg.copy(supertonicSteps=if(i++==0)4 else 8)","val cfg=mixedCfg.copy(supertonicSteps=if(i++==0)4 else 8, traceId=SpeechTimeline.nextId())")
+test.write_text(s)
+print("LINKED_WORD_PCM_HARDWARE_TIMELINE_APPLIED")
