@@ -941,3 +941,41 @@ s=s[:start]+'''          pcm.outputStream().use { output ->
           }'''+s[end:]
 test.write_text(s)
 print("DIRECT_NATIVE_SINK_SINGLE_FIFO_APPLIED")
+
+# Live word deltas: the UI formatter trims whitespace, so feed the RAW reply
+# content to the existing adapter. The displayed HUD remains unchanged.
+lesson="customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt"
+replace(lesson,"enqueueMixedReply(streamingState.replyWithTargetTags, false)","enqueueMixedReply(streamingState.rawReplyContent, streamingState.isReplyComplete)")
+replace(lesson,"enqueueMixedReply(streamingState.replyWithTargetTags.ifEmpty { parsed.replyWithTargetTags }, true)","enqueueMixedReply(streamingState.rawReplyContent.ifEmpty { parsed.replyWithTargetTags }, true)")
+replace(lesson,"XR_MIXED_DELTA chars=","XR_WORD_STREAM_ENQUEUE chars=")
+# Live Supertonic must not put a synthetic thinking filler ahead of reply PCM.
+# Other engines and explicitly requested phrase/replay playback are unchanged.
+replace(lesson,"  buildThinkingFillerSegment(nativeLanguage = mainLang, persona = persona)?.let { filler ->\n    val unused = ttsChannel?.trySend(filler)\n  }",'''  if (selectedTtsModelID.value != TtsModelIdentifier.SHERPA_SUPERTONIC_3) {
+    buildThinkingFillerSegment(nativeLanguage = mainLang, persona = persona)?.let { filler ->
+      val unused = ttsChannel?.trySend(filler)
+    }
+  } else {
+    Log.i(TAG, "XR_WORD_STREAM_NO_FILLER t="+android.os.SystemClock.elapsedRealtime())
+  }''')
+# The removed filler is never needed for a subsequent live Supertonic turn.
+replace(coord,"  if (trackPlaybackUiState) {\n    ttsPlaybackJob?.invokeOnCompletion { schedulePresynthesizeFillers() }\n  }",'''  if (trackPlaybackUiState && selectedTtsModelID.value != TtsModelIdentifier.SHERPA_SUPERTONIC_3) {
+    ttsPlaybackJob?.invokeOnCompletion { schedulePresynthesizeFillers() }
+  }''')
+# Replace the old sentence-only assertions with actual word-stream assertions.
+s=test.read_text()
+s=s.replace('    assertTrue(hud.offer(hudText("점심 은요, <target>lunch</target>"),false,0).isEmpty())','    assertEquals(listOf("점심 은요,"),hud.offer(hudText("점심 은요, <target>lunch</target>"),false,0))')
+s=s.replace('listOf("점심 은요, lunch 를 먹을까요?"),hud.offer','listOf("lunch 를 먹을까요?"),hud.offer')
+s=s.replace('fun hudText(raw:String)=formatter.extractStreamingReply(raw).replyWithTargetTags','fun hudText(raw:String)=formatter.extractStreamingReply(raw).rawReplyContent')
+anchor='    android.util.Log.i("HITEL_SUPERTONIC","HUD_NO_TAG_NO_LENGTH_GATE_PASS")'
+assert s.count(anchor)==1
+s=s.replace(anchor,'''    val wordStream=com.google.ai.edge.gallery.customtasks.xrlanguageteacher.models.XrMixedSpeechBuffer()
+    assertTrue(wordStream.offer("안녕",false,0).isEmpty())
+    assertEquals(listOf("안녕하세요"),wordStream.offer("안녕하세요 ",false,1))
+    assertEquals(listOf("Hello"),wordStream.offer("안녕하세요 Hello w",false,2))
+    assertEquals(listOf("world"),wordStream.offer("안녕하세요 Hello world ",false,3))
+    assertEquals(listOf("반갑습니다"),wordStream.offer("안녕하세요 Hello world 반갑습니다",true,4))
+    assertTrue(wordStream.offer("안녕하세요 Hello world 반갑습니다",true,5).isEmpty())
+    android.util.Log.i("HITEL_SUPERTONIC","WORD_STREAM_BEFORE_SENTENCE_PASS")
+'''+anchor)
+test.write_text(s)
+print("XR_WORD_STREAM_WITHOUT_SENTENCE_GATE_APPLIED")
