@@ -772,3 +772,206 @@ test.write_text(s)
 
 from word_stream_patch import apply as apply_word_stream
 apply_word_stream(root, here)
+
+# Direct native PCM sink + single ordered dialogue FIFO; no per-sentence PCM queues.
+# Preserve the existing text buffer, fillers, native model and quality settings.
+insert(coord,"import com.google.ai.edge.gallery.services.tts.TtsModelIdentifier","import com.google.ai.edge.gallery.services.tts.SupertonicTtsEngine\n")
+replace(coord,") = coroutineScope {\n  val trackPlaybackUiState = source != TtsPlaybackSource.GAME_PROMPT",''') = coroutineScope {
+  if (source == TtsPlaybackSource.DIALOGUE && selectedTtsModelID.value == TtsModelIdentifier.SHERPA_SUPERTONIC_3) {
+    streamSupertonicDialogue(segmentsFlow, persona)
+    return@coroutineScope
+  }
+  val trackPlaybackUiState = source != TtsPlaybackSource.GAME_PROMPT''')
+insert(coord,"/** Records the engine that spoke, for the HUD. */",'''/** One PCM FIFO for the entire dialogue. Native producer and speaker consumer run concurrently. */
+internal suspend fun XrLanguageTeacherViewModel.streamSupertonicDialogue(
+  segmentsFlow: Flow<MultilingualTtsSegment>,
+  persona: CharacterPersona,
+) {
+  var replyIndex = 0
+  var replySamples = 0L
+  var firstFailure: Exception? = null
+  streamSupertonicPcmFifo(pcmAudioStreamPlayer) { push ->
+    segmentsFlow.collect { segment ->
+      val text = TtsTextNormalizer.cleanMarkdownForSpeech(segment.text, stripEmojis = true)
+      if (text.isBlank()) return@collect
+      SpeechTimeline.event("TEXT_DEQUEUE", segment.traceId, segment.text)
+      val baseConfig = resolveSegmentTtsConfig("na", persona, TtsQueueMode.FLUSH).copy(traceId = segment.traceId)
+      val config = if (segment.isFiller) baseConfig else baseConfig.copy(supertonicSteps = if (replyIndex++ == 0) 4 else 8)
+      var emitted = 0L
+      val send: suspend (ByteArray) -> Unit = { bytes ->
+        push(bytes)
+        emitted += bytes.size / 2
+        if (!segment.isFiller) replySamples += bytes.size / 2
+      }
+      updateUiState { it.copy(activeSpokenText = segment.text) }
+      Log.i(TAG, "XR_DIRECT_PCM_SEGMENT filler="+segment.isFiller+" chars="+text.length+" t="+android.os.SystemClock.elapsedRealtime())
+      try {
+        val cached = segment.presynthesizedFiller
+        if (cached != null) {
+          // Cached PCM is already generated; slice only this legacy source.
+          for (slice in cached.pcmSlices()) {
+            var offset = 0
+            while (offset < slice.size) {
+              val end = minOf(offset + 1536, slice.size)
+              send(slice.copyOfRange(offset, end))
+              offset = end
+            }
+          }
+        } else {
+          val service = prepareTtsServiceForConfig(baseConfig) as SupertonicTtsEngine
+          try {
+            service.synthesizeToSink(text, config, send)
+          } catch (e: CancellationException) { throw e }
+          catch (e: Exception) {
+            // Retry only before any PCM is emitted; never repeat already queued audio.
+            if (emitted != 0L) throw e
+            (prepareTtsServiceForConfig(baseConfig, forceReprepare = true) as SupertonicTtsEngine).synthesizeToSink(text, config, send)
+          }
+        }
+      } catch (e: CancellationException) { throw e }
+      catch (e: Exception) {
+        Log.w(TAG, "XR direct PCM segment failed; emitted samples="+emitted, e)
+        if (!segment.isFiller && firstFailure == null) firstFailure = e
+      }
+    }
+  }
+  if (replySamples > 0) publishActiveTtsEngine(TtsModelIdentifier.SHERPA_SUPERTONIC_3)
+  else firstFailure?.let { throw it }
+}
+
+''')
+# Reuse the same production FIFO in the device test. No second PCM staging queue.
+insert(coord,"/** Records the engine that spoke, for the HUD. */",'''internal suspend fun streamSupertonicPcmFifo(
+  player: PcmAudioStreamPlayer,
+  onFirstWrite: (() -> Unit)? = null,
+  onHeadAdvanced: (() -> Unit)? = null,
+  produce: suspend (suspend (ByteArray) -> Unit) -> Unit,
+) = coroutineScope {
+  val fifo = Channel<ByteArray>(capacity = 64)
+  var produced = 0L
+  var consumed = 0L
+  val producer = launch {
+    try {
+      produce { bytes ->
+        check(bytes.isNotEmpty() && bytes.size <= 1536 && bytes.size % 2 == 0)
+        SpeechTimeline.event("FIFO_SEND", detail = "bytes=${bytes.size}")
+        fifo.send(bytes)
+        produced += bytes.size
+      }
+      fifo.close()
+    } catch (e: Throwable) {
+      fifo.close(e)
+      throw e
+    }
+  }
+  try {
+    val flow = kotlinx.coroutines.flow.flow<ByteArray> {
+      for (bytes in fifo) {
+        emit(bytes)
+        consumed += bytes.size
+      }
+    }
+    player.playStream(flow, onFirstWrite = onFirstWrite, continuousPcm = true, onHeadAdvanced = onHeadAdvanced)
+    producer.join()
+    check(produced == consumed) { "PCM FIFO byte mismatch" }
+    player.finishStream()
+    Log.i(TAG, "XR_SINGLE_PCM_FIFO_PASS produced="+produced+" consumed="+consumed+" t="+android.os.SystemClock.elapsedRealtime())
+  } finally { fifo.cancel() }
+}
+
+''')
+# Direct partial-write loop, exactly as stable PcmSpeakerMonitor.write.
+replace(player,"        val count = minOf(1536, pcm.size - offset)","        val count = pcm.size - offset")
+# Use stable buffer capacity only for Supertonic. Keep injected track factory and
+# other engines' existing behavior; reset track on mode change.
+replace(player,"  private var activeTrack: AudioTrack? = null","  private var activeTrack: AudioTrack? = null\n  private var activeContinuousMode = false")
+replace(player,"stream ?: getOrCreateTrackWithFrameOffset().also { stream = it }","stream ?: getOrCreateTrackWithFrameOffset(continuous = true).also { stream = it }")
+replace(player,"private suspend fun getOrCreateTrackWithFrameOffset(): Pair<AudioTrack, Long> = mutex.withLock {","private suspend fun getOrCreateTrackWithFrameOffset(continuous: Boolean = false): Pair<AudioTrack, Long> = mutex.withLock {")
+replace(player,"if (existing.state == AudioTrack.STATE_INITIALIZED) {\n        if (existing.playState","if (existing.state == AudioTrack.STATE_INITIALIZED && activeContinuousMode == continuous) {\n        if (existing.playState")
+replace(player,"    val track = createTrack()\n    track.play()","    val track = if (continuous) createStreamingTrack(continuous = true) else createTrack()\n    activeContinuousMode = continuous\n    track.play()")
+replace(player,"private fun createStreamingTrack(): AudioTrack {","private fun createStreamingTrack(continuous: Boolean = false): AudioTrack {")
+replace(player,") : this(ioDispatcher, ::createStreamingTrack)",") : this(ioDispatcher, { createStreamingTrack() })")
+replace(player,"  val bufferSize = max(minBufSize, MIN_AUDIO_BUFFER_BYTES)","  check(minBufSize > 0) { \"AudioTrack sample rate unsupported: $minBufSize\" }\n  val bufferSize = max(minBufSize, if (continuous) SAMPLE_RATE_HZ * 2 / 4 else MIN_AUDIO_BUFFER_BYTES)")
+# First actual head measurement, route and write accounting.
+replace(player,"    // Keep the same track and write the next queued segment immediately.","    Log.i(TAG, \"XR_DIRECT_PCM_WRITTEN bytes=\"+totalBytesWritten+\" route=\"+stream?.first?.routedDevice?.type+\" head=\"+stream?.first?.playbackHeadPosition)\n    // Keep the same track and write the next queued segment immediately.")
+# Test the exact production direct sink/FIFO; independently timed snapshots,
+# plus bit-exact comparison against the old resampling calculation.
+s=test.read_text()
+anchor="    val context=InstrumentationRegistry.getInstrumentation().targetContext"
+assert s.count(anchor)==1
+s=s.replace(anchor,'''    val resampler=SupertonicTtsEngine.PcmResampler(44100)
+    val source=FloatArray(16001) { kotlin.math.sin(it*0.013).toFloat() }
+    val expected=java.io.ByteArrayOutputStream()
+    var next=0.0
+    var index=0L
+    var last=0f
+    for(sample in source) {
+      while(next<=index.toDouble()) {
+        val f=if(index==0L) sample else last+(sample-last)*(next-(index-1)).toFloat()
+        val n=(f.coerceIn(-1f,1f)*32767).toInt()
+        expected.write(n and 255); expected.write((n shr 8) and 255)
+        next+=44100/24000.0
+      }
+      last=sample; index++
+    }
+    val actual=java.io.ByteArrayOutputStream()
+    for(part in listOf(source.copyOfRange(0,123),source.copyOfRange(123,source.size))) {
+      assertTrue(resampler.convertToSink(part) { bytes ->
+        assertTrue(bytes.size in 2..1536 && bytes.size%2==0)
+        actual.write(bytes)
+        true
+      })
+    }
+    assertArrayEquals(expected.toByteArray(),actual.toByteArray())
+    android.util.Log.i("HITEL_SUPERTONIC","DIRECT_PCM_SINK_BIT_EXACT_PASS bytes="+actual.size())
+'''+anchor)
+start=s.index("          pcm.outputStream().use { output ->\n            var i=0")
+end=s.index("          player.finishStream()",start)+len("          player.finishStream()")
+s=s[:start]+'''          pcm.outputStream().use { output ->
+            com.google.ai.edge.gallery.customtasks.xrlanguageteacher.services.streamSupertonicPcmFifo(
+              player,
+              onFirstWrite={firstWriteAt.compareAndSet(-1,android.os.SystemClock.elapsedRealtime())},
+              onHeadAdvanced={firstHeadAt.compareAndSet(-1,android.os.SystemClock.elapsedRealtime())},
+            ) { push ->
+              var i=0
+              for(part in queue) {
+                val cfg=mixedCfg.copy(supertonicSteps=if(i++==0)4 else 8)
+                engine.synthesizeToSink(part,cfg) { bytes ->
+                  firstPcmAt.compareAndSet(-1,android.os.SystemClock.elapsedRealtime())
+                  output.write(bytes)
+                  push(bytes)
+                }
+              }
+            }
+          }'''+s[end:]
+test.write_text(s)
+print("DIRECT_NATIVE_SINK_SINGLE_FIFO_APPLIED")
+
+# Live word deltas: the UI formatter trims whitespace, so feed the RAW reply
+# content to the existing adapter. The displayed HUD remains unchanged.
+lesson="customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt"
+replace(lesson,"enqueueMixedReply(streamingState.replyWithTargetTags, false)","enqueueMixedReply(streamingState.rawReplyContent, streamingState.isReplyComplete)")
+replace(lesson,"enqueueMixedReply(streamingState.replyWithTargetTags.ifEmpty { parsed.replyWithTargetTags }, true)","enqueueMixedReply(streamingState.rawReplyContent.ifEmpty { parsed.replyWithTargetTags }, true)")
+replace(lesson,"XR_MIXED_DELTA chars=","XR_WORD_STREAM_ENQUEUE chars=")
+# Live Supertonic must not put a synthetic thinking filler ahead of reply PCM.
+# Other engines and explicitly requested phrase/replay playback are unchanged.
+replace(lesson,"  buildThinkingFillerSegment(nativeLanguage = mainLang, persona = persona)?.let { filler ->\n    val unused = ttsChannel?.trySend(filler)\n  }",'''  if (selectedTtsModelID.value != TtsModelIdentifier.SHERPA_SUPERTONIC_3) {
+    buildThinkingFillerSegment(nativeLanguage = mainLang, persona = persona)?.let { filler ->
+      val unused = ttsChannel?.trySend(filler)
+    }
+  } else {
+    Log.i(TAG, "XR_WORD_STREAM_NO_FILLER t="+android.os.SystemClock.elapsedRealtime())
+  }''')
+# The removed filler is never needed for a subsequent live Supertonic turn.
+replace(coord,"  if (trackPlaybackUiState) {\n    ttsPlaybackJob?.invokeOnCompletion { schedulePresynthesizeFillers() }\n  }",'''  if (trackPlaybackUiState && selectedTtsModelID.value != TtsModelIdentifier.SHERPA_SUPERTONIC_3) {
+    ttsPlaybackJob?.invokeOnCompletion { schedulePresynthesizeFillers() }
+  }''')
+
+
+# Test the same raw reply source used by the production streaming path.
+s=test.read_text()
+old='fun hudText(raw:String)=formatter.extractStreamingReply(raw).replyWithTargetTags'
+assert s.count(old)==1
+s=s.replace(old,'fun hudText(raw:String)=formatter.extractStreamingReply(raw).rawReplyContent')
+test.write_text(s)
+print("RAW_REPLY_NO_FILLER_DIRECT_PCM_SOURCE_APPLIED")
