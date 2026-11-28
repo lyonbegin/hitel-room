@@ -1005,3 +1005,141 @@ replace(player,"        val written = writeChunk(track, pcm, offset, count)","  
 replace(player,"    activeContinuousMode = continuous\n    track.play()","    activeContinuousMode = continuous\n    HitelRealtimeTrace.event(\"TRACK_PLAY_BEGIN\", \"continuous=\"+continuous+\" bufferFrames=\"+track.bufferSizeInFrames)\n    track.play()\n    HitelRealtimeTrace.event(\"TRACK_PLAY_END\", \"state=\"+track.playState+\" route=\"+track.routedDevice?.type)")
 replace(player,"          onHeadAdvanced?.invoke()","          HitelRealtimeTrace.event(\"TRACK_HEAD_FIRST\", \"head=\"+head+\" initial=\"+initialFrames)\n          onHeadAdvanced?.invoke()")
 print("FULL_REALTIME_TRACE_APPLIED")
+
+# PCM-only change from FullTrace 1076269. Keep text/LLM/HUD/native synthesis unchanged.
+# A dedicated consumer is not scheduled on the native synthesis dispatcher.
+# Start the AudioTrack after the first accepted PCM packet, not on an empty buffer.
+insert(coord,"import kotlinx.coroutines.CancellationException","import kotlinx.coroutines.asCoroutineDispatcher\n")
+replace(coord,"    player.playStream(flow, onFirstWrite = onFirstWrite, continuousPcm = true, onHeadAdvanced = onHeadAdvanced)",'''    java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+      Thread(runnable, "HITEL-PCM-Writer")
+    }.asCoroutineDispatcher().use { pcmWriter ->
+      withContext(pcmWriter) {
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
+        HitelRealtimeTrace.event("PCM_DEDICATED_WRITER_BEGIN")
+        player.playStream(flow, onFirstWrite = onFirstWrite, continuousPcm = true, onHeadAdvanced = onHeadAdvanced)
+        HitelRealtimeTrace.event("PCM_DEDICATED_WRITER_END")
+      }
+    }''')
+# Explicitly reapply the first-frame threshold on reused tracks, not only new ones.
+# On pre-31 Android there is no public start-threshold setter.
+insert(player,"  private suspend fun getOrCreateTrackWithFrameOffset(",'''  private fun configureImmediatePcmStart(track: AudioTrack) {
+    if (android.os.Build.VERSION.SDK_INT >= 31) {
+      val actual = track.setStartThresholdInFrames(1)
+      HitelRealtimeTrace.event("PCM_START_THRESHOLD", "requested=1 actual=$actual readback="+track.startThresholdInFrames+" capacity="+track.bufferCapacityInFrames)
+    } else {
+      HitelRealtimeTrace.event("PCM_START_THRESHOLD_LEGACY", "sdk="+android.os.Build.VERSION.SDK_INT+" bufferFrames="+track.bufferSizeInFrames)
+    }
+  }
+
+''')
+replace(player,"      if (existing.state == AudioTrack.STATE_INITIALIZED && activeContinuousMode == continuous) {\n        if (existing.playState != AudioTrack.PLAYSTATE_PLAYING) {","      if (existing.state == AudioTrack.STATE_INITIALIZED && activeContinuousMode == continuous) {\n        if (continuous) configureImmediatePcmStart(existing)\n        if (!continuous && existing.playState != AudioTrack.PLAYSTATE_PLAYING) {")
+replace(player,'''    HitelRealtimeTrace.event("TRACK_PLAY_BEGIN", "continuous="+continuous+" bufferFrames="+track.bufferSizeInFrames)
+    track.play()
+    HitelRealtimeTrace.event("TRACK_PLAY_END", "state="+track.playState+" route="+track.routedDevice?.type)''','''    if (continuous) {
+      configureImmediatePcmStart(track)
+      HitelRealtimeTrace.event("PCM_TRACK_READY_FOR_FIRST_WRITE", "bufferFrames="+track.bufferSizeInFrames)
+    } else {
+      HitelRealtimeTrace.event("TRACK_PLAY_BEGIN", "continuous="+continuous+" bufferFrames="+track.bufferSizeInFrames)
+      track.play()
+      HitelRealtimeTrace.event("TRACK_PLAY_END", "state="+track.playState+" route="+track.routedDevice?.type)
+    }''')
+replace(player,"      val written = track.write(pcmChunk, offset, count, AudioTrack.WRITE_BLOCKING)",'''      // Only the continuous PCM path: prefill at most the current 32 ms packet.
+      // Nonblocking prefill cannot deadlock when the track is not yet playing.
+      // Start immediately on the first accepted bytes, never wait for FIFO close.
+      val written = if (activeContinuousMode && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+        configureImmediatePcmStart(track)
+        val primed = track.write(pcmChunk, offset, count, AudioTrack.WRITE_NON_BLOCKING)
+        HitelRealtimeTrace.event("PCM_FIRST_PREFILL", "requested=$count written=$primed head="+track.playbackHeadPosition)
+        if (primed < 0) {
+          primed
+        } else {
+          HitelRealtimeTrace.event("TRACK_PLAY_BEGIN", "prefilled=$primed continuous=true")
+          track.play()
+          HitelRealtimeTrace.event("TRACK_PLAY_END", "state="+track.playState+" route="+track.routedDevice?.type)
+          if (primed > 0) primed else track.write(pcmChunk, offset, count, AudioTrack.WRITE_BLOCKING)
+        }
+      } else {
+        track.write(pcmChunk, offset, count, AudioTrack.WRITE_BLOCKING)
+      }''')
+# Independently observe playback even when there is no second write yet.
+# This is an observation only; no playback or native producer waits on it.
+insert(player,"import kotlinx.coroutines.flow.Flow","import kotlinx.coroutines.coroutineScope\nimport kotlinx.coroutines.launch\nimport kotlinx.coroutines.cancelAndJoin\n")
+replace(player,"    onHeadAdvanced: (() -> Unit)?,\n  ): Boolean {\n    var stream: Pair<AudioTrack, Long>? = null","    onHeadAdvanced: (() -> Unit)?,\n  ): Boolean = coroutineScope {\n    var stream: Pair<AudioTrack, Long>? = null")
+replace(player,"    var headReported = false\n    pcmFlow.collect { pcm ->",'''    val headReported = java.util.concurrent.atomic.AtomicBoolean(false)
+    var observer: kotlinx.coroutines.Job? = null
+    fun reportHead(track: AudioTrack, initialFrames: Long) {
+      val head = track.playbackHeadPosition.toLong() and 0xffffffffL
+      if (head > initialFrames && headReported.compareAndSet(false, true)) {
+        val ts = android.media.AudioTimestamp()
+        val valid = track.getTimestamp(ts)
+        HitelRealtimeTrace.event("TRACK_HEAD_FIRST", "head=$head initial=$initialFrames timestampValid=$valid frame="+ts.framePosition+" audioNanoTime="+ts.nanoTime+" observedNanoTime="+System.nanoTime()+" route="+track.routedDevice?.type)
+        Log.i(TAG, "XR_PCM_HEAD_ADVANCED frames="+(head-initialFrames)+" t="+android.os.SystemClock.elapsedRealtime())
+        onHeadAdvanced?.invoke()
+      }
+    }
+    try {
+      pcmFlow.collect { pcm ->''')
+replace(player,"          onFirstWrite?.invoke()\n        }\n        totalBytesWritten += written",'''          onFirstWrite?.invoke()
+          observer = launch(kotlinx.coroutines.Dispatchers.IO) {
+            withTimeoutOrNull(2000L) {
+              while (!headReported.get()) {
+                reportHead(track, initialFrames)
+                if (!headReported.get()) kotlinx.coroutines.delay(5)
+              }
+            }
+          }
+        }
+        totalBytesWritten += written''')
+replace(player,'''        val head = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+        if (!headReported && head > initialFrames) {
+          headReported = true
+          Log.i(TAG, "XR_PCM_HEAD_ADVANCED frames=" + (head - initialFrames) + " t=" + android.os.SystemClock.elapsedRealtime())
+          HitelRealtimeTrace.event("TRACK_HEAD_FIRST", "head="+head+" initial="+initialFrames)
+          onHeadAdvanced?.invoke()
+        }''','''        reportHead(track, initialFrames)''')
+replace(player,'''    return totalBytesWritten > 0L
+  }
+
+  /**
+   * Flushes''','''      totalBytesWritten > 0L
+    } finally {
+      observer?.cancelAndJoin()
+    }
+  }
+
+  /**
+   * Flushes''')
+# Real output-path test, independent of LLM/native synthesis:
+# with a 32 ms PCM packet and the FIFO still open, the playback head must advance.
+s=test.read_text()
+anchor="class SupertonicDeviceTest {"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+'''
+  @Test fun firstPcmPlaysBeforeProducerCloses() = runBlocking {
+    val player=com.google.ai.edge.gallery.customtasks.xrlanguageteacher.services.PcmAudioStreamPlayer(kotlinx.coroutines.Dispatchers.IO)
+    val firstHead=kotlinx.coroutines.CompletableDeferred<Unit>()
+    val pcm=ByteArray(1536)
+    for(i in 0 until 768) {
+      val sample=(kotlin.math.sin(i*2.0*kotlin.math.PI*440.0/24000.0)*3000).toInt()
+      pcm[2*i]=(sample and 255).toByte()
+      pcm[2*i+1]=((sample shr 8) and 255).toByte()
+    }
+    try {
+      com.google.ai.edge.gallery.customtasks.xrlanguageteacher.services.streamSupertonicPcmFifo(
+        player, onHeadAdvanced={firstHead.complete(Unit)},
+      ) { push ->
+        push(pcm)
+        // Pre-31 does not expose the one-frame threshold setter; supply the device minimum.
+        if(android.os.Build.VERSION.SDK_INT<31) {
+          val min=android.media.AudioTrack.getMinBufferSize(24000,android.media.AudioFormat.CHANNEL_OUT_MONO,android.media.AudioFormat.ENCODING_PCM_16BIT)
+          repeat(((maxOf(min,12000)+1535)/1536)-1) { push(pcm) }
+        }
+        // No further PCM is supplied and the producer is still open.
+        kotlinx.coroutines.withTimeout(3000L) { firstHead.await() }
+        android.util.Log.i("HITEL_SUPERTONIC","PCM_HEAD_BEFORE_FIFO_CLOSE_PASS")
+      }
+    } finally { player.release() }
+  }
+''',1)
+test.write_text(s)
+print("PCM_ONLY_IMMEDIATE_WRITER_APPLIED")
