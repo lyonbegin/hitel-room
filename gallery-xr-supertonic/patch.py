@@ -769,3 +769,6 @@ s=s[:start]+'''      val live=com.google.ai.edge.gallery.customtasks.xrlanguaget
       } finally { player.release() }'''+s[end:]
 s=s.replace("import kotlinx.coroutines.runBlocking","import kotlinx.coroutines.runBlocking\nimport kotlinx.coroutines.launch",1)
 test.write_text(s)
+
+from word_stream_patch import apply as apply_word_stream
+apply_word_stream(root, here)

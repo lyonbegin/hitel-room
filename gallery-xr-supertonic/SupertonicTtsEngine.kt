@@ -156,7 +156,10 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
   override fun synthesize(text:String, config:TtsConfig?):TtsOutput = TtsOutput.AudioStream(
     channelFlow {
       val jobEpoch=epoch.get()
+      val traceId=config?.traceId ?: 0
+      SpeechTimeline.event("NATIVE_LOCK_WAIT", traceId, text)
       lock.withLock {
+        SpeechTimeline.event("NATIVE_LOCK_ACQUIRED", traceId, text)
         val native=engine ?: throw TtsServiceError.EngineUnavailable("Supertonic not prepared")
         val effective=config ?: prepared ?: throw TtsServiceError.EngineUnavailable("No config")
         val lang=MIXED_LANGUAGE_CODE
@@ -168,18 +171,25 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
         val producer=this
         try {
           Log.i(TAG,"SYNTHESIS_BEGIN lang=$lang sid=$sid steps=${effective.supertonicSteps ?: 8} chars="+text.length+" instance="+System.identityHashCode(native)+" t="+android.os.SystemClock.elapsedRealtime())
+          SpeechTimeline.event("NATIVE_GENERATE_BEGIN", traceId, text)
           native.generateWithConfigAndCallback(text,GenerationConfig(sid=sid,speed=effective.speed ?: 1f,numSteps=effective.supertonicSteps ?: 8,extra=mapOf("lang" to lang)), NativeAudioCallback { samples ->
+            SpeechTimeline.event("NATIVE_PCM_CALLBACK", traceId, detail="samples=${samples.size} sampleOffset=$samplesOut")
             if(!producer.isActive || epoch.get()!=jobEpoch) 0
             else {
+              SpeechTimeline.event("RESAMPLE_BEGIN", traceId)
               val pcm=resampler.convert(samples)
+              SpeechTimeline.event("RESAMPLE_END", traceId, detail="bytes=${pcm.size}")
               if(pcm.isNotEmpty()) {
                 // Block only the native producer on bounded-channel backpressure.
                 if(samplesOut==0L) Log.i(TAG,"FIRST_PCM lang=$lang sid=$sid t="+android.os.SystemClock.elapsedRealtime())
+                SpeechTimeline.event("PCM_SEND_BEGIN", traceId, detail="bytes=${pcm.size}")
                 val sent=runBlocking { runCatching { producer.send(pcm) }.isSuccess }
+                SpeechTimeline.event("PCM_SEND_END", traceId, detail="success=$sent")
                 if(!sent) 0 else { samplesOut+=pcm.size/2; if(epoch.get()==jobEpoch) 1 else 0 }
               } else 1
             }
           })
+          SpeechTimeline.event("NATIVE_GENERATE_END", traceId, detail="samples24k=$samplesOut")
           if(epoch.get()==jobEpoch && producer.isActive) {
             check(samplesOut>0) { "Supertonic produced no PCM" }
             Log.i(TAG,"SYNTHESIS_OK lang=$lang sid=$sid samples24k=$samplesOut")

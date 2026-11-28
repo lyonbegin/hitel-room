@@ -1,7 +1,7 @@
 package com.google.ai.edge.gallery.customtasks.xrlanguageteacher.models
 
 /**
- * Incremental HUD snapshot adapter; no reply-tag or character-count gate.
+ * Incremental HUD snapshots: emit each completed word without a sentence gate.
  * XR supplies cumulative reply snapshots; only new stable text enters the queue.
  */
 internal class XrMixedSpeechBuffer {
@@ -11,8 +11,8 @@ internal class XrMixedSpeechBuffer {
   private val strong = ".!?…。！？"
   private val closers = "\"'’”)]}»›」』"
 
-  @Suppress("UNUSED_PARAMETER")
   fun offer(raw: String, done: Boolean, nowMs: Long): List<String> {
+    com.google.ai.edge.gallery.services.tts.SpeechTimeline.event("BUFFER_OFFER", text = raw, detail = "done=$done offeredMs=$nowMs committed=${committed.length}")
     val open = raw.lastIndexOf('<')
     val stable = if (open > raw.lastIndexOf('>')) raw.substring(0, open) else raw
     val plain = tags.replace(stable, "").trimStart()
@@ -27,12 +27,20 @@ internal class XrMixedSpeechBuffer {
       val rest = remainder.trimStart()
       val spaces = remainder.length - rest.length
       if (rest.isEmpty()) { committed = plain; break }
-      val end = nextEnd(rest)
-      if (end < 0 && !done) break
+      val wordEnd = rest.indexOfFirst { it.isWhitespace() }
+      val sentenceEnd = nextEnd(rest)
+      val end = listOf(wordEnd, sentenceEnd).filter { it > 0 }.minOrNull() ?: -1
+      if (end < 0 && !done) {
+        com.google.ai.edge.gallery.services.tts.SpeechTimeline.event("BUFFER_WAIT_WORD_END", text = rest)
+        break
+      }
       val cut = if (end < 0) rest.length else end
       val part = rest.substring(0, cut).trim()
       committed += remainder.substring(0, spaces + cut)
-      if (part.isNotEmpty()) { out.add(part) }
+      if (part.isNotEmpty()) {
+        out.add(part)
+        com.google.ai.edge.gallery.services.tts.SpeechTimeline.event("BUFFER_EMIT", text = part, detail = "committed=${committed.length}")
+      }
     }
     return out
   }
