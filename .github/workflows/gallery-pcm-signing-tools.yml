@@ -1,0 +1,27 @@
+name: Export Android APK signature verification tools
+on:
+  push:
+    branches: [build/gallery-pcm-trace-fixed-signing-20261129]
+    paths: ['.github/workflows/gallery-pcm-signing-tools.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Export SDK build-tools without any keys
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          mkdir -p dist
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" dist/
+          cp "$ANDROID_HOME/build-tools/36.0.0/aapt2" dist/
+          cp "$ANDROID_HOME/build-tools/36.0.0/zipalign" dist/
+          (cd dist && sha256sum apksigner.jar aapt2 zipalign > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-signing-tools-36
+          path: dist/
+          retention-days: 1
