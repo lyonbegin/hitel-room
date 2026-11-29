@@ -1,0 +1,166 @@
+name: CallProxy Korean UI rebuild and smoke
+on:
+  push:
+    branches: ['test/callproxy-korean-localization-20261129']
+    paths: ['.github/workflows/callproxy-korean-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch hash-locked official original
+        run: |
+          mkdir -p build/callproxy
+          curl -fL --retry 3 --max-time 600 https://github.com/ndwuhuangwei/ndwuhuangwei.github.io/releases/download/callproxy-v1/CallProxyAssistant-release.apk -o build/callproxy/original.apk
+          echo '715d18d8dbd0d88bd86126eaf1976286133eb06711d600125ea49cc093494a70  build/callproxy/original.apk' | sha256sum -c -
+          unzip -p build/callproxy/original.apk classes.dex > build/callproxy/classes.dex
+          echo '701080cce4fe594a17d5149e45f4cd622b8519874b1ef496655d6871ebd5d3d6  build/callproxy/classes.dex' | sha256sum -c -
+      - name: Decode and apply Korean resource and DEX UI translations
+        run: |
+          set -euo pipefail
+          mkdir -p evidence build/callproxy/tools
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o build/callproxy/tools/apktool.jar
+          java -jar build/callproxy/tools/apktool.jar d -f -o build/callproxy/decoded build/callproxy/original.apk
+          python3 tools/callproxy_ko/localize.py build/callproxy/decoded evidence
+          java -jar build/callproxy/tools/apktool.jar b -f -o build/callproxy/localized-res.apk build/callproxy/decoded
+      - name: Verify resource IDs and preserve original models, native libraries and manifest
+        run: |
+          set -euo pipefail
+          sdkroot="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          bt="$sdkroot/build-tools/35.0.0"
+          if [ ! -x "$bt/zipalign" ]; then
+            "$sdkroot/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdkroot" 'build-tools;35.0.0'
+          fi
+          "$bt/aapt2" dump resources build/callproxy/original.apk > evidence/original-res.txt
+          "$bt/aapt2" dump resources build/callproxy/localized-res.apk > evidence/localized-res.txt
+          python3 - <<'PY'
+          import re,pathlib,zipfile,json
+          def ids(p):
+              return dict(re.findall(r'(?m)^\s*resource (0x[0-9a-fA-F]+)\s+([^\s]+)',pathlib.Path(p).read_text()))
+          a=ids('evidence/original-res.txt');b=ids('evidence/localized-res.txt')
+          assert len(a)>100 and a==b, (len(a),len(b),list(a.items()-b.items())[:20],list(b.items()-a.items())[:20])
+          print('RESOURCE_ID_PARITY=PASS',len(a))
+          def sig(n):
+              u=n.upper()
+              return u.startswith('META-INF/') and (u=='META-INF/MANIFEST.MF' or u.endswith(('.SF','.RSA','.DSA','.EC')) or u.split('/')[-1].startswith('SIG-'))
+          def replace(n):return n=='resources.arsc' or n.startswith('res/') or bool(re.fullmatch(r'classes\d*\.dex',n))
+          root=pathlib.Path('build/callproxy')
+          with zipfile.ZipFile(root/'original.apk') as orig, zipfile.ZipFile(root/'localized-res.apk') as rebuilt,zipfile.ZipFile(root/'unsigned.apk','w') as out:
+              for i in orig.infolist():
+                  if sig(i.filename) or replace(i.filename):continue
+                  out.writestr(i,orig.read(i))
+              for i in rebuilt.infolist():
+                  if replace(i.filename):out.writestr(i,rebuilt.read(i))
+          with zipfile.ZipFile(root/'original.apk') as orig,zipfile.ZipFile(root/'unsigned.apk') as out:
+              preserved=[n for n in orig.namelist() if not sig(n) and not replace(n)]
+              assert all(orig.getinfo(n).CRC==out.getinfo(n).CRC and orig.getinfo(n).file_size==out.getinfo(n).file_size and orig.getinfo(n).compress_type==out.getinfo(n).compress_type for n in preserved)
+              assert orig.read('AndroidManifest.xml')==out.read('AndroidManifest.xml')
+              print('ORIGINAL_NON_UI_ENTRIES_PRESERVED',len(preserved))
+          PY
+          "$bt/zipalign" -P 16 -f 32 build/callproxy/unsigned.apk build/callproxy/aligned.apk
+          keytool -genkeypair -keystore build/callproxy/test.jks -storepass android -keypass android -alias roundtrip -dname 'CN=Local Korean UI test' -keyalg RSA -keysize 2048 -validity 365
+          "$bt/apksigner" sign --ks build/callproxy/test.jks --ks-pass pass:android --key-pass pass:android --out build/callproxy/rebuilt.apk build/callproxy/aligned.apk
+          "$bt/apksigner" verify --verbose --print-certs build/callproxy/rebuilt.apk | tee evidence/signature.txt
+          "$bt/zipalign" -c -P 16 32 build/callproxy/rebuilt.apk
+          python3 - <<'PY'
+          import zipfile,struct
+          p='build/callproxy/rebuilt.apk'
+          with zipfile.ZipFile(p) as z,open(p,'rb') as f:
+              for i in z.infolist():
+                  if not i.filename.endswith('.gguf'):continue
+                  f.seek(i.header_offset+26);n,e=struct.unpack('<HH',f.read(4))
+                  assert i.compress_type==0 and (i.header_offset+30+n+e)%32==0,i.filename
+                  print('GGUF_ALIGNMENT_32=PASS',i.filename)
+          PY
+          "$bt/aapt2" dump badging build/callproxy/rebuilt.apk > evidence/badging.txt
+          echo APK_SIGN_VERIFY=PASS >> evidence/status.env
+      - name: Free disposable runner disk before emulator setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h
+          rm -rf build/callproxy/decoded build/callproxy/tools
+          rm -f build/callproxy/localized-res.apk build/callproxy/original.apk build/callproxy/unsigned.apk build/callproxy/aligned.apk build/callproxy/classes.dex build/callproxy/rebuilt.dex build/callproxy/test.jks
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sdkroot="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo rm -rf "$sdkroot/ndk"
+          df -h
+          avail=$(df --output=avail -k "$HOME" | tail -1)
+          echo "RUNNER_FREE_KIB=$avail"
+          test "$avail" -ge 12582912
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Prepare install verification script
+        shell: bash
+        run: |
+          cat > build/callproxy/private-smoke.sh <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          pkg=com.callproxy.assistant.s8
+          adb install -g build/callproxy/rebuilt.apk | tee evidence/install.txt
+          adb shell am start -W -n "$pkg/com.callproxy.demo.agent.ui.AgentActivity" | tee evidence/launch.txt
+          for i in $(seq 1 20); do
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$pkg/" > evidence/foreground.txt && break
+            sleep 2
+          done
+          test -s evidence/foreground.txt
+          adb shell pidof "$pkg" > evidence/pid.txt
+          adb shell input keyevent 4 || true
+          adb shell uiautomator dump /sdcard/callproxy-ui.xml || true
+          adb pull /sdcard/callproxy-ui.xml evidence/ui.xml || true
+          adb exec-out screencap -p > evidence/screen.png
+          adb logcat -b crash -d > evidence/crash.txt
+          ! grep -Fq "$pkg" evidence/crash.txt
+          echo REBUILT_INSTALL_AND_FOREGROUND=PASS | tee -a evidence/status.env
+          SH
+      - name: Install rebuilt APK and confirm foreground
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 600
+          script: bash build/callproxy/private-smoke.sh
+      - name: Prepare verified Korean UI APK
+        run: |
+          mkdir -p install-package
+          cp build/callproxy/rebuilt.apk install-package/CallProxyAssistant_Korean_UI_Test.apk
+          (cd install-package && sha256sum CallProxyAssistant_Korean_UI_Test.apk > SHA256SUMS.txt)
+      - name: Upload Korean UI test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CallProxyAssistant_Korean_UI_Test
+          path: |
+            install-package/
+            evidence/resource-changes.json
+            evidence/dex-changes.json
+            evidence/dex-unmapped-ui-candidates.json
+            evidence/dex-preserved-engine.json
+            evidence/ui.xml
+            evidence/screen.png
+            evidence/status.env
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Print failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          df -h
+          for f in evidence/resource-unmapped.json evidence/status.env evidence/install.txt evidence/launch.txt evidence/foreground.txt evidence/crash.txt; do
+            if [ -f "$f" ]; then echo "=== $f ==="; tail -80 "$f"; fi
+          done
