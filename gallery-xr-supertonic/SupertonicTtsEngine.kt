@@ -1,6 +1,5 @@
 package com.google.ai.edge.gallery.services.tts
 
-import kotlin.coroutines.EmptyCoroutineContext
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -155,176 +154,65 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
   }
 
   override fun synthesize(text:String, config:TtsConfig?):TtsOutput = TtsOutput.AudioStream(
-    channelFlow { synthesizeToSink(text, config) { send(it) } }.buffer(8).flowOn(Dispatchers.IO)
-  )
-
-  /** One native clause queue and one serial synthesis worker per LLM reply. */
-  internal suspend fun streamReply(
-    config: TtsConfig,
-    receive: suspend ((String, Boolean) -> Unit) -> Unit,
-    onClause: suspend (String) -> Unit,
-    reprepare: suspend () -> SupertonicTtsEngine,
-    sink: suspend (ByteArray, Long) -> Unit,
-  ): Boolean = coroutineScope {
-    val sessionEpoch = epoch.get()
-    val handle = NativeClauseQueue.create()
-    var wrote = false
-    val worker = launch(Dispatchers.IO) {
-      var index = 0
-      var renderer = this@SupertonicTtsEngine
-      while (true) {
-        ensureActive()
-        val scalars = NativeClauseQueue.take(handle) ?: break
-        val text = TtsTextNormalizer.cleanMarkdownForSpeech(String(scalars, 0, scalars.size), stripEmojis = true)
-        if (text.isBlank()) continue
-        checkGeneration(sessionEpoch)
-        val trace = SpeechTimeline.nextId()
-        val steps = if (index++ == 0) 4 else 8
-        SpeechTimeline.event("SESSION_CLAUSE_BEGIN", trace, text, "steps=$steps")
-        onClause(text)
-        val clauseConfig = config.copy(traceId = trace, supertonicSteps = steps)
-        var sent = false
-        suspend fun render() {
-          renderer.synthesizeToSink(text, clauseConfig, sessionEpoch = sessionEpoch) { bytes ->
-            checkGeneration(sessionEpoch)
-            sink(bytes, trace)
-            sent = true
-            wrote = true
-          }
-        }
+    channelFlow {
+      val jobEpoch=epoch.get()
+      lock.withLock {
+        val native=engine ?: throw TtsServiceError.EngineUnavailable("Supertonic not prepared")
+        val effective=config ?: prepared ?: throw TtsServiceError.EngineUnavailable("No config")
+        val lang=MIXED_LANGUAGE_CODE
+        val sid=(effective.voiceId?.toIntOrNull() ?: 0).coerceIn(0,native.numSpeakers()-1)
+        val rate=native.sampleRate()
+        val resampler=PcmResampler(rate)
+        mutableStatus.value=TtsServiceStatus.Synthesizing
+        var samplesOut=0L
+        val producer=this
         try {
-          render()
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          if (sent) throw e
-          checkGeneration(sessionEpoch)
-          renderer = reprepare()
-          render()
-        }
-        SpeechTimeline.event("SESSION_CLAUSE_END", trace)
-      }
-    }
-    try {
-      receive { delta, done ->
-        checkGeneration(sessionEpoch)
-        if (delta.isNotEmpty()) NativeClauseQueue.append(handle, delta.codePoints().toArray())
-        SpeechTimeline.event("SESSION_APPEND", detail = "chars=${delta.length} final=$done")
-        if (done) NativeClauseQueue.finish(handle)
-      }
-      NativeClauseQueue.finish(handle)
-      worker.join()
-    } finally {
-      NativeClauseQueue.cancel(handle)
-      withContext(NonCancellable) {
-        worker.cancelAndJoin()
-        NativeClauseQueue.release(handle)
-      }
-    }
-    wrote
-  }
-
-  private fun checkGeneration(expected: Long) {
-    if (epoch.get() != expected) throw CancellationException("Supertonic response cancelled")
-  }
-
-  // Direct sink for XR dialogue: no whole-callback array or per-segment PCM channel.
-  // Native model, language, speaker, speed and steps are unchanged.
-  internal suspend fun synthesizeToSink(text:String, config:TtsConfig?, sink:suspend (ByteArray)->Unit) =
-    synthesizeToSink(text, config, null, sink)
-
-  private suspend fun synthesizeToSink(text:String, config:TtsConfig?, sessionEpoch:Long?, sink:suspend (ByteArray)->Unit) = withContext(Dispatchers.IO) {
-    val jobEpoch=epoch.get()
-    val owner=currentCoroutineContext()
-    val traceId=config?.traceId ?: 0
-    SpeechTimeline.event("NATIVE_LOCK_WAIT", traceId, text)
-    lock.withLock {
-      SpeechTimeline.event("NATIVE_LOCK_ACQUIRED", traceId, text)
-      sessionEpoch?.let { checkGeneration(it) }
-      val native=engine ?: throw TtsServiceError.EngineUnavailable("Supertonic not prepared")
-      val effective=config ?: prepared ?: throw TtsServiceError.EngineUnavailable("No config")
-      val lang=MIXED_LANGUAGE_CODE
-      val sid=(effective.voiceId?.toIntOrNull() ?: 0).coerceIn(0,native.numSpeakers()-1)
-      val resampler=PcmResampler(native.sampleRate())
-      mutableStatus.value=TtsServiceStatus.Synthesizing
-      var samplesOut=0L
-      var chunks=0L
-      try {
-        Log.i(TAG,"SYNTHESIS_BEGIN lang=$lang sid=$sid steps=${effective.supertonicSteps ?: 8} chars="+text.length+" instance="+System.identityHashCode(native)+" t="+android.os.SystemClock.elapsedRealtime())
-        SpeechTimeline.event("NATIVE_GENERATE_BEGIN", traceId, text)
-        native.generateWithConfigAndCallback(text,GenerationConfig(sid=sid,speed=effective.speed ?: 1f,numSteps=effective.supertonicSteps ?: 8,extra=if (sessionEpoch != null) mapOf("lang" to lang, "session_clause" to "1") else mapOf("lang" to lang)), NativeAudioCallback { samples ->
-          SpeechTimeline.event("NATIVE_PCM_CALLBACK", traceId, detail="samples=${samples.size} sampleOffset=$samplesOut")
-          if(!owner.isActive || epoch.get()!=jobEpoch) 0
-          else {
-            SpeechTimeline.event("RESAMPLE_BEGIN", traceId)
-            val sent=resampler.convertToSink(samples) { pcm ->
-              if(!owner.isActive || epoch.get()!=jobEpoch) false
-              else {
+          Log.i(TAG,"SYNTHESIS_BEGIN lang=$lang sid=$sid steps=${effective.supertonicSteps ?: 8} chars="+text.length+" instance="+System.identityHashCode(native)+" t="+android.os.SystemClock.elapsedRealtime())
+          native.generateWithConfigAndCallback(text,GenerationConfig(sid=sid,speed=effective.speed ?: 1f,numSteps=effective.supertonicSteps ?: 8,extra=mapOf("lang" to lang)), NativeAudioCallback { samples ->
+            if(!producer.isActive || epoch.get()!=jobEpoch) 0
+            else {
+              val pcm=resampler.convert(samples)
+              if(pcm.isNotEmpty()) {
+                // Block only the native producer on bounded-channel backpressure.
                 if(samplesOut==0L) Log.i(TAG,"FIRST_PCM lang=$lang sid=$sid t="+android.os.SystemClock.elapsedRealtime())
-                SpeechTimeline.event("PCM_SEND_BEGIN", traceId, detail="bytes=${pcm.size}")
-                runBlocking(owner[Job] ?: EmptyCoroutineContext) {
-                  owner.ensureActive()
-                  sink(pcm)
-                }
-                SpeechTimeline.event("PCM_SEND_END", traceId, detail="bytes=${pcm.size}")
-                samplesOut+=pcm.size/2
-                chunks++
-                if(chunks==1L) Log.i(TAG,"XR_NATIVE_PCM_SINK_FIRST bytes="+pcm.size+" t="+android.os.SystemClock.elapsedRealtime())
-                true
-              }
+                val sent=runBlocking { runCatching { producer.send(pcm) }.isSuccess }
+                if(!sent) 0 else { samplesOut+=pcm.size/2; if(epoch.get()==jobEpoch) 1 else 0 }
+              } else 1
             }
-            SpeechTimeline.event("RESAMPLE_END", traceId, detail="success=$sent samples24k=$samplesOut")
-            if(sent && owner.isActive && epoch.get()==jobEpoch) 1 else 0
+          })
+          if(epoch.get()==jobEpoch && producer.isActive) {
+            check(samplesOut>0) { "Supertonic produced no PCM" }
+            Log.i(TAG,"SYNTHESIS_OK lang=$lang sid=$sid samples24k=$samplesOut")
           }
-        })
-        SpeechTimeline.event("NATIVE_GENERATE_END", traceId, detail="samples24k=$samplesOut")
-        owner.ensureActive()
-        if(epoch.get()==jobEpoch) {
-          check(samplesOut>0) { "Supertonic produced no PCM" }
-          check(samplesOut==resampler.outputSamples) { "PCM sample accounting mismatch" }
-          Log.i(TAG,"SYNTHESIS_OK lang=$lang sid=$sid samples24k=$samplesOut")
-          Log.i(TAG,"XR_NATIVE_PCM_SINK_COMPLETE chunks=$chunks samples=$samplesOut")
-        }
-      } catch(e: CancellationException) { throw e }
-      catch(e: Exception) { mutableStatus.value=TtsServiceStatus.Failed(e); throw e }
-      finally { if(mutableStatus.value==TtsServiceStatus.Synthesizing) mutableStatus.value=TtsServiceStatus.Ready }
-    }
-  }
+        } catch(e: CancellationException) { throw e }
+        catch(e: Exception) { mutableStatus.value=TtsServiceStatus.Failed(e); throw e }
+        finally { if(mutableStatus.value==TtsServiceStatus.Synthesizing) mutableStatus.value=TtsServiceStatus.Ready }
+      }
+    }.buffer(8).flowOn(Dispatchers.IO)
+  )
   // JNI expects invoke(float[]): java.lang.Integer, not an erased indy lambda.
   @androidx.annotation.Keep
   private class NativeAudioCallback(private val body: (FloatArray) -> Int) : (FloatArray) -> Int {
     override fun invoke(samples: FloatArray): Int = body(samples)
   }
   // Continuous linear resampling; preserves interpolation state across native callbacks.
-  internal class PcmResampler(private val rate:Int) {
+  private class PcmResampler(private val rate:Int) {
     private var next=0.0
     private var index=0L
     private var last=0f
-    // Port of stable StreamingAacPcmDecoder.pushSample / flushPcm:
-    // 32ms at the unchanged 24kHz output rate, flush tail per native callback.
-    private val pcm=java.io.ByteArrayOutputStream(1536)
-    var outputSamples=0L
-      private set
-    private fun flushPcm(sink:(ByteArray)->Boolean):Boolean {
-      if(pcm.size()==0) return true
-      val data=pcm.toByteArray()
-      pcm.reset()
-      return sink(data)
-    }
-    fun convertToSink(samples:FloatArray,sink:(ByteArray)->Boolean):Boolean {
+    fun convert(samples:FloatArray):ByteArray {
       require(rate>0)
+      val out=java.io.ByteArrayOutputStream()
       for(s in samples) {
         while(next<=index.toDouble()) {
           val f=if(index==0L) s else last+(s-last)*(next-(index-1)).toFloat()
           val n=(f.coerceIn(-1f,1f)*32767).toInt()
-          pcm.write(n and 255); pcm.write((n shr 8) and 255)
+          out.write(n and 255); out.write((n shr 8) and 255)
           next+=rate/24000.0
-          outputSamples++
-          if(pcm.size()>=1536 && !flushPcm(sink)) return false
         }
         last=s; index++
       }
-      return flushPcm(sink)
+      return out.toByteArray()
     }
   }
   override fun pause() {}
