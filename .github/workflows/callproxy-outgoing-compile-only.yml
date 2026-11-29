@@ -4,7 +4,7 @@ on:
     branches: [test/callproxy-outgoing-ai-20261130]
     paths: ['.github/workflows/callproxy-outgoing-compile-only.yml', 'tools/callproxy_outgoing/**']
 permissions:
-  contents: read
+  contents: write
 jobs:
   compile:
     runs-on: ubuntu-24.04
@@ -59,6 +59,14 @@ jobs:
           "$bt/zipalign" -c -P 16 4 w/CallProxy_Outgoing_Experimental_UNSIGNED.apk
           sha256sum w/CallProxy_Outgoing_Experimental_UNSIGNED.apk > evidence/unsigned-sha.txt
           echo 'COMPILE_ONLY=PASS; NO_SIGNED_UPDATE: ORIGINAL_PRIVATE_KEY_UNAVAILABLE' | tee evidence/status.txt
+      - name: Publish compiled unsigned APK without replacing existing signer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="callproxy-outgoing-unsigned-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" w/CallProxy_Outgoing_Experimental_UNSIGNED.apk evidence/unsigned-sha.txt evidence/input-cert.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy AI outgoing 100 - unsigned experimental build" --notes "Compiled APK only. Not installable until signed with the original installed APK key. Original data, package and model storage layout unchanged. No runtime telephony validation." --prerelease
+          echo "APK_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/CallProxy_Outgoing_Experimental_UNSIGNED.apk"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
