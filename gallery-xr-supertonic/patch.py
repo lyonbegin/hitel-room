@@ -660,3 +660,575 @@ s=s.replace(anchor,'''    val hud=com.google.ai.edge.gallery.customtasks.xrlangu
     android.util.Log.i("HITEL_SUPERTONIC","HUD_NO_TAG_NO_LENGTH_GATE_PASS")
 '''+anchor,1)
 test.write_text(s)
+
+# Diagnostic-only PCM trace; original statements remain byte-for-byte unchanged.
+_PCM_TRACE_SPECS = [
+  [
+    "ui/llmchat/LlmChatModelHelper.kt",
+    "resultListener(text, false, thinking)",
+    "B",
+    "LLM_PARTIAL",
+    "chars=${text.length}",
+    0
+  ],
+  [
+    "ui/llmchat/LlmChatModelHelper.kt",
+    "resultListener(\"\", true, null)",
+    "B",
+    "LLM_DONE",
+    "",
+    1
+  ],
+  [
+    "ui/llmchat/LlmChatModelHelper.kt",
+    "resultListener(\"\", true, null)",
+    "B",
+    "LLM_CANCEL_DONE",
+    "",
+    2
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "startStreamingTts(persona)",
+    "B",
+    "TURN_START",
+    "turn=$turnEpoch",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "resultListener = { partialResult, done, _ ->",
+    "A",
+    "XR_CALLBACK",
+    "turn=$turnEpoch chars=${partialResult.length} done=$done",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "if (streamingState.isReplyComplete && !sawReplyClose) {",
+    "B",
+    "XR_REPLY_STATE",
+    "turn=$turnEpoch complete=${streamingState.isReplyComplete} sawClose=$sawReplyClose",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "if (done) {",
+    "B",
+    "XR_DONE_CHECK",
+    "turn=$turnEpoch done=$done",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "enqueueMixedReply(streamingState.replyWithTargetTags.ifEmpty { parsed.replyWithTargetTags }, true)",
+    "B",
+    "FINAL_SEND",
+    "turn=$turnEpoch",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "finishStreamingTts()",
+    "B",
+    "FINISH_REQUEST",
+    "turn=$turnEpoch",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "val sent = ttsChannel?.trySend(MultilingualTtsSegment(text = part, languageCode = \"na\", isTargetLanguage = false))",
+    "B",
+    "TEXT_SEND_BEGIN",
+    "turn=$turnEpoch q=${System.identityHashCode(ttsChannel)} chars=${part.length} hash=${part.hashCode()} done=$done",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt",
+    "val sent = ttsChannel?.trySend(MultilingualTtsSegment(text = part, languageCode = \"na\", isTargetLanguage = false))",
+    "A",
+    "TEXT_SEND_RETURN",
+    "q=${System.identityHashCode(ttsChannel)} ok=${sent?.isSuccess} hash=${part.hashCode()}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/models/XrMixedSpeechBuffer.kt",
+    "if (end < 0 && !done) break",
+    "B",
+    "BOUNDARY",
+    "done=$done end=$end chars=${rest.length}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/models/XrMixedSpeechBuffer.kt",
+    "return out",
+    "B",
+    "BUFFER_RETURN",
+    "done=$done parts=${out.size} committed=${committed.length}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "ttsChannel?.close()",
+    "B",
+    "TEXT_CLOSE_BEGIN",
+    "q=${System.identityHashCode(ttsChannel)}",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "ttsChannel?.close()",
+    "A",
+    "TEXT_CLOSE_RETURN",
+    "q=${System.identityHashCode(ttsChannel)}",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "ttsChannel = channel",
+    "A",
+    "TEXT_CHANNEL_CREATED",
+    "q=${System.identityHashCode(channel)} epoch=$playbackEpoch",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "previousPlaybackJob?.cancelAndJoin()",
+    "B",
+    "SETUP_WAIT_BEGIN",
+    "epoch=$playbackEpoch",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "pendingStopJob?.join()",
+    "A",
+    "SETUP_WAIT_RETURN",
+    "epoch=$playbackEpoch",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "prepareTtsJob?.join()",
+    "A",
+    "PREPARE_RETURN",
+    "epoch=$playbackEpoch",
+    2
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "block()",
+    "B",
+    "PLAYBACK_BLOCK_ENTER",
+    "epoch=$playbackEpoch",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "val preparedQueue = Channel<PreparedTtsSegment>(capacity = Channel.UNLIMITED)",
+    "A",
+    "PREPARED_CREATED",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "val producerJob =",
+    "B",
+    "PRODUCER_LAUNCH",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "segmentsFlow.collect { segment ->",
+    "A",
+    "TEXT_RECEIVE",
+    "q=${System.identityHashCode(preparedQueue)} chars=${segment.text.length} hash=${segment.text.hashCode()} filler=${segment.isFiller}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "val unusedSend = pcmChannel.trySend(slice)",
+    "A",
+    "FILLER_PCM_SEND",
+    "pcmQ=${System.identityHashCode(pcmChannel)} chunk=${System.identityHashCode(slice)} bytes=${slice.size} ok=${unusedSend.isSuccess}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "return@collect",
+    "B",
+    "FILLER_PREPARED",
+    "q=${System.identityHashCode(preparedQueue)} pcmQ=${System.identityHashCode(pcmChannel)} ok=${unused.isSuccess}",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "val streamJob =",
+    "B",
+    "PREPARED_SEND",
+    "q=${System.identityHashCode(preparedQueue)} pcmQ=${System.identityHashCode(pcmChannel)} ok=${unused.isSuccess} chars=${segment.text.length} filler=${segment.isFiller}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "stream.flow.collect { chunk ->",
+    "A",
+    "ENGINE_PCM_RECEIVE",
+    "pcmQ=${System.identityHashCode(pcmChannel)} chunk=${System.identityHashCode(chunk)} bytes=${chunk.size}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "val unusedSend = pcmChannel.trySend(chunk)",
+    "A",
+    "PCM_QUEUE_SEND",
+    "pcmQ=${System.identityHashCode(pcmChannel)} chunk=${System.identityHashCode(chunk)} bytes=${chunk.size} ok=${unusedSend.isSuccess}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "pcmChannel.close()",
+    "B",
+    "PCM_CLOSE_BEGIN",
+    "pcmQ=${System.identityHashCode(pcmChannel)}",
+    2
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "pcmChannel.close()",
+    "A",
+    "PCM_CLOSE_RETURN",
+    "pcmQ=${System.identityHashCode(pcmChannel)}",
+    2
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "preparedQueue.close()",
+    "B",
+    "PREPARED_CLOSE_BEGIN",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "preparedQueue.close()",
+    "A",
+    "PREPARED_CLOSE_RETURN",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "var usedStreamingTrack = false",
+    "B",
+    "PRODUCER_LAUNCH_RETURN",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "for (prepared in preparedQueue) {",
+    "B",
+    "CONSUMER_ENTER",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "for (prepared in preparedQueue) {",
+    "A",
+    "PREPARED_RECEIVE",
+    "q=${System.identityHashCode(preparedQueue)} chars=${prepared.rawText.length} hash=${prepared.rawText.hashCode()} filler=${prepared.isFiller}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "val wroteAudio =",
+    "B",
+    "PLAYSTREAM_CALL",
+    "pcmQ=${System.identityHashCode(prepared.pcmChannel)} filler=${prepared.isFiller}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "if (wroteAudio) {",
+    "B",
+    "PLAYSTREAM_RETURN",
+    "pcmQ=${System.identityHashCode(prepared.pcmChannel)} wrote=$wroteAudio",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "prepared.playbackDone.complete(Unit)",
+    "B",
+    "PLAYBACK_DONE",
+    "pcmQ=${System.identityHashCode(prepared.pcmChannel)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "producerJob.join()",
+    "B",
+    "CONSUMER_EXIT",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt",
+    "producerJob.join()",
+    "A",
+    "PRODUCER_JOIN_RETURN",
+    "q=${System.identityHashCode(preparedQueue)}",
+    0
+  ],
+  [
+    "services/tts/SupertonicTtsEngine.kt",
+    "val pcm=resampler.convert(samples)",
+    "B",
+    "NATIVE_PCM_CALLBACK",
+    "samples=${samples.size} hash=${text.hashCode()} epoch=$jobEpoch",
+    0
+  ],
+  [
+    "services/tts/SupertonicTtsEngine.kt",
+    "val pcm=resampler.convert(samples)",
+    "A",
+    "RESAMPLE_RETURN",
+    "chunk=${System.identityHashCode(pcm)} bytes=${pcm.size} hash=${text.hashCode()}",
+    0
+  ],
+  [
+    "services/tts/SupertonicTtsEngine.kt",
+    "val sent=runBlocking { runCatching { producer.send(pcm) }.isSuccess }",
+    "B",
+    "ENGINE_SEND_BEGIN",
+    "chunk=${System.identityHashCode(pcm)} bytes=${pcm.size}",
+    0
+  ],
+  [
+    "services/tts/SupertonicTtsEngine.kt",
+    "val sent=runBlocking { runCatching { producer.send(pcm) }.isSuccess }",
+    "A",
+    "ENGINE_SEND_RETURN",
+    "chunk=${System.identityHashCode(pcm)} ok=$sent",
+    0
+  ],
+  [
+    "services/tts/SupertonicTtsEngine.kt",
+    "if(epoch.get()==jobEpoch && producer.isActive) {",
+    "B",
+    "NATIVE_RETURN",
+    "hash=${text.hashCode()} samples24k=$samplesOut epoch=$jobEpoch",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "val (track, initialFrames) = getOrCreateTrackWithFrameOffset()",
+    "B",
+    "TRACK_ACQUIRE_BEGIN",
+    "",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "val (track, initialFrames) = getOrCreateTrackWithFrameOffset()",
+    "A",
+    "TRACK_ACQUIRE_RETURN",
+    "track=${System.identityHashCode(track)} initialFrames=$initialFrames",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "pcmFlow.collect { pcmChunk ->",
+    "A",
+    "PLAYER_PCM_RECEIVE",
+    "track=${System.identityHashCode(track)} chunk=${System.identityHashCode(pcmChunk)} bytes=${pcmChunk.size}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "val written = writeChunk(track, pcmChunk)",
+    "B",
+    "PLAYER_WRITE_CALL",
+    "chunk=${System.identityHashCode(pcmChunk)} bytes=${pcmChunk.size}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "val written = writeChunk(track, pcmChunk)",
+    "A",
+    "PLAYER_WRITE_RETURN",
+    "chunk=${System.identityHashCode(pcmChunk)} written=$written",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "if (totalBytesWritten <= 0L) {",
+    "B",
+    "PCM_FLOW_END",
+    "bytes=$totalBytesWritten",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "awaitDrain(track = track, initialFrames = initialFrames, totalBytesWritten = totalBytesWritten)",
+    "B",
+    "DRAIN_CALL",
+    "bytes=$totalBytesWritten",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "awaitDrain(track = track, initialFrames = initialFrames, totalBytesWritten = totalBytesWritten)",
+    "A",
+    "DRAIN_RETURN",
+    "bytes=$totalBytesWritten",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "existing.play()",
+    "B",
+    "TRACK_REUSE_PLAY_BEGIN",
+    "track=${System.identityHashCode(existing)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "existing.play()",
+    "A",
+    "TRACK_REUSE_PLAY_RETURN",
+    "track=${System.identityHashCode(existing)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "track.play()",
+    "B",
+    "TRACK_NEW_PLAY_BEGIN",
+    "track=${System.identityHashCode(track)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "track.play()",
+    "A",
+    "TRACK_NEW_PLAY_RETURN",
+    "track=${System.identityHashCode(track)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "val written = track.write(pcmChunk, 0, pcmChunk.size)",
+    "B",
+    "AUDIO_WRITE_BEGIN",
+    "track=${System.identityHashCode(track)} chunk=${System.identityHashCode(pcmChunk)} bytes=${pcmChunk.size} head=${runCatching { track.playbackHeadPosition }.getOrDefault(-1)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "val written = track.write(pcmChunk, 0, pcmChunk.size)",
+    "A",
+    "AUDIO_WRITE_RETURN",
+    "track=${System.identityHashCode(track)} chunk=${System.identityHashCode(pcmChunk)} written=$written head=${runCatching { track.playbackHeadPosition }.getOrDefault(-1)}",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "if (currentHead >= targetHead) return",
+    "B",
+    "DRAIN_CHECK",
+    "head=$currentHead target=$targetHead",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "override fun onMarkerReached(t: AudioTrack?) {",
+    "A",
+    "DRAIN_MARKER",
+    "target=$targetHead",
+    0
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "cont.resume(Unit)",
+    "B",
+    "DRAIN_RESUME_MARKER",
+    "target=$targetHead",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "cont.resume(Unit)",
+    "B",
+    "DRAIN_RESUME_FALLBACK",
+    "target=$targetHead",
+    2
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "track.pause()",
+    "B",
+    "TRACK_PAUSE",
+    "track=${System.identityHashCode(track)}",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "track.flush()",
+    "B",
+    "TRACK_FLUSH",
+    "track=${System.identityHashCode(track)}",
+    1
+  ],
+  [
+    "customtasks/xrlanguageteacher/services/PcmAudioStreamPlayer.kt",
+    "track.stop()",
+    "B",
+    "TRACK_STOP",
+    "track=${System.identityHashCode(track)}",
+    1
+  ],
+  [
+    "services/tts/TtsAudioStreamFormat.kt",
+    "setStartThresholdInFrames(1)",
+    "B",
+    "TRACK_THRESHOLD_SET",
+    "requested=1",
+    0
+  ],
+  [
+    "services/tts/TtsAudioStreamFormat.kt",
+    "setStartThresholdInFrames(1)",
+    "A",
+    "TRACK_THRESHOLD_RETURN",
+    "actual=${startThresholdInFrames}",
+    0
+  ]
+]
+for _trace_path in dict.fromkeys(item[0] for item in _PCM_TRACE_SPECS):
+    _trace_file = base / _trace_path
+    _trace_original = _trace_file.read_text()
+    _trace_lines = _trace_original.splitlines(keepends=True)
+    _trace_inserts = {}
+    for _, anchor, side, event, fields, occurrence in (item for item in _PCM_TRACE_SPECS if item[0] == _trace_path):
+        hits = [i for i, line in enumerate(_trace_lines) if line.strip() == anchor]
+        assert hits and (len(hits) == 1 if not occurrence else len(hits) >= occurrence), (_trace_path, event, hits)
+        i = hits[(occurrence or 1) - 1]
+        original = _trace_lines[i]
+        indent = original[:len(original)-len(original.lstrip())]
+        if side == "A" and original.rstrip().endswith("{"):
+            indent += "  "
+        statement = indent + 'android.util.Log.i("HITEL_PCM_TRACE", "' + event + ' tNs=${android.os.SystemClock.elapsedRealtimeNanos()} th=${Thread.currentThread().name}' + (' ' + fields if fields else '') + '")\n'
+        _trace_inserts.setdefault(i + (side == "A"), []).append(statement)
+    _trace_out = []
+    for i in range(len(_trace_lines)+1):
+        _trace_out.extend(_trace_inserts.get(i, []))
+        if i < len(_trace_lines):
+            _trace_out.append(_trace_lines[i])
+    _trace_result = ''.join(_trace_out)
+    assert ''.join(line for line in _trace_result.splitlines(keepends=True) if 'android.util.Log.i("HITEL_PCM_TRACE", ' not in line) == _trace_original
+    _trace_file.write_text(_trace_result)
+print("HITEL_PCM_TRACE_LOG_ONLY_APPLIED", len(_PCM_TRACE_SPECS))
