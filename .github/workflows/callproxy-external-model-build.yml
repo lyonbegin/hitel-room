@@ -1,0 +1,173 @@
+name: CallProxy Korean Lite incremental external models
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-external-model-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_TAG: callproxy-external-model-base-20261129-v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache/restore@v4
+        id: base-cache
+        with:
+          path: base/
+          key: callproxy-ko-lite-57d24ee48a7549a6-split-v1
+      - name: Find existing small baseline
+        id: base
+        run: |
+          set -euo pipefail
+          mkdir -p base input dist evidence tools-bin
+          if [ -f base/base-lite.apk ] && [ -d base/smali ]; then
+            echo have_base=true >> "$GITHUB_OUTPUT"
+            echo CACHE_BASE_REUSED
+          elif gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'CallProxyAssistant_Korean_Base_unsigned.apk' --dir input
+            cp input/CallProxyAssistant_Korean_Base_unsigned.apk base/base-lite.apk
+            unzip -p base/base-lite.apk classes.dex > base/classes.dex
+            echo have_base=true >> "$GITHUB_OUTPUT"
+            echo SMALL_BASE_RELEASE_REUSED
+          else
+            echo have_base=false >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.base.outputs.have_base == 'false'
+        with:
+          name: CallProxyAssistant_Korean_UI_Test
+          run-id: 46264528440
+          github-token: ${{ github.token }}
+          repository: lyonbegin/hitel-room
+          path: input
+      - name: Separate the exact original models once
+        if: steps.base.outputs.have_base == 'false'
+        run: |
+          set -euo pipefail
+          apk=$(find input -name CallProxyAssistant_Korean_UI_Test.apk -type f -print -quit)
+          test -n "$apk"
+          python3 tools/callproxy_external/split.py "$apk" base dist/CallProxy_AI_Models.zip | tee evidence/split.txt
+          cp base/base-lite.apk dist/CallProxyAssistant_Korean_Base_unsigned.apk
+          (cd dist && sha256sum CallProxy_AI_Models.zip CallProxyAssistant_Korean_Base_unsigned.apk > MODEL_SHA256SUMS.txt)
+          if ! gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$BASE_TAG" dist/CallProxy_AI_Models.zip dist/CallProxyAssistant_Korean_Base_unsigned.apk dist/MODEL_SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'CallProxy external model pack and cached Korean baseline' --notes 'Original ASR and Observer model files, hash-verified. Import the model ZIP once. Baseline APK is unsigned and intended for incremental builds.' --prerelease
+          fi
+          rm -rf input
+      - name: Reassemble only changed DEX and compile new importer
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o tools-bin/baksmali.jar
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/smali-3.0.10-fat-release.jar -o tools-bin/smali.jar
+          printf '%s\n' '37ae4a41a8886e15c20b8362fa4250f96bbdb55e1a608199ad8b5dff068b588f  tools-bin/baksmali.jar' '32fa0e88a6c397b3922201adf5f3e534fbaed5a663c71d0c558c3ddce0af844a  tools-bin/smali.jar' | sha256sum -c -
+          if [ ! -d base/smali ]; then
+            java -jar tools-bin/baksmali.jar disassemble --api 29 -o base/smali base/classes.dex
+          fi
+          cp -a base/smali work-smali
+          python3 tools/callproxy_external/patch.py work-smali
+          diff -qr base/smali work-smali > evidence/changed-smali.txt || test "$?" = 1
+          cat evidence/changed-smali.txt
+          test "$(wc -l < evidence/changed-smali.txt)" = 1
+          grep -F 'AgentActivity.smali' evidence/changed-smali.txt
+          java -jar tools-bin/smali.jar assemble --api 29 -o rebuilt.dex work-smali
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          bt="$sdk/build-tools/35.0.0"
+          if [ ! -x "$bt/d8" ]; then "$sdk/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'; fi
+          androidjar=$(find "$sdk/platforms" -maxdepth 2 -name android.jar | sort -V | tail -1)
+          test -f "$androidjar"
+          mkdir -p java-classes helper-dex
+          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$androidjar" -d java-classes tools/callproxy_external/ExternalModels.java
+          (cd java-classes && jar cf ../helper.jar .)
+          "$bt/d8" --min-api 29 --lib "$androidjar" --output helper-dex helper.jar
+          python3 - <<'PY'
+          import pathlib,zipfile,shutil,re,json
+          with zipfile.ZipFile('base/base-lite.apk') as orig,zipfile.ZipFile('lite-unsigned-raw.apk','w') as out:
+              ns=[int(m[1] or 1) for n in orig.namelist() if (m:=re.fullmatch(r'classes(\d*)\.dex',n))]
+              name='classes'+str(max(ns)+1)+'.dex'
+              for i in orig.infolist():
+                  if i.filename=='classes.dex':out.writestr(i,pathlib.Path('rebuilt.dex').read_bytes());continue
+                  with orig.open(i) as src,out.open(i,'w') as dst:shutil.copyfileobj(src,dst,1024*1024)
+              out.write('helper-dex/classes.dex',name,compress_type=zipfile.ZIP_DEFLATED)
+          with zipfile.ZipFile('base/base-lite.apk') as a,zipfile.ZipFile('lite-unsigned-raw.apk') as b:
+              assert all(a.getinfo(n).CRC==b.getinfo(n).CRC and a.getinfo(n).file_size==b.getinfo(n).file_size for n in a.namelist() if n!='classes.dex')
+              assert not any(n.startswith('assets/models/') for n in b.namelist())
+              assert b.read('resources.arsc')==a.read('resources.arsc')
+              assert b.read('AndroidManifest.xml')==a.read('AndroidManifest.xml')
+              print('ORIGINAL_RESOURCES_AND_NATIVE_ENTRIES_PRESERVED')
+              print('CHANGED_ENTRIES=classes.dex,'+name)
+          PY
+          "$bt/zipalign" -P 16 -f 4 lite-unsigned-raw.apk dist/CallProxyAssistant_Korean_Lite_unsigned.apk
+          "$bt/zipalign" -c -P 16 4 dist/CallProxyAssistant_Korean_Lite_unsigned.apk
+          cp tools/callproxy_external/Sign-CallProxy.ps1 dist/
+          stat -c 'LITE_UNSIGNED_BYTES=%s' dist/CallProxyAssistant_Korean_Lite_unsigned.apk
+      - uses: actions/cache/save@v4
+        if: steps.base-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: base/
+          key: callproxy-ko-lite-57d24ee48a7549a6-split-v1
+      - name: Sign with private fixed secret when configured, otherwise smoke-only identity
+        env:
+          SIGNING_B64: ${{ secrets.CALLPROXY_TEST_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          key="$RUNNER_TEMP/callproxy-test.jks"
+          if [ -n "$SIGNING_B64" ]; then
+            printf '%s' "$SIGNING_B64" | base64 -d > "$key"
+            echo FIXED_SIGNER_CONFIGURED=YES | tee evidence/signing-mode.txt
+            echo "SIGNED_APK=CallProxyAssistant_Korean_Lite.apk" >> "$GITHUB_ENV"
+            name=CallProxyAssistant_Korean_Lite.apk
+          else
+            keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias callproxydebug -dname 'CN=CallProxy one-time smoke test only' -keyalg RSA -keysize 2048 -validity 30
+            echo FIXED_SIGNER_CONFIGURED=NO | tee evidence/signing-mode.txt
+            echo "SIGNED_APK=CallProxyAssistant_Korean_Lite_Temporary_Test.apk" >> "$GITHUB_ENV"
+            name=CallProxyAssistant_Korean_Lite_Temporary_Test.apk
+          fi
+          "$bt/apksigner" sign --alignment-preserved true --ks "$key" --ks-key-alias callproxydebug --ks-pass pass:android --key-pass pass:android --out "dist/$name" dist/CallProxyAssistant_Korean_Lite_unsigned.apk
+          "$bt/apksigner" verify --verbose --print-certs "dist/$name" | tee evidence/signature.txt
+          "$bt/zipalign" -c -P 16 4 "dist/$name"
+          rm -f "$key"
+      - name: Free emulator disk
+        run: |
+          rm -rf work-smali java-classes helper-dex tools-bin input
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$ANDROID_HOME/ndk"
+          df -h
+          test "$(df --output=avail -k "$HOME" | tail -1)" -ge 12582912
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Smoke install and verify home button
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 600
+          script: bash tools/callproxy_external/smoke.sh
+      - name: Publish lightweight APK and signing helper
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum "$SIGNED_APK" CallProxyAssistant_Korean_Lite_unsigned.apk > APK_SHA256SUMS.txt)
+          tag="callproxy-korean-lite-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" "dist/$SIGNED_APK" dist/CallProxyAssistant_Korean_Lite_unsigned.apk dist/Sign-CallProxy.ps1 dist/APK_SHA256SUMS.txt evidence/signature.txt evidence/signing-mode.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'CallProxy Korean Lite external model installer' --notes "Only AgentActivity DEX and new model-import helper changed; resources and native libraries reused. See signing-mode.txt. Models are separate under $BASE_TAG." --prerelease
+          echo "APK_RELEASE_TAG=$tag"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: callproxy-lite-test-evidence
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: warn
