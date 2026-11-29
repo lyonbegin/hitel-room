@@ -1,0 +1,38 @@
+name: CallProxy mode gate and resource ID audit
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-mode-gate-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          mkdir -p w
+          curl -fLsS https://github.com/lyonbegin/hitel-room/releases/download/callproxy-korean-stt-lite-46272636985-1/CallProxyAssistant_Korean_Lite_Temporary_Test.apk -o w/app.apk
+          unzip -p w/app.apk classes.dex > w/classes.dex
+          curl -fLsS https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o w/b.jar
+          java -jar w/b.jar d --api 29 -o w/s w/classes.dex
+          bt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          "$bt" dump resources w/app.apk > w/resources.txt
+          grep -A5 -E 'resource 0x7f0d005[de]|resource 0x7f0d006[4789c]' w/resources.txt || true
+          python3 - <<'PY'
+          import pathlib,re
+          root=pathlib.Path('w/s')
+          for p in root.rglob('*.smali'):
+              rel=str(p.relative_to(root))
+              if not rel.startswith(('com/callproxy/','f0/','d0/','b0/','e0/')):continue
+              for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',p.read_text()):
+                  t=m[0]; sig=t.splitlines()[0]
+                  if not (any(k in t for k in ['0x7f0d005e','Lb0/q;->R:Z','->maintainWarmup()','->a()Ljava/lang/String;']) and ('AgentActivity' in rel or rel.startswith(('f0/','d0/'))) or rel=='b0/q.smali' and ('->R:Z' in t or '->j()' in sig) or rel=='e0/j.smali' and ' c()V' in sig):continue
+                  print('METHOD',rel,sig)
+                  print(t if len(t)<20000 else '\n'.join(x for x in t.splitlines() if 'invoke-' in x or 'iget-' in x or 'iput-' in x or 'const-string' in x or 'return-' in x or 'if-' in x))
+                  print('END_METHOD')
+          PY
