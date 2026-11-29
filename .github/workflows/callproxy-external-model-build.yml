@@ -85,7 +85,7 @@ jobs:
           androidjar=$(find "$sdk/platforms" -maxdepth 2 -name android.jar | sort -V | tail -1)
           test -f "$androidjar"
           mkdir -p java-classes helper-dex
-          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$androidjar" -d java-classes tools/callproxy_external/ExternalModels.java
+          javac -encoding UTF-8 -source 8 -target 8 -classpath "$androidjar" -d java-classes tools/callproxy_external/ExternalModels.java
           (cd java-classes && jar cf ../helper.jar .)
           "$bt/d8" --min-api 29 --lib "$androidjar" --output helper-dex helper.jar
           python3 - <<'PY'
@@ -145,6 +145,12 @@ jobs:
           test "$(df --output=avail -k "$HOME" | tail -1)" -ge 12582912
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
+      - name: Fetch separate model pack for first full import validation
+        run: |
+          set -euo pipefail
+          if [ ! -f dist/CallProxy_AI_Models.zip ]; then
+            gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'CallProxy_AI_Models.zip' --dir dist
+          fi
       - name: Smoke install and verify home button
         uses: reactivecircus/android-emulator-runner@v2
         with:
