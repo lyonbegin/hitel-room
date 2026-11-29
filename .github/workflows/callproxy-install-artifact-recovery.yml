@@ -1,0 +1,144 @@
+name: CallProxy install APK recovery and smoke
+on:
+  push:
+    branches: ['test/callproxy-install-artifact-recovery-20261129']
+    paths: ['.github/workflows/callproxy-install-artifact-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch hash-locked official original
+        run: |
+          mkdir -p build/callproxy
+          curl -fL --retry 3 --max-time 600 https://github.com/ndwuhuangwei/ndwuhuangwei.github.io/releases/download/callproxy-v1/CallProxyAssistant-release.apk -o build/callproxy/original.apk
+          echo '715d18d8dbd0d88bd86126eaf1976286133eb06711d600125ea49cc093494a70  build/callproxy/original.apk' | sha256sum -c -
+          unzip -p build/callproxy/original.apk classes.dex > build/callproxy/classes.dex
+          echo '701080cce4fe594a17d5149e45f4cd622b8519874b1ef496655d6871ebd5d3d6  build/callproxy/classes.dex' | sha256sum -c -
+      - name: Official Smali roundtrip and compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence build/callproxy/tools
+          cd build/callproxy
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o tools/baksmali.jar
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/smali-3.0.10-fat-release.jar -o tools/smali.jar
+          printf '%s\n' '37ae4a41a8886e15c20b8362fa4250f96bbdb55e1a608199ad8b5dff068b588f  tools/baksmali.jar' '32fa0e88a6c397b3922201adf5f3e534fbaed5a663c71d0c558c3ddce0af844a  tools/smali.jar' | sha256sum -c -
+          java -jar tools/baksmali.jar disassemble --api 29 -o smali classes.dex
+          java -jar tools/smali.jar assemble --api 29 -o rebuilt.dex smali
+          java -jar tools/baksmali.jar disassemble --api 29 -o check rebuilt.dex
+          diff -qr smali check > ../../evidence/smali-diff.txt
+          sha256sum classes.dex rebuilt.dex | tee ../../evidence/dex-sha256.txt
+          echo SMALI_ROUNDTRIP=PASS >> ../../evidence/status.env
+      - name: Repackage without changing other entries; sign with ephemeral test key
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build/callproxy
+          python - <<'PY'
+          import zipfile, pathlib, hashlib, json
+          def sig(n):
+              u=n.upper()
+              return u.startswith('META-INF/') and (u=='META-INF/MANIFEST.MF' or u.endswith(('.SF','.RSA','.DSA','.EC')) or u.split('/')[-1].startswith('SIG-'))
+          with zipfile.ZipFile('original.apk') as a, zipfile.ZipFile('unsigned.apk','w') as b:
+              for i in a.infolist():
+                  if sig(i.filename): continue
+                  b.writestr(i,pathlib.Path('rebuilt.dex').read_bytes() if i.filename=='classes.dex' else a.read(i))
+          with zipfile.ZipFile('original.apk') as a, zipfile.ZipFile('unsigned.apk') as b:
+              expected={n for n in a.namelist() if not sig(n)}
+              assert set(b.namelist())==expected
+              changed=[n for n in expected if a.read(n)!=b.read(n)]
+              assert set(changed)<= {'classes.dex'},changed
+              pathlib.Path('../../evidence/entry-compare.json').write_text(json.dumps({'changed':changed,'preserved':len(expected)-len(changed)},indent=2))
+          PY
+          sdkroot="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          bt="$sdkroot/build-tools/35.0.0"
+          if [ ! -x "$bt/zipalign" ]; then
+            "$sdkroot/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdkroot" 'build-tools;35.0.0'
+          fi
+          test -x "$bt/zipalign" && test -x "$bt/apksigner"
+          "$bt/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias roundtrip -dname 'CN=Local roundtrip test' -keyalg RSA -keysize 2048 -validity 30
+          "$bt/apksigner" sign --ks test.jks --ks-pass pass:android --key-pass pass:android --out rebuilt.apk aligned.apk
+          "$bt/apksigner" verify --verbose --print-certs rebuilt.apk | tee ../../evidence/signature.txt
+          "$bt/zipalign" -c -P 16 4 rebuilt.apk
+          "$bt/aapt2" dump badging rebuilt.apk > ../../evidence/badging.txt
+          echo APK_SIGN_VERIFY=PASS >> ../../evidence/status.env
+      - name: Free disposable runner disk before emulator setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h
+          rm -rf build/callproxy/smali build/callproxy/check build/callproxy/tools
+          rm -f build/callproxy/original.apk build/callproxy/unsigned.apk build/callproxy/aligned.apk build/callproxy/classes.dex build/callproxy/rebuilt.dex build/callproxy/test.jks
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sdkroot="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo rm -rf "$sdkroot/ndk"
+          df -h
+          avail=$(df --output=avail -k "$HOME" | tail -1)
+          echo "RUNNER_FREE_KIB=$avail"
+          test "$avail" -ge 12582912
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Prepare install verification script
+        shell: bash
+        run: |
+          cat > build/callproxy/private-smoke.sh <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          pkg=com.callproxy.assistant.s8
+          adb install -g build/callproxy/rebuilt.apk | tee evidence/install.txt
+          adb shell am start -W -n "$pkg/com.callproxy.demo.agent.ui.AgentActivity" | tee evidence/launch.txt
+          for i in $(seq 1 20); do
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$pkg/" > evidence/foreground.txt && break
+            sleep 2
+          done
+          test -s evidence/foreground.txt
+          adb shell pidof "$pkg" > evidence/pid.txt
+          adb exec-out screencap -p > evidence/screen.png
+          adb logcat -b crash -d > evidence/crash.txt
+          ! grep -Fq "$pkg" evidence/crash.txt
+          echo REBUILT_INSTALL_AND_FOREGROUND=PASS | tee -a evidence/status.env
+          SH
+      - name: Install rebuilt APK and confirm foreground
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 600
+          script: bash build/callproxy/private-smoke.sh
+      - name: Prepare verified APK for private download
+        run: |
+          mkdir -p install-package
+          cp build/callproxy/rebuilt.apk install-package/CallProxyAssistant_Rebuilt_Test.apk
+          (cd install-package && sha256sum CallProxyAssistant_Rebuilt_Test.apk > SHA256SUMS.txt)
+      - name: Upload short-lived unmodified roundtrip test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CallProxyAssistant_Rebuilt_Test
+          path: install-package/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Print failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          df -h
+          for f in evidence/status.env evidence/install.txt evidence/launch.txt evidence/foreground.txt evidence/crash.txt; do
+            if [ -f "$f" ]; then echo "=== $f ==="; tail -80 "$f"; fi
+          done
