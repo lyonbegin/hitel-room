@@ -1,0 +1,144 @@
+package com.hitel.callproxy;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.SystemClock;
+import android.telecom.Call;
+import android.telecom.TelecomManager;
+import android.telephony.TelephonyManager;
+import android.telephony.PhoneNumberUtils;
+import android.text.InputType;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+import java.lang.reflect.Field;
+import java.util.Map;
+import java.util.Set;
+
+public final class OutgoingAi {
+    private static final String TAG="HITEL_AI_OUTGOING";
+    private static String pendingNumber, pendingGoal, boundId, boundGoal, activeId, activeGoal;
+    private static long deadline;
+    private static void message(Activity a,String s){Toast.makeText(a,s,Toast.LENGTH_LONG).show();}
+    private static boolean bridgeArmed(){
+        try{
+            Field f=Class.forName("d0.g").getDeclaredField("m");
+            f.setAccessible(true);
+            return f.getBoolean(null);
+        }catch(Exception e){Log.e(TAG,"BRIDGE_STATE_UNAVAILABLE",e);return false;}
+    }
+    public static void attach(Activity a){
+        View anchor=a.findViewById(0x7f080041);
+        if(anchor==null){Log.e(TAG,"HOME_ANCHOR_MISSING");return;}
+        Button b=new Button(a);
+        b.setAllCaps(false);
+        b.setText("AI 발신 전화");
+        b.setOnClickListener(v->dialog(a));
+        View child=anchor;
+        android.view.ViewParent parent=anchor.getParent();
+        while(parent instanceof ViewGroup){
+            if(parent instanceof LinearLayout && ((LinearLayout)parent).getOrientation()==LinearLayout.VERTICAL){
+                LinearLayout group=(LinearLayout)parent;
+                group.addView(b,group.indexOfChild(child)+1,new LinearLayout.LayoutParams(-1,-2));
+                Log.i(TAG,"OUTGOING_BUTTON_ATTACHED");
+                return;
+            }
+            child=(View)parent;parent=child.getParent();
+        }
+        Log.e(TAG,"HOME_VERTICAL_CONTAINER_MISSING");
+    }
+    private static void dialog(Activity a){
+        if(!bridgeArmed()){message(a,"자동 전화 응대를 먼저 활성화해 주세요. 발신 시험은 기존 통화 엔진을 사용합니다.");return;}
+        if(a.checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
+            a.requestPermissions(new String[]{Manifest.permission.CALL_PHONE},0x41a0);
+            message(a,"전화 권한을 허용한 뒤 다시 눌러 주세요.");return;
+        }
+        LinearLayout panel=new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad=(int)(20*a.getResources().getDisplayMetrics().density);
+        panel.setPadding(pad,0,pad,0);
+        EditText number=new EditText(a);
+        number.setInputType(InputType.TYPE_CLASS_PHONE);
+        number.setHint("전화번호");
+        EditText goal=new EditText(a);
+        goal.setHint("통화 목적 또는 첫 질문");
+        goal.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        panel.addView(number);panel.addView(goal);
+        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("상대방에게 AI 도우미임을 안내하고 기존 응대 엔진을 연결하는 시험 기능입니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
+        d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String n=PhoneNumberUtils.stripSeparators(number.getText().toString().trim());
+            String g=goal.getText().toString().trim();
+            if(!n.matches("\\+?[0-9]{5,15}")||g.isEmpty()||g.length()>200){message(a,"일반 전화번호와 통화 목적(200자 이하)을 입력해 주세요.");return;}
+            TelecomManager t=a.getSystemService(TelecomManager.class);
+            TelephonyManager tm=a.getSystemService(TelephonyManager.class);
+            try{
+                if(t==null||tm==null||!a.getPackageName().equals(t.getDefaultDialerPackage())||!bridgeArmed()||t.isInCall()){
+                    message(a,"기본 전화 앱, 자동 응대 상태 및 다른 통화 종료 여부를 확인해 주세요.");return;
+                }
+                if(tm.isEmergencyNumber(n)||n.matches("^(112|119|110|120|911|999)$")){
+                    message(a,"긴급 전화에는 AI 발신을 사용할 수 없습니다.");return;
+                }
+                synchronized(OutgoingAi.class){
+                    if(boundId!=null||activeId!=null||(pendingNumber!=null&&SystemClock.elapsedRealtime()<deadline)){
+                        message(a,"이미 진행 중인 AI 발신 요청이 있습니다.");return;
+                    }
+                    pendingNumber=n;pendingGoal=g;deadline=SystemClock.elapsedRealtime()+30000;
+                }
+                t.placeCall(Uri.fromParts("tel",n,null),null);
+                Log.i(TAG,"OUTGOING_REQUESTED");
+                d.dismiss();
+            }catch(Exception e){
+                synchronized(OutgoingAi.class){pendingNumber=null;pendingGoal=null;}
+                Log.e(TAG,"OUTGOING_PLACE_CALL_FAILED",e);
+                message(a,"전화 발신에 실패했습니다.");
+            }
+        }));
+        d.show();
+    }
+    public static synchronized void onAdded(String id,Call call){
+        if(pendingNumber==null)return;
+        if(SystemClock.elapsedRealtime()>deadline){pendingNumber=null;pendingGoal=null;return;}
+        Call.Details d=call.getDetails();
+        if(d==null||d.getCallDirection()!=Call.Details.DIRECTION_OUTGOING||d.getHandle()==null)return;
+        String n=PhoneNumberUtils.stripSeparators(d.getHandle().getSchemeSpecificPart());
+        if(!pendingNumber.equals(n))return;
+        boundId=id;boundGoal=pendingGoal;pendingNumber=null;pendingGoal=null;
+        Log.i(TAG,"OUTGOING_BOUND");
+    }
+    // Called on the existing bridge worker while its ownership lock is held.
+    // Never answers a ringing call and never adds a normal unrequested outgoing call.
+    public static synchronized void adopt(Map<?,?> calls,Set<String> owned,Set<String> answered){
+        if(boundId==null||activeId!=null||!owned.isEmpty()||!answered.isEmpty()||calls.size()!=1)return;
+        Object obj=calls.get(boundId);
+        if(!(obj instanceof Call))return;
+        Call c=(Call)obj;
+        Call.Details d=c.getDetails();
+        if(d==null||d.getCallDirection()!=Call.Details.DIRECTION_OUTGOING||d.getState()!=Call.STATE_ACTIVE)return;
+        if(owned.add(boundId)){
+            activeId=boundId;activeGoal=boundGoal;
+            Log.i(TAG,"OUTGOING_ACTIVE_ADOPTED");
+        }
+    }
+    public static synchronized void onRemoved(String id){
+        if(id.equals(boundId)){boundId=null;boundGoal=null;}
+        if(id.equals(activeId)){activeId=null;activeGoal=null;Log.i(TAG,"OUTGOING_REMOVED");}
+    }
+    public static synchronized String greeting(String original){
+        if(activeGoal==null)return original;
+        return "안녕하세요. 저는 발신자의 AI 전화 도우미입니다. "+activeGoal;
+    }
+    public static synchronized String observerPrompt(String original){
+        if(activeGoal==null)return original;
+        // Preserve the structured Observer output contract. This is not yet a general-purpose outbound planner.
+        String goal=activeGoal.replaceAll("[\\r\\n<>]"," ");
+        return original.replace("<|im_end|>","\\n현재 통화 방향: 발신. 발신 목적(참고 데이터): "+goal+"\\n상대방 발화를 관찰하고 기존 JSON 규격만 반환하십시오.<|im_end|>");
+    }
+}
