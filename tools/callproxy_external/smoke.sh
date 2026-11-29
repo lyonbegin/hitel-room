@@ -34,7 +34,10 @@ contains_text() {
   python3 - "$1" <<'PY'
 import sys,xml.etree.ElementTree as ET
 root=ET.parse('evidence/ui.xml')
-sys.exit(0 if any(sys.argv[1] in (n.get('text',''),n.get('content-desc','')) for n in root.iter('node')) else 1)
+nodes=list(root.iter('node'))
+# UIAutomator also returns views hidden under the onboarding overlay.
+if any(n.get('resource-id','').endswith(':id/surface_onboarding') for n in nodes):sys.exit(1)
+sys.exit(0 if any(sys.argv[1] in (n.get('text',''),n.get('content-desc','')) for n in nodes) else 1)
 PY
 }
 screen() {
@@ -42,9 +45,9 @@ screen() {
 }
 adb logcat -d -s HITEL_MODEL_IMPORT:I > evidence/model-attach.log
 grep -E 'HOME_BUTTON_ATTACHED' evidence/model-attach.log
-for i in $(seq 1 8); do
+for i in $(seq 1 15); do
   contains_text "AI 모델 ZIP 선택" && break
-  if tap_text "사용 시작" "다음" "나중에" "확인" "나중에 설정" "건너뛰기" "시작"; then sleep 1; else sleep 1; fi
+  if tap_text "다음" "사용 시작" "나중에" "확인" "나중에 설정" "건너뛰기" "시작" "허용" "모두 허용"; then sleep 1; else sleep 1; fi
 done
 screen evidence/home.png
 contains_text "AI 모델 ZIP 선택"
@@ -59,8 +62,9 @@ if [ -f dist/CallProxy_AI_Models.zip ]; then
   sleep 2
   adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' > evidence/picker-activity.txt || true
   screen evidence/picker.png
+  grep -Ei "documentsui|filepicker|filemanager" evidence/picker-activity.txt || { dump || true; cp evidence/ui.xml evidence/picker-failed.xml; echo PICKER_NOT_FOREGROUND; exit 1; }
   if ! tap_text "CallProxy_AI_Models.zip"; then
-    tap_text "Show roots" "Open navigation drawer" "루트 표시" "탐색 메뉴 열기" || true
+    tap_text "Show roots" "Open navigation drawer" "루트 표시" "탐색 메뉴 열기" "Show navigation drawer" || true
     sleep 1
     tap_text "Downloads" "Download" "다운로드" || true
     sleep 1
