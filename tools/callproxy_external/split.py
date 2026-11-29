@@ -1,4 +1,4 @@
-import argparse, hashlib, json, pathlib, re, shutil, zipfile
+import copy, argparse, hashlib, json, pathlib, re, shutil, zipfile
 p=argparse.ArgumentParser()
 p.add_argument("apk",type=pathlib.Path)
 p.add_argument("base",type=pathlib.Path)
@@ -30,9 +30,9 @@ with zipfile.ZipFile(a.apk) as z:
             n=i.filename
             if sig(n) or n.startswith("assets/models/"):continue
             if n=="assets/model-manifest.json":
-                out.writestr(i,json.dumps(manifest,ensure_ascii=False,indent=2).encode("utf-8"))
+                out.writestr(copy.copy(i),json.dumps(manifest,ensure_ascii=False,indent=2).encode("utf-8"))
             else:
-                with z.open(i) as src,out.open(i,"w") as dst:shutil.copyfileobj(src,dst,1024*1024)
+                with z.open(i) as src,out.open(copy.copy(i),"w") as dst:shutil.copyfileobj(src,dst,1024*1024)
     (a.base/"classes.dex").write_bytes(z.read("classes.dex"))
 with zipfile.ZipFile(a.apk) as old,zipfile.ZipFile(a.base/"base-lite.apk") as new:
     retained=[n for n in old.namelist() if not sig(n) and not n.startswith("assets/models/") and n!="assets/model-manifest.json"]

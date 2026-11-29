@@ -89,13 +89,13 @@ jobs:
           (cd java-classes && jar cf ../helper.jar .)
           "$bt/d8" --min-api 29 --lib "$androidjar" --output helper-dex helper.jar
           python3 - <<'PY'
-          import pathlib,zipfile,shutil,re,json
+          import copy,pathlib,zipfile,shutil,re,json
           with zipfile.ZipFile('base/base-lite.apk') as orig,zipfile.ZipFile('lite-unsigned-raw.apk','w') as out:
               ns=[int(m[1] or 1) for n in orig.namelist() if (m:=re.fullmatch(r'classes(\d*)\.dex',n))]
               name='classes'+str(max(ns)+1)+'.dex'
               for i in orig.infolist():
-                  if i.filename=='classes.dex':out.writestr(i,pathlib.Path('rebuilt.dex').read_bytes());continue
-                  with orig.open(i) as src,out.open(i,'w') as dst:shutil.copyfileobj(src,dst,1024*1024)
+                  if i.filename=='classes.dex':out.writestr(copy.copy(i),pathlib.Path('rebuilt.dex').read_bytes());continue
+                  with orig.open(i) as src,out.open(copy.copy(i),'w') as dst:shutil.copyfileobj(src,dst,1024*1024)
               out.write('helper-dex/classes.dex',name,compress_type=zipfile.ZIP_DEFLATED)
           with zipfile.ZipFile('base/base-lite.apk') as a,zipfile.ZipFile('lite-unsigned-raw.apk') as b:
               assert all(a.getinfo(n).CRC==b.getinfo(n).CRC and a.getinfo(n).file_size==b.getinfo(n).file_size for n in a.namelist() if n!='classes.dex')
