@@ -67,9 +67,9 @@ jobs:
           PY
           "$bt/zipalign" -P 16 -f 32 build/callproxy/unsigned.apk build/callproxy/aligned.apk
           keytool -genkeypair -keystore build/callproxy/test.jks -storepass android -keypass android -alias roundtrip -dname 'CN=Local Korean UI test' -keyalg RSA -keysize 2048 -validity 365
-          "$bt/apksigner" sign --ks build/callproxy/test.jks --ks-pass pass:android --key-pass pass:android --out build/callproxy/rebuilt.apk build/callproxy/aligned.apk
+          "$bt/apksigner" sign --alignment-preserved true --ks build/callproxy/test.jks --ks-pass pass:android --key-pass pass:android --out build/callproxy/rebuilt.apk build/callproxy/aligned.apk
           "$bt/apksigner" verify --verbose --print-certs build/callproxy/rebuilt.apk | tee evidence/signature.txt
-          "$bt/zipalign" -c -P 16 32 build/callproxy/rebuilt.apk
+          "$bt/zipalign" -c -v -P 16 32 build/callproxy/rebuilt.apk
           python3 - <<'PY'
           import zipfile,struct
           p='build/callproxy/rebuilt.apk'
