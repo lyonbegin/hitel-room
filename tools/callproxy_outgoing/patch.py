@@ -45,7 +45,8 @@ def hook_literal(rel,match,method):
     p=root/rel;s=p.read_text();n=0
     def repl(m):
         nonlocal n
-        value=json.loads(m[2])
+        try:value=json.loads(m[2])
+        except json.JSONDecodeError:return m[0]
         if not match(value):return m[0]
         n+=1;reg=m[1]
         return m[0]+'\n\n    invoke-static/range {'+reg+' .. '+reg+'}, Lcom/hitel/callproxy/OutgoingAi;->'+method+'(Ljava/lang/String;)Ljava/lang/String;\n    move-result-object '+reg
