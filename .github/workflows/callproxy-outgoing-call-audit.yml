@@ -1,0 +1,37 @@
+name: CallProxy outgoing call source audit
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-outgoing-call-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          mkdir -p w
+          curl -fLsS https://github.com/lyonbegin/hitel-room/releases/download/callproxy-korean-stt-lite-46272636985-1/CallProxyAssistant_Korean_Lite_Temporary_Test.apk -o w/app.apk
+          unzip -p w/app.apk classes.dex > w/classes.dex
+          curl -fLsS https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o w/b.jar
+          java -jar w/b.jar d --api 29 -o w/s w/classes.dex
+          bt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          "$bt" dump xmltree --file AndroidManifest.xml w/app.apk | grep -A8 -B3 -E 'InCallService|CALL_PHONE|ACTION_DIAL|android.intent.action.DIAL|BIND_INCALL_SERVICE' || true
+          python3 - <<'PY'
+          import pathlib,re
+          root=pathlib.Path('w/s')
+          for p in root.rglob('*.smali'):
+              s=p.read_text()
+              for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
+                  t=m[0];sig=t.splitlines()[0]
+                  if not any(x in t for x in ['Landroid/telecom/Call;->getState(', 'Landroid/telecom/Call$Details;->getCallDirection(', 'Landroid/telecom/Call;->answer(', 'Landroid/telecom/TelecomManager;->placeCall(', 'Landroid/telecom/Call;->registerCallback(', ' onCallAdded(', ' onCallRemoved(', ' onStateChanged(', 'android.intent.action.CALL', 'android.intent.action.DIAL']):continue
+                  print('METHOD',str(p.relative_to(root)),sig)
+                  print(t if len(t)<16000 else '\n'.join(x for x in t.splitlines() if 'invoke-' in x or 'iget-' in x or 'iput-' in x or 'const-' in x or 'if-' in x or 'return-' in x))
+                  print('END_METHOD')
+          PY
