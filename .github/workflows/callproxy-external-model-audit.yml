@@ -1,0 +1,47 @@
+name: CallProxy external model loader audit
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-external-model-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Read model provisioning and Activity integration paths
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fL --retry 3 https://github.com/ndwuhuangwei/ndwuhuangwei.github.io/releases/download/callproxy-v1/CallProxyAssistant-release.apk -o work/original.apk
+          echo '715d18d8dbd0d88bd86126eaf1976286133eb06711d600125ea49cc093494a70  work/original.apk' | sha256sum -c -
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o work/baksmali.jar
+          unzip -p work/original.apk classes.dex > work/classes.dex
+          java -jar work/baksmali.jar disassemble --api 29 -o work/smali work/classes.dex
+          unzip -p work/original.apk assets/model-manifest.json > work/model-manifest.json
+          python3 - <<'PY'
+          import pathlib,json,re
+          root=pathlib.Path('work/smali')
+          d=json.loads(pathlib.Path('work/model-manifest.json').read_text())
+          def clean(v):
+              if isinstance(v,dict): return {k:clean(x) for k,x in v.items() if not ('note' in k or 'comment' in k or k in ('provenance','why_copy_to_internal'))}
+              if isinstance(v,list):return [clean(x) for x in v]
+              return v
+          print('MANIFEST_JSON',json.dumps(clean(d),ensure_ascii=False))
+          for p in root.rglob('*.smali'):
+              s=p.read_text()
+              if not any(t in s for t in ['apk_asset_dir','getExternalFilesDir','model-manifest.json','loadSlice','getAssets()Landroid/content/res/AssetManager;']):continue
+              print('MODEL_REF',str(p.relative_to(root)))
+              for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
+                  if any(t in m[0] for t in ['apk_asset_dir','getExternalFilesDir','model-manifest.json','loadSlice','getAssets()Landroid/content/res/AssetManager;']):
+                      print('METHOD',str(p.relative_to(root)),m[0][:23000])
+          p=root/'com/callproxy/demo/agent/ui/AgentActivity.smali'
+          s=p.read_text()
+          for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
+              if ' onCreate(' in m[0] or ' onActivityResult(' in m[0] or ' onResume(' in m[0]:print('ACTIVITY_METHOD',m[0][:30000])
+          PY
