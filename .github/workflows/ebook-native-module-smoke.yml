@@ -21,14 +21,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
-      - name: Install compile SDK and build actual viewer APK
+      - name: Build viewer using preinstalled runner SDK
         working-directory: ebook-native-module-smoke
         run: |
           set -euxo pipefail
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           python3 scripts/create_fixture.py
-          gradle --no-daemon :app:assembleDebug
+          gradle --no-daemon --max-workers=2 :app:assembleDebug
           gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > runtime-dependencies.txt
           unzip -l app/build/outputs/apk/debug/app-debug.apk > apk-inventory.txt
           grep -E 'lib/(x86_64|arm64-v8a)/.*\.so' apk-inventory.txt
@@ -45,8 +46,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          disk-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
           script: bash ebook-native-module-smoke/scripts/emulator-smoke.sh
       - name: Save APK, screenshots, logs and dependency report
         if: always()
