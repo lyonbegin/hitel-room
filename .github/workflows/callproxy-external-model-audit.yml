@@ -25,23 +25,16 @@ jobs:
           java -jar work/baksmali.jar disassemble --api 29 -o work/smali work/classes.dex
           unzip -p work/original.apk assets/model-manifest.json > work/model-manifest.json
           python3 - <<'PY'
-          import pathlib,json,re
+          import pathlib,re
           root=pathlib.Path('work/smali')
-          d=json.loads(pathlib.Path('work/model-manifest.json').read_text())
-          def clean(v):
-              if isinstance(v,dict): return {k:clean(x) for k,x in v.items() if not ('note' in k or 'comment' in k or k in ('provenance','why_copy_to_internal'))}
-              if isinstance(v,list):return [clean(x) for x in v]
-              return v
-          print('MANIFEST_JSON',json.dumps(clean(d),ensure_ascii=False))
-          for p in root.rglob('*.smali'):
+          for rel in ['LV/a.smali','V/a.smali','R/d.smali','b0/q.smali','b0/p.smali','U/l.smali','U/g.smali','com/callproxy/demo/agent/ui/AgentActivity.smali']:
+              p=root/rel
+              if not p.exists():continue
               s=p.read_text()
-              if not any(t in s for t in ['apk_asset_dir','getExternalFilesDir','model-manifest.json','loadSlice','getAssets()Landroid/content/res/AssetManager;']):continue
-              print('MODEL_REF',str(p.relative_to(root)))
               for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
-                  if any(t in m[0] for t in ['apk_asset_dir','getExternalFilesDir','model-manifest.json','loadSlice','getAssets()Landroid/content/res/AssetManager;']):
-                      print('METHOD',str(p.relative_to(root)),m[0][:23000])
-          p=root/'com/callproxy/demo/agent/ui/AgentActivity.smali'
-          s=p.read_text()
-          for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
-              if ' onCreate(' in m[0] or ' onActivityResult(' in m[0] or ' onResume(' in m[0]:print('ACTIVITY_METHOD',m[0][:30000])
+                  t=m[0]
+                  if rel=='V/a.smali' or any(x in t for x in ['LV/a;->g:','LV/a;->h:','LG/a;->g(','LR/d;->','LU/l;->',' loadModels(',' bindHome(']):
+                      if 'AgentActivity' in rel and not any(x in t.splitlines()[0] for x in ['loadModels','bindHome']):continue
+                      if len(t)>60000:continue
+                      print('TARGET',rel,t)
           PY
