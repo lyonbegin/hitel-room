@@ -46,7 +46,7 @@
 +                },
 +              )
 +              assertTrue(wrote)
-+              assertEquals(listOf("안녕", "하세요.", "Hello world. 한국어와 English 혼합 시험입니다"), clauses)
++              assertEquals(listOf("안녕하세요.", "Hello world. 한국어와 English 혼합 시험입니다"), clauses)
              }
            }
          }

@@ -158,7 +158,7 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
     channelFlow { synthesizeToSink(text, config) { send(it) } }.buffer(8).flowOn(Dispatchers.IO)
   )
 
-  /** One immediate native FIFO and one independent serial synthesis worker per reply. */
+  /** One native clause queue and one serial synthesis worker per LLM reply. */
   internal suspend fun streamReply(
     config: TtsConfig,
     receive: suspend ((String, Boolean) -> Unit) -> Unit,
@@ -170,6 +170,7 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
     val handle = NativeClauseQueue.create()
     var wrote = false
     val worker = launch(Dispatchers.IO) {
+      var index = 0
       var renderer = this@SupertonicTtsEngine
       while (true) {
         ensureActive()
@@ -178,9 +179,10 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
         if (text.isBlank()) continue
         checkGeneration(sessionEpoch)
         val trace = SpeechTimeline.nextId()
-        SpeechTimeline.event("SESSION_CLAUSE_BEGIN", trace, text, "steps=${config.supertonicSteps ?: 8} policy=immediate_fifo")
+        val steps = if (index++ == 0) 4 else 8
+        SpeechTimeline.event("SESSION_CLAUSE_BEGIN", trace, text, "steps=$steps")
         onClause(text)
-        val clauseConfig = config.copy(traceId = trace)
+        val clauseConfig = config.copy(traceId = trace, supertonicSteps = steps)
         var sent = false
         suspend fun render() {
           renderer.synthesizeToSink(text, clauseConfig, sessionEpoch = sessionEpoch) { bytes ->
