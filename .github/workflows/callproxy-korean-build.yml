@@ -2,7 +2,7 @@ name: CallProxy Korean UI rebuild and smoke
 on:
   push:
     branches: ['test/callproxy-korean-localization-20261129']
-    paths: ['.github/workflows/callproxy-korean-build.yml']
+    paths: ['.github/workflows/callproxy-korean-build.yml', 'tools/callproxy_ko/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -115,7 +115,6 @@ jobs:
           done
           test -s evidence/foreground.txt
           adb shell pidof "$pkg" > evidence/pid.txt
-          adb shell input keyevent 4 || true
           adb shell uiautomator dump /sdcard/callproxy-ui.xml || true
           adb pull /sdcard/callproxy-ui.xml evidence/ui.xml || true
           adb exec-out screencap -p > evidence/screen.png
