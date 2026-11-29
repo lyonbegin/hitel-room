@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.18)
+project(hitel_supertonic_session LANGUAGES CXX)
+add_library(hitel_supertonic_session SHARED session_jni.cc)
+target_compile_features(hitel_supertonic_session PRIVATE cxx_std_17)
+target_link_options(hitel_supertonic_session PRIVATE "-Wl,-z,max-page-size=16384")
