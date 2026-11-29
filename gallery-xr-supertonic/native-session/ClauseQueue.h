@@ -55,9 +55,9 @@ class ClauseQueue {
            (at == 1 || Space(pending_[at-2]) || std::u32string(U"(\"'[").find(pending_[at-2]) != std::u32string::npos);
   }
   size_t Cut(bool finish) const {
-    constexpr size_t target = 2;
-    const size_t limit = pending_.size();
-    const size_t floor = emitted_ ? target - 1 : 0;
+    size_t target = emitted_ ? 180 : 60;
+    size_t limit = std::min(target, pending_.size());
+    size_t floor = emitted_ ? 23 : 0;
     for (size_t i = floor; i < limit; ++i) {
       auto c = pending_[i];
       if (c == U'\n') return i + 1;
@@ -72,8 +72,7 @@ class ClauseQueue {
           i+1 < pending_.size() && Space(pending_[i+1])) return i+1;
     }
     for (size_t i = limit; i-- > floor;) if (Space(pending_[i])) return i+1;
-    // A two-character trigger is not permission to cut inside a word.
-    return finish ? limit : 0;
+    return target;
   }
   void Drain(bool finish) {
     while (!pending_.empty()) {
