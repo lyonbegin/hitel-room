@@ -1,0 +1,47 @@
+name: Delete ten obsolete Gallery APK artifacts only
+on:
+  push:
+    branches: [maintenance/gallery-apk-artifact-prune-20261129-b]
+    paths: ['.github/workflows/gallery-apk-artifact-prune-20261129-b.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    if: github.repository == 'lyonbegin/hitel-room'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify explicit allowlist and remove obsolete APK archives only
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,subprocess
+          repo="lyonbegin/hitel-room"
+          targets=[[45827385874,15121476068,202088068,"gallery-xr-supertonic-debug-apks"],[45806421412,15109273295,202086695,"gallery-xr-supertonic-debug-apks"],[45805807041,15109587584,202084117,"gallery-xr-supertonic-debug-apks"],[45765941316,15092732373,202086700,"gallery-xr-supertonic-debug-apks"],[45756419246,15088885068,202059930,"gallery-xr-supertonic-debug-apks"],[45748468435,15084418861,202059923,"gallery-xr-supertonic-debug-apks"],[45618456800,15023568613,146333828,"gallery-korean-asr-debug-apk"],[46033310295,15214938646,5203676,"hitel-soda-xr-compare-apk"],[46042979918,15220034333,201261316,"gallery-mobile-actions-local-apks"],[46035905248,15218515108,201241154,"gallery-local-soda-apks"]]
+          def api(path,method="GET"):
+              return subprocess.check_output(["gh","api","--method",method,path],text=True)
+          def items(run):
+              return json.loads(api(f"repos/{repo}/actions/runs/{run}/artifacts"))["artifacts"]
+          pending=[]
+          for run,aid,size,name in targets:
+              matches=[a for a in items(run) if a["id"]==aid]
+              if not matches:
+                  print("ALREADY_ABSENT",run,aid,flush=True);continue
+              a=matches[0]
+              assert a["size_in_bytes"]==size and a["name"]==name,a
+              pending.append((run,aid,size,name))
+              print("VERIFIED",run,aid,name,size,flush=True)
+          total=0
+          for run,aid,size,name in pending:
+              api(f"repos/{repo}/actions/artifacts/{aid}","DELETE")
+              assert not any(a["id"]==aid for a in items(run)),aid
+              total+=size
+              print("DELETED_AND_VERIFIED",run,aid,size,name,flush=True)
+          print("DELETION_RESULT",len(pending),total,flush=True)
+          for run,aid,size,name in targets:
+              assert not any(a["id"]==aid for a in items(run)),aid
+          print("ALL_10_TARGETS_ABSENT",flush=True)
+          PY
