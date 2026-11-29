@@ -1,0 +1,151 @@
+name: CallProxyAssistant specified five static analyzers and protection applicability
+on:
+  push:
+    branches: [analysis/callproxy-eight-tools-20261129]
+    paths: ['.github/workflows/callproxy-eight-tools.yml', 'tools/callproxy_audit/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lief-capstone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lief capstone==5.0.6 pyelftools==0.32
+      - run: python tools/callproxy_audit/fetch.py
+      - name: Independent actual LIEF analysis
+        run: |
+          set -e
+          for f in build/callproxy/*.so; do python tools/callproxy_audit/static.py lief "$f" "reports/lief/$(basename "$f")"; done
+      - name: Independent actual Capstone analysis
+        run: |
+          set -e
+          for f in build/callproxy/*.so; do python tools/callproxy_audit/static.py capstone "$f" "reports/capstone/$(basename "$f")"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-lief-capstone-results
+          path: |
+            reports/
+            build/callproxy/input-verification.json
+  ddisasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        lib: [libai-chat.so, libonnxruntime.so, libsherpa-onnx-jni.so]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/callproxy_audit/fetch.py
+      - name: Run actual DDisasm
+        run: |
+          set -e
+          mkdir -p reports/ddisasm
+          docker pull grammatech/ddisasm:latest
+          docker image inspect grammatech/ddisasm:latest --format '{{index .RepoDigests 0}}' > reports/ddisasm/image.txt
+          docker run --rm -v "$PWD/build/callproxy:/original:ro" -v "$PWD/reports/ddisasm:/output" grammatech/ddisasm:latest ddisasm /original/${{ matrix.lib }} --ir /output/analysis.gtirb
+          python -m pip install gtirb
+          python tools/bithuman_deep/five_tool_gtirb.py --ir reports/ddisasm/analysis.gtirb --out reports/ddisasm
+      - if: always()
+        run: rm -f reports/ddisasm/analysis.gtirb
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-ddisasm-${{ matrix.lib }}
+          path: reports/ddisasm/
+  dyninst:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          set -e
+          python -m pip install lief capstone==5.0.6 pyelftools==0.32
+          python tools/callproxy_audit/fetch.py
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libboost-all-dev libelf-dev libdwarf-dev zlib1g-dev libtbb-dev libiberty-dev libdw-dev
+          git clone --depth 1 https://github.com/dyninst/dyninst.git build/dyninst/source
+          mkdir -p reports/dyninst
+          git -C build/dyninst/source rev-parse HEAD > reports/dyninst/upstream-commit.txt
+          cmake -S build/dyninst/source -B build/dyninst/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/dyninst-install" -DDYNINST_ENABLE_TESTS=OFF -DDYNINST_BUILD_DOCS=OFF -DDYNINST_ENABLE_CAPSTONE=OFF
+          cmake --build build/dyninst/build -j 3
+          cmake --install build/dyninst/build
+          PFX="$RUNNER_TEMP/dyninst-install"
+          g++ -std=c++17 -O2 -I"$PFX/include" -I"$PFX/include/dyninst" tools/callproxy_audit/dyninst.cpp -L"$PFX/lib" -L"$PFX/lib64" -Wl,-rpath,"$PFX/lib" -Wl,-rpath,"$PFX/lib64" -lparseAPI -linstructionAPI -lsymtabAPI -lcommon -o build/dyninst/analysis
+      - name: Actual Dyninst parse and FDE seeding
+        run: |
+          set -e
+          for f in build/callproxy/*.so; do
+            o="reports/dyninst/$(basename "$f")"; mkdir -p "$o"
+            python tools/callproxy_audit/static.py fde "$f" "$o"
+            OMP_NUM_THREADS=2 timeout 900s build/dyninst/analysis "$f" "$o" "$o/fde.tsv"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-dyninst-results
+          path: reports/dyninst/
+  ghidra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        lib: [libai-chat.so, libonnxruntime.so, libsherpa-onnx-jni.so]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python tools/callproxy_audit/fetch.py
+      - name: Actual Ghidra decompiler
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ghidra" "$RUNNER_TEMP/projects" reports/ghidra
+          curl -fL --retry 3 https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip -o "$RUNNER_TEMP/ghidra.zip"
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
+          GHIDRA="$(find "$RUNNER_TEMP/ghidra" -name analyzeHeadless -type f | head -1)"
+          chmod +x "$GHIDRA"
+          "$GHIDRA" "$RUNNER_TEMP/projects" callproxy -import "$PWD/build/callproxy/${{ matrix.lib }}" -scriptPath "$PWD/tools/callproxy_audit/" -postScript CallProxyDecompile.java "$PWD/reports/ghidra" -analysisTimeoutPerFile 2700 -deleteProject 2>&1 | tee reports/ghidra/headless.log
+          test -s reports/ghidra/functions.tsv
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-ghidra-${{ matrix.lib }}
+          path: reports/ghidra/
+  protection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/callproxy_audit/fetch.py
+      - name: Compare Appsealing-Reversal research against actual APK
+        run: |
+          mkdir -p reports/protection
+          git clone --depth 1 https://github.com/ARandomPerson7/Appsealing-Reversal.git build/appsealing-reversal
+          git -C build/appsealing-reversal rev-parse HEAD > reports/protection/research-commit.txt
+          python tools/callproxy_audit/protection.py
+      - name: Inspect AppPealing and Frida-DEXDump tool availability and applicability
+        run: |
+          git clone --depth 1 https://github.com/NPC2000/AppPealing-new.git build/apppealing
+          git -C build/apppealing rev-parse HEAD > reports/protection/apppealing-commit.txt
+          git clone --depth 1 https://github.com/hluwa/FRIDA-DEXDump.git build/frida-dexdump
+          git -C build/frida-dexdump rev-parse HEAD > reports/protection/frida-dexdump-commit.txt
+          echo 'Source acquired. AppPealing and Frida-DEXDump runtime execution NOT performed by this job; a live Android process is required. No decryption success claimed.' > reports/protection/runtime-status.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-protection-applicability
+          path: reports/protection/
