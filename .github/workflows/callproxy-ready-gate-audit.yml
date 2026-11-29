@@ -1,0 +1,47 @@
+name: CallProxy exact readiness gate source audit
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-ready-gate-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          mkdir -p w
+          curl -fLsS https://github.com/lyonbegin/hitel-room/releases/download/callproxy-korean-stt-lite-46272636985-1/CallProxyAssistant_Korean_Lite_Temporary_Test.apk -o w/app.apk
+          sha256sum w/app.apk
+          unzip -p w/app.apk classes.dex > w/classes.dex
+          curl -fLsS https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o w/b.jar
+          java -jar w/b.jar d --api 29 -o w/s w/classes.dex
+          python3 - <<'PY'
+          import pathlib,re,json
+          root=pathlib.Path('w/s')
+          for p in root.rglob('*.smali'):
+              rel=str(p.relative_to(root))
+              if not (rel.startswith(('com/callproxy/','b0/','e0/','U/','W/','a/','a0/','c0/'))):continue
+              s=p.read_text()
+              for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
+                  t=m[0]; sig=t.splitlines()[0]
+                  strings=[]
+                  for q in re.findall(r'const-string(?:/jumbo)?\s+\w+, ("(?:[^"\\]|\\.)*")',t):
+                      try:strings.append(json.loads(q))
+                      except:pass
+                  hit=any(k in sig.lower() for k in ['observerwarm','readiness','ready','canproxy','canstart','autoproxy','applymode','setmode','renderhome','refreshhome','updatemode','observerready','activateobserver'])
+                  hit=hit or any(k in q for q in strings for k in ['도우미가 아직','준비되지 않아','대신 받기를 시작','Observer','观察器','激活','就绪'])
+                  if rel in ('b0/q.smali','e0/j.smali') and ('()Z' in sig or '()Ljava/lang/String;' in sig):hit=True
+                  if hit:
+                      print('METHOD',rel,sig)
+                      print('STRINGS',json.dumps(strings,ensure_ascii=False))
+                      if len(t)<24000:print(t)
+                      else:print('\n'.join(x for x in t.splitlines() if 'invoke-' in x or 'iget-' in x or 'iput-' in x or 'const-string' in x or 'return-' in x or 'if-' in x))
+                      print('END_METHOD')
+          PY
