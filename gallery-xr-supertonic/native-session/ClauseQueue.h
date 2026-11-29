@@ -55,9 +55,9 @@ class ClauseQueue {
            (at == 1 || Space(pending_[at-2]) || std::u32string(U"(\"'[").find(pending_[at-2]) != std::u32string::npos);
   }
   size_t Cut(bool finish) const {
-    size_t target = emitted_ ? 180 : 60;
+    size_t target = emitted_ ? 40 : 15;
     size_t limit = std::min(target, pending_.size());
-    size_t floor = emitted_ ? 23 : 0;
+    size_t floor = emitted_ ? 7 : 0;
     for (size_t i = floor; i < limit; ++i) {
       auto c = pending_[i];
       if (c == U'\n') return i + 1;
