@@ -12,14 +12,15 @@ internal class ReplyDelta {
     val stable = if (open > raw.lastIndexOf('>')) raw.substring(0, open) else raw
     var plain = tags.replace(stable, "")
     if (!done && plain.lastOrNull()?.isHighSurrogate() == true) plain = plain.dropLast(1)
-    // A late shorter snapshot cannot retract speech. Resume at a matching prefix.
-    if (!plain.startsWith(committed)) {
-      if (done && send("", true)) finished = true
-      return
-    }
-    val delta = plain.substring(committed.length)
+    // The formatter can revise a previously submitted prefix. Its audio is already
+    // owned by the worker. Continue from its submitted UTF-16 offset without replay.
+    if (plain.length < committed.length && !done) return
+    var offset = minOf(committed.length, plain.length)
+    if (offset in 1 until plain.length && plain[offset].isLowSurrogate() &&
+      plain[offset - 1].isHighSurrogate()) offset++
+    val delta = plain.substring(offset)
     if ((delta.isNotEmpty() || done) && send(delta, done)) {
-      committed = plain
+      if (plain.length >= committed.length) committed = plain
       finished = done
     }
   }

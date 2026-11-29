@@ -282,6 +282,7 @@ GeneratedAudio OfflineTtsSupertonicImpl::Generate(
   // per Generate call, so the first-chunk budget is per call, not per LLM reply.
   // The live session has already selected one clause and its inference budget.
   if (callback && config.GetExtraInt("session_clause", 0)) {
+    SHERPA_ONNX_LOGE("HITEL_SESSION_CLAUSE_GENERATE steps=%d", num_steps);
     return ProcessChunksAndConcatenate({text_single}, lang, sid, num_steps, speed,
                                        0.f, seed, num_steps, callback);
   }
