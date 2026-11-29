@@ -127,6 +127,10 @@ public final class OutgoingAi {
             Log.i(TAG,"OUTGOING_ACTIVE_ADOPTED");
         }
     }
+    public static synchronized boolean allowsDirection(String id,int direction){
+        return direction==Call.Details.DIRECTION_INCOMING ||
+            (direction==Call.Details.DIRECTION_OUTGOING && id.equals(activeId));
+    }
     public static synchronized void onRemoved(String id){
         if(id.equals(boundId)){boundId=null;boundGoal=null;}
         if(id.equals(activeId)){activeId=null;activeGoal=null;Log.i(TAG,"OUTGOING_REMOVED");}
