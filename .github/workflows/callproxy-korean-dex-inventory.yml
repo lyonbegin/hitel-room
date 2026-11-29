@@ -1,0 +1,44 @@
+name: CallProxy Korean DEX decoded unicode inventory
+on:
+  push:
+    branches: [test/callproxy-korean-localization-20261129]
+    paths: ['.github/workflows/callproxy-korean-dex-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fL --retry 3 https://github.com/ndwuhuangwei/ndwuhuangwei.github.io/releases/download/callproxy-v1/CallProxyAssistant-release.apk -o work/original.apk
+          echo '715d18d8dbd0d88bd86126eaf1976286133eb06711d600125ea49cc093494a70  work/original.apk' | sha256sum -c -
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o work/baksmali.jar
+          unzip -p work/original.apk classes.dex > work/classes.dex
+          java -jar work/baksmali.jar disassemble --api 29 -o work/smali work/classes.dex
+          python3 - <<'PY'
+          import pathlib,json,re,collections
+          han=re.compile(r'[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]')
+          lit=re.compile(r'^\s*const-string(?:/jumbo)?\s+\w+,\s*("(?:[^"\\]|\\.)*")',re.M)
+          out=collections.defaultdict(list)
+          for p in pathlib.Path('work/smali').rglob('*.smali'):
+              s=p.read_text()
+              for m in lit.finditer(s):
+                  try: v=json.loads(m[1])
+                  except Exception: continue
+                  if han.search(v): out[v].append(str(p.relative_to('work/smali')))
+          print('DEX_HAN_COUNT',len(out))
+          for v,ps in sorted(out.items()): print('DEX_HAN',json.dumps(v,ensure_ascii=False),ps[0])
+          pathlib.Path('work/dex-han.json').write_text(json.dumps(out,ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-dex-han-inventory
+          path: work/dex-han.json
+          retention-days: 3
