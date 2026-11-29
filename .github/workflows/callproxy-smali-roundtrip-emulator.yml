@@ -33,7 +33,6 @@ jobs:
           diff -qr smali check > ../../evidence/smali-diff.txt
           sha256sum classes.dex rebuilt.dex | tee ../../evidence/dex-sha256.txt
           echo SMALI_ROUNDTRIP=PASS >> ../../evidence/status.env
-      - uses: android-actions/setup-android@v3
       - name: Repackage without changing other entries; sign with ephemeral test key
         shell: bash
         run: |
@@ -55,8 +54,12 @@ jobs:
               assert set(changed)<= {'classes.dex'},changed
               pathlib.Path('../../evidence/entry-compare.json').write_text(json.dumps({'changed':changed,'preserved':len(expected)-len(changed)},indent=2))
           PY
-          sdkmanager 'build-tools;35.0.0'
-          bt="$ANDROID_HOME/build-tools/35.0.0"
+          sdkroot="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          bt="$sdkroot/build-tools/35.0.0"
+          if [ ! -x "$bt/zipalign" ]; then
+            "$sdkroot/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdkroot" 'build-tools;35.0.0'
+          fi
+          test -x "$bt/zipalign" && test -x "$bt/apksigner"
           "$bt/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
           keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias roundtrip -dname 'CN=Local roundtrip test' -keyalg RSA -keysize 2048 -validity 30
           "$bt/apksigner" sign --ks test.jks --ks-pass pass:android --key-pass pass:android --out rebuilt.apk aligned.apk
