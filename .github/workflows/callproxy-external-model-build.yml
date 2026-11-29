@@ -2,7 +2,7 @@ name: CallProxy Korean Lite incremental external models
 on:
   push:
     branches: [test/callproxy-korean-model-external-20261129]
-    paths: ['.github/workflows/callproxy-external-model-build.yml']
+    paths: ['.github/workflows/callproxy-external-model-build.yml', 'tools/callproxy_external/**']
   workflow_dispatch:
 permissions:
   contents: write
@@ -60,7 +60,7 @@ jobs:
           cp base/base-lite.apk dist/CallProxyAssistant_Korean_Base_unsigned.apk
           (cd dist && sha256sum CallProxy_AI_Models.zip CallProxyAssistant_Korean_Base_unsigned.apk > MODEL_SHA256SUMS.txt)
           if ! gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$BASE_TAG" dist/CallProxy_AI_Models.zip dist/CallProxyAssistant_Korean_Base_unsigned.apk dist/MODEL_SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'CallProxy external model pack and cached Korean baseline' --notes 'Original ASR and Observer model files, hash-verified. Import the model ZIP once. Baseline APK is unsigned and intended for incremental builds.' --prerelease
+            gh release create "$BASE_TAG" dist/CallProxy_AI_Models.zip dist/CallProxyAssistant_Korean_Base_unsigned.apk dist/MODEL_SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'CallProxy external model pack and cached Korean baseline' --notes 'Original ASR and Observer model files, hash-verified. Import the model ZIP once. Baseline APK is unsigned and intended for incremental builds.' --prerelease || gh release view "$BASE_TAG" --repo "$GITHUB_REPOSITORY"
           fi
           rm -rf input
       - name: Reassemble only changed DEX and compile new importer
