@@ -280,10 +280,11 @@ GeneratedAudio OfflineTtsSupertonicImpl::Generate(
   // Reference: datmieu204/supertonic-realtime, de576308d03478edd169e372e2fbef2b54f52c2f.
   // Preserve the no-callback/offline path. The Android caller submits one word
   // per Generate call, so the first-chunk budget is per call, not per LLM reply.
-  // The live session has already selected one clause and its inference budget.
+  // Live FIFO supplies the received text without external size or punctuation gates.
+  // Use the engine's original ChunkText policy and unchanged inference settings.
   if (callback && config.GetExtraInt("session_clause", 0)) {
     SHERPA_ONNX_LOGE("HITEL_SESSION_CLAUSE_GENERATE steps=%d", num_steps);
-    return ProcessChunksAndConcatenate({text_single}, lang, sid, num_steps, speed,
+    return ProcessChunksAndConcatenate(ChunkText(text_single, max_len), lang, sid, num_steps, speed,
                                        0.f, seed, num_steps, callback);
   }
   const bool realtime = callback && config.GetExtraInt("realtime", 1) != 0;
