@@ -1,0 +1,70 @@
+name: CallProxy Korean installed APK runtime diagnosis
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-korean-runtime-diagnosis.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reuse exact delivered APK and model pack without recompiling
+        run: |
+          set -euo pipefail
+          mkdir -p dist evidence
+          curl -fLsS --retry 3 https://github.com/lyonbegin/hitel-room/releases/download/callproxy-korean-stt-lite-46272636985-1/CallProxyAssistant_Korean_Lite_Temporary_Test.apk -o dist/CallProxyAssistant_Korean_Lite_Temporary_Test.apk
+          curl -fLsS --retry 3 https://github.com/lyonbegin/hitel-room/releases/download/callproxy-korean-stt-models-20261129-v1/CallProxy_Korean_AI_Models.zip -o dist/CallProxy_AI_Models.zip
+          echo SIGNED_APK=CallProxyAssistant_Korean_Lite_Temporary_Test.apk >> "$GITHUB_ENV"
+          sha256sum dist/* | tee evidence/input-sha.txt
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$ANDROID_HOME/ndk"
+          sudo chmod a+rw /dev/kvm
+          sed 's/589439895/670216627/g' tools/callproxy_external/smoke.sh > /tmp/smoke-ko.sh
+          cat > /tmp/runtime-diag.sh <<'SH'
+          set -uo pipefail
+          pkg=com.callproxy.assistant.s8
+          adb logcat -c
+          bash /tmp/smoke-ko.sh || echo IMPORT_TEST_FAILED
+          for i in $(seq 1 12); do
+            adb shell uiautomator dump /sdcard/runtime.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/runtime.xml "evidence/runtime-$i.xml" >/dev/null 2>&1 || true
+            adb logcat -d -v threadtime > "evidence/runtime-logcat.txt"
+            adb shell pidof "$pkg" || true
+            sleep 5
+          done
+          adb exec-out screencap -p > evidence/runtime.png
+          adb shell dumpsys activity activities > evidence/activities.txt
+          adb shell getprop ro.product.cpu.abilist > evidence/abi.txt
+          adb shell run-as "$pkg" ls -l files/models/asr_c1 files/models/observer_v2f > evidence/model-files.txt 2>&1 || true
+          adb shell run-as "$pkg" find files -maxdepth 3 -type f > evidence/internal-files.txt 2>&1 || true
+          python3 - <<'PY'
+          import pathlib,xml.etree.ElementTree as E
+          for p in sorted(pathlib.Path('evidence').glob('runtime-*.xml')):
+              try:
+                  r=E.parse(p)
+                  print('RUNTIME_UI',p.name,[(x.get('resource-id'),x.get('text')) for x in r.iter('node') if x.get('text')])
+              except Exception as e:print('UI_ERROR',e)
+          PY
+          grep -Ei 'AgentRuntime|AsrEngine|TtsAdapter|Observer|HITEL_MODEL_IMPORT|sherpa|onnxruntime|llama|UnsatisfiedLinkError|FATAL EXCEPTION|SIGSEGV|SIGABRT' evidence/runtime-logcat.txt | tail -250 || true
+          cat evidence/internal-files.txt evidence/model-files.txt evidence/abi.txt
+          SH
+      - name: Diagnose installed APK after import and restart
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 600
+          script: bash /tmp/runtime-diag.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: callproxy-korean-runtime-diagnosis
+          path: evidence/
+          retention-days: 3
