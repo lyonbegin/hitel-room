@@ -1,0 +1,36 @@
+name: CallProxy outgoing session exact bridge audit
+on:
+  push:
+    branches: [test/callproxy-outgoing-ai-20261130]
+    paths: ['.github/workflows/callproxy-outgoing-session-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          mkdir -p w
+          curl -fLsS https://github.com/lyonbegin/hitel-room/releases/download/callproxy-korean-stt-lite-46272636985-1/CallProxyAssistant_Korean_Lite_Temporary_Test.apk -o w/app.apk
+          unzip -p w/app.apk classes.dex > w/classes.dex
+          curl -fLsS https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o w/b.jar
+          java -jar w/b.jar d --api 29 -o w/s w/classes.dex
+          python3 - <<'PY'
+          import pathlib,re,json
+          root=pathlib.Path('w/s')
+          for p in root.rglob('*.smali'):
+              rel=str(p.relative_to(root))
+              if not (rel.startswith(('d0/','g0/','Y/','W/','b0/','com/callproxy/demo/agent/ui/','com/callproxy/demo/service/'))):continue
+              s=p.read_text()
+              for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
+                  t=m[0];sig=t.splitlines()[0]
+                  if not (rel=='d0/g.smali' or rel=='Y/s.smali' or rel=='g0/b.smali' or (rel.startswith(('g0/','d0/','Y/','W/')) and any(k in t for k in ['Lg0/e;->a(Ljava/lang/String;)Z','Lb0/q;->D(','Lb0/q;->C()','Ld0/g;->m:Z','Lg0/b;->d:I','Lg0/b;->b:I','->getCallDirection()I','startCapture reserved','onStateChanged ACTIVE'])) or 'CallScreenActivity' in rel or 'AgentActivity' in rel and any(k in sig for k in ['attachCallBridgeCallbacks','armTakeover','currentMode','onDestroy','onResume','bindHome','loadModels'])):continue
+                  print('METHOD',rel,sig)
+                  print(t if len(t)<26000 else '\n'.join(x for x in t.splitlines() if 'invoke-' in x or 'iget-' in x or 'iput-' in x or 'const-' in x or 'if-' in x or 'return-' in x))
+                  print('END_METHOD')
+          PY
