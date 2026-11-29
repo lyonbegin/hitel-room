@@ -76,7 +76,7 @@ public final class OutgoingAi {
         d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String n=PhoneNumberUtils.stripSeparators(number.getText().toString().trim());
             String g=goal.getText().toString().trim();
-            if(!n.matches("\\+?[0-9]{5,15}")||g.isEmpty()||g.length()>200){message(a,"일반 전화번호와 통화 목적(200자 이하)을 입력해 주세요.");return;}
+            if(!n.matches("\\+?[0-9]{3,15}")||g.isEmpty()||g.length()>200){message(a,"일반 전화번호와 통화 목적(200자 이하)을 입력해 주세요.");return;}
             TelecomManager t=a.getSystemService(TelecomManager.class);
             TelephonyManager tm=a.getSystemService(TelephonyManager.class);
             try{
