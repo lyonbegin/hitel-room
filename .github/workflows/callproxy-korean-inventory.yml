@@ -1,0 +1,74 @@
+name: CallProxy Korean localization inventory
+on:
+  push:
+    branches: [test/callproxy-korean-localization-20261129]
+    paths: ['.github/workflows/callproxy-korean-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Extract resources DEX and assets
+        run: |
+          set -euo pipefail
+          mkdir -p work inventory
+          curl -fL --retry 3 https://github.com/ndwuhuangwei/ndwuhuangwei.github.io/releases/download/callproxy-v1/CallProxyAssistant-release.apk -o work/original.apk
+          echo '715d18d8dbd0d88bd86126eaf1976286133eb06711d600125ea49cc093494a70  work/original.apk' | sha256sum -c -
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o work/apktool.jar
+          java -jar work/apktool.jar d -f -o work/decoded work/original.apk
+      - name: Enumerate actual Han strings with source locations
+        run: |
+          python3 - <<'PY'
+          import pathlib,re,json,collections,xml.etree.ElementTree as ET
+          root=pathlib.Path('work/decoded')
+          han=re.compile(r'[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]')
+          groups=collections.defaultdict(set)
+          sm=re.compile(r'"(?:[^"\\]|\\.)*"')
+          for p in root.rglob('*'):
+              if not p.is_file(): continue
+              rel=str(p.relative_to(root))
+              if p.suffix not in {'.smali','.xml','.json','.js','.html','.txt','.properties','.yaml','.yml','.md','.css'}: continue
+              if p.stat().st_size>4_000_000: continue
+              try: s=p.read_text(encoding='utf-8')
+              except UnicodeError: continue
+              if not han.search(s): continue
+              if p.suffix=='.smali':
+                  for m in sm.finditer(s):
+                      try: v=json.loads(m.group())
+                      except Exception: continue
+                      if han.search(v): groups['DEX'].add((v,rel))
+              elif p.suffix=='.xml':
+                  try:
+                      e=ET.fromstring(s)
+                      for n in e.iter():
+                          for v in [n.text,n.tail,*n.attrib.values()]:
+                              if v and han.search(v): groups['XML'].add((v.strip(),rel))
+                  except ET.ParseError: groups['UNPARSED_XML'].add((s[:300],rel))
+              else:
+                  for line in s.splitlines():
+                      if han.search(line): groups['ASSET'].add((line[:400],rel))
+          for typ,rows in groups.items():
+              by=collections.defaultdict(list)
+              for v,p in sorted(rows): by[v].append(p)
+              pathlib.Path('inventory',typ+'.json').write_text(json.dumps(by,ensure_ascii=False,indent=2))
+              print('INVENTORY',typ,len(by),'unique',len(rows),'locations',flush=True)
+              for v,ps in list(by.items())[:1600]:
+                  print(typ,json.dumps(v,ensure_ascii=False),ps[0],flush=True)
+          import zipfile
+          with zipfile.ZipFile('work/original.apk') as z:
+              for i in z.infolist():
+                  if i.filename.startswith('assets/') and i.file_size>10000:
+                      print('ASSET_FILE',i.filename,i.file_size,flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-korean-string-inventory
+          path: inventory/
+          retention-days: 3
+          if-no-files-found: error
