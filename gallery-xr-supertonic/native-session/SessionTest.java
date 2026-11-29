@@ -61,4 +61,4 @@ public final class SessionTest {
     }
     System.out.println("TWO_CHAR_BOUNDARY_JNI_PASS");
   }
-
+}
