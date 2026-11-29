@@ -33,6 +33,7 @@ jobs:
           diff -qr smali check > ../../evidence/smali-diff.txt
           sha256sum classes.dex rebuilt.dex | tee ../../evidence/dex-sha256.txt
           echo SMALI_ROUNDTRIP=PASS >> ../../evidence/status.env
+      - uses: android-actions/setup-android@v3
       - name: Repackage without changing other entries; sign with ephemeral test key
         shell: bash
         run: |
