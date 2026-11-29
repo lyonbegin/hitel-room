@@ -14,7 +14,7 @@ diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtask
 index 9f87c6a..b9dcfa3 100644
 --- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt
 +++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt
-@@ -300,11 +300,28 @@ internal fun XrLanguageTeacherViewModel.playBilingualDialogueSegments(
+@@ -300,11 +300,29 @@ internal fun XrLanguageTeacherViewModel.playBilingualDialogueSegments(
  internal fun XrLanguageTeacherViewModel.startStreamingTts(
    persona: CharacterPersona = selectedPersona.value
  ) {
@@ -36,6 +36,7 @@ index 9f87c6a..b9dcfa3 100644
 +          onClause = { clause -> withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
 +            updateUiState { it.copy(activeSpokenText = clause) }
 +          } },
++          reprepare = { service.prepare(config); service },
 +          sink = push,
 +        )
 +      }
