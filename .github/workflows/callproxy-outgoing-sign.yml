@@ -1,0 +1,41 @@
+name: CallProxy outgoing signed test APK
+on:
+  push:
+    branches: [test/callproxy-outgoing-ai-20261130]
+    paths: ['.github/workflows/callproxy-outgoing-sign.yml']
+permissions:
+  contents: write
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Sign compiled APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_B64: ${{ secrets.CALLPROXY_TEST_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          base=https://github.com/lyonbegin/hitel-room/releases/download/callproxy-outgoing-unsigned-46280915004-1
+          curl -fLsS --retry 2 "$base/CallProxy_Outgoing_Experimental_UNSIGNED.apk" -o unsigned.apk
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          key="$RUNNER_TEMP/callproxy.jks"
+          if [ -n "$SIGNING_B64" ]; then
+            printf '%s' "$SIGNING_B64" | base64 -d > "$key"
+            echo FIXED_SIGNER_CONFIGURED=YES
+          else
+            keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias callproxydebug -dname 'CN=HITEL CallProxy test' -keyalg RSA -keysize 2048 -validity 10000
+            echo FIXED_SIGNER_CONFIGURED=NO
+          fi
+          name=CallProxy_AI_Outgoing_100_Test.apk
+          "$bt" sign --ks "$key" --ks-key-alias callproxydebug --ks-pass pass:android --key-pass pass:android --out "dist/$name" unsigned.apk
+          "$bt" verify --verbose --print-certs "dist/$name" | tee dist/signature.txt
+          rm -f "$key"
+          (cd dist && sha256sum "$name" > SHA256SUMS.txt)
+          tag="callproxy-outgoing-signed-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy Korean AI outgoing 100 signed test" --notes "Fresh-install experimental build. Actual call audio and outbound conversation are unverified. Uses existing separately imported Korean model pack." --prerelease
+          echo "APK_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name"
