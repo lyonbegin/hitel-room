@@ -1,0 +1,34 @@
+name: CallProxy Korean TTS exact path audit
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-korean-tts-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fL --retry 2 https://github.com/lyonbegin/hitel-room/releases/download/callproxy-external-model-base-20261129-v1/CallProxyAssistant_Korean_Base_unsigned.apk -o work/base.apk
+          unzip -p work/base.apk classes.dex > work/classes.dex
+          curl -fL --retry 2 https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o work/baksmali.jar
+          java -jar work/baksmali.jar disassemble --api 29 -o work/smali work/classes.dex
+          python3 - <<'PY'
+          import pathlib,re
+          root=pathlib.Path('work/smali')
+          for p in root.glob('e0/*.smali'):
+              s=p.read_text()
+              print('TTS_FILE',p.name)
+              for m in re.finditer(r'(?ms)^\.method[^\n]*\n.*?^\.end method',s):
+                  t=m[0]
+                  if any(k in t for k in ['getLanguage()','getCountry()','getLocale()','setLanguage(','setVoice(','getVoices()','isNetworkConnectionRequired','Locale;->','getFeatures()','getVoice()']):
+                      print('TTS_METHOD',p.name,t)
+          PY
