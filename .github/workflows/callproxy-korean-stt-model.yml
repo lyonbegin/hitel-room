@@ -1,0 +1,68 @@
+name: CallProxy Korean streaming STT model acquisition
+on:
+  push:
+    branches: [test/callproxy-korean-model-external-20261129]
+    paths: ['.github/workflows/callproxy-korean-stt-model.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Obtain official Korean streaming model
+        run: |
+          set -euo pipefail
+          mkdir -p work/models/asr_c1 evidence
+          base=https://huggingface.co/k2-fsa/sherpa-onnx-streaming-zipformer-korean-2024-06-16/resolve/ba6078bca4daf3f0dd37f79d0ab505af71df14a6
+          for f in encoder-epoch-99-avg-1.int8.onnx decoder-epoch-99-avg-1.onnx joiner-epoch-99-avg-1.int8.onnx tokens.txt; do
+            curl -fL --retry 3 "$base/$f" -o "work/models/asr_c1/$f"
+          done
+          curl -fL --retry 3 "$base/test_wavs/0.wav" -o work/test.wav
+          (cd work && sha256sum models/asr_c1/*) | tee evidence/SHA256SUMS.txt
+          python3 - <<'PY'
+          import pathlib,json,hashlib,zipfile
+          d=pathlib.Path('work/models/asr_c1')
+          files=[]
+          for p in sorted(d.iterdir()):
+              files.append({'name':p.name,'bytes':p.stat().st_size,'sha256':hashlib.file_digest(p.open('rb'),'sha256').hexdigest()})
+          manifest={'source':'https://huggingface.co/k2-fsa/sherpa-onnx-streaming-zipformer-korean-2024-06-16','revision':'ba6078bca4daf3f0dd37f79d0ab505af71df14a6','files':files,'sample_rate':16000,'feature_dim':80,'decoding_method':'greedy_search','modeling_unit':'cjkchar'}
+          pathlib.Path('evidence/korean-stt-manifest.json').write_text(json.dumps(manifest,indent=2))
+          with zipfile.ZipFile('work/CallProxy_Korean_STT.zip','w',compression=zipfile.ZIP_STORED) as z:
+              for p in sorted(d.iterdir()):z.write(p,p.relative_to('work'))
+          print('KOREAN_STT_MODEL_BYTES',sum(f['bytes'] for f in files))
+          PY
+      - name: Run actual streaming Korean recognition on official sample
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet sherpa-onnx numpy
+          python3 - <<'PY' | tee evidence/recognition.txt
+          import sherpa_onnx,numpy as np,wave,pathlib,time,re
+          d=pathlib.Path('work/models/asr_c1')
+          r=sherpa_onnx.OnlineRecognizer.from_transducer(tokens=str(d/'tokens.txt'),encoder=str(d/'encoder-epoch-99-avg-1.int8.onnx'),decoder=str(d/'decoder-epoch-99-avg-1.onnx'),joiner=str(d/'joiner-epoch-99-avg-1.int8.onnx'),num_threads=2,sample_rate=16000,feature_dim=80,decoding_method='greedy_search',provider='cpu')
+          s=r.create_stream()
+          with wave.open('work/test.wav','rb') as w:
+              assert w.getframerate()==16000 and w.getnchannels()==1 and w.getsampwidth()==2
+              audio=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768
+          last=''; changes=0; t=time.monotonic()
+          for i in range(0,len(audio),512):
+              s.accept_waveform(16000,audio[i:i+512])
+              while r.is_ready(s):r.decode_stream(s)
+              text=r.get_result(s)
+              if text!=last: print('PARTIAL',i/16000,text);last=text;changes+=1
+          s.accept_waveform(16000,np.zeros(8000,dtype=np.float32));s.input_finished()
+          while r.is_ready(s):r.decode_stream(s)
+          text=r.get_result(s)
+          print('FINAL',text,'CHANGES',changes,'RTF',(time.monotonic()-t)/(len(audio)/16000))
+          assert re.search('[가-힣]',text) and changes>0
+          print('KOREAN_STREAMING_STT=PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CallProxy_Korean_STT
+          path: |
+            work/CallProxy_Korean_STT.zip
+            evidence/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
