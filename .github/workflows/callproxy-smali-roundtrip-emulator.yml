@@ -1,15 +1,15 @@
-name: CallProxy unmodified Smali roundtrip emulator
+name: CallProxy full Android lab setup and unmodified roundtrip
 on:
   push:
-    branches: ['test/callproxy-smali-roundtrip-emulator-20261129']
+    branches: ['test/callproxy-full-env-roundtrip-20261129']
     paths: ['.github/workflows/callproxy-smali-roundtrip-emulator.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   roundtrip:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -71,7 +71,27 @@ jobs:
         run: |
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
-      - name: Original and rebuilt launch on isolated Android 14
+      - name: Fetch historical lab tools and build helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .callproxy-tools evidence
+          curl -fL --retry 3 https://github.com/ejfkdev/avdroot/releases/download/v0.1.1/avdroot_linux_amd64 -o .callproxy-tools/avdroot
+          chmod +x .callproxy-tools/avdroot
+          curl -fL --retry 3 https://github.com/topjohnwu/Magisk/releases/download/v30.7/Magisk-v30.7.apk -o .callproxy-tools/Magisk.apk
+          curl -fL --retry 3 https://github.com/LSPosed/LSPosed/releases/download/v1.9.2/LSPosed-v1.9.2-7024-zygisk-release.zip -o .callproxy-tools/LSPosed.zip
+          git clone --depth 1 https://github.com/NPC2000/AppPealing-new.git .callproxy-tools/apppealing-src
+          git -C .callproxy-tools/apppealing-src rev-parse HEAD > evidence/apppealing-commit.txt
+          (cd .callproxy-tools/apppealing-src && chmod +x gradlew && ./gradlew --no-daemon :app:assembleDebug) > evidence/apppealing-build.log 2>&1
+          cp .callproxy-tools/apppealing-src/app/build/outputs/apk/debug/app-debug.apk .callproxy-tools/apppealing.apk
+          python3 -m venv .callproxy-tools/venv
+          .callproxy-tools/venv/bin/pip install 'frida==17.26.3' frida-tools
+          .callproxy-tools/venv/bin/pip freeze > evidence/frida-versions.txt
+          curl -fL --retry 3 https://github.com/frida/frida/releases/download/17.26.3/frida-server-17.26.3-android-x86_64.xz -o .callproxy-tools/frida-server.xz
+          xz -d .callproxy-tools/frida-server.xz
+          sha256sum .callproxy-tools/{avdroot,Magisk.apk,LSPosed.zip,apppealing.apk,frida-server} > evidence/lab-tools-sha256.txt
+          bash -n tools/callproxy_audit/full-env-roundtrip.sh
+      - name: Historical environment setup followed by original and rebuilt launch
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -82,10 +102,10 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 600
-          script: bash build/callproxy/launch-test.sh
+          script: bash tools/callproxy_audit/full-env-roundtrip.sh
       - name: Upload evidence only (no APK, DEX, Smali or private key)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: callproxy-roundtrip-emulator-evidence
+          name: callproxy-full-env-roundtrip-evidence
           path: evidence/
