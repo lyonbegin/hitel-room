@@ -1078,3 +1078,23 @@ s=s.replace("                  push(bytes)","                  push(bytes, cfg.t
 s=s.replace("val cfg=mixedCfg.copy(supertonicSteps=if(i++==0)4 else 8)","val cfg=mixedCfg.copy(supertonicSteps=if(i++==0)4 else 8, traceId=SpeechTimeline.nextId())")
 test.write_text(s)
 print("LINKED_WORD_PCM_HARDWARE_TIMELINE_APPLIED")
+
+# Attach the incremental session to live dialogue after generating the pinned Gallery.
+import subprocess
+session = here / "native-session"
+subprocess.run(["git", "apply", str(session / "gallery.patch")], cwd=root, check=True)
+subprocess.run(["git", "apply", str(session / "device-test.patch")], cwd=root, check=True)
+for name in ("ReplyDelta.kt", "NativeClauseQueue.java"):
+    shutil.copy2(session / name, base / "services/tts" / name)
+cpp = root / "Android/src/app/src/main/cpp/supertonic-session"
+cpp.mkdir(parents=True, exist_ok=True)
+for name in ("CMakeLists.txt", "ClauseQueue.h", "session_jni.cc"):
+    shutil.copy2(session / name, cpp / name)
+gradle_text = gradle.read_text()
+android_anchor = "android {\n"
+assert gradle_text.count(android_anchor) == 1
+gradle_text = gradle_text.replace(android_anchor, android_anchor +
+    '  externalNativeBuild { cmake { version = "3.22.1"; path = file("src/main/cpp/supertonic-session/CMakeLists.txt") } }\n', 1)
+anchor = "  defaultConfig {\n"
+assert gradle_text.count(anchor) == 1
+gradle.write_text(gradle_text.replace(anchor, anchor + '    ndk { abiFilters.clear(); abiFilters += "arm64-v8a" }\n', 1))

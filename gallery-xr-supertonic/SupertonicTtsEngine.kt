@@ -1,5 +1,6 @@
 package com.google.ai.edge.gallery.services.tts
 
+import kotlin.coroutines.EmptyCoroutineContext
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -157,15 +158,89 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
     channelFlow { synthesizeToSink(text, config) { send(it) } }.buffer(8).flowOn(Dispatchers.IO)
   )
 
+  /** One native clause queue and one serial synthesis worker per LLM reply. */
+  internal suspend fun streamReply(
+    config: TtsConfig,
+    receive: suspend ((String, Boolean) -> Unit) -> Unit,
+    onClause: suspend (String) -> Unit,
+    reprepare: suspend () -> SupertonicTtsEngine,
+    sink: suspend (ByteArray, Long) -> Unit,
+  ): Boolean = coroutineScope {
+    val sessionEpoch = epoch.get()
+    val handle = NativeClauseQueue.create()
+    var wrote = false
+    val worker = launch(Dispatchers.IO) {
+      var index = 0
+      var renderer = this@SupertonicTtsEngine
+      while (true) {
+        ensureActive()
+        val scalars = NativeClauseQueue.take(handle) ?: break
+        val text = TtsTextNormalizer.cleanMarkdownForSpeech(String(scalars, 0, scalars.size), stripEmojis = true)
+        if (text.isBlank()) continue
+        checkGeneration(sessionEpoch)
+        val trace = SpeechTimeline.nextId()
+        val steps = if (index++ == 0) 4 else 8
+        SpeechTimeline.event("SESSION_CLAUSE_BEGIN", trace, text, "steps=$steps")
+        onClause(text)
+        val clauseConfig = config.copy(traceId = trace, supertonicSteps = steps)
+        var sent = false
+        suspend fun render() {
+          renderer.synthesizeToSink(text, clauseConfig, sessionEpoch = sessionEpoch) { bytes ->
+            checkGeneration(sessionEpoch)
+            sink(bytes, trace)
+            sent = true
+            wrote = true
+          }
+        }
+        try {
+          render()
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          if (sent) throw e
+          checkGeneration(sessionEpoch)
+          renderer = reprepare()
+          render()
+        }
+        SpeechTimeline.event("SESSION_CLAUSE_END", trace)
+      }
+    }
+    try {
+      receive { delta, done ->
+        checkGeneration(sessionEpoch)
+        if (delta.isNotEmpty()) NativeClauseQueue.append(handle, delta.codePoints().toArray())
+        SpeechTimeline.event("SESSION_APPEND", detail = "chars=${delta.length} final=$done")
+        if (done) NativeClauseQueue.finish(handle)
+      }
+      NativeClauseQueue.finish(handle)
+      worker.join()
+    } finally {
+      NativeClauseQueue.cancel(handle)
+      withContext(NonCancellable) {
+        worker.cancelAndJoin()
+        NativeClauseQueue.release(handle)
+      }
+    }
+    wrote
+  }
+
+  private fun checkGeneration(expected: Long) {
+    if (epoch.get() != expected) throw CancellationException("Supertonic response cancelled")
+  }
+
   // Direct sink for XR dialogue: no whole-callback array or per-segment PCM channel.
   // Native model, language, speaker, speed and steps are unchanged.
-  internal suspend fun synthesizeToSink(text:String, config:TtsConfig?, sink:suspend (ByteArray)->Unit) = withContext(Dispatchers.IO) {
+  internal suspend fun synthesizeToSink(text:String, config:TtsConfig?, sink:suspend (ByteArray)->Unit) =
+    synthesizeToSink(text, config, null, sink)
+
+  private suspend fun synthesizeToSink(text:String, config:TtsConfig?, sessionEpoch:Long?, sink:suspend (ByteArray)->Unit) = withContext(Dispatchers.IO) {
     val jobEpoch=epoch.get()
     val owner=currentCoroutineContext()
     val traceId=config?.traceId ?: 0
     SpeechTimeline.event("NATIVE_LOCK_WAIT", traceId, text)
     lock.withLock {
       SpeechTimeline.event("NATIVE_LOCK_ACQUIRED", traceId, text)
+      sessionEpoch?.let { checkGeneration(it) }
       val native=engine ?: throw TtsServiceError.EngineUnavailable("Supertonic not prepared")
       val effective=config ?: prepared ?: throw TtsServiceError.EngineUnavailable("No config")
       val lang=MIXED_LANGUAGE_CODE
@@ -177,7 +252,7 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
       try {
         Log.i(TAG,"SYNTHESIS_BEGIN lang=$lang sid=$sid steps=${effective.supertonicSteps ?: 8} chars="+text.length+" instance="+System.identityHashCode(native)+" t="+android.os.SystemClock.elapsedRealtime())
         SpeechTimeline.event("NATIVE_GENERATE_BEGIN", traceId, text)
-        native.generateWithConfigAndCallback(text,GenerationConfig(sid=sid,speed=effective.speed ?: 1f,numSteps=effective.supertonicSteps ?: 8,extra=mapOf("lang" to lang)), NativeAudioCallback { samples ->
+        native.generateWithConfigAndCallback(text,GenerationConfig(sid=sid,speed=effective.speed ?: 1f,numSteps=effective.supertonicSteps ?: 8,extra=if (sessionEpoch != null) mapOf("lang" to lang, "session_clause" to "1") else mapOf("lang" to lang)), NativeAudioCallback { samples ->
           SpeechTimeline.event("NATIVE_PCM_CALLBACK", traceId, detail="samples=${samples.size} sampleOffset=$samplesOut")
           if(!owner.isActive || epoch.get()!=jobEpoch) 0
           else {
@@ -187,7 +262,7 @@ class SupertonicTtsEngine(private val context: Context) : TtsService {
               else {
                 if(samplesOut==0L) Log.i(TAG,"FIRST_PCM lang=$lang sid=$sid t="+android.os.SystemClock.elapsedRealtime())
                 SpeechTimeline.event("PCM_SEND_BEGIN", traceId, detail="bytes=${pcm.size}")
-                runBlocking {
+                runBlocking(owner[Job] ?: EmptyCoroutineContext) {
                   owner.ensureActive()
                   sink(pcm)
                 }

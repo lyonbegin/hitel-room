@@ -280,6 +280,11 @@ GeneratedAudio OfflineTtsSupertonicImpl::Generate(
   // Reference: datmieu204/supertonic-realtime, de576308d03478edd169e372e2fbef2b54f52c2f.
   // Preserve the no-callback/offline path. The Android caller submits one word
   // per Generate call, so the first-chunk budget is per call, not per LLM reply.
+  // The live session has already selected one clause and its inference budget.
+  if (callback && config.GetExtraInt("session_clause", 0)) {
+    return ProcessChunksAndConcatenate({text_single}, lang, sid, num_steps, speed,
+                                       0.f, seed, num_steps, callback);
+  }
   const bool realtime = callback && config.GetExtraInt("realtime", 1) != 0;
   const int32_t first_steps = realtime
       ? std::max(1, std::min(num_steps, config.GetExtraInt("first_chunk_steps", 4)))

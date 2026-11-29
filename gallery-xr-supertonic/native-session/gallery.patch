@@ -1,0 +1,75 @@
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/models/XrLanguageTeacherDialogueFormatter.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/models/XrLanguageTeacherDialogueFormatter.kt
+index fb09160..e504367 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/models/XrLanguageTeacherDialogueFormatter.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/models/XrLanguageTeacherDialogueFormatter.kt
+@@ -64,6 +64,7 @@ data class MultilingualTtsSegment(
+   val isFiller: Boolean = false,
+   val presynthesizedFiller: PresynthesizedFiller? = null,
+   val traceId: Long = 0,
++  val replyInputFinal: Boolean = false,
+ )
+ 
+ /**
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt
+index 9f87c6a..b9dcfa3 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/services/XrLanguageTeacherTtsCoordinator.kt
+@@ -300,11 +300,28 @@ internal fun XrLanguageTeacherViewModel.playBilingualDialogueSegments(
+ internal fun XrLanguageTeacherViewModel.startStreamingTts(
+   persona: CharacterPersona = selectedPersona.value
+ ) {
+-  val channel = Channel<MultilingualTtsSegment>(capacity =
+-    if (selectedTtsModelID.value == TtsModelIdentifier.SHERPA_SUPERTONIC_3) Channel.UNLIMITED else 64)
++  val realtimeReply = selectedTtsModelID.value == TtsModelIdentifier.SHERPA_SUPERTONIC_3
++  val channel = Channel<MultilingualTtsSegment>(capacity = if (realtimeReply) Channel.UNLIMITED else 64)
+   launchTtsPlayback(persona, channel, source = TtsPlaybackSource.DIALOGUE) {
+     val segments = channel.receiveAsFlow()
+-    streamPipelinedSegments(segments, persona)
++    if (realtimeReply) {
++      val config = resolveSegmentTtsConfig("na", persona, TtsQueueMode.FLUSH)
++      val service = prepareTtsServiceForConfig(config) as SupertonicTtsEngine
++      var wrote = false
++      streamSupertonicPcmFifo(pcmAudioStreamPlayer) { push ->
++        wrote = service.streamReply(
++          config = config,
++          receive = { append -> segments.collect { append(it.text, it.replyInputFinal) } },
++          onClause = { clause -> withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
++            updateUiState { it.copy(activeSpokenText = clause) }
++          } },
++          sink = push,
++        )
++      }
++      if (wrote) publishActiveTtsEngine(TtsModelIdentifier.SHERPA_SUPERTONIC_3)
++    } else {
++      streamPipelinedSegments(segments, persona)
++    }
+   }
+ }
+ 
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt
+index 100fcee..04705d9 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/xrlanguageteacher/viewmodels/XrLanguageTeacherLessonController.kt
+@@ -315,17 +315,12 @@ fun XrLanguageTeacherViewModel.runLessonTurn(
+ 
+       val fullReplyBuilder = StringBuilder()
+       var pendingSentenceLength = 0
+-      val mixedSpeech = if (selectedTtsModelID.value == TtsModelIdentifier.SHERPA_SUPERTONIC_3) XrMixedSpeechBuffer() else null
++      val mixedSpeech = if (selectedTtsModelID.value == TtsModelIdentifier.SHERPA_SUPERTONIC_3)
++        com.google.ai.edge.gallery.services.tts.ReplyDelta() else null
+       fun enqueueMixedReply(raw: String, done: Boolean) {
+-        val buffer = mixedSpeech ?: return
+-        for ((wordIndex, part) in buffer.offer(raw, done, android.os.SystemClock.elapsedRealtime()).withIndex()) {
+-          val traceId = SpeechTimeline.nextId()
+-          val span = buffer.lastEmittedSpans[wordIndex]
+-          SpeechTimeline.event("TEXT_ENQUEUE_BEGIN", traceId, part, "epoch=$turnEpoch plainStart=${span.first} plainEndExclusive=${span.second} done=$done")
+-          val sent = ttsChannel?.trySend(MultilingualTtsSegment(text = part, languageCode = "na", isTargetLanguage = false, traceId = traceId))
+-          SpeechTimeline.event("TEXT_ENQUEUE_END", traceId, part, "epoch=$turnEpoch success=${sent?.isSuccess}")
+-          if (sent?.isSuccess == true) Log.i(TAG, "XR_WORD_STREAM_ENQUEUE chars=${part.length} done=$done t=${android.os.SystemClock.elapsedRealtime()}")
+-          else Log.w(TAG, "XR_MIXED_DELTA_CHANNEL_CLOSED")
++        mixedSpeech?.offer(raw, done) { delta, final ->
++          val segment = MultilingualTtsSegment(text = delta, languageCode = "na", isTargetLanguage = false, replyInputFinal = final)
++          ttsChannel?.trySend(segment)?.isSuccess == true
+         }
+       }
+       var sawReplyOpenTag = false
