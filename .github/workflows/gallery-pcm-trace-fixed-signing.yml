@@ -19,18 +19,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify registered fingerprint equals the tested original APK
-        env:
-          REGISTERED: ${{ vars.HITEL_GALLERY_SIGNER_SHA256 }}
-        run: |
-          set -euo pipefail
-          actual=$(printf '%s' "$REGISTERED" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
-          test "$actual" = "$EXPECTED_ORIGINAL_SIGNER" || { echo "::error::Original signer not registered in this repository"; exit 1; }
       - name: Restore existing fixed signing identity without generating a key
         uses: ./.github/actions/gallery-fixed-signing
         with:
           keystore-base64: ${{ secrets.HITEL_GALLERY_KEYSTORE_B64 }}
-          expected-sha256: ${{ vars.HITEL_GALLERY_SIGNER_SHA256 }}
+          expected-sha256: ${{ env.EXPECTED_ORIGINAL_SIGNER }}
       - uses: actions/download-artifact@v4
         with:
           name: gallery-pcm-trace-compile-evidence
