@@ -1,0 +1,113 @@
+name: CallProxy six evidence-gated development milestones
+on:
+  push:
+    branches: ['test/callproxy-six-milestones-20261129']
+    paths: ['.github/workflows/callproxy-six-milestones.yml', 'tools/callproxy_audit/six-milestones.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch hash-locked official original
+        run: python tools/callproxy_audit/fetch.py
+      - name: Official Smali roundtrip and compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence build/callproxy/tools
+          cd build/callproxy
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o tools/baksmali.jar
+          curl -fL --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/smali-3.0.10-fat-release.jar -o tools/smali.jar
+          printf '%s\n' '37ae4a41a8886e15c20b8362fa4250f96bbdb55e1a608199ad8b5dff068b588f  tools/baksmali.jar' '32fa0e88a6c397b3922201adf5f3e534fbaed5a663c71d0c558c3ddce0af844a  tools/smali.jar' | sha256sum -c -
+          java -jar tools/baksmali.jar disassemble --api 29 -o smali classes.dex
+          java -jar tools/smali.jar assemble --api 29 -o rebuilt.dex smali
+          java -jar tools/baksmali.jar disassemble --api 29 -o check rebuilt.dex
+          diff -qr smali check > ../../evidence/smali-diff.txt
+          sha256sum classes.dex rebuilt.dex | tee ../../evidence/dex-sha256.txt
+          echo SMALI_ROUNDTRIP=PASS >> ../../evidence/status.env
+      - name: Repackage without changing other entries; sign with ephemeral test key
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build/callproxy
+          python - <<'PY'
+          import zipfile, pathlib, hashlib, json
+          def sig(n):
+              u=n.upper()
+              return u.startswith('META-INF/') and (u=='META-INF/MANIFEST.MF' or u.endswith(('.SF','.RSA','.DSA','.EC')) or u.split('/')[-1].startswith('SIG-'))
+          with zipfile.ZipFile('original.apk') as a, zipfile.ZipFile('unsigned.apk','w') as b:
+              for i in a.infolist():
+                  if sig(i.filename): continue
+                  b.writestr(i,pathlib.Path('rebuilt.dex').read_bytes() if i.filename=='classes.dex' else a.read(i))
+          with zipfile.ZipFile('original.apk') as a, zipfile.ZipFile('unsigned.apk') as b:
+              expected={n for n in a.namelist() if not sig(n)}
+              assert set(b.namelist())==expected
+              changed=[n for n in expected if a.read(n)!=b.read(n)]
+              assert set(changed)<= {'classes.dex'},changed
+              pathlib.Path('../../evidence/entry-compare.json').write_text(json.dumps({'changed':changed,'preserved':len(expected)-len(changed)},indent=2))
+          PY
+          sdkroot="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          bt="$sdkroot/build-tools/35.0.0"
+          if [ ! -x "$bt/zipalign" ]; then
+            "$sdkroot/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdkroot" 'build-tools;35.0.0'
+          fi
+          test -x "$bt/zipalign" && test -x "$bt/apksigner"
+          "$bt/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias roundtrip -dname 'CN=Local roundtrip test' -keyalg RSA -keysize 2048 -validity 30
+          "$bt/apksigner" sign --ks test.jks --ks-pass pass:android --key-pass pass:android --out rebuilt.apk aligned.apk
+          "$bt/apksigner" verify --verbose --print-certs rebuilt.apk | tee ../../evidence/signature.txt
+          "$bt/zipalign" -c -P 16 4 rebuilt.apk
+          "$bt/aapt2" dump badging rebuilt.apk > ../../evidence/badging.txt
+          echo APK_SIGN_VERIFY=PASS >> ../../evidence/status.env
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Fetch historical lab tools and build helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .callproxy-tools evidence
+          curl -fL --retry 3 https://github.com/ejfkdev/avdroot/releases/download/v0.1.1/avdroot_linux_amd64 -o .callproxy-tools/avdroot
+          chmod +x .callproxy-tools/avdroot
+          curl -fL --retry 3 https://github.com/topjohnwu/Magisk/releases/download/v30.7/Magisk-v30.7.apk -o .callproxy-tools/Magisk.apk
+          curl -fL --retry 3 https://github.com/LSPosed/LSPosed/releases/download/v1.9.2/LSPosed-v1.9.2-7024-zygisk-release.zip -o .callproxy-tools/LSPosed.zip
+          git clone --depth 1 https://github.com/NPC2000/AppPealing-new.git .callproxy-tools/apppealing-src
+          git -C .callproxy-tools/apppealing-src rev-parse HEAD > evidence/apppealing-commit.txt
+          (cd .callproxy-tools/apppealing-src && chmod +x gradlew && ./gradlew --no-daemon :app:assembleDebug) > evidence/apppealing-build.log 2>&1
+          cp .callproxy-tools/apppealing-src/app/build/outputs/apk/debug/app-debug.apk .callproxy-tools/apppealing.apk
+          python3 -m venv .callproxy-tools/venv
+          .callproxy-tools/venv/bin/pip install 'frida==17.26.3' frida-tools
+          .callproxy-tools/venv/bin/pip freeze > evidence/frida-versions.txt
+          curl -fL --retry 3 https://github.com/frida/frida/releases/download/17.26.3/frida-server-17.26.3-android-x86_64.xz -o .callproxy-tools/frida-server.xz
+          xz -d .callproxy-tools/frida-server.xz
+          sha256sum .callproxy-tools/{avdroot,Magisk.apk,LSPosed.zip,apppealing.apk,frida-server} > evidence/lab-tools-sha256.txt
+          bash -n tools/callproxy_audit/full-env-roundtrip.sh
+      - name: Run six development milestones and record each outcome
+        env:
+          MILESTONE_WEBHOOK_URL: ${{ secrets.CALLPROXY_MILESTONE_WEBHOOK_URL }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          emulator-boot-timeout: 600
+          script: bash -n tools/callproxy_audit/six-milestones.sh && bash tools/callproxy_audit/six-milestones.sh
+      - name: Upload evidence only (no APK, DEX, Smali or private key)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: callproxy-six-milestone-evidence
+          path: evidence/
