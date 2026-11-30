@@ -7,7 +7,7 @@ on:
       - '.github/workflows/aicallagent-oneui-compat-check.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   compile:
     runs-on: ubuntu-latest
@@ -23,7 +23,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Apply compatibility source
-        run: python3 compat/aicallagent/apply_compat.py upstream
+        run: |
+          python3 compat/aicallagent/apply_compat.py upstream
+          python3 compat/aicallagent/auto_import.py upstream
       - name: Compile and unit test
         working-directory: upstream
         run: |
@@ -36,3 +38,15 @@ jobs:
           name: AICallAgent_OneUI_Compat_Debug
           path: upstream/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish single APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p output
+          cp upstream/app/build/outputs/apk/debug/app-debug.apk output/AICallAgent_OneUI_AutoModel.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs output/*.apk
+          sha256sum output/*.apk
+          tag=aicallagent-auto-model-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
+          gh release create "$tag" output/*.apk --target "$GITHUB_SHA" --title "AICallAgent automatic model import" --notes "File selection automatically imports and loads the model; no manual SHA-256. Existing compatibility changes retained. Debug signer may differ from earlier releases."
