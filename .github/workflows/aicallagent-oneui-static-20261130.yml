@@ -1,0 +1,30 @@
+name: AICallAgent Samsung Call static XML evidence
+on:
+  push:
+    branches: [analysis/aicallagent-oneui-static-profiles-20261130]
+    paths:
+      - '.github/workflows/aicallagent-oneui-static-20261130.yml'
+      - 'analysis/aicallagent-oneui/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare XML tools
+        run: |
+          python -m pip install requests beautifulsoup4
+          ls "$ANDROID_HOME"/build-tools/*/aapt2
+      - name: Download, verify, inspect and delete temporary originals
+        run: python -u analysis/aicallagent-oneui/scan_samsung_call.py
+      - name: Retain compact evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: samsung-call-static-evidence
+          path: oneui-evidence/*.json
+          if-no-files-found: warn
+          retention-days: 7
