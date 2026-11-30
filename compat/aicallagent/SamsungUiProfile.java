@@ -24,9 +24,11 @@ final class SamsungUiProfile {
         incomingId = mode == Mode.LEGACY_INCOMING ? PREFIX + "accept_as_screen_call" : "";
     }
 
-    private SamsungUiProfile() {
+    private SamsungUiProfile() { this(true); }
+
+    private SamsungUiProfile(boolean inspected) {
         mode = Mode.ASSIST_UPGRADE;
-        inspected = true;
+        this.inspected = inspected;
         inputId = PREFIX + "text_call_message_edit_text";
         submitId = PREFIX + "text_call_submit_button";
         textButtonId = PREFIX + "upgrade_to_bixby_text_call_button";
@@ -54,6 +56,7 @@ final class SamsungUiProfile {
             default:
                 // Preserve the original upstream behavior for uninspected builds;
                 // do not infer any new target from a version prefix.
+                if (version.startsWith("16.")) return new SamsungUiProfile(false);
                 return new SamsungUiProfile(Mode.ASSIST_TEXT, false);
         }
     }
