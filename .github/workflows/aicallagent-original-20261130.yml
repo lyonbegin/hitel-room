@@ -1,0 +1,50 @@
+name: AICallAgent original pinned APK
+on:
+  push:
+    branches: [build/aicallagent-original-20261130]
+    paths: ['.github/workflows/aicallagent-original-20261130.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: MKtalk/AICallAgent
+          ref: 222a3c2504767159260a55f34a9ca1e426732212
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install required SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Build upstream without code changes
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify and collect APK
+        run: |
+          mkdir -p output
+          cp app/build/outputs/apk/debug/app-debug.apk output/AICallAgent_0.1.0_Original_222a3c2.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs output/*.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging output/*.apk
+          (cd output && sha256sum *.apk > SHA256SUMS.txt)
+          git rev-parse HEAD > output/UPSTREAM_COMMIT.txt
+          cp LICENSE NOTICE output/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AICallAgent-original-222a3c2
+          path: output/
+      - name: Publish verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=aicallagent-original-20261130-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
+          gh release create "$tag" output/* --target "$GITHUB_SHA" --title "AICallAgent upstream 222a3c2 debug APK" --notes "Unmodified Apache-2.0 upstream MKtalk/AICallAgent at 222a3c2504767159260a55f34a9ca1e426732212. Model weights not bundled. Build and unit tests only; physical phone calls not tested."
