@@ -1,0 +1,31 @@
+name: AICallAgent static One UI compatibility check
+on:
+  push:
+    branches: [feature/aicallagent-oneui-static-compat-20261130]
+    paths:
+      - 'compat/aicallagent/**'
+      - '.github/workflows/aicallagent-oneui-compat-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MKtalk/AICallAgent
+          ref: 222a3c2504767159260a55f34a9ca1e426732212
+          path: upstream
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Apply compatibility source
+        run: python3 compat/aicallagent/apply_compat.py upstream
+      - name: Compile and unit test
+        working-directory: upstream
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
