@@ -82,12 +82,12 @@ jobs:
             keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias callproxydebug -dname 'CN=HITEL CallProxy test' -keyalg RSA -keysize 2048 -validity 10000
             echo FIXED_SIGNER_CONFIGURED=NO
           fi
-          name=CallProxy_AI_Outgoing_TX_Test.apk
+          name=CallProxy_Outgoing_Independent.apk
           "$bt/apksigner" sign --ks "$key" --ks-key-alias callproxydebug --ks-pass pass:android --key-pass pass:android --out "w/$name" w/CallProxy_Outgoing_Experimental_UNSIGNED.apk
           "$bt/apksigner" verify --verbose --print-certs "w/$name" | tee evidence/ui-fix-cert.txt
           rm -f "$key"
-          tag="callproxy-outgoing-tx-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" "w/$name" evidence/ui-fix-cert.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy outgoing UI state fix" --notes "Independent outgoing Korean TTS speaker-to-microphone fallback after capture failure. Direct modem uplink is not implemented or verified. UI state retained. If fixed signer is unavailable this is a fresh-install test signer." --prerelease
+          tag="callproxy-outgoing-independent-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" "w/$name" evidence/ui-fix-cert.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy outgoing UI state fix" --notes "Outgoing call independent of auto-answer and dialer role. External default dialer receives ordinary call request; AI integration not verified. Internal dialer supports standalone TTS test with auto-answer disabled. If fixed signer is unavailable this is a fresh-install test signer." --prerelease
           echo "APK_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name"
       - uses: actions/upload-artifact@v4
         if: always()

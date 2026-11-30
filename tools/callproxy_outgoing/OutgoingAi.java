@@ -45,6 +45,7 @@ public final class OutgoingAi {
     private static Call trackedCall;
     private static InCallService callService;
     private static boolean txTestStarted;
+    private static String txReason="수신 실패";
     private static TextToSpeech txTts;
     private static int previousRoute;
     private static boolean routeRequested;
@@ -55,7 +56,7 @@ public final class OutgoingAi {
     }
     private static synchronized void txStatus(String id,String status){
         if(!live(id))return;
-        engineStatus="수신 실패 · "+status;
+        engineStatus=txReason+" · "+status;
         renderStatus();
     }
     private static synchronized void finishTx(String id,String status){
@@ -184,9 +185,21 @@ public final class OutgoingAi {
         }
         Log.i(TAG,"OUTGOING_PHONE_STATE="+state);
         renderStatus();
+        if(state==Call.STATE_ACTIVE&&!bridgeArmed()){
+            txReason="자동 수신 응대 꺼짐";
+            MAIN.postDelayed(()->{
+                synchronized(OutgoingAi.class){
+                    if(live(id)&&!bridgeArmed()&&activeId==null){
+                        Log.i(TAG,"OUTGOING_TX_WITH_AUTO_ANSWER_OFF");
+                        startTxTest(id);
+                    }
+                }
+            },350);
+        }
     }
     public static synchronized void onEngineCaptureFailed(String id){
         if(!id.equals(activeId)&&!id.equals(boundId))return;
+        txReason="수신 실패";
         engineStatus="음성 수집 실패 · 직접 통화 가능";
         Log.e(TAG,"OUTGOING_UI_ENGINE_CAPTURE_FAILED");
         renderStatus();
@@ -228,7 +241,6 @@ public final class OutgoingAi {
         Log.e(TAG,"HOME_VERTICAL_CONTAINER_MISSING");
     }
     private static void dialog(Activity a){
-        if(!bridgeArmed()){message(a,"자동 전화 응대를 먼저 활성화해 주세요. 발신 시험은 기존 통화 엔진을 사용합니다.");return;}
         if(a.checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
             a.requestPermissions(new String[]{Manifest.permission.CALL_PHONE},0x41a0);
             message(a,"전화 권한을 허용한 뒤 다시 눌러 주세요.");return;
@@ -244,7 +256,7 @@ public final class OutgoingAi {
         goal.setHint("통화 목적 또는 첫 질문");
         goal.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         panel.addView(number);panel.addView(goal);
-        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("상대방에게 AI 도우미임을 안내합니다. 수신 음성 확보에 실패하면 첫 질문을 스피커로 재생하는 송출 시험을 1회 수행합니다. 상대방 수신은 별도 확인이 필요합니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
+        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("자동 전화 응대 설정과 관계없이 발신합니다. CallProxy가 기본 전화 앱이면 연결 후 AI 음성 시험을 수행합니다. 다른 앱이 기본 전화 앱이면 일반 발신만 전달하며 AI 자동 연동은 아직 지원하지 않습니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
         d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String n=PhoneNumberUtils.stripSeparators(number.getText().toString().trim());
             String g=goal.getText().toString().trim();
@@ -252,11 +264,28 @@ public final class OutgoingAi {
             TelecomManager t=a.getSystemService(TelecomManager.class);
             TelephonyManager tm=a.getSystemService(TelephonyManager.class);
             try{
-                if(t==null||tm==null||!a.getPackageName().equals(t.getDefaultDialerPackage())||!bridgeArmed()||t.isInCall()){
-                    message(a,"기본 전화 앱, 자동 응대 상태 및 다른 통화 종료 여부를 확인해 주세요.");return;
+                if(t==null||tm==null){
+                    message(a,"전화 서비스를 사용할 수 없습니다.");return;
+                }
+                final boolean localDialer=a.getPackageName().equals(t.getDefaultDialerPackage());
+                if(localDialer||a.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED){
+                    if(t.isInCall()){message(a,"진행 중인 통화를 종료해 주세요.");return;}
                 }
                 if(tm.isEmergencyNumber(n)||n.matches("^(112|119|110|120|911|999)$")){
                     message(a,"긴급 전화에는 AI 발신을 사용할 수 없습니다.");return;
+                }
+                if(!localDialer){
+                    // Ordinary managed PSTN call; Telecom binds the current default dialer.
+                    // Never claim an ACTIVE callback or capture from another dialer's call.
+                    t.placeCall(Uri.fromParts("tel",n,null),new Bundle());
+                    synchronized(OutgoingAi.class){
+                        phoneStatus="기본 전화 앱에 발신 요청 전달";
+                        engineStatus="기본 전화 앱이 통화 관리 · AI 자동 연동 안 됨";
+                        renderStatus();
+                    }
+                    Log.i(TAG,"OUTGOING_REQUESTED_EXTERNAL_DIALER");
+                    d.dismiss();
+                    return;
                 }
                 synchronized(OutgoingAi.class){
                     if(boundId!=null||activeId!=null||(pendingNumber!=null&&SystemClock.elapsedRealtime()<deadline)){
@@ -277,7 +306,7 @@ public final class OutgoingAi {
                     },30000);
                 }
                 t.placeCall(Uri.fromParts("tel",n,null),null);
-                Log.i(TAG,"OUTGOING_REQUESTED");
+                Log.i(TAG,"OUTGOING_REQUESTED localDialer=true autoAnswer="+bridgeArmed());
                 d.dismiss();
             }catch(Exception e){
                 synchronized(OutgoingAi.class){pendingNumber=null;pendingGoal=null;phoneStatus="발신 실패";engineStatus="시작 전";renderStatus();}
@@ -295,7 +324,7 @@ public final class OutgoingAi {
         String n=PhoneNumberUtils.stripSeparators(d.getHandle().getSchemeSpecificPart());
         if(!pendingNumber.equals(n))return;
         boundId=id;boundGoal=pendingGoal;pendingNumber=null;pendingGoal=null;
-        trackedCall=call;callService=svc;txTestStarted=false;
+        trackedCall=call;callService=svc;txTestStarted=false;txReason="수신 실패";
         trackedCallback=new Call.Callback(){
             @Override public void onStateChanged(Call c,int state){updatePhoneState(id,state);}
         };
