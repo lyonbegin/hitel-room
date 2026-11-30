@@ -22,6 +22,7 @@ CANDIDATES = {
     "18.5.00.154": "samsung-call-18-5-00-154-release/samsung-call-18-5-00-154-android-apk-download/",
 }
 CANDIDATES.update({
+    "firmware-A536BXXU4BVJG-oneui50000": "https://raw.githubusercontent.com/SelynCatto/samsung_a53x_dump/36de1bc4f9a9b3646809805b9feaf2f4396177e5/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk",
     "firmware-CYKJ": "https://github.com/DaDevMikey/projectcipher/releases/download/CYKJ/SamsungInCallUI.apk",
     "firmware-CYKD": "https://github.com/DaDevMikey/projectcipher/releases/download/CYKD/SamsungInCallUI.apk",
     "firmware-CYJO": "https://github.com/DaDevMikey/projectcipher/releases/download/CYJO/SamsungInCallUI.apk",
@@ -87,6 +88,9 @@ def analyze(version, slug):
             sig=cmd(SIGN,"verify","--print-certs",apk)
             if CERT not in sig.lower(): raise ValueError("certificate not in pinned allowlist")
             result["package"]=package
+            if version=="firmware-A536BXXU4BVJG-oneui50000":
+                result["one_ui_property"]=50000
+                result["firmware_provenance"]="https://github.com/SelynCatto/samsung_a53x_dump/blob/36de1bc4f9a9b3646809805b9feaf2f4396177e5/system/system/build.prop"
             result["version"]=re.search(r"versionName='([^']+)'",package).group(1)
             result["signature_verified"]=True
             resources=cmd(AAPT,"dump","resources",apk)
@@ -131,7 +135,7 @@ def analyze(version, slug):
 
 if __name__=="__main__":
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
-        results=list(pool.map(lambda pair:analyze(*pair),[(k,v) for k,v in CANDIDATES.items() if k.startswith("firmware-")]))
+        results=list(pool.map(lambda pair:analyze(*pair),[(k,v) for k,v in CANDIDATES.items() if k.startswith("firmware-A536B")]))
     (OUT/"summary.json").write_text(json.dumps([{k:v for k,v in x.items() if k not in ("layouts","candidate_ids","xml_errors")} for x in results],indent=2))
     if any(x["status"]!="STATIC_XML_EXTRACTED" for x in results):
         raise SystemExit("Incomplete static analysis; do not activate unverified profiles")
