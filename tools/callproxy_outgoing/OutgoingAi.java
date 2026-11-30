@@ -7,6 +7,10 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.TextView;
+import java.lang.ref.WeakReference;
 import android.telecom.Call;
 import android.telecom.TelecomManager;
 import android.telephony.TelephonyManager;
@@ -27,6 +31,43 @@ public final class OutgoingAi {
     private static final String TAG="HITEL_AI_OUTGOING";
     private static String pendingNumber, pendingGoal, boundId, boundGoal, activeId, activeGoal;
     private static long deadline;
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private static WeakReference<TextView> statusView=new WeakReference<>(null);
+    private static Call trackedCall;
+    private static Call.Callback trackedCallback;
+    private static String phoneStatus="발신 대기", engineStatus="시작 전";
+    private static synchronized void renderStatus(){
+        MAIN.post(()->{
+            synchronized(OutgoingAi.class){
+                TextView view=statusView.get();
+                if(view!=null){
+                    view.setText("AI 발신 통화: "+phoneStatus+"\nAI 음성 처리: "+engineStatus);
+                    Log.i(TAG,"OUTGOING_UI_RENDER phone="+phoneStatus+" engine="+engineStatus);
+                }
+            }
+        });
+    }
+    private static synchronized void updatePhoneState(String id,int state){
+        if(!id.equals(boundId)&&!id.equals(activeId))return;
+        switch(state){
+            case Call.STATE_ACTIVE: phoneStatus="통화 연결 완료"; break;
+            case Call.STATE_DIALING: phoneStatus="발신 중 · 상대방 응답 대기"; break;
+            case Call.STATE_CONNECTING: phoneStatus="연결 요청 중"; break;
+            case Call.STATE_SELECT_PHONE_ACCOUNT: phoneStatus="전화 회선 선택 대기"; break;
+            case Call.STATE_HOLDING: phoneStatus="통화 보류"; break;
+            case Call.STATE_DISCONNECTING: phoneStatus="통화 종료 중"; break;
+            case Call.STATE_DISCONNECTED: phoneStatus="통화 종료"; break;
+            default: phoneStatus="통화 상태 "+state; break;
+        }
+        Log.i(TAG,"OUTGOING_PHONE_STATE="+state);
+        renderStatus();
+    }
+    public static synchronized void onEngineCaptureFailed(String id){
+        if(!id.equals(activeId)&&!id.equals(boundId))return;
+        engineStatus="음성 수집 실패 · 직접 통화 가능";
+        Log.e(TAG,"OUTGOING_UI_ENGINE_CAPTURE_FAILED");
+        renderStatus();
+    }
     private static void message(Activity a,String s){Toast.makeText(a,s,Toast.LENGTH_LONG).show();}
     private static boolean bridgeArmed(){
         try{
@@ -48,6 +89,12 @@ public final class OutgoingAi {
             if(parent instanceof LinearLayout && ((LinearLayout)parent).getOrientation()==LinearLayout.VERTICAL){
                 LinearLayout group=(LinearLayout)parent;
                 group.addView(b,group.indexOfChild(child)+1,new LinearLayout.LayoutParams(-1,-2));
+                TextView state=new TextView(a);
+                state.setTextSize(15);
+                state.setPadding(8,8,8,8);
+                group.addView(state,group.indexOfChild(b)+1,new LinearLayout.LayoutParams(-1,-2));
+                synchronized(OutgoingAi.class){statusView=new WeakReference<>(state);}
+                renderStatus();
                 Log.i(TAG,"OUTGOING_BUTTON_ATTACHED");
                 return;
             }
@@ -91,12 +138,24 @@ public final class OutgoingAi {
                         message(a,"이미 진행 중인 AI 발신 요청이 있습니다.");return;
                     }
                     pendingNumber=n;pendingGoal=g;deadline=SystemClock.elapsedRealtime()+30000;
+                    phoneStatus="발신 요청 중";engineStatus="통화 연결 대기";
+                    renderStatus();
+                    final long requestDeadline=deadline;
+                    MAIN.postDelayed(()->{
+                        synchronized(OutgoingAi.class){
+                            if(pendingNumber!=null&&deadline==requestDeadline&&boundId==null){
+                                pendingNumber=null;pendingGoal=null;
+                                phoneStatus="발신 상태 확인 시간 초과";engineStatus="시작 전";
+                                renderStatus();
+                            }
+                        }
+                    },30000);
                 }
                 t.placeCall(Uri.fromParts("tel",n,null),null);
                 Log.i(TAG,"OUTGOING_REQUESTED");
                 d.dismiss();
             }catch(Exception e){
-                synchronized(OutgoingAi.class){pendingNumber=null;pendingGoal=null;}
+                synchronized(OutgoingAi.class){pendingNumber=null;pendingGoal=null;phoneStatus="발신 실패";engineStatus="시작 전";renderStatus();}
                 Log.e(TAG,"OUTGOING_PLACE_CALL_FAILED",e);
                 message(a,"전화 발신에 실패했습니다.");
             }
@@ -111,6 +170,12 @@ public final class OutgoingAi {
         String n=PhoneNumberUtils.stripSeparators(d.getHandle().getSchemeSpecificPart());
         if(!pendingNumber.equals(n))return;
         boundId=id;boundGoal=pendingGoal;pendingNumber=null;pendingGoal=null;
+        trackedCall=call;
+        trackedCallback=new Call.Callback(){
+            @Override public void onStateChanged(Call c,int state){updatePhoneState(id,state);}
+        };
+        call.registerCallback(trackedCallback,MAIN);
+        updatePhoneState(id,call.getState());
         Log.i(TAG,"OUTGOING_BOUND");
     }
     // Called on the existing bridge worker while its ownership lock is held.
@@ -124,6 +189,8 @@ public final class OutgoingAi {
         if(d==null||d.getCallDirection()!=Call.Details.DIRECTION_OUTGOING||d.getState()!=Call.STATE_ACTIVE)return;
         if(owned.add(boundId)){
             activeId=boundId;activeGoal=boundGoal;
+            engineStatus="AI 엔진 시작 요청";
+            renderStatus();
             Log.i(TAG,"OUTGOING_ACTIVE_ADOPTED");
         }
     }
@@ -132,7 +199,13 @@ public final class OutgoingAi {
             (direction==Call.Details.DIRECTION_OUTGOING && id.equals(activeId));
     }
     public static synchronized void onRemoved(String id){
-        if(id.equals(boundId)){boundId=null;boundGoal=null;}
+        if(id.equals(boundId)){
+            if(trackedCall!=null&&trackedCallback!=null)trackedCall.unregisterCallback(trackedCallback);
+            trackedCall=null;trackedCallback=null;boundId=null;boundGoal=null;
+            phoneStatus="통화 종료";
+            if(!engineStatus.startsWith("음성 수집 실패"))engineStatus="종료";
+            renderStatus();
+        }
         if(id.equals(activeId)){activeId=null;activeGoal=null;Log.i(TAG,"OUTGOING_REMOVED");}
     }
     public static synchronized String greeting(String original){

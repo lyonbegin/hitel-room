@@ -41,6 +41,19 @@ t=t.replace(old,'''    iget v5, v5, Lg0/b;->d:I
     if-eqz v5, :cond_5fb''')
 p.write_text(s[:m.start()]+t+s[m.end():])
 print('PATCH d0/g.smali ACTIVE selection only; ringing policy unchanged')
+# Report capture failure independently of phone state.
+p=root/'d0/g.smali';s=p.read_text()
+m=re.search(r'(?ms)^\.method[^\n]* b\(JLjava/lang/String;Ljava/lang/String;\)V\n.*?^\.end method',s);assert m
+t=m[0]
+anchor='    if-nez v4, :cond_35e\n'
+assert t.count(anchor)==1
+t=t.replace(anchor,anchor+'''
+    invoke-virtual {v2}, Ld0/c;->b()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {v0}, Lcom/hitel/callproxy/OutgoingAi;->onEngineCaptureFailed(Ljava/lang/String;)V
+''',1)
+p.write_text(s[:m.start()]+t+s[m.end():])
+print('PATCH d0/g.smali outgoing UI capture-failure event; original fallback unchanged')
 def hook_literal(rel,match,method):
     p=root/rel;s=p.read_text();n=0
     def repl(m):
