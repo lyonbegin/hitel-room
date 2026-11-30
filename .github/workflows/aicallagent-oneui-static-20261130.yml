@@ -12,6 +12,12 @@ jobs:
   static-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [firmware-A536BXXU4BVJG-oneui50000, firmware-S911BXXU1AWC8-oneui50100, firmware-A346BXXS5BWL2-oneui60000, firmware-A346EXXU8CXG8-oneui60100, firmware-A546EXXSFDYH1-oneui70000, firmware-A566EXXU6BYI6-oneui80000, firmware-CYKJ]
+    env:
+      SCAN_KEYS: ${{ matrix.sample }}
     steps:
       - uses: actions/checkout@v4
       - name: Prepare XML tools
@@ -24,7 +30,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: samsung-call-static-evidence
+          name: samsung-call-static-evidence-${{ matrix.sample }}
           path: oneui-evidence/*.json
           if-no-files-found: warn
           retention-days: 7

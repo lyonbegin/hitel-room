@@ -69,7 +69,7 @@ FIRMWARE_PROPS = {
 KNOWN = ["answer_fragment_container","call_time","ai_call_assist_button","text_call_button",
          "text_call_message_edit_text","primary_voice_call_again_button","remote_message",
          "local_message","text_call_submit_button"]
-MATCH = re.compile(r"answer|accept|incoming|ringing|call_popup|callpopup|text_call|textcall|call_assist|bixby|remote_message|local_message|call_time|record|end_call", re.I)
+MATCH = re.compile(r"answer|accept|incoming|ringing|call_popup|callpopup|text_call|textcall|call_assist|bixby|remote_message|local_message|call_time|record|end_call|screen_call|screencall|screening|message|composer|edit_text|submit|send|assist|rtt|input|chat", re.I)
 OUT = Path("oneui-evidence")
 OUT.mkdir(exist_ok=True)
 SDK = Path(os.environ["ANDROID_HOME"])
@@ -164,7 +164,10 @@ def analyze(version, slug):
                     tree=cmd(AAPT,"dump","xmltree","--file",path,apk)
                     ids=sorted({idmap[x.lower()] for x in re.findall(r"0x[0-9a-fA-F]{8}",tree) if x.lower() in idmap and MATCH.search(idmap[x.lower()])})
                     if ids or MATCH.search(name):
-                        result["layouts"][path]={"name":name,"ids":ids}
+                        all_ids=sorted({idmap[x.lower()] for x in re.findall(r"0x[0-9a-fA-F]{8}",tree) if x.lower() in idmap})
+                        result["layouts"][path]={"name":name,"ids":all_ids if MATCH.search(name) else ids}
+                        if re.search(r"screen_call|text_call|assist_button|popup_view_answer|mini_popup_button",name,re.I):
+                            result["layouts"][path]["xml_tree"]=tree
                 except Exception as e:
                     result["xml_errors"].append(path)
             result["status"]="STATIC_XML_EXTRACTED" if layout_paths and len(result["xml_errors"])<len(layout_paths) else "RESOURCE_TABLE_ONLY"
