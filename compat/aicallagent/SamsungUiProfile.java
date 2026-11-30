@@ -56,6 +56,8 @@ final class SamsungUiProfile {
             default:
                 // Preserve the original upstream behavior for uninspected builds;
                 // do not infer any new target from a version prefix.
+                if (version.startsWith("14.")) return new SamsungUiProfile(Mode.LEGACY_INCOMING, false);
+                if (version.startsWith("15.")) return new SamsungUiProfile(Mode.ASSIST_UPGRADE, false);
                 if (version.startsWith("16.")) return new SamsungUiProfile(false);
                 return new SamsungUiProfile(Mode.ASSIST_TEXT, false);
         }
@@ -67,6 +69,8 @@ final class SamsungUiProfile {
         return v.equals("텍스트 통화") || v.equals("텍스트 통화, 버튼")
             || v.equals("text call") || v.equals("text call, button")
             || v.equals("빅스비 텍스트 통화") || v.equals("빅스비 텍스트 통화, 버튼")
-            || v.equals("bixby text call") || v.equals("bixby text call, button");
+            || v.equals("bixby text call") || v.equals("bixby text call, button")
+            || v.equals("bixby 텍스트 통화") || v.equals("bixby 텍스트 통화, 버튼")
+            || v.equals("텍스트로 전화 받기") || v.equals("텍스트로 전화 받기, 버튼");
     }
 }
