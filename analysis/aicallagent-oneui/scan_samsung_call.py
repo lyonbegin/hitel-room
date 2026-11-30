@@ -27,6 +27,45 @@ CANDIDATES.update({
     "firmware-CYKD": "https://github.com/DaDevMikey/projectcipher/releases/download/CYKD/SamsungInCallUI.apk",
     "firmware-CYJO": "https://github.com/DaDevMikey/projectcipher/releases/download/CYJO/SamsungInCallUI.apk",
 })
+CANDIDATES.update({
+  "firmware-S911BXXU1AWC8-oneui50100": "https://raw.githubusercontent.com/leddaz-dump-stash/samsung_dm1q_dump/dm1qxxx-user-13-TP1A.220624.014-S911BXXU1AWC8-release-keys/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk",
+  "firmware-A546BXXS4AWF7-oneui50100": "https://raw.githubusercontent.com/leddaz-dump-stash/samsung_a54x_dump/a54xnaxx-user-13-TP1A.220624.014-A546BXXS4AWF7-release-keys/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk",
+  "firmware-A346BXXS5BWL2-oneui60000": "https://raw.githubusercontent.com/Jiovanni-dump/samsung_a34x_dump/a34xxx-user-14-UP1A.231005.007-A346BXXS5BWL2-release-keys/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk",
+  "firmware-A346EXXU8CXG8-oneui60100": "https://raw.githubusercontent.com/RandomPush/samsung_a34x_dump/a34xdxx-user-14-UP1A.231005.007-A346EXXU8CXG8-release-keys/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk",
+  "firmware-A546EXXSFDYH1-oneui70000": "https://raw.githubusercontent.com/RandomPush/samsung_a54x_dump/a54xnsxx-user-15-AP3A.240905.015.A2-A546EXXSFDYH1-release-keys-/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk",
+  "firmware-A566EXXU6BYI6-oneui80000": "https://raw.githubusercontent.com/RandomPush/samsung_a56x_dump/a56xnsxx-user-16-BP2A.250605.031.A3-A566EXXU6BYI6-release-keys-/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk",
+  "firmware-A556EXXSDCZB5-oneui80000": "https://raw.githubusercontent.com/RandomPush/samsung_a55x_dump/a55xnsxx-user-16-BP2A.250605.031.A3-A556EXXSDCZB5-release-keys-/system/system/priv-app/SamsungInCallUI/SamsungInCallUI.apk"
+})
+FIRMWARE_PROPS = {
+  "firmware-S911BXXU1AWC8-oneui50100": [
+    50100,
+    "https://github.com/leddaz-dump-stash/samsung_dm1q_dump/blob/dm1qxxx-user-13-TP1A.220624.014-S911BXXU1AWC8-release-keys/system/system/build.prop"
+  ],
+  "firmware-A546BXXS4AWF7-oneui50100": [
+    50100,
+    "https://github.com/leddaz-dump-stash/samsung_a54x_dump/blob/a54xnaxx-user-13-TP1A.220624.014-A546BXXS4AWF7-release-keys/system/system/build.prop"
+  ],
+  "firmware-A346BXXS5BWL2-oneui60000": [
+    60000,
+    "https://github.com/Jiovanni-dump/samsung_a34x_dump/blob/a34xxx-user-14-UP1A.231005.007-A346BXXS5BWL2-release-keys/system/system/build.prop"
+  ],
+  "firmware-A346EXXU8CXG8-oneui60100": [
+    60100,
+    "https://github.com/RandomPush/samsung_a34x_dump/blob/a34xdxx-user-14-UP1A.231005.007-A346EXXU8CXG8-release-keys/system/system/build.prop"
+  ],
+  "firmware-A546EXXSFDYH1-oneui70000": [
+    70000,
+    "https://github.com/RandomPush/samsung_a54x_dump/blob/a54xnsxx-user-15-AP3A.240905.015.A2-A546EXXSFDYH1-release-keys-/system/system/build.prop"
+  ],
+  "firmware-A566EXXU6BYI6-oneui80000": [
+    80000,
+    "https://github.com/RandomPush/samsung_a56x_dump/blob/a56xnsxx-user-16-BP2A.250605.031.A3-A566EXXU6BYI6-release-keys-/system/system/build.prop"
+  ],
+  "firmware-A556EXXSDCZB5-oneui80000": [
+    80000,
+    "https://github.com/RandomPush/samsung_a55x_dump/blob/a55xnsxx-user-16-BP2A.250605.031.A3-A556EXXSDCZB5-release-keys-/system/system/build.prop"
+  ]
+}
 KNOWN = ["answer_fragment_container","call_time","ai_call_assist_button","text_call_button",
          "text_call_message_edit_text","primary_voice_call_again_button","remote_message",
          "local_message","text_call_submit_button"]
@@ -91,6 +130,8 @@ def analyze(version, slug):
             if version=="firmware-A536BXXU4BVJG-oneui50000":
                 result["one_ui_property"]=50000
                 result["firmware_provenance"]="https://github.com/SelynCatto/samsung_a53x_dump/blob/36de1bc4f9a9b3646809805b9feaf2f4396177e5/system/system/build.prop"
+            if version in FIRMWARE_PROPS:
+                result["one_ui_property"],result["firmware_provenance"]=FIRMWARE_PROPS[version]
             result["version"]=re.search(r"versionName='([^']+)'",package).group(1)
             result["signature_verified"]=True
             resources=cmd(AAPT,"dump","resources",apk)
@@ -135,7 +176,7 @@ def analyze(version, slug):
 
 if __name__=="__main__":
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
-        results=list(pool.map(lambda pair:analyze(*pair),[(k,v) for k,v in CANDIDATES.items() if k.startswith("firmware-A536B")]))
+        results=list(pool.map(lambda pair:analyze(*pair),[(k,v) for k,v in CANDIDATES.items() if k in os.environ.get("SCAN_KEYS",",".join(FIRMWARE_PROPS)).split(",")]))
     (OUT/"summary.json").write_text(json.dumps([{k:v for k,v in x.items() if k not in ("layouts","candidate_ids","xml_errors")} for x in results],indent=2))
     if any(x["status"]!="STATIC_XML_EXTRACTED" for x in results):
         raise SystemExit("Incomplete static analysis; do not activate unverified profiles")
