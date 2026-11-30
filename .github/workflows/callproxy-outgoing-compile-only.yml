@@ -30,29 +30,16 @@ jobs:
           python3 tools/callproxy_outgoing/patch.py w/patched
           diff -qr w/base w/patched > evidence/changed-smali.txt || test "$?" = 1
           cat evidence/changed-smali.txt
+          diff -qr w/base/e0 w/patched/e0
+          echo ORIGINAL_KOREAN_TTS_ADAPTER_UNCHANGED | tee evidence/tts-path.txt
+          test ! -e w/patched/com/hitel/callproxy/SamsungRecordAccessibility.smali
           test "$(wc -l < evidence/changed-smali.txt)" = 5
           java -jar w/smali.jar assemble --api 29 -o w/patched.dex w/patched
           androidjar=$(find "$ANDROID_HOME/platforms" -maxdepth 2 -name android.jar | sort -V | tail -1)
           mkdir -p w/classes w/helper
-          javac -encoding UTF-8 -source 8 -target 8 -classpath "$androidjar" -d w/classes tools/callproxy_outgoing/*.java
+          javac -encoding UTF-8 -source 8 -target 8 -classpath "$androidjar" -d w/classes tools/callproxy_outgoing/OutgoingAi.java
           (cd w/classes && jar cf ../helper.jar .)
           "$bt/d8" --min-api 29 --lib "$androidjar" --output w/helper w/helper.jar
-          curl -fLsS --retry 2 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o w/apktool.jar
-          java -jar w/apktool.jar d -f -s -o w/resources w/app.apk
-          python3 tools/callproxy_outgoing/record_manifest.py w/resources
-          java -jar w/apktool.jar b w/resources -o w/resource-patched.apk
-          "$bt/aapt2" dump xmltree --file AndroidManifest.xml w/resource-patched.apk > evidence/manifest.txt
-          grep -F 'com.hitel.callproxy.SamsungRecordAccessibility' evidence/manifest.txt
-          "$bt/aapt2" dump resources w/app.apk > w/old-res.txt
-          "$bt/aapt2" dump resources w/resource-patched.apk > w/new-res.txt
-          python3 - <<'PY'
-          import re
-          def ids(p):
-              return dict((name,int(id,16)) for id,name in re.findall(r'\bresource (0x[0-9a-fA-F]+) (\S+)',open(p).read()))
-          old,new=ids('w/old-res.txt'),ids('w/new-res.txt')
-          assert old and all(new.get(k)==v for k,v in old.items()), 'existing resource IDs changed'
-          print('ORIGINAL_RESOURCE_IDS_PRESERVED',len(old))
-          PY
           python3 - <<'PY'
           import zipfile,copy,shutil,pathlib,re
           def sig(n):
@@ -61,22 +48,15 @@ jobs:
           with zipfile.ZipFile('w/app.apk') as a,zipfile.ZipFile('w/raw.apk','w') as b:
               ids=[int(m[1] or 1) for n in a.namelist() if (m:=re.fullmatch(r'classes(\d*)\.dex',n))]
               name='classes'+str(max(ids)+1)+'.dex'
-              rp=zipfile.ZipFile('w/resource-patched.apk')
-              changed={'AndroidManifest.xml','resources.arsc'}
               for i in a.infolist():
                   if sig(i.filename):continue
-                  if i.filename in changed:b.writestr(copy.copy(i),rp.read(i.filename));continue
                   if i.filename=='classes.dex':b.writestr(copy.copy(i),pathlib.Path('w/patched.dex').read_bytes());continue
                   with a.open(i) as src,b.open(copy.copy(i),'w') as dst:shutil.copyfileobj(src,dst,1024*1024)
               b.write('w/helper/classes.dex',name,compress_type=zipfile.ZIP_DEFLATED)
-              added=[n for n in rp.namelist() if n.startswith('res/') and n not in a.namelist()]
-              assert added==['res/xml/hitel_samsung_record.xml'],added
-              for n in added:b.writestr(copy.copy(rp.getinfo(n)),rp.read(n))
-              rp.close()
           with zipfile.ZipFile('w/app.apk') as a,zipfile.ZipFile('w/raw.apk') as b:
-              assert all(a.getinfo(n).CRC==b.getinfo(n).CRC and a.getinfo(n).file_size==b.getinfo(n).file_size for n in a.namelist() if not sig(n) and n not in {'classes.dex','AndroidManifest.xml','resources.arsc'})
-              print('ORIGINAL_EXISTING_RES_FILES_MODELS_AND_NATIVE_ENTRIES_PRESERVED')
-              print('CHANGED_APK_ENTRIES=manifest,resources.arsc,new-record-xml,classes.dex,'+name)
+              assert all(a.getinfo(n).CRC==b.getinfo(n).CRC and a.getinfo(n).file_size==b.getinfo(n).file_size for n in a.namelist() if not sig(n) and n!='classes.dex')
+              print('ORIGINAL_MANIFEST_RESOURCES_MODELS_AND_NATIVE_ENTRIES_PRESERVED')
+              print('CHANGED_APK_ENTRIES=classes.dex,'+name)
           PY
           "$bt/zipalign" -P 16 -f 4 w/raw.apk w/CallProxy_Outgoing_Experimental_UNSIGNED.apk
           "$bt/zipalign" -c -P 16 4 w/CallProxy_Outgoing_Experimental_UNSIGNED.apk
@@ -105,12 +85,12 @@ jobs:
             keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias callproxydebug -dname 'CN=HITEL CallProxy test' -keyalg RSA -keysize 2048 -validity 10000
             echo FIXED_SIGNER_CONFIGURED=NO
           fi
-          name=CallProxy_Samsung_Record_TX.apk
+          name=CallProxy_Original_Engine_TX.apk
           "$bt/apksigner" sign --ks "$key" --ks-key-alias callproxydebug --ks-pass pass:android --key-pass pass:android --out "w/$name" w/CallProxy_Outgoing_Experimental_UNSIGNED.apk
           "$bt/apksigner" verify --verbose --print-certs "w/$name" | tee evidence/ui-fix-cert.txt
           rm -f "$key"
-          tag="callproxy-samsung-record-tx-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" "w/$name" evidence/ui-fix-cert.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy outgoing UI state fix" --notes "Samsung recording automation plus shared outgoing Korean TTS after an advancing call duration and verified speaker. Remote audio and recording file not verified. If fixed signer is unavailable this is a fresh-install test signer." --prerelease
+          tag="callproxy-original-engine-tx-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" "w/$name" evidence/ui-fix-cert.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy outgoing UI state fix" --notes "Restore pre-fallback outgoing integration using original TTS adapter and default dialer. No Samsung accessibility or standalone TTS. Original capture fail-closed is retained. No runtime validation." --prerelease
           echo "APK_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name"
       - uses: actions/upload-artifact@v4
         if: always()

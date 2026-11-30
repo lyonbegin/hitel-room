@@ -10,7 +10,7 @@ edit(a,'    invoke-static {p0}, Lcom/hitel/callproxy/ExternalModels;->attach(Lan
     '    invoke-static {p0}, Lcom/hitel/callproxy/ExternalModels;->attach(Landroid/app/Activity;)V\n\n    invoke-static {p0}, Lcom/hitel/callproxy/OutgoingAi;->attach(Landroid/app/Activity;)V')
 svc='com/callproxy/demo/service/CallProxyInCallService.smali'
 edit(svc,'    invoke-virtual {p1, v3}, Landroid/telecom/Call;->registerCallback(Landroid/telecom/Call$Callback;)V',
-    '    invoke-virtual {p1, v3}, Landroid/telecom/Call;->registerCallback(Landroid/telecom/Call$Callback;)V\n\n    invoke-static {v0, p1, p0}, Lcom/hitel/callproxy/OutgoingAi;->onAdded(Ljava/lang/String;Landroid/telecom/Call;Landroid/telecom/InCallService;)V')
+    '    invoke-virtual {p1, v3}, Landroid/telecom/Call;->registerCallback(Landroid/telecom/Call$Callback;)V\n\n    invoke-static {v0, p1}, Lcom/hitel/callproxy/OutgoingAi;->onAdded(Ljava/lang/String;Landroid/telecom/Call;)V')
 p=root/svc;s=p.read_text()
 m=re.search(r'(?ms)^\.method[^\n]* onCallRemoved\([^\n]*\n.*?^\.end method',s);assert m
 t=m[0];old='    move-result-object p0\n';assert old in t
