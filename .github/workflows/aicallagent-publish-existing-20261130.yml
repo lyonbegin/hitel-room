@@ -1,0 +1,28 @@
+name: Publish existing AICallAgent compatibility APK
+on:
+  push:
+    branches: [feature/aicallagent-oneui-static-compat-20261130]
+    paths: ['.github/workflows/aicallagent-publish-existing-20261130.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download already built artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download 46424529000 -n AICallAgent_OneUI_Compat_Debug -D out
+          mv out/app-debug.apk out/AICallAgent_OneUI_Compat_3f8324e.apk
+          sha256sum out/*.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs out/*.apk
+      - name: Publish single APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create aicallagent-oneui-compat-3f8324e out/*.apk --target 3f8324ed165af23d64cd1a49af90ca4c44230441 --title "AICallAgent One UI compatibility debug APK" --notes "Existing APK from successful run 46424529000, unchanged. Different debug signer from original; physical phone tests pending."
