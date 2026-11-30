@@ -12,6 +12,15 @@ import android.os.Looper;
 import android.widget.TextView;
 import java.lang.ref.WeakReference;
 import android.telecom.Call;
+import android.telecom.InCallService;
+import android.telecom.CallAudioState;
+import android.media.AudioAttributes;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import android.os.Bundle;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 import android.telecom.TelecomManager;
 import android.telephony.TelephonyManager;
 import android.telephony.PhoneNumberUtils;
@@ -34,6 +43,120 @@ public final class OutgoingAi {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static WeakReference<TextView> statusView=new WeakReference<>(null);
     private static Call trackedCall;
+    private static InCallService callService;
+    private static boolean txTestStarted;
+    private static TextToSpeech txTts;
+    private static int previousRoute;
+    private static boolean routeRequested;
+    private static final AtomicLong txBytes=new AtomicLong();
+    private static String txId;
+    private static synchronized boolean live(String id){
+        return id!=null&&id.equals(boundId)&&trackedCall!=null&&trackedCall.getState()==Call.STATE_ACTIVE;
+    }
+    private static synchronized void txStatus(String id,String status){
+        if(!live(id))return;
+        engineStatus="수신 실패 · "+status;
+        renderStatus();
+    }
+    private static synchronized void finishTx(String id,String status){
+        if(!id.equals(txId))return;
+        txStatus(id,status);
+        txId=null;
+        TextToSpeech t=txTts;txTts=null;
+        if(t!=null){t.stop();t.shutdown();}
+        if(routeRequested&&live(id)&&callService!=null){
+            try{
+                CallAudioState now=callService.getCallAudioState();
+                if(now!=null&&now.getRoute()==CallAudioState.ROUTE_SPEAKER&&previousRoute!=0)
+                    callService.setAudioRoute(previousRoute);
+            }catch(Exception e){Log.w(TAG,"TX_ROUTE_RESTORE_ERROR",e);}
+        }
+        routeRequested=false;previousRoute=0;
+    }
+    private static synchronized void startTxTest(String id){
+        if(!live(id)||txTestStarted||callService==null||boundGoal==null)return;
+        txTestStarted=true;txId=id;txBytes.set(0);
+        Log.i(TAG,"TX_TEST_START mode=ACOUSTIC_SPEAKER_MIC_NOT_DIRECT_UPLINK");
+        txStatus(id,"독립 TTS 초기화 중");
+        try{
+            txTts=new TextToSpeech(callService.getApplicationContext(),code->
+                MAIN.post(()->onTxReady(id,code)));
+            MAIN.postDelayed(()->{
+                synchronized(OutgoingAi.class){
+                    if(id.equals(txId)){
+                        Log.e(TAG,"TX_TEST_TIMEOUT bytes="+txBytes.get());
+                        finishTx(id,"송출 시험 시간 초과");
+                    }
+                }
+            },25000);
+        }catch(Exception e){Log.e(TAG,"TX_INIT_EXCEPTION",e);finishTx(id,"TTS 초기화 실패");}
+    }
+    private static synchronized void onTxReady(String id,int code){
+        if(!id.equals(txId)||!live(id)||txTts==null)return;
+        Log.i(TAG,"TX_TTS_INIT code="+code);
+        if(code!=TextToSpeech.SUCCESS){finishTx(id,"TTS 초기화 실패");return;}
+        try{
+            Voice ko=null;
+            Set<Voice> voices=txTts.getVoices();
+            if(voices!=null)for(Voice v:voices){
+                if("ko".equals(v.getLocale().getLanguage())&&!v.isNetworkConnectionRequired()){
+                    if(ko==null||"ko-KR-language".equals(v.getName()))ko=v;
+                }
+            }
+            if(ko==null||txTts.setVoice(ko)!=TextToSpeech.SUCCESS){
+                Log.e(TAG,"TX_KOREAN_OFFLINE_VOICE_UNAVAILABLE");finishTx(id,"한국어 오프라인 음성 없음");return;
+            }
+            Log.i(TAG,"TX_TTS_VOICE="+ko.getName());
+            int attrs=txTts.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            Log.i(TAG,"TX_AUDIO_ATTRIBUTES_RESULT="+attrs);
+            if(attrs!=TextToSpeech.SUCCESS){finishTx(id,"출력 속성 설정 실패");return;}
+            CallAudioState old=callService.getCallAudioState();
+            if(old==null||old.isMuted()||(old.getSupportedRouteMask()&CallAudioState.ROUTE_SPEAKER)==0){
+                Log.e(TAG,"TX_SPEAKER_OR_UNMUTED_MIC_UNAVAILABLE");finishTx(id,"스피커 또는 마이크 사용 불가");return;
+            }
+            previousRoute=old.getRoute();
+            routeRequested=true;
+            callService.setAudioRoute(CallAudioState.ROUTE_SPEAKER);
+            Log.i(TAG,"TX_ROUTE_REQUEST speaker previous="+previousRoute);
+            MAIN.postDelayed(()->playTx(id,0),250);
+        }catch(Exception e){Log.e(TAG,"TX_SETUP_ERROR",e);finishTx(id,"송출 준비 실패");}
+    }
+    private static synchronized void playTx(String id,int retry){
+        if(!id.equals(txId)||!live(id)||txTts==null)return;
+        try{
+            CallAudioState route=callService.getCallAudioState();
+            if(route==null||route.getRoute()!=CallAudioState.ROUTE_SPEAKER||route.isMuted()){
+                if(retry<7){MAIN.postDelayed(()->playTx(id,retry+1),250);return;}
+                Log.e(TAG,"TX_ROUTE_NOT_CONFIRMED");finishTx(id,"스피커 경로 확인 실패");return;
+            }
+            Log.i(TAG,"TX_AUDIO_ROUTE_CONFIRMED route="+route.getRoute()+" muted="+route.isMuted());
+            txTts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                @Override public void onBeginSynthesis(String u,int rate,int format,int channels){
+                    if(id.equals(u))Log.i(TAG,"TX_SYNTHESIS_BEGIN rate="+rate+" format="+format+" channels="+channels);
+                }
+                @Override public void onAudioAvailable(String u,byte[] audio){
+                    if(id.equals(u)&&audio!=null)txBytes.addAndGet(audio.length);
+                }
+                @Override public void onStart(String u){
+                    if(id.equals(u)){Log.i(TAG,"TX_PLAYBACK_START");MAIN.post(()->txStatus(id,"TTS 재생 중"));}
+                }
+                @Override public void onDone(String u){
+                    if(id.equals(u)){Log.i(TAG,"TX_PLAYBACK_DONE PCM_BYTES="+txBytes.get()+" REMOTE_UPLINK_UNVERIFIED");MAIN.post(()->finishTx(id,"재생 완료 · 상대 수신 미검증"));}
+                }
+                @Override public void onError(String u){onError(u,-1);}
+                @Override public void onError(String u,int error){
+                    if(id.equals(u)){Log.e(TAG,"TX_PLAYBACK_ERROR code="+error+" bytes="+txBytes.get());MAIN.post(()->finishTx(id,"TTS 재생 실패"));}
+                }
+            });
+            String text="안녕하세요. 저는 발신자의 AI 전화 도우미입니다. "+boundGoal;
+            Log.i(TAG,"TX_SYNTHESIS_REQUEST chars="+text.length());
+            int rc=txTts.speak(text,TextToSpeech.QUEUE_FLUSH,new Bundle(),id);
+            Log.i(TAG,"TX_SPEAK_RESULT="+rc);
+            if(rc!=TextToSpeech.SUCCESS)finishTx(id,"TTS 요청 실패");
+        }catch(Exception e){Log.e(TAG,"TX_PLAYBACK_EXCEPTION",e);finishTx(id,"송출 시험 오류");}
+    }
     private static Call.Callback trackedCallback;
     private static String phoneStatus="발신 대기", engineStatus="시작 전";
     private static synchronized void renderStatus(){
@@ -67,6 +190,8 @@ public final class OutgoingAi {
         engineStatus="음성 수집 실패 · 직접 통화 가능";
         Log.e(TAG,"OUTGOING_UI_ENGINE_CAPTURE_FAILED");
         renderStatus();
+        // Run only for the explicitly requested outgoing call, after original fallback cleanup.
+        MAIN.postDelayed(()->startTxTest(id),350);
     }
     private static void message(Activity a,String s){Toast.makeText(a,s,Toast.LENGTH_LONG).show();}
     private static boolean bridgeArmed(){
@@ -119,7 +244,7 @@ public final class OutgoingAi {
         goal.setHint("통화 목적 또는 첫 질문");
         goal.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         panel.addView(number);panel.addView(goal);
-        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("상대방에게 AI 도우미임을 안내하고 기존 응대 엔진을 연결하는 시험 기능입니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
+        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("상대방에게 AI 도우미임을 안내합니다. 수신 음성 확보에 실패하면 첫 질문을 스피커로 재생하는 송출 시험을 1회 수행합니다. 상대방 수신은 별도 확인이 필요합니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
         d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String n=PhoneNumberUtils.stripSeparators(number.getText().toString().trim());
             String g=goal.getText().toString().trim();
@@ -162,7 +287,7 @@ public final class OutgoingAi {
         }));
         d.show();
     }
-    public static synchronized void onAdded(String id,Call call){
+    public static synchronized void onAdded(String id,Call call,InCallService svc){
         if(pendingNumber==null)return;
         if(SystemClock.elapsedRealtime()>deadline){pendingNumber=null;pendingGoal=null;return;}
         Call.Details d=call.getDetails();
@@ -170,7 +295,7 @@ public final class OutgoingAi {
         String n=PhoneNumberUtils.stripSeparators(d.getHandle().getSchemeSpecificPart());
         if(!pendingNumber.equals(n))return;
         boundId=id;boundGoal=pendingGoal;pendingNumber=null;pendingGoal=null;
-        trackedCall=call;
+        trackedCall=call;callService=svc;txTestStarted=false;
         trackedCallback=new Call.Callback(){
             @Override public void onStateChanged(Call c,int state){updatePhoneState(id,state);}
         };
@@ -200,8 +325,9 @@ public final class OutgoingAi {
     }
     public static synchronized void onRemoved(String id){
         if(id.equals(boundId)){
+            finishTx(id,"통화 종료");
             if(trackedCall!=null&&trackedCallback!=null)trackedCall.unregisterCallback(trackedCallback);
-            trackedCall=null;trackedCallback=null;boundId=null;boundGoal=null;
+            trackedCall=null;trackedCallback=null;callService=null;boundId=null;boundGoal=null;
             phoneStatus="통화 종료";
             if(!engineStatus.startsWith("음성 수집 실패"))engineStatus="종료";
             renderStatus();
