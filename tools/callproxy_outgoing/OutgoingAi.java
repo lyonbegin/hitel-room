@@ -51,8 +51,29 @@ public final class OutgoingAi {
     private static boolean routeRequested;
     private static final AtomicLong txBytes=new AtomicLong();
     private static String txId;
+    private static String externalId, externalGoal;
+    private static Context externalContext;
+    public static synchronized void externalStatus(String status){
+        phoneStatus="삼성 전화 · "+status;
+        renderStatus();
+    }
+    public static synchronized void startExternalTx(Context context,String id,String goal){
+        if(txId!=null){Log.e(TAG,"EXTERNAL_TX_BUSY");return;}
+        externalId=id;externalGoal=goal;externalContext=context.getApplicationContext();
+        txTestStarted=false;txReason="삼성 녹음 · 송출 시험";
+        phoneStatus="통화 연결 감지";
+        renderStatus();
+        Log.i(TAG,"EXTERNAL_TX_START");
+        startTxTest(id);
+    }
+    public static synchronized void stopExternalTx(String id){
+        if(!id.equals(externalId))return;
+        finishTx(id,"통화 종료 또는 시험 중단");
+        externalId=null;externalGoal=null;externalContext=null;
+    }
     private static synchronized boolean live(String id){
-        return id!=null&&id.equals(boundId)&&trackedCall!=null&&trackedCall.getState()==Call.STATE_ACTIVE;
+        return id!=null&&(id.equals(externalId)?SamsungRecordAccessibility.isExternalLive(id):
+                id.equals(boundId)&&trackedCall!=null&&trackedCall.getState()==Call.STATE_ACTIVE);
     }
     private static synchronized void txStatus(String id,String status){
         if(!live(id))return;
@@ -73,14 +94,19 @@ public final class OutgoingAi {
             }catch(Exception e){Log.w(TAG,"TX_ROUTE_RESTORE_ERROR",e);}
         }
         routeRequested=false;previousRoute=0;
+        if(id.equals(externalId)){
+            SamsungRecordAccessibility.externalTxFinished(id);
+            externalId=null;externalGoal=null;externalContext=null;
+        }
     }
     private static synchronized void startTxTest(String id){
-        if(!live(id)||txTestStarted||callService==null||boundGoal==null)return;
+        boolean external=id.equals(externalId);
+        if(!live(id)||txTestStarted||(external?externalContext==null||externalGoal==null:callService==null||boundGoal==null))return;
         txTestStarted=true;txId=id;txBytes.set(0);
         Log.i(TAG,"TX_TEST_START mode=ACOUSTIC_SPEAKER_MIC_NOT_DIRECT_UPLINK");
         txStatus(id,"독립 TTS 초기화 중");
         try{
-            txTts=new TextToSpeech(callService.getApplicationContext(),code->
+            txTts=new TextToSpeech(external?externalContext:callService.getApplicationContext(),code->
                 MAIN.post(()->onTxReady(id,code)));
             MAIN.postDelayed(()->{
                 synchronized(OutgoingAi.class){
@@ -113,6 +139,14 @@ public final class OutgoingAi {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             Log.i(TAG,"TX_AUDIO_ATTRIBUTES_RESULT="+attrs);
             if(attrs!=TextToSpeech.SUCCESS){finishTx(id,"출력 속성 설정 실패");return;}
+            if(id.equals(externalId)){
+                if(!SamsungRecordAccessibility.isSpeakerReady(id)){
+                    Log.e(TAG,"EXTERNAL_TX_SPEAKER_UNCONFIRMED");
+                    finishTx(id,"스피커 경로 확인 실패");return;
+                }
+                MAIN.postDelayed(()->playTx(id,0),100);
+                return;
+            }
             CallAudioState old=callService.getCallAudioState();
             if(old==null||old.isMuted()||(old.getSupportedRouteMask()&CallAudioState.ROUTE_SPEAKER)==0){
                 Log.e(TAG,"TX_SPEAKER_OR_UNMUTED_MIC_UNAVAILABLE");finishTx(id,"스피커 또는 마이크 사용 불가");return;
@@ -127,12 +161,17 @@ public final class OutgoingAi {
     private static synchronized void playTx(String id,int retry){
         if(!id.equals(txId)||!live(id)||txTts==null)return;
         try{
+            if(id.equals(externalId)){
+                if(!SamsungRecordAccessibility.isSpeakerReady(id)){finishTx(id,"스피커 경로 변경됨");return;}
+                Log.i(TAG,"TX_AUDIO_ROUTE_CONFIRMED external_samsung_speaker=true");
+            }else{
             CallAudioState route=callService.getCallAudioState();
             if(route==null||route.getRoute()!=CallAudioState.ROUTE_SPEAKER||route.isMuted()){
                 if(retry<7){MAIN.postDelayed(()->playTx(id,retry+1),250);return;}
                 Log.e(TAG,"TX_ROUTE_NOT_CONFIRMED");finishTx(id,"스피커 경로 확인 실패");return;
             }
             Log.i(TAG,"TX_AUDIO_ROUTE_CONFIRMED route="+route.getRoute()+" muted="+route.isMuted());
+            }
             txTts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
                 @Override public void onBeginSynthesis(String u,int rate,int format,int channels){
                     if(id.equals(u))Log.i(TAG,"TX_SYNTHESIS_BEGIN rate="+rate+" format="+format+" channels="+channels);
@@ -151,7 +190,7 @@ public final class OutgoingAi {
                     if(id.equals(u)){Log.e(TAG,"TX_PLAYBACK_ERROR code="+error+" bytes="+txBytes.get());MAIN.post(()->finishTx(id,"TTS 재생 실패"));}
                 }
             });
-            String text="안녕하세요. 저는 발신자의 AI 전화 도우미입니다. "+boundGoal;
+            String text="안녕하세요. 저는 발신자의 AI 전화 도우미입니다. "+(id.equals(externalId)?externalGoal:boundGoal);
             Log.i(TAG,"TX_SYNTHESIS_REQUEST chars="+text.length());
             int rc=txTts.speak(text,TextToSpeech.QUEUE_FLUSH,new Bundle(),id);
             Log.i(TAG,"TX_SPEAK_RESULT="+rc);
@@ -256,7 +295,7 @@ public final class OutgoingAi {
         goal.setHint("통화 목적 또는 첫 질문");
         goal.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         panel.addView(number);panel.addView(goal);
-        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("자동 응대 설정과 관계없이 발신합니다. 삼성 전화가 기본 앱이면 이 발신 통화의 녹음 시작 버튼을 자동으로 한 번 누릅니다. 접근성 허용이 필요합니다. AI 자동 음성 연동은 아직 지원하지 않습니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
+        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("자동 응대 설정과 관계없이 발신합니다. 삼성 전화가 기본 앱이면 이 발신 통화의 녹음 시작 버튼을 자동으로 한 번 누릅니다. 접근성 허용이 필요합니다. 연결된 통화 화면과 스피커를 확인한 후 한국어 첫 인사말을 재생합니다. 상대방 수신 여부는 별도 확인합니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
         d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String n=PhoneNumberUtils.stripSeparators(number.getText().toString().trim());
             String g=goal.getText().toString().trim();
@@ -284,7 +323,7 @@ public final class OutgoingAi {
                         a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
                         return;
                     }
-                    if(samsung&&!SamsungRecordAccessibility.requestRecording(event->{
+                    if(samsung&&!SamsungRecordAccessibility.requestRecording(g,event->{
                         Log.i(TAG,"SAMSUNG_RECORD_UI "+event);
                     })){
                         message(a,"녹음 보조 서비스가 연결되지 않았습니다.");return;
@@ -296,7 +335,7 @@ public final class OutgoingAi {
                     t.placeCall(Uri.fromParts("tel",n,null),new Bundle());
                     synchronized(OutgoingAi.class){
                         phoneStatus="기본 전화 앱에 발신 요청 전달";
-                        engineStatus="기본 전화 앱이 통화 관리 · AI 자동 연동 안 됨";
+                        engineStatus=samsung?"녹음 및 연결 감지 대기":"기본 전화 앱이 통화 관리";
                         renderStatus();
                     }
                     Log.i(TAG,"OUTGOING_REQUESTED_EXTERNAL_DIALER");

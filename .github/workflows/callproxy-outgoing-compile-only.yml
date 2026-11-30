@@ -105,12 +105,12 @@ jobs:
             keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias callproxydebug -dname 'CN=HITEL CallProxy test' -keyalg RSA -keysize 2048 -validity 10000
             echo FIXED_SIGNER_CONFIGURED=NO
           fi
-          name=CallProxy_Samsung_AutoRecord.apk
+          name=CallProxy_Samsung_Record_TX.apk
           "$bt/apksigner" sign --ks "$key" --ks-key-alias callproxydebug --ks-pass pass:android --key-pass pass:android --out "w/$name" w/CallProxy_Outgoing_Experimental_UNSIGNED.apk
           "$bt/apksigner" verify --verbose --print-certs "w/$name" | tee evidence/ui-fix-cert.txt
           rm -f "$key"
-          tag="callproxy-samsung-autorecord-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" "w/$name" evidence/ui-fix-cert.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy outgoing UI state fix" --notes "User-enabled accessibility clicks Samsung in-call record-start for explicitly requested outgoing calls. Actual Samsung recording file creation not yet verified. If fixed signer is unavailable this is a fresh-install test signer." --prerelease
+          tag="callproxy-samsung-record-tx-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" "w/$name" evidence/ui-fix-cert.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CallProxy outgoing UI state fix" --notes "Samsung recording automation plus shared outgoing Korean TTS after an advancing call duration and verified speaker. Remote audio and recording file not verified. If fixed signer is unavailable this is a fresh-install test signer." --prerelease
           echo "APK_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name"
       - uses: actions/upload-artifact@v4
         if: always()
