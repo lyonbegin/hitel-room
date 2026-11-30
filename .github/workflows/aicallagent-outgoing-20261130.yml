@@ -1,4 +1,4 @@
-name: AICallAgent outgoing call compatibility and signer guard
+name: AICallAgent outgoing fixed independent test signer
 on:
   push:
     branches: [feature/aicallagent-outgoing-20261130]
@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: aicallagent-fixed-test-signer
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -30,37 +33,62 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:testDebugUnitTest :app:compileDebugJavaWithJavac
-      - name: Restore ONLY the existing debug signing key
+      - name: Restore or initialize the fixed signer once
         id: signer
-        env:
-          KEYSTORE_B64: ${{ secrets.AICALLAGENT_EXISTING_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo 'SIGNER_UNAVAILABLE: no matching private keystore supplied; APK publication blocked'
-            echo 'matched=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          mkdir -p "$HOME/.android"
-          umask 077
-          printf %s "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
-          actual="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)"
-          test "$actual" = 2d2be4f6d73324608f6488f72bd81cf62c81e8250e43f7460beadb61e5633316
-          echo 'matched=true' >> "$GITHUB_OUTPUT"
-      - name: Assemble using existing key
-        if: steps.signer.outputs.matched == 'true'
-        working-directory: upstream
-        run: ./gradlew --no-daemon :app:assembleDebug
-      - name: Verify exact previous signer and publish single APK
-        if: steps.signer.outputs.matched == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          KEYSTORE_B64: ${{ secrets.AICALLAGENT_TEST_PK8_B64 }}
         run: |
-          mkdir -p output
-          cp upstream/app/build/outputs/apk/debug/app-debug.apk output/AICallAgent_OneUI_Outgoing.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs output/*.apk | tee signer.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 2d2be4f6d73324608f6488f72bd81cf62c81e8250e43f7460beadb61e5633316' signer.txt
-          gh release create "aicallagent-outgoing-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/*.apk --target "$GITHUB_SHA" --title "AICallAgent outgoing test" --notes "Existing signer verified. Real-device call tests pending."
-      - name: Remove transient signing key
+          umask 077
+          mkdir -p "$RUNNER_TEMP/aicall-sign" output
+          sign="$RUNNER_TEMP/aicall-sign"
+          if gh release view aicallagent-outgoing-fixed-signer-v1 >/dev/null 2>&1; then
+            gh release download aicallagent-outgoing-fixed-signer-v1 -p AICallAgent_Test_Certificate.pem -p SIGNER_SHA256.txt -D "$sign"
+            test -n "$KEYSTORE_B64" || { echo 'FIXED_SIGNER_NEEDS_SECRET'; exit 1; }
+            printf %s "$KEYSTORE_B64" | base64 -d > "$sign/key.pk8"
+            cp "$sign/AICallAgent_Test_Certificate.pem" "$sign/cert.pem"
+            cp "$sign/SIGNER_SHA256.txt" output/SIGNER_SHA256.txt
+            echo 'bootstrap=false' >> "$GITHUB_OUTPUT"
+          else
+            openssl ecparam -name prime256v1 -genkey -noout -out "$sign/key.pem"
+            openssl pkcs8 -topk8 -nocrypt -in "$sign/key.pem" -outform DER -out "$sign/key.pk8"
+            openssl req -new -x509 -key "$sign/key.pem" -sha256 -days 10000 -subj '/CN=HITEL AICallAgent Test Signing/O=HITEL' -out "$sign/cert.pem"
+            openssl pkeyutl -encrypt -pubin -inkey compat/aicallagent/signing-recovery-public.pem -in "$sign/key.pk8" -out output/AICallAgent_Test_Key_Encrypted.bin -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256
+            cp "$sign/cert.pem" output/AICallAgent_Test_Certificate.pem
+            openssl x509 -in "$sign/cert.pem" -outform DER | sha256sum | cut -d' ' -f1 > output/SIGNER_SHA256.txt
+            echo 'bootstrap=true' >> "$GITHUB_OUTPUT"
+          fi
+          expected="$(cat output/SIGNER_SHA256.txt)"
+          actual="$(openssl x509 -in "$sign/cert.pem" -outform DER | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "$expected"
+          openssl pkey -inform DER -in "$sign/key.pk8" -pubout -out "$sign/key.pub"
+          openssl x509 -in "$sign/cert.pem" -pubkey -noout > "$sign/cert.pub"
+          cmp "$sign/key.pub" "$sign/cert.pub"
+      - name: Assemble debug APK
+        working-directory: upstream
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Sign and verify APK with fixed key
+        run: |
+          sign="$RUNNER_TEMP/aicall-sign"
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          "$sdk/apksigner" sign --key "$sign/key.pk8" --cert "$sign/cert.pem" --out output/AICallAgent_OneUI_Outgoing.apk upstream/app/build/outputs/apk/debug/app-debug.apk
+          "$sdk/apksigner" verify --verbose --print-certs output/AICallAgent_OneUI_Outgoing.apk | tee signer.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $(cat output/SIGNER_SHA256.txt)" signer.txt
+          (cd output && sha256sum AICallAgent_OneUI_Outgoing.apk > SHA256SUMS.txt)
+      - name: Publish APK and encrypted recovery backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BOOTSTRAP: ${{ steps.signer.outputs.bootstrap }}
+        run: |
+          if [ "$BOOTSTRAP" = true ]; then
+            tag=aicallagent-outgoing-fixed-signer-v1
+            test -s output/AICallAgent_Test_Key_Encrypted.bin
+          else
+            tag="aicallagent-outgoing-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          fi
+          gh release create "$tag" output/* --target "$GITHUB_SHA" --title "AICallAgent outgoing test fixed signer" --notes "Fixed independent test signer. Initial release retains encrypted signing-key recovery backup; private recovery key is not published. Real-device outgoing call tests pending."
+      - name: Remove plaintext signing material
         if: always()
-        run: rm -f "$HOME/.android/debug.keystore"
+        run: rm -rf "$RUNNER_TEMP/aicall-sign"
