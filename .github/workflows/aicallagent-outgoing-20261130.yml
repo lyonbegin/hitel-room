@@ -1,0 +1,66 @@
+name: AICallAgent outgoing call compatibility and signer guard
+on:
+  push:
+    branches: [feature/aicallagent-outgoing-20261130]
+    paths: ['compat/aicallagent/**', '.github/workflows/aicallagent-outgoing-20261130.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MKtalk/AICallAgent
+          ref: 222a3c2504767159260a55f34a9ca1e426732212
+          path: upstream
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Apply existing and outgoing overlays
+        run: |
+          python3 compat/aicallagent/apply_compat.py upstream
+          python3 compat/aicallagent/auto_import.py upstream
+          python3 compat/aicallagent/outgoing.py upstream
+      - name: Compile and unit test without signing
+        working-directory: upstream
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:compileDebugJavaWithJavac
+      - name: Restore ONLY the existing debug signing key
+        id: signer
+        env:
+          KEYSTORE_B64: ${{ secrets.AICALLAGENT_EXISTING_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo 'SIGNER_UNAVAILABLE: no matching private keystore supplied; APK publication blocked'
+            echo 'matched=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p "$HOME/.android"
+          umask 077
+          printf %s "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          actual="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)"
+          test "$actual" = 2d2be4f6d73324608f6488f72bd81cf62c81e8250e43f7460beadb61e5633316
+          echo 'matched=true' >> "$GITHUB_OUTPUT"
+      - name: Assemble using existing key
+        if: steps.signer.outputs.matched == 'true'
+        working-directory: upstream
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Verify exact previous signer and publish single APK
+        if: steps.signer.outputs.matched == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p output
+          cp upstream/app/build/outputs/apk/debug/app-debug.apk output/AICallAgent_OneUI_Outgoing.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs output/*.apk | tee signer.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 2d2be4f6d73324608f6488f72bd81cf62c81e8250e43f7460beadb61e5633316' signer.txt
+          gh release create "aicallagent-outgoing-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/*.apk --target "$GITHUB_SHA" --title "AICallAgent outgoing test" --notes "Existing signer verified. Real-device call tests pending."
+      - name: Remove transient signing key
+        if: always()
+        run: rm -f "$HOME/.android/debug.keystore"
