@@ -256,7 +256,7 @@ public final class OutgoingAi {
         goal.setHint("통화 목적 또는 첫 질문");
         goal.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         panel.addView(number);panel.addView(goal);
-        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("자동 전화 응대 설정과 관계없이 발신합니다. CallProxy가 기본 전화 앱이면 연결 후 AI 음성 시험을 수행합니다. 다른 앱이 기본 전화 앱이면 일반 발신만 전달하며 AI 자동 연동은 아직 지원하지 않습니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
+        AlertDialog d=new AlertDialog.Builder(a).setTitle("AI 발신 전화").setMessage("자동 응대 설정과 관계없이 발신합니다. 삼성 전화가 기본 앱이면 이 발신 통화의 녹음 시작 버튼을 자동으로 한 번 누릅니다. 접근성 허용이 필요합니다. AI 자동 음성 연동은 아직 지원하지 않습니다.").setView(panel).setNegativeButton("취소",null).setPositiveButton("전화 걸기",null).create();
         d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String n=PhoneNumberUtils.stripSeparators(number.getText().toString().trim());
             String g=goal.getText().toString().trim();
@@ -275,6 +275,22 @@ public final class OutgoingAi {
                     message(a,"긴급 전화에는 AI 발신을 사용할 수 없습니다.");return;
                 }
                 if(!localDialer){
+                    boolean samsung="com.samsung.android.dialer".equals(t.getDefaultDialerPackage());
+                    if(samsung&&a.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)!=PackageManager.PERMISSION_GRANTED){
+                        a.requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},0x41a1);message(a,"통화 상태 권한 허용 후 다시 발신해 주세요.");return;
+                    }
+                    if(samsung&&!SamsungRecordAccessibility.isAvailable()){
+                        message(a,"삼성 녹음 자동 시작 보조를 접근성 설정에서 허용한 후 다시 발신해 주세요.");
+                        a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                        return;
+                    }
+                    if(samsung&&!SamsungRecordAccessibility.requestRecording(event->{
+                        Log.i(TAG,"SAMSUNG_RECORD_UI "+event);
+                    })){
+                        message(a,"녹음 보조 서비스가 연결되지 않았습니다.");return;
+                    }
+                    Log.i(TAG,"EXTERNAL_DIALER_RECORD_ARMED="+samsung);
+
                     // Ordinary managed PSTN call; Telecom binds the current default dialer.
                     // Never claim an ACTIVE callback or capture from another dialer's call.
                     t.placeCall(Uri.fromParts("tel",n,null),new Bundle());
@@ -310,6 +326,7 @@ public final class OutgoingAi {
                 d.dismiss();
             }catch(Exception e){
                 synchronized(OutgoingAi.class){pendingNumber=null;pendingGoal=null;phoneStatus="발신 실패";engineStatus="시작 전";renderStatus();}
+                SamsungRecordAccessibility.cancelRequest();
                 Log.e(TAG,"OUTGOING_PLACE_CALL_FAILED",e);
                 message(a,"전화 발신에 실패했습니다.");
             }
