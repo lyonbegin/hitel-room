@@ -21,6 +21,11 @@ CANDIDATES = {
     "18.1.00.86": "samsung-call-18-1-00-86-release/samsung-call-18-1-00-86-android-apk-download/",
     "18.5.00.154": "samsung-call-18-5-00-154-release/samsung-call-18-5-00-154-android-apk-download/",
 }
+CANDIDATES.update({
+    "firmware-CYKJ": "https://github.com/DaDevMikey/projectcipher/releases/download/CYKJ/SamsungInCallUI.apk",
+    "firmware-CYKD": "https://github.com/DaDevMikey/projectcipher/releases/download/CYKD/SamsungInCallUI.apk",
+    "firmware-CYJO": "https://github.com/DaDevMikey/projectcipher/releases/download/CYJO/SamsungInCallUI.apk",
+})
 KNOWN = ["answer_fragment_container","call_time","ai_call_assist_button","text_call_button",
          "text_call_message_edit_text","primary_voice_call_again_button","remote_message",
          "local_message","text_call_submit_button"]
@@ -67,20 +72,22 @@ def fetch(url, target):
         raise ValueError("download did not reach APK")
 
 def analyze(version, slug):
-    result={"version":version,"source":BASE+slug,"status":"FAILED"}
+    url=slug if slug.startswith("https://") else BASE+slug
+    result={"candidate":version,"source":url,"status":"FAILED"}
     try:
         with tempfile.TemporaryDirectory(prefix="samsung-call-") as td:
             apk=Path(td)/"input.apk"
-            fetch(BASE+slug,apk)
+            fetch(url,apk)
             result["sha256"]=hashlib.sha256(apk.read_bytes()).hexdigest()
             result["bytes"]=apk.stat().st_size
             badging=cmd(AAPT,"dump","badging",apk)
             package=next(x for x in badging.splitlines() if x.startswith("package:"))
-            if "name='com.samsung.android.incallui'" not in package or "versionName='"+version+"'" not in package:
+            if "name='com.samsung.android.incallui'" not in package or (not version.startswith("firmware-") and "versionName='"+version+"'" not in package):
                 raise ValueError("package/version mismatch")
             sig=cmd(SIGN,"verify","--print-certs",apk)
             if CERT not in sig.lower(): raise ValueError("certificate not in pinned allowlist")
             result["package"]=package
+            result["version"]=re.search(r"versionName='([^']+)'",package).group(1)
             result["signature_verified"]=True
             resources=cmd(AAPT,"dump","resources",apk)
             idmap={}
@@ -124,7 +131,7 @@ def analyze(version, slug):
 
 if __name__=="__main__":
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
-        results=list(pool.map(lambda pair:analyze(*pair),CANDIDATES.items()))
+        results=list(pool.map(lambda pair:analyze(*pair),[(k,v) for k,v in CANDIDATES.items() if k.startswith("firmware-")]))
     (OUT/"summary.json").write_text(json.dumps([{k:v for k,v in x.items() if k not in ("layouts","candidate_ids","xml_errors")} for x in results],indent=2))
     if any(x["status"]!="STATIC_XML_EXTRACTED" for x in results):
         raise SystemExit("Incomplete static analysis; do not activate unverified profiles")
