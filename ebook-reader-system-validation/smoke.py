@@ -32,13 +32,24 @@ def activity():
     s=adb("shell","dumpsys","activity","activities")
     (root/"activity.txt").write_text(s)
     return any("ReaderActivity" in line and ("ResumedActivity" in line or "mResumedActivity" in line) for line in s.splitlines())
+def dismiss_immersive():
+    tree=dump()
+    for n in tree.iter("node"):
+        if n.get("resource-id")=="android:id/ok" and n.get("text")=="Got it":
+            snap("immersive-prompt")
+            click(n)
+            time.sleep(1)
+            return True
+    return False
 def marker(s):
+    dismiss_immersive()
     return any(s in (n.get("text","")+" "+n.get("content-desc","")) for n in dump().iter("node"))
 def swipe(axis):
     s=adb("shell","wm","size"); w,h=map(int,re.findall(r"(\d+)x(\d+)",s)[-1])
     coords=(int(w*.82),h//2,int(w*.18),h//2) if axis=="horizontal" else (w//2,int(h*.8),w//2,int(h*.2))
     adb("shell","input","swipe",*map(str,coords),"450")
 def color_present(color):
+    dismiss_immersive()
     im=Image.open(snap("comic-"+color)).convert("RGB"); im.thumbnail((200,200))
     pixels=list(im.getdata())
     count=sum(1 for r,g,b in pixels if (r>150 and g<90 and b<90) if color=="red") if color=="red" else sum(1 for r,g,b in pixels if b>150 and r<90 and g<90)
@@ -54,6 +65,7 @@ def position():
 try:
     adb("install","-r","upstream.apk")
     adb("shell","pm","clear",pkg)
+    adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed")
     adb("shell","pm","grant",pkg,"android.permission.POST_NOTIFICATIONS")
     adb("reverse","tcp:8765","tcp:8765")
     ext,mime={"epub":("epub","application/epub+zip"),"comic":("cbz","application/vnd.comicbook+zip"),"audio":("zab","application/audiobook+zip")}[mode]
@@ -62,10 +74,14 @@ try:
     snap("bookshelf")
     click(card)
     wait(activity,"actual reader foreground activity")
+    time.sleep(2)
+    dismiss_immersive()
+    snap("reader-open")
     if mode=="epub":
         wait(lambda:marker("EPUB FIRST CHAPTER MARKER"),"first chapter rendered and accessible")
         snap("chapter-one")
         swipe("horizontal")
+        time.sleep(2)
         wait(lambda:marker("EPUB SECOND CHAPTER MARKER"),"second chapter rendered and accessible")
         snap("chapter-two")
         print("EPUB_RENDER_AND_NAVIGATION_PASS",flush=True)
