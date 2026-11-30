@@ -1,0 +1,42 @@
+name: Ebook reader failure diagnostics
+on:
+  push:
+    branches: [feature/ebook-native-module-smoke-20261130]
+    paths: ['.github/workflows/ebook-reader-failure-diagnostics.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [epub, comic, audio]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46425001427
+          github-token: ${{ github.token }}
+          name: readium-${{ matrix.mode }}-runtime
+          path: evidence
+      - name: Inspect actual archived UI and application logs
+        run: |
+          set -euo pipefail
+          ls -lh evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          p=Path("evidence/last-ui.xml")
+          if p.exists():
+              for n in ET.fromstring(p.read_text()).iter("node"):
+                  print("UI", n.get("class"), n.get("resource-id"), repr(n.get("text")), repr(n.get("content-desc")), n.get("bounds"))
+          PY
+          echo "HTTP"
+          cat evidence/http.log || true
+          echo "READER LOG"
+          grep -Ei 'readium|chromium|WebView|Divina|Navigator|FATAL EXCEPTION|AndroidRuntime|RenderProcess' evidence/logcat.txt | tail -180 || true
+          echo "MEDIA"
+          grep -Ei 'state=|playbackstate|readium' evidence/media-session.txt | tail -40 || true
