@@ -1,0 +1,65 @@
+name: Gallery PokeClaw integration M1-M3
+on:
+  push:
+    branches: [integration/gallery-pokeclaw]
+    paths: ['.github/workflows/gallery-pokeclaw-build.yml', 'gallery-pokeclaw/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+      POKE_SHA: 3e3641e80faa66b58c84afaef6425c33c43e032a
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile integrated source
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git init source
+          git -C source remote add origin https://github.com/lyonbegin/hitel-room.git
+          git -C source fetch --depth 1 origin "$SOURCE_SHA"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          git init upstream
+          git -C upstream remote add origin https://github.com/google-ai-edge/gallery.git
+          git -C upstream fetch --depth 1 origin 9cb31cf47c21b0ed76901ff589a52b509803edfa
+          git -C upstream checkout --detach FETCH_HEAD
+          for script in patch integrate_local_sdk integrate_mobile_actions_local integrate_global_asr manage_mlkit_sdk; do
+            python3 "source/gallery-xr-supertonic/$script.py" upstream 2>&1 | tee -a evidence/patch.log
+          done
+          git -C upstream diff --check
+          grep -F 'HITEL_PCM_TRACE_LOG_ONLY_APPLIED 68' evidence/patch.log
+          git init poke
+          git -C poke remote add origin https://github.com/agents-io/PokeClaw.git
+          git -C poke fetch --depth 1 origin "$POKE_SHA"
+          git -C poke checkout --detach FETCH_HEAD
+          test "$(git -C poke rev-parse HEAD)" = "$POKE_SHA"
+          python3 source/gallery-pokeclaw/integrate_pokeclaw.py upstream poke 2>&1 | tee evidence/poke-patch.log
+          grep -F POKECLAW_M1_M3_PATCH_APPLIED evidence/poke-patch.log
+          mkdir -p upstream/Android/src/app/libs
+          aar=upstream/Android/src/app/libs/sherpa-onnx-2.0.3.aar
+          curl -fL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar -o "$aar"
+          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  $aar" | sha256sum -c -
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+          (cd upstream/Android/src && ./gradlew :pokeclaw:assembleDebug :hitel-local-soda-sdk:assembleDebug :app:assembleDebug --no-daemon --max-workers=2 --stacktrace) 2>&1 | tee evidence/build.txt
+          cp "$(find upstream/Android/src/app/build/outputs/apk/debug -name '*.apk' -print -quit)" evidence/HITEL_Gallery_PokeClaw_M1_M3_NEEDS_ORIGINAL_SIGNING.apk
+          echo "$SOURCE_SHA" > evidence/source.sha
+          echo "$POKE_SHA" > evidence/poke-source.sha
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging evidence/HITEL_Gallery_PokeClaw_M1_M3_NEEDS_ORIGINAL_SIGNING.apk > evidence/badging.txt
+          grep -F "package: name='com.google.aiedge.gallery'" evidence/badging.txt
+          (cd upstream/Android/src && ./gradlew :app:dependencyInsight --configuration debugRuntimeClasspath --dependency litertlm-android --no-daemon) > evidence/litertlm-deps.txt 2>&1
+          (cd evidence && sha256sum HITEL_Gallery_PokeClaw_M1_M3_NEEDS_ORIGINAL_SIGNING.apk > SHA256SUMS.txt)
+      - name: Retain compile evidence (not upgrade-signed)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-pokeclaw-m1-m3-evidence
+          path: evidence/
+          retention-days: 3
