@@ -42,10 +42,10 @@ public final class RecordingSttBridge {
   catch(RemoteException e){disconnect(s);}
  }
  public void reset(){gate.reset();stop(true);}
- public void observe(Boolean active,Boolean ringing,boolean idle,boolean ai,RecordingModeGate.Mode mode){
+ public void observe(Boolean active,Boolean ringing,boolean idle,boolean textDetected){
   if(!prefs().getBoolean("enabled",false)){reset();return;}
-  RecordingModeGate.Action a=gate.observe(active,ringing,idle,ai,mode);
-  if(current!=null&&(ai||mode==RecordingModeGate.Mode.TEXT))stop(true);
+  RecordingModeGate.Action a=gate.observe(active,ringing,idle,textDetected);
+  if(current!=null&&Boolean.TRUE.equals(active)&&textDetected)stop(true);
   if(a==RecordingModeGate.Action.ABORT){stop(true);return;}
   if(a==RecordingModeGate.Action.FINISH){stop(false);return;}
   if(a!=RecordingModeGate.Action.START)return;

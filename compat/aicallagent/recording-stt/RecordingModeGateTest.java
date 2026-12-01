@@ -2,39 +2,47 @@ package com.aicallagent.app.model;
 import org.junit.Test;
 import static org.junit.Assert.*;
 import static com.aicallagent.app.model.RecordingModeGate.Action.*;
-import static com.aicallagent.app.model.RecordingModeGate.Mode.*;
 public class RecordingModeGateTest {
- @Test public void manualVoiceThenText(){
+ @Test public void startsWithoutAnyPhoneWindow(){
   RecordingModeGate g=new RecordingModeGate();
-  assertEquals(NONE,g.observe(true,true,false,false,UNKNOWN));
-  assertEquals(START,g.observe(true,false,false,false,VOICE));
-  assertEquals(ABORT,g.observe(true,false,false,false,TEXT));
-  assertEquals(NONE,g.observe(true,false,false,false,VOICE));
-  g.observe(false,false,true,false,UNKNOWN);
-  assertEquals(START,g.observe(true,false,false,false,VOICE));
+  assertEquals(NONE,g.observe(true,true,false,false));
+  assertEquals(START,g.observe(true,false,false,false));
+  assertEquals(NONE,g.observe(true,false,false,false));
  }
- @Test public void aiRemainsExcluded(){
+ @Test public void textDetectedAfterStartAbortsOnceAndLatches(){
   RecordingModeGate g=new RecordingModeGate();
-  assertEquals(NONE,g.observe(true,false,false,true,VOICE));
-  assertEquals(NONE,g.observe(true,false,false,true,TEXT));
-  assertEquals(NONE,g.observe(true,false,false,false,VOICE));
+  assertEquals(START,g.observe(true,false,false,false));
+  assertEquals(ABORT,g.observe(true,false,false,true));
+  assertEquals(NONE,g.observe(true,false,false,true));
+  assertEquals(NONE,g.observe(true,false,false,false));
+  assertEquals(NONE,g.observe(false,false,true,false));
+  assertEquals(START,g.observe(true,false,false,false));
  }
- @Test public void manualTextNeverStarts(){
+ @Test public void textVisibleAtFirstCallObservationPreventsStart(){
   RecordingModeGate g=new RecordingModeGate();
-  assertEquals(NONE,g.observe(true,false,false,false,TEXT));
-  assertEquals(NONE,g.observe(true,false,false,false,VOICE));
+  assertEquals(NONE,g.observe(true,false,false,true));
+  assertEquals(NONE,g.observe(true,false,false,false));
+  assertEquals(NONE,g.observe(false,false,true,false));
+  assertEquals(START,g.observe(true,false,false,false));
  }
- @Test public void unknownFailsClosed(){
+ @Test public void transientUnknownOrCallWaitingDoesNotAbort(){
   RecordingModeGate g=new RecordingModeGate();
-  assertEquals(NONE,g.observe(true,false,false,false,UNKNOWN));
-  assertEquals(START,g.observe(true,false,false,false,VOICE));
-  assertEquals(ABORT,g.observe(true,false,false,false,UNKNOWN));
+  assertEquals(START,g.observe(true,false,false,false));
+  assertEquals(NONE,g.observe(null,null,false,false));
+  assertEquals(NONE,g.observe(true,true,false,false));
+  assertEquals(NONE,g.observe(false,false,false,false));
+  assertEquals(NONE,g.observe(true,false,false,false));
+  assertEquals(FINISH,g.observe(false,false,true,false));
  }
- @Test public void normalEnd(){
+ @Test public void normalEndDrainsExactlyOnce(){
   RecordingModeGate g=new RecordingModeGate();
-  assertEquals(START,g.observe(true,false,false,false,VOICE));
-  assertEquals(NONE,g.observe(false,false,false,false,UNKNOWN));
-  assertEquals(FINISH,g.observe(false,false,true,false,UNKNOWN));
-  assertEquals(NONE,g.observe(false,false,true,false,UNKNOWN));
+  assertEquals(START,g.observe(true,false,false,false));
+  assertEquals(FINISH,g.observe(false,false,true,false));
+  assertEquals(NONE,g.observe(false,false,true,false));
+ }
+ @Test public void idleCannotLatchStaleTextWindow(){
+  RecordingModeGate g=new RecordingModeGate();
+  assertEquals(NONE,g.observe(false,false,true,true));
+  assertEquals(START,g.observe(true,false,false,false));
  }
 }

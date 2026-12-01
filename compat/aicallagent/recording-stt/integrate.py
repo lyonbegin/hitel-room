@@ -38,32 +38,36 @@ patch(p,"    private boolean driving;","    private boolean driving;\n    privat
 patch(p,"            inputTrace.systemState(systemCallActive, idle);",'''            inputTrace.systemState(systemCallActive, idle);
             try {
                 if (recordingBridge == null) recordingBridge = new RecordingSttBridge(this);
-                AutoReplyFlow.Stage routeStage = flow.getStage();
-                boolean aiRoute = modelPreparing || outgoing.busy() || (flow.isEnabled()
-                        && routeStage != AutoReplyFlow.Stage.WAIT_INCOMING
-                        && routeStage != AutoReplyFlow.Stage.WAIT_END
-                        && routeStage != AutoReplyFlow.Stage.FAILED
-                        && routeStage != AutoReplyFlow.Stage.OFF);
-                com.aicallagent.app.model.RecordingModeGate.Mode mode =
-                        com.aicallagent.app.model.RecordingModeGate.Mode.UNKNOWN;
-                if (Boolean.TRUE.equals(systemCallActive) && !aiRoute && Boolean.FALSE.equals(ringing)) {
-                    AccessibilityNodeInfo modeRoot = selectCallRoot();
-                    if (SamsungCallUi.trusted(modeRoot)) {
-                        if (SamsungCallUi.visible(modeRoot, SamsungCallUi.inputId())
-                            || SamsungCallUi.visible(modeRoot, SamsungUiProfile.PREFIX + "screen_call_message_edit_text")
-                            || SamsungCallUi.visible(modeRoot, SamsungUiProfile.PREFIX + "text_call_message_edit_text"))
-                            mode = com.aicallagent.app.model.RecordingModeGate.Mode.TEXT;
-                        else if (SamsungCallUi.connectedTimer(modeRoot) >= 0)
-                            mode = com.aicallagent.app.model.RecordingModeGate.Mode.VOICE;
+                boolean textDetected = false;
+                if (Boolean.TRUE.equals(systemCallActive) && !idle) {
+                    try {
+                        textDetected = recordingTextCallVisible(getRootInActiveWindow());
+                        if (!textDetected) {
+                            for (AccessibilityWindowInfo window : getWindows()) {
+                                if (recordingTextCallVisible(window.getRoot())) {
+                                    textDetected = true; break;
+                                }
+                            }
+                        }
+                    } catch (RuntimeException unavailable) {
+                        // Missing window does not mean text call.
                     }
                 }
-                recordingBridge.observe(systemCallActive, ringing, idle, aiRoute, mode);
+                recordingBridge.observe(systemCallActive, ringing, idle, textDetected);
             } catch (RuntimeException error) {
                 Log.w(TAG, "RECORDING_STT_ROUTER_ERROR", error);
-                if (recordingBridge != null) recordingBridge.reset();
             }''')
 patch(p,"    private void reset() {","    private void reset() {\n        if (recordingBridge != null) recordingBridge.reset();")
-patch(p,"    public void onInterrupt() {","    public void onInterrupt() {\n        if (recordingBridge != null) recordingBridge.reset();")
+# Existing onInterrupt disables AI but must not stop recording STT.
+patch(p,"    private void reset() {",'''    private boolean recordingTextCallVisible(AccessibilityNodeInfo root) {
+        return SamsungCallUi.trusted(root)
+                && (SamsungCallUi.visible(root, SamsungCallUi.inputId())
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "screen_call_message_edit_text")
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "text_call_message_edit_text")
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "screen_call_submit_button")
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "text_call_submit_button"));
+    }
+    private void reset() {''')
 p=agent/"MainActivity.java"
 patch(p,"        btnOpenSettings.setOnClickListener(v -> {",'''        findViewById(R.id.btn_recording_stt).setOnClickListener(v ->
                 startActivity(new Intent(this, app.hitel.speakeronly.RecordingSttActivity.class)));
