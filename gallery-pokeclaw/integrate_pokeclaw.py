@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """M1-M3: import pinned PokeClaw source into the current Gallery host."""
-import sys, shutil, xml.etree.ElementTree as ET
+import sys, shutil, re, xml.etree.ElementTree as ET
 from pathlib import Path
 gallery,poke=map(lambda s:Path(s).resolve(),sys.argv[1:3])
 root=gallery/"Android/src"
@@ -20,7 +20,7 @@ settings=root/"settings.gradle.kts"
 edit(settings,"dependencyResolutionManagement {",'dependencyResolutionManagement {\n  versionCatalogs { create("pokeLibs") { from(files("pokeclaw/gradle/poke.versions.toml")) } }')
 edit(settings,"    //        mavenLocal()",'    maven(url = "https://jitpack.io")\n    //        mavenLocal()')
 with settings.open("a") as f: f.write('\ninclude(":pokeclaw")\n')
-edit(root/"build.gradle.kts","plugins {",'plugins {\n  id("com.android.library") version libs.versions.agp.get() apply false')
+assert 'id("com.android.library")' in (root/"build.gradle.kts").read_text(), "Existing Gallery library plugin missing"
 old=(mod/"build.gradle.kts").read_text()
 deps=old[old.index("dependencies {"):old.index('tasks.register("injectBuildFingerprint")')].strip().replace("libs.","pokeLibs.").replace("litertlm-android:0.10.0","litertlm-android:0.18.1")
 (mod/"build.gradle.kts").write_text('''import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -55,6 +55,7 @@ kotlin {
 }
 '''+deps+"\n")
 edit(app/"build.gradle.kts","dependencies {",'dependencies {\n  implementation(project(":pokeclaw"))')
+edit(app/"build.gradle.kts","  buildFeatures {",'  packaging { resources { excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt"); merges += "META-INF/services/**" } }\n  buildFeatures {')
 # Explicitly retain the host Application, launcher and resource/provider identities.
 manifest=mod/"src/main/AndroidManifest.xml"
 A="{http://schemas.android.com/apk/res/android}"
@@ -192,5 +193,29 @@ def resource_keys(base):
             except ET.ParseError: pass
         else: keys.add((kind,p.name.split(".")[0]))
     return keys
-for kind,name in sorted(resource_keys(app/"src/main/res") & resource_keys(res)): print("RESOURCE_COLLISION",kind,name)
+collisions=sorted(resource_keys(app/"src/main/res") & resource_keys(res))
+for kind,name in collisions:
+    print("RESOURCE_COLLISION",kind,name)
+    assert kind in ("mipmap","string","xml"), ("Unreviewed resource collision",kind,name)
+    renamed="hitel_poke_"+name
+    for p in list(res.glob("*/*")):
+        if not p.is_file(): continue
+        if p.parent.name.split("-")[0]==kind and kind!="string" and p.name.split(".")[0]==name:
+            p=p.rename(p.with_name(renamed+p.name[len(name):]))
+        if p.suffix==".xml":
+            content=p.read_text()
+            content=re.sub(r"(@"+kind+r"/)"+re.escape(name)+r"(?![\w.])",lambda m:m[1]+renamed,content)
+            if kind=="string":
+                content=re.sub(r'(<string\b[^>]*\bname\s*=\s*")'+re.escape(name)+r'"',lambda m:m[1]+renamed+'"',content)
+            p.write_text(content)
+    for p in (mod/"src").rglob("*"):
+        if p.is_file() and p.suffix in (".kt",".java"):
+            content=p.read_text()
+            content=re.sub(r"\bR\."+kind+r"\."+re.escape(name)+r"(?!\w)","R."+kind+"."+renamed,content)
+            p.write_text(content)
+    content=manifest.read_text()
+    content=re.sub(r"(@"+kind+r"/)"+re.escape(name)+r"(?![\w.])",lambda m:m[1]+renamed,content)
+    manifest.write_text(content)
+assert not (resource_keys(app/"src/main/res") & resource_keys(res)), "Remaining Gallery/PokeClaw resource collisions"
+print("RESOURCE_COLLISIONS_RESOLVED",len(collisions))
 print("POKECLAW_M1_M3_PATCH_APPLIED")
