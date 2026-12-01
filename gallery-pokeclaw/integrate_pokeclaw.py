@@ -54,6 +54,14 @@ kotlin {
     }
 }
 '''+deps+"\n")
+# AGP enables record global synthetics based on the final APK module Java language level.
+# PokeClaw / LangChain4j uses Java 17; match the host Java and Kotlin targets without changing minSdk.
+edit(app/"build.gradle.kts","sourceCompatibility = JavaVersion.VERSION_11","sourceCompatibility = JavaVersion.VERSION_17")
+edit(app/"build.gradle.kts","targetCompatibility = JavaVersion.VERSION_11","targetCompatibility = JavaVersion.VERSION_17")
+edit(app/"build.gradle.kts","JvmTarget.JVM_11","JvmTarget.JVM_17")
+# Avoid observed Kotlin incremental compiler assertion while compiling the imported module.
+with (root/"gradle.properties").open("a") as f:
+    f.write("\nkotlin.incremental=false\n")
 edit(app/"build.gradle.kts","dependencies {",'dependencies {\n  implementation(project(":pokeclaw"))')
 edit(app/"build.gradle.kts","  buildFeatures {",'  packaging { resources { excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt"); merges += "META-INF/services/**" } }\n  buildFeatures {')
 # Explicitly retain the host Application, launcher and resource/provider identities.
