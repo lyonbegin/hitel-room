@@ -1,0 +1,54 @@
+name: AICallAgent exclusive recording STT source verification
+on:
+  push:
+    branches: [feature/aicallagent-exclusive-recording-stt-20261201]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MKtalk/AICallAgent
+          ref: 222a3c2504767159260a55f34a9ca1e426732212
+          path: upstream
+      - uses: actions/checkout@v4
+        with:
+          ref: 7fb7c68e2c526773d65782baf9e90aa0906fc8d9
+          path: ixio-base
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Apply existing unchanged overlays then recording integration
+        run: |
+          python3 compat/aicallagent/apply_compat.py upstream
+          python3 compat/aicallagent/auto_import.py upstream
+          python3 compat/aicallagent/outgoing.py upstream
+          python3 compat/aicallagent/recording-stt/integrate.py upstream ixio-base
+      - name: Reuse exact V14 native and SDK assets from verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download ixio-v14-buffer1024-only-7fb7c68-20261129 -R lyonbegin/hitel-room -p HITEL_IXIO_V14_Buffer1024_Only_20261129.apk -D /tmp/ixio-v14
+          APK=/tmp/ixio-v14/HITEL_IXIO_V14_Buffer1024_Only_20261129.apk
+          echo "020ffe9e21ff6e2b3b83aecea2ca2d016a90f9c143ad90d0feddfd6502284bc4  $APK" | sha256sum -c -
+          mkdir -p upstream/app/src/main/jniLibs/arm64-v8a upstream/app/src/main/assets/ixio
+          for lib in libaac-mdat-follow.so libavcodec.so libavutil.so libswresample.so libc++_shared.so libsherpa-onnx-jni.so libonnxruntime.so; do
+            unzip -p "$APK" "lib/arm64-v8a/$lib" > "upstream/app/src/main/jniLibs/arm64-v8a/$lib"
+            test -s "upstream/app/src/main/jniLibs/arm64-v8a/$lib"
+          done
+          for asset in ixio-original-sdk.jar bpe.vocab; do
+            unzip -p "$APK" "assets/ixio/$asset" > "upstream/app/src/main/assets/ixio/$asset"
+            test -s "upstream/app/src/main/assets/ixio/$asset"
+          done
+      - name: Compile test and assemble candidate only (no release)
+        working-directory: upstream
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --write-locks :app:testDebugUnitTest :app:compileDebugJavaWithJavac :app:assembleDebug
+          echo EXCLUSIVE_RECORDING_STT_BUILD_OK
