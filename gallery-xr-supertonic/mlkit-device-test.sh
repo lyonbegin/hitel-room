@@ -42,6 +42,10 @@ adb shell dumpsys power > evidence/mlkit-power-before.txt 2>&1 || true
 adb shell cmd netpolicy set restrict-background false
 adb shell dumpsys battery > evidence/mlkit-battery.txt
 adb shell dumpsys deviceidle > evidence/mlkit-idle.txt
+# Trigger the JobScheduler idle test broadcast (not device-wide Doze).
+# Record whether the test image accepts it; do not assume idle was reached.
+adb shell am broadcast -a com.android.server.ACTION_TRIGGER_IDLE -p android > evidence/mlkit-idle-trigger.txt 2>&1 || true
+adb shell dumpsys jobscheduler > evidence/mlkit-jobs-before-instrumentation.txt 2>&1 || true
 adb logcat -c
 set +e
 timeout 900 adb shell am instrument -w -r -e class com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/mlkit-instrumentation.txt
