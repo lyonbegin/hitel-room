@@ -1,0 +1,115 @@
+name: HITEL PokeClaw Original APK Baseline
+on:
+  push:
+    branches: [feature/hitel-pokeclaw-baseline-20261201]
+    paths: ['.github/workflows/hitel-pokeclaw-original-baseline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: agents-io/PokeClaw
+          ref: 3e3641e80faa66b58c84afaef6425c33c43e032a
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Verify SDK and original source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C upstream rev-parse HEAD
+          sdkmanager --list_installed
+          if [[ ! -d "$ANDROID_HOME/platforms/android-36.1" ]]; then
+            sdkmanager 'platforms;android-36.1'
+          fi
+          java -version
+      - name: Compile unmodified PokeClaw
+        working-directory: upstream
+        run: bash gradlew --no-daemon --stacktrace assembleDebug
+      - name: Package APK and ABI evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          mapfile -t apks < <(find upstream/app/build/outputs/apk/debug -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          cp "${apks[0]}" dist/PokeClaw-original-debug.apk
+          (cd dist && sha256sum PokeClaw-original-debug.apk > SHA256SUMS.txt)
+          unzip -Z1 dist/PokeClaw-original-debug.apk | awk -F/ '/^lib\/[^/]+\// {print $2}' | sort -u | tee dist/apk-abis.txt
+          git -C upstream rev-parse HEAD > dist/upstream-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokeclaw-original-apk
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pokeclaw-original-apk
+          path: dist
+      - name: Select emulator acceleration
+        id: accel
+        shell: bash
+        run: |
+          if [[ -c /dev/kvm ]]; then sudo chmod a+rw /dev/kvm || true; fi
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then echo 'disable=false' >> "$GITHUB_OUTPUT"; else echo 'disable=true' >> "$GITHUB_OUTPUT"; fi
+          mkdir -p smoke-results
+      - name: Create emulator smoke script
+        shell: bash
+        run: |
+          cat > smoke.sh <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          adb wait-for-device
+          adb shell getprop ro.product.cpu.abilist | tee smoke-results/device-abis.txt
+          adb shell getprop ro.build.version.sdk | tee smoke-results/device-sdk.txt
+          adb install -r dist/PokeClaw-original-debug.apk | tee smoke-results/install.txt
+          adb shell am start -W -n io.agents.pokeclaw/.ui.splash.SplashActivity | tee smoke-results/start.txt
+          sleep 12
+          adb shell pidof io.agents.pokeclaw | tee smoke-results/pid.txt
+          adb shell dumpsys activity activities > smoke-results/activities.txt
+          adb exec-out screencap -p > smoke-results/screenshot.png
+          adb logcat -d -t 1000 > smoke-results/logcat.txt
+          test -s smoke-results/pid.txt
+          grep -q Success smoke-results/install.txt
+          grep -q 'Status: ok' smoke-results/start.txt
+          SH
+      - name: Install and launch on x86_64 Google Play emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-linux-hw-accel: ${{ steps.accel.outputs.disable }}
+          emulator-boot-timeout: 2400
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pokeclaw-emulator-evidence
+          path: smoke-results/
+          if-no-files-found: warn
+          retention-days: 14
