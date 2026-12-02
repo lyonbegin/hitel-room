@@ -38,6 +38,14 @@ adb shell "run-as $pkg cp /data/local/tmp/mlkit-ko-test.pcm files/mlkit-ko-test.
 # Permit natural screen-off idle for download jobs; do not force Doze or unrelated jobs.
 adb shell svc power stayon false
 adb shell input keyevent KEYCODE_SLEEP
+# Wait for asynchronous display/power transition before triggering scheduler idle.
+for attempt in $(seq 1 30); do
+  adb shell dumpsys power > evidence/mlkit-power-transition.txt 2>&1 || true
+  if grep -Eq 'mWakefulness=Asleep|mInteractive=false' evidence/mlkit-power-transition.txt; then
+    break
+  fi
+  sleep 1
+done
 adb shell dumpsys power > evidence/mlkit-power-before.txt 2>&1 || true
 adb shell cmd netpolicy set restrict-background false
 adb shell dumpsys battery > evidence/mlkit-battery.txt
@@ -45,7 +53,10 @@ adb shell dumpsys deviceidle > evidence/mlkit-idle.txt
 # Trigger the JobScheduler idle test broadcast (not device-wide Doze).
 # Record whether the test image accepts it; do not assume idle was reached.
 adb shell am broadcast -a com.android.server.ACTION_TRIGGER_IDLE -p android > evidence/mlkit-idle-trigger.txt 2>&1 || true
+sleep 5
 adb shell dumpsys jobscheduler > evidence/mlkit-jobs-before-instrumentation.txt 2>&1 || true
+cat evidence/mlkit-idle-trigger.txt
+grep -A 12 "IdleController:" evidence/mlkit-jobs-before-instrumentation.txt || true
 adb logcat -c
 set +e
 timeout 900 adb shell am instrument -w -r -e class com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/mlkit-instrumentation.txt
