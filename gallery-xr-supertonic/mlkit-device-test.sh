@@ -36,6 +36,28 @@ ffmpeg -nostdin -y -i evidence/ko-KR.wav -ar 16000 -ac 1 -f s16le evidence/mlkit
 adb push evidence/mlkit-ko-test.pcm /data/local/tmp/mlkit-ko-test.pcm
 adb shell "run-as $pkg cp /data/local/tmp/mlkit-ko-test.pcm files/mlkit-ko-test.pcm"
 # Permit natural screen-off idle for download jobs; do not force Doze or unrelated jobs.
+# Shorten only the test emulator's natural JobScheduler inactivity thresholds.
+# Restore original values even when instrumentation fails.
+idle_keys=(ic_dit_inactivity_idle_threshold_ms ic_dit_inactivity_idle_stable_power_threshold_ms)
+idle_old=()
+for key in "${idle_keys[@]}"; do
+  idle_old+=("$(adb shell device_config get jobscheduler "$key" | tr -d '\r')")
+done
+restore_idle_config() {
+  for i in "${!idle_keys[@]}"; do
+    if [[ "${idle_old[$i]}" == null ]]; then
+      adb shell device_config delete jobscheduler "${idle_keys[$i]}" || true
+    else
+      adb shell device_config put jobscheduler "${idle_keys[$i]}" "${idle_old[$i]}" || true
+    fi
+  done
+}
+trap restore_idle_config EXIT
+for key in "${idle_keys[@]}"; do
+  adb shell device_config put jobscheduler "$key" 10000 || true
+done
+adb shell dumpsys jobscheduler > evidence/mlkit-idle-config.txt 2>&1 || true
+grep -E 'ic_dit_inactivity_idle' evidence/mlkit-idle-config.txt || true
 adb shell svc power stayon false
 adb shell input keyevent KEYCODE_SLEEP
 # Wait for asynchronous display/power transition before triggering scheduler idle.
@@ -50,12 +72,17 @@ adb shell dumpsys power > evidence/mlkit-power-before.txt 2>&1 || true
 adb shell cmd netpolicy set restrict-background false
 adb shell dumpsys battery > evidence/mlkit-battery.txt
 adb shell dumpsys deviceidle > evidence/mlkit-idle.txt
-# Trigger the JobScheduler idle test broadcast (not device-wide Doze).
-# Record whether the test image accepts it; do not assume idle was reached.
-adb shell am broadcast -a com.android.server.ACTION_TRIGGER_IDLE -p android > evidence/mlkit-idle-trigger.txt 2>&1 || true
-sleep 5
+# Wait for actual natural idle; no protected broadcast.
+for attempt in $(seq 1 90); do
+  adb shell dumpsys jobscheduler > evidence/mlkit-idle-trigger.txt 2>&1 || true
+  if grep -A 12 'IdleController:' evidence/mlkit-idle-trigger.txt | grep -Eq 'mIdle: true|Currently idle: true'; then
+    echo "JobScheduler natural idle observed"
+    break
+  fi
+  sleep 2
+done
 adb shell dumpsys jobscheduler > evidence/mlkit-jobs-before-instrumentation.txt 2>&1 || true
-cat evidence/mlkit-idle-trigger.txt
+grep -A 12 "IdleController:" evidence/mlkit-idle-trigger.txt || true
 grep -A 12 "IdleController:" evidence/mlkit-jobs-before-instrumentation.txt || true
 adb logcat -c
 set +e
