@@ -84,7 +84,12 @@ done
 adb shell dumpsys jobscheduler > evidence/mlkit-jobs-before-instrumentation.txt 2>&1 || true
 grep -A 12 "IdleController:" evidence/mlkit-idle-trigger.txt || true
 grep -A 12 "IdleController:" evidence/mlkit-jobs-before-instrumentation.txt || true
-adb logcat -c
+# Preserve service lifecycle logs from before instrumentation; package replacement
+# or process death can invalidate the SDK's remote binding.
+adb logcat -d -v threadtime > evidence/mlkit-logcat-before.txt
+adb shell dumpsys package com.google.android.tts > evidence/mlkit-package-before-test.txt 2>&1 || true
+adb shell dumpsys activity exit-info com.google.android.tts > evidence/mlkit-exit-before.txt 2>&1 || true
+adb shell cmd package query-services --brief -a android.speech.RecognitionService -p com.google.android.tts > evidence/mlkit-recognition-before.txt 2>&1 || true
 set +e
 timeout 900 adb shell am instrument -w -r -e class com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/mlkit-instrumentation.txt
 rc=${PIPESTATUS[0]}
@@ -93,6 +98,11 @@ adb shell dumpsys power > evidence/mlkit-power-after.txt 2>&1 || true
 adb shell dumpsys deviceidle > evidence/mlkit-idle-after.txt 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb logcat -d -v threadtime > evidence/mlkit-logcat.txt
+adb shell dumpsys package com.google.android.tts > evidence/mlkit-package-after-test.txt 2>&1 || true
+adb shell dumpsys activity exit-info com.google.android.tts > evidence/mlkit-exit-after.txt 2>&1 || true
+adb shell dumpsys activity services com.google.android.tts > evidence/mlkit-binding-after.txt 2>&1 || true
+grep -Ei 'GoogleAsrService|onBindingDied|FATAL EXCEPTION|Fatal signal|am_proc_died|am_kill|PACKAGE_REPLACED|UnsatisfiedLinkError' evidence/mlkit-logcat.txt | tail -150 | tee evidence/mlkit-binding-events.txt || true
+cat evidence/mlkit-exit-after.txt
 adb shell dumpsys download > evidence/mlkit-download-manager.txt 2>&1 || true
 adb shell dumpsys activity services com.google.android.tts > evidence/mlkit-services-after.txt 2>&1 || true
 adb shell dumpsys jobscheduler com.google.android.tts > evidence/mlkit-jobs-after.txt 2>&1 || true
