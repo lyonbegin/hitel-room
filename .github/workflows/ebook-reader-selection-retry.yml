@@ -1,0 +1,104 @@
+name: Ebook selection highlight and annotation retry
+on:
+  push:
+    branches: [feature/ebook-native-module-smoke-20261130]
+    paths: ['.github/workflows/ebook-reader-selection-retry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reader-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [highlight, annotation]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46531094703
+          github-token: ${{ github.token }}
+          name: integrated-reader-hub-build
+          path: reader-build
+      - name: Generate synthetic test publications
+        run: |
+          set -euxo pipefail
+          cd ebook-reader-system-validation
+          expected=$(cut -d' ' -f1 ../reader-build/apk.sha256)
+          echo "$expected  ../reader-build/upstream.apk" | sha256sum -c -
+          cp ../reader-build/upstream.apk .
+          python3 ../ebook-reader-hub/prepare_tests.py .
+          python3 ../ebook-reader-hub/epub_extended.py .
+          python3 ../ebook-reader-hub/annotation_tts_tests.py .
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("smoke.py")
+          s=p.read_text()
+          start=s.index("            def long_press(n):")
+          end=s.index("            click(item)",start)
+          replacement=r'''            label="Highlight" if case=="highlight" else "Note"
+                      rid="highlight" if case=="highlight" else "note"
+                      def selection_menu():
+                          tree=dump()
+                          for n in tree.iter("node"):
+                              if n.get("text","").strip()==label or n.get("content-desc","").strip()==label or n.get("resource-id","").endswith("/"+rid):
+                                  return n
+                          return None
+                      def select_at(x,y):
+                          adb("shell","input","swipe",str(x),str(y),str(x),str(y),"1300")
+                          time.sleep(1)
+                          tree=dump()
+                          for n in tree.iter("node"):
+                              desc=(n.get("content-desc","")+" "+n.get("text","")).strip().lower()
+                              if desc in ("more options","more","overflow") or n.get("resource-id","").endswith("/floating_toolbar_menu_item_overflow"):
+                                  if selection_menu() is None:
+                                      click(n)
+                                      time.sleep(1)
+                                  break
+                          return selection_menu()
+                      target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
+                      a,b,c,d=map(int,re.findall(r"\d+",target.attrib["bounds"]))
+                      item=None
+                      for i,(fx,fy) in enumerate([(0.25,0.35),(0.5,0.35),(0.15,0.5),(0.4,0.5),(0.25,0.75),(0.6,0.5)]):
+                          x=int(a+(c-a)*fx);y=int(b+(d-b)*fy)
+                          item=select_at(x,y)
+                          snap("selection-attempt-"+str(i))
+                          (root/("selection-attempt-"+str(i)+".xml")).write_text((root/"last-ui.xml").read_text())
+                          if item is not None:break
+                          adb("shell","input","keyevent","4") if any(n.get("text","")=="Copy" for n in dump().iter("node")) else None
+                          if not activity():raise RuntimeError("reader left foreground during selection")
+                      if item is None:raise RuntimeError("selection menu unavailable at six text positions")
+          '''
+          s=s[:start]+replacement+s[end:]
+          p.write_text(s)
+          PY
+          python3 -m py_compile fixtures.py smoke.py
+          python3 -m venv --system-site-packages .venv
+          .venv/bin/python -c 'import PIL' || .venv/bin/pip install Pillow
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          .venv/bin/python fixtures.py
+      - name: Enable KVM using verified PDF runner configuration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Test actual upstream reader system
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
+          script: bash -e -c 'cd ebook-reader-system-validation; mkdir -p evidence; python3 -m http.server 8765 --bind 127.0.0.1 --directory fixtures > evidence/http.log 2>&1 & EPUB_CASE=${{ matrix.case }} .venv/bin/python smoke.py epub | tee evidence/result.log; test "${PIPESTATUS[0]}" -eq 0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selection-${{ matrix.case }}-runtime
+          path: ebook-reader-system-validation/evidence/
