@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [highlight, annotation]
+        case: [highlight, annotation, tts]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -68,8 +68,12 @@ jobs:
                           snap("selection-attempt-"+str(i))
                           (root/("selection-attempt-"+str(i)+".xml")).write_text((root/"last-ui.xml").read_text())
                           if item is not None:break
-                          adb("shell","input","keyevent","4") if any(n.get("text","")=="Copy" for n in dump().iter("node")) else None
-                          if not activity():raise RuntimeError("reader left foreground during selection")
+                          # Dismiss selection with an in-page tap, not Android Back (which can close the reader).
+                          adb("shell","input","tap",str((a+c)//2),str((b+d)//2))
+                          time.sleep(1)
+                          if not activity():
+                              (root/("selection-focus-"+str(i)+".txt")).write_text(adb("shell","dumpsys","window"))
+                              wait(activity,"reader foreground after selection dismissal",10)
                       if item is None:raise RuntimeError("selection menu unavailable at six text positions")
           '''
           s=s[:start]+replacement+s[end:]
