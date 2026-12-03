@@ -59,8 +59,9 @@ jobs:
                                       time.sleep(1)
                                   break
                           return selection_menu()
-                      target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
+                      target=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.TextView" and n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
                       a,b,c,d=map(int,re.findall(r"\d+",target.attrib["bounds"]))
+                      print("SELECTION_TARGET",target.attrib,flush=True)
                       item=None
                       for i,(fx,fy) in enumerate([(0.25,0.35),(0.5,0.35),(0.15,0.5),(0.4,0.5),(0.25,0.75),(0.6,0.5)]):
                           x=int(a+(c-a)*fx);y=int(b+(d-b)*fy)
@@ -79,7 +80,7 @@ jobs:
                                   click(card)
                                   wait(activity,"reader reopened after selection",30)
                                   dismiss_immersive()
-                                  target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"chapter after reopening")
+                                  target=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.TextView" and n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"chapter after reopening")
                                   a,b,c,d=map(int,re.findall(r"\d+",target.attrib["bounds"]))
                       if item is None:raise RuntimeError("selection menu unavailable at six text positions")
           '''
