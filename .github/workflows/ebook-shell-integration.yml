@@ -1,0 +1,115 @@
+name: Ebook complete reader systems shared bookshelf
+on:
+  push:
+    branches: [feature/ebook-native-module-smoke-20261130]
+    paths:
+      - 'ebook-shell-integration/**'
+      - '.github/workflows/ebook-shell-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-original-reader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: readium/kotlin-toolkit
+          ref: d84e4f8faca256f3027965b5ec6aa7867f0bee62
+          path: upstream-readium
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build upstream reader system using its own Gradle wrapper
+        run: |
+          set -euxo pipefail
+          python3 ebook-shell-integration/install_shell.py upstream-readium
+          cd upstream-readium
+          test "$(git rev-parse HEAD)" = d84e4f8faca256f3027965b5ec6aa7867f0bee62
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          # Only repository configuration and test-only localhost access.
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in Path(".").rglob("*.gradle.kts"):
+              if ".git" in p.parts: continue
+              s=p.read_text()
+              t=s.replace("mavenCentral()", 'maven(url = "https://maven-central.storage-download.googleapis.com/maven2"); mavenCentral()')
+              if t!=s:p.write_text(t)
+          p=Path("test-app/src/main/res/xml/network_security_config.xml")
+          s=p.read_text()
+          assert '<domain-config cleartextTrafficPermitted="true">' in s
+          p.write_text(s.replace('<domain-config cleartextTrafficPermitted="true">','<domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">127.0.0.1</domain>'))
+          PY
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/ebook-mirror.gradle" <<'GRADLE'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.google()
+              settings.pluginManagement.repositories.maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
+              settings.pluginManagement.repositories.gradlePluginPortal()
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.google()
+              project.buildscript.repositories.maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
+          }
+          GRADLE
+          mkdir -p ../reader-build
+          git rev-parse HEAD > ../reader-build/upstream-commit.txt
+          git diff > ../reader-build/test-only.patch
+          cp test-app/src/main/java/org/readium/r2/testapp/hitel/ReaderHub.kt ../reader-build/ReaderHub.kt
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 :test-app:assembleDebug 2>&1 | tee ../reader-build/build.log
+          cp test-app/build/outputs/apk/debug/test-app-debug.apk ../reader-build/upstream.apk
+          sha256sum ../reader-build/upstream.apk > ../reader-build/apk.sha256
+          ./gradlew --no-daemon --max-workers=2 :test-app:dependencies --configuration debugRuntimeClasspath > ../reader-build/dependencies.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shared-bookshelf-build
+          path: reader-build/
+  reader-runtime:
+    needs: build-original-reader
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-bookshelf-build
+          path: reader-build
+      - name: Generate synthetic test publications
+        run: |
+          set -euxo pipefail
+          cd ebook-reader-system-validation
+          cp ../reader-build/upstream.apk .
+          python3 ../ebook-reader-hub/prepare_tests.py .
+          python3 -m py_compile fixtures.py ../ebook-shell-integration/shelf_e2e.py
+          python3 -m venv --system-site-packages .venv
+          .venv/bin/python -c 'import PIL' || .venv/bin/pip install Pillow
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          .venv/bin/python fixtures.py
+      - name: Enable KVM using verified PDF runner configuration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Test four intact reader systems from one persistent shelf
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
+          script: bash -e -c 'cd ebook-reader-system-validation; mkdir -p evidence; python3 -m http.server 8765 --bind 127.0.0.1 --directory fixtures > evidence/http.log 2>&1 & .venv/bin/python ../ebook-shell-integration/shelf_e2e.py | tee evidence/result.log; test "${PIPESTATUS[0]}" -eq 0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shared-bookshelf-runtime
+          path: ebook-reader-system-validation/evidence/
