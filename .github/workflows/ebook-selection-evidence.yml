@@ -1,0 +1,48 @@
+name: Ebook selection evidence analysis
+on:
+  push:
+    branches: [feature/ebook-native-module-smoke-20261130]
+    paths: ['.github/workflows/ebook-selection-evidence.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [highlight, annotation]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47102856263
+          github-token: ${{ github.token }}
+          name: selection-${{ matrix.mode }}-runtime
+          path: evidence
+      - name: Compare actual selection hierarchies and focus
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root=Path('evidence')
+          for p in sorted(root.rglob('*.xml')):
+              print('====',p.name)
+              for n in ET.parse(p).iter('node'):
+                  rid=n.get('resource-id','')
+                  txt=n.get('text','')
+                  desc=n.get('content-desc','')
+                  cls=n.get('class','')
+                  if txt or desc or 'WebView' in cls or 'toolbar' in rid or 'action_mode' in rid:
+                      print('UI',n.get('package'),cls,rid,repr(txt[:220]),repr(desc),n.get('bounds'),n.get('clickable'),n.get('long-clickable'))
+          for p in sorted(root.rglob('selection-focus-*.txt')):
+              print('====',p.name)
+              for l in p.read_text().splitlines():
+                  if 'mCurrentFocus=' in l or 'mFocusedApp=' in l: print(l)
+          for p in root.rglob('logcat.txt'):
+              print('==== READER EVENTS')
+              for l in p.read_text(errors='replace').splitlines():
+                  if any(x in l for x in ('FATAL EXCEPTION','ActionMode','FloatingToolbar','chromium:','HITEL_READER_HUB','Finishing activity','selectionchange')):print(l[:450])
+          PY
