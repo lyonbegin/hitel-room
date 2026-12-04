@@ -2,7 +2,7 @@ name: Ebook shared bookshelf evidence and retry
 on:
   push:
     branches: [feature/ebook-native-module-smoke-20261130]
-    paths: ['.github/workflows/ebook-shell-retry.yml']
+    paths: ['.github/workflows/ebook-shell-retry.yml', 'ebook-shell-verification/**']
   workflow_dispatch:
 permissions:
   contents: read
