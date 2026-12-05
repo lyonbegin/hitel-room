@@ -12,15 +12,30 @@ new=r'''        elif case in ("highlight","annotation"):
                 y=(b+d)//2
                 adb("shell","input","swipe",str(x),str(y),str(x),str(y),"1100")
             target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
-            long_press(target)
-            time.sleep(1)
-            snap("selected-text")
             label="Highlight" if case=="highlight" else "Note"
-            item=action("highlight" if case=="highlight" else "note",label)
+            key="highlight" if case=="highlight" else "note"
+            item=None
+            for attempt,(fx,fy) in enumerate(((0.2,0.5),(0.5,0.5),(0.1,0.25),(0.3,0.75))):
+                target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
+                a,b,c,d=map(int,re.findall(r"\d+",target.attrib["bounds"]))
+                x,y=int(a+(c-a)*fx),int(b+(d-b)*fy)
+                print("SELECTION_PROBE",attempt,target.attrib["bounds"],x,y,flush=True)
+                adb("shell","input","swipe",str(x),str(y),str(x),str(y),"1100")
+                time.sleep(2)
+                snap("selected-text-"+str(attempt))
+                ui=dump()
+                (root/("selection-"+str(attempt)+".xml")).write_text((root/"last-ui.xml").read_text())
+                print("SELECTION_UI",[(n.get("text"),n.get("content-desc"),n.get("resource-id")) for n in ui.iter("node") if n.get("text") or n.get("content-desc")],flush=True)
+                item=action(key,label)
+                if item is None:
+                    more=action("overflow","More options")
+                    if more is not None:
+                        click(more)
+                        time.sleep(1)
+                        item=action(key,label)
+                if item is not None:break
             if item is None:
-                more=action("overflow","More options")
-                if more is not None:click(more)
-                item=wait(lambda:action("highlight" if case=="highlight" else "note",label),"original selection menu")
+                raise RuntimeError("Timeout: original selection menu after coordinate probes")
             click(item)
             if case=="highlight":
                 click(wait(lambda:node(dump(),"yellow"),"original highlight color picker"))
