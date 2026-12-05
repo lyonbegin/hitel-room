@@ -2,7 +2,7 @@ name: Ebook highlight annotation and TTS verification
 on:
   push:
     branches: [feature/ebook-native-module-smoke-20261130]
-    paths: ['.github/workflows/ebook-reader-annotation-tts.yml']
+    paths: ['.github/workflows/ebook-reader-annotation-tts.yml', 'ebook-reader-hub/annotation_tts_tests.py']
   workflow_dispatch:
 permissions:
   contents: read
