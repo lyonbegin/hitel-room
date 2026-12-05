@@ -6,17 +6,23 @@ p=base/"smoke.py"
 s=p.read_text()
 i=s.index('        else:raise ValueError(case)')
 new=r'''        elif case in ("highlight","annotation"):
-            def long_press(n):
-                a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"]))
-                x=a+min(80,(c-a)//2)
-                y=(b+d)//2
-                adb("shell","input","swipe",str(x),str(y),str(x),str(y),"1100")
-            target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
             label="Highlight" if case=="highlight" else "Note"
             key="highlight" if case=="highlight" else "note"
             item=None
-            for attempt,(fx,fy) in enumerate(((0.2,0.5),(0.5,0.5),(0.1,0.25),(0.3,0.75))):
-                target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
+            for attempt,(fx,fy) in enumerate(((0.35,0.5),(0.65,0.5),(0.5,0.5),(0.25,0.5))):
+                if not activity():
+                    click(wait(lambda:node(dump(),"bookshelf_cardView"),"reopen reader after selection exit"))
+                    wait(activity,"reader reopened")
+                    time.sleep(3)
+                def text_target():
+                    candidates=[]
+                    for n in dump().iter("node"):
+                        if n.get("text","")!="EPUB FIRST CHAPTER MARKER":continue
+                        if n.get("class","")=="android.webkit.WebView":continue
+                        a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"]))
+                        if c>a and d>b:candidates.append(((c-a)*(d-b),n))
+                    return min(candidates,key=lambda v:v[0])[1] if candidates else None
+                target=wait(text_target,"actual chapter heading node")
                 a,b,c,d=map(int,re.findall(r"\d+",target.attrib["bounds"]))
                 x,y=int(a+(c-a)*fx),int(b+(d-b)*fy)
                 print("SELECTION_PROBE",attempt,target.attrib["bounds"],x,y,flush=True)
