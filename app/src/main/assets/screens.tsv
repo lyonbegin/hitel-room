@@ -1,0 +1,132 @@
+# module|id|title|subtitle|kind|content (semicolon-separated)
+class|c_home|우리 교실|오늘의 수업과 학습 현황|home|2학년 3반~오늘 수학·영어 수업;공지 사항~새로운 알림 2건;오늘 할 일~수학 기출 10문제;학습 진도~이번 주 67%
+class|c_classes|내 클래스|참여 중인 교실|list|2학년 3반~담임 선생님 · 28명;수학 심화반~주 2회;영어 회화반~주 3회
+class|c_join|클래스 참가|초대 코드로 클래스에 들어가기|form|초대 코드~예: A12345;학생 이름~이름 입력;학교 및 학년~선택
+class|c_create|클래스 만들기|새 학습 공간 설정|form|클래스 이름~예: 수학 심화반;학교 및 학년~2학년;소개~학습 목표
+class|c_detail|클래스 활동|2학년 3반|feed|수학 선생님~다음 주 시험 범위 안내;영어 선생님~오늘의 단어 복습;학습 자료실~함수 단원 정리
+class|c_notice|공지 사항|클래스 공지|feed|시험 일정~12월 10일;준비물 안내~교재와 필기구;학습실 이용~오후 5시까지
+class|c_notice_detail|공지 내용|기말고사 안내|document|시험 범위~수학 II 함수·미분;일시~12월 10일 09:00;준비물~필기구 및 학생증
+class|c_compose|게시글 작성|클래스에 소식 공유|form|제목~제목을 입력하세요;내용~학습 관련 소식;첨부 자료~사진 또는 파일 선택
+class|c_members|클래스 구성원|학습 친구 및 선생님|list|담임 선생님~관리자;수학 선생님~교과 담당;학생 01~학습반;학생 02~학습반
+class|c_profile|학생 프로필|나의 학습 정보|profile|학년~중학교 2학년;관심 과목~수학·영어;학습 목표~매일 30분
+class|c_calendar|학습 일정|12월 학습 캘린더|calendar|12월 6일~수학 복습;12월 10일~기말고사;12월 12일~영어 발표
+class|c_tasks|학습 과제|해야 할 학습 활동|list|함수 단원 문제~진행 중;영어 단어 20개~오늘 마감;수업 자료 읽기~미완료
+class|c_task_detail|과제 상세|함수 단원 문제|document|학습 목표~일차함수의 성질 이해;제출 기한~12월 8일;제출 자료~문제 풀이 기록
+class|c_resources|학습 자료|교실 자료실|list|함수 핵심 정리~PDF 자료;영어 단어장~학습 카드;기출 문제 모음~문제 세트
+class|c_resource_detail|학습 자료 보기|함수 핵심 정리|document|개념~x와 y의 대응 관계;예제~y = 2x + 1;정리~그래프와 기울기
+class|c_progress|클래스 학습 분석|나의 학습 현황|stats|학습 완료~67%;정답률~82%;이번 주 학습~120분;목표 달성~4일
+class|c_chat|클래스 대화|학습 관련 메시지|chat|선생님~오늘 학습한 내용을 정리해 보세요.;나~함수의 기울기를 복습했습니다.
+class|c_notifications|알림|수업·과제 소식|list|과제 마감 알림~오늘 17:00;새로운 자료~수학 단원 정리;클래스 공지~기말고사
+class|c_settings|설정|학습 공간 환경|settings|알림~켜짐;글자 크기~기본;다크 테마~미리보기;개인정보~안내
+class|c_search|클래스 검색|교실 및 학습 자료 찾기|search|수학 심화반~클래스;함수~자료;영어 회화~학습반
+pulda|p_home|교과 학습|학년별 내신·기출 학습|home|오늘의 문제~10문제;내신 대비~기출 탐색;오답 복습~6문제;학습 분석~정답률 82%
+pulda|p_grade|학년 선택|내 학년과 교육과정|choice|중학교 1학년;중학교 2학년;중학교 3학년;고등학교 1학년;고등학교 2학년;고등학교 3학년
+pulda|p_subject|과목 선택|교과 학습 시작|choice|국어;영어;수학;과학;사회;한국사
+pulda|p_school|학교 검색|학교별 시험지를 찾기|search|우리 학교~학교명 검색;지역 선택~시·도;학교급~중학교
+pulda|p_units|단원 목록|수학 · 학년별 단원|list|일차함수~개념 4개;연립방정식~문제 30개;도형의 성질~문제 24개;확률~문제 20개
+pulda|p_unit|단원 상세|일차함수|document|핵심 개념~기울기와 절편;기본 문제~10문제;응용 문제~15문제
+pulda|p_exam|시험 탐색|내신 및 기출 문제|list|2026년 2학기 기말~수학;2026년 2학기 중간~수학;2025년 2학기 기말~영어
+pulda|p_exam_detail|시험 상세|2학기 기말고사|document|과목~수학;문항~20문항;시간~45분;문제 유형~객관식·서술형
+pulda|p_problem|문제 풀이|1번 / 10문제|problem|함수 y = 2x + 1에서 x가 3일 때 y의 값은?;5;6;7;8
+pulda|p_written|서술형 문제|풀이 과정 입력|form|문제~3x + 4 = 16을 풀어 보세요.;풀이 과정~수식 입력;최종 답~입력
+pulda|p_answer|정답 확인|문제 풀이 결과|document|정답~7;해설~x = 3을 식에 대입;핵심 개념~함숫값 계산
+pulda|p_explanation|해설 보기|단계별 풀이|steps|주어진 식~y = 2x + 1;대입~y = 2 × 3 + 1;계산~y = 7
+pulda|p_result|학습 결과|오늘의 문제 완료|stats|맞힌 문제~8/10;정답률~80%;소요 시간~12분;오답~2문제
+pulda|p_wrong|오답 노트|복습이 필요한 문제|list|일차함수 3번~미복습;연립방정식 2번~복습 예정;도형 7번~복습 완료
+pulda|p_saved|저장한 문제|내 문제 보관함|list|수학 기출 5번~함수;확률 2번~경우의 수;영어 문법 4번~시제
+pulda|p_history|학습 기록|최근 학습 활동|list|오늘~수학 10문제;어제~영어 15문제;12월 4일~과학 8문제
+pulda|p_plan|학습 계획|목표 및 일정 설정|form|하루 목표~10문제;주간 목표~5일;시험 예정일~12월 10일
+pulda|p_stats|성취도 분석|단원별 학습 강점|stats|함수~82%;방정식~75%;도형~60%;확률~90%
+pulda|p_filter|문제 조건 설정|문제 목록 필터|choice|기본;중급;고난도;객관식;서술형;오답 중심
+qanda|q_home|문제 해결|사진과 질문으로 풀이 탐색|home|사진 질문~문제 촬영;직접 질문~텍스트 입력;최근 풀이~함수;학습 기록~질문 3개
+qanda|q_camera|문제 촬영|문제를 화면 안에 맞추기|camera|문제 전체를 촬영하세요;갤러리;촬영
+qanda|q_crop|문제 영역 선택|풀이할 부분 선택|camera|문제 영역을 선택하세요;회전;확인
+qanda|q_ocr|문제 인식 결과|인식된 수식 확인|form|인식된 문제~2x + 5 = 17;수정~텍스트 편집;과목~수학
+qanda|q_text|질문 입력|궁금한 문제를 작성|form|질문~왜 양변에 같은 수를 빼나요?;수식~2x + 5 = 17;첨부~사진
+qanda|q_results|풀이 검색 결과|관련 개념 및 문제|list|연립방정식 풀이~유사 문제;일차방정식 해설~단계별;관련 개념~등식의 성질
+qanda|q_solution|AI 풀이|일차방정식 해법|steps|식 정리~2x + 5 = 17;양변에서 5 빼기~2x = 12;양변을 2로 나누기~x = 6
+qanda|q_follow|추가 질문|풀이에 대해 더 질문하기|chat|학습 도우미~양변에서 같은 수를 빼면 등식은 유지됩니다.;나~다른 방법도 있나요?
+qanda|q_similar|유사 문제|같은 유형의 연습|list|3x + 2 = 11~기본;5x − 8 = 12~응용;2(x + 1) = 10~복습
+qanda|q_history|질문 기록|이전 질문 및 답변|list|일차방정식~오늘;기하 도형~어제;영어 번역~12월 4일
+qanda|q_tags|질문 태그|과목별 질문 모음|list|수학~8건;영어~3건;과학~2건
+qanda|q_translate|영어 문장 해석|문장 입력과 해석 미리보기|form|영어 문장~I study every day.;해석~나는 매일 공부한다.;표현~every day
+qanda|q_chat|선생님 질문|학습 상담 대화|chat|나~이 문제의 핵심 개념이 궁금합니다.;선생님~먼저 문제의 조건을 확인해 보세요.
+qanda|q_teacher|선생님 정보|과목별 학습 상담|profile|담당 과목~수학;지도 분야~내신·기출;상담 내용~단원별 개념
+qanda|q_review|상담 기록|학습 상담 내용과 평가|list|오늘 상담~일차방정식;이전 평가~도움이 되었어요;상담 메모~개념 복습
+qanda|q_report|질문 평가|오류 신고 및 피드백|form|유형~풀이 오류;내용~구체적으로 작성;첨부~선택
+qanda|q_bookmark|저장한 풀이|다시 읽을 풀이|list|일차함수~단계별 풀이;확률~경우의 수;영어~문장 구조
+math|m_home|수학 탐구실|계산·그래프·기하·풀이|home|그래프 계산기~함수 시각화;기하~도형 작도;3D~공간 좌표;CAS~기호 계산;확률~분포 탐구;단계별 풀이~Math Solver
+math|m_graph|그래프 계산기|함수와 좌표 탐구|graph|y = x² − 2;y = 2x + 1;교점과 기울기
+math|m_algebra|대수 입력|식과 변수 정의|form|식~x² − 4;변수~x;값~2
+math|m_table|값 표|함수의 입력과 출력|table|x~−2 / −1 / 0 / 1 / 2;y~4 / 1 / 0 / 1 / 4
+math|m_geometry|기하 작도|점·선·도형|geometry|점 A;점 B;삼각형 ABC;각도 및 길이
+math|m_tools|기하 도구|작도 메뉴|choice|점;선분;직선;원;다각형;각도;거리
+math|m_3d|3D 계산기|공간좌표와 입체도형|geometry|공간 좌표;평면;입체도형;시점 이동
+math|m_cas|CAS 계산기|기호 연산|form|입력~factor(x² − 4);결과~(x − 2)(x + 2);도구~전개·인수분해·미분
+math|m_scientific|공학용 계산기|수식 입력과 계산 결과|calculator|sin;cos;tan;log;√;π;계산 결과
+math|m_probability|확률 계산기|확률분포와 변수|graph|정규분포;평균 μ = 0;표준편차 σ = 1;확률 영역
+math|m_distribution|분포 선택|확률분포 종류|choice|정규분포;이항분포;포아송분포;t 분포;균등분포
+math|m_saved|내 수학 작업|저장된 그래프 및 작도|list|이차함수~그래프;삼각형 작도~기하;구의 단면~3D
+math|m_share|작업 내보내기|탐구 결과 공유 설정|form|파일 이름~함수 탐구;형식~이미지·문서;대상~내 클래스
+math|s_home|단계별 수학 풀이|수학 문제 입력 및 풀이|home|사진 입력~문제 촬영;수식 입력~직접 작성;최근 풀이~방정식
+math|s_capture|수학 문제 입력|사진에서 수식 선택|camera|문제 촬영;갤러리;선택 영역
+math|s_editor|수식 편집기|풀이할 수식 확인|calculator|2x + 5 = 17;분수;제곱;근호;변수
+math|s_steps|단계별 풀이|풀이 순서와 설명|steps|주어진 식~2x + 5 = 17;정리~2x = 12;해~x = 6
+math|s_detail|풀이 단계 상세|등식의 성질|document|원리~양변에 같은 수를 더하거나 빼도 등식 유지;예시~2x = 12;다음 단계~x = 6
+math|s_check|답안 검산|원래 식에 대입|document|대입~2 × 6 + 5;좌변~17;우변~17
+math|s_history|수학 풀이 기록|최근 해결한 수식|list|2x + 5 = 17~오늘;3x² = 12~어제;분수 계산~지난주
+vocab|v_home|영어 단어·문법|오늘의 학습과 복습|home|오늘의 단어~20개;문법 연습~5문제;복습~8개;학습 진도~이번 주 4일
+vocab|v_level|영어 진단|나의 수준 확인|choice|기초;중급;고등 내신;대학 준비
+vocab|v_diagnostic|진단 문제|어휘 수준 미리보기|problem|다음 문장에서 적절한 단어는? I ___ to school.;go;goes;going;gone
+vocab|v_word|단어 학습|오늘의 어휘|flash|improve~향상시키다;example~I want to improve my English.;pronunciation~발음 듣기
+vocab|v_question|단어 문제|의미에 맞는 답 선택|problem|improve의 뜻은?;향상시키다;감소시키다;멈추다;기억하다
+vocab|v_sentence|예문 학습|문장 속 표현|document|영어~Practice makes progress.;뜻~연습은 발전을 만든다.;표현~practice / progress
+vocab|v_grammar|문법 학습|시제와 문장 구조|list|현재시제~기본;과거시제~복습;현재완료~응용;관계대명사~기본
+vocab|v_grammar_q|문법 문제|문장 완성하기|problem|She ___ English every morning.;study;studies;studying;studied
+vocab|v_explain|문법 해설|현재시제|document|규칙~3인칭 단수 주어에 동사 s;정답~studies;예문~He reads every day.
+vocab|v_review|복습 목록|틀린 단어와 문법|list|improve~오늘 복습;achieve~내일 복습;현재완료~다시 학습
+vocab|v_deck|나의 단어장|저장한 어휘|list|학교 단어~30개;시험 대비~45개;회화 표현~20개
+vocab|v_result|학습 결과|오늘의 단어 완료|stats|학습 단어~20;정답률~85%;복습 필요~3;연속 학습~4일
+vocab|v_progress|학습 통계|영어 성장 기록|stats|어휘~72%;문법~64%;복습률~90%;현재 목표~20개
+vocab|v_goals|학습 목표|일일 학습량 설정|form|일일 단어~20개;알림 시간~19:00;학습 주제~학교 영어
+speak|e_home|영어 말하기|회화 수업과 발음 연습|home|오늘의 회화~자기소개;자유 대화~학교 생활;발음 연습~문장 따라 말하기
+speak|e_level|회화 수준|학습 단계 선택|choice|입문;기초;중급;고급
+speak|e_topics|회화 주제|상황별 수업|list|자기소개~입문;학교 생활~기초;여행~중급;의견 이야기~고급
+speak|e_lesson|회화 수업|자기소개 표현|document|표현~Nice to meet you.;문장~My name is Min.;학습 목표~이름과 관심사 소개
+speak|e_listen|듣기 연습|문장 듣기|audio|Nice to meet you.;My name is Min.;I like reading.
+speak|e_repeat|따라 말하기|문장을 소리 내어 연습|audio|Nice to meet you.;녹음 미리보기;발음 점검
+speak|e_conversation|AI 회화|학교 생활 이야기|chat|학습 파트너~What subject do you like?;나~I like math.
+speak|e_feedback|발화 피드백|문장과 발음 확인|document|내 문장~I like math.;표현 제안~Math is my favorite subject.;발음 포인트~favorite
+speak|e_pronounce|발음 연습|음절별 말하기|audio|favorite~fa-vor-ite;practice~prac-tice;student~stu-dent
+speak|e_roleplay|역할극 선택|상황별 대화|choice|친구와 인사;도서관;학교 발표;카페 주문
+speak|e_free|자유 대화|주제를 정해 대화하기|form|대화 주제~나의 하루;난이도~중급;목표~3문장 말하기
+speak|e_history|회화 기록|이전 대화 및 복습|list|자기소개~오늘;학교 생활~어제;취미~지난주
+speak|e_result|회화 결과|학습한 표현 확인|stats|사용 표현~8;연습 문장~12;발화 시간~5분;복습 문장~3
+gauth|g_home|AI 과외|문제별 설명과 대화 학습|home|사진 과외~문제 촬영;AI 과외실~실시간 대화;판서 풀이~단계별 설명
+gauth|g_camera|과외 문제 촬영|문제와 그림 촬영|camera|문제를 프레임에 맞추세요;앨범;촬영
+gauth|g_crop|문제 선택 영역|질문 범위 지정|camera|문제 범위 선택;회전;확인
+gauth|g_query|과외 질문|질문과 과목 선택|form|질문~왜 이 식이 성립하나요?;과목~수학;학습 수준~중학교
+gauth|g_subject|과목별 과외|학습 분야|choice|수학;물리;화학;생명과학;영어;국어
+gauth|g_solution|AI 설명|문제 해설 미리보기|steps|문제 이해~주어진 조건 확인;전략~방정식 세우기;풀이~단계별 계산;검산~답 확인
+gauth|g_board|판서 화면|실시간 과외의 시각적 구성|board|2x + 5 = 17;2x = 12;x = 6
+gauth|g_voice|음성 과외|말하기와 듣기 상태|audio|지금 질문해 보세요;음성 입력;학습 자료
+gauth|g_follow|과외 대화|이해되지 않는 부분 질문|chat|과외 도우미~어떤 단계가 어려우신가요?;나~양변을 나누는 이유가 궁금해요.
+gauth|g_summary|과외 요약|수업 핵심 정리|document|오늘 배운 개념~등식의 성질;대표 문제~2x + 5 = 17;복습~유사 방정식
+gauth|g_practice|추가 연습|과외 후 문제 풀이|problem|3x + 2 = 14에서 x는?;2;3;4;5
+gauth|g_history|과외 기록|지난 과외 세션|list|방정식~오늘;기하~어제;영어 문장~지난주
+notes|n_home|자료 기반 학습|나의 노트 및 학습 자료|home|수학 노트~자료 3개;영어 노트~자료 2개;새 학습 노트~자료 추가
+notes|n_create|노트 만들기|학습 노트 설정|form|노트 제목~기말고사 대비;과목~수학;설명~강의 정리
+notes|n_sources|자료 목록|노트에 포함된 출처|list|수학 단원 정리~PDF;수업 필기~문서;기출 문제~자료
+notes|n_add|자료 추가|학습에 활용할 출처 선택|choice|PDF 파일;텍스트 붙여넣기;웹 링크;문서;이미지
+notes|n_import|자료 가져오기|파일·텍스트 입력|form|자료 제목~수업 필기;링크 또는 텍스트~입력;과목~수학
+notes|n_source|자료 읽기|수업 자료 발췌|document|함수 정의~두 변수 사이의 대응;예제~y = 2x + 1;출처~수업 자료 1
+notes|n_chat|자료 기반 질문|출처를 바탕으로 질의|chat|나~일차함수의 기울기는 무엇인가요?;학습 노트~x가 1 증가할 때 y의 변화량입니다. [자료 1]
+notes|n_citation|근거 보기|답변에서 인용한 출처|document|출처~함수 핵심 정리;관련 문단~기울기는 y 변화량/x 변화량;페이지~3
+notes|n_studio|학습 콘텐츠|자료 기반 학습 카드|list|학습 가이드~핵심 요약;오디오 개요~듣기;플래시카드~복습;퀴즈~연습;마인드맵~개념 연결
+notes|n_summary|학습 가이드|핵심 내용 정리|document|중요 개념~일차함수;대표 문제~기울기 구하기;복습 포인트~절편과 그래프
+notes|n_audio|오디오 개요|자료의 음성 학습 화면|audio|일차함수 개요;재생 미리보기;학습 메모
+notes|n_flash|플래시카드|개념 카드 복습|flash|기울기~x가 1 증가할 때 y의 변화량;절편~축과 만나는 값;카드~1 / 12
+notes|n_quiz|학습 퀴즈|자료 기반 문제|problem|y = 3x + 2의 기울기는?;1;2;3;5
+notes|n_mind|마인드맵|개념 연결 탐색|geometry|일차함수;기울기;절편;그래프
+notes|n_note|내 메모|자료를 보며 작성|form|제목~공식 정리;메모~내용 입력;연결 자료~수학 단원
+notes|n_history|학습 기록|노트별 활동|list|수학 노트~오늘;영어 노트~어제;기말고사 대비~지난주
