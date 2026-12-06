@@ -1,0 +1,29 @@
+# 교육 Android 검증 기준
+기준: 전자책 VALIDATION_MATRIX.md 및 실제 성공 실행 47258544496. 각 결과는 PASS/FAIL/BLOCKED/NOT_RUN으로 명시한다.
+| ID | 검증 | 현재 |
+|---|---|---|
+| G0-01 | 9개 기본 APK SHA-256 및 매니페스트 식별 | PASS |
+| G0-02 | 필수 ABI/density 등 분할 APK 확보 | BLOCKED (7개) |
+| G0-03 | ADB 설치 및 cold launch, 정상 로그인/개인정보 권한 | NOT_RUN |
+| G1-01 | 입력 ZIP 안 40 DEX 전체 class_defs와 정의 수 검증 | PASS |
+| G1-02 | 모든 코드 메서드의 DEX 명령 해석, invoke/field 집계와 SQLite 합계 검증 | PASS |
+| G1-03 | SQLite quick_check | PASS |
+| G1-04 | split/Flutter AOT/React Native JS/네이티브 및 런타임 상태 분석 | NOT_RUN |
+| G2-01 | 9개 참고 앱의 정상 실행에서 화면별 진입/복귀/오류/상태 전환 확인 | BLOCKED |
+| G3-01 | 독립 기능 시스템별 공통 계약·라이선스 검토·단위 기능 테스트 | NOT_RUN |
+| G4-01 | 자체 Android APK assemble/sign 및 툴체인 재현 | NOT_RUN |
+| G5-01 | 최종 APK 해시를 검증하고 에뮬레이터에 실제 설치 | NOT_RUN |
+| EDU-01 | 내신/기출 → 문제 → 답안 → 오답 저장·재실행 | NOT_RUN |
+| EDU-02 | 촬영 → OCR → AI 풀이 → 후속 질문 (결과 검증) | NOT_RUN |
+| EDU-03 | 클래스 참가·자료·진도 공유, 권한 검증 | NOT_RUN |
+| EDU-04 | 그래프·2D·3D·CAS·확률 계산, 저장·재열기 | NOT_RUN |
+| EDU-05 | 수학 단계별 풀이·검산 | NOT_RUN |
+| EDU-06 | 단어/문법 학습·복습 주기 및 진도 유지 | NOT_RUN |
+| EDU-07 | 음성 회화·응답·발음 피드백 실제 동작 | NOT_RUN |
+| EDU-08 | AI 과외 음성 응답과 판서 이벤트의 순서/동기화 | NOT_RUN |
+| EDU-09 | 자료 등록·근거 문서 답변·강의/카드 생성·복습 | NOT_RUN |
+| SYS-01 | 뒤로가기·재시작·상태 및 기록 보존, 오류 복구 | NOT_RUN |
+| SYS-02 | 각 시나리오 실제 기능 검증 및 전체 회귀시험 | NOT_RUN |
+
+런타임 기준 후보: Ubuntu 24.04, Temurin 17, API 34 이상, KVM, ADB/UIAutomator. 원본 APK ABI와 SDK·서버 요건에 맞춰 기기를 별도 선택. API 34 x86_64가 ARM-only 원본 모두를 실행할 수 있다고 가정하지 않는다.
+증거: 최종 commit 및 APK SHA-256, adb 설치 로그, UI hierarchy XML, 화면 캡처, logcat, 기능별 상태/데이터 검증, 결과 JSON. 정적 분석이나 mock 결과만으로 실서비스 기능 PASS 처리 금지. 게임화/Kahoot는 제외.
