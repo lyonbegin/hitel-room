@@ -38,7 +38,6 @@
 | A25 | EBSi | 채택 | 국내 강좌/강사 선택 → 영상 재생 → 교재·수강 진행 | Khan Academy, 풀다 | 강좌 수강 전체 흐름. 별도 기출 시험지 화면은 제외. |
 | A26 | Grammarly | 채택 | 글 입력 → 문장 오류 및 표현 검토 → 수정 | 콴다 첨삭 | 영작 및 글쓰기 편집 전체 흐름. |
 | A27 | StudyFetch | 제외 후보 | 자료 업로드 → 퀴즈/카드/계획 → 자료 기반 튜터 | Knowunity | 동일 학습 프로젝트는 Knowunity 우선. 독립 필수 흐름 확인 전 추가 도입하지 않음. |
-
 | A29 | 클래스팅 | 핵심 기준 확정 | 학급 개설/가입 → 구성원·공지·소통 → 과제/제출 → 평가·AI 학습·리포트 | Google Classroom/ClassDojo/Moodle/Canvas/Seesaw/Schoology | 학습반의 단일 상설 운영 기준; 다른 LMS 독립 도입 제외. |
 
 ## 3. GeoGebra Suite 기준 차집합 (12개 검토 항목)
