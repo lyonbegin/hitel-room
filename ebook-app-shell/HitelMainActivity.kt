@@ -355,6 +355,7 @@ class HitelMainActivity : AppCompatActivity() {
 
     private fun cover(book: org.readium.r2.testapp.data.model.Book, size: Int): ImageView {
         val image = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(size), dp((size * 1.35f).toInt()))
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = rounded(0xFFE8ECF8.toInt(), 12)
             contentDescription = "표지 " + displayTitle(book)
