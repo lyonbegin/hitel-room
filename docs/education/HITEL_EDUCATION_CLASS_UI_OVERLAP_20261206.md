@@ -42,3 +42,21 @@
 - Kahoot: https://support.kahoot.com/hc/en-us/articles/360053615654-Intro-to-Study-Groups
 - Knowunity: https://knowunity.com/help/ai-and-study-tools/how-do-i-use-lock-in-together
 - Brainly: https://brainly.com/for-students
+
+## 추가: Google Play 시장 지표 비교 (2026-12-06 확인)
+스토어 한국어 표시값 기준. 설치 수는 누적 하한 구간이며 활성 사용자/정확한 총설치수 아님. 별점/리뷰는 전체 앱으로, 개별 화면군 만족도와 동일하지 않음. GeoGebra Lessons는 별도 Android 앱의 동일 지표 미확인.
+
+| 앱 | 다운로드 표시 | 별점 | 리뷰수 | 공식 링크 |
+|---|---:|---:|---:|---|
+| Google Classroom | 1억+ | 2.5 | 210만 | https://play.google.com/store/apps/details?id=com.google.android.apps.classroom&hl=ko |
+| Kahoot | 1억+ | 4.7 | 86만 | https://play.google.com/store/apps/details?id=no.mobitroll.kahoot.android&hl=ko |
+| Brainly | 1억+ | 4.5 | 447만 | https://play.google.com/store/apps/details?id=co.brainly&hl=ko |
+| Quizlet | 5,000만+ | 4.7 | 92.9만 | https://play.google.com/store/apps/details?id=com.quizlet.quizletandroid&hl=ko |
+| 콴다 | 5,000만+ | 3.8 | 78.1만 | https://play.google.com/store/apps/details?id=com.mathpresso.qanda&hl=ko |
+| Knowunity | 1,000만+ | 4.8 | 27.4만 | https://play.google.com/store/apps/details?id=de.knowunity.app&hl=ko |
+| Wayground | 1,000만+ | 4.7 | 22.1만 | https://play.google.com/store/apps/details?id=com.quizizz_mobile&hl=ko |
+| Khan Academy | 1,000만+ | 4.5 | 17.4만 | https://play.google.com/store/apps/details?id=org.khanacademy.android&hl=ko |
+| 열품타 | 500만+ | 4.6 | 8.43만 | https://play.google.com/store/apps/details?id=com.pallo.passiontimerscoped&hl=ko |
+| 클래스카드 | 100만+ | 4.4 | 3.95만 | https://play.google.com/store/apps/details?id=classcard.net&hl=ko |
+
+시장 지표 반영: 열품타는 10개 중 다운로드 표시 구간 9번째이며 별점은 4.6으로 낮지 않다. 스터디 그룹의 단일 기준을 확정하지 않고 콴다/Knowunity와 재비교한다. Kahoot은 Wayground와 동점 별점에 더 높은 설치 구간이므로 종전 제외 후보에서 재검토 우선 후보로 변경한다. Quizlet은 클래스카드보다 높은 설치·별점 지표로 교사 카드 클래스 비교의 우선 후보. Classroom은 큰 설치 구간이나 별점 2.5로 학급 관리 기준을 무조건 확정하지 않고 Wayground 등의 실제 화면/교사 업무 완결성을 검증한다. 수치는 앱 전체이며 UI 선정은 독립 작업의 실제 실행으로 확정한다.
