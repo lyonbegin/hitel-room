@@ -1,0 +1,135 @@
+name: HITEL ebook native app full emulator verification
+on:
+  push:
+    branches: [feature/ebook-native-app-verified-20261206]
+    paths:
+      - 'ebook-shell-integration/**'
+      - 'ebook-app-shell/**'
+      - 'ebook-reader-hub/**'
+      - 'ebook-reader-system-validation/**'
+      - '.github/workflows/ebook-native-app-verified.yml'
+  workflow_dispatch:
+concurrency:
+  group: ebook-native-app-verified-\${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build-native-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: readium/kotlin-toolkit
+          ref: d84e4f8faca256f3027965b5ec6aa7867f0bee62
+          path: upstream-readium
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate four original synthetic reader publications
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python3 -m venv /tmp/ebook-fixtures-venv
+          /tmp/ebook-fixtures-venv/bin/pip install Pillow
+          cd ebook-reader-system-validation
+          python3 ../ebook-reader-hub/prepare_tests.py .
+          /tmp/ebook-fixtures-venv/bin/python fixtures.py
+          mkdir -p ../upstream-readium/test-app/src/main/assets/hitel-samples
+          cp fixtures/sample.epub fixtures/sample.pdf fixtures/sample.cbz fixtures/sample.zab ../upstream-readium/test-app/src/main/assets/hitel-samples/
+          test "$(find ../upstream-readium/test-app/src/main/assets/hitel-samples -type f | wc -l)" -eq 4
+          ls -lh ../upstream-readium/test-app/src/main/assets/hitel-samples/
+      - name: Install native shell and shared reader hub
+        run: |
+          set -euxo pipefail
+          python3 ebook-shell-integration/install_shell.py upstream-readium
+          cd upstream-readium
+          test "$(git rev-parse HEAD)" = d84e4f8faca256f3027965b5ec6aa7867f0bee62
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in Path(".").rglob("*.gradle.kts"):
+              if ".git" in p.parts: continue
+              s=p.read_text()
+              t=s.replace("mavenCentral()", 'maven(url = "https://maven-central.storage-download.googleapis.com/maven2"); mavenCentral()')
+              if t != s: p.write_text(t)
+          p=Path("test-app/src/main/res/xml/network_security_config.xml")
+          s=p.read_text()
+          assert '<domain-config cleartextTrafficPermitted="true">' in s
+          p.write_text(s.replace('<domain-config cleartextTrafficPermitted="true">','<domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">127.0.0.1</domain>'))
+          PY
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/ebook-mirror.gradle" <<'GRADLE'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.google()
+              settings.pluginManagement.repositories.maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
+              settings.pluginManagement.repositories.gradlePluginPortal()
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.google()
+              project.buildscript.repositories.maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
+          }
+          GRADLE
+          mkdir -p ../reader-build
+          git rev-parse HEAD > ../reader-build/upstream-commit.txt
+          git diff > ../reader-build/test-only.patch
+          cp test-app/src/main/java/org/readium/r2/testapp/hitel/ReaderHub.kt ../reader-build/ReaderHub.kt
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 :test-app:assembleDebug 2>&1 | tee ../reader-build/build.log
+          cp test-app/build/outputs/apk/debug/test-app-debug.apk ../reader-build/upstream.apk
+          sha256sum ../reader-build/upstream.apk > ../reader-build/apk.sha256
+          ./gradlew --no-daemon --max-workers=2 :test-app:dependencies --configuration debugRuntimeClasspath > ../reader-build/dependencies.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-native-app-build
+          path: reader-build/
+  emulator-functional-tests:
+    needs: build-native-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-native-app-build
+          path: reader-build
+      - name: Prepare emulator test runner and verify APK hash
+        run: |
+          set -euxo pipefail
+          cd ebook-reader-system-validation
+          cp ../reader-build/upstream.apk .
+          expected=$(cut -d' ' -f1 ../reader-build/apk.sha256)
+          echo "$expected  upstream.apk" | sha256sum -c -
+          python3 -m venv .venv
+          .venv/bin/pip install Pillow
+          python3 -m py_compile ../ebook-app-shell/app_e2e.py
+      - name: Enable KVM using previously verified configuration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Install and test the actual native app on Android 14 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
+          script: bash -e -c 'cd ebook-reader-system-validation; mkdir -p hitel-ui-evidence; .venv/bin/python ../ebook-app-shell/app_e2e.py | tee ../hitel-ui-evidence.log; test "\${PIPESTATUS[0]}" -eq 0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-native-app-emulator-evidence
+          path: |
+            hitel-ui-evidence.log
+            ebook-reader-system-validation/hitel-ui-evidence/
