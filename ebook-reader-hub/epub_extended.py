@@ -69,7 +69,7 @@ s=s[:start]+'''    if mode=="epub":
             time.sleep(2)
             toc()
             click(wait(lambda:by_text("Bookmarks"),"original bookmark tab"))
-            mark=wait(lambda:node(dump(),"bookmarkChapter"),"saved bookmark row")
+            mark=wait(lambda:node(dump(),"bookmark_chapter"),"saved bookmark row")
             snap("bookmark-list")
             (root/"bookmark-list.xml").write_text((root/"last-ui.xml").read_text())
             click(mark)
