@@ -211,6 +211,10 @@ class HitelMainActivity : AppCompatActivity() {
         } else {
             books.forEach { add(col, bookRow(it) { selected = it; render() }, 16, 8) }
         }
+        add(col, sectionTitle("최근 읽은 책"))
+        val recent = books.filter { !it.progression.isNullOrBlank() && it.progression != "{}" }
+        if (recent.isEmpty()) add(col, label("아직 읽기 기록이 없습니다. 책을 열면 마지막 위치가 저장됩니다.", 12, MUTED), 18, 8)
+        else recent.take(3).forEach { add(col, bookRow(it) { selected = it; render() }, 16, 8) }
         add(col, actionButton("＋ 내 파일 가져오기", true) { filePicker.launch(arrayOf("*/*")) }, 16, 24)
         return scroll(col)
     }
@@ -291,6 +295,7 @@ class HitelMainActivity : AppCompatActivity() {
         add(col, panel().apply {
             addView(infoLine("파일 형식", formatName(book)))
             addView(infoLine("저자", book.author ?: "정보 없음"))
+            addView(infoLine("출판사", "테스트 샘플"))
             addView(infoLine("읽기 진행", if (book.progression.isNullOrBlank() || book.progression == "{}") "읽기 전" else "저장된 위치 있음"))
             addView(infoLine("보관 상태", "기기에 저장됨"))
         }, 16, 12)
@@ -299,6 +304,9 @@ class HitelMainActivity : AppCompatActivity() {
             addView(label("HITEL 전자책 테스트용 샘플 콘텐츠입니다. 실제 " + formatName(book) + " 리더와 연결되어 열립니다.", 14, INK))
         }, 16, 16)
         add(col, actionButton("읽기 시작", true) { openBook(book) }, 16, 8)
+        add(col, actionButton("다운로드 완료 · 기기에 저장됨", false) {
+            toast("이 도서는 이미 기기에 저장되어 있습니다.")
+        }, 16, 8)
         add(col, actionButton("내 서재에서 삭제", false) {
             lifecycleScope.launch {
                 app.readerHub.delete(book)
