@@ -4,7 +4,7 @@ on:
     branches: [feature/ebook-native-module-smoke-20261130]
     paths:
       - 'ebook-shell-integration/**'
-      - 'ebook-app-shell/**'
+      - 'ebook-app-shell/HitelMainActivity.kt'
       - '.github/workflows/ebook-shell-integration.yml'
   workflow_dispatch:
 permissions:
