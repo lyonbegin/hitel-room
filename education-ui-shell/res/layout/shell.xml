@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#F4F6F4">
+ <LinearLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingLeft="16dp" android:paddingRight="16dp" android:background="#FFFFFF"/>
+ <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+ <LinearLayout android:id="@+id/body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="18dp"/>
+ </ScrollView>
+ <LinearLayout android:id="@+id/nav" android:layout_width="match_parent" android:layout_height="62dp" android:background="#FFFFFF" android:orientation="horizontal" android:gravity="center_vertical"/>
+</LinearLayout>
