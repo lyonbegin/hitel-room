@@ -9,12 +9,12 @@ s=s[:start]+'''def dump():
     for attempt in range(4):
         try:
             adb("shell","rm","-f","/sdcard/window.xml")
-            adb("shell","uiautomator","dump","/sdcard/window.xml")
-            data=adb("shell","cat","/sdcard/window.xml")
+            adb("shell","uiautomator","dump","/sdcard/window.xml",timeout=20)
+            data=adb("shell","cat","/sdcard/window.xml",timeout=20)
             tree=ET.fromstring(data)
             (root/"last-ui.xml").write_text(data)
             return tree
-        except (sp.CalledProcessError, ET.ParseError) as error:
+        except (sp.CalledProcessError, sp.TimeoutExpired, ET.ParseError) as error:
             print(f"UI_DUMP_RETRY {attempt+1}: {error}",flush=True)
             time.sleep(2)
     raise RuntimeError("fresh hierarchy unavailable")
