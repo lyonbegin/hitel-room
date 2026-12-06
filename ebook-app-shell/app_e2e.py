@@ -49,12 +49,12 @@ def tap(node):
 
 def screen_size():
     s=adb("shell","wm","size")
-    m=re.findall(r"(\\d+)x(\\d+)",s)
+    m=re.findall(r"(\d+)x(\d+)",s)
     return tuple(map(int,m[-1])) if m else (1080,1920)
 
 def visible(node):
     try:
-        x1,y1,x2,y2=map(int,re.findall(r"\\d+",node.attrib["bounds"]))
+        x1,y1,x2,y2=map(int,re.findall(r"\d+",node.attrib["bounds"]))
         w,h=screen_size()
         return x2>0 and x1<w and y2>0 and y1<h-90 and y2>y1
     except Exception:
