@@ -43,8 +43,11 @@ new=r'''        elif case in ("highlight","annotation"):
             else:
                 edit=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.EditText" and n.get("resource-id","").endswith("/note")),None),"original note editor")
                 click(edit)
-                adb("shell","input","text","HITEL%sNOTE%sTEST")
-                click(wait(lambda:node(dump(),"positive"),"save original note"))
+                adb("shell","input","text","HITEL_NOTE_123")
+                # The note dialog's Save button is below the Gboard viewport.
+                adb("shell","input","keyevent","4")
+                click(wait(lambda:node(dump(),"positive"),"save original note after dismissing keyboard"))
+                wait(lambda:node(dump(),"positive") is None,"note dialog dismissed",30)
             time.sleep(2)
             toc()
             click(wait(lambda:by_text("Highlights"),"original highlights tab"))
@@ -52,7 +55,7 @@ new=r'''        elif case in ("highlight","annotation"):
             assert mark.get("text","").strip(),"Empty saved highlight"
             if case=="annotation":
                 note=wait(lambda:node(dump(),"annotation"),"saved annotation")
-                assert note.get("text")=="HITEL NOTE TEST",note.attrib
+                assert note.get("text")=="HITEL_NOTE_123",note.attrib
             snap(case+"-saved")
             (root/(case+"-saved.xml")).write_text((root/"last-ui.xml").read_text())
             click(mark)
