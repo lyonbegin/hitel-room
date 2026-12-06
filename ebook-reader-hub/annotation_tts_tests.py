@@ -4,28 +4,44 @@ import sys
 base=Path(sys.argv[1])
 p=base/"smoke.py"
 s=p.read_text()
+s=s.replace("from PIL import Image", "from PIL import Image\\nimport pytesseract\\nfrom pytesseract import Output")
 i=s.index('        else:raise ValueError(case)')
 new=r'''        elif case in ("highlight","annotation"):
-            def long_press(n):
-                a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"]))
-                x=a+min(80,(c-a)//2)
-                y=(b+d)//2
-                adb("shell","input","swipe",str(x),str(y),str(x),str(y),"1100")
-            target=wait(lambda:next((n for n in dump().iter("node") if n.get("text","")=="EPUB FIRST CHAPTER MARKER"),None),"selectable chapter text")
-            long_press(target)
-            time.sleep(1)
-            snap("selected-text")
+            def long_press_paragraph():
+                target=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.TextView" and n.get("text","").startswith("This original synthetic text")),None),"visible selectable paragraph")
+                a,b,c,d=map(int,re.findall(r"\d+",target.attrib["bounds"]))
+                x=a+int((c-a)*0.48)
+                y=b+min(150,max(30,(d-b)//5))
+                adb("shell","input","swipe",str(x),str(y),str(x),str(y),"1200")
+                time.sleep(1)
+                return (x,y)
+            def tap_web_selection_action(label):
+                image_path=snap("selection-menu-"+case)
+                data=pytesseract.image_to_data(Image.open(image_path).convert("RGB"),output_type=Output.DICT,config="--psm 6")
+                matches=[]
+                for i,word in enumerate(data["text"]):
+                    if word.strip().casefold()==label.casefold():
+                        try: confidence=float(data["conf"][i])
+                        except Exception: confidence=0
+                        if confidence>=35:
+                            x=data["left"][i]+data["width"][i]//2
+                            y=data["top"][i]+data["height"][i]//2
+                            matches.append((confidence,x,y))
+                (root/("selection-ocr-"+case+".txt")).write_text("\n".join(f"{x} {y} conf={conf}" for conf,x,y in matches))
+                if not matches:
+                    raise RuntimeError("Visible WebView selection action not found by OCR: "+label)
+                _,x,y=max(matches)
+                adb("shell","input","tap",str(x),str(y))
+                time.sleep(1)
+                snap("after-selection-action-"+case)
+            long_press_paragraph()
             label="Highlight" if case=="highlight" else "Note"
-            item=action("highlight" if case=="highlight" else "note",label)
-            if item is None:
-                more=action("overflow","More options")
-                if more is not None:click(more)
-                item=wait(lambda:action("highlight" if case=="highlight" else "note",label),"original selection menu")
-            click(item)
+            tap_web_selection_action(label)
             if case=="highlight":
-                click(wait(lambda:node(dump(),"yellow"),"original highlight color picker"))
+                color=wait(lambda:node(dump(),"yellow"),"original yellow highlight color control")
+                click(color)
             else:
-                edit=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.EditText" and n.get("resource-id","").endswith("/note")),None),"note editor")
+                edit=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.EditText" and n.get("resource-id","").endswith("/note")),None),"original note editor")
                 click(edit)
                 adb("shell","input","text","HITEL%sNOTE%sTEST")
                 click(wait(lambda:node(dump(),"positive"),"save original note"))
@@ -33,7 +49,7 @@ new=r'''        elif case in ("highlight","annotation"):
             toc()
             click(wait(lambda:by_text("Highlights"),"original highlights tab"))
             mark=wait(lambda:node(dump(),"highlight_text"),"saved highlight row")
-            assert mark.get("text","").strip(), "Empty saved highlight"
+            assert mark.get("text","").strip(),"Empty saved highlight"
             if case=="annotation":
                 note=wait(lambda:node(dump(),"annotation"),"saved annotation")
                 assert note.get("text")=="HITEL NOTE TEST",note.attrib
@@ -59,8 +75,7 @@ new=r'''        elif case in ("highlight","annotation"):
             click(wait(lambda:by_text("Stop"),"original TTS stop control"))
             wait(lambda:by_text("Stop") is None,"TTS controls closed",45)
             print("EPUB_TTS_CONTROL_SESSION_PASS",flush=True)
-'''
-s=s[:i]+new+s[i:]
+'''s=s[:i]+new+s[i:]
 p.write_text(s)
 # Longer reading passage keeps the TTS session alive during UI hierarchy inspection.
 f=base/"fixtures.py";t=f.read_text()
