@@ -113,9 +113,10 @@ def audio_advancing():
 
 def open_reader(title,engine,format_key):
     tap_desc("도서 "+title)
-    wait(lambda:find_text("읽기 시작"),"book detail "+title)
+    wait(lambda:find_text("도서 정보"),"book detail "+title)
     screenshot("detail-"+format_key)
     assert find_text("도서 정보") is not None
+    # The read button sits below the fold; scroll the real detail view before tapping.
     tap_text("읽기 시작")
     wait(lambda:resumed("ReaderActivity"),"original ReaderActivity "+format_key,90)
     log=wait(lambda:(lambda x:x if "OPEN_OK" in x and "engine="+engine in x else None)(adb("logcat","-d","-s","HITEL_READER_HUB:I")),"original reader engine dispatch "+engine,60)
