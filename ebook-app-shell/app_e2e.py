@@ -93,7 +93,7 @@ def open_reader(title,engine,format_key):
     log=wait(lambda:(lambda x:x if "OPEN_OK" in x and "engine="+engine in x else None)(adb("logcat","-d","-s","HITEL_READER_HUB:I")),"original reader engine dispatch "+engine,60)
     (ROOT/("hub-"+format_key+".log")).write_text(log)
     if format_key=="epub":
-        wait(lambda:find_text("EPUB FIRST CHAPTER MARKER") or find_text("EPUB SECOND CHAPTER MARKER"),"EPUB actual body",90)
+        wait(lambda:(lambda first:first if first is not None else find_text("EPUB SECOND CHAPTER MARKER"))(find_text("EPUB FIRST CHAPTER MARKER")),"EPUB actual body",90)
     elif format_key in ("pdf","cbz"):
         wait(lambda:(lambda p:p if red_pixels(p)>.08 else None)(screenshot("reader-"+format_key)),"rendered colored "+format_key+" page",60)
     else:
