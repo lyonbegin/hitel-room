@@ -1,0 +1,63 @@
+name: Kyobo pair original DEX roundtrip
+on:
+  push:
+    branches: [feature/ebook-original-native-integration-20261206]
+    paths:
+      - '.github/workflows/kyobo-pair-dex-roundtrip.yml'
+      - 'ebook-original-integration/kyobo-pair/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original-dex-roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download and verify previously successful smali tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kyobo-pair/tools" evidence
+          cd "$RUNNER_TEMP/kyobo-pair/tools"
+          curl -fLsS --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o baksmali.jar
+          curl -fLsS --retry 3 https://github.com/baksmali/smali/releases/download/3.0.10/smali-3.0.10-fat-release.jar -o smali.jar
+          echo '37ae4a41a8886e15c20b8362fa4250f96bbdb55e1a608199ad8b5dff068b588f  baksmali.jar' | sha256sum -c -
+          echo '32fa0e88a6c397b3922201adf5f3e534fbaed5a663c71d0c558c3ddce0af844a  smali.jar' | sha256sum -c -
+          java -jar baksmali.jar --version
+          java -jar smali.jar --version
+          echo TOOLCHAIN_VERIFIED > "$GITHUB_WORKSPACE/evidence/toolchain.txt"
+      - name: Obtain exact authorized originals without public upload
+        shell: bash
+        env:
+          STORE_URL: ${{ secrets.KYOBO_STORE_INPUT_URL }}
+          EBOOK_URL: ${{ secrets.KYOBO_EBOOK_INPUT_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$STORE_URL" || -z "$EBOOK_URL" ]]; then
+            echo 'BLOCKED: no authorized original APK input configured for runner' | tee evidence/input-status.txt
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/kyobo-pair"
+          curl -fLsS --retry 2 --proto '=https' --max-time 300 "$STORE_URL" -o store.apk
+          curl -fLsS --retry 2 --proto '=https' --max-time 300 "$EBOOK_URL" -o ebook.apk
+          echo '35f9f23ab992a50ddcad16ddc33c14ad3fb90b03ef30250ac44c21472e27c5be  store.apk' | sha256sum -c -
+          echo 'fee563b2157a0e522f6c5f060b5359194901c1acc3544ee82d64d0b1362ec734  ebook.apk' | sha256sum -c -
+          echo ORIGINALS_VERIFIED > "$GITHUB_WORKSPACE/evidence/input-status.txt"
+      - name: Disassemble and reassemble all eight original DEX files
+        shell: bash
+        run: |
+          python3 ebook-original-integration/kyobo-pair/roundtrip.py "$RUNNER_TEMP/kyobo-pair" evidence/roundtrip.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kyobo-pair-verification-only
+          path: evidence/
+      - name: Remove original and intermediate code
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kyobo-pair"
