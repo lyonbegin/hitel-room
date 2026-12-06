@@ -1,8 +1,8 @@
 """Read-only bounded UI exploration on original installed app. Screens only, no account/paid actions."""
-import subprocess as sp, pathlib,sys, time,json,re,hashlib,xml.etree.ElementTree as ET,collections
+import subprocess as sp, pathlib,sys, time,json,re,hashlib,xml.etree.ElementTree as ET,collections,os
 pkg=sys.argv[1];out=pathlib.Path('runtime-evidence');out.mkdir(exist_ok=True)
 state={'package':pkg,'screens':[],'transitions':[],'status':'NOT_RUN','coverage_complete':False}
-def adb(*x,timeout=35):
+def adb(*x,timeout=90):
  return sp.run(['adb',*map(str,x)],capture_output=True,timeout=timeout)
 def sh(*x):return adb('shell',*x).stdout.decode('utf8','replace')
 def snapshot():
@@ -29,34 +29,45 @@ def candidates(ns):return [n for n in ns if n['click'] and n['enabled'] and ALLO
 def dump():
  (out/'screens.json').write_text(json.dumps(state,ensure_ascii=False,indent=2))
 def launch():
- sh('am','force-stop',pkg);sh('monkey','-p',pkg,'-c','android.intent.category.LAUNCHER','1');time.sleep(3)
+ sh('am','force-stop',pkg);sh('monkey','-p',pkg,'-c','android.intent.category.LAUNCHER','1');time.sleep(float(os.environ.get('HITEL_EDU_LAUNCH_WAIT','15')))
 def match(n,ns):return next((x for x in ns if x['label']==n['label'] and x['click'] and x['enabled'] and (not n['id'] or n['id']==x['id'])),None)
-queue=collections.deque([[]]);seen=set();start=time.monotonic();attempts=0
+queue=collections.deque([([],None)]);seen={};start=time.monotonic();attempts=0
 try:
  if 'package:' not in sh('pm','path',pkg):raise RuntimeError('NOT_INSTALLED')
  while queue and len(seen)<35 and attempts<65 and time.monotonic()-start<600:
-  path=queue.popleft();attempts+=1;launch();valid=True
+  path,edge=queue.popleft();attempts+=1;launch();valid=True
   for action in path:
    xml,ns,sig=snapshot();n=match(action,ns)
    if not n:valid=False;break
    sh('input','tap',n['x'],n['y']);time.sleep(1.3)
-  if not valid:continue
+  if not valid:
+   if edge is not None:state['transitions'][edge].update(status='REPLAY_CONTROL_NOT_FOUND',target=None)
+   dump();continue
   xml,ns,sig=snapshot()
   if not sig:
    # Preserve diagnostic screenshot without claiming an app-owned screen.
    sig='no_app_nodes_'+str(attempts)
-  if sig in seen:continue
-  seen.add(sig);idx=f'{len(state["screens"]):03d}'
+  if sig in seen:
+   if edge is not None:state['transitions'][edge].update(status='OBSERVED',target=seen[sig])
+   dump();continue
+  idx=f'{len(state["screens"]):03d}';seen[sig]=idx
   shot=adb('exec-out','screencap','-p').stdout
   (out/(idx+'.png')).write_bytes(shot);(out/(idx+'.xml')).write_text(xml)
   labels=[n['label'] for n in ns if n['label']]
   cl='APP_UI' if ns and labels else 'UNVERIFIED_OR_SYSTEM'
-  state['screens'].append({'id':idx,'kind':cl,'labels':labels,'path':[n['label'] for n in path],'sha256':hashlib.sha256(shot).hexdigest(),'focus':sh('dumpsys','activity','activities').split('topResumedActivity=')[-1].splitlines()[0][:240]})
+  focus=sh('dumpsys','activity','activities').split('topResumedActivity=')[-1].splitlines()
+  state['screens'].append({'id':idx,'kind':cl,'labels':labels,'path':[n['label'] for n in path],'sha256':hashlib.sha256(shot).hexdigest(),'focus':focus[0][:240] if focus else '', 'controls':[{'label':n['label'],'id':n['id'],'class':n['cls'],'enabled':n['enabled'],'navigational_allowlist':bool(ALLOW.fullmatch(n['label']))} for n in ns if n['click']]})
+  if edge is not None:state['transitions'][edge].update(status='OBSERVED' if cl=='APP_UI' else 'SYSTEM_OR_UNVERIFIED',target=idx)
   if len(path)<4 and cl=='APP_UI':
-   for n in candidates(ns):queue.append(path+[n]);state['transitions'].append({'from':idx,'control':n['label'],'target':'NOT_YET_OBSERVED'})
+   for n in candidates(ns):
+    edge_id=len(state['transitions']);state['transitions'].append({'from':idx,'control':n['label'],'control_id':n['id'],'target':None,'status':'NOT_YET_OBSERVED'})
+    queue.append((path+[n],edge_id))
   dump()
  state['remaining_paths']=len(queue);state['attempts']=attempts;state['status']='OBSERVED_PARTIAL' if any(s['kind']=='APP_UI' for s in state['screens']) else 'BLOCKED_NO_APP_UI'
 except Exception as e:state['status']='FAILED';state['reason']=str(e)
 finally:
- dump();(out/'logcat.txt').write_text(sh('logcat','-d','-t','300'))
+ dump()
+ try:(out/'logcat.txt').write_text(sh('logcat','-d','-t','300'))
+ except Exception as e:(out/'logcat-error.txt').write_text(str(e))
 print(json.dumps({k:v for k,v in state.items() if k not in ('screens','transitions')},ensure_ascii=False))
+
