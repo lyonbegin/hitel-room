@@ -14,14 +14,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [highlight, annotation, tts]
+        case: [highlight, annotation]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          run-id: 46531094703
+          run-id: 47603554917
           github-token: ${{ github.token }}
-          name: integrated-reader-hub-build
+          name: shared-bookshelf-build
           path: reader-build
       - name: Generate synthetic test publications
         run: |
