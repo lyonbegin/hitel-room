@@ -75,7 +75,8 @@ new=r'''        elif case in ("highlight","annotation"):
             click(wait(lambda:by_text("Stop"),"original TTS stop control"))
             wait(lambda:by_text("Stop") is None,"TTS controls closed",45)
             print("EPUB_TTS_CONTROL_SESSION_PASS",flush=True)
-'''\ns=s[:i]+new+s[i:]
+'''
+s=s[:i]+new+s[i:]
 p.write_text(s)
 # Longer reading passage keeps the TTS session alive during UI hierarchy inspection.
 f=base/"fixtures.py";t=f.read_text()
