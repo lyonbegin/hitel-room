@@ -14,7 +14,7 @@ new=r'''        elif case in ("highlight","annotation"):
                 raw=sp.check_output(["tesseract",str(image),"stdout","tsv"],text=True)
                 matches=[]
                 for line in raw.splitlines()[1:]:
-                    parts=line.split("\\t")
+                    parts=line.split("\t")
                     if len(parts)<12 or parts[11].strip().casefold()!=label.casefold():
                         continue
                     try:
