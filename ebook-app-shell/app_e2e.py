@@ -60,18 +60,20 @@ def visible(node):
     except Exception:
         return False
 
-def scroll_to(predicate,description,max_swipes=12):
+def scroll_to(predicate,description,max_swipes=8):
     w,h=screen_size()
-    for i in range(max_swipes+1):
-        n=predicate()
-        if n is not None and visible(n):
-            return n
-        if i==max_swipes:
-            break
-        # Scroll only the content viewport; keep the fixed bottom navigation untouched.
-        adb("shell","input","swipe",str(w//2),str(int(h*.78)),str(w//2),str(int(h*.38)),"420")
-        time.sleep(.35)
-    raise RuntimeError("Not visible after scrolling: "+description)
+    # Search in both directions because cards are ordered by last import/read time.
+    for direction in ("down","up"):
+        for i in range(max_swipes+1):
+            n=predicate()
+            if n is not None and visible(n):
+                return n
+            if i==max_swipes:
+                break
+            y1,y2=(int(h*.78),int(h*.38)) if direction=="down" else (int(h*.38),int(h*.78))
+            adb("shell","input","swipe",str(w//2),str(y1),str(w//2),str(y2),"420")
+            time.sleep(.35)
+    raise RuntimeError("Not visible after scrolling both directions: "+description)
 
 def tap_text(value):
     tap(scroll_to(lambda:find_text(value),"text "+value))
@@ -164,16 +166,19 @@ try:
     print("NATIVE_SEARCH_FILTER_PASS",flush=True)
 
     tap_desc("내 서재")
-    wait(lambda:find_desc("도서 샘플 EPUB"),"return to bookshelf")
-    open_reader("샘플 EPUB","EpubReaderInitData","epub")
-    open_reader("샘플 PDF","PdfReaderInitData","pdf")
-    open_reader("샘플 만화","ImageReaderInitData","cbz")
+    scroll_to(lambda:find_desc("도서 샘플 EPUB"),"return to bookshelf")
     open_reader("샘플 오디오북","MediaReaderInitData","audio")
+    open_reader("샘플 만화","ImageReaderInitData","cbz")
+    open_reader("샘플 PDF","PdfReaderInitData","pdf")
+    open_reader("샘플 EPUB","EpubReaderInitData","epub")
 
     # Verify library persistence after process death and relaunch.
     adb("shell","am","force-stop",PKG)
     adb("shell","am","start","-W","-n",PKG+"/org.readium.r2.testapp.HitelMainActivity")
-    wait(lambda:all(find_desc("도서 "+title) is not None for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]),"four books survive app restart",90)
+    tap_desc("내 서재")
+    wait(lambda:find_text("총 4권"),"four books survive app restart",90)
+    for title in ["샘플 오디오북","샘플 만화","샘플 PDF","샘플 EPUB"]:
+        scroll_to(lambda t=title:find_desc("도서 "+t),"persistent book "+title)
     screenshot("04-persistent-bookshelf")
     print("NATIVE_APP_SHELL_FOUR_READERS_AND_PERSISTENCE_PASS",flush=True)
 finally:
