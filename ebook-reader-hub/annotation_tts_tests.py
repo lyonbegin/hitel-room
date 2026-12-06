@@ -44,9 +44,11 @@ new=r'''        elif case in ("highlight","annotation"):
                 edit=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.EditText" and n.get("resource-id","").endswith("/note")),None),"original note editor")
                 click(edit)
                 adb("shell","input","text","HITEL_NOTE_123")
-                # The note dialog's Save button is below the Gboard viewport.
-                adb("shell","input","keyevent","4")
-                click(wait(lambda:node(dump(),"positive"),"save original note after dismissing keyboard"))
+                # Emulator accepts injected text without opening a soft keyboard.
+                # Pressing BACK here closes the Note dialog itself, so tap its real Save control.
+                filled=wait(lambda:next((n for n in dump().iter("node") if n.get("resource-id","").endswith("/note") and n.get("text")=="HITEL_NOTE_123"),None),"note text entered")
+                snap("note-filled")
+                click(wait(lambda:node(dump(),"positive"),"save original note"))
                 wait(lambda:node(dump(),"positive") is None,"note dialog dismissed",30)
             time.sleep(2)
             toc()
