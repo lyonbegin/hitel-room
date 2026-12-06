@@ -17,12 +17,18 @@ new=r'''        elif case in ("highlight","annotation"):
                 def text_target():
                     candidates=[]
                     for n in dump().iter("node"):
-                        if n.get("text","")!="EPUB FIRST CHAPTER MARKER":continue
-                        if n.get("class","")=="android.webkit.WebView":continue
+                        text=n.get("text","")
+                        if not text.startswith("This original synthetic text is a reader validation fixture."):
+                            continue
+                        if n.get("class","")!="android.widget.TextView":
+                            continue
                         a,b,c,d=map(int,re.findall(r"\d+",n.attrib["bounds"]))
-                        if c>a and d>b:candidates.append(((c-a)*(d-b),n))
-                    return min(candidates,key=lambda v:v[0])[1] if candidates else None
-                target=wait(text_target,"actual chapter heading node")
+                        if c>a and d>b:
+                            candidates.append(((c-a)*(d-b),n))
+                    # Select a real paragraph inside the EPUB WebView, not the
+                    # non-selectable heading/accessibility wrapper.
+                    return max(candidates,key=lambda v:v[0])[1] if candidates else None
+                target=wait(text_target,"actual selectable EPUB paragraph node")
                 a,b,c,d=map(int,re.findall(r"\d+",target.attrib["bounds"]))
                 x,y=int(a+(c-a)*fx),int(b+(d-b)*fy)
                 print("SELECTION_PROBE",attempt,target.attrib["bounds"],x,y,flush=True)
