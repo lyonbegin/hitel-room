@@ -53,6 +53,31 @@ def tap_text(value):
 def tap_desc(value):
     tap(wait(lambda:find_desc(value),"content description "+value))
 
+def find_desc_scrolled(value, seconds=60):
+    """Find a shelf item even when it is outside the ScrollView viewport."""
+    end=time.monotonic()+seconds
+    attempt=0
+    last=None
+    while time.monotonic()<end:
+        try:
+            node=find_desc(value)
+            if node is not None:
+                return node
+            # Search toward the bottom, then back toward the top. This works
+            # whether a previous reader left the shelf at either scroll edge.
+            if attempt % 12 < 6:
+                adb("shell","input","swipe","540","1450","540","650","350")
+            else:
+                adb("shell","input","swipe","540","650","540","1450","350")
+            attempt+=1
+            time.sleep(.35)
+        except Exception as e:
+            last=e
+    raise RuntimeError("Timeout: visible content description "+value+"; last="+repr(last))
+
+def tap_desc_scrolled(value, seconds=60):
+    tap(find_desc_scrolled(value, seconds))
+
 def screenshot(name):
     data=adb("exec-out","screencap","-p",binary=True)
     (ROOT/(name+".png")).write_bytes(data)
@@ -84,7 +109,7 @@ def audio_advancing():
     return last if any(i==last[0] and last[1]-t>=1.0 for i,t in points[:-1]) else None
 
 def open_reader(title,engine,format_key):
-    tap_desc("도서 "+title)
+    tap_desc_scrolled("도서 "+title)
     wait(lambda:find_text("읽기 시작"),"book detail "+title)
     screenshot("detail-"+format_key)
     assert find_text("도서 정보") is not None
@@ -108,7 +133,7 @@ def open_reader(title,engine,format_key):
     adb("shell","input","keyevent","4")
     wait(lambda:resumed("HitelMainActivity"),"return from reader "+format_key,60)
     tap_desc("뒤로")
-    wait(lambda:find_desc("도서 "+title),"back to bookshelf "+title,30)
+    find_desc_scrolled("도서 "+title,30)
 
 try:
     adb("install","-r","upstream.apk")
@@ -120,12 +145,12 @@ try:
     wait(lambda:find_text("테스트 샘플 도서"),"native home screen",60)
     screenshot("01-home")
     for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]:
-        wait(lambda t=title:find_desc("도서 "+t),"seeded sample "+title,240)
+        find_desc_scrolled("도서 "+title,240)
     tap_desc("내 서재")
     wait(lambda:find_text("총 4권"),"four seeded books in one bookshelf",60)
     screenshot("02-bookshelf")
     for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]:
-        assert find_desc("도서 "+title) is not None,title
+        find_desc_scrolled("도서 "+title,60)
     print("NATIVE_HOME_AND_FOUR_BOOK_SHELF_PASS",flush=True)
 
     tap_desc("검색")
@@ -139,7 +164,7 @@ try:
     print("NATIVE_SEARCH_FILTER_PASS",flush=True)
 
     tap_desc("내 서재")
-    wait(lambda:find_desc("도서 샘플 EPUB"),"return to bookshelf")
+    find_desc_scrolled("도서 샘플 EPUB",60)
     open_reader("샘플 EPUB","EpubReaderInitData","epub")
     open_reader("샘플 PDF","PdfReaderInitData","pdf")
     open_reader("샘플 만화","ImageReaderInitData","cbz")
@@ -148,7 +173,8 @@ try:
     # Verify library persistence after process death and relaunch.
     adb("shell","am","force-stop",PKG)
     adb("shell","am","start","-W","-n",PKG+"/org.readium.r2.testapp.HitelMainActivity")
-    wait(lambda:all(find_desc("도서 "+title) is not None for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]),"four books survive app restart",90)
+    for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]:
+        find_desc_scrolled("도서 "+title,90)
     screenshot("04-persistent-bookshelf")
     print("NATIVE_APP_SHELL_FOUR_READERS_AND_PERSISTENCE_PASS",flush=True)
 finally:
