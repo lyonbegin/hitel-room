@@ -95,8 +95,7 @@ def open_reader(title,engine,format_key):
     if format_key=="epub":
         wait(lambda:find_text("EPUB FIRST CHAPTER MARKER") or find_text("EPUB SECOND CHAPTER MARKER"),"EPUB actual body",90)
     elif format_key in ("pdf","cbz"):
-        path=screenshot("reader-"+format_key)
-        wait(lambda:red_pixels(path)>.08,"rendered colored "+format_key+" page",45)
+        wait(lambda:(lambda p:p if red_pixels(p)>.08 else None)(screenshot("reader-"+format_key)),"rendered colored "+format_key+" page",60)
     else:
         wait(audio_advancing,"audiobook position advances in original player",60)
         screenshot("reader-audio")
