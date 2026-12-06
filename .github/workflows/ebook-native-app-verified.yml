@@ -125,7 +125,7 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
-          script: bash -e -c 'cd ebook-reader-system-validation; mkdir -p hitel-ui-evidence; .venv/bin/python ../ebook-app-shell/app_e2e.py | tee ../hitel-ui-evidence.log; test "\${PIPESTATUS[0]}" -eq 0'
+          script: bash -e -c 'set -euo pipefail; cd ebook-reader-system-validation; mkdir -p hitel-ui-evidence; .venv/bin/python ../ebook-app-shell/app_e2e.py | tee ../hitel-ui-evidence.log'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
