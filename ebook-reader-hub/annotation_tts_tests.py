@@ -85,8 +85,13 @@ new=r'''        elif case in ("highlight","annotation"):
             else:
                 edit=wait(lambda:next((n for n in dump().iter("node") if n.get("class")=="android.widget.EditText" and n.get("resource-id","").endswith("/note")),None),"note editor")
                 click(edit)
-                adb("shell","input","text","HITEL%sNOTE%sTEST")
-                click(wait(lambda:node(dump(),"positive"),"save original note"))
+                adb("shell","input","text","HITEL_NOTE_TEST")
+                # The IME overlays the dialog's Save button. Dismiss the keyboard
+                # before tapping Save so the key event is not swallowed by the IME.
+                adb("shell","input","keyevent","4")
+                time.sleep(1)
+                click(wait(lambda:node(dump(),"positive"),"visible Save original note"))
+                wait(lambda:node(dump(),"note") is None,"note editor closes after save",30)
             time.sleep(2)
             toc()
             click(wait(lambda:by_text("Highlights"),"original highlights tab"))
@@ -94,7 +99,7 @@ new=r'''        elif case in ("highlight","annotation"):
             assert mark.get("text","").strip(), "Empty saved highlight"
             if case=="annotation":
                 note=wait(lambda:node(dump(),"annotation"),"saved annotation")
-                assert note.get("text")=="HITEL NOTE TEST",note.attrib
+                assert note.get("text")=="HITEL_NOTE_TEST",note.attrib
             snap(case+"-saved")
             (root/(case+"-saved.xml")).write_text((root/"last-ui.xml").read_text())
             click(mark)
