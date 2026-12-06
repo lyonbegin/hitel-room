@@ -407,7 +407,7 @@ class HitelMainActivity : AppCompatActivity() {
             type.contains("epub") -> "EPUB"
             type.contains("pdf") -> "PDF"
             type.contains("comic") || type.contains("cbz") || type.contains("divina") -> "CBZ 만화"
-            type.contains("audio") || type.contains("mp3") -> "오디오북"
+            type.contains("zab") || type.contains("audio") || type.contains("mp3") -> "오디오북"
             else -> type.substringAfterLast('/').uppercase()
         }
     }
