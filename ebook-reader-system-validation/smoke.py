@@ -55,14 +55,26 @@ def color_present(color):
     pixels=list(im.getdata())
     count=sum(1 for r,g,b in pixels if (r>150 and g<90 and b<90) if color=="red") if color=="red" else sum(1 for r,g,b in pixels if b>150 and r<90 and g<90)
     return count/len(pixels)>.12
-def position():
-    n=node(dump(),"timelinePosition")
-    if n is None: return None
-    nums=re.findall(r"\d+",n.get("text",""))
-    if not nums:return None
-    val=0
-    for part in nums: val=val*60+int(part)
-    return val
+def media_state():
+    data=adb("shell","dumpsys","media_session")
+    (root/"media-session-current.txt").write_text(data)
+    # Scope playback evidence to the reader's own session, not another app.
+    for block in re.split(r"(?m)^\s*Session #\d+:", data):
+        if not re.search(r"(?m)^\s*package="+re.escape(pkg)+r"\s*$",block):
+            continue
+        m=re.search(r"PlaybackState\s*\{[^\n]*?state=(\d+)[^\n]*?position=(-?\d+)",block)
+        if m and int(m.group(2))>=0:
+            return tuple(map(int,m.groups()))
+    return None
+def media_key(key):
+    adb("shell","input","keyevent",key)
+def playing():
+    state=media_state()
+    return state if state and state[0]==3 else None
+def paused():
+    state=media_state()
+    return state if state and state[0]==2 else None
+
 try:
     adb("install","-r","upstream.apk")
     adb("shell","pm","clear",pkg)
@@ -95,24 +107,27 @@ try:
         print("COMIC_RENDER_AND_NAVIGATION_PASS",flush=True)
     else:
         wait(lambda:node(dump(),"playPause"),"original audio controls")
-        p0=wait(position,"timeline start")
+        initial=wait(media_state,"reader MediaSession")
+        if initial[0]!=3:
+            media_key("KEYCODE_MEDIA_PLAY")
+        p0=wait(playing,"playing MediaSession")[1]
         time.sleep(4)
-        p1=wait(position,"timeline progress")
-        if p1<=p0:
-            click(wait(lambda:node(dump(),"playPause"),"play button"))
-            time.sleep(4)
-            p1=wait(position,"playback position")
-        assert p1>p0, (p0,p1)
+        p1=wait(playing,"playing MediaSession after delay")[1]
         snap("playing")
-        click(wait(lambda:node(dump(),"playPause"),"pause button"))
-        time.sleep(1); a=wait(position,"paused timeline")
-        time.sleep(3); b=wait(position,"stable timeline")
-        assert abs(a-b)<=1,(a,b)
-        click(wait(lambda:node(dump(),"playPause"),"resume button"))
-        time.sleep(4); c=wait(position,"resumed timeline")
+        media_key("KEYCODE_MEDIA_PAUSE")
+        a=wait(paused,"paused MediaSession")[1]
+        time.sleep(3)
+        b=wait(paused,"stable paused MediaSession")[1]
+        assert a>p0 and abs(a-b)<=1000,(p0,p1,a,b)
+        media_key("KEYCODE_MEDIA_PLAY")
+        wait(playing,"resumed MediaSession")
+        time.sleep(4)
+        media_key("KEYCODE_MEDIA_PAUSE")
+        c=wait(paused,"position after resumed playback")[1]
         assert c>b,(b,c)
-        snap("resumed")
-        print(f"AUDIO_PLAY_PAUSE_RESUME_PASS positions={p0},{p1},{a},{b},{c}",flush=True)
+        snap("resumed-playback-evidence")
+        print(f"AUDIO_PLAY_PAUSE_RESUME_PASS positions_ms={p0},{p1},{a},{b},{c}",flush=True)
+
 finally:
     try: snap("final")
     except Exception: pass
