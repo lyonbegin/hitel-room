@@ -1,0 +1,1124 @@
+{
+  "scope": "APK signature/CRC/manifest identity/static split audit; not Android install validation",
+  "apps": [
+    {
+      "zip": "01-MathSolver.zip",
+      "zip_sha256": "273c4dc1a743936b0af30e3b2b26f3fcfd8d305fa6e7052a3a3f5a3b553ac556",
+      "package": "org.geogebra.math.solver",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 34040821,
+          "sha256": "e8bca7cecf79a2a198c23eebe40d6c4309c0900177f3a67452ed662537891b5e",
+          "package": "org.geogebra.math.solver",
+          "versionCode": 80,
+          "versionName": "2.3.14",
+          "split": null,
+          "splitTypes": "",
+          "requiredSplitTypes": "base__abi,base__density",
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 3,
+          "xml_layouts": 47,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "bytes": 20665163,
+          "sha256": "0c2458cee0be8528e3d3941170564954a87f8266ab33895c9dbe148af0822f58",
+          "package": "org.geogebra.math.solver",
+          "versionCode": 80,
+          "versionName": null,
+          "split": "config.arm64_v8a",
+          "splitTypes": "base__abi",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 6
+          },
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": false,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "bytes": 24985,
+          "sha256": "f74b85acdfe3c087c3194a35630b0ac79b2e7a4bdd32f1ed5acac486800d4d69",
+          "package": "org.geogebra.math.solver",
+          "versionCode": 80,
+          "versionName": null,
+          "split": "config.ko",
+          "splitTypes": "",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "bytes": 92462,
+          "sha256": "0be0aa1ea303b89050f628b3d201d33a2ae721d5e41577a79a2c22c8b407807f",
+          "package": "org.geogebra.math.solver",
+          "versionCode": 80,
+          "versionName": null,
+          "split": "config.xxhdpi",
+          "splitTypes": "base__density",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4198f5072aec1ffff280dfd8bf4a78a42a6694dec2bea30b96f65f43a203dec7"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "02-NotebookLM.zip",
+      "zip_sha256": "e331661a2947bd198edf7a6769ba208d3a07e4bd39eebf1e02c16af7eaa42144",
+      "package": "com.google.android.apps.labs.language.tailwind",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 37568352,
+          "sha256": "3dd017a781b9b1f5abdca4732b16c5080951888a716040a81f005251c4009214",
+          "package": "com.google.android.apps.labs.language.tailwind",
+          "versionCode": 176655,
+          "versionName": "1.68.7.1024472889",
+          "split": null,
+          "splitTypes": "",
+          "requiredSplitTypes": "base__abi,base__density",
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 4,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "bytes": 21000869,
+          "sha256": "e7a78d34f67e295588cb287fbf9a22f4cef3ed4bb990fefcb8e0c2a6e53acd40",
+          "package": "com.google.android.apps.labs.language.tailwind",
+          "versionCode": 176655,
+          "versionName": null,
+          "split": "config.arm64_v8a",
+          "splitTypes": "base__abi",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 6
+          },
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": false,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "bytes": 77289,
+          "sha256": "cfadc9b0196d66d5b04f116a0aecdfaf0168412be52652e47ca3608922f2f3de",
+          "package": "com.google.android.apps.labs.language.tailwind",
+          "versionCode": 176655,
+          "versionName": null,
+          "split": "config.xxhdpi",
+          "splitTypes": "base__density",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "ba49176908275f83be9ae1034968f0b18e65177a64e5a40b3a621f148dfb6fa2"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "03-Pulda.zip",
+      "zip_sha256": "2d392b8203371fb1a20096af752447b3ae411deaeb098d622b687079e550225b",
+      "package": "com.filledu.pulda2",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 283724578,
+          "sha256": "16ca4a0070491e3a90b6ebf755fccfe7586f18646624b0eb150033eba12c9b4d",
+          "package": "com.filledu.pulda2",
+          "versionCode": 558,
+          "versionName": "8.9.62",
+          "split": null,
+          "splitTypes": "",
+          "requiredSplitTypes": "base__abi,base__density",
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 2,
+          "xml_layouts": 116,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "bytes": 71975872,
+          "sha256": "66d8fb9afbe645896a17cc710fbfb186c4897cb16cc37695509456290008f3ed",
+          "package": "com.filledu.pulda2",
+          "versionCode": 558,
+          "versionName": null,
+          "split": "config.arm64_v8a",
+          "splitTypes": "base__abi",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 8
+          },
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": false,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "bytes": 29081,
+          "sha256": "9f6868a74fda7a0707d336698df9dbc65e6a0fea5d9615d70fcd9baf787895f7",
+          "package": "com.filledu.pulda2",
+          "versionCode": 558,
+          "versionName": null,
+          "split": "config.ko",
+          "splitTypes": "",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "bytes": 75202,
+          "sha256": "0fa62ad6a6db155a294c81e95a76a16a87f655e6fd9aaedd5e1375d6415965fd",
+          "package": "com.filledu.pulda2",
+          "versionCode": 558,
+          "versionName": null,
+          "split": "config.xxhdpi",
+          "splitTypes": "base__density",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "626f459ffa9f21afc7b7fcb3a6b1d8fb549d0ba5d95bbb5f70292053cd52c072"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "04-Qanda.zip",
+      "zip_sha256": "b14b576e1aaa7f09bbbdf8477ee1ab22add5054fa4020566f07e50fedba673f9",
+      "package": "com.mathpresso.qanda",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 78935937,
+          "sha256": "aa230dfd84e58a261c822dc603ae5903f51335dc488d18686304c23f36b2004c",
+          "package": "com.mathpresso.qanda",
+          "versionCode": 7482,
+          "versionName": "7.4.82",
+          "split": null,
+          "splitTypes": "",
+          "requiredSplitTypes": "base__abi,base__density",
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 8,
+          "xml_layouts": 1519,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "bytes": 36716350,
+          "sha256": "5f2e4af228710e5e36a9ddbf59f05f1938d059cc5c962e25446ceeafaafdc98c",
+          "package": "com.mathpresso.qanda",
+          "versionCode": 7482,
+          "versionName": null,
+          "split": "config.arm64_v8a",
+          "splitTypes": "base__abi",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 47
+          },
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": false,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "bytes": 381799,
+          "sha256": "79955d20025d11b8f895e4f2bc74c7b5a000b396caa2e0cabaf53a7b51096c47",
+          "package": "com.mathpresso.qanda",
+          "versionCode": 7482,
+          "versionName": null,
+          "split": "config.xxhdpi",
+          "splitTypes": "base__density",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "ffcc8fdd4c244b3f4661019c4ef915f1a619c14961bb4721d45955485c2d4a3b"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "05-Speak.zip",
+      "zip_sha256": "01329bc4561ccb888f13302ef10a29005a89113695ee55bcdbfd6fdcdb3c6d30",
+      "package": "com.selabs.speak",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 100209897,
+          "sha256": "aeea1073238d58a55b19124907ecd9a363cf5a66d5f2ef956b0729bb729c6d53",
+          "package": "com.selabs.speak",
+          "versionCode": 49200,
+          "versionName": "4.77.0",
+          "split": null,
+          "splitTypes": null,
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "d82dba01655f408d3c5781cd07344a54f8faab6c7ea3c23594ea281a176ec476"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "d82dba01655f408d3c5781cd07344a54f8faab6c7ea3c23594ea281a176ec476"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "d82dba01655f408d3c5781cd07344a54f8faab6c7ea3c23594ea281a176ec476"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 14,
+            "armeabi-v7a": 14
+          },
+          "dex_files": 6,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "06-Classting.zip",
+      "zip_sha256": "5b8d331617548ee631f230b375ed756d1ee0d77d6083ffee17451e2dffc5208d",
+      "package": "com.Classting",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 56832489,
+          "sha256": "b61847059ea4864dd400179bfa5f58e4ed94f4809b2f105d77873cfc19676cf9",
+          "package": "com.Classting",
+          "versionCode": 26062213,
+          "versionName": "7.24.2",
+          "split": null,
+          "splitTypes": "",
+          "requiredSplitTypes": "base__abi,base__density",
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 4,
+          "xml_layouts": 291,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "bytes": 81046598,
+          "sha256": "793990295646b11e2a1ba1c50b08d6678df8c7f3512556e4105c68251b4e9360",
+          "package": "com.Classting",
+          "versionCode": 26062213,
+          "versionName": null,
+          "split": "config.arm64_v8a",
+          "splitTypes": "base__abi",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 36
+          },
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": false,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "bytes": 49561,
+          "sha256": "65ccfde924542cd3d50b2bbfbebd21f67beb1b9c040af4d796b98a4b6a8f5843",
+          "package": "com.Classting",
+          "versionCode": 26062213,
+          "versionName": null,
+          "split": "config.ko",
+          "splitTypes": "",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "bytes": 541805,
+          "sha256": "c8e3c5c8f67f95ca0fce2f89f126a40bde947f361690420dcf31d65f9f391e7f",
+          "package": "com.Classting",
+          "versionCode": 26062213,
+          "versionName": null,
+          "split": "config.xxhdpi",
+          "splitTypes": "base__density",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "9df0e48deefa273a9c360881bd2f56913a02c197b20c43d0611c9dd491406687"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "07-Gauth.zip",
+      "zip_sha256": "48bbfb2fe05d6a2e8d3544005fdf894dddc7e9bebc2d1eccdd0e8a0eaa1e7d66",
+      "package": "com.education.android.h.intelligence",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 77149670,
+          "sha256": "4df07cc5125de044dab4d805f0a61171df19ea98afe5466a864e6fda3a9b69d6",
+          "package": "com.education.android.h.intelligence",
+          "versionCode": 2026021300,
+          "versionName": "2.13.0",
+          "split": null,
+          "splitTypes": "",
+          "requiredSplitTypes": "base__abi,base__density",
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 6,
+          "xml_layouts": 704,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "bytes": 33997752,
+          "sha256": "d1d8f3d5ca89ccd67086d37709ef7430a6801cc6229b444b0315729a3d4acad5",
+          "package": "com.education.android.h.intelligence",
+          "versionCode": 2026021300,
+          "versionName": null,
+          "split": "config.arm64_v8a",
+          "splitTypes": "base__abi",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 115
+          },
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": false,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "bytes": 310826,
+          "sha256": "a3b2bc64507770d06d30998d779886fa8e0c880d4e8b50282a758421f0a52724",
+          "package": "com.education.android.h.intelligence",
+          "versionCode": 2026021300,
+          "versionName": null,
+          "split": "config.ko",
+          "splitTypes": "",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "bytes": 118434,
+          "sha256": "a817039ba8f3764fdee6c218e0d5ebcd82b4437273d1668fc110730cd63ada97",
+          "package": "com.education.android.h.intelligence",
+          "versionCode": 2026021300,
+          "versionName": null,
+          "split": "config.xxhdpi",
+          "splitTypes": "base__density",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "4178ed7c117f658a51d87ecb236567bea121cb08e42c32ea90defcc6e08ccc60"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "08-GeoGebra.zip",
+      "zip_sha256": "94b7384297f65d686bb3dce12ef603bf4dadc79e1f2c05ff9da8913720a34d25",
+      "package": "org.geogebra.android.calculator.suite",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 45294199,
+          "sha256": "59e80679edc94cac21e384ae9ed78ee97420308d1d7c5ff6b156a301cae414b7",
+          "package": "org.geogebra.android.calculator.suite",
+          "versionCode": 93702,
+          "versionName": "5.4.937.0",
+          "split": null,
+          "splitTypes": null,
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "71ad93c886a77795d4de5ae66cfff98e565fd25953572643397bf758dbcc101a"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "71ad93c886a77795d4de5ae66cfff98e565fd25953572643397bf758dbcc101a"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 10
+          },
+          "dex_files": 3,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    },
+    {
+      "zip": "09-Malhaeboca.zip",
+      "zip_sha256": "471cdc63d9b0d62046cce7f93a29a8bfba33d217bddad83dc58731e75792ada6",
+      "package": "kr.epopsoft.word",
+      "base_sha256_matches_prior": true,
+      "missing_declared_types": [],
+      "status": "STATIC_PASS",
+      "runtime": "NOT_RUN",
+      "files": [
+        {
+          "filename": "base.apk",
+          "bytes": 90216045,
+          "sha256": "a13ee0c24de73ae1e669f437ce99cb0b0f8381651ae26c9cd18b9e662490e930",
+          "package": "kr.epopsoft.word",
+          "versionCode": 441,
+          "versionName": "1.2.441",
+          "split": null,
+          "splitTypes": "",
+          "requiredSplitTypes": "base__abi,base__density",
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 4,
+          "xml_layouts": 152,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "bytes": 28693404,
+          "sha256": "050cbc49e49cf0ff30592f99f9550fd641d1bcbdd9e70513fac561be36d610f6",
+          "package": "kr.epopsoft.word",
+          "versionCode": 441,
+          "versionName": null,
+          "split": "config.arm64_v8a",
+          "splitTypes": "base__abi",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+          ],
+          "native_libs_by_abi": {
+            "arm64-v8a": 7
+          },
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": false,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "bytes": 33177,
+          "sha256": "258e8e7d5200e3261d3f1a51b448442839f145a249c9939738bb7624081522af",
+          "package": "kr.epopsoft.word",
+          "versionCode": 441,
+          "versionName": null,
+          "split": "config.ko",
+          "splitTypes": "",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "bytes": 4092955,
+          "sha256": "c4a1c54433c5a374e70cde1b8453c0c07da93af92d9612b3f362e2188f18e60c",
+          "package": "kr.epopsoft.word",
+          "versionCode": 441,
+          "versionName": null,
+          "split": "config.xxhdpi",
+          "splitTypes": "base__density",
+          "requiredSplitTypes": null,
+          "configForSplit": null,
+          "signature_schemes": [
+            {
+              "scheme": 2,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            },
+            {
+              "scheme": 3,
+              "signer_cert_sha256": [
+                "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+              ],
+              "verified": true
+            }
+          ],
+          "certificates": [
+            "169e1ab99005f3c82436e3c016142c2abe77fc1dad31fd65ce1b4d2334165e35"
+          ],
+          "native_libs_by_abi": {},
+          "dex_files": 0,
+          "xml_layouts": 0,
+          "binary_resource_table": true,
+          "uses_split": []
+        }
+      ]
+    }
+  ]
+}
