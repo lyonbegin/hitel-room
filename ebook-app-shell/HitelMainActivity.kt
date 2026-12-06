@@ -372,6 +372,7 @@ class HitelMainActivity : AppCompatActivity() {
     private fun filteredBooks(): List<org.readium.r2.testapp.data.model.Book> = when (shelfFilter) {
         "다운로드" -> books
         "최근 읽은 책" -> books.filter { !it.progression.isNullOrBlank() && it.progression != "{}" }
+        "EPUB", "PDF", "만화", "오디오북" -> books.filter { formatName(it).contains(shelfFilter, true) }
         else -> books
     }
 
