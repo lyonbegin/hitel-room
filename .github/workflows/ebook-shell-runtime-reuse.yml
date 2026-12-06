@@ -25,6 +25,7 @@ jobs:
       - name: Verify source boundary and APK digest; prepare synthetic publications
         run: |
           set -euxo pipefail
+          git fetch --no-tags --depth=1 origin 0d8c47672bb66939ba52c4d802f1582e545f48f2
           git diff --quiet 0d8c47672bb66939ba52c4d802f1582e545f48f2 HEAD -- . ':(exclude)ebook-app-shell/app_e2e.py' ':(exclude).github/workflows/ebook-shell-runtime-reuse.yml'
           expected=$(awk '{print $1}' reader-build/apk.sha256)
           echo "$expected  reader-build/upstream.apk" | sha256sum -c -
