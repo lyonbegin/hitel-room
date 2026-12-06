@@ -1,6 +1,7 @@
 # HITEL 교육 앱 통합 분석 범위 (2026-12-06)
 
 ## 확정 범위
+2026-12-06 후속 사용자 지시 반영: 일반 전자책·PDF 열람·전자필기·문서 스캔 4개 항목(A10/A11/A24/A28)은 별도 교보문고 계열 앱으로 이관하여 교육 앱 개발 범위에서 제외한다. 나머지 35개 검토 항목의 최신 채택/중복 제외 판단은 [완결형 UI 흐름 단위 재선정 보고서](HITEL_EDUCATION_UI_WORKFLOW_SELECTION_20261206.md)를 우선 적용한다.
 사용자 지시: 앞서 제안된 앱의 기능을 모두 통합 분석 대상에 포함하고, GeoGebra의 전체 앱 및 별도 수학 도구를 빠짐없이 포함한다.
 기존 GitHub Pages 목업은 확정 기능 기준으로 보존한다. 새 UI를 임의 제작하지 않고 먼저 실제 화면/기능/전환 흐름을 조사하여 대응표를 만든다. 상용 앱의 고유 UI·자산·비공개 코드를 복제하지 않고 기능을 독자 구현하며, 공개 소스는 적용 라이선스를 준수한다.
 상태: 범위 확정(분석/실제 구현/검증은 별도 마일스톤). 이 문서 커밋은 UI·배포 환경 변경이 아니다.
@@ -10,7 +11,7 @@
 - 현행 목업: https://lyonbegin.github.io/hitel-room/education/?screen=bankExamExplore&group=demo-five&session=session-example
 - 기존 기능: 학습반, 학습, AI 과외, 족보
 
-## 전체 대상 앱(누락 없이)
+## 교육 앱 대상 목록 (일반 24개)
 
 | ID | 앱 | 역할 | Android 패키지 / 공식 링크 |
 |---|---|---|---|
@@ -23,8 +24,6 @@
 | A07 | 기출탭탭 | 내신·수능, 시험지, 오답 | com.visang.and.tabtap |
 | A08 | Quizlet | 암기·복습·시험 | https://quizlet.com/ |
 | A09 | AnkiDroid | 간격 반복, FSRS, 카드 | com.ichi2.anki |
-| A10 | Flexcil | PDF 필기·교재 학습 | com.flexcil.flexcilnote |
-| A11 | Goodnotes | 필기 및 노트 | com.goodnotes.android.app |
 | A12 | Gemini Notebook (NotebookLM) | 교재 기반 AI, 출처, 음성 학습 | com.google.android.apps.labs.language.tailwind |
 | A13 | Khan Academy | 전 과목 개념, 단계별 숙달 | org.khanacademy.android |
 | A14 | Google Classroom | 학습반, 과제·채점 | com.google.android.apps.classroom |
@@ -37,11 +36,11 @@
 | A21 | 클래스카드 | 단어장·시험·듣기 | classcard.net |
 | A22 | 네이버 사전 | 국어·영어·한자·단어장 | com.nhn.android.naverdic |
 | A23 | PhET | 물리·화학·수학 가상 실험 | edu.colorado.phet.androidApp |
-| A24 | Adobe Scan | OCR·스캔·PDF 생성 | com.adobe.scan.android |
 | A25 | EBSi | 전 과목 강좌·해설 | com.coden.android.ebs |
 | A26 | Grammarly | 영작·서술형 첨삭 | com.grammarly.android.keyboard |
 | A27 | StudyFetch | 교재→시험·학습자료 생성 | com.studyfetch.mobile.v2 |
-| A28 | 기존 교보문고 작업 | 기존 HITEL 교재뷰어 연구 및 사용 흐름 | 기존 프로젝트 검토 대상 |
+
+이관 목록: Flexcil, Goodnotes, Adobe Scan, 기존 교보문고 작업. 문항 촬영·시험 문제 풀이 및 수학 전용 GeoGebra Notes는 독립 학습 작업으로 유지한다.
 
 ## GeoGebra: 개발자 전체 Android 앱 7종 + 공식 웹/교육 확장
 
