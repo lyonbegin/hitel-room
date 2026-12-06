@@ -1,7 +1,7 @@
 # HITEL 교육 앱 — 완결형 UI 흐름 단위 재선정 보고서 (2026-12-06)
 
 ## 0. 기존 분석의 변경
-기존 35개 기능군 문서는 참고 자료이며 개발 단위로 사용하지 않는다. 이번 재선정은 하나의 독립 사용자 목적을 완수하는 화면군(진입→작업→결과→이탈)을 기준으로 한다. 2026-12-06 추가 사용자 지시로 일반 전자책·PDF 뷰어·전자필기·문서 스캔은 별도 교보문고 계열 앱으로 분리한다. 종전 39개 검토 대상 중 4개 이관, 교육 앱 검토 대상은 35개(일반 24개와 GeoGebra 11개). 일반 19개 채택, 5개 중복 제외 후보; GeoGebra 6개 채택 작업공간(그중 Math Solver는 별도 비교), 5개 Suite 내부 모드로 보존한다. 앱 개수이지 실제 화면 수가 아니다. 기존 HITEL의 학습반/학습/AI 과외/족보 루트 유지. 배포 소스 변경 없음.
+기존 35개 기능군 문서는 참고 자료이며 개발 단위로 사용하지 않는다. 이번 재선정은 하나의 독립 사용자 목적을 완수하는 화면군(진입→작업→결과→이탈)을 기준으로 한다. 2026-12-06 추가 사용자 지시로 일반 전자책·PDF 뷰어·전자필기·문서 스캔은 별도 교보문고 계열 앱으로 분리한다. 종전 39개 검토 대상 중 4개 이관, 교육 앱 검토 대상은 36개(일반 24개와 GeoGebra 12개; 공식 Math Practice 추가 확인). 일반 19개 채택, 5개 중복 제외 후보. GeoGebra는 Suite 하나와 Suite에 없는 4개 작업공간(Math Solver, Math Practice, Notes, Lessons/Resources)을 유지하며, Classic의 고급 저작만 조건부 후보로 둔다. 5개 Suite 내 모드 및 Scientific은 별도 도입하지 않는다. 앱 개수이지 실제 화면 수가 아니다. 기존 HITEL의 학습반/학습/AI 과외/족보 루트 유지. 배포 소스 변경 없음.
 
 ## 1. 판정 규칙
 1. 화면 묶음은 진입화면, 목록/선택, 주요 작업, 결과, 저장/다시 열기 및 필수 하위 화면·상호작용을 통째로 범위 설정한다. 기능을 낱개로 추출해 새 화면에 조립하지 않는다.
@@ -39,32 +39,33 @@
 | A26 | Grammarly | 채택 | 글 입력 → 문장 오류 및 표현 검토 → 수정 | 콴다 첨삭 | 영작 및 글쓰기 편집 전체 흐름. |
 | A27 | StudyFetch | 제외 후보 | 자료 업로드 → 퀴즈/카드/계획 → 자료 기반 튜터 | Knowunity | 동일 학습 프로젝트는 Knowunity 우선. 독립 필수 흐름 확인 전 추가 도입하지 않음. |
 
-## 3. GeoGebra 11개
+## 3. GeoGebra Suite 기준 차집합 (12개 검토 항목)
 | ID | 앱 | 판정 | 독립 화면·사용 흐름 (기능 자료 기반 후보) | 경쟁 앱 | 선정 이유 및 제외 범위 |
 |---|---|---|---|---|---|
 | G01 | Graphing Calculator | Suite 모드로 포함 | 함수 입력 → 2D 그래프·슬라이더·값표 | Suite Graphing | 독립 패키지 중복 도입 제외; 모드의 전체 도구 보존 |
 | G02 | 3D Calculator | Suite 모드로 포함 | 공간 수식 → 입체 그래프/곡면 → 회전·조작 | Suite 3D | 독립 패키지 중복 도입 제외; 3D 화면 별도 진입 |
 | G03 | Calculator Suite | 채택 | 계산기 선택 → Graphing/3D/Geometry/CAS/Probability 모드 전환 | G01/G02/G06/G07/G08 | 5종 화면을 제공하는 공식 통합 구조. 다섯 사용 흐름을 화면별로 보존 |
 | G04 | Math Solver | 채택(별도 비교) | 사진/수식 → 단계별 풀이 → 결과·시각화 | 콴다 일반 사진 풀이 | 사용자 요구에 따라 수학 전용 풀이 흐름 보존. 콴다와 완전 대체 가능 시 재심; 일반 촬영 기능을 별도로 끼워 넣지 않음. |
-| G05 | Scientific | 채택 | 공학용 키패드 → 수치식·분수·함수 계산 → 결과 | Suite/CAS | 빠른 수치계산·제한 도구 화면 목적, 별도 유지. 시험 모드는 규정별 확인. |
+| G05 | Scientific | 별도 제외 | 수치·삼각함수·분수·통계·지수·로그 | Suite | 공식 비교표상 수치/함수/분수 계산 중복. 별도 키패드 화면 및 제한 계산기 도입 안 함. 시험 규정에서 필수인 경우에만 재심. |
 | G06 | CAS | Suite 모드로 포함 | 수식 입력 → 기호 계산·방정식·미적분 → 결과 | Suite CAS | 독립 패키지 중복 도입 제외; 기호 계산 화면 유지 |
 | G07 | Geometry | Suite 모드로 포함 | 점/선/도형 선택 → 작도 → 측정·변환 | Suite Geometry | 독립 패키지 중복 도입 제외; 작도 화면 유지 |
 | G08 | Probability | Suite 모드로 포함 | 분포 선택 → 파라미터·구간 → 확률/검정 | Suite Probability | 확률 전용 화면 유지; 공개 자료 기준 독립 앱이라고 단정하지 않음 |
-| G09 | Classic | 채택 | 고급 다중 뷰·스프레드시트·동적 수학자료 저작 | Suite | 학생 계산 화면과 저작자 도구가 다름. 일반 계산 중복 진입 제외; 저작 작업공간 자체 보존 |
-| G10 | Notes | 채택 | 수학 노트/판서 열기 → 수식·그래프/도형 도구 삽입 → 저장 | Gauth | 수학 도구 삽입 노트 작성이 핵심. 일반 PDF 필기·독서 화면은 교보문고 앱 범위이고, 수학 전용 Notes는 GeoGebra 전체 범위에 포함 |
+| G09 | Classic | 고급 저작만 조건부 | 사용자 정의 작도 도구 생성 → 도구 관리·내보내기(.ggt) | Suite | 일반 계산, 그래프, 3D, CAS, 스프레드시트까지 중복으로 제외. Classic 5에서만 완전 지원되는 도구 관리 등 별도 고급 교사용 저작 작업만 필요성 검증 후 채택. Classic 전체 추가 금지. |
+| G10 | Notes | 채택 | 수학 수업자료 작성 → 여러 페이지·수식·동적 계산기 삽입 → 저장 | Suite 내 계산도구 | 노트 저작·페이지 구성만 별도 목적. 계산기 영역은 Suite의 공식 임베드/허용 연동을 사용하며 별도 복제하지 않음. 일반 독서·PDF 필기는 교보문고 앱 범위. |
 | G11 | Lessons/Resources | 채택 | 동적 활동 선택/저작 → 배부 → 학생 조작·응답·진도 확인 | Classroom/Classic | 일반 학급 관리와 달리 동적 수학 활동 단위의 학습 흐름 |
+| G12 | Math Practice | 채택 | 수학 문제 선택 → 수식 직접 조작 → 단계별 실시간 검증·힌트 → 유사 문제 연습 | Suite CAS / Math Solver | 학생이 직접 풀이 단계의 등가변형을 수행하고 즉시 검증받는 학습용 독립 작업공간. 일반 계산·자동 정답 해설과 다름. |
 
-Suite는 Graphing, 3D, Geometry, CAS, Probability 5개의 공식 전환 모드를 제공한다. 단일 Suite 작업공간을 도입하고 5개 모드를 독립 진입 대상으로 남기는 것이 우선안이다. 단독 제품에서만 지원하는 필수 도구/시험 환경/입출력이 확인되면 해당 모드의 단독 구현 또는 허용 연동을 재심한다. Scientific, Math Solver, Classic, Notes, Lessons는 Suite의 단순 중복으로 치지 않는다. 각자 다른 행동 목표를 가진 작업공간이다.
+Suite는 Graphing, 3D, Geometry, CAS, Probability 다섯 모드를 이미 제공하고, 공식 비교표에서 수치·함수·분수 계산과 스프레드시트도 지원한다. 이를 단일 작업공간으로 채택하고 개별 계산기 앱을 별도로 개발하지 않는다. Scientific은 계산 기능이 겹치므로 제외. Classic은 공식 매뉴얼에서 Classic 5만 완전한 도구 관리가 가능하다고 확인한 고급 저작 작업에 한해 조건부 검토하고, 전체 앱을 추가하지 않는다. Math Solver는 자동 풀이·설명, Math Practice는 학생 직접 풀이·단계별 피드백, Notes는 수학 수업자료 저작, Lessons/Resources는 동적 수업 배부·실시간 학생 응답 관리만 보존한다. Math Solver와 콴다의 일반 문제풀이 중복 판정은 별도 실제 실행 비교 대상. 기존 공식 비교표는 공개 기능 수준이며 버전별 실제 실행 검증 전 완전 동등하다고 단정하지 않음.
 
 ## 4. 기존 HITEL 중앙 연결 경계(새 UI 시안이나 화면 구현 아님)
 - 학습반: 열품타/Google Classroom/Wayground/Brainly/클래스카드/GeoGebra Lessons
-- 학습: Knowunity/Quizlet/NotebookLM/Khan Academy/EBSi/말해보카/스픽/네이버 사전/PhET/GeoGebra Suite(5개 모드)/Scientific/Classic/Notes
+- 학습: Knowunity/Quizlet/NotebookLM/Khan Academy/EBSi/말해보카/스픽/네이버 사전/PhET/GeoGebra Suite(5개 모드)/Math Practice/Notes (Classic 고급 저작은 교사용 조건부)
 - AI 과외: 콴다/Gauth/Grammarly/GeoGebra Math Solver. 필요 시 학습 도구로 이동.
 - 족보: 풀다/기출탭탭. 일반 전자책/PDF 뷰어 및 스캔은 제외.
 - 개별 화면군은 한 곳에서 소유하되 다른 메뉴에서는 같은 화면군으로 이동할 수 있음. 화면군 내부 기능을 중앙에서 재조합하지 않음.
 
 ## 5. 다음 검증의 합격 기준 (실행 검증 미실시)
-각 독립 흐름에 대해 버전/플랫폼, 실제 진입 경로, 화면 목록과 전환, 전체 작업 성공 조건, 필수 하위 기능, 입력·출력, 오류·취소·복귀, 재실행·저장 여부, 기존 구현/허용된 연동 여부를 기록한다. 중복 후보는 기준 앱에서 동일 대표 시나리오가 처음부터 끝까지 성공하는지 비교 후 제외 확정한다. GeoGebra Suite의 다섯 모드는 각각 실제 도구와 작업을 확인한다. 앱별 실제 작업 성공 여부 확인 전 개발 완료 표시 금지.
+각 독립 흐름에 대해 버전/플랫폼, 실제 진입 경로, 화면 목록과 전환, 전체 작업 성공 조건, 필수 하위 기능, 입력·출력, 오류·취소·복귀, 재실행·저장 여부, 기존 구현/허용된 연동 여부를 기록한다. 중복 후보는 기준 앱에서 동일 대표 시나리오가 처음부터 끝까지 성공하는지 비교 후 제외 확정한다. GeoGebra Suite의 다섯 모드는 단일 제품에서 실제 도구와 작업을 확인한다. Scientific/개별 계산기 중복 도입 금지. Classic 전체 추가 금지; 고급 저작 작업의 필요성과 독립성만 확인한다. 앱별 실제 작업 성공 여부 확인 전 개발 완료 표시 금지.
 
 ## 6. 별도 교보문고 계열 앱으로 이관한 범위 (교육 앱 개발 대상 제외)
 - A10 Flexcil: 일반 PDF 뷰어·전자교재 열람·주석·필기.
@@ -75,6 +76,11 @@ Suite는 Graphing, 3D, Geometry, CAS, Probability 5개의 공식 전환 모드�
 - 이번 변경은 개발 범위의 분리이며 다른 프로젝트 코드로 실제 이동하거나 기존 배포를 수정하지 않았다.
 
 ## 7. 근거
+- GeoGebra 최신 제품 목록: https://www.geogebra.org/download
+- Math Practice: https://help.geogebra.org/hc/en-us/articles/15089771663645-Introducing-GeoGebra-Math-Practice
+- Classic 5 전용 완전한 도구 관리: https://geogebra.github.io/docs/manual/en/Tool_Manager_Dialog/
+- Notes: https://help.geogebra.org/hc/en-us/articles/10449195076893-Notes
+- Lessons: https://help.geogebra.org/hc/en-us/articles/8828154551965-Assign-GeoGebra-Resources
 기존 상세 출처: [기능 중복 분석](HITEL_EDUCATION_FEATURE_OVERLAP_20261206.md).
 - 풀다: https://play.google.com/store/apps/details?id=com.filledu.pulda2
 - 콴다 문제 검색: https://qandahelp.qanda.ai/hc/ko/articles/51692964153241
