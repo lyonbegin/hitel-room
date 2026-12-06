@@ -129,7 +129,7 @@ try:
     tap_desc("검색")
     field=wait(lambda:next((n for n in nodes() if n.get("class")=="android.widget.EditText"),None),"native search field")
     tap(field)
-    adb("shell","input","text","샘플%sPDF")
+    adb("shell","input","text","PDF")
     adb("shell","input","keyevent","4")
     wait(lambda:find_desc("도서 샘플 PDF"),"search result filtered",45)
     assert find_desc("도서 샘플 EPUB") is None
