@@ -1172,6 +1172,8 @@
   "graph_counts": {
     "parts": 40,
     "types": 420074,
+    "prototypes": 454985,
+    "parameters": 1029229,
     "method_refs": 1804910,
     "field_refs": 1018649,
     "class_defs": 301073,
@@ -1184,10 +1186,10 @@
     "field_occurrences": 4388139
   },
   "validation": {
-    "class_definitions_reconciled": true,
-    "method_definitions_reconciled": true,
-    "field_definitions_reconciled": true,
-    "interface_edges_reconciled": true,
+    "class_defs_reconciled": true,
+    "method_defs_reconciled": true,
+    "field_defs_reconciled": true,
+    "interfaces_reconciled": true,
     "invoke_occurrences_reconciled": true,
     "field_occurrences_reconciled": true,
     "sqlite_quick_check": "ok",
