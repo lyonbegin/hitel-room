@@ -1,0 +1,108 @@
+name: Original ebook Android integration environment
+on:
+  push:
+    branches: [feature/ebook-original-native-integration-20261206]
+    paths:
+      - '.github/workflows/ebook-original-native-environment.yml'
+      - 'ebook-original-integration/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sdk-and-emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Verify or install Android SDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p environment-evidence
+          sdkmanager --list_installed > environment-evidence/sdk-before.txt
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --list_installed > environment-evidence/sdk-after.txt
+          java -version
+          gradle --version
+          adb version
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+      - name: Enable KVM (same as successful ebook reader workflow)
+        run: |
+          set -euxo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+          ls -l /dev/kvm | tee environment-evidence/kvm.txt
+      - name: Build disposable SDK and signing probe (NOT integrated app)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/ebook-sdk-probe/classes /tmp/ebook-sdk-probe/dex
+          cd /tmp/ebook-sdk-probe
+          cat > AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kr.hitel.integration.envprobe">
+              <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
+              <application android:label="CI environment probe" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity android:name=".Probe" android:exported="true"/>
+              </application>
+          </manifest>
+          XML
+          cat > Probe.java <<'JAVA'
+          package kr.hitel.integration.envprobe;
+          public final class Probe extends android.app.Activity {
+              @Override public void onCreate(android.os.Bundle state) {
+                  super.onCreate(state);
+                  android.util.Log.i("HITEL_ENV_PROBE", "ACTIVITY_STARTED");
+                  android.widget.TextView t = new android.widget.TextView(this);
+                  t.setText("CI environment probe only");
+                  setContentView(t);
+              }
+          }
+          JAVA
+          SDK="$ANDROID_HOME/platforms/android-35/android.jar"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          javac --release 8 -cp "$SDK" -d classes Probe.java
+          "$BT/d8" --lib "$SDK" --output dex classes/kr/hitel/integration/envprobe/Probe.class
+          "$BT/aapt2" link -I "$SDK" --manifest AndroidManifest.xml -o unsigned.apk
+          cp unsigned.apk with-dex.apk
+          (cd dex && zip -q ../with-dex.apk classes.dex)
+          "$BT/zipalign" -f 4 with-dex.apk aligned.apk
+          keytool -genkeypair -keystore probe.jks -storepass android -keypass android -alias probe -dname "CN=CI disposable probe" -keyalg RSA -keysize 2048 -validity 7
+          "$BT/apksigner" sign --ks probe.jks --ks-pass pass:android --key-pass pass:android --out probe.apk aligned.apk
+          "$BT/apksigner" verify --verbose probe.apk
+          sha256sum probe.apk > "$GITHUB_WORKSPACE/environment-evidence/probe-sha256.txt"
+      - name: Android 14 emulator install and launch evidence
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
+          script: |
+            set -euxo pipefail
+            adb shell getprop sys.boot_completed | tee environment-evidence/boot.txt
+            grep -qx 1 environment-evidence/boot.txt
+            adb shell getprop ro.product.cpu.abilist | tee environment-evidence/abi.txt
+            adb shell getprop ro.dalvik.vm.native.bridge | tee environment-evidence/native-bridge.txt
+            adb install -r /tmp/ebook-sdk-probe/probe.apk | tee environment-evidence/install.txt
+            grep -q Success environment-evidence/install.txt
+            adb shell am start -W -n kr.hitel.integration.envprobe/.Probe | tee environment-evidence/launch.txt
+            adb logcat -d -s HITEL_ENV_PROBE:I | tee environment-evidence/logcat.txt
+            grep -q ACTIVITY_STARTED environment-evidence/logcat.txt
+            adb shell pm path kr.hitel.integration.envprobe | tee environment-evidence/package.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-integration-environment-evidence
+          path: environment-evidence/
