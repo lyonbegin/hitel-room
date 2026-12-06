@@ -93,5 +93,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: epub-feature-__MATRIX_CASE__-evidence
+          name: epub-feature-${{ matrix.case }}-evidence
           path: ebook-reader-system-validation/evidence/
