@@ -5,6 +5,7 @@
 | G0-01 | 9개 기본 APK SHA-256 및 매니페스트 식별 | PASS |
 | G0-02 | 필수 ABI/density 등 분할 APK 확보 | BLOCKED (7개) |
 | G0-03 | ADB 설치 및 cold launch, 정상 로그인/개인정보 권한 | NOT_RUN |
+| G0-04 | GitHub Actions Android emulator/KVM/ADB 환경 구동 및 증거 저장 | PASS |
 | G1-01 | 입력 ZIP 안 40 DEX 전체 class_defs와 정의 수 검증 | PASS |
 | G1-02 | 모든 코드 메서드의 DEX 명령 해석, invoke/field 집계와 SQLite 합계 검증 | PASS |
 | G1-03 | SQLite quick_check | PASS |
@@ -27,3 +28,9 @@
 
 런타임 기준 후보: Ubuntu 24.04, Temurin 17, API 34 이상, KVM, ADB/UIAutomator. 원본 APK ABI와 SDK·서버 요건에 맞춰 기기를 별도 선택. API 34 x86_64가 ARM-only 원본 모두를 실행할 수 있다고 가정하지 않는다.
 증거: 최종 commit 및 APK SHA-256, adb 설치 로그, UI hierarchy XML, 화면 캡처, logcat, 기능별 상태/데이터 검증, 결과 JSON. 정적 분석이나 mock 결과만으로 실서비스 기능 PASS 처리 금지. 게임화/Kahoot는 제외.
+
+## 환경 검증 증거 (2026-12-06)
+- Actions [47623499862](https://github.com/lyonbegin/hitel-room/actions/runs/47623499862): SUCCESS, emulator job 145999646934 SUCCESS.
+- [education-emulator-preflight artifact](https://github.com/lyonbegin/hitel-room/actions/runs/47623499862/artifacts/15976582409), SHA-256 `9d9adfc0503894dfb74ddcef95b4b958c28bf3b76bd69cd24d5acb7519bb73e2`.
+- 이 단계는 실행 환경에 한정한다. 참고 앱 설치·런타임 분석이나 자체 앱 APK 제작/기능 검증을 수행하지 않았으므로 관련 단계는 승격하지 않는다.
+- GitHub Actions에서 제공받은 APK 파일을 사용하려면 별도 접근 가능한 승인된 전송 경로가 필요하다. 소스 저장소에는 제3자 APK/리소스를 커밋하지 않는다.
