@@ -1,0 +1,176 @@
+{
+  "scope": "UI-only integrated APK; no functional engines; preserve Kyobo store as main; all screens of seven included apps mapped by function",
+  "status": "INCOMPLETE_SOURCE_COVERAGE",
+  "release_allowed": false,
+  "apps": [
+    {
+      "app": "교보문고",
+      "version": "3.2.23",
+      "package": "mok.android",
+      "status": "PARTIAL_STATIC_GRAPH",
+      "source_sha256": "fd73d78f1aacccc9b0ac35b425ab84d778f03f15edcf4016c6cf5b99dabe82cc",
+      "layout_resource_ids": 184,
+      "layout_variant_files": 195,
+      "xml_layout_reference_edges": 70,
+      "activity_declarations": 25,
+      "static_screen_entry_candidates": 9,
+      "runtime_screen_count": null,
+      "entries": [
+        {
+          "entry": "CodeReaderActivityV2",
+          "root": "res/Sb.xml",
+          "xml_closure": [
+            "res/O7.xml",
+            "res/Sb.xml",
+            "res/w4.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "ContactsActivity",
+          "root": "res/8A.xml",
+          "xml_closure": [
+            "res/8A.xml",
+            "res/O7.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "DebugLogCatActivity",
+          "root": "res/gJ.xml",
+          "xml_closure": [
+            "res/gJ.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "DebugSettingActivity",
+          "root": "res/Cn.xml",
+          "xml_closure": [
+            "res/Cn.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "IntroActivity",
+          "root": "res/jr.xml",
+          "xml_closure": [
+            "res/jr.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "MainActivity",
+          "root": "res/Xp.xml",
+          "xml_closure": [
+            "res/H1.xml",
+            "res/Xp.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "PermissionActivity",
+          "root": "res/bu.xml",
+          "xml_closure": [
+            "res/bu.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "SubBrowserActivity",
+          "root": "res/3m.xml",
+          "xml_closure": [
+            "res/3m.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        },
+        {
+          "entry": "VoiceSearchActivity",
+          "root": "res/7Q.xml",
+          "xml_closure": [
+            "res/7Q.xml",
+            "res/O7.xml"
+          ],
+          "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
+          "runtime_verified": false
+        }
+      ]
+    },
+    {
+      "app": "교보eBook",
+      "version": "3.9.14",
+      "role": "책장·리더",
+      "scope": "all original screen types",
+      "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
+      "runtime_screen_count": null,
+      "entries": []
+    },
+    {
+      "app": "FBReader",
+      "version": "4.0 beta 80",
+      "role": "EPUB",
+      "scope": "all original screen types",
+      "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
+      "runtime_screen_count": null,
+      "entries": []
+    },
+    {
+      "app": "알라딘",
+      "version": "2026.6.11",
+      "role": "도서·서재",
+      "scope": "all original screen types",
+      "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
+      "runtime_screen_count": null,
+      "entries": []
+    },
+    {
+      "app": "YES24",
+      "version": "3.4.41",
+      "role": "도서·PDF",
+      "scope": "all original screen types",
+      "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
+      "runtime_screen_count": null,
+      "entries": []
+    },
+    {
+      "app": "리디",
+      "version": "26.11.4",
+      "role": "도서·만화",
+      "scope": "all original screen types",
+      "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
+      "runtime_screen_count": null,
+      "entries": []
+    },
+    {
+      "app": "윌라",
+      "version": "3.9.107",
+      "role": "오디오북",
+      "scope": "all original screen types",
+      "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
+      "runtime_screen_count": null,
+      "entries": []
+    }
+  ],
+  "excluded": [
+    "밀리의 서재"
+  ],
+  "historical_archives": [
+    "ebook_module_catalog_phase1.zip",
+    "ebook_module_catalog_phase2.zip",
+    "ebook_module_catalog_phase3.zip"
+  ],
+  "limitations": [
+    "Historical archive names recovered; contents unavailable. Missing entries must not be interpreted as zero screens.",
+    "XML resource count is not screen count. Method-local references and XML closure are static candidates, not proof of actual complete UI.",
+    "WebView route enumeration, fragment navigation, dynamic states, framework-specific UI, runtime comparison outstanding.",
+    "Do not ship a placeholder APK or declare complete coverage."
+  ]
+}
