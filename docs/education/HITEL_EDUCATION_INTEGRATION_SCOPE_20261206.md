@@ -39,10 +39,9 @@
 | A25 | EBSi | 전 과목 강좌·해설 | com.coden.android.ebs |
 | A26 | Grammarly | 영작·서술형 첨삭 | com.grammarly.android.keyboard |
 | A27 | StudyFetch | 교재→시험·학습자료 생성 | com.studyfetch.mobile.v2 |
+| A29 | 클래스팅 | 학습반 중심: 학급·소통·과제·평가·리포트 | https://www.classting.com/ |
 
 이관 목록: Flexcil, Goodnotes, Adobe Scan, 기존 교보문고 작업. 문항 촬영·시험 문제 풀이 및 수학 전용 GeoGebra Notes는 독립 학습 작업으로 유지한다.
-
-| A29 | 클래스팅 | 학습반 중심: 학급·소통·과제·평가·리포트 | https://www.classting.com/ |
 
 ## GeoGebra: Suite 기준 차집합 (12개 검토 항목)
 
