@@ -60,7 +60,7 @@ def screenshot(name):
 
 def resumed(activity):
     s=adb("shell","dumpsys","activity","activities")
-    return any(activity in line and "ResumedActivity" in line for line in s.splitlines())
+    return any(activity in line and ("ResumedActivity" in line or "mResumedActivity" in line) for line in s.splitlines())
 
 def red_pixels(path):
     im=Image.open(path).convert("RGB")
@@ -113,6 +113,8 @@ def open_reader(title,engine,format_key):
 try:
     adb("install","-r","upstream.apk")
     adb("shell","pm","clear",PKG)
+    adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed")
+    adb("shell","pm","grant",PKG,"android.permission.POST_NOTIFICATIONS")
     adb("logcat","-c")
     adb("shell","am","start","-W","-n",PKG+"/org.readium.r2.testapp.HitelMainActivity")
     wait(lambda:find_text("테스트 샘플 도서"),"native home screen",60)
