@@ -1,0 +1,174 @@
+name: HITEL Education static migration (pinned Railway final)
+on:
+  push:
+    branches: [deploy/education-static-pages-20261206]
+    paths: [.github/workflows/hitel-education-static-migration-20261206.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages-hitel-room
+  cancel-in-progress: false
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact final Railway education source
+        uses: actions/checkout@v4
+        with:
+          ref: cc875042ee94976c07a277282357f465e90d2150
+          path: education-src
+          persist-credentials: false
+      - name: Checkout existing main Pages frontend
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build education without modifying original UI source
+        working-directory: education-src
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = cc875042ee94976c07a277282357f465e90d2150
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('tools/build_hitel_education_pages.py')
+          s=p.read_text()
+          old='BASE = "/" + repo_name + "/"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'BASE = "/" + repo_name + "/education/"'))
+          PY
+          python tools/build_hitel_education_pages.py
+          git restore tools/build_hitel_education_pages.py
+          git diff --exit-code -- public tools
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('_pages_site')
+          # Preserve query routing when a requested screen is registered by a later UI module.
+          for name in ['index.html','ypt-rebuild.html']:
+              p=root/name
+              s=p.read_text()
+              s=s.replace('<script src=', '<script>window.__HITEL_PAGES_REQUESTED_SCREEN = new URLSearchParams(location.search).get("screen");</script>\n<script src=',1)
+              s=s.replace('</body>','<script>if(window.__HITEL_PAGES_REQUESTED_SCREEN && window.YPT_GRAPH && window.YPT_GRAPH[window.__HITEL_PAGES_REQUESTED_SCREEN] && state.screen !== window.__HITEL_PAGES_REQUESTED_SCREEN){go(window.__HITEL_PAGES_REQUESTED_SCREEN);}</script>\n</body>',1)
+              p.write_text(s)
+          # A static host cannot execute question-answer POST requests.
+          p=root/'pages-zocbo-static-adapter.js'
+          s=p.read_text()
+          anchor='    // Only intercept the unavailable Railway Zocbo API on this origin.'
+          assert anchor in s
+          s=s.replace(anchor,'    if (url.origin === location.origin && url.pathname === "/api/education/ask") return restrictedError();\n'+anchor)
+          p.write_text(s)
+          manifest=json.loads((root/'data/catalog-v3/manifest.json').read_text())
+          assert manifest['counts']=={'series':370,'books':1739,'materials':2154}
+          assert len(manifest['files'])==40
+          (root/'migration-version.json').write_text(json.dumps({'source_commit':'cc875042ee94976c07a277282357f465e90d2150','hosting':'GitHub Pages','catalog':manifest['counts'],'live_apis':False},ensure_ascii=False))
+          PY
+      - name: Preserve existing Pages frontend and independent services
+        working-directory: main-src
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund --ignore-scripts
+          npx vite build --base=/hitel-room/
+          mkdir -p dist/hitel-chatgpt-login dist/ixio-qa-login
+          cp hitel-chatgpt-login/index.html dist/hitel-chatgpt-login/index.html
+          cp ixio-qa-login/index.html dist/ixio-qa-login/index.html
+          git fetch --depth=1 origin gh-pages:refs/remotes/origin/gh-pages
+          for directory in artemis hitel-api-monitor expression2-offline docs/ixio-public-api docs/hitel-chatgpt-login; do
+            if git cat-file -e "origin/gh-pages:$directory" 2>/dev/null; then
+              git archive origin/gh-pages "$directory" | tar -xf - -C dist
+            fi
+          done
+          test -s dist/index.html
+          test -s dist/hitel-api-monitor/index.html
+          test -s dist/ixio-qa-login/index.html
+          test -s dist/hitel-chatgpt-login/index.html
+          test ! -e dist/education
+          mkdir dist/education
+          cp -a ../education-src/_pages_site/. dist/education/
+          touch dist/.nojekyll
+          echo "PRESERVED_EXISTING_PAGES_AND_ADDED_EDUCATION"
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Validate static UI routes and catalog in Chromium
+        run: |
+          set -euo pipefail
+          mkdir -p smoke/hitel-room evidence
+          cp -a main-src/dist/. smoke/hitel-room/
+          python -m http.server 8767 --bind 127.0.0.1 --directory smoke > /tmp/hitel-pages-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" || true' EXIT
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          base='http://127.0.0.1:8767/hitel-room/education/'
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for route in ('groups','bankSearch','bankExamExplore','groupAITutor','bankSchoolPractice'):
+                  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+                  errors=[]
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:8767/') else r.abort())
+                  page.goto(base+'?screen='+route+'&group=demo-five&session=session-example',wait_until='domcontentloaded')
+                  page.wait_for_function('state.screen === '+repr(route),timeout=15000)
+                  assert page.locator('#phone .hxs-nav button').all_text_contents()
+                  assert page.evaluate('HITEL_SHELL_INSPECT().bottomMenu')==['학습반','학습','AI 과외','족보']
+                  if route=='groupAITutor':
+                      page.wait_for_function('HITEL_OWNED_CATALOG_INSPECT().loaded',timeout=25000)
+                      c=page.evaluate('HITEL_OWNED_CATALOG_INSPECT()')
+                      assert (c['countBooks'],c['countMaterials'],c['countSeries'])==(1739,2154,370),c
+                  if route=='bankExamExplore':
+                      assert page.locator('#phone .hxe-screen').count()==1
+                      assert page.locator('#phone .hsc-types button').count()==6
+                  assert not errors,(route,errors)
+                  page.screenshot(path='evidence/'+route+'.png',full_page=True)
+                  print('PASS_ROUTE',route)
+                  page.close()
+              browser.close()
+          PY
+      - name: Upload migration evidence and recoverable static snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitel-education-static-final
+          path: |
+            evidence/
+            main-src/dist/education/
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: main-src/dist
+  deploy:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Deploy only to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@v4
+      - name: Verify public education URL
+        run: |
+          set -euo pipefail
+          base=https://lyonbegin.github.io/hitel-room/education
+          for i in $(seq 1 18); do
+            if curl -fsSL --max-time 15 "$base/migration-version.json" -o /tmp/hitel-version.json && grep -q cc875042ee94976c07a277282357f465e90d2150 /tmp/hitel-version.json; then
+              curl -fsSL "$base/?screen=bankExamExplore&group=demo-five&session=session-example" | grep -q 'hitel-exam-hub.js'
+              curl -fsSL "$base/data/catalog-v3/manifest.json" -o /tmp/hitel-manifest.json
+              echo "VERIFIED_PUBLIC_EDUCATION=$base/"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
