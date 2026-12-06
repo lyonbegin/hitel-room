@@ -37,6 +37,7 @@ jobs:
           python3 -m venv --system-site-packages .venv
           .venv/bin/python -c 'import PIL' || .venv/bin/pip install Pillow
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          command -v tesseract || (sudo apt-get update && sudo apt-get install -y tesseract-ocr)
           .venv/bin/python fixtures.py
       - name: Enable KVM using verified PDF runner configuration
         run: |
