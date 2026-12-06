@@ -21,6 +21,10 @@ jobs:
             "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
           bash ebook-ui-preview/build.sh
+      - name: Normalize checksum to artifact filename
+        run: |
+          cd ebook-ui-preview/build
+          sha256sum HITEL-Ebook-UI-Preview.apk > apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: ebook-resource-preview-PROTOTYPE-no-originals
@@ -29,4 +33,36 @@ jobs:
             ebook-ui-preview/build/apk.sha256
       - name: Record actual scope
         run: |
-          echo "Build only. Original APKs are NOT included in this public CI artifact. Runtime screen tests NOT RUN." >> "$GITHUB_STEP_SUMMARY"
+          echo "Original APKs are NOT included in this public CI artifact. Runtime job validates prototype launch only." >> "$GITHUB_STEP_SUMMARY"
+  runtime:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ebook-resource-preview-PROTOTYPE-no-originals
+          path: ebook-preview-build
+      - name: Enable KVM using verified PDF runner configuration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Install and launch prototype using previously successful ebook runtime configuration
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
+          script: bash ebook-ui-preview/emulator-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ebook-preview-runtime-evidence
+          path: runtime-evidence/
