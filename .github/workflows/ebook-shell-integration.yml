@@ -37,6 +37,7 @@ jobs:
           /tmp/ebook-fixtures-venv/bin/python fixtures.py
           mkdir -p ../upstream-readium/test-app/src/main/assets/hitel-samples
           cp fixtures/sample.epub fixtures/sample.pdf fixtures/sample.cbz fixtures/sample.zab ../upstream-readium/test-app/src/main/assets/hitel-samples/
+          test "$(find ../upstream-readium/test-app/src/main/assets/hitel-samples -type f | wc -l)" -eq 4
           ls -lh ../upstream-readium/test-app/src/main/assets/hitel-samples/
       - name: Build upstream reader system using its own Gradle wrapper
         run: |
@@ -100,7 +101,7 @@ jobs:
           cd ebook-reader-system-validation
           cp ../reader-build/upstream.apk .
           python3 ../ebook-reader-hub/prepare_tests.py .
-          python3 -m py_compile fixtures.py ../ebook-shell-integration/shelf_e2e.py
+          python3 -m py_compile fixtures.py ../ebook-app-shell/app_e2e.py
           python3 -m venv --system-site-packages .venv
           .venv/bin/python -c 'import PIL' || .venv/bin/pip install Pillow
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
@@ -121,9 +122,11 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
-          script: bash -e -c 'cd ebook-reader-system-validation; mkdir -p evidence; python3 -m http.server 8765 --bind 127.0.0.1 --directory fixtures > evidence/http.log 2>&1 & .venv/bin/python ../ebook-shell-integration/shelf_e2e.py | tee evidence/result.log; test "${PIPESTATUS[0]}" -eq 0'
+          script: bash -e -c 'cd ebook-reader-system-validation; .venv/bin/python ../ebook-app-shell/app_e2e.py | tee ../hitel-ui-evidence.log; test "${PIPESTATUS[0]}" -eq 0'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shared-bookshelf-runtime
-          path: ebook-reader-system-validation/evidence/
+          name: hitel-native-app-ui-runtime
+          path: |
+            hitel-ui-evidence.log
+            ebook-reader-system-validation/hitel-ui-evidence/
