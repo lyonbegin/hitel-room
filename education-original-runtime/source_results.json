@@ -1,0 +1,287 @@
+[
+  {
+    "name": "original-notebook-evidence",
+    "id": 15980185479,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 3,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322256
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322209
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319290
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319289
+      }
+    ]
+  },
+  {
+    "name": "original-suite-evidence",
+    "id": 15979796767,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 1,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322205
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319401
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 320054
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319284
+      }
+    ]
+  },
+  {
+    "name": "original-pulda-evidence",
+    "id": 15979771773,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 4,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319282
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319351
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319393
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319390
+      }
+    ]
+  },
+  {
+    "name": "original-classting-evidence",
+    "id": 15979582252,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 4,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 328662
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319990
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322241
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319283
+      }
+    ]
+  },
+  {
+    "name": "original-speak-evidence",
+    "id": 15979557261,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 1,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322254
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322254
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319349
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319386
+      }
+    ]
+  },
+  {
+    "name": "original-malhaeboca-evidence",
+    "id": 15979477556,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 4,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319348
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319339
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 320106
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319399
+      }
+    ]
+  },
+  {
+    "name": "original-qanda-evidence",
+    "id": 15979439164,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 3,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 320102
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322240
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322962
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319400
+      }
+    ]
+  },
+  {
+    "name": "original-gauth-evidence",
+    "id": 15979209708,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 4,
+    "attempts": [
+      {
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ]
+  },
+  {
+    "name": "original-solver-evidence",
+    "id": 15978714801,
+    "status": "BLOCKED_NO_EXACT_SOURCE",
+    "found": 0,
+    "required": 4,
+    "attempts": [
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319272
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 322188
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319350
+      },
+      {
+        "type": "text/html; charset=utf-8",
+        "matched": 0,
+        "http": 200,
+        "bytes": 319354
+      }
+    ]
+  }
+]
