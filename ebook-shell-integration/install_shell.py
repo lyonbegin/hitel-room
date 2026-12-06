@@ -47,9 +47,17 @@ replace(src/"bookshelf/BookshelfFragment.kt","""val intent = ReaderActivityContr
                     event.arguments.bookId
                 )""")
 replace(src/"bookshelf/BookshelfFragment.kt","import org.readium.r2.testapp.reader.ReaderActivityContract\n","")
-# Verify the only tracked application changes are integration boundary files.
-allowed={"Application.kt","HitelMainActivity.kt","AndroidManifest.xml","bookshelf/BookshelfViewModel.kt","bookshelf/BookshelfFragment.kt","utils/ImportActivity.kt"}
-changed=subprocess.check_output(["git","-C",str(root),"diff","--name-only"],text=True).splitlines()
-prefix="test-app/src/main/java/org/readium/r2/testapp/"
-assert set(changed)=={prefix+x for x in allowed},changed
+# Verify that no original reader engine or rendering source was modified.
+allowed={
+    "test-app/src/main/AndroidManifest.xml",
+    "test-app/src/main/java/org/readium/r2/testapp/Application.kt",
+    "test-app/src/main/java/org/readium/r2/testapp/HitelMainActivity.kt",
+    "test-app/src/main/java/org/readium/r2/testapp/bookshelf/BookshelfViewModel.kt",
+    "test-app/src/main/java/org/readium/r2/testapp/bookshelf/BookshelfFragment.kt",
+    "test-app/src/main/java/org/readium/r2/testapp/utils/ImportActivity.kt",
+    "test-app/src/main/java/org/readium/r2/testapp/hitel/ReaderHub.kt",
+}
+status=subprocess.check_output(["git","-C",str(root),"status","--short"],text=True).splitlines()
+changed={line[3:] for line in status}
+assert changed == allowed, (changed, allowed)
 print("READER_ENGINE_SOURCE_UNCHANGED",flush=True)
