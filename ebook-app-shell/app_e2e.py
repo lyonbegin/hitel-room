@@ -146,7 +146,7 @@ try:
     # Verify library persistence after process death and relaunch.
     adb("shell","am","force-stop",PKG)
     adb("shell","am","start","-W","-n",PKG+"/org.readium.r2.testapp.HitelMainActivity")
-    wait(lambda:find_desc("도서 샘플 EPUB") and find_desc("도서 샘플 PDF") and find_desc("도서 샘플 만화") and find_desc("도서 샘플 오디오북"),"four books survive app restart",90)
+    wait(lambda:all(find_desc("도서 "+title) is not None for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]),"four books survive app restart",90)
     screenshot("04-persistent-bookshelf")
     print("NATIVE_APP_SHELL_FOUR_READERS_AND_PERSISTENCE_PASS",flush=True)
 finally:
