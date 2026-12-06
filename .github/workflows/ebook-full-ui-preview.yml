@@ -1,0 +1,28 @@
+name: Ebook source-resource UI preview (prototype)
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/ebook-full-ui-preview-20261206]
+    paths: [ebook-ui-preview/**, .github/workflows/ebook-full-ui-preview.yml]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and sign resource-only prototype
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          bash ebook-ui-preview/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ebook-resource-preview-PROTOTYPE-no-originals
+          path: |
+            ebook-ui-preview/build/HITEL-Ebook-UI-Preview.apk
+            ebook-ui-preview/build/apk.sha256
+      - name: Record actual scope
+        run: |
+          echo "Build only. Original APKs are NOT included in this public CI artifact. Runtime screen tests NOT RUN." >> "$GITHUB_STEP_SUMMARY"
