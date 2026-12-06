@@ -383,6 +383,10 @@ class HitelMainActivity : AppCompatActivity() {
             raw == "sample.pdf" || raw.endsWith(".pdf") -> "샘플 PDF"
             raw == "sample.cbz" || raw.endsWith(".cbz") -> "샘플 만화"
             raw.contains("native audio") || raw.endsWith(".zab") -> "샘플 오디오북"
+            book.rawMediaType.contains("pdf", true) -> "샘플 PDF"
+            book.rawMediaType.contains("comic", true) || book.rawMediaType.contains("cbz", true) -> "샘플 만화"
+            book.rawMediaType.contains("audiobook", true) -> "샘플 오디오북"
+            book.rawMediaType.contains("epub", true) -> "샘플 EPUB"
             else -> book.title ?: "제목 없음"
         }
     }
