@@ -1,0 +1,282 @@
+{
+  "apps": [
+    {
+      "zip": "01-MathSolver.zip",
+      "package": "org.geogebra.math.solver",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "e8bca7cecf79a2a198c23eebe40d6c4309c0900177f3a67452ed662537891b5e",
+          "match": true
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "sha256": "0c2458cee0be8528e3d3941170564954a87f8266ab33895c9dbe148af0822f58",
+          "match": true
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "sha256": "f74b85acdfe3c087c3194a35630b0ac79b2e7a4bdd32f1ed5acac486800d4d69",
+          "match": true
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "sha256": "0be0aa1ea303b89050f628b3d201d33a2ae721d5e41577a79a2c22c8b407807f",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 163,
+        "layout": 47,
+        "html": 6,
+        "js_bundle": 153
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "02-NotebookLM.zip",
+      "package": "com.google.android.apps.labs.language.tailwind",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "3dd017a781b9b1f5abdca4732b16c5080951888a716040a81f005251c4009214",
+          "match": true
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "sha256": "e7a78d34f67e295588cb287fbf9a22f4cef3ed4bb990fefcb8e0c2a6e53acd40",
+          "match": true
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "sha256": "cfadc9b0196d66d5b04f116a0aecdfaf0168412be52652e47ca3608922f2f3de",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 796,
+        "layout": 0,
+        "html": 0,
+        "js_bundle": 0
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "03-Pulda.zip",
+      "package": "com.filledu.pulda2",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "16ca4a0070491e3a90b6ebf755fccfe7586f18646624b0eb150033eba12c9b4d",
+          "match": true
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "sha256": "66d8fb9afbe645896a17cc710fbfb186c4897cb16cc37695509456290008f3ed",
+          "match": true
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "sha256": "9f6868a74fda7a0707d336698df9dbc65e6a0fea5d9615d70fcd9baf787895f7",
+          "match": true
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "sha256": "0fa62ad6a6db155a294c81e95a76a16a87f655e6fd9aaedd5e1375d6415965fd",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 560,
+        "layout": 116,
+        "html": 3,
+        "js_bundle": 6
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "04-Qanda.zip",
+      "package": "com.mathpresso.qanda",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "aa230dfd84e58a261c822dc603ae5903f51335dc488d18686304c23f36b2004c",
+          "match": true
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "sha256": "5f2e4af228710e5e36a9ddbf59f05f1938d059cc5c962e25446ceeafaafdc98c",
+          "match": true
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "sha256": "79955d20025d11b8f895e4f2bc74c7b5a000b396caa2e0cabaf53a7b51096c47",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 3047,
+        "layout": 1519,
+        "html": 3,
+        "js_bundle": 5
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "05-Speak.zip",
+      "package": "com.selabs.speak",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "aeea1073238d58a55b19124907ecd9a363cf5a66d5f2ef956b0729bb729c6d53",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 2721,
+        "layout": 0,
+        "html": 0,
+        "js_bundle": 0
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "06-Classting.zip",
+      "package": "com.Classting",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "b61847059ea4864dd400179bfa5f58e4ed94f4809b2f105d77873cfc19676cf9",
+          "match": true
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "sha256": "793990295646b11e2a1ba1c50b08d6678df8c7f3512556e4105c68251b4e9360",
+          "match": true
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "sha256": "65ccfde924542cd3d50b2bbfbebd21f67beb1b9c040af4d796b98a4b6a8f5843",
+          "match": true
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "sha256": "c8e3c5c8f67f95ca0fce2f89f126a40bde947f361690420dcf31d65f9f391e7f",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 1130,
+        "layout": 291,
+        "html": 1,
+        "js_bundle": 4
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "07-Gauth.zip",
+      "package": "com.education.android.h.intelligence",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "4df07cc5125de044dab4d805f0a61171df19ea98afe5466a864e6fda3a9b69d6",
+          "match": true
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "sha256": "d1d8f3d5ca89ccd67086d37709ef7430a6801cc6229b444b0315729a3d4acad5",
+          "match": true
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "sha256": "a3b2bc64507770d06d30998d779886fa8e0c880d4e8b50282a758421f0a52724",
+          "match": true
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "sha256": "a817039ba8f3764fdee6c218e0d5ebcd82b4437273d1668fc110730cd63ada97",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 1662,
+        "layout": 704,
+        "html": 26,
+        "js_bundle": 230
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "08-GeoGebra.zip",
+      "package": "org.geogebra.android.calculator.suite",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "59e80679edc94cac21e384ae9ed78ee97420308d1d7c5ff6b156a301cae414b7",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 1172,
+        "layout": 0,
+        "html": 0,
+        "js_bundle": 1
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    },
+    {
+      "zip": "09-Malhaeboca.zip",
+      "package": "kr.epopsoft.word",
+      "zip_match": true,
+      "files": [
+        {
+          "filename": "base.apk",
+          "sha256": "a13ee0c24de73ae1e669f437ce99cb0b0f8381651ae26c9cd18b9e662490e930",
+          "match": true
+        },
+        {
+          "filename": "split_config.arm64_v8a.apk",
+          "sha256": "050cbc49e49cf0ff30592f99f9550fd641d1bcbdd9e70513fac561be36d610f6",
+          "match": true
+        },
+        {
+          "filename": "split_config.ko.apk",
+          "sha256": "258e8e7d5200e3261d3f1a51b448442839f145a249c9939738bb7624081522af",
+          "match": true
+        },
+        {
+          "filename": "split_config.xxhdpi.apk",
+          "sha256": "c4a1c54433c5a374e70cde1b8453c0c07da93af92d9612b3f362e2188f18e60c",
+          "match": true
+        }
+      ],
+      "counts": {
+        "xml": 458,
+        "layout": 152,
+        "html": 0,
+        "js_bundle": 5
+      },
+      "status": "EXACT_INPUT_VERIFIED",
+      "runtime": "NOT_RUN"
+    }
+  ],
+  "verified_archives": 9,
+  "verified_apks": 28,
+  "runtime": "NOT_RUN"
+}
