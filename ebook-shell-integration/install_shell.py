@@ -55,7 +55,8 @@ allowed={
     "test-app/src/main/java/org/readium/r2/testapp/bookshelf/BookshelfViewModel.kt",
     "test-app/src/main/java/org/readium/r2/testapp/bookshelf/BookshelfFragment.kt",
     "test-app/src/main/java/org/readium/r2/testapp/utils/ImportActivity.kt",
-    "test-app/src/main/java/org/readium/r2/testapp/hitel/ReaderHub.kt",
+    "test-app/src/main/java/org/readium/r2/testapp/hitel/",
+    "test-app/src/main/assets/hitel-samples/",
 }
 status=subprocess.check_output(["git","-C",str(root),"status","--short"],text=True).splitlines()
 changed={line[3:] for line in status}
