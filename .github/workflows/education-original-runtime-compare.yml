@@ -1,0 +1,61 @@
+name: Original education APK runtime comparison
+on:
+  push:
+    branches: [feature/education-original-runtime-compare-20261206]
+    paths: ['.github/workflows/education-original-runtime-compare.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        include:
+          - {app: classting, pkg: com.Classting}
+          - {app: pulda, pkg: com.filledu.pulda2}
+          - {app: qanda, pkg: com.mathpresso.qanda}
+          - {app: suite, pkg: org.geogebra.android.calculator.suite}
+          - {app: solver, pkg: org.geogebra.math.solver}
+          - {app: malhaeboca, pkg: kr.epopsoft.word}
+          - {app: speak, pkg: com.selabs.speak}
+          - {app: gauth, pkg: com.education.android.h.intelligence}
+          - {app: notebook, pkg: com.google.android.apps.labs.language.tailwind}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obtain original exact hash set
+        id: source
+        continue-on-error: true
+        run: python3 education-original-runtime/obtain.py "${{ matrix.pkg }}"
+      - name: Enable KVM
+        if: steps.source.outcome == 'success'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install exact originals and collect real screens
+        if: steps.source.outcome == 'success'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 8192M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb shell getprop ro.product.cpu.abilist | tee runtime-evidence/abi.txt
+            adb install-multiple original-input/*.apk | tee runtime-evidence/install.txt
+            python3 education-original-runtime/explore.py "${{ matrix.pkg }}"
+      - name: Preserve all results including blocked source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-${{ matrix.app }}-evidence
+          path: runtime-evidence/
+          if-no-files-found: error
+          retention-days: 14
