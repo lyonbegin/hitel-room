@@ -6,8 +6,9 @@ mode = sys.argv[1]
 root = Path("evidence"); root.mkdir(exist_ok=True)
 pkg = "org.readium.r2reader"
 def adb(*args, binary=False):
-    return sp.check_output(["adb",*args], stderr=sp.STDOUT, text=not binary)
+    return sp.check_output(["adb",*args], stderr=sp.STDOUT, text=not binary, timeout=45)
 def dump():
+    adb("shell","rm","-f","/sdcard/window.xml")
     adb("shell","uiautomator","dump","/sdcard/window.xml")
     data = adb("shell","cat","/sdcard/window.xml")
     (root/"last-ui.xml").write_text(data)
@@ -20,7 +21,8 @@ def wait(fn, desc, seconds=75):
         try:
             v=fn()
             if v is not None and v is not False: return v
-        except (sp.CalledProcessError, ET.ParseError): pass
+        except (sp.CalledProcessError, sp.TimeoutExpired, ET.ParseError) as exc:
+            print("UI_PROBE_RETRY", repr(exc), flush=True)
         time.sleep(1)
     raise RuntimeError("Timeout: "+desc)
 def click(n):
@@ -49,7 +51,6 @@ def swipe(axis):
     coords=(int(w*.82),h//2,int(w*.18),h//2) if axis=="horizontal" else (w//2,int(h*.8),w//2,int(h*.2))
     adb("shell","input","swipe",*map(str,coords),"450")
 def color_present(color):
-    dismiss_immersive()
     im=Image.open(snap("comic-"+color)).convert("RGB"); im.thumbnail((200,200))
     pixels=list(im.getdata())
     count=sum(1 for r,g,b in pixels if (r>150 and g<90 and b<90) if color=="red") if color=="red" else sum(1 for r,g,b in pixels if b>150 and r<90 and g<90)
@@ -75,7 +76,7 @@ try:
     click(card)
     wait(activity,"actual reader foreground activity")
     time.sleep(2)
-    dismiss_immersive()
+    wait(lambda: (dismiss_immersive(), True)[1], "initial reader UI probe", 90)
     snap("reader-open")
     if mode=="epub":
         wait(lambda:marker("EPUB FIRST CHAPTER MARKER"),"first chapter rendered and accessible")
