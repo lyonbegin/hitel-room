@@ -1,0 +1,64 @@
+name: Ebook native shell runtime verification (reuse verified APK)
+on:
+  push:
+    branches: [feature/ebook-native-module-smoke-20261130]
+    paths:
+      - '.github/workflows/ebook-shell-runtime-reuse.yml'
+      - 'ebook-app-shell/app_e2e.py'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  reader-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download previously built APK whose app sources are unchanged
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 47603554917
+          github-token: ${{ github.token }}
+          name: shared-bookshelf-build
+          path: reader-build
+      - name: Verify source boundary and APK digest; prepare synthetic publications
+        run: |
+          set -euxo pipefail
+          git diff --quiet 0d8c47672bb66939ba52c4d802f1582e545f48f2 HEAD -- . ':(exclude)ebook-app-shell/app_e2e.py' ':(exclude).github/workflows/ebook-shell-runtime-reuse.yml'
+          expected=$(awk '{print $1}' reader-build/apk.sha256)
+          echo "$expected  reader-build/upstream.apk" | sha256sum -c -
+          echo "REUSED_APK_SHA256=$expected" | tee reader-build/reused-apk-validation.txt
+          cd ebook-reader-system-validation
+          cp ../reader-build/upstream.apk .
+          python3 ../ebook-reader-hub/prepare_tests.py .
+          python3 -m py_compile fixtures.py ../ebook-app-shell/app_e2e.py
+          python3 -m venv --system-site-packages .venv
+          .venv/bin/python -c 'import PIL' || .venv/bin/pip install Pillow
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          .venv/bin/python fixtures.py
+      - name: Enable KVM using verified emulator configuration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Test installed native shell, four readers and persistence
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
+          script: bash -e -c 'cd ebook-reader-system-validation; .venv/bin/python ../ebook-app-shell/app_e2e.py | tee ../hitel-ui-evidence.log; test "${PIPESTATUS[0]}" -eq 0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hitel-native-app-ui-runtime-reuse
+          path: |
+            hitel-ui-evidence.log
+            ebook-reader-system-validation/hitel-ui-evidence/
+            reader-build/reused-apk-validation.txt
