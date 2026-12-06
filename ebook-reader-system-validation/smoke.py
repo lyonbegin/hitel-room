@@ -5,8 +5,8 @@ from PIL import Image
 mode = sys.argv[1]
 root = Path("evidence"); root.mkdir(exist_ok=True)
 pkg = "org.readium.r2reader"
-def adb(*args, binary=False):
-    return sp.check_output(["adb",*args], stderr=sp.STDOUT, text=not binary)
+def adb(*args, binary=False, timeout=90):
+    return sp.check_output(["adb",*args], stderr=sp.STDOUT, text=not binary, timeout=timeout)
 def dump():
     adb("shell","uiautomator","dump","/sdcard/window.xml")
     data = adb("shell","cat","/sdcard/window.xml")
@@ -20,7 +20,7 @@ def wait(fn, desc, seconds=75):
         try:
             v=fn()
             if v is not None and v is not False: return v
-        except (sp.CalledProcessError, ET.ParseError): pass
+        except (sp.CalledProcessError, sp.TimeoutExpired, ET.ParseError): pass
         time.sleep(1)
     raise RuntimeError("Timeout: "+desc)
 def click(n):
