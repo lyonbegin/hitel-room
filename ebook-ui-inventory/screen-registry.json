@@ -1,5 +1,5 @@
 {
-  "scope": "UI-only integrated APK; no functional engines; preserve Kyobo store as main; all screens of seven included apps mapped by function",
+  "scope": "UI-only APK, Kyobo bookstore main, exhaustive inventory of all eight original apps. No feature-based selection, removal, or deduplication at first stage.",
   "status": "INCOMPLETE_SOURCE_COVERAGE",
   "release_allowed": false,
   "apps": [
@@ -102,7 +102,18 @@
           "status": "STATIC_METHOD_COOCCURRENCE_ONLY",
           "runtime_verified": false
         }
-      ]
+      ],
+      "all_static_inventory": {
+        "layout_variants": 195,
+        "activity_declarations": 25,
+        "static_composition_candidates": 9,
+        "embedded_html_assets": 3,
+        "registry_records": 232,
+        "xml_resources_including_manifest": 532,
+        "display_tests_passed": 0,
+        "display_tests_not_run": 232,
+        "unique_runtime_screen_count": null
+      }
     },
     {
       "app": "교보eBook",
@@ -157,11 +168,17 @@
       "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
       "runtime_screen_count": null,
       "entries": []
+    },
+    {
+      "app": "밀리의 서재",
+      "version": "5.47.3.0",
+      "scope": "all original UI candidates; function integration remains outside this milestone",
+      "status": "SOURCE_ARCHIVE_NOT_RECOVERED",
+      "runtime_screen_count": null,
+      "entries": []
     }
   ],
-  "excluded": [
-    "밀리의 서재"
-  ],
+  "excluded": [],
   "historical_archives": [
     "ebook_module_catalog_phase1.zip",
     "ebook_module_catalog_phase2.zip",
@@ -172,5 +189,25 @@
     "XML resource count is not screen count. Method-local references and XML closure are static candidates, not proof of actual complete UI.",
     "WebView route enumeration, fragment navigation, dynamic states, framework-specific UI, runtime comparison outstanding.",
     "Do not ship a placeholder APK or declare complete coverage."
+  ],
+  "reference_test_contract": {
+    "source": "user-supplied screen-test-results.csv",
+    "rows": 1523,
+    "unique_ids": 1523,
+    "reported_display_PASS": 1523,
+    "business_unconnected": 1523,
+    "counts": {
+      "product": 210,
+      "XML": 626,
+      "ACTIVITY": 146,
+      "NAV": 541
+    },
+    "note": "CSV reports results, not independently verified original-screen parity. Reuse its exhaustive registration scheme, not its results."
+  },
+  "acceptance": [
+    "All original app inventories recovered; enumerate all layout variants, Activity/Fragment and navigation candidates and actual screen states without selective omission.",
+    "Keep resources and components separately linked; avoid counting candidates as distinct runtime screens.",
+    "Build one independent UI-only APK; functionality/engines intentionally unconnected.",
+    "Verify every registered screen display, route and return in an emulator; report PASS only on actual evidence."
   ]
 }
