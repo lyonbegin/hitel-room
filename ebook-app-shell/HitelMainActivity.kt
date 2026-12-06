@@ -457,14 +457,8 @@ class HitelMainActivity : AppCompatActivity() {
         val sampleDir = File(filesDir, "hitel-samples").apply { mkdirs() }
         val files = listOf("sample.epub", "sample.pdf", "sample.cbz", "sample.zab")
         for (name in files) {
-            val expected = when {
-                name.endsWith(".epub") -> "epub"
-                name.endsWith(".pdf") -> "pdf"
-                name.endsWith(".cbz") -> "comic"
-                else -> "audio"
-            }
-            val existing = app.bookRepository.books().first()
-            if (!force && existing.any { it.rawMediaType.contains(expected, true) || (expected == "comic" && it.rawMediaType.contains("comic", true)) }) continue
+            val prefs = getSharedPreferences("hitel-demo-samples", MODE_PRIVATE)
+            if (!force && prefs.getBoolean("done_" + name, false)) continue
             try {
                 val target = File(sampleDir, name)
                 if (!target.exists() || force) {
@@ -477,6 +471,7 @@ class HitelMainActivity : AppCompatActivity() {
                 withTimeout(120_000) {
                     app.bookRepository.books().first { list -> list.size > before }
                 }
+                prefs.edit().putBoolean("done_" + name, true).apply()
             } catch (e: Exception) {
                 toast("샘플 파일 준비 실패 (" + name + "): " + e.message)
             }
