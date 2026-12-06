@@ -106,10 +106,11 @@ try:
         wait(lambda:color_present("blue"),"rendered second comic page pixels",25)
         print("COMIC_RENDER_AND_NAVIGATION_PASS",flush=True)
     else:
-        wait(lambda:node(dump(),"playPause"),"original audio controls")
-        initial=wait(media_state,"reader MediaSession")
-        if initial[0]!=3:
-            media_key("KEYCODE_MEDIA_PLAY")
+        control=wait(lambda:node(dump(),"playPause"),"original audio controls")
+        initial=media_state()
+        if not initial or initial[0]!=3:
+            click(control)
+        print("AUDIO_PLAY_REQUESTED",flush=True)
         p0=wait(playing,"playing MediaSession")[1]
         time.sleep(4)
         p1=wait(playing,"playing MediaSession after delay")[1]
