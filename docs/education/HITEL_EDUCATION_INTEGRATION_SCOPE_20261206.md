@@ -11,6 +11,8 @@
 - 현행 목업: https://lyonbegin.github.io/hitel-room/education/?screen=bankExamExplore&group=demo-five&session=session-example
 - 기존 기능: 학습반, 학습, AI 과외, 족보
 
+후속 사용자 확정: Kahoot·Wayground 및 별도 실시간 퀴즈/게임형 단체평가/교사 시험 출제·배부 모듈은 개발·검증 대상에서 제외한다. 클래스카드의 교사용 시험 모듈도 제외하며 개인 암기(Quizlet), 기존 족보·기출 응시·오답, 개인 학습 진단은 유지한다. 클래스팅은 학급 운영·소통·일반 과제·학습 현황 중심으로 유지하고 별도 시험 출제 화면을 추가하지 않는다.
+
 ## 교육 앱 대상 목록 (일반 25개)
 
 | ID | 앱 | 역할 | Android 패키지 / 공식 링크 |
@@ -27,19 +29,19 @@
 | A12 | Gemini Notebook (NotebookLM) | 교재 기반 AI, 출처, 음성 학습 | com.google.android.apps.labs.language.tailwind |
 | A13 | Khan Academy | 전 과목 개념, 단계별 숙달 | org.khanacademy.android |
 | A14 | Google Classroom | 학급 관리 비교용, 독립 도입 제외 | com.google.android.apps.classroom |
-| A15 | Kahoot | 실시간 게임 퀴즈 우선 후보 | no.mobitroll.kahoot.android |
-| A16 | Wayground (Quizizz) | Kahoot 대체 검토 | com.quizizz_mobile |
+| A15 | Kahoot | 실시간 게임 퀴즈: 제외 확정 | no.mobitroll.kahoot.android |
+| A16 | Wayground (Quizizz) | 시험 출제·단체 평가: 제외 확정 | com.quizizz_mobile |
 | A17 | Brainly | 질문방·동료 학습 | co.brainly |
 | A18 | My Study Life | 시간표·시험 일정 | com.virblue.mystudylife |
 | A19 | 말해보카 | 어휘·문법·리스닝 | kr.epopsoft.word |
 | A20 | 스픽 | 회화·발음 교정 | com.selabs.speak |
-| A21 | 클래스카드 | 교사 지정 어휘평가 조건부 | classcard.net |
+| A21 | 클래스카드 | 교사 지정 어휘 시험: 제외 확정 | classcard.net |
 | A22 | 네이버 사전 | 국어·영어·한자·단어장 | com.nhn.android.naverdic |
 | A23 | PhET | 물리·화학·수학 가상 실험 | edu.colorado.phet.androidApp |
 | A25 | EBSi | 전 과목 강좌·해설 | com.coden.android.ebs |
 | A26 | Grammarly | 영작·서술형 첨삭 | com.grammarly.android.keyboard |
 | A27 | StudyFetch | 교재→시험·학습자료 생성 | com.studyfetch.mobile.v2 |
-| A29 | 클래스팅 | 학습반 중심: 학급·소통·과제·평가·리포트 | https://www.classting.com/ |
+| A29 | 클래스팅 | 학습반 중심: 학급·소통·일반 과제·학습 리포트 | https://www.classting.com/ |
 
 이관 목록: Flexcil, Goodnotes, Adobe Scan, 기존 교보문고 작업. 문항 촬영·시험 문제 풀이 및 수학 전용 GeoGebra Notes는 독립 학습 작업으로 유지한다.
 
