@@ -9,6 +9,29 @@ new=r'''        elif case in ("highlight","annotation"):
             label="Highlight" if case=="highlight" else "Note"
             key="highlight" if case=="highlight" else "note"
             item=None
+            def tap_visual_action(label):
+                image=snap("selection-menu-"+case)
+                raw=sp.check_output(["tesseract",str(image),"stdout","tsv"],text=True)
+                matches=[]
+                for line in raw.splitlines()[1:]:
+                    parts=line.split("\\t")
+                    if len(parts)<12 or parts[11].strip().casefold()!=label.casefold():
+                        continue
+                    try:
+                        confidence=float(parts[10])
+                        left,top,width,height=map(int,parts[6:10])
+                    except (ValueError,IndexError):
+                        continue
+                    if confidence>=25 and width>0 and height>0:
+                        matches.append((confidence,left+width//2,top+height//2))
+                if not matches:
+                    return False
+                confidence,x,y=max(matches)
+                print("SELECTION_ACTION_OCR",label,round(confidence,1),x,y,flush=True)
+                adb("shell","input","tap",str(x),str(y))
+                time.sleep(1)
+                return True
+            selected_action=False
             for attempt,(fx,fy) in enumerate(((0.35,0.5),(0.65,0.5),(0.5,0.5),(0.25,0.5))):
                 if not activity():
                     click(wait(lambda:node(dump(),"bookshelf_cardView"),"reopen reader after selection exit"))
@@ -38,6 +61,12 @@ new=r'''        elif case in ("highlight","annotation"):
                 ui=dump()
                 (root/("selection-"+str(attempt)+".xml")).write_text((root/"last-ui.xml").read_text())
                 print("SELECTION_UI",[(n.get("text"),n.get("content-desc"),n.get("resource-id")) for n in ui.iter("node") if n.get("text") or n.get("content-desc")],flush=True)
+                # Readium renders the selection toolbar in its Compose overlay.
+                # uiautomator sees the selected WebView text but omits these visible
+                # action labels, so use OCR on the real screenshot to tap the label.
+                if tap_visual_action(label):
+                    selected_action=True
+                    break
                 item=action(key,label)
                 if item is None:
                     more=action("overflow","More options")
@@ -45,10 +74,12 @@ new=r'''        elif case in ("highlight","annotation"):
                         click(more)
                         time.sleep(1)
                         item=action(key,label)
-                if item is not None:break
-            if item is None:
-                raise RuntimeError("Timeout: original selection menu after coordinate probes")
-            click(item)
+                if item is not None:
+                    click(item)
+                    selected_action=True
+                    break
+            if not selected_action:
+                raise RuntimeError("Timeout: visible selection action label "+label)
             if case=="highlight":
                 click(wait(lambda:node(dump(),"yellow"),"original highlight color picker"))
             else:
