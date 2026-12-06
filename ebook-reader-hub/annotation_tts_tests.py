@@ -4,7 +4,7 @@ import sys
 base=Path(sys.argv[1])
 p=base/"smoke.py"
 s=p.read_text()
-s=s.replace("from PIL import Image", "from PIL import Image\\nimport pytesseract\\nfrom pytesseract import Output")
+s=s.replace("from PIL import Image", "from PIL import Image" + chr(10) + "import pytesseract" + chr(10) + "from pytesseract import Output")
 i=s.index('        else:raise ValueError(case)')
 new=r'''        elif case in ("highlight","annotation"):
             def long_press_paragraph():
