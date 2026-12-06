@@ -1,0 +1,101 @@
+[
+  {
+    "app": "클래스팅",
+    "package": "com.Classting",
+    "declared": 38,
+    "preview": 20,
+    "candidate": 1,
+    "no_dedicated_route": 3,
+    "app_unclassified": 0,
+    "sdk_or_other_unclassified": 34,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "풀다",
+    "package": "com.filledu.pulda2",
+    "declared": 16,
+    "preview": 19,
+    "candidate": 1,
+    "no_dedicated_route": 0,
+    "app_unclassified": 0,
+    "sdk_or_other_unclassified": 15,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "콴다",
+    "package": "com.mathpresso.qanda",
+    "declared": 160,
+    "preview": 17,
+    "candidate": 13,
+    "no_dedicated_route": 60,
+    "app_unclassified": 6,
+    "sdk_or_other_unclassified": 81,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "GeoGebra Suite",
+    "package": "org.geogebra.android.calculator.suite",
+    "declared": 15,
+    "preview": 13,
+    "candidate": 7,
+    "no_dedicated_route": 0,
+    "app_unclassified": 2,
+    "sdk_or_other_unclassified": 6,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "GeoGebra Solver",
+    "package": "org.geogebra.math.solver",
+    "declared": 14,
+    "preview": 7,
+    "candidate": 1,
+    "no_dedicated_route": 0,
+    "app_unclassified": 0,
+    "sdk_or_other_unclassified": 13,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "말해보카",
+    "package": "kr.epopsoft.word",
+    "declared": 28,
+    "preview": 14,
+    "candidate": 1,
+    "no_dedicated_route": 1,
+    "app_unclassified": 1,
+    "sdk_or_other_unclassified": 25,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "스픽",
+    "package": "com.selabs.speak",
+    "declared": 44,
+    "preview": 13,
+    "candidate": 1,
+    "no_dedicated_route": 3,
+    "app_unclassified": 1,
+    "sdk_or_other_unclassified": 39,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "Gauth",
+    "package": "com.education.android.h.intelligence",
+    "declared": 88,
+    "preview": 12,
+    "candidate": 11,
+    "no_dedicated_route": 49,
+    "app_unclassified": 8,
+    "sdk_or_other_unclassified": 20,
+    "runtime": "NOT_RUN"
+  },
+  {
+    "app": "NotebookLM",
+    "package": "com.google.android.apps.labs.language.tailwind",
+    "declared": 16,
+    "preview": 16,
+    "candidate": 1,
+    "no_dedicated_route": 1,
+    "app_unclassified": 0,
+    "sdk_or_other_unclassified": 14,
+    "runtime": "NOT_RUN"
+  }
+]
