@@ -50,6 +50,25 @@ def tap(node):
 def tap_text(value):
     tap(wait(lambda:find_text(value),"text "+value))
 
+def find_text_scrolled(value, seconds=60):
+    """Find a detail-page control below the visible ScrollView viewport."""
+    end=time.monotonic()+seconds
+    last=None
+    while time.monotonic()<end:
+        try:
+            node=find_text(value)
+            if node is not None:
+                return node
+            # Swipe in the ScrollView's blank left gutter to avoid activating cards.
+            adb("shell","input","swipe","20","1500","20","500","450")
+            time.sleep(.35)
+        except Exception as e:
+            last=e
+    raise RuntimeError("Timeout: visible text "+value+"; last="+repr(last))
+
+def tap_text_scrolled(value, seconds=60):
+    tap(find_text_scrolled(value, seconds))
+
 def tap_desc(value):
     tap(wait(lambda:find_desc(value),"content description "+value))
 
@@ -110,10 +129,9 @@ def audio_advancing():
 
 def open_reader(title,engine,format_key):
     tap_desc_scrolled("도서 "+title)
-    wait(lambda:find_text("읽기 시작"),"book detail "+title)
+    wait(lambda:find_text("도서 정보"),"book detail "+title)
     screenshot("detail-"+format_key)
-    assert find_text("도서 정보") is not None
-    tap_text("읽기 시작")
+    tap_text_scrolled("읽기 시작",60)
     wait(lambda:resumed("ReaderActivity"),"original ReaderActivity "+format_key,90)
     log=wait(lambda:(lambda x:x if "OPEN_OK" in x and "engine="+engine in x else None)(adb("logcat","-d","-s","HITEL_READER_HUB:I")),"original reader engine dispatch "+engine,60)
     (ROOT/("hub-"+format_key+".log")).write_text(log)
