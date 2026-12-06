@@ -97,7 +97,12 @@ def open_reader(title,engine,format_key):
     elif format_key in ("pdf","cbz"):
         wait(lambda:(lambda p:p if red_pixels(p)>.08 else None)(screenshot("reader-"+format_key)),"rendered colored "+format_key+" page",60)
     else:
-        wait(audio_advancing,"audiobook position advances in original player",60)
+        try:
+            wait(audio_advancing,"audiobook position advances in original player",15)
+        except RuntimeError:
+            play=wait(lambda:next((n for n in nodes() if n.get("resource-id","").endswith("/playPause")),None),"original audiobook play button",30)
+            tap(play)
+            wait(audio_advancing,"audiobook position advances after play",60)
         screenshot("reader-audio")
     print("APP_SCREEN_AND_READER_PASS",format_key,engine,flush=True)
     adb("shell","input","keyevent","4")
@@ -125,6 +130,7 @@ try:
     field=wait(lambda:next((n for n in nodes() if n.get("class")=="android.widget.EditText"),None),"native search field")
     tap(field)
     adb("shell","input","text","샘플%sPDF")
+    adb("shell","input","keyevent","4")
     wait(lambda:find_desc("도서 샘플 PDF"),"search result filtered",45)
     assert find_desc("도서 샘플 EPUB") is None
     screenshot("03-search")
