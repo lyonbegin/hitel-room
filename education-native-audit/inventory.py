@@ -85,6 +85,14 @@ def dex(b,db=None,part=None):
     counts=collections.Counter(); defined=set()
     if db is not None:
         db.executemany('INSERT INTO types VALUES(?,?,?)',((part,i,t) for i,t in enumerate(types)))
+        proto_rows=[];param_rows=[]
+        for i in range(np):
+            shorty,ret,params=struct.unpack_from('<III',b,po+12*i)
+            proto_rows.append((part,i,ret))
+            if params:
+                param_rows.extend((part,i,j,U16(b,params+4+2*j)) for j in range(U32(b,params)))
+        db.executemany('INSERT INTO prototypes VALUES(?,?,?)',proto_rows)
+        db.executemany('INSERT INTO parameters VALUES(?,?,?,?)',param_rows)
         db.executemany('INSERT INTO method_refs VALUES(?,?,?,?,?)',((part,i,*struct.unpack_from('<HHI',b,mo+8*i)) for i in range(nm)))
         db.executemany('INSERT INTO field_refs VALUES(?,?,?,?,?)',((part,i,*struct.unpack_from('<HHI',b,fo+8*i)) for i in range(nf)))
         member_names={U32(b,mo+8*i+4) for i in range(nm)}|{U32(b,fo+8*i+4) for i in range(nf)}
@@ -160,6 +168,8 @@ def main():
         CREATE TABLE parts(id INTEGER PRIMARY KEY, package TEXT, entry TEXT);
         CREATE TABLE types(part INTEGER, id INTEGER, descriptor TEXT);
         CREATE TABLE strings(part INTEGER, id INTEGER, value TEXT);
+        CREATE TABLE prototypes(part INTEGER, id INTEGER, return_type INTEGER);
+        CREATE TABLE parameters(part INTEGER, proto INTEGER, position INTEGER, type INTEGER);
         CREATE TABLE method_refs(part INTEGER, id INTEGER, owner INTEGER, proto INTEGER, name INTEGER);
         CREATE TABLE field_refs(part INTEGER, id INTEGER, owner INTEGER, type INTEGER, name INTEGER);
         CREATE TABLE class_defs(part INTEGER, id INTEGER, flags INTEGER, superclass INTEGER);
@@ -174,9 +184,17 @@ def main():
     report={'schema':1,'scope':'static only; no execution; per-DEX relationship counts and optional local metadata graph','apps':results}
     if db:
         db.commit()
-        report['graph_counts']={t:db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('parts','types','method_refs','field_refs','class_defs','interfaces','method_defs','field_defs','calls','field_access')}
+        report['graph_counts']={t:db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('parts','types','prototypes','parameters','method_refs','field_refs','class_defs','interfaces','method_defs','field_defs','calls','field_access')}
         report['graph_counts']['invoke_occurrences']=db.execute('SELECT sum(count) FROM calls').fetchone()[0]
         report['graph_counts']['field_occurrences']=db.execute('SELECT sum(count) FROM field_access').fetchone()[0]
+        totals=collections.Counter()
+        for app in results:totals.update(app['dex_totals'])
+        checks={'class_defs':'classes','method_defs':'defined_methods','field_defs':'defined_fields','interfaces':'interface_edges','invoke_occurrences':'invoke_instructions','field_occurrences':'field_reference_instructions'}
+        for key,counter in checks.items():
+            if report['graph_counts'][key]!=totals[counter]:raise ValueError(f'graph mismatch: {key}')
+        integrity=db.execute('PRAGMA quick_check').fetchone()[0]
+        if integrity!='ok':raise ValueError(integrity)
+        report['validation']={**{k+'_reconciled':True for k in checks},'sqlite_quick_check':integrity,'runtime':'NOT_RUN'}
         db.close()
     a.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
 if __name__=='__main__':main()
