@@ -18,20 +18,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK platform and build tools
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
-      - name: Build and verify signed APK
-        run: bash education-ui-shell/build.sh
-      - name: APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: HITEL-Education-UI-Preview
-          path: |
-            education-ui-shell/build/HITEL_Education_UI_Preview.apk
-            education-ui-shell/build/SHA256.txt
-          if-no-files-found: error
-          retention-days: 30
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -47,6 +33,8 @@ jobs:
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
+            sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0'
+            bash education-ui-shell/build.sh
             mkdir -p ui-evidence
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
@@ -61,6 +49,16 @@ jobs:
             adb pull /sdcard/hitel-home.xml ui-evidence/home.xml
             adb logcat -d -t 1000 > ui-evidence/logcat.txt
             python3 education-ui-shell/verify.py
+      - name: APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HITEL-Education-UI-Preview
+          path: |
+            education-ui-shell/build/HITEL_Education_UI_Preview.apk
+            education-ui-shell/build/SHA256.txt
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload UI evidence
         if: always()
         uses: actions/upload-artifact@v4
