@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: verified-native-app-build
+          name: fast-native-app-build
           path: reader-build
       - name: Prepare emulator test runner and verify APK hash
         run: |
