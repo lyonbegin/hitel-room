@@ -47,11 +47,37 @@ def tap(node):
     a,b,c,d=map(int,re.findall(r"\d+",node.attrib["bounds"]))
     adb("shell","input","tap",str((a+c)//2),str((b+d)//2))
 
+def screen_size():
+    s=adb("shell","wm","size")
+    m=re.findall(r"(\\d+)x(\\d+)",s)
+    return tuple(map(int,m[-1])) if m else (1080,1920)
+
+def visible(node):
+    try:
+        x1,y1,x2,y2=map(int,re.findall(r"\\d+",node.attrib["bounds"]))
+        w,h=screen_size()
+        return x2>0 and x1<w and y2>0 and y1<h-90 and y2>y1
+    except Exception:
+        return False
+
+def scroll_to(predicate,description,max_swipes=12):
+    w,h=screen_size()
+    for i in range(max_swipes+1):
+        n=predicate()
+        if n is not None and visible(n):
+            return n
+        if i==max_swipes:
+            break
+        # Scroll only the content viewport; keep the fixed bottom navigation untouched.
+        adb("shell","input","swipe",str(w//2),str(int(h*.78)),str(w//2),str(int(h*.38)),"420")
+        time.sleep(.35)
+    raise RuntimeError("Not visible after scrolling: "+description)
+
 def tap_text(value):
-    tap(wait(lambda:find_text(value),"text "+value))
+    tap(scroll_to(lambda:find_text(value),"text "+value))
 
 def tap_desc(value):
-    tap(wait(lambda:find_desc(value),"content description "+value))
+    tap(scroll_to(lambda:find_desc(value),"content description "+value))
 
 def screenshot(name):
     data=adb("exec-out","screencap","-p",binary=True)
@@ -119,13 +145,12 @@ try:
     adb("shell","am","start","-W","-n",PKG+"/org.readium.r2.testapp.HitelMainActivity")
     wait(lambda:find_text("테스트 샘플 도서"),"native home screen",60)
     screenshot("01-home")
-    for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]:
-        wait(lambda t=title:find_desc("도서 "+t),"seeded sample "+title,240)
     tap_desc("내 서재")
     wait(lambda:find_text("총 4권"),"four seeded books in one bookshelf",60)
     screenshot("02-bookshelf")
     for title in ["샘플 EPUB","샘플 PDF","샘플 만화","샘플 오디오북"]:
-        assert find_desc("도서 "+title) is not None,title
+        node=scroll_to(lambda t=title:find_desc("도서 "+t),"seeded sample "+title)
+        assert node is not None,title
     print("NATIVE_HOME_AND_FOUR_BOOK_SHELF_PASS",flush=True)
 
     tap_desc("검색")
