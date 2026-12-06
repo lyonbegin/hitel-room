@@ -1,0 +1,97 @@
+name: HITEL EPUB feature-by-feature emulator QA
+on:
+  push:
+    branches: [feature/ebook-reader-feature-qa-20261206]
+    paths:
+      - 'ebook-reader-hub/**'
+      - 'ebook-reader-system-validation/**'
+      - '.github/workflows/ebook-reader-feature-qa.yml'
+  workflow_dispatch:
+concurrency:
+  group: ebook-reader-feature-qa-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  epub-feature:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        case: [navigation, search, bookmark, tts, highlight, annotation]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EPUB_CASE: ${{ matrix.case }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for and download the exact verified native APK artifact
+        run: |
+          set -euo pipefail
+          mkdir -p reader-build
+          ready=0
+          for attempt in $(seq 1 90); do
+            artifacts=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/lyonbegin/hitel-room/actions/runs/47606322911/artifacts")
+            artifact_id=$(printf '%s' "$artifacts" | jq -r '.artifacts[]? | select(.name=="verified-native-app-build" and .expired==false) | .id' | head -n 1)
+            if [ -n "$artifact_id" ] && [ "$artifact_id" != "null" ]; then
+              curl -fsSL -L -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/lyonbegin/hitel-room/actions/artifacts/$artifact_id/zip" \
+                -o reader-build/build.zip
+              unzip -q reader-build/build.zip -d reader-build
+              ready=1
+              break
+            fi
+            run_state=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/lyonbegin/hitel-room/actions/runs/47606322911")
+            run_status=$(printf '%s' "$run_state" | jq -r '.status')
+            run_conclusion=$(printf '%s' "$run_state" | jq -r '.conclusion')
+            if [ "$run_status" = "completed" ] && [ "$run_conclusion" != "success" ]; then
+              echo "Native APK build failed: $run_conclusion"
+              exit 1
+            fi
+            echo "Waiting for verified-native-app-build artifact ($attempt/90)"
+            sleep 10
+          done
+          test "$ready" -eq 1
+          test -s reader-build/upstream.apk
+          expected=$(cut -d' ' -f1 reader-build/apk.sha256)
+          echo "$expected  reader-build/upstream.apk" | sha256sum -c -
+      - name: Prepare real EPUB fixture and feature test
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg tesseract-ocr
+          cd ebook-reader-system-validation
+          cp ../reader-build/upstream.apk .
+          python3 ../ebook-reader-hub/prepare_tests.py .
+          python3 ../ebook-reader-hub/epub_extended.py .
+          python3 ../ebook-reader-hub/annotation_tts_tests.py .
+          python3 -m venv .venv
+          .venv/bin/pip install Pillow pytesseract
+          python3 -m py_compile fixtures.py smoke.py
+          .venv/bin/python fixtures.py
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Install exact APK and test one original EPUB feature
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2 -partition-size 4096
+          script: bash -e -c 'set -euo pipefail; cd ebook-reader-system-validation; mkdir -p evidence; python3 -m http.server 8765 --bind 127.0.0.1 --directory fixtures > evidence/http.log 2>&1 & server=$!; trap "kill $server 2>/dev/null || true" EXIT; EPUB_CASE="$EPUB_CASE" .venv/bin/python smoke.py epub | tee evidence/result.log'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: epub-feature-__MATRIX_CASE__-evidence
+          path: ebook-reader-system-validation/evidence/
