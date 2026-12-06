@@ -44,6 +44,18 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -c /dev/kvm
           ls -l /dev/kvm | tee environment-evidence/kvm.txt
+      - name: Compile actual integration navigation source
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/original-hub-classes /tmp/original-hub-dex
+          SDK="$ANDROID_HOME/platforms/android-35/android.jar"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          javac --release 8 -cp "$SDK" -d /tmp/original-hub-classes ebook-original-integration/src/main/java/kr/hitel/ebook/*.java ebook-original-integration/src/test/java/kr/hitel/ebook/RouteTableTest.java
+          java -cp /tmp/original-hub-classes kr.hitel.ebook.RouteTableTest | tee environment-evidence/hub-test.log
+          "$BT/d8" --lib "$SDK" --min-api 23 --output /tmp/original-hub-dex /tmp/original-hub-classes/kr/hitel/ebook/RouteTable.class /tmp/original-hub-classes/kr/hitel/ebook/InternalNavigator.class
+          test -s /tmp/original-hub-dex/classes.dex
+          sha256sum /tmp/original-hub-dex/classes.dex | tee environment-evidence/hub-dex-sha256.txt
       - name: Build disposable SDK and signing probe (NOT integrated app)
         shell: bash
         run: |
