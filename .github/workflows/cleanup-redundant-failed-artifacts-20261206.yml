@@ -1,0 +1,49 @@
+name: One-time cleanup of redundant failed build artifacts
+on:
+  push:
+    branches: [maintenance/actions-artifact-cleanup-20261206]
+    paths: ['.github/workflows/cleanup-redundant-failed-artifacts-20261206.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const candidates = [{"old":15974077649,"keep":15974156426,"mode":"success"},{"old":15968941808,"keep":15974156426,"mode":"success"},{"old":15969066992,"keep":15974156426,"mode":"success"},{"old":15968696195,"keep":15974156426,"mode":"success"},{"old":15968537292,"keep":15974156426,"mode":"success"},{"old":15968073564,"keep":15974156426,"mode":"success"},{"old":15967579059,"keep":15974156426,"mode":"success"},{"old":15968056698,"keep":15974156426,"mode":"success"},{"old":15967946886,"keep":15974156426,"mode":"success"},{"old":15967414852,"keep":15974156426,"mode":"success"},{"old":15967960919,"keep":15974156426,"mode":"success"},{"old":15968280058,"keep":15974156426,"mode":"success"},{"old":15968315060,"keep":15974156426,"mode":"success"},{"old":15780978542,"keep":15974156426,"mode":"success"},{"old":15970138659,"keep":15970838204,"mode":"success"},{"old":15968728681,"keep":15970821565,"mode":"success"},{"old":15084891354,"keep":15125269985,"mode":"success"},{"old":15084380975,"keep":15125269985,"mode":"success"},{"old":15009918742,"keep":15014801405,"mode":"success"},{"old":14865085763,"keep":14898440495,"mode":"success"},{"old":14863877491,"keep":14898440495,"mode":"success"},{"old":14863264658,"keep":14898440495,"mode":"success"},{"old":14863174380,"keep":14898440495,"mode":"success"},{"old":14862864451,"keep":14898440495,"mode":"success"},{"old":14835663821,"keep":14898440495,"mode":"success"},{"old":14835447915,"keep":14898440495,"mode":"success"},{"old":14834077739,"keep":14898440495,"mode":"success"},{"old":14835385406,"keep":14898440495,"mode":"success"},{"old":14833422248,"keep":14898440495,"mode":"success"},{"old":14830874720,"keep":14898440495,"mode":"success"},{"old":14832496212,"keep":14898440495,"mode":"success"},{"old":14830024496,"keep":14898440495,"mode":"success"},{"old":14832066496,"keep":14898440495,"mode":"success"},{"old":14831721920,"keep":14898440495,"mode":"success"},{"old":14832341176,"keep":14898440495,"mode":"success"},{"old":14827635995,"keep":14898440495,"mode":"success"},{"old":14826714878,"keep":14898440495,"mode":"success"},{"old":14826645629,"keep":14898440495,"mode":"success"},{"old":14826650850,"keep":14898440495,"mode":"success"},{"old":14824932918,"keep":14898440495,"mode":"success"},{"old":14826011429,"keep":14898440495,"mode":"success"},{"old":14824957400,"keep":14898440495,"mode":"success"},{"old":14818976410,"keep":14898440495,"mode":"success"},{"old":14818408463,"keep":14898440495,"mode":"success"},{"old":14819217604,"keep":14898440495,"mode":"success"},{"old":14818831496,"keep":14898440495,"mode":"success"},{"old":14816444014,"keep":14898440495,"mode":"success"},{"old":14816539562,"keep":14898440495,"mode":"success"},{"old":14816149567,"keep":14898440495,"mode":"success"},{"old":14817146094,"keep":14898440495,"mode":"success"},{"old":14817595409,"keep":14898440495,"mode":"success"},{"old":14817735199,"keep":14898440495,"mode":"success"},{"old":14817580233,"keep":14898440495,"mode":"success"},{"old":14816124196,"keep":14898440495,"mode":"success"},{"old":14814044205,"keep":14898440495,"mode":"success"},{"old":14814058895,"keep":14898440495,"mode":"success"},{"old":14813568334,"keep":14898440495,"mode":"success"},{"old":14813639068,"keep":14898440495,"mode":"success"},{"old":14806388025,"keep":14898440495,"mode":"success"},{"old":14807565565,"keep":14898440495,"mode":"success"},{"old":14807101248,"keep":14898440495,"mode":"success"},{"old":14806502564,"keep":14898440495,"mode":"success"},{"old":14805809246,"keep":14898440495,"mode":"success"},{"old":14805711771,"keep":14898440495,"mode":"success"},{"old":14806250458,"keep":14898440495,"mode":"success"},{"old":14804524993,"keep":14898440495,"mode":"success"},{"old":14806010718,"keep":14898440495,"mode":"success"},{"old":14805452066,"keep":14898440495,"mode":"success"},{"old":14804218230,"keep":14898440495,"mode":"success"},{"old":14804392716,"keep":14898440495,"mode":"success"},{"old":14804621316,"keep":14898440495,"mode":"success"},{"old":14803908724,"keep":14898440495,"mode":"success"},{"old":14804163411,"keep":14898440495,"mode":"success"},{"old":14803968066,"keep":14898440495,"mode":"success"},{"old":14228555915,"keep":14228641141,"mode":"success"},{"old":14228195809,"keep":14226619966,"mode":"success"},{"old":14226877515,"keep":14226619966,"mode":"success"},{"old":14224610869,"keep":14223612287,"mode":"success"},{"old":14223631280,"keep":14223612287,"mode":"success"},{"old":14215314598,"keep":14223612287,"mode":"success"},{"old":14207679394,"keep":14208723357,"mode":"success"},{"old":14208621421,"keep":14208723357,"mode":"success"},{"old":14198416773,"keep":14198122427,"mode":"success"},{"old":14159056737,"keep":14159098247,"mode":"success"},{"old":13651976548,"keep":13651922212,"mode":"success"},{"old":13650507938,"keep":13651922212,"mode":"success"},{"old":13650841658,"keep":13651922212,"mode":"success"},{"old":13647622584,"keep":13651922212,"mode":"success"},{"old":13648006092,"keep":13651922212,"mode":"success"},{"old":13647731920,"keep":13651922212,"mode":"success"},{"old":13648170021,"keep":13651922212,"mode":"success"},{"old":13647795667,"keep":13651922212,"mode":"success"},{"old":13647542157,"keep":13651922212,"mode":"success"},{"old":13646594120,"keep":13651922212,"mode":"success"},{"old":13647541567,"keep":13651922212,"mode":"success"},{"old":13612854050,"keep":13619477231,"mode":"success"},{"old":13612442457,"keep":13619477231,"mode":"success"},{"old":12471986518,"keep":12907682291,"mode":"success"},{"old":12470143664,"keep":12907682291,"mode":"success"},{"old":12470586261,"keep":12907682291,"mode":"success"},{"old":15891969661,"keep":15965951881,"mode":"same-commit"},{"old":15773786086,"keep":15965951881,"mode":"same-commit"},{"old":15636701206,"keep":15965951881,"mode":"same-commit"},{"old":15392238826,"keep":15470997080,"mode":"same-commit"},{"old":15300565611,"keep":15470997080,"mode":"same-commit"},{"old":15254180347,"keep":15470997080,"mode":"same-commit"},{"old":15210503053,"keep":15470997080,"mode":"same-commit"},{"old":15190674214,"keep":15470997080,"mode":"same-commit"},{"old":12587133694,"keep":12907865527,"mode":"same-commit"}];
+            const {owner, repo}=context.repo;
+            if (owner !== 'lyonbegin' || repo !== 'hitel-room') throw Error('wrong repository');
+            const cache = new Map();
+            async function run(id) {
+              if (!cache.has(id)) cache.set(id, (await github.rest.actions.getWorkflowRun({owner,repo,run_id:id})).data);
+              return cache.get(id);
+            }
+            async function artifact(id) {
+              try { return (await github.rest.actions.getArtifact({owner,repo,artifact_id:id})).data; }
+              catch(e) { if (e.status===404||e.status===410) return null; throw e; }
+            }
+            let deleted=0, bytes=0, skipped=0, errors=0;
+            for (const item of candidates) {
+              try {
+                const old=await artifact(item.old), keep=await artifact(item.keep);
+                if (!old || !keep || keep.expired || old.expired) { console.log('SKIP missing/expired',item.old,item.keep); skipped++; continue; }
+                const o=old.workflow_run, k=keep.workflow_run;
+                if (!o || !k || old.name!==keep.name || o.head_branch!==k.head_branch || old.created_at >= keep.created_at ||
+                    !/apk|build|binary|release|bundle/i.test(old.name) || /source|proof|evidence|logs|report/i.test(old.name)) { console.log('SKIP metadata mismatch',item.old); skipped++; continue; }
+                const r=await run(o.id), latest=await run(k.id);
+                if (r.conclusion!=='failure' || latest.status!=='completed' ||
+                    (item.mode==='success' ? latest.conclusion!=='success' : (o.head_sha!==k.head_sha || !['failure','success'].includes(latest.conclusion)))) {
+                  console.log('SKIP run validation mismatch',item.old); skipped++; continue;
+                }
+                await github.rest.actions.deleteArtifact({owner,repo,artifact_id:old.id});
+                deleted++; bytes+=old.size_in_bytes;
+                console.log('DELETED',old.id,old.name,old.size_in_bytes,'RETAINED',keep.id,item.mode);
+              } catch(e) { errors++; console.error('ERROR',item.old,e.status,e.message); }
+            }
+            console.log(JSON.stringify({deleted,bytes,skipped,errors}));
+            await core.summary.addHeading('One-time artifact cleanup').addTable([['Deleted','Bytes','Skipped','Errors'],[String(deleted),String(bytes),String(skipped),String(errors)]]).write();
+            if (errors) core.setFailed('Some deletions failed; review logs.');
