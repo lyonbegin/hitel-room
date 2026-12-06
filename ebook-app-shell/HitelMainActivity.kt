@@ -224,7 +224,7 @@ class HitelMainActivity : AppCompatActivity() {
         val field = EditText(this).apply {
             hint = "책 제목 또는 저자 검색"
             textSize = 15f
-            singleLine = true
+            setSingleLine(true)
             setText(searchQuery)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = rounded(Color.WHITE, 14, 0xFFDCE2EE.toInt())
@@ -430,6 +430,12 @@ class HitelMainActivity : AppCompatActivity() {
         searchField?.requestFocus()
     }
 
+    private fun showMy() {
+        selected = null
+        screen = "my"
+        render()
+    }
+
     private fun showShelf() {
         selected = null
         screen = "shelf"
@@ -487,7 +493,7 @@ class HitelMainActivity : AppCompatActivity() {
     private fun scroll(child: View) = ScrollView(this).apply {
         clipToPadding = false
         setPadding(0, dp(6), 0, dp(18))
-        addView(child, ScrollView.LayoutParams(-1, -2))
+        addView(child, FrameLayout.LayoutParams(-1, -2))
     }
     private fun panel() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
