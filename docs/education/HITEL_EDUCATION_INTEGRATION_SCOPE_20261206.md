@@ -1,7 +1,7 @@
 # HITEL 교육 앱 통합 분석 범위 (2026-12-06)
 
 ## 확정 범위
-2026-12-06 후속 사용자 지시 반영: 일반 전자책·PDF 열람·전자필기·문서 스캔 4개 항목(A10/A11/A24/A28)은 별도 교보문고 계열 앱으로 이관하여 교육 앱 개발 범위에서 제외한다. 나머지 35개 검토 항목의 최신 채택/중복 제외 판단은 [완결형 UI 흐름 단위 재선정 보고서](HITEL_EDUCATION_UI_WORKFLOW_SELECTION_20261206.md)를 우선 적용한다.
+2026-12-06 후속 사용자 지시 반영: 일반 전자책·PDF 열람·전자필기·문서 스캔 4개 항목(A10/A11/A24/A28)은 별도 교보문고 계열 앱으로 이관하여 교육 앱 개발 범위에서 제외한다. 나머지 36개 검토 항목(공식 Math Practice 추가)의 최신 채택/중복 제외 판단은 [완결형 UI 흐름 단위 재선정 보고서](HITEL_EDUCATION_UI_WORKFLOW_SELECTION_20261206.md)를 우선 적용한다.
 사용자 지시: 앞서 제안된 앱의 기능을 모두 통합 분석 대상에 포함하고, GeoGebra의 전체 앱 및 별도 수학 도구를 빠짐없이 포함한다.
 기존 GitHub Pages 목업은 확정 기능 기준으로 보존한다. 새 UI를 임의 제작하지 않고 먼저 실제 화면/기능/전환 흐름을 조사하여 대응표를 만든다. 상용 앱의 고유 UI·자산·비공개 코드를 복제하지 않고 기능을 독자 구현하며, 공개 소스는 적용 라이선스를 준수한다.
 상태: 범위 확정(분석/실제 구현/검증은 별도 마일스톤). 이 문서 커밋은 UI·배포 환경 변경이 아니다.
@@ -42,26 +42,27 @@
 
 이관 목록: Flexcil, Goodnotes, Adobe Scan, 기존 교보문고 작업. 문항 촬영·시험 문제 풀이 및 수학 전용 GeoGebra Notes는 독립 학습 작업으로 유지한다.
 
-## GeoGebra: 개발자 전체 Android 앱 7종 + 공식 웹/교육 확장
+## GeoGebra: Suite 기준 차집합 (12개 검토 항목)
 
 공식 개발자 목록: https://play.google.com/store/apps/dev?id=8237791256484396134
 공식 앱 안내: https://help.geogebra.org/hc/en-us/articles/10470108053277-GeoGebra-Apps
 
 | ID | 앱/도구 | 통합 기능 | 공식 링크 |
 |---|---|---|---|
-| G01 | Graphing Calculator | 2D 함수, 방정식, 극좌표, 교점 및 슬라이더 | https://www.geogebra.org/graphing |
-| G02 | 3D Calculator | 3D 함수, 곡면, 입체도형, 회전 및 측정 | https://www.geogebra.org/3d |
+| G01 | Graphing Calculator (Suite 포함, 별도 제외) | 2D 함수, 방정식, 극좌표, 교점 및 슬라이더 | https://www.geogebra.org/graphing |
+| G02 | 3D Calculator (Suite 포함, 별도 제외) | 3D 함수, 곡면, 입체도형, 회전 및 측정 | https://www.geogebra.org/3d |
 | G03 | Calculator Suite | 통합 모드 전환 및 동기화된 보기 | https://www.geogebra.org/calculator |
 | G04 | Math Solver | 촬영 문제 인식, 단계별 풀이, 그래프 | https://play.google.com/store/apps/details?id=org.geogebra.math.solver |
-| G05 | Scientific Calculator | 과학 계산, 삼각함수, 로그 등 | https://www.geogebra.org/scientific |
-| G06 | CAS Calculator | 기호 연산, 방정식, 미적분 | https://www.geogebra.org/cas |
-| G07 | Geometry | 작도, 측정, 기하 변환 | https://www.geogebra.org/geometry |
-| G08 | Probability Calculator | 확률분포, 통계검정, 표/그래프 | https://help.geogebra.org/hc/en-us/articles/8379325433629-Calculator-Suite |
-| G09 | Classic | 스프레드시트, 데이터·회귀 분석, 고급 동적 수학 자료 저작 | https://www.geogebra.org/classic |
+| G05 | Scientific Calculator (중복 제외) | 과학 계산, 삼각함수, 로그 등 | https://www.geogebra.org/scientific |
+| G06 | CAS Calculator (Suite 포함, 별도 제외) | 기호 연산, 방정식, 미적분 | https://www.geogebra.org/cas |
+| G07 | Geometry (Suite 포함, 별도 제외) | 작도, 측정, 기하 변환 | https://www.geogebra.org/geometry |
+| G08 | Probability Calculator (Suite 포함, 별도 제외) | 확률분포, 통계검정, 표/그래프 | https://help.geogebra.org/hc/en-us/articles/8379325433629-Calculator-Suite |
+| G09 | Classic (고급 저작만 조건부) | Classic 5의 완전한 사용자 정의 도구 관리·GGT 내보내기, 일반 계산 및 스프레드시트 제외 | https://geogebra.github.io/docs/manual/en/Tool_Manager_Dialog/ |
 | G10 | Notes | 필기, 수식, 도형, 멀티미디어, 수학 도구 삽입 | https://www.geogebra.org/notes |
 | G11 | Lessons/Resources | 인터랙티브 활동 배부, 교사 모니터링, 자료 공유 | https://help.geogebra.org/hc/en-us/articles/8828154551965-Assign-GeoGebra-Resources |
+| G12 | Math Practice | 학생 직접 수식 조작·풀이 단계 검증·힌트·유사 문제 연습 | https://www.geogebra.org/mathpractice |
 
-기능 통합: 중복 계산 엔진을 여러 번 개발하지 않고 공통 수학 엔진과 모드별 UI/기능을 분리한다. 문제 풀이 문맥 전달, AI 과외 판서, 족보의 수식/그래프 설명, 학습반 과제 공유, 필기 및 결과 저장을 지원하도록 설계한다.
+최신 결정: Suite 하나를 기준으로 다섯 계산 모드와 수치 계산·스프레드시트를 보존; 개별 Graphing/3D/Geometry/CAS/Probability 및 Scientific은 별도 도입하지 않는다. 추가 작업공간은 Math Solver, Math Practice, Notes, Lessons/Resources만 유지하고 Classic 고급 저작은 필요성 검증 후 조건부 채택. Classic 전체를 추가하지 않는다. 일반 전자책/필기는 제외 정책 유지. 상세 기준은 UI 화면군 재선정 보고서 우선.
 
 ## 기술 및 권리 검토
 - GeoGebra 공식 소스: https://github.com/geogebra/geogebra
