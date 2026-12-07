@@ -1,0 +1,64 @@
+name: Remove obsolete generated ebook APK artifacts
+on:
+  push:
+    branches: [feature/ebook-native-module-smoke-20261130]
+    paths: ['.github/workflows/ebook-generated-apk-cleanup.yml']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: ebook-generated-apk-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Delete only verified generated APK build bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = lyonbegin/hitel-room
+          python3 - <<'PY'
+          import json, os, subprocess
+          repo=os.environ["GITHUB_REPOSITORY"]
+          base=f"repos/{repo}/actions"
+          allowed={
+            "feature/ebook-native-module-smoke-20261130": {"original-readium-build","integrated-reader-hub-build","shared-bookshelf-build"},
+            "feature/ebook-native-app-fast-20261206": {"fast-native-app-build"},
+            "feature/ebook-native-app-verified-20261206": {"verified-native-app-build"},
+            "feature/ebook-full-ui-preview-20261206": {"ebook-resource-preview-PROTOTYPE-no-originals"}
+          }
+          def get(path):
+              return json.loads(subprocess.check_output(["gh","api",path],text=True))
+          # Fetch the entire manifest before any deletion, so pagination cannot shift.
+          found=[]
+          for p in range(1,101):
+              items=get(f"{base}/artifacts?per_page=100&page={p}")["artifacts"]
+              for a in items:
+                  run=a.get("workflow_run") or {}
+                  if a["name"] in allowed.get(run.get("head_branch"),set()):
+                      found.append(a)
+              if len(items)<100:break
+          else:raise RuntimeError("Pagination incomplete, nothing deleted")
+          total=0;count=0
+          print("MATCHED_GENERATED_BUILD_BUNDLES",len(found),flush=True)
+          for a in found:
+              run=get(f"{base}/runs/{a['workflow_run']['id']}")
+              if run["status"]!="completed":
+                  print("SKIP_ACTIVE",a["id"],flush=True);continue
+              current=get(f"{base}/artifacts/{a['id']}")
+              if current["name"]!=a["name"] or current["workflow_run"]["head_branch"]!=a["workflow_run"]["head_branch"]:
+                  raise RuntimeError("Artifact identity changed")
+              print("DELETE_GENERATED",a["id"],a["name"],a["size_in_bytes"],flush=True)
+              subprocess.run(["gh","api","-X","DELETE",f"{base}/artifacts/{a['id']}"],check=True)
+              verify=subprocess.run(["gh","api",f"{base}/artifacts/{a['id']}"],capture_output=True,text=True)
+              if verify.returncode==0 or "404" not in verify.stderr:raise RuntimeError("Deletion not verified")
+              count+=1;total+=a["size_in_bytes"]
+              print("DELETE_VERIFIED",a["id"],flush=True)
+          print("CLEANUP_VERIFIED_COUNT",count,"BYTES",total,flush=True)
+          print("ORIGINAL_INPUTS_AND_UNRELATED_BRANCHES_EXCLUDED",flush=True)
+          PY
