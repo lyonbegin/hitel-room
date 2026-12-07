@@ -1,0 +1,75 @@
+name: One-time superseded Android build artifact cleanup
+on:
+  push:
+    branches: [maintenance/actions-artifact-cleanup-20261207]
+    paths: ['.github/workflows/maintenance-artifact-cleanup-20261207.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Delete only verified obsolete Android build artifacts
+        run: |
+          python3 - <<'PY'
+          import os, json, subprocess, collections
+          repo=os.environ['GITHUB_REPOSITORY']
+          allowed={('feature/ebook-native-module-smoke-20261130','original-readium-build'):435683645,('feature/ebook-native-module-smoke-20261130','integrated-reader-hub-build'):436286168,('feature/ebook-native-module-smoke-20261130','shared-bookshelf-build'):440221792,('build/gallery-managed-mlkit-sdk-20261127','gallery-managed-mlkit-debug-apks'):431803748,('feature/aicallagent-oneui-static-compat-20261130','AICallAgent_OneUI_Compat_Debug'):435669087,('feature/phone-call-stt-incall-pcm-tx-20261129','IXIO-V14-InCall-PCM-TX-20261129'):433927323}
+          def api(path):
+              return json.loads(subprocess.check_output(['gh','api',path],text=True))
+          root='repos/'+repo
+          items={}
+          for page in range(1,4):
+              data=api(root+'/actions/artifacts?per_page=100&page='+str(page))
+              for a in data['artifacts']:
+                  w=a.get('workflow_run') or {}
+                  if (w.get('head_branch'),a['name']) in allowed and not a['expired']:
+                      items[a['id']]=a
+          runs={}
+          for a in items.values():
+              rid=a['workflow_run']['id']
+              if rid not in runs:
+                  runs[rid]=api(root+'/actions/runs/'+str(rid))
+          groups=collections.defaultdict(list)
+          for a in items.values():
+              r=runs[a['workflow_run']['id']]
+              if allowed.get((r['head_branch'],a['name']))==r['workflow_id'] and r['status']=='completed':
+                  groups[(r['workflow_id'],a['name'])].append((a,r))
+          candidates=[]
+          for key, rows in groups.items():
+              rows.sort(key=lambda t:(t[0]['created_at'],t[0]['id']),reverse=True)
+              # Keep two newest distinct runs for diagnosis, and the newest successful run.
+              keep=set(list(dict.fromkeys(r['id'] for a,r in rows))[:2])
+              successes=[r['id'] for a,r in rows if r['conclusion']=='success']
+              if successes: keep.add(successes[0])
+              for i,(a,r) in enumerate(rows):
+                  if r['id'] in keep: continue
+                  newer=[(b,s) for b,s in rows[:i] if s['id']!=r['id'] and b['size_in_bytes']>=0.8*a['size_in_bytes']]
+                  # Failure outputs are removable when two more recent complete comparable outputs exist.
+                  # Successful outputs require a newer successful comparable output.
+                  if r['conclusion'] in {'failure','cancelled','timed_out'}:
+                      eligible=len({s['id'] for b,s in newer})>=2
+                  elif r['conclusion']=='success':
+                      eligible=any(s['conclusion']=='success' for b,s in newer)
+                  else: eligible=False
+                  if eligible: candidates.append((a,r))
+          print('CLEANUP_PLAN',len(candidates),sum(a['size_in_bytes'] for a,r in candidates),flush=True)
+          count=total=errors=0
+          for a,r in candidates:
+              aid=a['id']
+              p=subprocess.run(['gh','api','--method','DELETE',root+'/actions/artifacts/'+str(aid)],capture_output=True,text=True)
+              if p.returncode:
+                  errors+=1
+                  print('DELETE_FAILED',aid,p.stderr.strip(),flush=True)
+              else:
+                  count+=1; total+=a['size_in_bytes']
+                  print('DELETED',aid,a['name'],r['id'],r['conclusion'],a['size_in_bytes'],flush=True)
+          print('CLEANUP_RESULT',json.dumps({'deleted':count,'bytes':total,'errors':errors,'considered':len(items)}),flush=True)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write(f'Deleted {count} superseded artifacts, {total} bytes; errors {errors}. Releases, caches, workflow runs, DBs and deployments untouched.\n')
+          if errors: raise SystemExit(1)
+          PY
