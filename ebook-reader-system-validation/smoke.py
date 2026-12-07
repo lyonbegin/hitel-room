@@ -60,10 +60,10 @@ def media_state():
     (root/"media-session-current.txt").write_text(data)
     # Scope playback evidence to the reader's own session, not another app.
     # Android dumpsys may use named session headers instead of numbered headers.
-    for block in re.split(r"(?m)^\s*(?:Session #\d+:|[^\n]*\(userId=\d+\))\s*$", data):
-        if not re.search(r"(?m)^\s*package="+re.escape(pkg)+r"\s*$",block):
+    for block in re.split(r"(?m)^\s*package=", data)[1:]:
+        if block.splitlines()[0].strip()!=pkg:
             continue
-        m=re.search(r"PlaybackState\s*\{[^\n]*?state=(\d+)[^\n]*?position=(-?\d+)",block)
+        m=re.search(r"PlaybackState\s*\{[^\n]*?state=(?:[A-Z_]+\()?(\d+)\)?[^\n]*?position=(-?\d+)",block)
         if m and int(m.group(2))>=0:
             return tuple(map(int,m.groups()))
     print("AUDIO_SESSION_PROBE", "\n".join(line.strip() for line in data.splitlines() if "package=" in line or "PlaybackState" in line or "userId=" in line), flush=True)
