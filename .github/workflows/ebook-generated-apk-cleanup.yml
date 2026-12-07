@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = lyonbegin/hitel-room
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os, subprocess, time
           repo=os.environ["GITHUB_REPOSITORY"]
           base=f"repos/{repo}/actions"
           allowed={
@@ -55,8 +55,14 @@ jobs:
                   raise RuntimeError("Artifact identity changed")
               print("DELETE_GENERATED",a["id"],a["name"],a["size_in_bytes"],flush=True)
               subprocess.run(["gh","api","-X","DELETE",f"{base}/artifacts/{a['id']}"],check=True)
-              verify=subprocess.run(["gh","api",f"{base}/artifacts/{a['id']}"],capture_output=True,text=True)
-              if verify.returncode==0 or "404" not in verify.stderr:raise RuntimeError("Deletion not verified")
+              for retry in range(8):
+                  verify=subprocess.run(["gh","api",f"{base}/artifacts/{a['id']}"],capture_output=True,text=True)
+                  if verify.returncode!=0 and "404" in verify.stderr:break
+                  # The direct GET may briefly be stale; check the artifact name listing too.
+                  remaining=get(f"{base}/artifacts?name={a['name']}&per_page=100")["artifacts"]
+                  if not any(x["id"]==a["id"] for x in remaining):break
+                  time.sleep(3)
+              else:raise RuntimeError("Deletion not verified after retry")
               count+=1;total+=a["size_in_bytes"]
               print("DELETE_VERIFIED",a["id"],flush=True)
           print("CLEANUP_VERIFIED_COUNT",count,"BYTES",total,flush=True)
