@@ -90,6 +90,23 @@ class ManagedMlKitDeviceTest {
           }
           if (android.os.Build.VERSION.SDK_INT >= 34) {
             Log.i(tag, "PLATFORM_DOWNLOAD_TERMINAL=${withTimeoutOrNull(120000) { downloadDone.await() }}")
+            // A scheduled or missing callback is not evidence of installation.
+            val after = CompletableDeferred<android.speech.RecognitionSupport?>()
+            instrumentation.runOnMainSync {
+              try {
+                val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                  .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
+                  .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                platform!!.checkRecognitionSupport(intent, context.mainExecutor,
+                  object : android.speech.RecognitionSupportCallback {
+                    override fun onSupportResult(result: android.speech.RecognitionSupport) { after.complete(result) }
+                    override fun onError(error: Int) { Log.w(tag, "PLATFORM_POST_DOWNLOAD_SUPPORT_ERROR=$error"); after.complete(null) }
+                  })
+              } catch (e: Exception) { Log.w(tag, "PLATFORM_POST_DOWNLOAD_EXCEPTION", e); after.complete(null) }
+            }
+            val observed = withTimeoutOrNull(20000) { after.await() }
+            Log.i(tag, "PLATFORM_POST_DOWNLOAD_INSTALLED=${observed?.installedOnDeviceLanguages}")
+            Log.i(tag, "PLATFORM_POST_DOWNLOAD_PENDING=${observed?.pendingOnDeviceLanguages}")
           }
         }
       } finally { instrumentation.runOnMainSync { platform?.destroy() } }
