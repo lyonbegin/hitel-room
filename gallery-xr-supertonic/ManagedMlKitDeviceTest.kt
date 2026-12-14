@@ -109,6 +109,39 @@ class ManagedMlKitDeviceTest {
             Log.i(tag, "PLATFORM_POST_DOWNLOAD_PENDING=${observed?.pendingOnDeviceLanguages}")
           }
         }
+        // Independent public on-device PCM probe; never changes the ML Kit pass criterion.
+        val transcript = CompletableDeferred<String?>()
+        ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { audio ->
+          instrumentation.runOnMainSync {
+            try {
+              platform?.setRecognitionListener(object : android.speech.RecognitionListener {
+                override fun onReadyForSpeech(params: android.os.Bundle?) { Log.i(tag, "PLATFORM_PCM_READY") }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) { Log.w(tag, "PLATFORM_PCM_ERROR=$error"); transcript.complete(null) }
+                override fun onResults(results: android.os.Bundle?) {
+                  transcript.complete(results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
+                }
+                override fun onPartialResults(partialResults: android.os.Bundle?) {}
+                override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
+              })
+              val pcmIntent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE, audio)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000)
+              if (platform == null) transcript.complete(null) else platform!!.startListening(pcmIntent)
+            } catch (e: Exception) { Log.w(tag, "PLATFORM_PCM_EXCEPTION", e); transcript.complete(null) }
+          }
+          val observed = withTimeoutOrNull(45000) { transcript.await() }
+          Log.i(tag, "PLATFORM_PCM_TRANSCRIPT=$observed")
+          Log.i(tag, "PLATFORM_PCM_EXPECTED_WORDS=${observed?.let { it.contains("안녕") && it.contains("한국어") } == true}")
+          instrumentation.runOnMainSync { platform?.cancel() }
+        }
       } finally { instrumentation.runOnMainSync { platform?.destroy() } }
     }
     val client = SpeechRecognition.getClient(speechRecognizerOptions {
