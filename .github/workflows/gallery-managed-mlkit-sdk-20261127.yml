@@ -49,7 +49,9 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew :app:dependencyInsight --dependency genai-speech-recognition --configuration debugRuntimeClasspath --no-daemon 2>&1 | tee ../../../evidence/managed-sdk-dependencies.txt
-          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --max-workers=2 --stacktrace 2>&1 | tee ../../../evidence/build.txt
+          free -h | tee ../../../evidence/build-memory.txt
+          grep -E '^org\.gradle\.jvmargs=' gradle.properties | tee -a ../../../evidence/build-memory.txt || true
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' --stacktrace 2>&1 | tee ../../../evidence/build.txt
       - name: Inspect signed APK
         run: |
           set -euo pipefail
