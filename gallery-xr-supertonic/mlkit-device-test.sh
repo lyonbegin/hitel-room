@@ -91,7 +91,9 @@ adb shell dumpsys package com.google.android.tts > evidence/mlkit-package-before
 adb shell dumpsys activity exit-info com.google.android.tts > evidence/mlkit-exit-before.txt 2>&1 || true
 adb shell cmd package query-services --brief -a android.speech.RecognitionService -p com.google.android.tts > evidence/mlkit-recognition-before.txt 2>&1 || true
 set +e
-timeout 900 adb shell am instrument -w -r -e class com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/mlkit-instrumentation.txt
+timeout 300 adb shell am instrument -w -r -e class 'com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest#platformKoreanRecognition' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/platform-instrumentation.txt
+platform_rc=${PIPESTATUS[0]}
+timeout 900 adb shell am instrument -w -r -e class 'com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest#koreanBasicRecognition' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/mlkit-instrumentation.txt
 rc=${PIPESTATUS[0]}
 set -e
 adb shell dumpsys power > evidence/mlkit-power-after.txt 2>&1 || true
@@ -110,7 +112,7 @@ adb shell dumpsys connectivity > evidence/mlkit-network-after.txt 2>&1 || true
 grep -E 'HITEL_MLKIT_TEST|MddLanguagePackDownload|LPRequestState|ModelManagerImpl|NGSA.GoogleAsrService' evidence/mlkit-logcat.txt | tail -150 | tee evidence/mlkit-events.txt || true
 # Record independent platform and ML Kit outcomes without weakening the ML Kit gate.
 {
-  if grep -Fq 'PLATFORM_PCM_EXPECTED_WORDS=true' evidence/mlkit-events.txt; then
+  if [[ "$platform_rc" = 0 ]] && grep -Fq 'OK (1 test)' evidence/platform-instrumentation.txt && grep -Fq 'PLATFORM_PCM_EXPECTED_WORDS=true' evidence/mlkit-logcat.txt; then
     echo 'PLATFORM_KOREAN_PCM=PASS'
   else
     echo 'PLATFORM_KOREAN_PCM=NOT_VERIFIED'
