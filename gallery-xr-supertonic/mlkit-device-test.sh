@@ -108,6 +108,19 @@ adb shell dumpsys activity services com.google.android.tts > evidence/mlkit-serv
 adb shell dumpsys jobscheduler com.google.android.tts > evidence/mlkit-jobs-after.txt 2>&1 || true
 adb shell dumpsys connectivity > evidence/mlkit-network-after.txt 2>&1 || true
 grep -E 'HITEL_MLKIT_TEST|MddLanguagePackDownload|LPRequestState|ModelManagerImpl|NGSA.GoogleAsrService' evidence/mlkit-logcat.txt | tail -150 | tee evidence/mlkit-events.txt || true
+# Record independent platform and ML Kit outcomes without weakening the ML Kit gate.
+{
+  if grep -Fq 'PLATFORM_PCM_EXPECTED_WORDS=true' evidence/mlkit-events.txt; then
+    echo 'PLATFORM_KOREAN_PCM=PASS'
+  else
+    echo 'PLATFORM_KOREAN_PCM=NOT_VERIFIED'
+  fi
+  if [[ "$rc" = 0 ]] && grep -Fq 'OK (1 test)' evidence/mlkit-instrumentation.txt && grep -Fq 'MLKIT_BASIC_KOREAN_PCM_PASS' evidence/mlkit-events.txt; then
+    echo 'MLKIT_KOREAN_PCM=PASS'
+  else
+    echo 'MLKIT_KOREAN_PCM=FAIL'
+  fi
+} | tee evidence/mlkit-independent-results.txt
 test "$rc" = 0
 grep -F 'OK (1 test)' evidence/mlkit-instrumentation.txt
 grep -F 'MLKIT_BASIC_KOREAN_PCM_PASS' evidence/mlkit-events.txt
