@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ManagedMlKitDeviceTest {
-  @Test fun koreanBasicRecognition(): Unit = runBlocking {
+  @Test fun platformKoreanRecognition(): Unit = runBlocking {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val tag = "HITEL_MLKIT_TEST"
     val source = File(context.filesDir, "mlkit-ko-test.pcm")
@@ -36,6 +36,7 @@ class ManagedMlKitDeviceTest {
         Log.w(tag, "PLATFORM_AVAILABILITY_ERROR", e)
       }
     }
+    assertTrue("Platform PCM requires API 33+", android.os.Build.VERSION.SDK_INT >= 33)
     // Query actual language support, not merely the existence of a service.
     if (android.os.Build.VERSION.SDK_INT >= 33) {
       val support = CompletableDeferred<android.speech.RecognitionSupport?>()
@@ -141,9 +142,18 @@ class ManagedMlKitDeviceTest {
           Log.i(tag, "PLATFORM_PCM_TRANSCRIPT=$observed")
           Log.i(tag, "PLATFORM_PCM_EXPECTED_WORDS=${observed?.let { it.contains("안녕") && it.contains("한국어") } == true}")
           instrumentation.runOnMainSync { platform?.cancel() }
+          assertTrue("Expected Korean words from platform PCM: $observed", observed?.let { it.contains("안녕") && it.contains("한국어") } == true)
         }
       } finally { instrumentation.runOnMainSync { platform?.destroy() } }
     }
+    Unit
+  }
+
+  @Test fun koreanBasicRecognition(): Unit = runBlocking {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val tag = "HITEL_MLKIT_TEST"
+    val source = File(context.filesDir, "mlkit-ko-test.pcm")
+    assertTrue("Missing actual PCM fixture", source.length() > 32000)
     val client = SpeechRecognition.getClient(speechRecognizerOptions {
       locale = Locale.forLanguageTag("ko-KR")
       preferredMode = SpeechRecognizerOptions.Mode.MODE_BASIC
