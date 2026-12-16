@@ -41,6 +41,8 @@ jobs:
           # Upstream properties contain macOS-only Android Studio paths.
           sed -i '/^org.gradle.java.home=/d; /^org.gradle.java.installations.paths=/d' gradle.properties
           printf '\norg.gradle.java.home=%s\norg.gradle.java.installations.paths=%s\n' "$JAVA_HOME" "$JAVA_HOME" >> gradle.properties
+          # Wrapper itself also forces a macOS-only JDK.
+          sed -i '/^export JAVA_HOME="\/Applications\/Android Studio.app\/Contents\/jbr\/Contents\/Home"/d' gradlew
           chmod +x gradlew
       - name: Compile original Android sources
         working-directory: anvit
