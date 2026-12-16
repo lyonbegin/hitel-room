@@ -1,4 +1,4 @@
-name: Anvit upstream ARM64 debug build
+name: Anvit Gallery-compatible ARM64 GPU build
 on:
   push:
     branches: [build/anvit-original-arm64-20261217]
@@ -44,7 +44,42 @@ jobs:
           # Wrapper itself also forces a macOS-only JDK.
           sed -i '/^export JAVA_HOME="\/Applications\/Android Studio.app\/Contents\/jbr\/Contents\/Home"/d' gradlew
           chmod +x gradlew
-      - name: Compile original Android sources
+      - name: Inspect and align LiteRT-LM with Gallery 1.0.23
+        working-directory: anvit
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p ../source-audit
+          git grep -n -E 'EngineConfig\(|Backend\.(CPU|GPU)|gemma-4-E[24]B|litertlm-android|uses-native-library' -- app composeApp > ../source-audit/original-engine-references.txt || true
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("composeApp/build.gradle.kts")
+          s = gradle.read_text()
+          old = 'com.google.ai.edge.litertlm:litertlm-android:0.10.2'
+          assert s.count(old) == 1, "Unexpected original dependency"
+          gradle.write_text(s.replace(old, 'com.google.ai.edge.litertlm:litertlm-android:0.18.1'))
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          s = manifest.read_text()
+          anchor = '        <activity'
+          assert anchor in s and 'android:name="libOpenCL.so"' not in s
+          native = ('        <!-- Match AI Edge Gallery GPU driver visibility on Android 12+. -->\n'
+                    '        <uses-native-library android:name="libvndksupport.so" android:required="false" />\n'
+                    '        <uses-native-library android:name="libOpenCL.so" android:required="false" />\n\n')
+          manifest.write_text(s.replace(anchor, native + anchor, 1))
+          PY
+          git diff -- composeApp/build.gradle.kts app/src/main/AndroidManifest.xml > ../source-audit/gallery-alignment.patch
+          cat ../source-audit/gallery-alignment.patch
+          git grep -l -E 'EngineConfig\(|gemma-4-E2B-it\.litertlm|gemma-4-E4B-it\.litertlm' -- app composeApp | while IFS= read -r file; do
+            mkdir -p "../source-audit/$(dirname "$file")"
+            cp "$file" "../source-audit/$file"
+          done
+      - name: Upload source comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: Anvit-Gallery-source-audit
+          path: source-audit/
+          retention-days: 14
+      - name: Compile Gallery-compatible Android sources
         working-directory: anvit
         shell: bash
         run: |
@@ -56,15 +91,18 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p ../dist
-          cp app/build/outputs/apk/debug/app-debug.apk ../dist/Anvit_1.0.12_ARM64_Debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ../dist/Anvit_1.0.12_ARM64_Debug.apk | tee ../dist/signing.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../dist/Anvit_1.0.12_ARM64_Debug.apk | tee ../dist/manifest.txt
-          sha256sum ../dist/Anvit_1.0.12_ARM64_Debug.apk | tee ../dist/sha256.txt
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk | tee ../dist/signing.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk | tee ../dist/manifest.txt
+          sha256sum ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk | tee ../dist/sha256.txt
           git rev-parse HEAD > ../dist/upstream-commit.txt
+          cp ../source-audit/gallery-alignment.patch ../dist/
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk AndroidManifest.xml > ../dist/manifest-xmltree.txt
+          grep -A3 -B1 'libOpenCL.so' ../dist/manifest-xmltree.txt
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Anvit_1.0.12_ARM64_Debug
+          name: Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug
           path: dist/
           if-no-files-found: error
           retention-days: 14
