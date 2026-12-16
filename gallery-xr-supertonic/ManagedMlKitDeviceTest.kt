@@ -80,7 +80,7 @@ class ManagedMlKitDeviceTest {
                   object : android.speech.ModelDownloadListener {
                     override fun onProgress(completedPercent: Int) { Log.i(tag, "PLATFORM_DOWNLOAD_PROGRESS=$completedPercent") }
                     override fun onSuccess() { Log.i(tag, "PLATFORM_DOWNLOAD_SUCCESS"); downloadDone.complete(true) }
-                    override fun onScheduled() { Log.i(tag, "PLATFORM_DOWNLOAD_SCHEDULED") }
+                    override fun onScheduled() { Log.i(tag, "PLATFORM_DOWNLOAD_SCHEDULED"); downloadDone.complete(false) }
                     override fun onError(error: Int) { Log.w(tag, "PLATFORM_DOWNLOAD_CALLBACK_ERROR=$error"); downloadDone.complete(false) }
                   })
               } else {
@@ -92,6 +92,7 @@ class ManagedMlKitDeviceTest {
           if (android.os.Build.VERSION.SDK_INT >= 34) {
             Log.i(tag, "PLATFORM_DOWNLOAD_TERMINAL=${withTimeoutOrNull(120000) { downloadDone.await() }}")
             // A scheduled or missing callback is not evidence of installation.
+            for (attempt in 1..12) {
             val after = CompletableDeferred<android.speech.RecognitionSupport?>()
             instrumentation.runOnMainSync {
               try {
@@ -108,6 +109,10 @@ class ManagedMlKitDeviceTest {
             val observed = withTimeoutOrNull(20000) { after.await() }
             Log.i(tag, "PLATFORM_POST_DOWNLOAD_INSTALLED=${observed?.installedOnDeviceLanguages}")
             Log.i(tag, "PLATFORM_POST_DOWNLOAD_PENDING=${observed?.pendingOnDeviceLanguages}")
+            Log.i(tag, "PLATFORM_INSTALL_POLL=$attempt")
+            if (observed?.installedOnDeviceLanguages?.any { it.equals("ko-KR", true) } == true) break
+            if (attempt < 12) delay(5000)
+            }
           }
         }
         // Independent public on-device PCM probe; never changes the ML Kit pass criterion.
