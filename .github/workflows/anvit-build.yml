@@ -25,6 +25,9 @@ jobs:
           java-version: '21'
       - name: Install Android command-line tools
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
       - name: Prepare Android SDK and debug signing
         working-directory: anvit
         shell: bash
