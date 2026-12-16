@@ -1,4 +1,4 @@
-name: Anvit Gallery-compatible ARM64 GPU build
+name: Anvit Gallery-compatible ARM64 GPU diagnostic build
 on:
   push:
     branches: [build/anvit-original-arm64-20261217]
@@ -66,8 +66,52 @@ jobs:
                     '        <uses-native-library android:name="libvndksupport.so" android:required="false" />\n'
                     '        <uses-native-library android:name="libOpenCL.so" android:required="false" />\n\n')
           manifest.write_text(s.replace(anchor, native + anchor, 1))
+          # Pin the exact Gallery 1.0.23 model revisions, not mutable main.
+          model = Path("composeApp/src/commonMain/kotlin/com/anvit/localai/data/models/GemmaModel.kt")
+          s = model.read_text()
+          for model_id, rev in [
+              ("gemma-4-E2B-it-litert-lm", "6e5c4f1e395deb959c494953478fa5cec4b8008f"),
+              ("gemma-4-E4B-it-litert-lm", "28299f30ee4d43294517a4ac93abd6163412f07f")
+          ]:
+              old = model_id + "/resolve/main/"
+              assert s.count(old) == 1
+              s = s.replace(old, model_id + "/resolve/" + rev + "/")
+          model.write_text(s)
+          # Preserve the original app's data: parallel-install diagnostic package.
+          app = Path("app/build.gradle.kts")
+          s = app.read_text()
+          anchor = '        debug {'
+          assert s.count(anchor) == 1
+          app.write_text(s.replace(anchor, anchor + '\n            applicationIdSuffix = ".galleryfix"\n            versionNameSuffix = "-galleryfix"', 1))
+          s = manifest.read_text()
+          assert s.count('android:label="@string/app_name"') == 1
+          manifest.write_text(s.replace('android:label="@string/app_name"', 'android:label="Anvit Gallery Fix"', 1))
+          # Match Gallery's default private-file cache behavior and token limit.
+          service = Path("composeApp/src/androidMain/kotlin/com/anvit/localai/inference/GemmaInferenceService.kt")
+          s = service.read_text()
+          for old, new in [
+              ('import com.google.ai.edge.litertlm.EngineConfig', 'import com.google.ai.edge.litertlm.EngineConfig\nimport com.google.ai.edge.litertlm.LogSeverity'),
+              ('ANDROID_LITERT_CONTEXT_WINDOW = 8192', 'ANDROID_LITERT_CONTEXT_WINDOW = 4000'),
+              ('cacheDir = context.cacheDir.path', 'cacheDir = null'),
+              ('            engine = null\n\n            val modelFile', '            engine = null\n            currentModel = null\n            loadedContextWindow = null\n\n            val modelFile'),
+              ('            val newEngine = Engine(engineConfig)\n            withContext(Dispatchers.IO) { newEngine.initialize() }', '''            Log.i(TAG, "GALLERY_FIX runtime=0.18.1 model=${model.fileName} actualBytes=${modelFile.length()} expectedBytes=${model.sizeBytes} path=${modelFile.absolutePath} backend=$accelerator context=$requestedContextWindow cache=default")
+            Engine.setNativeMinLogSeverity(LogSeverity.INFO)
+            val newEngine = Engine(engineConfig)
+            val start = android.os.SystemClock.elapsedRealtime()
+            try {
+                withContext(Dispatchers.IO) { newEngine.initialize() }
+                Log.i(TAG, "GALLERY_FIX ENGINE_INIT_OK elapsedMs=${android.os.SystemClock.elapsedRealtime() - start}")
+            } catch (e: Exception) {
+                Log.e(TAG, "GALLERY_FIX ENGINE_INIT_FAILED backend=$accelerator context=$requestedContextWindow", e)
+                runCatching { newEngine.close() }
+                throw e
+            }''')
+          ]:
+              assert s.count(old) == 1, old
+              s = s.replace(old, new, 1)
+          service.write_text(s)
           PY
-          git diff -- composeApp/build.gradle.kts app/src/main/AndroidManifest.xml > ../source-audit/gallery-alignment.patch
+          git diff -- composeApp/build.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml composeApp/src/androidMain/kotlin/com/anvit/localai/inference/GemmaInferenceService.kt composeApp/src/commonMain/kotlin/com/anvit/localai/data/models/GemmaModel.kt > ../source-audit/gallery-alignment.patch
           cat ../source-audit/gallery-alignment.patch
           git grep -l -E 'EngineConfig\(|gemma-4-E2B-it\.litertlm|gemma-4-E4B-it\.litertlm' -- app composeApp | while IFS= read -r file; do
             mkdir -p "../source-audit/$(dirname "$file")"
@@ -91,21 +135,30 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p ../dist
-          cp app/build/outputs/apk/debug/app-debug.apk ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk | tee ../dist/signing.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk | tee ../dist/manifest.txt
-          sha256sum ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk | tee ../dist/sha256.txt
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/Anvit_1.0.12_GalleryFix_ARM64_Diagnostic.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ../dist/Anvit_1.0.12_GalleryFix_ARM64_Diagnostic.apk | tee ../dist/signing.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../dist/Anvit_1.0.12_GalleryFix_ARM64_Diagnostic.apk | tee ../dist/manifest.txt
+          sha256sum ../dist/Anvit_1.0.12_GalleryFix_ARM64_Diagnostic.apk | tee ../dist/sha256.txt
           git rev-parse HEAD > ../dist/upstream-commit.txt
           cp ../source-audit/gallery-alignment.patch ../dist/
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree ../dist/Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug.apk AndroidManifest.xml > ../dist/manifest-xmltree.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree ../dist/Anvit_1.0.12_GalleryFix_ARM64_Diagnostic.apk AndroidManifest.xml > ../dist/manifest-xmltree.txt
           grep -A3 -B1 'libOpenCL.so' ../dist/manifest-xmltree.txt
+          grep -A3 -B1 'libvndksupport.so' ../dist/manifest-xmltree.txt
+          mkdir -p ../signing-tool
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" ../signing-tool/
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Anvit_1.0.12_Gallery_LiteRT_0.18.1_ARM64_Debug
+          name: Anvit_1.0.12_GalleryFix_ARM64_Diagnostic
           path: dist/
           if-no-files-found: error
           retention-days: 14
+      - name: Upload signing utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: Anvit-apksigner-tool
+          path: signing-tool/apksigner.jar
+          retention-days: 7
       - name: Upload compilation log
         if: always()
         uses: actions/upload-artifact@v4
