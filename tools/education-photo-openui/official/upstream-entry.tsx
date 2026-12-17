@@ -1,0 +1,12 @@
+import "./lib/devtools";
+import "./pages-transport";
+import "./app/globals.css";
+import React from "react";
+import { createRoot } from "react-dom/client";
+import Home from "./app/page";
+import { Gallery } from "./app/gallery/gallery";
+import { library } from "./lib/library";
+const gallery=/\/gallery\/?$/.test(location.pathname);
+const theme=new URLSearchParams(location.search).get("theme")==="dark"?"dark":"light";
+createRoot(document.getElementById("root")!).render(gallery?<Gallery theme={theme}/>:<Home/>);
+Object.assign(window,{HITEL_OFFICIAL_OPENUI_INSPECT:()=>({source:"thesysdev/open-intelligent-ui",components:Object.keys(library.components).length,functions:Object.keys(library.functions).length,gallery})});
