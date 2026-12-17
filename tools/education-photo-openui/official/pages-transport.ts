@@ -1,4 +1,4 @@
-// Browser transport for static GitHub Pages. Original renderers and prompts are unchanged.
+// Browser transport for static GitHub Pages. Keep original renderers and language specification.
 // Reuses the upstream endpoint implementations; only server-only fetch headers/CORS are adapted at build.
 import { GET as wiki } from "./app/api/wiki/route";
 import { GET as photos } from "./app/api/image-search/route";
@@ -9,6 +9,22 @@ import { withBase } from "./lib/base-path";
 const nativeFetch = window.fetch.bind(window);
 const keyName = "hitel-photo-dev-api-key-v1";
 const model = "gpt-6-luna"; // User's existing low-cost development model.
+export const EFFORTS=["none","low","medium","high","xhigh","max"] as const;
+type Effort=typeof EFFORTS[number];
+const effortKey="hitel-tutor-reasoning-effort-v1";
+let currentEffort:Effort="low";
+export function getEffort():Effort{
+  try{const v=localStorage.getItem(effortKey);if(EFFORTS.includes(v as Effort))currentEffort=v as Effort;}catch{}
+  return currentEffort;
+}
+export function setEffort(level:Effort){
+  if(!EFFORTS.includes(level))return;
+  currentEffort=level;try{localStorage.setItem(effortKey,level);}catch{}
+}
+const sample=new URLSearchParams(location.search).get("sample")==="1";
+const tutorPrompt=`
+당신은 학생과 대화하는 AI 쌤입니다. 사진이나 질문의 실제 수학 문제를 파악하고, 학생이 스스로 이해하도록 소크라테스식으로 가장 근본적인 개념부터 한 단계씩 함께 접근하세요. 먼저 현재 단계에 관한 질문을 정확히 하나 하고 학생의 답을 기다리세요. 답변에 따라 다음 단계를 정하며, 처음부터 전체 풀이와 정답을 제시하지 마세요. 매 단계에서 학생이 직관적으로 이해하도록 반드시 해당 개념이나 예시를 실제 이미지, 도형, 그래프 또는 인터랙티브 시각 자료로 보여 주세요. 원래 Open Intelligent UI 문법과 컴포넌트 및 상태·상호작용을 충분히 활용해 시각 자료를 직접 구성하고, 대화의 진전에 맞추어 바꾸어 주세요. 시각 자료를 말로 설명만 하거나 표·텍스트만 제시하지 마세요. 사진이 불분명하면 모르는 내용을 지어내지 말고 확인 질문을 하세요. 학생의 언어로 친절하게 대화하세요.
+`;
 const jsonError=(message:string,status:number)=>Response.json({error:{message}},{status});
 
 async function chat(req:Request):Promise<Response>{
@@ -16,8 +32,16 @@ async function chat(req:Request):Promise<Response>{
   try{data=await req.json();}catch{return jsonError("Invalid request",400);}
   const messages=Array.isArray(data?.messages)?data.messages.flatMap((m:any)=>{
     if(!m||!["user","assistant"].includes(m.role))return [];
-    const content=typeof m.content==="string"?m.content:Array.isArray(m.content)?m.content.map((p:any)=>typeof p?.text==="string"?p.text:"").join(""):"";
-    return [{role:m.role,content}];
+    if(typeof m.content==="string")return [{role:m.role,content:m.content}];
+    if(!Array.isArray(m.content))return [];
+    if(m.role==="assistant")return [{role:m.role,content:m.content.map((p:any)=>typeof p?.text==="string"?p.text:"").join("")}];
+    const content=m.content.flatMap((p:any)=>{
+      if(typeof p?.text==="string")return [{type:"text",text:p.text}];
+      if(p?.type==="input_image"&&typeof p.image_url==="string"&&/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(p.image_url))
+        return [{type:"image_url",image_url:{url:p.image_url,detail:"high"}}];
+      return [];
+    });
+    return content.length?[{role:m.role,content}]:[];
   }).slice(-60):[];
   if(!messages.length)return jsonError("No conversation messages",400);
   let key="";
@@ -27,7 +51,7 @@ async function chat(req:Request):Promise<Response>{
   try{
     response=await nativeFetch("https://api.openai.com/v1/chat/completions",{
       method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key,"Accept":"text/event-stream"},
-      body:JSON.stringify({model,messages:[{role:"system",content:instructions},...messages],stream:true,reasoning_effort:"low",max_completion_tokens:16000}),
+      body:JSON.stringify({model,messages:[{role:"system",content:sample?instructions:instructions+"\n\n"+tutorPrompt},...messages],stream:true,reasoning_effort:sample?"low":getEffort(),max_completion_tokens:16000}),
       credentials:"omit",redirect:"error",signal:req.signal
     });
   }catch(e){return jsonError(req.signal.aborted?"Request canceled":"OpenAI API connection failed",502);}
