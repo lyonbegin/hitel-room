@@ -27,7 +27,7 @@ export function MotionMascot({reaction,sequence}:{reaction:number;sequence:numbe
    const instance=new Rive({src:base+"ssam.riv",canvas:canvas.current,stateMachines:"SSAM Reaction",autoplay:true,layout:new Layout({fit:Fit.Contain,alignment:Alignment.Center}),onLoad:()=>{
      if(disposed)return;
      instance.resizeDrawingSurfaceToCanvas();
-     inputs.current=Object.fromEntries(instance.stateMachineInputs("SSAM Reaction").map(x=>[x.name,x]));
+     inputs.current=Object.fromEntries((instance.stateMachineInputs("SSAM Reaction")??[]).map(x=>[x.name,x]));
      if(!inputs.current.reaction){setFailure(true);return}
      setLoaded(true);apply(reduce.current?0:current.current);
    },onLoadError:()=>{if(!disposed)setFailure(true)}});
