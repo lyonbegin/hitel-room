@@ -87,6 +87,7 @@ jobs:
           TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
           cp dist/hitel-photo-solver.js "$TARGET/"
           cp solver.css "$TARGET/hitel-photo-solver.css"
+          cp photo-setup.html "$TARGET/photo-setup.html"
           python - <<'PY'
           from pathlib import Path
           import os,json
@@ -200,6 +201,7 @@ jobs:
               curl -fsSL "$base/data/catalog-v3/manifest.json" -o /tmp/hitel-manifest.json
               grep -q "$GITHUB_SHA" /tmp/hitel-version.json
               curl -fsSL "$base/?screen=groupPhotoSolve" | grep -q 'hitel-photo-solver.js'
+              curl -fsSL "$base/photo-setup.html" | grep -q "hitel-photo-dev-api-key-v1"
               echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0
