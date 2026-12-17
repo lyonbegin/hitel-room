@@ -1,8 +1,8 @@
-name: HITEL Education static migration (pinned Railway final)
+name: HITEL Education Pages + OpenUI photo solver
 on:
   push:
-    branches: [deploy/education-static-pages-20261206]
-    paths: [.github/workflows/hitel-education-static-migration-20261206.yml]
+    branches: [deploy/education-static-pages-20261206, feature/education-photo-openui-20261217]
+    paths: [.github/workflows/hitel-education-static-migration-20261206.yml, 'tools/education-photo-openui/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,12 @@ jobs:
         with:
           ref: main
           path: main-src
+      - name: Checkout tested photo solver overlay
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: solver-overlay
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -72,6 +78,30 @@ jobs:
           assert len(manifest['files'])==40
           (root/'migration-version.json').write_text(json.dumps({'source_commit':'cc875042ee94976c07a277282357f465e90d2150','hosting':'GitHub Pages','catalog':manifest['counts'],'live_apis':False},ensure_ascii=False))
           PY
+      - name: Bundle actual OpenUI renderer and append photo solver to education
+        working-directory: solver-overlay/tools/education-photo-openui
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --ignore-scripts
+          npm run build
+          TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
+          cp dist/hitel-photo-solver.js "$TARGET/"
+          cp solver.css "$TARGET/hitel-photo-solver.css"
+          python - <<'PY'
+          from pathlib import Path
+          import os,json
+          root=Path(os.environ['GITHUB_WORKSPACE'])/'education-src'/'_pages_site'
+          for file in ('index.html','ypt-rebuild.html'):
+              p=root/file
+              html=p.read_text()
+              anchor='<script>if(window.__HITEL_PAGES_REQUESTED_SCREEN'
+              assert html.count(anchor)==1
+              html=html.replace(anchor,'<script src="/hitel-room/education/hitel-photo-solver.js"></script>\n'+anchor,1)
+              html=html.replace('</head>','<link rel="stylesheet" href="/hitel-room/education/hitel-photo-solver.css">\n</head>',1)
+              p.write_text(html)
+          p=root/'migration-version.json'
+          v=json.loads(p.read_text());v['photo_solver']='openui';v['solver_commit']=os.environ['GITHUB_SHA'];p.write_text(json.dumps(v,ensure_ascii=False))
+          PY
       - name: Preserve existing Pages frontend and independent services
         working-directory: main-src
         run: |
@@ -114,7 +144,7 @@ jobs:
           base='http://127.0.0.1:8767/hitel-room/education/'
           with sync_playwright() as p:
               browser=p.chromium.launch()
-              for route in ('groups','bankSearch','bankExamExplore','groupAITutor','bankSchoolPractice'):
+              for route in ('groups','bankSearch','bankExamExplore','groupAITutor','bankSchoolPractice','groupPhotoSolve'):
                   page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
                   errors=[]
                   page.on('pageerror',lambda e:errors.append(str(e)))
@@ -122,7 +152,7 @@ jobs:
                   page.goto(base+'?screen='+route+'&group=demo-five&session=session-example',wait_until='domcontentloaded')
                   page.wait_for_function('state.screen === '+repr(route),timeout=15000)
                   assert page.locator('#phone .hxs-nav button').all_text_contents()
-                  assert page.evaluate('HITEL_SHELL_INSPECT().bottomMenu')==['학습반','학습','AI 과외','족보']
+                  assert page.evaluate('HITEL_SHELL_INSPECT().bottomMenu')==['학습반','학습','AI 과외','족보','문제 풀이']
                   if route=='groupAITutor':
                       page.wait_for_function('HITEL_OWNED_CATALOG_INSPECT().loaded',timeout=25000)
                       c=page.evaluate('HITEL_OWNED_CATALOG_INSPECT()')
@@ -136,6 +166,7 @@ jobs:
                   page.close()
               browser.close()
           PY
+          SOLVER_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-photo-openui/smoke.py "http://127.0.0.1:8767/hitel-room/education/?screen=groups"
       - name: Upload migration evidence and recoverable static snapshot
         uses: actions/upload-artifact@v4
         with:
@@ -149,6 +180,7 @@ jobs:
         with:
           path: main-src/dist
   deploy:
+    if: github.ref == 'refs/heads/deploy/education-static-pages-20261206'
     needs: build-and-test
     runs-on: ubuntu-latest
     environment:
@@ -166,6 +198,9 @@ jobs:
             if curl -fsSL --max-time 15 "$base/migration-version.json" -o /tmp/hitel-version.json && grep -q cc875042ee94976c07a277282357f465e90d2150 /tmp/hitel-version.json; then
               curl -fsSL "$base/?screen=bankExamExplore&group=demo-five&session=session-example" | grep -q 'hitel-exam-hub.js'
               curl -fsSL "$base/data/catalog-v3/manifest.json" -o /tmp/hitel-manifest.json
+              grep -q "$GITHUB_SHA" /tmp/hitel-version.json
+              curl -fsSL "$base/?screen=groupPhotoSolve" | grep -q 'hitel-photo-solver.js'
+              echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0
             fi
