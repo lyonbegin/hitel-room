@@ -137,9 +137,11 @@ jobs:
           OVERLAY="$GITHUB_WORKSPACE/solver-overlay/tools/education-ssam-a2ui"
           TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
           python "$OVERLAY/build-a2ui-demo.py" "$APP" "$OVERLAY" "$TARGET"
+          python "$OVERLAY/prepare-visual-demo.py" "$APP" "$TARGET"
           cd "$APP"
           corepack enable
           pnpm install --frozen-lockfile
+          pnpm add --save-exact lottie-web@5.13.0 --ignore-scripts
           NODE_OPTIONS=--max-old-space-size=6144 pnpm exec next build --webpack
           mkdir -p "$TARGET/ssam-demo"
           cp -a out/. "$TARGET/ssam-demo/"
@@ -250,7 +252,7 @@ jobs:
               curl -fsSL "$base/ssam/ssam.js" | grep -q "fixed-html-dom"
               grep -q "curriculum-content-json-v2" /tmp/hitel-version.json
               curl -fsSL "$base/ssam-demo/" | grep -q "ssam-demo/_next/"
-              grep -q "official-a2ui-static-v2" /tmp/hitel-version.json
+              grep -q "official-a2ui-visual-v3" /tmp/hitel-version.json
               echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0

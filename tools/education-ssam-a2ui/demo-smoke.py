@@ -7,23 +7,26 @@ with sync_playwright() as p:
     external=[];errors=[]
     pg.on('pageerror',lambda e:errors.append(str(e)))
     def route(r):
-        if r.request.url.startswith(base):return r.continue_()
+        if r.request.url.startswith(base) or r.request.url.startswith('https://contents.kyobobook.co.kr/') or r.request.url.startswith('https://image.yes24.com/') or r.request.url.startswith('https://image.aladin.co.kr/'):return r.continue_()
         external.append(r.request.url);return r.abort()
     pg.route('**/*',route)
     pg.goto(base+'ssam-demo/',wait_until='domcontentloaded')
     pg.locator('[data-ssam-a2ui-demo="official"] .a2-static').wait_for()
     pg.get_by_text('UI 데모 · 공식 A2UI Playground · AI 호출 없음',exact=True).wait_for()
     pg.get_by_role('button',name='커리큘럼 보기 · 수학',exact=True).wait_for()
+    pg.locator('[data-ssam-lottie] svg').wait_for(timeout=30000)
+    assert pg.locator('.a2-static img').count()>0
     pg.screenshot(path='evidence/ssam-a2ui-demo-home.png',full_page=True)
     pg.get_by_role('button',name='영어',exact=True).click()
     pg.get_by_role('button',name='커리큘럼 보기 · 영어',exact=True).click()
     pg.get_by_text('이 쌤만의 공부법',exact=True).wait_for()
-    pg.get_by_text('천일문 기본',exact=True).wait_for()
+    pg.get_by_text('함께 공부할 교재',exact=True).wait_for()
+    assert pg.locator('.a2-static img').count()>0
     pg.screenshot(path='evidence/ssam-a2ui-demo-detail.png',full_page=True)
     pg.get_by_role('button',name='이 쌤으로 공부 시작하기',exact=True).click()
     pg.get_by_role('button',name='AI 쌤 열기',exact=True).wait_for()
     assert pg.evaluate("JSON.parse(localStorage.getItem('ssam-a2ui-demo-saved-v1'))[0].index")==1
     assert not any('openai.com' in u for u in external),external
     assert not errors,errors
-    print('PASS_OFFICIAL_A2UI_STATIC_DEMO_NO_AI')
+    print('PASS_OFFICIAL_A2UI_VISUAL_DEMO_LOTTIE_COVERS_NO_AI')
     b.close()

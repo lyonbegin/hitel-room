@@ -5,6 +5,7 @@ import {useGenerativeUIRuntime} from "@copilotkit/react-core/v2/generative-ui";
 import {CATALOG_ID} from "@/a2ui/catalog/ids";
 import type {A2UIOp} from "@/lib/run-store";
 import sample from "./ssam-sample.json";
+import {MotionMascot} from "./motion-mascot";
 
 type Course=(typeof sample.courses)[number];
 type Profile={school:string;grade:string};
@@ -27,6 +28,7 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
  const row=(children:string[],props:Record<string,unknown>={})=>node("Row",{children,gap:2,align:"center",...props});
  const card=(children:string[],props:Record<string,unknown>={})=>node("Card",{children,gap:3,...props});
  const btn=(label:string,name:string,context:Record<string,unknown>={},props:Record<string,unknown>={})=>node("Button",{label,onClick:action(name,context),size:"md",color:"primary",...props});
+ const image=(url:string,description:string,props:Record<string,unknown>={})=>node("Image",{url,description,fit:"contain",frame:false,radius:"md",...props});
  const badge=(label:string)=>node("Badge",{label,color:"secondary"});
  const section=(title:string,children:string[],description?:string)=>node("Section",{title,children,...(description?{description}:{})});
  const info=(label:string,value:string)=>col([text(label,{color:"secondary",size:"xs"}),text(value,{fontWeight:"semibold",size:"sm"})],{gap:1});
@@ -39,9 +41,11 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
   const c=sample.courses[index];if(!c)throw Error("Unknown course");
   children.push(btn("‹ 추천 쌤","home",{},{variant:"borderless"}),heading(c.title,c.subject+" · AI 전문 쌤",c.pitch));
   children.push(card([node("Grid",{columns:2,children:[info("교육과정",c.duration),info("학습 시간",c.daily),info("추천 대상",c.target),info("성취 목표",c.goal)]})],{variant:"soft"}));
-  children.push(section("이 쌤만의 공부법",[text(c.method)]));
-  children.push(section("이렇게 공부합니다",[node("Timeline",{items:c.plan.map(p=>({title:p.title,time:p.period,description:p.content}))})]));
-  children.push(section("함께 공부할 교재",[card([node("ChoicePicker",{label:"원하는 교재를 선택하세요",options:c.books.map(b=>({value:b.title,label:b.title,description:b.role+" · "+b.reason})),value:path("/books"),variant:"multipleSelection",displayStyle:"checkbox"})])],"교재 후보의 활용 목적을 비교하세요."));
+  children.push(section("이 쌤만의 공부법",[node("Callout",{title:"질문으로 발견하는 수업",text:c.method,icon:"sparkles"})]));
+  children.push(section("이렇게 공부합니다",[node("Timeline",{items:c.plan.map(p=>({title:p.title,time:p.period,description:p.content}))}),node("Accordion",{items:c.plan.map(p=>({title:p.title,text:p.content})),multiple:false})]));
+  const coverCards=c.books.filter(b=>b.cover).map(b=>card([image(b.cover,b.title+" 실제 표지",{aspectRatio:"3:4",height:"140px",lightbox:true}),text(b.title,{fontWeight:"semibold",size:"sm",maxLines:3}),text(b.publisher,{color:"secondary",size:"xs"}),text(b.role,{color:"secondary",size:"xs"})],{variant:"outline",size:"sm"}));
+  const bookControls=[...(coverCards.length?[node("Carousel",{children:coverCards.map(child=>node("CarouselItem",{children:[child],width:"148px"})),visibleItems:2,showArrows:true,gap:2,label:"교재 표지 둘러보기"})]:[]),card([node("ChoicePicker",{label:"원하는 교재를 선택하세요",options:c.books.map(b=>({value:b.title,label:b.title,description:b.role+" · "+b.reason})),value:path("/books"),variant:"multipleSelection",displayStyle:"checkbox"})])];
+  children.push(section("함께 공부할 교재",bookControls,"표지를 살펴보고 교재를 선택하세요. 표지를 누르면 크게 볼 수 있습니다."));
   children.push(section("우리 학교 족보",[card([node("CheckBox",{label:"학교별 기출문제 활용",value:path("/exam")}),text(profile.school+" · "+profile.grade+" · "+c.subject,{size:"sm"}),text(c.exam.strategy,{size:"sm",color:"secondary"}),btn("족보 확인","notice",{message:"이 데모에는 실제 족보 DB가 연결되어 있지 않습니다."},{variant:"borderless"})])]));
   children.push(btn("이 쌤으로 공부 시작하기","save",{index,books:path("/books"),exam:path("/exam")},{variant:"primary",block:true}));
  }else{
@@ -50,17 +54,21 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
   children.push(row([btn("추천 쌤","home",{},{variant:view==="home"?"primary":"default"}),btn("내 쌤 "+saved.length,"saved",{},{variant:view==="saved"?"primary":"default"})],{wrap:"wrap"}));
   if(view==="saved"){
    if(!saved.length)children.push(card([text("아직 선택한 쌤이 없습니다."),btn("추천 쌤 만나보기","home",{},{variant:"primary"})]));
-   for(const item of saved){const c=sample.courses[item.index];if(!c)continue;children.push(card([badge(c.subject),heading(c.title),text(item.books.join(" · ")||"선택 교재 없음",{size:"sm"}),row([btn("커리큘럼","open",{index:item.index,saved:true}),btn("AI 쌤 열기","notice",{message:"데모이므로 실제 AI 과외를 호출하지 않습니다."},{variant:"primary"}),btn("삭제","delete",{index:item.index},{color:"danger",variant:"borderless"})],{wrap:"wrap"})]));}
+   for(const item of saved){const c=sample.courses[item.index];if(!c)continue;children.push(card([badge(c.subject),heading(c.title),text(item.books.join(" · ")||"선택 교재 없음",{size:"sm"}),node("Progress",{label:"학습 진도",value:0,caption:"학습 시작 전"}),row([btn("커리큘럼","open",{index:item.index,saved:true}),btn("AI 쌤 열기","notice",{message:"데모이므로 실제 AI 과외를 호출하지 않습니다."},{variant:"primary"}),btn("삭제","delete",{index:item.index},{color:"danger",variant:"borderless"})],{wrap:"wrap"})]));}
   }else{
    children.push(row(subjects.map(s=>btn(s,"subject",{subject:s},{size:"sm",variant:subject===s?"primary":"default"})),{wrap:"wrap",gap:1}));
    const matches=sample.courses.map((c,i)=>({c,i})).filter(({c})=>subject==="전체"||c.subject===subject);
-   const courseCard=({c,i}:{c:Course;i:number},featured=false)=>card([row([node("Icon",{name:icons[c.subject]||"book-open",size:"lg",color:"primary"}),badge(c.subject),text(c.duration,{size:"xs",color:"secondary"})]),heading(c.title,featured?"지금 추천":undefined),text(c.pitch),text(c.daily,{size:"sm",color:"secondary"}),btn("커리큘럼 보기 · "+c.subject,"open",{index:i},{variant:featured?"primary":"default",block:true})],{variant:featured?"soft":"outline"});
+   const courseCard=({c,i}:{c:Course;i:number},featured=false)=>{
+    const covers=c.books.filter(b=>b.cover).slice(0,featured?3:2);
+    const art=covers.length?row(covers.map(b=>image(b.cover,b.title+" 표지",{width:"76px",height:"104px",lightbox:true})),{justify:"start",gap:2}):image("/hitel-room/education/ssam-demo/ssam-assets/subject-"+i+".svg",c.subject+" 학습 일러스트",{aspectRatio:"3:1",height:"88px"});
+    return card([row([node("Icon",{name:icons[c.subject]||"book-open",size:"lg",color:"primary"}),badge(c.subject),text(c.duration,{size:"xs",color:"secondary"})]),heading(c.title,featured?"지금 추천":undefined),art,text(c.pitch),text(c.daily,{size:"sm",color:"secondary"}),btn("커리큘럼 보기 · "+c.subject,"open",{index:i},{variant:featured?"primary":"default",block:true})],{variant:featured?"soft":"outline"});
+   };
    if(matches.length)children.push(section("지금 만나볼 쌤",[courseCard(matches[0],true)]));
    if(matches.length>1)children.push(section("다른 쌤도 만나보세요",matches.slice(1).map(c=>courseCard(c))));
   }
  }
  if(notice)children.push(card([text(notice),btn("확인","dismiss",{},{variant:"primary"})]));
- children.push(text("직접 작성한 고2 샘플입니다. 교재의 정확한 판본과 실제 족보 보유 여부는 미검증 상태입니다.",{size:"xs",color:"secondary"}));
+ children.push(text("고2 화면 검토용 샘플입니다. 표지는 기존 카탈로그에서 일치한 실제 서지 자료이며, 학교별 교재 적합성과 원문·족보 보유 여부는 미검증입니다.",{size:"xs",color:"secondary"}));
  node("Column",{children,gap:4},"root");
  return [{version:"1.0",createSurface:{surfaceId:"ssam-demo-"+version,catalogId:CATALOG_ID,components:nodes,dataModel:data}}] as unknown as A2UIOp[];
 }
@@ -85,5 +93,5 @@ export default function Page(){
  };
  useEffect(()=>{if(!runtime)return;const original=runtime.forwardEvent;runtime.forwardEvent=async(event)=>{handler.current(event.name,event.context||{});return {ok:true,result:undefined}};return()=>{runtime.forwardEvent=original}},[runtime]);
  const ops=useMemo(()=>construct(profile,view,subject,index,books,exam,saved,notice,version),[profile,view,subject,index,books,exam,saved,notice,version]);
- return <main className="pg-root min-h-[100dvh] py-6"><div className="mx-auto w-full max-w-[660px] px-4" data-ssam-a2ui-demo="official"><StaticSurface key={version} ops={ops}/></div></main>;
+ return <main className="pg-root min-h-[100dvh] py-6"><div className="mx-auto w-full max-w-[660px] px-4" data-ssam-a2ui-demo="official">{view==="home"&&<MotionMascot/>}<StaticSurface key={version} ops={ops}/></div></main>;
 }

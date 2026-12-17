@@ -17,7 +17,11 @@ catalog=json.loads((app/'src/a2ui/export/catalog.json').read_text())
 assert len(catalog['components'])==121
 assert len(catalog['functions'])==16
 print('ORIGINAL_A2UI_CATALOG',len(catalog['components']),len(catalog['functions']))
+shutil.copyfile(overlay/'motion-mascot.tsx',root/'motion-mascot.tsx')
+shutil.copyfile(overlay/'mascot.json',root/'mascot.json')
+assets=app/'public/ssam-assets';assets.mkdir(parents=True,exist_ok=True)
+for p in (overlay/'subject-art').glob('*.svg'):shutil.copyfile(p,assets/p.name)
 demo=target/'ssam-demo'
 if demo.exists():shutil.rmtree(demo)
 p=target/'migration-version.json'
-v=json.loads(p.read_text());v['ssam_demo']='official-a2ui-static-v2';p.write_text(json.dumps(v,ensure_ascii=False))
+v=json.loads(p.read_text());v['ssam_demo']='official-a2ui-visual-v3';p.write_text(json.dumps(v,ensure_ascii=False))
