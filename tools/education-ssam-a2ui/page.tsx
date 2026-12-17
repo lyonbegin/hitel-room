@@ -17,7 +17,7 @@ type Profile={school:string,grade:string};
 type CaseRow={academy:string,course:string,description:string,subject_group:string,source_scope:string,evidence_status:string,report_date:string};
 type Node={id:string,component:string,[k:string]:unknown};
 const POLICY="당신은 한국 교육시장 최고의 전문 AI 선생님 상품을 창의적으로 기획하고 실제 앱 화면으로 구성하는 교육 기획자입니다. 서비스 이름은 쌤. 학생은 학교와 학년만 최초 입력합니다. 현재 한국 날짜, 학사 시기, 학교·학년, 과목 및 실제 학원 조사 사례를 참고하십시오. 학원 사례는 과거 참고 자료이며 제휴 또는 현재 개강으로 주장하지 마십시오. 각각의 쌤이 자신만의 교육 목표와 교육 전략, 구체적인 매력, 특색 있는 강의를 최대한 어필하게 하십시오. 획일적 4단계 계획, 고정 기간, 고정 카드 배치, 미리 지정한 교재를 사용하지 마십시오. 현재 시기와 학생에게 맞게 선행, 복습, 내신, 문제집 완성, 특강 등 적절한 과정과 기간을 자율 결정하십시오. 과목별 실제 유명 문제집·교재를 아는 범위에서 약 5종 제시하고 각 교재의 역할과 학습 범위를 연결하십시오. 가상의 교재명, 확인되지 않은 페이지나 문항 번호, 족보 보유 건수, 학교별 시험 범위는 만들어내지 마십시오. 교재는 추천 후보이며 DB 보유·원문 접근권 검증 전이라고 표시하십시오. 족보는 학생 학교·학년·과목 기준으로 조회할 후보 조건을 명시하고 현재 보유 여부를 단정하지 마십시오. 전체 탭은 주요 과목별 서로 다른 매력적 쌤을 제시하고, 과목 탭은 해당 과목에 집중하십시오. 선택 가능한 쌤, 상세 커리큘럼, 교재·족보 선택과 학습 시작을 실제 작동하는 A2UI 이벤트로 연결하십시오. 모바일 우선. 안내와 화면 본문은 한국어. 실제 소크라테스식 과외는 기존 마지막 메뉴에서 실행됩니다.";
-const FORMAT="Reply with exactly one <a2ui> block using the SDK's syntax. Root first, each parent before its children. Use only official 121 catalog components, no server-only macros FlightCard/ProductCard/WeatherReport and no Blueprint. Use the catalog's actual properties. Use the richest fitting components and compose freely; the education screen may need more than 20 nodes. No arbitrary HTML/JS. For buttons and cards use actual event bindings: select_teacher with context {teacher: '쌤 이름', subject:'과목'}, select_book with {book:'정확한 교재명'}, select_exam with {exam:'족보 조회 조건'}, start_study with {teacher:'쌤 이름',subject:'과목'}, find_exams with {}. Do not emit other action names, hrefs, or external navigation. For an event follow-up regenerate the entire surface with its chosen context. No prose outside the block.";
+const FORMAT="Reply with exactly one <a2ui> block using the SDK's syntax. Root first, each parent before its children. Use only official 121 catalog components, no server-only macros FlightCard/ProductCard/WeatherReport and no Blueprint. Use the catalog's actual properties. Use the richest fitting components and compose freely; the education screen may need more than 20 nodes. No arbitrary HTML/JS. For buttons and cards use actual event bindings: select_teacher with context {teacher: '쌤 이름', subject:'과목'}, select_book with {book:'정확한 교재명'}, select_exam with {exam:'족보 조회 조건'}, start_study with {teacher:'쌤 이름',subject:'과목'}, find_exams with {}. Do not emit other action names, hrefs, or external navigation. For an event follow-up regenerate the entire surface with its chosen context. No prose outside the block. Every required property must be present, even after optional arguments. Use _ for skipped positional arguments. Section(eyebrow?, title, description?, children) MUST include a nonempty array of defined child IDs, e.g. sec = Section(_, \"추천 쌤\", _, [card1, card2]); never omit children. Check every component against the exact signatures below before replying.";
 const read=(key:string)=>{try{return JSON.parse(localStorage.getItem(key)||"null")}catch{return null}};
 const store=(key:string,v:unknown)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}};
 const cacheKey=(p:Profile,s:string)=>"ssam-a2ui-v1:"+JSON.stringify([p.school,p.grade,s,date()]);
@@ -65,15 +65,40 @@ export default function Home(){
    const proc=expressProcessor(id);
    const prompt=POLICY+"\n\n"+FORMAT+"\n\n"+proc.promptSnippet;
    const user=JSON.stringify({student:{school:p.school,grade:p.grade},date:date(),subject:s,academy_research:sources,selection:context,content_availability:"교재 카탈로그와 학교별 족보 DB의 보유·원문 여부는 이 프리뷰에서는 아직 조회하지 않습니다."});
-   setStatus("Luna MAX (xhigh) · 교육과정과 화면 생성 중");
-   const res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:"gpt-6-luna",reasoning_effort:"xhigh",max_completion_tokens:24000,stream:true,messages:[{role:"system",content:prompt},{role:"user",content:user}]}),signal:ctrl.signal});
-   if(!res.ok){let message="HTTP "+res.status;try{message=(await res.json()).error?.message||message}catch{}throw Error(message)}
-   const compiler=openExpressStream(id);let result:ReturnType<typeof messagesOf>=[],len=0;
-   const feed=(parts:ReturnType<typeof compiler.feed>)=>{const bad=parts.find(x=>x.type==="error");if(bad?.type==="error")throw Error(String(bad.error));result.push(...messagesOf(parts))};
-   for await(const chunk of deltas(res)){feed(compiler.feed(chunk));len+=chunk.length;if(n===serial.current)setStatus("Luna MAX (xhigh) · 화면 구성 중 ("+len.toLocaleString()+"자)")}
-   feed(compiler.close());
-   const compiled=surfaceOf(result);
-   const output=toOps(compiled.components as Node[],compiled.data);
+   type Msg={role:"system"|"user"|"assistant",content:string};
+   const messages:Msg[]=[{role:"system",content:prompt},{role:"user",content:user}];
+   let output:A2UIOp[]|undefined;
+   for(let attempt=0;attempt<3;attempt++){
+    if(ctrl.signal.aborted)return;
+    setStatus(attempt===0?"Luna MAX (xhigh) · 교육과정과 화면 생성 중":"Luna MAX (xhigh) · UI 문법 자동 수정 중 ("+attempt+"/2)");
+    const res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:"gpt-6-luna",reasoning_effort:"xhigh",max_completion_tokens:24000,stream:true,messages}),signal:ctrl.signal});
+    if(!res.ok){let message="HTTP "+res.status;try{message=(await res.json()).error?.message||message}catch{}throw Error(message)}
+    const compiler=openExpressStream("ssam-"+crypto.randomUUID());
+    const result:ReturnType<typeof messagesOf>=[];let raw="",validationError="";
+    const feed=(parts:ReturnType<typeof compiler.feed>)=>{const bad=parts.find(x=>x.type==="error");if(bad?.type==="error")throw Error(String(bad.error));result.push(...messagesOf(parts))};
+    // Keep reading the complete original answer even after the compiler rejects a statement.
+    // The next model call needs the full answer and exact compiler error to repair the same curriculum.
+    for await(const chunk of deltas(res)){
+     raw+=chunk;
+     if(!validationError){try{feed(compiler.feed(chunk))}catch(e){validationError=String(e)}}
+     if(n===serial.current)setStatus("Luna MAX (xhigh) · "+(attempt?"자동 수정":"화면 구성")+" ("+raw.length.toLocaleString()+"자)");
+    }
+    try{
+     if(validationError)throw Error(validationError);
+     feed(compiler.close());
+     if(!raw.includes("<a2ui>")||!raw.includes("</a2ui>"))throw Error("Incomplete A2UI block");
+     const compiled=surfaceOf(result);
+     output=toOps(compiled.components as Node[],compiled.data);
+     break;
+    }catch(e){
+     let message=String(e);
+     // Like the official Playground, recompile the entire response for precise line/error diagnostics.
+     try{expressProcessor("diagnostic-"+crypto.randomUUID()).parseResponse(raw)}catch(ex){message=String(ex)}
+     if(attempt===2)throw Error("A2UI 화면 검증 실패 (자동 수정 2회): "+message);
+     messages.push({role:"assistant",content:raw},{role:"user",content:"The official A2UI compiler rejected your previous response: "+message+"\nRepair the entire A2UI block, preserving the curriculum and all meaningful content. Use exactly the SDK signatures, supply every required field and reference existing child IDs. Section(_, title, _, [child1, child2]) is valid only if all listed children are defined. Return exactly one complete <a2ui> block. Do not explain."});
+    }
+   }
+   if(!output)throw Error("A2UI 출력 없음");
    if(n!==serial.current)return;
    setOps(output);if(initial)store(cacheKey(p,s),output);
    setStatus("AI 생성 완료");
