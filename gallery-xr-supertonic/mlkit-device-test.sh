@@ -35,6 +35,35 @@ cat evidence/mlkit-network-probes.txt
 ffmpeg -nostdin -y -i evidence/ko-KR.wav -ar 16000 -ac 1 -f s16le evidence/mlkit-ko-test.pcm
 adb push evidence/mlkit-ko-test.pcm /data/local/tmp/mlkit-ko-test.pcm
 adb shell "run-as $pkg cp /data/local/tmp/mlkit-ko-test.pcm files/mlkit-ko-test.pcm"
+
+# Independent local CPU STT probe; preserve original ML Kit gate.
+(
+  set -euo pipefail
+  model=sherpa-onnx-zipformer-korean-2024-06-24
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fL --retry 3 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$model.tar.bz2" -o "$tmp/model.tar.bz2"
+  sha256sum "$tmp/model.tar.bz2" | tee evidence/sherpa-model-sha.txt
+  tar -xjf "$tmp/model.tar.bz2" -C "$tmp"
+  adb shell "run-as $pkg mkdir -p files/sherpa-ko"
+  for kind in encoder decoder joiner tokens; do
+    case "$kind" in
+      encoder|joiner) pattern="$kind*.int8.onnx"; dest="$kind.onnx";;
+      decoder) pattern="decoder*.onnx"; dest=decoder.onnx;;
+      tokens) pattern=tokens.txt; dest=tokens.txt;;
+    esac
+    src=$(find "$tmp/$model" -maxdepth 1 -name "$pattern" ! -name 'decoder*.int8.onnx' -print -quit)
+    test -s "$src"
+    adb push "$src" "/data/local/tmp/sherpa-$dest"
+    adb shell "run-as $pkg cp /data/local/tmp/sherpa-$dest files/sherpa-ko/$dest"
+    adb shell rm "/data/local/tmp/sherpa-$dest"
+  done
+  timeout 300 adb shell am instrument -w -r -e class 'com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest#sherpaKoreanRecognition' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/sherpa-instrumentation.txt
+  adb logcat -d -s HITEL_SHERPA_TEST:I > evidence/sherpa-logcat.txt
+  grep -F 'OK (1 test)' evidence/sherpa-instrumentation.txt
+  grep -F 'SHERPA_KOREAN_PCM_PASS' evidence/sherpa-logcat.txt
+) && echo SHERPA_KOREAN_PCM=PASS > evidence/sherpa-result.txt || echo SHERPA_KOREAN_PCM=FAIL > evidence/sherpa-result.txt
+
 # Permit natural screen-off idle for download jobs; do not force Doze or unrelated jobs.
 # Shorten only the test emulator's natural JobScheduler inactivity thresholds.
 # Restore original values even when instrumentation fails.

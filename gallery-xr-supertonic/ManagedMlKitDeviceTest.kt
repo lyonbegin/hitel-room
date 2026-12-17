@@ -227,4 +227,33 @@ class ManagedMlKitDeviceTest {
     } finally { client.close() }
     Unit
   }
+
+  @Test fun sherpaKoreanRecognition() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val dir = File(context.filesDir, "sherpa-ko")
+    val pcm = File(context.filesDir, "mlkit-ko-test.pcm").readBytes()
+    assertTrue(pcm.size > 32000 && pcm.size % 2 == 0)
+    val samples = FloatArray(pcm.size / 2) { i ->
+      ((pcm[2*i].toInt() and 255) or (pcm[2*i+1].toInt() shl 8)).toShort() / 32768f
+    }
+    fun model(name: String): String = File(dir, name).also { assertTrue(it.length() > 0) }.absolutePath
+    val config = com.k2fsa.sherpa.onnx.OfflineRecognizerConfig(
+      modelConfig = com.k2fsa.sherpa.onnx.OfflineModelConfig(
+        transducer = com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig(
+          encoder = model("encoder.onnx"), decoder = model("decoder.onnx"), joiner = model("joiner.onnx")),
+        tokens = model("tokens.txt"), numThreads = 2, provider = "cpu"))
+    val recognizer = com.k2fsa.sherpa.onnx.OfflineRecognizer(config = config)
+    try {
+      Log.i("HITEL_SHERPA_TEST", "MODEL_LOADED")
+      val stream = recognizer.createStream()
+      try {
+        stream.acceptWaveform(samples, 16000)
+        recognizer.decode(stream)
+        val result = recognizer.getResult(stream).text
+        Log.i("HITEL_SHERPA_TEST", "TRANSCRIPT=$result")
+        assertTrue("Expected Korean words: $result", result.contains("안녕") && result.replace(" ", "").contains("한국어"))
+        Log.i("HITEL_SHERPA_TEST", "SHERPA_KOREAN_PCM_PASS")
+      } finally { stream.release() }
+    } finally { recognizer.release() }
+  }
 }
