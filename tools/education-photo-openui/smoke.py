@@ -1,4 +1,5 @@
 import os, sys, json, base64, pathlib
+from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 base=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8891/dist/index.html'
 # A test-only original 1x1 PNG; no learner data leaves browser.
@@ -8,6 +9,13 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,args=['--no-sandbox'],**({'executable_path':exe} if exe else {}))
     page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    # A one-click personal setup link uses only a dummy credential in this test.
+    setup=urljoin(base,'photo-setup.html')+'#key=sk-local-test-only-000000000000'
+    page.goto(setup,wait_until='domcontentloaded')
+    page.wait_for_function("!location.pathname.endsWith('photo-setup.html')",timeout=15000)
+    assert '#key=' not in page.url
+    assert page.evaluate("localStorage.getItem('hitel-photo-dev-api-key-v1')")=='sk-local-test-only-000000000000'
+    print('PASS_PRIVATE_LINK_AUTO_SETUP')
     page.goto(base,wait_until='domcontentloaded')
     page.locator('#phone .hxs-nav').get_by_role('button',name='문제 풀이',exact=True).click()
     page.get_by_role('button',name='직각삼각형',exact=True).click()
