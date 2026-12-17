@@ -132,7 +132,7 @@ jobs:
           cd "$APP"
           corepack enable
           pnpm install --frozen-lockfile
-          NODE_OPTIONS=--max-old-space-size=6144 pnpm exec next build
+          NODE_OPTIONS=--max-old-space-size=6144 pnpm exec next build --webpack
           test -s out/index.html
           mkdir -p "$TARGET/ssam"
           cp -a out/. "$TARGET/ssam/"
