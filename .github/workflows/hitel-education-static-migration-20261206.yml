@@ -130,6 +130,13 @@ jobs:
           path: a2ui-upstream
           sparse-checkout: examples/showcases/a2ui-playground
           persist-credentials: false
+      - name: Checkout attributed open source Rive binary compiler
+        uses: actions/checkout@v4
+        with:
+          repository: bryllim/kabi-mascot
+          ref: 7dee2abc2320fcc72f08c7064214ba9df84687f5
+          path: rive-compiler
+          persist-credentials: false
       - name: Build official A2UI static surfaces without model
         run: |
           set -euo pipefail
@@ -141,7 +148,11 @@ jobs:
           cd "$APP"
           corepack enable
           pnpm install --frozen-lockfile
-          pnpm add --save-exact lottie-web@5.13.0 --ignore-scripts
+          pnpm add --save-exact @rive-app/canvas@2.43.1 --ignore-scripts
+          node "$OVERLAY/build-ssam-rive.mjs" "$GITHUB_WORKSPACE/rive-compiler" "$APP/public/ssam-assets/ssam.riv"
+          cp node_modules/@rive-app/canvas/rive.wasm "$APP/public/ssam-assets/rive.wasm"
+          cp "$GITHUB_WORKSPACE/rive-compiler/LICENSE" "$APP/public/ssam-assets/RIVE-COMPILER-LICENSE.txt"
+          printf '%s\n' 'Rive compiler by Bryl Lim (https://github.com/bryllim/kabi-mascot), CC BY 4.0. Original SSAM character art and animation model; no Kabi character artwork used.' > "$APP/public/ssam-assets/RIVE-ATTRIBUTION.txt"
           NODE_OPTIONS=--max-old-space-size=6144 pnpm exec next build --webpack
           mkdir -p "$TARGET/ssam-demo"
           cp -a out/. "$TARGET/ssam-demo/"
@@ -252,7 +263,7 @@ jobs:
               curl -fsSL "$base/ssam/ssam.js" | grep -q "fixed-html-dom"
               grep -q "curriculum-content-json-v2" /tmp/hitel-version.json
               curl -fsSL "$base/ssam-demo/" | grep -q "ssam-demo/_next/"
-              grep -q "official-a2ui-visual-v3" /tmp/hitel-version.json
+              grep -q "official-a2ui-rive-v4" /tmp/hitel-version.json
               echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0

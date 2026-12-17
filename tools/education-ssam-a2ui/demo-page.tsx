@@ -76,11 +76,14 @@ export default function Page(){
  const runtime=useGenerativeUIRuntime();
  const [profile,setProfile]=useState<Profile>({school:"등촌고등학교",grade:"고2"});
  const [view,setView]=useState("home"),[subject,setSubject]=useState("전체"),[index,setIndex]=useState(0);
+ const [reaction,setReaction]=useState(1),[sequence,setSequence]=useState(0);
+ const reactTo=(value:number)=>{setReaction(value);setSequence(v=>v+1)};
  const [books,setBooks]=useState<string[]>([]),[exam,setExam]=useState(true),[saved,setSaved]=useState<Saved[]>([]),[notice,setNotice]=useState(""),[version,setVersion]=useState(0);
  useEffect(()=>{setSaved(readSaved());setVersion(v=>v+1)},[]);
  const handler=useRef<(name:string,ctx:Record<string,unknown>)=>void>(()=>{});
  handler.current=(name,ctx)=>{
   const i=Number(ctx.index);
+  reactTo(name==="save"?5:name==="open"?3:name==="subject"?2:name==="onboard"?7:name==="notice"?6:name==="profile"?1:name==="delete"?6:1);
   if(name==="subject"&&subjects.includes(String(ctx.subject))){setSubject(String(ctx.subject));setView("home")}
   else if(name==="home"||name==="saved"||name==="onboard")setView(name);
   else if(name==="profile"){const school=String(ctx.school||"").trim(),grade=Array.isArray(ctx.grade)?String(ctx.grade[0]):"";if(school&&grades.includes(grade)){setProfile({school,grade});setView("home");setSubject("전체")}else setNotice("학교와 학년을 선택해 주세요.")}
@@ -93,5 +96,5 @@ export default function Page(){
  };
  useEffect(()=>{if(!runtime)return;const original=runtime.forwardEvent;runtime.forwardEvent=async(event)=>{handler.current(event.name,event.context||{});return {ok:true,result:undefined}};return()=>{runtime.forwardEvent=original}},[runtime]);
  const ops=useMemo(()=>construct(profile,view,subject,index,books,exam,saved,notice,version),[profile,view,subject,index,books,exam,saved,notice,version]);
- return <main className="pg-root min-h-[100dvh] py-6"><div className="mx-auto w-full max-w-[660px] px-4" data-ssam-a2ui-demo="official">{view==="home"&&<MotionMascot/>}<StaticSurface key={version} ops={ops}/></div></main>;
+ return <main className="pg-root min-h-[100dvh] py-6"><div className="mx-auto w-full max-w-[660px] px-4" data-ssam-a2ui-demo="official"><div className="sticky top-0 z-30 mb-4 py-1 bg-background/95"><MotionMascot reaction={reaction} sequence={sequence}/></div><div key={version} className="ssam-surface-transition" onChangeCapture={()=>reactTo(4)} onClickCapture={ev=>{const target=ev.target as HTMLElement;if(target.closest('[role="checkbox"],[role="radio"],input[type="checkbox"],input[type="radio"]'))reactTo(4)}}><StaticSurface key={version} ops={ops}/></div></div></main>;
 }
