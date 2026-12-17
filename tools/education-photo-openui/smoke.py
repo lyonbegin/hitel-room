@@ -17,7 +17,8 @@ with sync_playwright() as p:
     page.get_by_text('맞았습니다.',exact=False).wait_for()
     page.get_by_role('button',name='이차함수',exact=True).click()
     page.get_by_text('x = 1, 3',exact=True).wait_for()
-    assert not page.locator('.hs-fallback').count()
+    page.locator('.hs-fallback').wait_for(state='hidden')
+    assert page.locator('.hs-solution .hs-result strong').inner_text() == 'x = 1, 3'
     print('PASS_OPENUI_EXAMPLES_AND_QUIZ')
     if os.environ.get('SOLVER_EVIDENCE'): page.screenshot(path=os.path.join(os.environ['SOLVER_EVIDENCE'],'photo-solver-example.png'),full_page=True)
     page.get_by_role('button',name='연결 설정',exact=True).click()
