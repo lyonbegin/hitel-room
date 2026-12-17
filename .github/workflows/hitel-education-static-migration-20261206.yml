@@ -2,7 +2,7 @@ name: HITEL Education Pages + original Open Intelligent UI
 on:
   push:
     branches: [deploy/education-static-pages-20261206, feature/education-photo-openui-20261217]
-    paths: [.github/workflows/hitel-education-static-migration-20261206.yml, 'tools/education-photo-openui/**']
+    paths: [.github/workflows/hitel-education-static-migration-20261206.yml, 'tools/education-photo-openui/**', 'tools/education-ssam-a2ui/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -114,6 +114,30 @@ jobs:
           p=root/'migration-version.json'
           v=json.loads(p.read_text());v['photo_solver']='official-open-intelligent-ui';v['solver_commit']=os.environ['GITHUB_SHA'];v['upstream_commit']='068982d3135664386641faab7f2c31feebb1969f';p.write_text(json.dumps(v,ensure_ascii=False))
           PY
+      - name: Checkout pinned original CopilotKit A2UI Playground
+        uses: actions/checkout@v4
+        with:
+          repository: CopilotKit/CopilotKit
+          ref: bbc3702f284b1fbb1d26274c444071d035e5c49f
+          path: a2ui-upstream
+          sparse-checkout: examples/showcases/a2ui-playground
+          persist-credentials: false
+      - name: Build first page with original A2UI catalog and renderer
+        run: |
+          set -euo pipefail
+          APP="$GITHUB_WORKSPACE/a2ui-upstream/examples/showcases/a2ui-playground"
+          OVERLAY="$GITHUB_WORKSPACE/solver-overlay/tools/education-ssam-a2ui"
+          TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
+          python "$OVERLAY/build.py" "$APP" "$OVERLAY" "$TARGET"
+          cd "$APP"
+          corepack enable
+          pnpm install --frozen-lockfile
+          NODE_OPTIONS=--max-old-space-size=6144 pnpm exec next build
+          test -s out/index.html
+          mkdir -p "$TARGET/ssam"
+          cp -a out/. "$TARGET/ssam/"
+          git diff --exit-code -- src/a2ui/catalog src/a2ui/export src/components/app/static-surface.tsx src/components/app/surface-renderer.tsx
+          python -c 'import json; from pathlib import Path; p=Path("'"$TARGET"'/migration-version.json"); d=json.loads(p.read_text()); d.update({"ssam_renderer":"original-copilotkit-a2ui","ssam_upstream":"bbc3702f284b1fbb1d26274c444071d035e5c49f","ssam_model":"gpt-6-luna","ssam_effort":"max"}); p.write_text(json.dumps(d,ensure_ascii=False))'
       - name: Preserve existing Pages frontend and independent services
         working-directory: main-src
         run: |
@@ -179,6 +203,7 @@ jobs:
               browser.close()
           PY
           SOLVER_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-photo-openui/official/smoke.py "http://127.0.0.1:8767/hitel-room/education/" upstream-src
+          python solver-overlay/tools/education-ssam-a2ui/smoke.py "http://127.0.0.1:8767/hitel-room/education/"
       - name: Upload migration evidence and recoverable static snapshot
         uses: actions/upload-artifact@v4
         with:
