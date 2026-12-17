@@ -40,9 +40,10 @@ with sync_playwright() as p:
     pg.goto(base+'?screen=groupPhotoSolve',wait_until='domcontentloaded')
     pg.locator('#hitel-official-openui').wait_for()
     frame=pg.frame_locator('#hitel-official-openui')
-    frame.get_by_text('What can I help with?',exact=True).wait_for()
+    frame.get_by_text('AI 쌤과 함께 풀어 볼까요?',exact=True).wait_for()
+    frame.get_by_role('button',name='사진 첨부',exact=True).wait_for()
     print('PASS_FIFTH_MENU_OFFICIAL_IFRAME')
-    pg.goto(demo,wait_until='domcontentloaded')
+    pg.goto(demo+'?sample=1',wait_until='domcontentloaded')
     pg.wait_for_function('window.HITEL_OFFICIAL_OPENUI_INSPECT')
     info=pg.evaluate('HITEL_OFFICIAL_OPENUI_INSPECT()')
     assert info['components']==55 and info['functions']==59 and not info['gallery'],info
@@ -63,6 +64,60 @@ with sync_playwright() as p:
     assert 'HtmlView' in records[0]['messages'][0]['content']
     print('PASS_ORIGINAL_OPENUI_STREAM_AND_SVG_STATE',before,after)
     if evidence:pg.screenshot(path=os.path.join(evidence,'official-openui-interactive.png'),full_page=True)
+    # Real native input elements, SDK binary messages and exact API payload.
+    pg.goto(demo,wait_until='domcontentloaded')
+    pg.get_by_text('AI 쌤과 함께 풀어 볼까요?',exact=True).wait_for()
+    effort=pg.get_by_role('slider',name='추론 수준')
+    assert effort.input_value()=='1'
+    effort.focus();effort.press('End')
+    assert effort.get_attribute('aria-valuetext')=='max'
+    pg.get_by_role('button',name='사진 첨부',exact=True).click()
+    pg.get_by_role('button',name='카메라 촬영',exact=True).wait_for()
+    assert pg.get_by_test_id('camera-input').get_attribute('capture')=='environment'
+    with pg.expect_file_chooser() as captured:
+        pg.get_by_role('button',name='카메라 촬영',exact=True).click()
+    captured.value.set_files({'name':'test-camera.png','mimeType':'image/png','buffer':png})
+    pg.get_by_role('img',name='test-camera.png',exact=True).wait_for()
+    pg.get_by_role('button',name='사진 첨부',exact=True).click()
+    with pg.expect_file_chooser() as album:
+        pg.get_by_role('button',name='사진 앨범',exact=True).click()
+    album.value.set_files({'name':'test-album.png','mimeType':'image/png','buffer':png})
+    pg.get_by_role('img',name='test-album.png',exact=True).wait_for()
+    pg.get_by_role('button',name='test-album.png 삭제').click()
+    assert pg.get_by_role('img',name='test-album.png',exact=True).count()==0
+    if evidence:pg.screenshot(path=os.path.join(evidence,'tutor-camera-reasoning.png'),full_page=True)
+    pg.get_by_role('button',name='보내기',exact=True).click()
+    pg.get_by_text('Turn the crank',exact=True).wait_for(timeout=20000)
+    pg.get_by_role('button',name='보내기',exact=True).wait_for()
+    with_photo=records[-1]
+    assert with_photo['model']=='gpt-6-luna' and with_photo['reasoning_effort']=='max',with_photo.keys()
+    assert with_photo['messages'][0]['content'].startswith((upstream/'src/generated/system-prompt.txt').read_text())
+    assert '소크라테스식' in with_photo['messages'][0]['content'] and '시각 자료' in with_photo['messages'][0]['content']
+    assert with_photo['messages'][-1]['content'][0]['text']=='사진 속 문제를 함께 풀어 주세요.'
+    image=with_photo['messages'][-1]['content'][1]
+    assert image['type']=='image_url' and image['image_url']['url'].startswith('data:image/jpeg;base64,')
+    assert pg.get_by_role('img',name='test-camera.png',exact=True).count()==1
+    pg.get_by_role('button',name='HIGH',exact=True).click()
+    pg.get_by_role('textbox',name='쌤에게 질문').fill('다음 단계가 궁금해요.')
+    pg.get_by_role('button',name='보내기',exact=True).click()
+    pg.wait_for_function("document.querySelectorAll('.openui-agent-thread-message-user, .openui-shell-thread-message-user').length===2")
+    pg.get_by_role('button',name='보내기',exact=True).wait_for()
+    followup=records[-1]
+    assert followup['reasoning_effort']=='high'
+    assert followup['messages'][-1]['content']=='다음 단계가 궁금해요.'
+    assert any(isinstance(m['content'],list) and any(p.get('type')=='image_url' for p in m['content']) for m in followup['messages'])
+    assert pg.get_by_text('Turn the crank',exact=True).count()==2
+    assert pg.get_by_role('img',name='test-camera.png',exact=True).count()==1
+    print('PASS_TUTOR_PHOTO_CAMERA_ALBUM_MAX_HIGH_AND_HISTORY')
+    if evidence:pg.screenshot(path=os.path.join(evidence,'tutor-history.png'),full_page=True)
+    pg.goto(demo,wait_until='domcontentloaded')
+    assert pg.get_by_role('slider',name='추론 수준').get_attribute('aria-valuetext')=='high'
+    # Desktop welcome must expose the same composer (not an unmodified second input).
+    pg.set_viewport_size({'width':1280,'height':900})
+    pg.get_by_role('button',name='사진 첨부',exact=True).wait_for()
+    assert pg.get_by_role('textbox',name='쌤에게 질문').is_visible()
+    assert not pg.get_by_placeholder('Ask anything...').is_visible()
+    print('PASS_TUTOR_EFFORT_PERSISTENCE_AND_DESKTOP_COMPOSER')
     pg.goto(demo+'gallery/',wait_until='domcontentloaded')
     pg.get_by_text('Primitives, composed by the model',exact=True).wait_for()
     assert pg.evaluate('HITEL_OFFICIAL_OPENUI_INSPECT().gallery')
