@@ -122,6 +122,8 @@ jobs:
           python "$OVERLAY/build.py" "$OVERLAY" "$TARGET"
           node --check "$TARGET/ssam/ssam.js"
           test -s "$TARGET/ssam/index.html"
+          node --check "$TARGET/ssam-demo/ssam.js"
+          node --check "$TARGET/ssam-demo/demo-data.js"
       - name: Preserve existing Pages frontend and independent services
         working-directory: main-src
         run: |
@@ -188,6 +190,7 @@ jobs:
           PY
           SOLVER_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-photo-openui/official/smoke.py "http://127.0.0.1:8767/hitel-room/education/" upstream-src
           python solver-overlay/tools/education-ssam-a2ui/smoke.py "http://127.0.0.1:8767/hitel-room/education/"
+          python solver-overlay/tools/education-ssam-a2ui/demo-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
       - name: Upload migration evidence and recoverable static snapshot
         uses: actions/upload-artifact@v4
         with:
@@ -226,6 +229,8 @@ jobs:
               curl -fsSL "$base/intelligent-ui/gallery/" | grep -q 'intelligent-ui/app.js'
               curl -fsSL "$base/ssam/ssam.js" | grep -q "fixed-html-dom"
               grep -q "curriculum-content-json-v2" /tmp/hitel-version.json
+              curl -fsSL "$base/ssam-demo/" | grep -q "demo-data.js"
+              grep -q "offline-static-v1" /tmp/hitel-version.json
               echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0
