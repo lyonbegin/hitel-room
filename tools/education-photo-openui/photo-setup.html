@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>HITEL 개인 개발 테스트 연결</title><style>body{font:16px system-ui,sans-serif;margin:40px auto;max-width:400px;padding:16px;color:#20333a}a{color:#147d76}</style></head><body><h1>개인 테스트 연결</h1><p id="status">연결하는 중입니다.</p><a href="./?screen=groupPhotoSolve">문제 풀이 화면</a><script>
+(()=>{const status=document.getElementById('status');const key=new URLSearchParams(location.hash.slice(1)).get('key')||'';
+try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+if(!/^sk-[A-Za-z0-9_-]{15,}$/.test(key)){status.textContent='설정 정보가 없습니다.';return;}
+try{localStorage.setItem('hitel-photo-dev-api-key-v1',key);location.replace('./?screen=groupPhotoSolve');}catch{status.textContent='이 브라우저에서 자동 저장을 사용할 수 없습니다.';}
+})();
+</script></body></html>
