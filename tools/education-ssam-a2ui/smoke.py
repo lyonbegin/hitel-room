@@ -24,7 +24,7 @@ with sync_playwright() as p:
     f.locator('select').select_option('중2')
     f.get_by_role('button',name='나에게 맞는 쌤 찾기').click()
     f.get_by_text('검증용 추천 쌤',exact=True).wait_for(timeout=60000)
-    assert calls and calls[0]['model']=='gpt-6-luna' and calls[0]['reasoning_effort']=='max',calls
+    assert calls and calls[0]['model']=='gpt-6-luna' and calls[0]['reasoning_effort']=='xhigh',calls
     assert '포도밭국어논술학원' in calls[0]['messages'][1]['content']
     assert 'Column' in calls[0]['messages'][0]['content']
     assert not errors,errors

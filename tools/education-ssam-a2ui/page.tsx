@@ -65,12 +65,12 @@ export default function Home(){
    const proc=expressProcessor(id);
    const prompt=POLICY+"\n\n"+FORMAT+"\n\n"+proc.promptSnippet;
    const user=JSON.stringify({student:{school:p.school,grade:p.grade},date:date(),subject:s,academy_research:sources,selection:context,content_availability:"교재 카탈로그와 학교별 족보 DB의 보유·원문 여부는 이 프리뷰에서는 아직 조회하지 않습니다."});
-   setStatus("Luna MAX · 교육과정과 화면 생성 중");
-   const res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:"gpt-6-luna",reasoning_effort:"max",max_completion_tokens:24000,stream:true,messages:[{role:"system",content:prompt},{role:"user",content:user}]}),signal:ctrl.signal});
+   setStatus("Luna MAX (xhigh) · 교육과정과 화면 생성 중");
+   const res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:"gpt-6-luna",reasoning_effort:"xhigh",max_completion_tokens:24000,stream:true,messages:[{role:"system",content:prompt},{role:"user",content:user}]}),signal:ctrl.signal});
    if(!res.ok){let message="HTTP "+res.status;try{message=(await res.json()).error?.message||message}catch{}throw Error(message)}
    const compiler=openExpressStream(id);let result:ReturnType<typeof messagesOf>=[],len=0;
    const feed=(parts:ReturnType<typeof compiler.feed>)=>{const bad=parts.find(x=>x.type==="error");if(bad?.type==="error")throw Error(String(bad.error));result.push(...messagesOf(parts))};
-   for await(const chunk of deltas(res)){feed(compiler.feed(chunk));len+=chunk.length;if(n===serial.current)setStatus("Luna MAX · 화면 구성 중 ("+len.toLocaleString()+"자)")}
+   for await(const chunk of deltas(res)){feed(compiler.feed(chunk));len+=chunk.length;if(n===serial.current)setStatus("Luna MAX (xhigh) · 화면 구성 중 ("+len.toLocaleString()+"자)")}
    feed(compiler.close());
    const compiled=surfaceOf(result);
    const output=toOps(compiled.components as Node[],compiled.data);

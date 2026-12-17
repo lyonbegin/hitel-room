@@ -137,7 +137,7 @@ jobs:
           mkdir -p "$TARGET/ssam"
           cp -a out/. "$TARGET/ssam/"
           git diff --exit-code -- src/a2ui/catalog src/a2ui/export src/components/app/static-surface.tsx src/components/app/surface-renderer.tsx
-          python -c 'import json; from pathlib import Path; p=Path("'"$TARGET"'/migration-version.json"); d=json.loads(p.read_text()); d.update({"ssam_renderer":"original-copilotkit-a2ui","ssam_upstream":"bbc3702f284b1fbb1d26274c444071d035e5c49f","ssam_model":"gpt-6-luna","ssam_effort":"max"}); p.write_text(json.dumps(d,ensure_ascii=False))'
+          python -c 'import json; from pathlib import Path; p=Path("'"$TARGET"'/migration-version.json"); d=json.loads(p.read_text()); d.update({"ssam_renderer":"original-copilotkit-a2ui","ssam_upstream":"bbc3702f284b1fbb1d26274c444071d035e5c49f","ssam_model":"gpt-6-luna","ssam_effort":"xhigh"}); p.write_text(json.dumps(d,ensure_ascii=False))'
       - name: Preserve existing Pages frontend and independent services
         working-directory: main-src
         run: |
