@@ -1,0 +1,89 @@
+"use client";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {StaticSurface} from "@/components/app/static-surface";
+import {useGenerativeUIRuntime} from "@copilotkit/react-core/v2/generative-ui";
+import {CATALOG_ID} from "@/a2ui/catalog/ids";
+import type {A2UIOp} from "@/lib/run-store";
+import sample from "./ssam-sample.json";
+
+type Course=(typeof sample.courses)[number];
+type Profile={school:string;grade:string};
+type Saved={index:number;books:string[];exam:boolean};
+type Node={id:string;component:string;[key:string]:unknown};
+const subjects=["전체","수학","영어","국어","과학","사회","역사","도덕","기술·가정","정보","기타"];
+const grades=["초1","초2","초3","초4","초5","초6","중1","중2","중3","고1","고2","고3"];
+const icons:Record<string,string>={"수학":"calculator","영어":"languages","국어":"book-open","과학":"flask-conical","사회":"globe","역사":"landmark","도덕":"scale","기술·가정":"wrench","정보":"code","기타":"sparkles"};
+const STORAGE="ssam-a2ui-demo-saved-v1";
+const action=(name:string,context:Record<string,unknown>={})=>({event:{name,context}});
+const path=(p:string)=>({"@path":p});
+function readSaved():Saved[]{try{return JSON.parse(localStorage.getItem(STORAGE)||"[]")}catch{return []}}
+function writeSaved(s:Saved[]){try{localStorage.setItem(STORAGE,JSON.stringify(s))}catch{}}
+function construct(profile:Profile,view:string,subject:string,index:number,selected:string[],exam:boolean,saved:Saved[],notice:string,version:number){
+ const nodes:Node[]=[];
+ const node=(component:string,props:Record<string,unknown>={},id?:string)=>{const key=id??"n"+nodes.length;nodes.push({id:key,component,...props});return key};
+ const text=(s:string,props:Record<string,unknown>={})=>node("Text",{text:s,...props});
+ const heading=(s:string,eyebrow?:string,subtitle?:string)=>node("Heading",{text:s,...(eyebrow?{eyebrow}:{}),...(subtitle?{subtitle}:{})});
+ const col=(children:string[],props:Record<string,unknown>={})=>node("Column",{children,gap:2,...props});
+ const row=(children:string[],props:Record<string,unknown>={})=>node("Row",{children,gap:2,align:"center",...props});
+ const card=(children:string[],props:Record<string,unknown>={})=>node("Card",{children,gap:3,...props});
+ const btn=(label:string,name:string,context:Record<string,unknown>={},props:Record<string,unknown>={})=>node("Button",{label,onClick:action(name,context),size:"md",color:"primary",...props});
+ const badge=(label:string)=>node("Badge",{label,color:"secondary"});
+ const section=(title:string,children:string[],description?:string)=>node("Section",{title,children,...(description?{description}:{})});
+ const info=(label:string,value:string)=>col([text(label,{color:"secondary",size:"xs"}),text(value,{fontWeight:"semibold",size:"sm"})],{gap:1});
+ const data:Record<string,unknown>={school:profile.school,grade:[profile.grade],books:selected,exam};
+ const children:string[]=[text("UI 데모 · 공식 A2UI Playground · AI 호출 없음",{size:"xs",color:"secondary"})];
+ if(view==="onboard"){
+  children.push(heading("어디에서 공부하고 계세요?","쌤","학교와 학년만 선택해 주세요. 데모 강의는 고2 예시입니다."));
+  children.push(card([node("TextField",{label:"학교",placeholder:"학교 이름",value:path("/school")}),node("ChoicePicker",{label:"학년",options:grades,value:path("/grade"),variant:"mutuallyExclusive",displayStyle:"chips"}),btn("나에게 맞는 쌤 찾기","profile",{school:path("/school"),grade:path("/grade")},{variant:"primary",block:true}),btn("취소","home")]));
+ }else if(view==="detail"){
+  const c=sample.courses[index];if(!c)throw Error("Unknown course");
+  children.push(btn("‹ 추천 쌤","home",{},{variant:"borderless"}),heading(c.title,c.subject+" · AI 전문 쌤",c.pitch));
+  children.push(card([node("Grid",{columns:2,children:[info("교육과정",c.duration),info("학습 시간",c.daily),info("추천 대상",c.target),info("성취 목표",c.goal)]})],{variant:"soft"}));
+  children.push(section("이 쌤만의 공부법",[text(c.method)]));
+  children.push(section("이렇게 공부합니다",[node("Timeline",{items:c.plan.map(p=>({title:p.title,time:p.period,description:p.content}))})]));
+  children.push(section("함께 공부할 교재",[card([node("ChoicePicker",{label:"원하는 교재를 선택하세요",options:c.books.map(b=>({value:b.title,label:b.title,description:b.role+" · "+b.reason})),value:path("/books"),variant:"multipleSelection",displayStyle:"checkbox"})])],"교재 후보의 활용 목적을 비교하세요."));
+  children.push(section("우리 학교 족보",[card([node("CheckBox",{label:"학교별 기출문제 활용",value:path("/exam")}),text(profile.school+" · "+profile.grade+" · "+c.subject,{size:"sm"}),text(c.exam.strategy,{size:"sm",color:"secondary"}),btn("족보 확인","notice",{message:"이 데모에는 실제 족보 DB가 연결되어 있지 않습니다."},{variant:"borderless"})])]));
+  children.push(btn("이 쌤으로 공부 시작하기","save",{index,books:path("/books"),exam:path("/exam")},{variant:"primary",block:true}));
+ }else{
+  children.push(row([col([text(profile.school,{fontWeight:"semibold"}),text(profile.grade+" · 겨울방학 준비",{size:"sm",color:"secondary"})],{weight:1,gap:1}),btn("학교·학년 변경","onboard",{},{variant:"borderless",size:"sm"})],{justify:"spaceBetween"}));
+  children.push(heading("지금 필요한 공부, 나에게 맞는 쌤.","쌤","학교와 학년을 기반으로 나만의 교육과정을 선택하세요."));
+  children.push(row([btn("추천 쌤","home",{},{variant:view==="home"?"primary":"default"}),btn("내 쌤 "+saved.length,"saved",{},{variant:view==="saved"?"primary":"default"})],{wrap:"wrap"}));
+  if(view==="saved"){
+   if(!saved.length)children.push(card([text("아직 선택한 쌤이 없습니다."),btn("추천 쌤 만나보기","home",{},{variant:"primary"})]));
+   for(const item of saved){const c=sample.courses[item.index];if(!c)continue;children.push(card([badge(c.subject),heading(c.title),text(item.books.join(" · ")||"선택 교재 없음",{size:"sm"}),row([btn("커리큘럼","open",{index:item.index,saved:true}),btn("AI 쌤 열기","notice",{message:"데모이므로 실제 AI 과외를 호출하지 않습니다."},{variant:"primary"}),btn("삭제","delete",{index:item.index},{color:"danger",variant:"borderless"})],{wrap:"wrap"})]));}
+  }else{
+   children.push(row(subjects.map(s=>btn(s,"subject",{subject:s},{size:"sm",variant:subject===s?"primary":"default"})),{wrap:"wrap",gap:1}));
+   const matches=sample.courses.map((c,i)=>({c,i})).filter(({c})=>subject==="전체"||c.subject===subject);
+   const courseCard=({c,i}:{c:Course;i:number},featured=false)=>card([row([node("Icon",{name:icons[c.subject]||"book-open",size:"lg",color:"primary"}),badge(c.subject),text(c.duration,{size:"xs",color:"secondary"})]),heading(c.title,featured?"지금 추천":undefined),text(c.pitch),text(c.daily,{size:"sm",color:"secondary"}),btn("커리큘럼 보기 · "+c.subject,"open",{index:i},{variant:featured?"primary":"default",block:true})],{variant:featured?"soft":"outline"});
+   if(matches.length)children.push(section("지금 만나볼 쌤",[courseCard(matches[0],true)]));
+   if(matches.length>1)children.push(section("다른 쌤도 만나보세요",matches.slice(1).map(c=>courseCard(c))));
+  }
+ }
+ if(notice)children.push(card([text(notice),btn("확인","dismiss",{},{variant:"primary"})]));
+ children.push(text("직접 작성한 고2 샘플입니다. 교재의 정확한 판본과 실제 족보 보유 여부는 미검증 상태입니다.",{size:"xs",color:"secondary"}));
+ node("Column",{children,gap:4},"root");
+ return [{version:"1.0",createSurface:{surfaceId:"ssam-demo-"+version,catalogId:CATALOG_ID,components:nodes,dataModel:data}}] as unknown as A2UIOp[];
+}
+export default function Page(){
+ const runtime=useGenerativeUIRuntime();
+ const [profile,setProfile]=useState<Profile>({school:"등촌고등학교",grade:"고2"});
+ const [view,setView]=useState("home"),[subject,setSubject]=useState("전체"),[index,setIndex]=useState(0);
+ const [books,setBooks]=useState<string[]>([]),[exam,setExam]=useState(true),[saved,setSaved]=useState<Saved[]>([]),[notice,setNotice]=useState(""),[version,setVersion]=useState(0);
+ useEffect(()=>{setSaved(readSaved());setVersion(v=>v+1)},[]);
+ const handler=useRef<(name:string,ctx:Record<string,unknown>)=>void>(()=>{});
+ handler.current=(name,ctx)=>{
+  const i=Number(ctx.index);
+  if(name==="subject"&&subjects.includes(String(ctx.subject))){setSubject(String(ctx.subject));setView("home")}
+  else if(name==="home"||name==="saved"||name==="onboard")setView(name);
+  else if(name==="profile"){const school=String(ctx.school||"").trim(),grade=Array.isArray(ctx.grade)?String(ctx.grade[0]):"";if(school&&grades.includes(grade)){setProfile({school,grade});setView("home");setSubject("전체")}else setNotice("학교와 학년을 선택해 주세요.")}
+  else if(name==="open"&&sample.courses[i]){const c=sample.courses[i],item=ctx.saved?saved.find(x=>x.index===i):undefined;setIndex(i);setBooks(item?.books??[c.books[0].title]);setExam(item?.exam??true);setView("detail")}
+  else if(name==="save"&&sample.courses[i]){const allowed=sample.courses[i].books.map(b=>b.title),chosen=Array.isArray(ctx.books)?ctx.books.filter((b):b is string=>typeof b==="string"&&allowed.includes(b)):[];const next=[{index:i,books:chosen,exam:ctx.exam===true},...saved.filter(x=>x.index!==i)];setSaved(next);writeSaved(next);setView("saved")}
+  else if(name==="delete"){const next=saved.filter(x=>x.index!==i);setSaved(next);writeSaved(next)}
+  else if(name==="notice")setNotice(String(ctx.message||"데모입니다."));
+  else if(name==="dismiss")setNotice("");
+  setVersion(v=>v+1);window.scrollTo(0,0);
+ };
+ useEffect(()=>{if(!runtime)return;const original=runtime.forwardEvent;runtime.forwardEvent=async(event)=>{handler.current(event.name,event.context||{});return {ok:true,result:undefined}};return()=>{runtime.forwardEvent=original}},[runtime]);
+ const ops=useMemo(()=>construct(profile,view,subject,index,books,exam,saved,notice,version),[profile,view,subject,index,books,exam,saved,notice,version]);
+ return <main className="pg-root min-h-[100dvh] py-6"><div className="mx-auto w-full max-w-[660px] px-4" data-ssam-a2ui-demo="official"><StaticSurface key={version} ops={ops}/></div></main>;
+}
