@@ -41,12 +41,44 @@ with sync_playwright() as p:
     assert 'Solution' in captured[0]['messages'][0]['content']
     assert captured[0]['stream'] is True
     assert captured[0]['model']=='gpt-6-luna'
-    assert captured[0]['max_completion_tokens']==1500
-    assert 'sk-local-test-only-' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
+    assert captured[0]['max_completion_tokens']==3000
+    assert captured[0]['reasoning_effort']=='low'
+    assert captured[0]['stream_options']['include_usage'] is True
+    assert page.evaluate("localStorage.getItem('hitel-photo-dev-api-key-v1')") == 'sk-local-test-only-000000000000'
+    assert 'sk-local-test-only-' not in page.evaluate('JSON.stringify(sessionStorage)')
     print('PASS_PHOTO_MULTIMODAL_REQUEST_AND_SSE_RENDER')
     page.locator('#phone .hxs-nav').get_by_role('button',name='학습반',exact=True).click()
     page.locator('#phone .hxs-nav').get_by_role('button',name='문제 풀이',exact=True).click()
     page.get_by_text('4',exact=True).wait_for()
     assert not errors,errors
     print('PASS_NAVIGATION_AND_STATE')
+    # Reproduce the user's empty-output symptom without using their photo or making an API call.
+    page.unroute('https://api.openai.com/v1/chat/completions',route)
+    retried=[]
+    def empty_then_json(r):
+        if r.request.method=='OPTIONS': return r.fulfill(status=204,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Accept, Authorization'})
+        request=r.request.post_data_json
+        assert r.request.headers.get('authorization')=='Bearer sk-local-test-only-000000000000'
+        retried.append(request)
+        if request['stream']:
+            payload={'choices':[{'delta':{},'finish_reason':'length'}],'usage':{'completion_tokens':3000,'completion_tokens_details':{'reasoning_tokens':3000}}}
+            return r.fulfill(status=200,headers={'Content-Type':'text/event-stream','Access-Control-Allow-Origin':'*'},body='data: '+json.dumps(payload)+'\n\ndata: [DONE]\n\n')
+        assert request['reasoning_effort']=='none'
+        return r.fulfill(status=200,headers={'Content-Type':'application/json','Access-Control-Allow-Origin':'*'},body=json.dumps({'choices':[{'message':{'content':'root = Solution([Problem("3×3=?"), Result("9", "곱셈")])'},'finish_reason':'stop'}]},ensure_ascii=False))
+    page.route('https://api.openai.com/v1/chat/completions',empty_then_json)
+    page.locator('#hs-question').fill('3×3=?')
+    page.get_by_role('button',name='AI 풀이 시작',exact=False).click()
+    page.get_by_text('9',exact=True).wait_for()
+    assert len(retried)==2 and retried[0]['stream'] is True and retried[1]['stream'] is False
+    assert not page.locator('.hs-notice').count()
+    print('PASS_EMPTY_REASONING_STREAM_RECOVERY')
+    page.reload(wait_until='domcontentloaded')
+    if page.locator('#hs-question').count()==0:
+        page.locator('#phone .hxs-nav').get_by_role('button',name='문제 풀이',exact=True).click()
+    page.get_by_role('button',name='연결 설정',exact=True).click()
+    assert page.locator('#hs-access-code').input_value()=='sk-local-test-only-000000000000'
+    page.get_by_role('button',name='API 키 삭제',exact=True).click()
+    assert page.evaluate("localStorage.getItem('hitel-photo-dev-api-key-v1')") is None
+    assert not errors,errors
+    print('PASS_BROWSER_KEY_REMEMBER_AND_CLEAR')
     browser.close()
