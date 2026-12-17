@@ -114,30 +114,14 @@ jobs:
           p=root/'migration-version.json'
           v=json.loads(p.read_text());v['photo_solver']='official-open-intelligent-ui';v['solver_commit']=os.environ['GITHUB_SHA'];v['upstream_commit']='068982d3135664386641faab7f2c31feebb1969f';p.write_text(json.dumps(v,ensure_ascii=False))
           PY
-      - name: Checkout pinned original CopilotKit A2UI Playground
-        uses: actions/checkout@v4
-        with:
-          repository: CopilotKit/CopilotKit
-          ref: bbc3702f284b1fbb1d26274c444071d035e5c49f
-          path: a2ui-upstream
-          sparse-checkout: examples/showcases/a2ui-playground
-          persist-credentials: false
-      - name: Build first page with original A2UI catalog and renderer
+      - name: Build fixed SSAM first page (content JSON only)
         run: |
           set -euo pipefail
-          APP="$GITHUB_WORKSPACE/a2ui-upstream/examples/showcases/a2ui-playground"
           OVERLAY="$GITHUB_WORKSPACE/solver-overlay/tools/education-ssam-a2ui"
           TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
-          python "$OVERLAY/build.py" "$APP" "$OVERLAY" "$TARGET"
-          cd "$APP"
-          corepack enable
-          pnpm install --frozen-lockfile
-          NODE_OPTIONS=--max-old-space-size=6144 pnpm exec next build --webpack
-          test -s out/index.html
-          mkdir -p "$TARGET/ssam"
-          cp -a out/. "$TARGET/ssam/"
-          git diff --exit-code -- src/a2ui/catalog src/a2ui/export src/components/app/static-surface.tsx src/components/app/surface-renderer.tsx
-          python -c 'import json; from pathlib import Path; p=Path("'"$TARGET"'/migration-version.json"); d=json.loads(p.read_text()); d.update({"ssam_renderer":"original-copilotkit-a2ui","ssam_upstream":"bbc3702f284b1fbb1d26274c444071d035e5c49f","ssam_model":"gpt-6-luna","ssam_effort":"xhigh"}); p.write_text(json.dumps(d,ensure_ascii=False))'
+          python "$OVERLAY/build.py" "$OVERLAY" "$TARGET"
+          node --check "$TARGET/ssam/ssam.js"
+          test -s "$TARGET/ssam/index.html"
       - name: Preserve existing Pages frontend and independent services
         working-directory: main-src
         run: |
@@ -240,6 +224,8 @@ jobs:
               curl -fsSL "$base/photo-setup.html" | grep -q "hitel-photo-dev-api-key-v1"
               curl -fsSL "$base/intelligent-ui/upstream-version.json" | grep -q '068982d3135664386641faab7f2c31feebb1969f'
               curl -fsSL "$base/intelligent-ui/gallery/" | grep -q 'intelligent-ui/app.js'
+              curl -fsSL "$base/ssam/ssam.js" | grep -q "fixed-html-dom"
+              grep -q "curriculum-content-json-v2" /tmp/hitel-version.json
               echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0
