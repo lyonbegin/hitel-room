@@ -1,4 +1,4 @@
-name: HITEL Education Pages + OpenUI photo solver
+name: HITEL Education Pages + original Open Intelligent UI
 on:
   push:
     branches: [deploy/education-static-pages-20261206, feature/education-photo-openui-20261217]
@@ -33,12 +33,19 @@ jobs:
           ref: ${{ github.sha }}
           path: solver-overlay
           persist-credentials: false
+      - name: Checkout original MIT Open Intelligent UI
+        uses: actions/checkout@v4
+        with:
+          repository: thesysdev/open-intelligent-ui
+          ref: 068982d3135664386641faab7f2c31feebb1969f
+          path: upstream-src
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Build education without modifying original UI source
         working-directory: education-src
         run: |
@@ -78,16 +85,20 @@ jobs:
           assert len(manifest['files'])==40
           (root/'migration-version.json').write_text(json.dumps({'source_commit':'cc875042ee94976c07a277282357f465e90d2150','hosting':'GitHub Pages','catalog':manifest['counts'],'live_apis':False},ensure_ascii=False))
           PY
-      - name: Bundle actual OpenUI renderer and append photo solver to education
-        working-directory: solver-overlay/tools/education-photo-openui
+      - name: Build original Open Intelligent UI source and gallery for static Pages
+        working-directory: upstream-src
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = 068982d3135664386641faab7f2c31feebb1969f
           npm ci --no-audit --no-fund --ignore-scripts
-          npm run build
           TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
-          cp dist/hitel-photo-solver.js "$TARGET/"
-          cp solver.css "$TARGET/hitel-photo-solver.css"
-          cp photo-setup.html "$TARGET/photo-setup.html"
+          OVERLAY="$GITHUB_WORKSPACE/solver-overlay/tools/education-photo-openui"
+          python "$OVERLAY/official/build-upstream-pages.py" "$GITHUB_WORKSPACE/upstream-src" "$TARGET/intelligent-ui"
+          # Original chat and gallery UI source must remain identical to the pinned upstream.
+          git diff --exit-code -- src/app/page.tsx src/app/gallery src/lib/library.ts src/lib/prompt-options.ts src/generated
+          cp "$OVERLAY/official/shell.js" "$TARGET/hitel-photo-solver.js"
+          cp "$OVERLAY/solver.css" "$TARGET/hitel-photo-solver.css"
+          cp "$OVERLAY/photo-setup.html" "$TARGET/photo-setup.html"
           python - <<'PY'
           from pathlib import Path
           import os,json
@@ -101,7 +112,7 @@ jobs:
               html=html.replace('</head>','<link rel="stylesheet" href="/hitel-room/education/hitel-photo-solver.css">\n</head>',1)
               p.write_text(html)
           p=root/'migration-version.json'
-          v=json.loads(p.read_text());v['photo_solver']='openui';v['solver_commit']=os.environ['GITHUB_SHA'];p.write_text(json.dumps(v,ensure_ascii=False))
+          v=json.loads(p.read_text());v['photo_solver']='official-open-intelligent-ui';v['solver_commit']=os.environ['GITHUB_SHA'];v['upstream_commit']='068982d3135664386641faab7f2c31feebb1969f';p.write_text(json.dumps(v,ensure_ascii=False))
           PY
       - name: Preserve existing Pages frontend and independent services
         working-directory: main-src
@@ -167,7 +178,7 @@ jobs:
                   page.close()
               browser.close()
           PY
-          SOLVER_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-photo-openui/smoke.py "http://127.0.0.1:8767/hitel-room/education/?screen=groups"
+          SOLVER_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-photo-openui/official/smoke.py "http://127.0.0.1:8767/hitel-room/education/" upstream-src
       - name: Upload migration evidence and recoverable static snapshot
         uses: actions/upload-artifact@v4
         with:
@@ -202,6 +213,8 @@ jobs:
               grep -q "$GITHUB_SHA" /tmp/hitel-version.json
               curl -fsSL "$base/?screen=groupPhotoSolve" | grep -q 'hitel-photo-solver.js'
               curl -fsSL "$base/photo-setup.html" | grep -q "hitel-photo-dev-api-key-v1"
+              curl -fsSL "$base/intelligent-ui/upstream-version.json" | grep -q '068982d3135664386641faab7f2c31feebb1969f'
+              curl -fsSL "$base/intelligent-ui/gallery/" | grep -q 'intelligent-ui/app.js'
               echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0
