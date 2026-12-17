@@ -33,7 +33,9 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
  const section=(title:string,children:string[],description?:string)=>node("Section",{title,children,...(description?{description}:{})});
  const info=(label:string,value:string)=>col([text(label,{color:"secondary",size:"xs"}),text(value,{fontWeight:"semibold",size:"sm"})],{gap:1});
  const data:Record<string,unknown>={school:profile.school,grade:[profile.grade],books:selected,exam};
- const children:string[]=[text("UI 데모 · 공식 A2UI Playground · AI 호출 없음",{size:"xs",color:"secondary"})];
+ const children:string[]=[];
+ const title=(value:string,size="xl")=>node("Title",{text:value,size,fontWeight:"semibold"});
+ const caption=(value:string)=>node("Caption",{text:value,size:"md",color:"secondary"});
  if(view==="onboard"){
   children.push(heading("어디에서 공부하고 계세요?","쌤","학교와 학년만 선택해 주세요. 데모 강의는 고2 예시입니다."));
   children.push(card([node("TextField",{label:"학교",placeholder:"학교 이름",value:path("/school")}),node("ChoicePicker",{label:"학년",options:grades,value:path("/grade"),variant:"mutuallyExclusive",displayStyle:"chips"}),btn("나에게 맞는 쌤 찾기","profile",{school:path("/school"),grade:path("/grade")},{variant:"primary",block:true}),btn("취소","home")]));
@@ -49,27 +51,30 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
   children.push(section("우리 학교 족보",[card([node("CheckBox",{label:"학교별 기출문제 활용",value:path("/exam")}),text(profile.school+" · "+profile.grade+" · "+c.subject,{size:"sm"}),text(c.exam.strategy,{size:"sm",color:"secondary"}),btn("족보 확인","notice",{message:"이 데모에는 실제 족보 DB가 연결되어 있지 않습니다."},{variant:"borderless"})])]));
   children.push(btn("이 쌤으로 공부 시작하기","save",{index,books:path("/books"),exam:path("/exam")},{variant:"primary",block:true}));
  }else{
-  children.push(row([col([text(profile.school,{fontWeight:"semibold"}),text(profile.grade+" · 겨울방학 준비",{size:"sm",color:"secondary"})],{weight:1,gap:1}),btn("학교·학년 변경","onboard",{},{variant:"borderless",size:"sm"})],{justify:"spaceBetween"}));
-  children.push(heading("지금 필요한 공부, 나에게 맞는 쌤.","쌤","학교와 학년을 기반으로 나만의 교육과정을 선택하세요."));
-  children.push(row([btn("추천 쌤","home",{},{variant:view==="home"?"primary":"default"}),btn("내 쌤 "+saved.length,"saved",{},{variant:view==="saved"?"primary":"default"})],{wrap:"wrap"}));
+  children.push(row([col([text(profile.school+" · "+profile.grade,{fontWeight:"semibold",size:"sm"}),caption("겨울방학 · 예비 고3 준비")],{weight:1,gap:1}),btn("학교·학년 변경","onboard",{},{variant:"borderless",size:"sm",icon:"settings-2"})],{justify:"spaceBetween"}));
+  children.push(row([btn("추천 쌤","home",{},{variant:view==="home"?"primary":"borderless",size:"md"}),btn("내 쌤 "+saved.length,"saved",{},{variant:view==="saved"?"primary":"borderless",size:"md"})],{role:"navigation",gap:1,padding:1,background:"#f0f1ed",radius:"lg"}));
   if(view==="saved"){
    if(!saved.length)children.push(card([text("아직 선택한 쌤이 없습니다."),btn("추천 쌤 만나보기","home",{},{variant:"primary"})]));
    for(const item of saved){const c=sample.courses[item.index];if(!c)continue;children.push(card([badge(c.subject),heading(c.title),text(item.books.join(" · ")||"선택 교재 없음",{size:"sm"}),node("Progress",{label:"학습 진도",value:0,caption:"학습 시작 전"}),row([btn("커리큘럼","open",{index:item.index,saved:true}),btn("AI 쌤 열기","notice",{message:"데모이므로 실제 AI 과외를 호출하지 않습니다."},{variant:"primary"}),btn("삭제","delete",{index:item.index},{color:"danger",variant:"borderless"})],{wrap:"wrap"})]));}
   }else{
-   children.push(row(subjects.map(s=>btn(s,"subject",{subject:s},{size:"sm",variant:subject===s?"primary":"default"})),{wrap:"wrap",gap:1}));
+   children.push(row(subjects.map(s=>btn(s,"subject",{subject:s},{size:"sm",variant:subject===s?"soft":"borderless"})),{role:"toolbar",wrap:"nowrap",scrollable:true,gap:1,align:"center"}));
    const matches=sample.courses.map((c,i)=>({c,i})).filter(({c})=>subject==="전체"||c.subject===subject);
    const courseCard=({c,i}:{c:Course;i:number},featured=false)=>{
-    const covers=c.books.filter(b=>b.cover).slice(0,featured?3:2);
-    const art=covers.length?row(covers.map(b=>image(b.cover,b.title+" 표지",{width:"76px",height:"104px",lightbox:true})),{justify:"start",gap:2}):image("/hitel-room/education/ssam-demo/ssam-assets/subject-"+i+".svg",c.subject+" 학습 일러스트",{aspectRatio:"3:1",height:"88px"});
-    return card([row([node("Icon",{name:icons[c.subject]||"book-open",size:"lg",color:"primary"}),badge(c.subject),text(c.duration,{size:"xs",color:"secondary"})]),heading(c.title,featured?"지금 추천":undefined),art,text(c.pitch),text(c.daily,{size:"sm",color:"secondary"}),btn("커리큘럼 보기 · "+c.subject,"open",{index:i},{variant:featured?"primary":"default",block:true})],{variant:featured?"soft":"outline"});
+    const covers=c.books.filter(b=>b.cover).slice(0,featured?3:1);
+    const meta=row([caption(c.subject+"  ·  "+c.duration),caption(c.daily)],{justify:"spaceBetween",gap:2});
+    const art=covers.length?row(covers.map(b=>image(b.cover,b.title+" 표지",{width:featured?"94px":"70px",height:featured?"132px":"94px",radius:"sm",lightbox:true})),{justify:featured?"center":"start",gap:3,padding:featured?4:0,background:featured?"#eeeee8":"transparent",radius:"lg",role:"group"}):image("/hitel-room/education/ssam-demo/ssam-assets/subject-"+i+".svg",c.subject+" 학습 일러스트",{width:featured?"100%":"74px",height:featured?"120px":"84px",fit:"cover",radius:"md"});
+    const cta=btn("커리큘럼 보기 · "+c.subject,"open",{index:i},{variant:featured?"primary":"borderless",size:featured?"lg":"sm",block:featured,icon:"arrow-up-right"});
+    if(featured)return card([meta,title(c.title,"2xl"),art,text(c.pitch,{size:"sm"}),node("Divider",{color:"subtle"}),row([node("Icon",{name:"book-open",size:"sm"}),caption(c.books.length+"권의 추천 교재 · "+c.plan.length+"개 학습 단계")]),cta],{variant:"outline",radius:"xl",padding:4,gap:3});
+    return card([row([art,col([caption(c.subject+" · "+c.duration),title(c.title,"lg"),text(c.pitch,{size:"sm",color:"secondary",maxLines:2}),cta],{weight:1,gap:1})],{align:"center",gap:3})],{variant:"outline",radius:"lg",padding:3,gap:2});
    };
-   if(matches.length)children.push(section("지금 만나볼 쌤",[courseCard(matches[0],true)]));
-   if(matches.length>1)children.push(section("다른 쌤도 만나보세요",matches.slice(1).map(c=>courseCard(c))));
+   if(matches.length)children.push(col([row([title(subject==="전체"?"지금 만나볼 쌤":subject+" 추천 과정","xl"),caption("WINTER 26/27")],{justify:"spaceBetween"}),courseCard(matches[0]!,true)],{gap:3}));
+   if(matches.length>1)children.push(col([title("다른 쌤도 만나보세요","xl"),...matches.slice(1).map(c=>courseCard(c))],{gap:3}));
   }
  }
  if(notice)children.push(card([text(notice),btn("확인","dismiss",{},{variant:"primary"})]));
  children.push(text("고2 화면 검토용 샘플입니다. 표지는 기존 카탈로그 또는 공개 서지 정보에서 확인한 ISBN과 연결하며, 학교별 교재 적합성과 원문·족보 보유 여부는 미검증입니다.",{size:"xs",color:"secondary"}));
- node("Column",{children,gap:4},"root");
+ children.push(text("UI 데모 · 공식 A2UI Playground · AI 호출 없음",{size:"xs",color:"secondary"}));
+ node("Column",{children,gap:5},"root");
  return [{version:"1.0",createSurface:{surfaceId:"ssam-demo-"+version,catalogId:CATALOG_ID,components:nodes,dataModel:data}}] as unknown as A2UIOp[];
 }
 export default function Page(){
@@ -96,5 +101,5 @@ export default function Page(){
  };
  useEffect(()=>{if(!runtime)return;const original=runtime.forwardEvent;runtime.forwardEvent=async(event)=>{handler.current(event.name,event.context||{});return {ok:true,result:undefined}};return()=>{runtime.forwardEvent=original}},[runtime]);
  const ops=useMemo(()=>construct(profile,view,subject,index,books,exam,saved,notice,version),[profile,view,subject,index,books,exam,saved,notice,version]);
- return <main className="pg-root min-h-[100dvh] py-6"><div className="mx-auto w-full max-w-[660px] px-4" data-ssam-a2ui-demo="official"><div className="sticky top-0 z-30 mb-4 py-1 bg-background/95"><MotionMascot reaction={reaction} sequence={sequence}/></div><div key={version} className="ssam-surface-transition" onChangeCapture={()=>reactTo(4)} onClickCapture={ev=>{const target=ev.target as HTMLElement;if(target.closest('[role="checkbox"],[role="radio"],input[type="checkbox"],input[type="radio"]'))reactTo(4)}}><StaticSurface key={version} ops={ops}/></div></div></main>;
+ return <main className="pg-root ssam-app min-h-[100dvh]"><div className="ssam-page mx-auto w-full max-w-[600px]" data-ssam-a2ui-demo="official"><div className="ssam-masthead"><MotionMascot reaction={reaction} sequence={sequence}/></div><div key={version} className="ssam-surface-transition" onChangeCapture={()=>reactTo(4)} onClickCapture={ev=>{const target=ev.target as HTMLElement;if(target.closest('[role="checkbox"],[role="radio"],input[type="checkbox"],input[type="radio"]'))reactTo(4)}}><StaticSurface key={version} ops={ops}/></div></div></main>;
 }

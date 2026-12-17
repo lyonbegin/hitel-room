@@ -1,14 +1,38 @@
-
+/* SSAM demo visual system. Theme tokens only; no replacement of A2UI controls. */
+.ssam-app,.ssam-app .a2-static,.ssam-app .a2ui-surface,.ssam-app [data-generative-ui-chat-surface]{
+ --pg-bg:#fbfaf7;--background:#fbfaf7;--foreground:#202a28;--primary:#254a44;--primary-foreground:#fff;
+ --card:#fff;--card-foreground:#202a28;--secondary:#f0f1ed;--secondary-foreground:#293d37;--muted:#f0f1ed;--muted-foreground:#65716a;--accent:#e6ede7;--accent-foreground:#254a44;--border:#e3e5df;--ring:#789b89;
+ --a2-surface:#fff;--a2-surface-2:#f5f5f0;--a2-line:#e0e3dc;--a2-line-strong:#c8d1c8;--a2-accent:#254a44;--a2-card-shadow:none;--a2-radius:16px;
+ --a2ui-color-accent:#254a44 !important;--a2ui-color-on-accent:#fff !important;--a2ui-color-focus:#789b89 !important;
+ --a2ui-color-surface:#fff !important;--a2ui-color-surface-secondary:#f1f2ed !important;--a2ui-color-surface-tertiary:#e9ede6 !important;--a2ui-color-surface-soft:#f3f5f0 !important;--a2ui-color-surface-elevated:#fff !important;--a2ui-color-panel:#fff !important;--a2ui-color-control:#fff !important;
+ --a2ui-color-border-default:#e0e3dc !important;--a2ui-color-border-subtle:#e8eae5 !important;--a2ui-color-border-strong:#c8d1c8 !important;--a2ui-color-border-control:#d5dbd3 !important;
+ --a2ui-color-text-default:#202a28 !important;--a2ui-color-text-primary:#202a28 !important;--a2ui-color-text-prose:#34423c !important;--a2ui-color-text-secondary:#65716a !important;--a2ui-color-text-tertiary:#78827c !important;
+ --a2ui-color-badge-secondary:#edf0e9 !important;--a2ui-radius-lg:14px !important;--a2ui-radius-md:10px !important;--a2ui-radius-sm:7px !important;
+ --a2ui-font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif !important;
+}
+.ssam-app{font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;color:#202a28;background:#fbfaf7;word-break:keep-all;letter-spacing:-.015em}
+.ssam-page{padding:20px 20px 44px}
+.ssam-masthead{margin-bottom:24px;padding-bottom:17px;border-bottom:1px solid #e2e4dc}
+.ssam-mascot{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:130px;gap:5px;isolation:isolate}
+.ssam-masthead-copy{min-width:0;position:relative;z-index:1}
+.ssam-wordmark{font-size:39px;line-height:1;letter-spacing:-.105em;font-weight:850;color:#202a28;margin-bottom:13px}
+.ssam-wordmark span{color:#6c9985;margin-left:3px}
+.ssam-mascot-caption{font-size:17px;font-weight:700;line-height:1.35;letter-spacing:-.045em;color:#202a28;animation:ssam-caption .28s ease-out both}
+.ssam-mascot-sub{font-size:12px;line-height:1.6;color:#65716a;margin-top:4px}
+.ssam-character{width:144px;height:108px;flex:none}
+.ssam-app .a2-static [data-a2-type="Button"] button{border-radius:9px;font-weight:650;letter-spacing:-.02em;transition:transform .16s ease,box-shadow .2s ease,background-color .2s ease}
+.ssam-app .a2-static [data-a2-type="Button"] button:active{transform:scale(.97)}
+.ssam-app .a2-static [role="toolbar"]{scrollbar-width:none;overscroll-behavior-x:contain;padding:2px 0 6px}
+.ssam-app .a2-static [role="toolbar"]::-webkit-scrollbar{display:none}
+.ssam-app .a2-static [role="toolbar"] button{white-space:nowrap;min-width:44px;flex-shrink:0}
+.ssam-app .a2-static [role="navigation"] button{min-width:92px}
+.ssam-app .a2-static [data-a2-type="Title"]{letter-spacing:-.04em}
+.ssam-app .a2-static [data-a2-type="Image"] img{filter:drop-shadow(0 3px 3px rgba(30,35,29,.11))}
 .ssam-surface-transition{animation:ssam-enter .32s cubic-bezier(.22,.75,.25,1) both}
-.ssam-mascot-caption{animation:ssam-caption .26s ease-out both}
-.ssam-surface-transition button{transition:transform .16s ease,box-shadow .2s ease,background-color .2s ease}
-.ssam-surface-transition button:active{transform:scale(.97)}
-@keyframes ssam-enter{from{opacity:.55;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-@keyframes ssam-caption{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.ssam-surface-transition,.ssam-mascot-caption{animation:none}.ssam-surface-transition button{transition:none}}
-
-.ssam-mascot{box-shadow:0 2px 10px rgba(45,45,45,.035)}
-.ssam-mascot[data-event="5"]{border-color:#9fb8ae}
 .ssam-mascot[data-event="5"]:after{content:"";position:absolute;right:42px;top:22px;width:64px;height:64px;border:1px solid #9fb8ae;border-radius:50%;pointer-events:none;animation:ssam-ring .9s ease-out both}
+@keyframes ssam-enter{from{opacity:.55;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ssam-caption{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @keyframes ssam-ring{from{transform:scale(.65);opacity:.8}to{transform:scale(1.9);opacity:0}}
-@media(prefers-reduced-motion:reduce){.ssam-mascot[data-event="5"]:after{animation:none;opacity:0}}
+@media(max-width:360px){.ssam-page{padding-inline:15px}.ssam-character{width:124px}.ssam-mascot-caption{font-size:15px}}
+@media(min-width:600px){.ssam-page{padding:30px 28px 48px}.ssam-character{width:185px;height:138px}.ssam-wordmark{font-size:46px}.ssam-mascot-caption{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.ssam-surface-transition,.ssam-mascot-caption{animation:none}.ssam-app .a2-static button{transition:none}.ssam-mascot[data-event="5"]:after{animation:none;opacity:0}}

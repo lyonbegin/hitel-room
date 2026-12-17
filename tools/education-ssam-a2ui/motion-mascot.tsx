@@ -45,8 +45,8 @@ export function MotionMascot({reaction,sequence}:{reaction:number;sequence:numbe
   if(inputs.current.lookY)inputs.current.lookY!.value=clamp((ev.clientY-r.top-r.height/2)/180);
  };window.addEventListener("pointermove",follow,{passive:true});return()=>window.removeEventListener("pointermove",follow)},[]);
  const [title,sub]=labels[reaction]??labels[0]!;
- return <div className="ssam-mascot relative flex items-center justify-between overflow-hidden rounded-2xl border border-[#e0ded5] bg-[#f6f4ee] px-4 py-1" data-ssam-rive={loaded?"ready":failure?"error":"loading"} data-reaction={actual} data-event={reaction} aria-label="쌤 Rive 캐릭터">
-  <div className="relative z-10 min-w-0"><div className="text-[10px] font-semibold tracking-wide text-[#62756c]">SSAM · STUDY COMPANION</div><div key={sequence} className="ssam-mascot-caption mt-1 text-[16px] font-semibold leading-snug text-[#2d2d2d]">{title}</div><div className="mt-1 text-xs text-[#68746e]">{sub}</div>{failure&&<div role="status" className="text-xs">캐릭터 로딩 실패</div>}</div>
-  <canvas ref={canvas} width={300} height={200} className="h-[106px] w-[159px] shrink-0" aria-hidden="true"/>
+ return <div className="ssam-mascot" data-ssam-rive={loaded?"ready":failure?"error":"loading"} data-reaction={actual} data-event={reaction} aria-label="쌤 Rive 캐릭터">
+  <div className="ssam-masthead-copy"><div className="ssam-wordmark">쌤<span>.</span></div><div key={sequence} className="ssam-mascot-caption">{reaction===0||reaction===1?"나에게 맞는 공부를 발견하다.":title}</div><div className="ssam-mascot-sub">{reaction===0||reaction===1?"한 걸음씩, 나만의 속도로.":sub}</div>{failure&&<div role="status" className="text-xs">캐릭터 로딩 실패</div>}</div>
+  <canvas ref={canvas} width={300} height={200} className="ssam-character" aria-hidden="true"/>
  </div>;
 }

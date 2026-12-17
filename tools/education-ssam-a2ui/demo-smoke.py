@@ -13,6 +13,9 @@ with sync_playwright() as p:
     pg.goto(base+'ssam-demo/',wait_until='domcontentloaded')
     pg.locator('[data-ssam-a2ui-demo="official"] .a2-static').wait_for()
     pg.get_by_text('UI 데모 · 공식 A2UI Playground · AI 호출 없음',exact=True).wait_for()
+    pg.locator('.ssam-wordmark').wait_for()
+    assert pg.evaluate("getComputedStyle(document.querySelector('.a2-static [data-generative-ui-chat-surface]') || document.querySelector('.a2-static')).getPropertyValue('--a2ui-color-accent').trim()")=='#254a44'
+    assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
     pg.get_by_role('button',name='커리큘럼 보기 · 수학',exact=True).wait_for()
     pg.locator('[data-ssam-rive="ready"]').wait_for(timeout=30000)
     pg.wait_for_function("document.querySelector('[data-ssam-rive]').dataset.reaction==='1' || document.querySelector('[data-ssam-rive]').dataset.reaction==='0'")
