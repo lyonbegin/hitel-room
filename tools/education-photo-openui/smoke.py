@@ -9,7 +9,7 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(base,wait_until='domcontentloaded')
-    page.get_by_role('button',name='문제 풀이',exact=True).click()
+    page.locator('#phone .hxs-nav').get_by_role('button',name='문제 풀이',exact=True).click()
     page.get_by_role('button',name='직각삼각형',exact=True).click()
     page.get_by_text('5cm',exact=True).wait_for()
     assert page.locator('.hs-diagram svg').count()==1
@@ -39,8 +39,8 @@ with sync_playwright() as p:
     assert 'Solution' in captured[0]['messages'][0]['content']
     assert captured[0]['stream'] is True
     print('PASS_PHOTO_MULTIMODAL_REQUEST_AND_SSE_RENDER')
-    page.get_by_role('button',name='학습반',exact=True).click()
-    page.get_by_role('button',name='문제 풀이',exact=True).click()
+    page.locator('#phone .hxs-nav').get_by_role('button',name='학습반',exact=True).click()
+    page.locator('#phone .hxs-nav').get_by_role('button',name='문제 풀이',exact=True).click()
     page.get_by_text('4',exact=True).wait_for()
     assert not errors,errors
     print('PASS_NAVIGATION_AND_STATE')
