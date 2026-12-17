@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {timingSafeEqual} from 'node:crypto';
 import {readFileSync,existsSync} from 'node:fs';
 import {brotliDecompressSync} from 'node:zlib';
 const oldParts=Array.from({length:18},(_,i)=>readFileSync('./public/parts/'+String(i).padStart(2,'0')+'.txt','utf8'));
@@ -269,8 +270,61 @@ async function eduAsk(req,send){
 
 const port=Number(process.env.PORT||3000);
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+
+/* HITEL private photo-solver proxy. Dedicated credentials; never enables the older eduAsk endpoint. */
+const PHOTO_ORIGIN='https://lyonbegin.github.io';
+const PHOTO_MODEL='gpt-6-luna';
+const photoRequests=[];let photoActive=0;
+async function photoSolve(req,res){
+ const origin=req.headers.origin;
+ const fail=(status,code)=>{if(!res.headersSent)res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify({error:{code}}));};
+ if(origin&&origin!==PHOTO_ORIGIN)return fail(403,'ORIGIN_DENIED');
+ if(origin){res.setHeader('Access-Control-Allow-Origin',PHOTO_ORIGIN);res.setHeader('Vary','Origin');}
+ res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+ res.setHeader('Access-Control-Allow-Headers','Content-Type, Accept, X-HITEL-Test-Code');
+ if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
+ if(req.method!=='POST')return fail(405,'METHOD_NOT_ALLOWED');
+ const key=process.env.HITEL_PHOTO_OPENAI_API_KEY,access=process.env.HITEL_PHOTO_ACCESS_CODE;
+ if(!key||!access)return fail(503,'AI_NOT_CONFIGURED');
+ const supplied=String(req.headers['x-hitel-test-code']||'');
+ if(!supplied||supplied.length>128||!safePhotoCode(supplied,access))return fail(401,'TEST_CODE_REQUIRED');
+ const now=Date.now();
+ while(photoRequests.length&&photoRequests[0]<now-86400000)photoRequests.shift();
+ if(photoRequests.length>=30||photoRequests.filter(t=>t>now-60000).length>=5||photoActive>=2)return fail(429,'TEST_LIMIT');
+ if(!String(req.headers['content-type']).startsWith('application/json'))return fail(415,'JSON_ONLY');
+ let body,size=0;const parts=[];
+ try{for await(const chunk of req){size+=chunk.length;if(size>3_200_000)return fail(413,'IMAGE_TOO_LARGE');parts.push(chunk);}body=JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{return fail(400,'BAD_JSON');}
+ const msgs=body?.messages;
+ if(body?.model!==PHOTO_MODEL||body?.stream!==true||!Array.isArray(msgs)||msgs.length<2||msgs.length>3||msgs[0]?.role!=='system'||msgs[msgs.length-1]?.role!=='user')return fail(400,'INVALID_REQUEST');
+ if(typeof msgs[0].content!=='string'||msgs[0].content.length>20000)return fail(400,'INVALID_SYSTEM');
+ if(msgs.length===3&&(msgs[1]?.role!=='assistant'||typeof msgs[1]?.content!=='string'||msgs[1].content.length>12000))return fail(400,'INVALID_HISTORY');
+ const user=msgs[msgs.length-1].content;
+ if(typeof user==='string'){if(!user.trim()||user.length>4000)return fail(400,'INVALID_QUESTION');}
+ else if(!Array.isArray(user)||user.length!==2||user[0]?.type!=='text'||typeof user[0].text!=='string'||user[0].text.length>4000||user[1]?.type!=='image_url'||typeof user[1]?.image_url?.url!=='string'||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(user[1].image_url.url))return fail(400,'INVALID_IMAGE');
+ const sanitized=msgs.map(m=>({role:m.role,content:typeof m.content==='string'?m.content:[{type:'text',text:m.content[0].text},{type:'image_url',image_url:{url:m.content[1].image_url.url}}]}));
+ photoRequests.push(Date.now());photoActive++;
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),85000);
+ res.on('close',()=>controller.abort());
+ try{
+  const upstream=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',redirect:'error',signal:controller.signal,headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','Accept':'text/event-stream'},body:JSON.stringify({model:PHOTO_MODEL,messages:sanitized,stream:true,stream_options:{include_usage:true},max_completion_tokens:1500})});
+  if(!upstream.ok){await upstream.body?.cancel();return fail(upstream.status,'OPENAI_UPSTREAM_ERROR');}
+  if(!upstream.body||!upstream.headers.get('content-type')?.includes('text/event-stream'))return fail(502,'INVALID_UPSTREAM_STREAM');
+  const requestId=upstream.headers.get('x-request-id');
+  if(requestId){res.setHeader('X-OpenAI-Request-Id',requestId);res.setHeader('Access-Control-Expose-Headers','X-OpenAI-Request-Id');}
+  res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'});
+  res.flushHeaders();
+  for await(const chunk of upstream.body){if(res.destroyed)break;if(!res.write(Buffer.from(chunk)))await new Promise(resolve=>{let done=false;const on=()=>{if(done)return;done=true;res.off('drain',on);res.off('close',on);resolve();};res.once('drain',on);res.once('close',on);});}
+  res.end();
+ }catch{if(!res.headersSent)return fail(502,'OPENAI_CONNECTION_ERROR');res.end();}
+ finally{clearTimeout(timer);photoActive--;}
+}
+function safePhotoCode(a,b){
+ const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);
+}
+
 createServer(async (req,res)=>{
  const url=new URL(req.url,'http://localhost');
+ if(url.pathname==='/api/education/photo-solve/v1/chat/completions'){await photoSolve(req,res);return}
  function send(status,type,content){res.writeHead(status,{...headers,'Content-Type':type});res.end(content)}
  if(url.pathname==='/api/education/ask'&&req.method==='POST'){await eduAsk(req,send);return}
  if(url.pathname==='/api/zocbo/public-catalog'&&req.method==='GET'){await serveZocboPublicCatalog(url,req,send);return}
