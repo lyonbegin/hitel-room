@@ -16,6 +16,7 @@ def score(b,s):
 def valid(b,s):
     t=b.get('title','');url=b.get('cover') or ''
     return (b.get('subject')==s or (s=='역사' and '한국사' in t)) and not re.search('중학|중등|초등|중[123]|초[123456]',t) and urlparse(url).scheme=='https' and urlparse(url).hostname in {'contents.kyobobook.co.kr','image.yes24.com','image.aladin.co.kr'} and bool(b.get('isbn')) and bool(b.get('school_level')=='고등' or re.search('고등|수능|고[123]|대수|미적분|한국사|천일문|워드마스터|매3',t))
+supplement=json.loads((Path(__file__).parent/'demo-cover-supplement.json').read_text())
 picked=[]
 for c in data['courses']:
     s=c['subject'];used=set();out=[]
@@ -27,7 +28,13 @@ for c in data['courses']:
         old=c['books'][min(i,len(c['books'])-1)]
         out.append(dict(title=b['title'],role=old['role'],reason=old['reason'],isbn=b['isbn'],publisher=b['publisher'] or '',cover=b['cover'],reference=b['reference_url'] or ''))
         picked.append(out[-1])
-    if out:c['books']=out
+    for b in supplement:
+        if b['subject']==s and b['isbn'] not in used:
+            item={k:v for k,v in b.items() if k!='subject'}
+            used.add(b['isbn']);out.append(item);picked.append(item)
+    if out:
+        # Keep unmatched textual recommendations separate from actual ISBN-backed titles.
+        c['books']=out[:5]
     else:c['books']=[dict(x,isbn='',publisher='',cover='',reference='') for x in c['books']]
     if s=='수학':
         for p in c['plan']:p['content']=p['content'].replace('수학Ⅰ·Ⅱ','대수·미적분Ⅰ 등 해당 학년의 수강 과목')
@@ -47,3 +54,4 @@ datafile.write_text(json.dumps(data,ensure_ascii=False))
 report={'catalog_matches':len(picked),'local_covers':ok,'remote_fallbacks':len(picked)-ok,'subjects':{c['subject']:sum(bool(x['cover']) for x in c['books']) for c in data['courses']}}
 (assets/'cover-report.json').write_text(json.dumps(report,ensure_ascii=False))
 print('SSAM_COVER_REPORT',json.dumps(report,ensure_ascii=False))
+assert any(b['cover'].startswith('/hitel-room/') for c in data['courses'] if c['subject']=='영어' for b in c['books']), 'No English cover downloaded: verify source before deployment'

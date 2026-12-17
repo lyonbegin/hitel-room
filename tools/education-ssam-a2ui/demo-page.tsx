@@ -44,7 +44,7 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
   children.push(section("이 쌤만의 공부법",[node("Callout",{title:"질문으로 발견하는 수업",text:c.method,icon:"sparkles"})]));
   children.push(section("이렇게 공부합니다",[node("Timeline",{items:c.plan.map(p=>({title:p.title,time:p.period,description:p.content}))}),node("Accordion",{items:c.plan.map(p=>({title:p.title,text:p.content})),multiple:false})]));
   const coverCards=c.books.filter(b=>b.cover).map(b=>card([image(b.cover,b.title+" 실제 표지",{aspectRatio:"3:4",height:"140px",lightbox:true}),text(b.title,{fontWeight:"semibold",size:"sm",maxLines:3}),text(b.publisher,{color:"secondary",size:"xs"}),text(b.role,{color:"secondary",size:"xs"})],{variant:"outline",size:"sm"}));
-  const bookControls=[...(coverCards.length?[node("Carousel",{children:coverCards.map(child=>node("CarouselItem",{children:[child],width:"148px"})),visibleItems:2,showArrows:true,gap:2,label:"교재 표지 둘러보기"})]:[]),card([node("ChoicePicker",{label:"원하는 교재를 선택하세요",options:c.books.map(b=>({value:b.title,label:b.title,description:b.role+" · "+b.reason})),value:path("/books"),variant:"multipleSelection",displayStyle:"checkbox"})])];
+  const bookControls=[...(coverCards.length?[node("Carousel",{children:coverCards.map(child=>node("CarouselItem",{children:[child],width:"148px"})),visibleItems:2,showArrows:true,gap:2,label:"교재 표지 둘러보기"})]:[image("/hitel-room/education/ssam-demo/ssam-assets/subject-"+index+".svg",c.subject+" 학습 일러스트 (교재 표지 미확보)",{aspectRatio:"3:1",height:"88px"}),text("이 과목의 교재 표지는 아직 확보되지 않았습니다.",{size:"xs",color:"secondary"})]),card([node("ChoicePicker",{label:"원하는 교재를 선택하세요",options:c.books.map(b=>({value:b.title,label:b.title,description:b.role+" · "+b.reason})),value:path("/books"),variant:"multipleSelection",displayStyle:"checkbox"})])];
   children.push(section("함께 공부할 교재",bookControls,"표지를 살펴보고 교재를 선택하세요. 표지를 누르면 크게 볼 수 있습니다."));
   children.push(section("우리 학교 족보",[card([node("CheckBox",{label:"학교별 기출문제 활용",value:path("/exam")}),text(profile.school+" · "+profile.grade+" · "+c.subject,{size:"sm"}),text(c.exam.strategy,{size:"sm",color:"secondary"}),btn("족보 확인","notice",{message:"이 데모에는 실제 족보 DB가 연결되어 있지 않습니다."},{variant:"borderless"})])]));
   children.push(btn("이 쌤으로 공부 시작하기","save",{index,books:path("/books"),exam:path("/exam")},{variant:"primary",block:true}));
@@ -68,7 +68,7 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
   }
  }
  if(notice)children.push(card([text(notice),btn("확인","dismiss",{},{variant:"primary"})]));
- children.push(text("고2 화면 검토용 샘플입니다. 표지는 기존 카탈로그에서 일치한 실제 서지 자료이며, 학교별 교재 적합성과 원문·족보 보유 여부는 미검증입니다.",{size:"xs",color:"secondary"}));
+ children.push(text("고2 화면 검토용 샘플입니다. 표지는 기존 카탈로그 또는 공개 서지 정보에서 확인한 ISBN과 연결하며, 학교별 교재 적합성과 원문·족보 보유 여부는 미검증입니다.",{size:"xs",color:"secondary"}));
  node("Column",{children,gap:4},"root");
  return [{version:"1.0",createSurface:{surfaceId:"ssam-demo-"+version,catalogId:CATALOG_ID,components:nodes,dataModel:data}}] as unknown as A2UIOp[];
 }

@@ -15,13 +15,13 @@ with sync_playwright() as p:
     pg.get_by_text('UI 데모 · 공식 A2UI Playground · AI 호출 없음',exact=True).wait_for()
     pg.get_by_role('button',name='커리큘럼 보기 · 수학',exact=True).wait_for()
     pg.locator('[data-ssam-lottie] svg').wait_for(timeout=30000)
-    assert pg.locator('.a2-static img').count()>0
+    pg.wait_for_function("Array.from(document.querySelectorAll('.a2-static img')).some(i=>i.complete && i.naturalWidth>0 && /ssam-assets\\/\\d{13}\\.jpg/.test(i.src))",timeout=30000)
     pg.screenshot(path='evidence/ssam-a2ui-demo-home.png',full_page=True)
     pg.get_by_role('button',name='영어',exact=True).click()
     pg.get_by_role('button',name='커리큘럼 보기 · 영어',exact=True).click()
     pg.get_by_text('이 쌤만의 공부법',exact=True).wait_for()
     pg.get_by_text('함께 공부할 교재',exact=True).wait_for()
-    assert pg.locator('.a2-static img').count()>0
+    pg.wait_for_function("Array.from(document.querySelectorAll('.a2-static img')).some(i=>i.complete && i.naturalWidth>0 && /ssam-assets\\/\\d{13}\\.jpg/.test(i.src))",timeout=30000)
     pg.screenshot(path='evidence/ssam-a2ui-demo-detail.png',full_page=True)
     pg.get_by_role('button',name='이 쌤으로 공부 시작하기',exact=True).click()
     pg.get_by_role('button',name='AI 쌤 열기',exact=True).wait_for()

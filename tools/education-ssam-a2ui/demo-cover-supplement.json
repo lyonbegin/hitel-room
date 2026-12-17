@@ -1,0 +1,72 @@
+[
+  {
+    "subject": "영어",
+    "title": "워드마스터 Word Master 수능 2000 (2026년 9월판)",
+    "isbn": "9791138939294",
+    "publisher": "이투스북",
+    "reference": "https://www.yes24.com/product/goods/195811431",
+    "role": "어휘",
+    "reason": "수능 핵심 어휘 반복",
+    "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9791138939294.jpg"
+  },
+  {
+    "subject": "영어",
+    "title": "2027 마더텅 수능기출문제집 영어 독해 (2026년)",
+    "isbn": "9791175631236",
+    "publisher": "마더텅",
+    "reference": "https://www.yes24.com/product/goods/168666170",
+    "role": "기출",
+    "reason": "지문 구조와 선택지 근거 분석",
+    "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9791175631236.jpg"
+  },
+  {
+    "subject": "영어",
+    "title": "자이스토리 영어 독해 실전 (2027)(2028 수능대비)",
+    "isbn": "9791175801592",
+    "publisher": "수경출판사",
+    "reference": "https://www.ypbooks.co.kr/books/202612016918082139",
+    "role": "실전",
+    "reason": "독해 유형별 문제와 시간 관리",
+    "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9791175801592.jpg"
+  },
+  {
+    "subject": "국어",
+    "title": "2027 마더텅 수능기출문제집 국어 독서 (2026년)",
+    "isbn": "9791175631137",
+    "publisher": "마더텅",
+    "reference": "https://m.yes24.com/goods/detail/168229002",
+    "role": "기출",
+    "reason": "독서 지문과 선택지 근거 분석",
+    "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9791175631137.jpg"
+  },
+  {
+    "subject": "과학",
+    "title": "완자 고등 생명과학 (22개정)",
+    "isbn": "9791173165450",
+    "publisher": "비상교육",
+    "reference": "https://m.book.visang.com/books/info/5805",
+    "role": "개념",
+    "reason": "생명과학 선택 시 핵심 개념 정리",
+    "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9791173165450.jpg"
+  },
+  {
+    "subject": "사회",
+    "title": "마더텅 수능·전국연합 학력평가 기출문제집 고2 현대사회와 윤리 (2026)",
+    "isbn": "9791175632882",
+    "publisher": "마더텅",
+    "reference": "https://kobic.net/book/bookInfo/view.do?isbn=9791175632882",
+    "role": "기출",
+    "reason": "현대사회와 윤리 수강 시 자료·사례 문제 연습",
+    "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9791175632882.jpg"
+  },
+  {
+    "subject": "역사",
+    "title": "2026 마더텅 수능기출문제집 수능 필수 한국사 벼락치기 (2025년)",
+    "isbn": "9791168597891",
+    "publisher": "마더텅",
+    "reference": "https://www.yes24.com/product/goods/141262554",
+    "role": "기출",
+    "reason": "한국사 사건 흐름과 사료 문제 복습",
+    "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9791168597891.jpg"
+  }
+]
