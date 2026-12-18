@@ -62,6 +62,8 @@ async function chat(req:Request):Promise<Response>{
     async start(controller){
       const emit=(event:any)=>controller.enqueue(encoder.encode("data: "+JSON.stringify(event)+"\n\n"));
       let text="",buffer="";
+        let streamingProgram=new URLSearchParams(location.search).get("ssam")!=="1";
+        const output=(delta:string)=>emit({type:"response.output_text.delta",item_id:id,output_index:0,content_index:0,delta});
       try{
         emit({type:"response.output_item.added",item:{id,type:"message",role:"assistant",content:[],status:"in_progress"},output_index:0});
         const consume=(line:string)=>{
@@ -72,7 +74,10 @@ async function chat(req:Request):Promise<Response>{
           const delta=event.choices?.[0]?.delta?.content;
           if(typeof delta!=="string"||!delta)return;
           text+=delta;
-          emit({type:"response.output_text.delta",item_id:id,output_index:0,content_index:0,delta});
+          if(streamingProgram)output(delta);
+          else if(/(?:^|\n)\s*[a-zA-Z_]\w*\s*=\s*[A-Z]\w*\s*\(/.test(text)){
+            streamingProgram=true;output(text);
+          }
         };
         while(true){
           const {value,done}=await reader.read();
@@ -81,6 +86,10 @@ async function chat(req:Request):Promise<Response>{
           if(done){if(buffer)consume(buffer);break;}
         }
         if(!text.trim())throw Error("OpenAI returned an empty response");
+        if(!streamingProgram){
+          text='root = Col([answer])\nanswer = Text('+JSON.stringify(text)+')';
+          output(text);
+        }
         emit({type:"response.output_text.done",item_id:id,output_index:0,content_index:0,text});
         emit({type:"response.completed"});
         controller.close();

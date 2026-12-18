@@ -205,7 +205,7 @@ function Lesson(){
  function change(id?:string){silence();H(false);last.current=null;P("");C("");if(id)select(id);else{fresh();setText("");setPhotos([]);setError("")}}
  function read(){
  silence();if(speak)return;
- let s=Array.from(document.querySelectorAll<HTMLElement>(".openui-agent-thread-message-assistant")).at(-1)?.innerText;
+ let s=Array.from(document.querySelectorAll<HTMLElement>(".openui-shell-thread-message-assistant__content, .openui-agent-thread-message-assistant__content")).at(-1)?.innerText;
  if(!s||!window.speechSynthesis)return setError("이 브라우저에서는 읽어 주기를 사용할 수 없습니다.");
  let u=new SpeechSynthesisUtterance(s);u.lang="ko-KR";const gen=generation.current;u.onstart=()=>{if(gen===generation.current)V("read")};u.onboundary=()=>{if(!reduce&&meter.current&&!rec.current)for(let i of meter.current.children)i.animate([{transform:"scaleY(1)"},{transform:"scaleY("+ (1+Math.random()*4)+")"},{transform:"scaleY(1)"}],260)};
  u.onend=u.onerror=()=>{if(gen===generation.current&&!rec.current)V("")};speechSynthesis.speak(u)

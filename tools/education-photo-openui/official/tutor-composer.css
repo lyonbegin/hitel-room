@@ -79,3 +79,6 @@
 .lesson-ui .buddy5 canvas{height:109.33%}
 .lesson-ui:has(.hitel-photo-preview) .hello{width:min(112px,calc((var(--vh5) - var(--foot5) - 90px)*.65))}
 @media(max-height:490px){.actor5.hello{width:74px}.actor5 h1{font-size:17px;margin-top:5px}}
+.lesson5 :is(.openui-agent-thread-message-user__content,.openui-shell-thread-message-user__content){color:#202541!important;background:#efeffa!important}
+.lesson5 .openui-shell-thread-message-assistant__logo{display:none!important}
+.lesson5 .openui-shell-thread-message-assistant__content:before{content:"쌤";display:block;color:#5055b1;font-size:14px;font-weight:650;margin-bottom:10px}

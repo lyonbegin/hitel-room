@@ -110,6 +110,7 @@ with sync_playwright() as engine:
             page.route('https://api.openai.com/**',respond)
             page.get_by_role('button',name='재시도').click()
             page.locator('.status5 button').wait_for()
+            page.get_by_text('2를 몇 번 곱하면 8이 될까요?',exact=True).first.wait_for()
             page.wait_for_timeout(650)
             assert len(requests)==1 and len([x for x in requests[0]['messages'] if x['role']=='user'])==1
             assert requests[0]['reasoning_effort']=='high'
@@ -119,6 +120,7 @@ with sync_playwright() as engine:
             page.locator('[aria-label="대화 목록"]').click()
             page.locator('.veil5 section>button:not(.close5)').first.click()
             page.locator('.status5 button').wait_for()
+            page.get_by_text('2를 몇 번 곱하면 8이 될까요?',exact=True).first.wait_for()
             assert len(requests)==1
             print('LESSON_RETRY_MOCK_RESTORE_OK',flush=True)
         page.locator('[aria-label="뒤로"]').click()
