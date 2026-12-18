@@ -155,6 +155,29 @@ nav a.tutor{color:var(--indigo)}
 #content [data-home-action]{border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--indigo);min-height:40px;margin:4px}#content .home-card{padding:12px 0;border-bottom:1px solid var(--line)}
 #home-sections .home-badge{font-size:12px;color:var(--indigo);font-weight:600}
 .resume[hidden]{display:none}
+</style><style id="ssam-catalogue-mobile">
+#section-view .cat-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+#section-view .cat-head h1{flex:1;min-width:0}
+#section-view .cat-back,#section-view .cat-small{color:var(--indigo);font-weight:600;min-height:40px}
+#section-view .cat-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px 0 18px}
+#section-view .cat-tabs button{white-space:nowrap;flex:none;border:1px solid var(--line);border-radius:18px;padding:7px 12px}
+#section-view .cat-tabs button[aria-pressed=true]{background:#eeedfb;color:var(--indigo);border-color:var(--indigo);font-weight:700}
+#section-view .cat-row{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);width:100%;padding:12px 0;text-align:left}
+#section-view .cat-row .cover{height:72px;width:50px;flex:none;object-fit:contain}
+#section-view .cat-row>div{flex:1;min-width:0}
+#section-view .cat-row strong,#section-view .cat-tile strong{display:block;font-size:16px;line-height:24px}
+#section-view .cat-muted{font-size:13px;color:var(--dim);line-height:20px}
+#section-view .cat-block{margin:24px 0}
+#section-view .cat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+#section-view .cat-tile{border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left;box-shadow:var(--shadow-card);min-width:0}
+#section-view .cat-rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 0;scrollbar-width:none}
+#section-view .cat-rail .cat-tile{flex:0 0 74%;scroll-snap-align:center;background:var(--soft)}
+#section-view .cat-search{display:flex;gap:8px;margin:12px 0}
+#section-view .cat-search input,#section-view select{border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px;min-width:0}
+#section-view .cat-search input{flex:1;width:0}
+#section-view .cat-search button{background:var(--indigo);color:white;border-radius:8px;padding:0 14px}
+#section-view .cat-empty{background:var(--soft);border-radius:12px;padding:20px;margin:12px 0}
+#section-view .cat-cover{height:130px;width:92px;object-fit:contain;margin:8px auto 16px}
 </style><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
@@ -406,8 +429,9 @@ const mobileRoutes={
  together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
  missions:{title:'용돈미션',lead:'공부 목표를 제안하고 응원 현황을 확인하세요.',items:[['공부펀딩 제안','목표와 희망 금액을 정하는 경로','mission-new'],['내 미션 현황','진행 중인 목표와 응원 현황 확인','mission-status']]}
 };
-function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions'].includes(r)?r:'home'}
+function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results'].includes(r)?r:'home'}
 function drawMobileRoute(){
+ if(typeof drawCatalogueRoute==='function'&&drawCatalogueRoute())return;
  const r=currentMobileRoute(),section=$('section-view'),obj=mobileRoutes[r];
  document.body.classList.toggle('sectionview',!!obj);section.hidden=!obj;
  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav===r)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -605,5 +629,106 @@ dlg.addEventListener('close',renderHomeContent);
 $('sheet').addEventListener('close',renderHomeContent);
 addEventListener('hashchange',renderHomeContent);
 document.addEventListener('DOMContentLoaded',renderHomeContent);
+</script>
+<script id="ssam-catalogue">
+(()=>{
+ const routes=['books','discover','shelf','book-detail','rank','preview','results'];
+ const labels=['수학','영어','국어','과학','사회'];
+ const types=['전체','문제집','학교족보','수업'];
+ const goals=['전체','개념','유형','내신','선행'];
+ const key='ssam-catalogue-state-v1';
+ let state={subject:'전체',goal:'전체',type:'전체',query:'',book:'0,0',course:'math-powers',rank:'수학',period:'이번 주',unit:0};
+ try{state={...state,...JSON.parse(sessionStorage.getItem(key)||'{}')}}catch{}
+ const persist=()=>{try{sessionStorage.setItem(key,JSON.stringify(state))}catch{}};
+ const books=labels.flatMap((s,i)=>(catalogue[s]||[]).map((b,j)=>({s,i,j,b})));
+ const sampleStats=sampleDb.map((c,i)=>({c,subject:data[c.subject][0],starts:[128,94,81,73,62,55,42,35,26][i]||20}));
+ const escHtml=esc;
+ const btnCat=(label,act,id='',cls='cat-small')=>'<button class="'+cls+'" data-cat-action="'+act+'" data-cat-id="'+escHtml(id)+'">'+escHtml(label)+'</button>';
+ const tabs=(items,selected,act)=>'<div class="cat-tabs">'+items.map(x=>'<button aria-pressed="'+(x===selected)+'" data-cat-action="'+act+'" data-cat-id="'+escHtml(x)+'">'+escHtml(x)+'</button>').join('')+'</div>';
+ const head=(title,back)=>'<div class="cat-head">'+btnCat('‹ 뒤로','back',back)+ '<h1>'+escHtml(title)+'</h1></div>';
+ const note=t=>'<p class="cat-muted">'+escHtml(t)+'</p>';
+ const search=()=>'<form class="cat-search" id="cat-search"><input aria-label="자료 검색" placeholder="교재명, 학교, 단원 검색" value="'+escHtml(state.query)+'"><button>검색</button></form>';
+ const tile=(title,desc,act,id)=>'<button class="cat-tile" data-cat-action="'+act+'" data-cat-id="'+escHtml(id)+'"><strong>'+escHtml(title)+'</strong>'+note(desc)+'</button>';
+ const block=(title,body)=>'<section class="cat-block"><h2>'+escHtml(title)+'</h2>'+body+'</section>';
+ const bookRow=x=>'<button class="cat-row" data-cat-action="book" data-cat-id="'+x.i+','+x.j+'">'+cover(x.i,x.j)+'<div><strong>'+escHtml(x.b.title)+'</strong>'+note(x.s+' · 교재 목차 보기')+'</div><span>›</span></button>';
+ const courseRow=x=>'<button class="cat-row" data-cat-action="course" data-cat-id="'+x.c.id+'">'+cover(x.c.subject)+'<div><strong>'+escHtml(x.c.title)+'</strong>'+note(x.subject+' · 예시 시작 '+x.starts+'회')+'</div><span>›</span></button>';
+ const paperRow=p=>'<button class="cat-row" data-cat-action="paper" data-cat-id="'+paperSamples.indexOf(p)+'"><div><strong>'+escHtml(p[0]+' '+p[5])+'</strong>'+note(p[4]+'년 · '+p[2]+'학년 · '+p[3])+'</div><span>›</span></button>';
+ const empty='<div class="cat-empty">일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.</div>';
+ function bookList(){return books.filter(x=>(state.subject==='전체'||x.s===state.subject)&&
+  (state.goal==='전체'||(state.goal==='개념'&&/개념|기본|입문|원리/.test(x.b.title))||
+  (state.goal==='유형'&&/유형|문제|실전/.test(x.b.title))||
+  (state.goal==='내신'&&/내신|시험|평가/.test(x.b.title))||(state.goal==='선행'&&/선행|심화/.test(x.b.title))))}
+ function rankList(){return sampleStats.filter(x=>state.rank==='전체'||x.subject===state.rank).map((x,i)=>({...x,starts:state.period==='이번 달'?x.starts*3:state.period==='이번 주'?x.starts:Math.max(1,Math.floor(x.starts/7))})).sort((a,b)=>b.starts-a.starts)}
+ function openRoute(r){persist();if(currentMobileRoute()===r){window.drawCatalogueRoute();window.scrollTo(0,0)}else goMobileRoute(r)}
+ window.drawCatalogueRoute=()=>{
+  const r=currentMobileRoute();if(!routes.includes(r))return false;
+  const el=$('section-view');document.body.classList.remove('myview','down','nav-away');document.body.classList.add('sectionview');el.hidden=false;$('myclass').hidden=true;
+  document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav==='books')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  let html='';
+  if(r==='books'||r==='discover'){
+   html=head(r==='books'?'문제집':'자료 탐색','home')+search()+note('교재·학교 기출·수업을 함께 찾아보세요.')+
+   block('과목별 자료', '<div class="cat-grid">'+labels.map(s=>tile(s,books.filter(x=>x.s===s).length+'권 · 교재 탐색','subject',s)).join('')+'</div>')+
+   block('목적으로 찾기',tabs(goals,state.goal,'goal')+btnCat('선택한 서가 보기','shelf'))+
+   block('이번 주 추천 쌤', '<div class="cat-rail">'+sampleStats.slice(0,4).map(x=>tile(x.c.title,x.subject+' · '+x.c.goal,'course',x.c.id)).join('')+'</div>')+
+   block('학년별 인기 과정',note('집계는 화면 확인용 예시입니다.')+rankList().slice(0,3).map(courseRow).join('')+btnCat('전체 순위 보기','rank','전체'));
+  }
+  if(r==='shelf'){
+   const list=bookList();html=head('문제집 서가','books')+tabs(['전체',...labels],state.subject,'subject')+tabs(goals,state.goal,'goal')+
+   note('교재 '+list.length+'권 · 개념과 유형별로 살펴보세요.')+(list.map(bookRow).join('')||empty);
+  }
+  if(r==='results'){
+   const q=state.query.toLowerCase(),match=(...a)=>!q||a.join(' ').toLowerCase().includes(q);
+   const bs=books.filter(x=>match(x.s,x.b.title)),ps=paperSamples.filter(p=>match(...p)),cs=sampleStats.filter(x=>match(x.c.title,x.c.goal,x.subject,...x.c.units.map(u=>u[0])));
+   html=head('통합 검색 결과','home')+search()+tabs(types,state.type,'type')+note('검색어 · '+state.query)+
+   (state.type==='전체'||state.type==='수업'?block('수업 '+cs.length+'개',cs.map(courseRow).join('')||empty):'')+
+   (state.type==='전체'||state.type==='문제집'?block('문제집 '+bs.length+'권',bs.map(bookRow).join('')||empty):'')+
+   (state.type==='전체'||state.type==='학교족보'?block('학교족보 '+ps.length+'개',ps.map(paperRow).join('')||empty):'');
+  }
+  if(r==='rank'){
+   html=head('인기 과정 순위','books')+note((profile?profile.grade+'학년':'전체 학년')+' · 예시 시작 수 집계')+
+   tabs(['전체',...labels],state.rank,'rank-subject')+tabs(['오늘','이번 주','이번 달'],state.period,'period')+
+   rankList().map((x,i)=>'<div class="cat-row"><b>'+String(i+1).padStart(2,'0')+'</b><div>'+courseRow(x)+'</div></div>').join('');
+  }
+  if(r==='book-detail'){
+   const [i,j]=state.book.split(',').map(Number),x=books.find(b=>b.i===i&&b.j===j)||books[0],c=subjectCourse(x.s);
+   html=head('교재 목차','shelf')+cover(x.i,x.j).replace('class="cover"','class="cover cat-cover"')+
+   '<h2>'+escHtml(x.b.title)+'</h2>'+note(x.s+' · 판본별 연결 단원 예시')+
+   block('단원 선택',c.units.map((u,i)=>'<button class="cat-row" data-cat-action="unit" data-cat-id="'+c.id+','+i+'"><div><strong>'+escHtml(u[0])+'</strong>'+note((i+1)+'단원 · 과외 범위 선택')+'</div>›</button>').join(''))+
+   btnCat('내 수업에 추가','save-book',x.i,'primary');
+  }
+  if(r==='preview'){
+   const c=sampleById(state.course)||sampleDb[0],u=c.units[state.unit]||c.units[0];
+   html=head('수업 미리보기','rank')+cover(c.subject).replace('class="cover"','class="cover cat-cover"')+
+   '<h2>'+escHtml(c.title)+'</h2>'+note(c.goal)+block('선택 단원',c.units.map((v,i)=>btnCat((i+1)+'. '+v[0],'unit',c.id+','+i)).join(''))+
+   block('과외 범위',note(u[0]+' · 첫 예시 문항부터 시작')+
+   '<a class="primary" href="../../intelligent-ui/?ssam=1&course='+encodeURIComponent(c.title)+'&unit='+encodeURIComponent(u[0])+'">이 단원에서 1:1 쌤 시작</a>');
+  }
+  el.innerHTML=html;return true;
+ };
+ document.addEventListener('submit',e=>{
+  if(e.target.id!=='cat-search')return;e.preventDefault();state.query=e.target.querySelector('input').value.trim();state.type='전체';openRoute('results');
+ });
+ $('search').onsubmit=e=>{e.preventDefault();state.query=$('q').value.trim();state.type='전체';openRoute('results')};
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cat-action]');if(!b)return;
+  const a=b.dataset.catAction,id=b.dataset.catId;
+  if(a==='back'){openRoute(id);return}
+  if(a==='subject'){state.subject=id;state.goal='전체';openRoute('shelf');return}
+  if(a==='goal'){state.goal=id;openRoute(currentMobileRoute());return}
+  if(a==='shelf'){openRoute('shelf');return}
+  if(a==='type'){state.type=id;openRoute('results');return}
+  if(a==='rank'){state.rank=id||'전체';openRoute('rank');return}
+  if(a==='rank-subject'){state.rank=id;openRoute('rank');return}
+  if(a==='period'){state.period=id;openRoute('rank');return}
+  if(a==='book'){state.book=id;openRoute('book-detail');return}
+  if(a==='course'){state.course=id;state.unit=0;openRoute('preview');return}
+  if(a==='unit'){const [c,i]=id.split(',');state.course=c;state.unit=+i;openRoute('preview');return}
+  if(a==='save-book'){saveCourses([...new Set([...enrolled(),+id])]);goMobileRoute('my-class');return}
+  if(a==='paper'){const p=paperSamples[+id];show(p[0]+' '+p[5],'<p>'+escHtml(p[4]+'년 · '+p[2]+'학년 · '+p[3])+'</p>');return}
+ });
+ addEventListener('hashchange',()=>window.drawCatalogueRoute());
+ document.addEventListener('DOMContentLoaded',()=>window.drawCatalogueRoute());
+})();
 </script>
 </html>
