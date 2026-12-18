@@ -66,13 +66,35 @@ with sync_playwright() as engine:
         page.locator('dialog[open] .line').first.click()
         page.locator('dialog[open] a.primary').wait_for()
         page.locator('dialog[open] [data-save]').click()
-        page.locator('#myclass .coursebox').wait_for()
-        assert page.locator('#myclass .coursebox').count()==1
-        page.reload()
-        page.locator('#myclass .coursebox').wait_for()
-        page.screenshot(path=f'evidence/my-class-{width}.png')
-        page.locator('#myclass [data-remove]').click()
-        page.locator('#myclass .empty').wait_for()
+        if page.locator('#myclass [data-sample]').count():
+            assert page.locator('#myclass [data-sample]').count()==9
+            page.locator('#myclass [data-home-course]').wait_for()
+            page.reload()
+            page.locator('#myclass [data-home-course]').wait_for()
+            page.screenshot(path=f'evidence/my-class-{width}.png')
+            page.locator('#myclass [data-classfilter=done]').click()
+            assert page.locator('#myclass [data-sample]').count()==2
+            page.locator('#myclass [data-sample] [data-demo-act=result]').first.click()
+            page.locator('#class-dialog[open]').wait_for()
+            page.locator('#class-dialog-close').click()
+            page.locator('#myclass [data-classfilter=all]').click()
+            page.locator('#myclass .recent [data-demo-act=study]').click()
+            page.locator('#class-dialog [data-demo-act=choose]').first.click()
+            page.locator('#class-dialog [data-demo-act=check]').click()
+            page.locator('#class-dialog .feedback').wait_for()
+            page.locator('#class-dialog-close').click()
+            page.locator('#myclass [data-demo-act=reset]').click()
+            page.locator('#class-dialog [data-demo-act=confirm-reset]').click()
+            page.locator('#myclass [data-home-course] [data-remove]').click()
+            assert page.locator('#myclass [data-home-course]').count()==0
+        else:
+            page.locator('#myclass .coursebox').wait_for()
+            assert page.locator('#myclass .coursebox').count()==1
+            page.reload()
+            page.locator('#myclass .coursebox').wait_for()
+            page.screenshot(path=f'evidence/my-class-{width}.png')
+            page.locator('#myclass [data-remove]').click()
+            page.locator('#myclass .empty').wait_for()
         page.locator('#myclass [data-do=홈]').click()
         page.locator('#myclass').wait_for(state='hidden')
         print('PASS_MY_CLASS_ENROLL_RELOAD_REMOVE_HOME',width)

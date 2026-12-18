@@ -26,33 +26,48 @@ nav:before{content:"";position:absolute;left:50%;transform:translateX(-50%);widt
 nav>*{font-size:12px;line-height:18px;gap:4px;height:68px;font-weight:400;color:#555a66;position:relative}nav svg{width:26px;height:26px;stroke-width:1.55}nav button:first-child{color:#303582;font-weight:600}nav a.tutor{padding-bottom:9px;font-weight:600}canvas,.fallback{top:-15px;filter:drop-shadow(0 3px 4px #393b9b25)}.down nav{transform:translate(-50%,160%)}.line .cover{height:58px;box-shadow:0 2px 6px #0002}.line{font-size:14px;text-align:left}.line b{white-space:nowrap}.pick p{font-weight:400;color:#535d70}.pick{padding-bottom:4px}#content .cover{height:140px;margin:20px auto}#content .line .cover{height:54px;margin:0}
 @media(max-width:370px){:root{--space:16px}.tabs{gap:22px}#subjects{font-size:14px}.slide strong{font-size:21px}.short{font-size:12px}}
 nav a.tutor:active{transform:scale(.9)}</style><style>
-/* My Classes uses the home typography, cover, colors and primary button. */
-#myclass{padding:24px var(--space) 32px;--line:#e6e8ed;--soft:#f5f6fa}
-#myclass h1{margin:0 0 4px;font-size:clamp(21px,5.95cqw,28px);line-height:1.35;font-weight:700;color:#17365a}
-#myclass h2{margin:0;font-size:20px;line-height:30px;letter-spacing:-.01em}
-#myclass .mc-muted{color:var(--dim);font-size:13px;line-height:20px}
-#myclass .tabs2{display:flex;gap:24px;border-bottom:1px solid var(--line);margin:24px 0}
-#myclass .tabs2 button{padding:10px 0;border-bottom:2px solid transparent;color:#555a66}
+#myclass{padding:24px var(--space) 36px}
+#myclass h1{margin:0 0 4px;font-size:clamp(21px,5.95cqw,28px);line-height:1.35;color:#17365a}
+#myclass h2{margin:0;font-size:20px;line-height:30px}
+#myclass .mc-muted,#class-dialog .mc-muted{color:var(--dim);font-size:13px;line-height:20px}
+#myclass .tabs2{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:20px 0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+#myclass .tabs2 button{padding:10px 0;border-bottom:2px solid transparent;color:var(--dim);font-size:14px;flex:none}
 #myclass .tabs2 .selected{border-color:var(--indigo);color:var(--indigo);font-weight:700}
-#myclass .coursebox{border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 3px 10px #28305006}
-#myclass .coursehead{display:flex;gap:16px;align-items:center}
-#myclass .coursehead .cover{width:60px;height:82px;flex:none}
-#myclass .coursehead strong{display:block;font-size:17px;line-height:25px;font-weight:700}
-#myclass .status{display:inline-block;color:var(--indigo);background:#f0f0fb;border-radius:12px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:600;margin-bottom:5px}
-#myclass .courseinfo{margin-top:16px;padding:12px;background:var(--soft);border-radius:9px}
-#myclass .courseinfo p+p{margin-top:5px}
-#myclass .primary{margin-top:14px}
-#myclass .coursefoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
-#myclass details{flex:1}
-#myclass summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 0}
-#myclass .remove{color:var(--dim);font-size:13px;padding:8px 0}
-#myclass .empty{text-align:center;padding:38px 16px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
-#myclass .empty p{margin:8px 0 0}
-#myclass .empty .primary{max-width:300px;margin:16px auto 0}
-#myclass .recent{border:1px solid #dfe1f4;border-radius:12px;background:#f5f5fd;padding:16px;margin-bottom:24px}
-#myclass .recent .resume{width:100%;margin:12px 0 0;background:white}
-#myclass .recent .mini{width:60px;height:64px;flex:none}
-#myclass .recent .mini .cover{height:52px}
+#myclass .recent{background:#10483f;color:white;border-radius:16px;padding:18px;margin-bottom:24px;overflow:hidden}
+#myclass .recent .mc-muted{color:#d1e6df}
+#myclass .recent .feature{display:flex;gap:16px;align-items:center;margin:14px 0}
+#myclass .recent .cover{height:78px;width:55px;flex:none}
+#myclass .recent strong{display:block;font-size:18px;line-height:26px}
+#myclass .recent .primary{background:white;color:#10483f;margin-top:12px;font-weight:700}
+#myclass .coursebox{border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 3px 10px #28305008}
+#myclass .coursehead{display:flex;gap:14px;align-items:center}
+#myclass .coursehead .cover{width:55px;height:76px;flex:none}
+#myclass .coursehead strong{display:block;font-size:17px;line-height:25px}
+#myclass .status{display:inline-block;border-radius:12px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:600;margin-bottom:4px;background:#eef0f4;color:#505866}
+#myclass .status.active{background:#eeedfb;color:#454a9e}
+#myclass .status.done{background:#e3f2e9;color:#23633e}
+#myclass .status.paused{background:#fff0d9;color:#805719}
+#myclass .courseinfo{margin-top:14px}
+#myclass .progressline{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+#myclass .track{height:7px;border-radius:8px;background:#e8eaf0;overflow:hidden;margin:6px 0}
+#myclass .track i{display:block;height:100%;background:var(--indigo);border-radius:8px}
+#myclass .recent .track{background:#ffffff40}
+#myclass .recent .track i{background:#c3e9ab}
+#myclass .coursefoot{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#myclass .outline,#class-dialog .outline{border:1px solid #d6d9e2;border-radius:8px;padding:9px 12px;font-weight:600;font-size:13px;color:var(--indigo)}
+#myclass .primary{margin-top:12px}
+#myclass .empty{padding:32px 16px;text-align:center;background:var(--soft);border-radius:12px}
+#myclass .empty p{margin-top:8px}
+#myclass .sample-note{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:20px}
+#myclass .sample-note button{font-size:12px;text-decoration:underline;color:var(--dim)}
+#myclass,#class-dialog{--line:#e6e8ed;--soft:#f5f6fa}
+#class-dialog{width:min(92%,440px);max-height:85dvh;overflow:auto}
+#class-dialog .row{padding:0}
+#class-dialog .choice{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
+#class-dialog .choice[aria-pressed=true]{border-color:var(--indigo);background:#f0effc;color:var(--indigo)}
+#class-dialog .unitrow{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:12px 0}
+#class-dialog .feedback{background:var(--soft);border-radius:10px;padding:14px;margin-top:12px}
+#class-dialog .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 body.myview nav button:first-child{color:#555a66;font-weight:400}
 body.myview nav button:nth-child(2){color:#303582;font-weight:700}
 body.myview main{padding-top:1px}
@@ -99,46 +114,196 @@ addEventListener('scroll',scrollState,{passive:true});addEventListener('resize',
 <script src="./rive.js"></script><script>
 if(window.rive&&!matchMedia('(prefers-reduced-motion: reduce)').matches){rive.RuntimeLoader.setWasmUrl('../ssam-assets/rive.wasm');const mascot=new rive.Rive({src:'../ssam-assets/ssam-v5.riv',canvas:$('face'),autoplay:true,stateMachines:'SSAM Reaction',onLoad:()=>{document.querySelector('.fallback').style.display='none';$('face').dataset.ready='yes'}})}
 </script><script>
-const savedKey='ssam-home-enrolled-v1', activityKey='ssam-home-class-activity-v1';
-const goals=[
- '지수와 로그의 성질을 이해하고 식에 적용하기',
- '핵심 어휘의 뜻을 문맥에서 파악하고 독해에 적용하기',
- '문단의 중심 문장과 답의 근거 찾기',
- '세포의 구조와 각 부분의 역할 연결하기',
- '현대사회와 윤리의 쟁점을 관점별로 설명하기'
+const savedKey='ssam-home-enrolled-v1', activityKey='ssam-home-class-activity-v1', demoKey='ssam-my-class-samples-v2';
+
+const sampleDb=[
+ {id:'math-powers',subject:0,title:'지수와 로그 기본 연습',goal:'지수법칙과 로그의 뜻을 식에 적용하기',status:'active',count:2,wrong:[1],hours:1,units:[
+ ['지수법칙','2³ × 2²의 값은?',['16','32','64'],1,'같은 밑의 거듭제곱을 곱하면 지수를 더합니다.'],
+ ['로그의 뜻','log₂8의 값은?',['2','3','4'],1,'2³ = 8이므로 log₂8 = 3입니다.'],
+ ['로그의 성질','log₁₀100 + log₁₀10의 값은?',['2','3','4'],1,'각각 2와 1이므로 합은 3입니다.'],
+ ['지수방정식','3ˣ = 27일 때 x는?',['2','3','9'],1,'27 = 3³이므로 x = 3입니다.']]},
+ {id:'english-reading',subject:1,title:'영어 독해 근거 찾기',goal:'문장 간 연결과 중심 내용을 파악하기',status:'active',count:1,wrong:[0],hours:5,units:[
+ ['중심 내용','“Walking helps me relax. It also clears my mind.”의 중심 내용은?',['걷기의 장점','걷는 시간','운동 경기'],0,'두 문장 모두 걷기의 장점을 설명합니다.'],
+ ['연결어','“It was raining, but we went outside.”에서 but의 역할은?',['원인','대조','예시'],1,'비가 왔지만 밖에 나갔다는 대조를 나타냅니다.'],
+ ['지시어','“I bought a book. It was useful.”에서 It이 가리키는 것은?',['I','a book','useful'],1,'두 번째 문장의 It은 앞 문장의 a book을 가리킵니다.'],
+ ['문장 요약','“She practiced daily, so she improved.”의 관계는?',['원인과 결과','나열','반대'],0,'매일 연습한 결과 실력이 늘었다는 관계입니다.']]},
+ {id:'korean-reading',subject:2,title:'독서 지문의 중심 문장',goal:'문단의 중심 내용과 근거 문장 구분하기',status:'active',count:3,wrong:[0],hours:26,units:[
+ ['중심 문장','“물은 생명 유지에 필요하다. 체온 조절에도 쓰인다.”의 중심 내용은?',['물의 필요성','물의 온도','물의 색'],0,'두 문장은 물이 필요한 이유를 설명합니다.'],
+ ['근거 문장','“도서관은 조용해야 한다. 독서에 집중하기 어렵기 때문이다.”의 근거는?',['도서관은 조용해야 한다','독서에 집중하기 어렵기 때문이다','도서관'],1,'두 번째 문장이 주장을 뒷받침합니다.'],
+ ['문단 관계','“비가 왔다. 따라서 길이 젖었다.”의 관계는?',['원인과 결과','대조','예시'],0,'비가 온 것이 길이 젖은 원인입니다.'],
+ ['제목 선택','“나무는 그늘을 만들고 공기를 정화한다.”의 제목은?',['나무의 역할','나무의 가격','나무의 나이'],0,'그늘과 공기 정화는 나무가 하는 역할입니다.']]},
+ {id:'science-cell',subject:3,title:'세포의 구조와 기능',goal:'세포 소기관의 구조와 역할 연결하기',status:'ready',count:0,wrong:[],hours:0,units:[
+ ['세포막','세포막의 주요 역할은?',['물질 출입 조절','유전 정보 복제','빛 흡수'],0,'세포막은 물질의 출입을 선택적으로 조절합니다.'],
+ ['핵','핵에 주로 저장되는 것은?',['DNA','녹말','산소'],0,'핵에는 유전 정보를 담은 DNA가 있습니다.'],
+ ['미토콘드리아','미토콘드리아의 주요 기능은?',['단백질 저장','ATP 생성','빛 반사'],1,'세포 호흡을 통해 ATP를 생성합니다.'],
+ ['엽록체','엽록체에서 일어나는 과정은?',['광합성','소화','세포 분열'],0,'엽록체는 빛에너지를 이용한 광합성에 관여합니다.']]},
+ {id:'social-ethics',subject:4,title:'현대사회와 윤리 사례',goal:'사회적 쟁점을 여러 윤리 관점에서 설명하기',status:'ready',count:0,wrong:[],hours:0,units:[
+ ['윤리적 판단','윤리적 판단에서 먼저 확인할 것은?',['관련 사실과 이해관계','글자 수','발표 순서'],0,'사실과 이해관계를 확인하면 쟁점을 분명히 할 수 있습니다.'],
+ ['공리주의','공리주의가 중시하는 것은?',['행동의 결과와 행복','오직 전통','개인의 취향'],0,'공리주의는 결과에 따른 행복을 중시합니다.'],
+ ['의무론','의무론이 특히 중시하는 것은?',['행동의 원칙과 의무','인기 순위','경제 규모'],0,'의무론은 행위의 원칙과 의무를 중요하게 봅니다.'],
+ ['관점 비교','같은 정책을 비교할 때 유용한 방법은?',['각 관점의 판단 근거 정리','결론만 암기','사실 생략'],0,'판단 근거를 비교하면 관점의 차이를 이해할 수 있습니다.']]},
+ {id:'english-vocab',subject:1,title:'문맥으로 익히는 어휘',goal:'문맥 단서로 어휘의 뜻을 추론하기',status:'done',count:4,wrong:[1],hours:72,units:[
+ ['문맥 단서','“The room was silent. Nobody spoke.”에서 silent의 뜻은?',['조용한','밝은','좁은'],0,'아무도 말하지 않았다는 문장이 단서입니다.'],
+ ['반의 관계','“Unlike his shy brother, he is outgoing.”에서 outgoing의 뜻은?',['외향적인','피곤한','조용한'],0,'shy와 대비되는 성격을 나타냅니다.'],
+ ['원인 단서','“She was thirsty, so she drank water.”에서 thirsty는?',['배고픈','목마른','졸린'],1,'물을 마셨다는 결과가 단서입니다.'],
+ ['의미 추론','“The task was difficult, but she finished it.”에서 difficult는?',['어려운','짧은','새로운'],0,'어려웠지만 끝냈다는 문맥입니다.']]},
+ {id:'math-log',subject:0,title:'로그 계산 복습',goal:'로그의 정의와 성질을 활용해 계산하기',status:'done',count:4,wrong:[2],hours:120,units:[
+ ['로그 정의','log₃9의 값은?',['1','2','3'],1,'3² = 9입니다.'],
+ ['밑의 조건','로그의 밑으로 사용할 수 없는 것은?',['2','3','1'],2,'로그의 밑은 양수이고 1이 아니어야 합니다.'],
+ ['곱의 법칙','log₂4 + log₂8의 값은?',['5','6','12'],0,'log₂4 = 2, log₂8 = 3이므로 합은 5입니다.'],
+ ['나눗셈','log₁₀1000 − log₁₀10의 값은?',['1','2','3'],1,'3에서 1을 빼면 2입니다.']]},
+ {id:'science-review',subject:3,title:'생명과학 개념 복습',goal:'세포 호흡과 광합성의 차이 정리하기',status:'paused',count:2,wrong:[1],hours:48,units:[
+ ['물질 이동','농도 기울기에 따른 확산은 어느 쪽으로 일어날까?',['높은 농도에서 낮은 농도로','낮은 농도에서 높은 농도로','항상 같은 방향 없이'],0,'순확산은 높은 농도에서 낮은 농도로 일어납니다.'],
+ ['세포 호흡','세포 호흡에 관여하는 대표 소기관은?',['엽록체','미토콘드리아','핵막'],1,'미토콘드리아는 세포 호흡에 관여합니다.'],
+ ['광합성','광합성의 에너지원은?',['빛','소리','운동'],0,'빛에너지가 화학 에너지로 전환됩니다.'],
+ ['기체 교환','광합성 과정에서 방출되는 기체는?',['질소','산소','이산화탄소'],1,'물의 분해 과정에서 산소가 발생합니다.']]},
+ {id:'math-sequence',subject:0,title:'수열의 규칙 찾기',goal:'수열의 규칙을 찾아 다음 항 구하기',status:'ready',count:0,wrong:[],hours:0,units:[
+ ['등차수열','2, 5, 8, 11 다음 항은?',['12','14','16'],1,'매번 3을 더하므로 다음 항은 14입니다.'],
+ ['등비수열','3, 6, 12 다음 항은?',['18','24','30'],1,'매번 2를 곱합니다.'],
+ ['공차','4, 9, 14의 공차는?',['4','5','9'],1,'이웃한 항의 차이는 5입니다.'],
+ ['공비','2, 6, 18의 공비는?',['2','3','6'],1,'이웃한 항을 나누면 3입니다.']]}
 ];
-function enrolled(){try{return JSON.parse(localStorage.getItem(savedKey)||'[]').filter(i=>Number.isInteger(i)&&data[i])}catch{return []}}
-function saveCourses(a){localStorage.setItem(savedKey,JSON.stringify(a))}
-function activity(){try{return JSON.parse(localStorage.getItem(activityKey)||'{}')||{}}catch{return {}}}
-function saveActivity(a){localStorage.setItem(activityKey,JSON.stringify(a))}
-let classFilter='all';
+
+const statusNames={active:'수강 중',ready:'시작 전',done:'완료',paused:'일시중지'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
+function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
+function enrolled(){return readStore(savedKey,[]).filter(i=>Number.isInteger(i)&&data[i])}
+function saveCourses(a){writeStore(savedKey,a)}
+function activity(){return readStore(activityKey,{})}
+function seedSamples(){
+ const now=Date.now(), result={};
+ for(const c of sampleDb){
+  const answers=c.units.slice(0,c.count).map((u,i)=>c.wrong.includes(i)?(u[3]+1)%u[2].length:u[3]);
+  result[c.id]={status:c.status,answers,lastAt:c.hours?now-c.hours*3600000:null};
+ }
+ return result;
+}
+let demoState=readStore(demoKey,null)||seedSamples();
+if(sampleDb.some(c=>!demoState[c.id]||!Array.isArray(demoState[c.id].answers)))demoState=seedSamples();
+let classFilter='all', modalState=null;
+const sampleById=id=>sampleDb.find(c=>c.id===id);
+function saveDemo(){writeStore(demoKey,demoState)}
+function dateLabel(t){
+ if(!t)return '학습 기록 없음';
+ const d=new Date(t),today=new Date(),y=new Date();y.setDate(today.getDate()-1);
+ const day=d.toDateString()===today.toDateString()?'오늘':d.toDateString()===y.toDateString()?'어제':(d.getMonth()+1)+'월 '+d.getDate()+'일';
+ return day+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function wrongIndexes(c){return demoState[c.id].answers.flatMap((a,i)=>a!==c.units[i]?.[3]?[i]:[])}
+function progress(c){return Math.round(demoState[c.id].answers.length/c.units.length*100)}
+function bar(c){const n=progress(c);return '<div class="track" role="progressbar" aria-label="학습 진행률" aria-valuenow="'+n+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+n+'%"></i></div>'}
+function btn(label,action,id,pos){return '<button type="button" class="outline" data-demo-act="'+action+'" data-sid="'+(id||'')+'" data-pos="'+(pos??'')+'">'+label+'</button>'}
+function primary(label,action,id,pos){return '<button type="button" class="primary" data-demo-act="'+action+'" data-sid="'+id+'" data-pos="'+(pos??'')+'">'+label+'</button>'}
 function courseUrl(i){return '../../intelligent-ui/?ssam=1&course='+encodeURIComponent(data[i][2]+' · '+catalogue[data[i][0]][0].title)}
+function sampleCard(c){
+ const st=demoState[c.id],n=st.answers.length,w=wrongIndexes(c).length,last=n?c.units[n-1][0]:null;
+ const label=st.status==='done'?'학습 결과 보기':st.status==='ready'?'수업 시작하기':st.status==='paused'?'학습 다시 시작':'이어서 공부하기';
+ return '<article class="coursebox" data-sample="'+c.id+'"><div class="coursehead">'+cover(c.subject)+'<div><span class="status '+st.status+'">'+statusNames[st.status]+'</span><strong>'+esc(c.title)+'</strong><p class="mc-muted">'+data[c.subject][0]+' · '+esc(catalogue[data[c.subject][0]][0].title)+'</p></div></div>'+
+ '<div class="courseinfo"><p><b>단원 목표</b></p><p class="mc-muted">'+esc(c.goal)+'</p>'+
+ '<div class="progressline"><span>예시 문항 '+n+' / '+c.units.length+'</span><b>'+progress(c)+'%</b></div>'+bar(c)+
+ '<p class="mc-muted">'+(n===c.units.length?'학습 완료':'남은 문항 '+(c.units.length-n)+'개')+' · 오답 '+w+'개</p>'+
+ (last?'<p class="mc-muted">최근 학습 · '+esc(last)+' · '+dateLabel(st.lastAt)+'</p>':'')+'</div>'+
+ primary(label,st.status==='done'?'result':'study',c.id)+
+ '<div class="coursefoot">'+btn('학습 상세','detail',c.id)+(w?btn('오답 '+w+'개','wrong',c.id):'')+(n?btn('최근 문항','review',c.id,n-1):'')+'</div></article>';
+}
+function homeCard(i){
+ const x=data[i],book=catalogue[x[0]][0],opened=!!activity()[i]?.openedAt;
+ return '<article class="coursebox" data-home-course="'+i+'"><div class="coursehead">'+cover(i)+'<div><span class="status '+(opened?'active':'')+'">'+(opened?'수강 중':'시작 전')+'</span><strong>'+esc(x[2])+'</strong><p class="mc-muted">'+esc(book.title)+'</p></div></div>'+
+ '<p class="mc-muted">홈에서 추가한 수업 · 예시 학습 기록 없음</p>'+
+ '<a class="primary" data-class-open="'+i+'" href="'+courseUrl(i)+'">'+(opened?'1:1 쌤으로 이어하기':'1:1 쌤으로 시작하기')+'</a>'+
+ '<div class="coursefoot"><button class="outline" data-remove="'+i+'">수업 삭제</button></div></article>';
+}
 function renderClass(){
  const active=location.hash==='#my-class';
  document.body.classList.toggle('myview',active);$('myclass').hidden=!active;
  if(!active){scrollState();return}
  document.body.classList.remove('down');document.querySelector('nav').inert=false;
- const ids=enrolled(), a=activity(), studying=ids.filter(i=>a[i]&&a[i].openedAt);
- const recent=studying.slice().sort((x,y)=>a[y].openedAt-a[x].openedAt)[0];
- const visible=classFilter==='active'?studying:ids;
- const recentHtml=recent===undefined?'':'<section class="recent"><h2>이어서 공부하기</h2><a class="resume" data-class-open="'+recent+'" href="'+courseUrl(recent)+'"><span class="mini">'+cover(recent)+'</span><span><b>'+data[recent][2]+'</b><span>최근 열어본 수업</span></span></a></section>';
- const cards=visible.map(i=>{
-  const x=data[i],book=catalogue[x[0]][0],started=!!a[i]?.openedAt;
-  return '<article class="coursebox"><div class="coursehead">'+cover(i)+'<div><span class="status">'+(started?'수강 중':'시작 전')+'</span><strong>'+x[2]+'</strong><p class="mc-muted">'+x[0]+' · '+book.title+'</p></div></div>'+
-  '<div class="courseinfo"><p><b>단원 목표</b></p><p class="mc-muted">'+goals[i]+'</p><p class="mc-muted">남은 분량 · 학습 기록 연동 후 확인</p></div>'+
-  '<a class="primary" data-class-open="'+i+'" href="'+courseUrl(i)+'">'+(started?'1:1 쌤으로 이어하기':'1:1 쌤으로 시작하기')+'</a>'+
-  '<div class="coursefoot"><details><summary>교재·학습 기록</summary><p class="mc-muted">'+book.title+'</p><p class="mc-muted">오답과 마지막 질문은 학습 데이터 연동 후 확인할 수 있어요.</p></details><button class="remove" data-remove="'+i+'">수업 삭제</button></div></article>';
- }).join('');
- $('myclass').innerHTML='<h1>내 수업</h1><p class="mc-muted">선택한 수업을 한곳에서 이어가세요.</p>'+
- '<div class="tabs2" role="tablist"><button role="tab" aria-selected="'+(classFilter==='all')+'" data-classfilter="all" class="'+(classFilter==='all'?'selected':'')+'">전체 '+ids.length+'</button><button role="tab" aria-selected="'+(classFilter==='active')+'" data-classfilter="active" class="'+(classFilter==='active'?'selected':'')+'">수강 중 '+studying.length+'</button></div>'+
- recentHtml+(visible.length?'<section><h2>수업 목록</h2>'+cards+'</section>':'<div class="empty"><h2>'+(ids.length?'수강 중인 수업이 없어요':'아직 시작한 수업이 없어요')+'</h2><p class="mc-muted">'+(ids.length?'전체에서 시작할 수업을 골라 주세요.':'나에게 맞는 쌤을 찾아 공부를 시작해 보세요.')+'</p><button class="primary" '+(ids.length?'data-classfilter="all"':'data-do="홈"')+'>'+(ids.length?'전체 수업 보기':'쌤 찾아보기')+'</button></div>');
+ const ids=enrolled(),filters=[['all','전체'],['active','수강 중'],['ready','시작 전'],['done','완료'],['paused','일시중지']];
+ const filtered=sampleDb.filter(c=>classFilter==='all'||demoState[c.id].status===classFilter);
+ const homeIds=ids.filter(i=>classFilter==='all'||(classFilter==='active'&&activity()[i]?.openedAt)||(classFilter==='ready'&&!activity()[i]?.openedAt));
+ const counts={all:sampleDb.length+ids.length};
+ for(const [k] of filters.slice(1))counts[k]=sampleDb.filter(c=>demoState[c.id].status===k).length+ids.filter(i=>(activity()[i]?.openedAt?'active':'ready')===k).length;
+ const recent=sampleDb.filter(c=>demoState[c.id].status==='active'&&demoState[c.id].answers.length).sort((a,b)=>(demoState[b.id].lastAt||0)-(demoState[a.id].lastAt||0))[0];
+ const feature=recent?'<section class="recent"><p class="mc-muted">최근 학습</p><div class="feature">'+cover(recent.subject)+'<div><strong>'+esc(recent.title)+'</strong><p class="mc-muted">'+esc(recent.units[demoState[recent.id].answers.length]?.[0]||'학습 결과')+'</p><p class="mc-muted">예시 문항 '+demoState[recent.id].answers.length+' / '+recent.units.length+'</p></div></div>'+bar(recent)+primary('이어서 공부하기','study',recent.id)+'</section>':'';
+ $('myclass').innerHTML='<h1>내 수업</h1><p class="mc-muted">수업별 진도와 최근 학습을 한곳에서 확인하세요.</p>'+
+ '<div class="tabs2" role="tablist">'+filters.map(([k,label])=>'<button role="tab" aria-selected="'+(classFilter===k)+'" data-classfilter="'+k+'" class="'+(classFilter===k?'selected':'')+'">'+label+' '+counts[k]+'</button>').join('')+'</div>'+
+ (classFilter==='all'||classFilter==='active'?feature:'')+
+ '<section><h2>예시 수업 목록</h2><p class="mc-muted">학습 상태를 살펴볼 수 있는 샘플 데이터입니다.</p>'+
+ (filtered.length?filtered.map(sampleCard).join(''):'<div class="empty">해당 상태의 예시 수업이 없어요.</div>')+'</section>'+
+ (homeIds.length?'<section><h2>직접 추가한 수업</h2>'+homeIds.map(homeCard).join('')+'</section>':'')+
+ '<div class="sample-note"><button data-demo-act="reset">예시 데이터 초기화</button><button data-do="홈">홈으로</button></div>';
 }
+document.body.insertAdjacentHTML('beforeend','<dialog id="class-dialog" aria-labelledby="class-dialog-title"><div class="row"><h2 id="class-dialog-title"></h2><button id="class-dialog-close" aria-label="닫기">×</button></div><div id="class-dialog-body"></div></dialog>');
+const dlg=$('class-dialog');
+function showModal(mode,id,pos=0){
+ modalState={mode,id,pos,choice:null};drawModal();if(!dlg.open)dlg.showModal();
+}
+function drawModal(){
+ const m=modalState,c=sampleById(m?.id),body=$('class-dialog-body');
+ if(m.mode==='restart-confirm'){
+  $('class-dialog-title').textContent='다시 공부하기';
+  body.innerHTML='<p>이 예시 수업의 풀이 기록을 초기화하고 다시 시작할까요?</p><div class="actions">'+btn('취소','close')+btn('다시 시작','confirm-restart',m.id)+'</div>';return;
+ }
+ if(m.mode==='reset'){
+  $('class-dialog-title').textContent='예시 데이터 초기화';
+  body.innerHTML='<p>예시 수업의 풀이와 상태를 처음으로 돌립니다. 직접 추가한 수업은 유지됩니다.</p><div class="actions">'+btn('취소','close')+btn('초기화','confirm-reset')+'</div>';return;
+ }
+ if(!c)return;
+ const st=demoState[c.id],w=wrongIndexes(c);
+ $('class-dialog-title').textContent=c.title;
+ if(m.mode==='detail'||m.mode==='result'){
+  const result=m.mode==='result';
+  body.innerHTML='<p class="mc-muted">'+statusNames[st.status]+' · 예시 문항 '+st.answers.length+' / '+c.units.length+'</p>'+
+  '<p><b>단원 목표</b> '+esc(c.goal)+'</p><div class="feedback"><b>학습 결과</b><p>정답 '+(st.answers.length-w.length)+'개 · 오답 '+w.length+'개 · 미풀이 '+(c.units.length-st.answers.length)+'개</p></div>'+
+  '<h3>단원별 학습</h3>'+c.units.map((u,i)=>'<button class="unitrow" data-demo-act="'+(i<st.answers.length?'review':'study')+'" data-sid="'+c.id+'" data-pos="'+i+'" '+(i>st.answers.length?'disabled':'')+'><span>'+esc(u[0])+'</span><span>'+ (i<st.answers.length?(w.includes(i)?'오답':'정답'):i===st.answers.length?'시작 가능':'미풀이')+'</span></button>').join('')+
+  '<div class="actions">'+(st.status==='done'?btn('다시 공부하기','restart',c.id):btn('이어서 공부하기','study',c.id))+
+  (st.status==='active'?btn('일시중지','pause',c.id):'')+(w.length?btn('오답 보기','wrong',c.id):'')+'</div>';return;
+ }
+ if(m.mode==='wrong'){
+  body.innerHTML='<h3>오답 문항</h3>'+(w.length?w.map(i=>'<button class="unitrow" data-demo-act="review" data-sid="'+c.id+'" data-pos="'+i+'"><span>'+esc(c.units[i][0])+'</span><span>해설 보기 ›</span></button>').join(''):'<p>오답이 없어요.</p>')+btn('학습 상세','detail',c.id);return;
+ }
+ const u=c.units[m.pos];if(!u){showModal('result',c.id);return}
+ const review=m.mode==='review'||m.mode==='feedback';
+ const answer=st.answers[m.pos];
+ body.innerHTML='<p class="mc-muted">'+(review?'풀이 기록':'예시 문항')+' '+(m.pos+1)+' / '+c.units.length+' · '+esc(u[0])+'</p>'+
+ '<h3>'+esc(u[1])+'</h3>'+
+ u[2].map((v,i)=>review?'<p class="choice" '+(i===u[3]?'style="border-color:#398653"':'')+'>'+esc(v)+(i===u[3]?' · 정답':'')+(i===answer?' · 내 답':'')+'</p>':
+ '<button class="choice" aria-pressed="'+(m.choice===i)+'" data-demo-act="choose" data-sid="'+c.id+'" data-pos="'+i+'">'+esc(v)+'</button>').join('')+
+ (review?'<div class="feedback"><b>'+(answer===u[3]?'정답이에요':'다시 살펴봐요')+'</b><p>'+esc(u[4])+'</p></div>':'')+
+ (review?(m.mode==='feedback'?(st.status==='done'?primary('학습 결과 보기','result',c.id):primary('다음 문항','study',c.id)):btn('학습 상세','detail',c.id)):
+ '<button class="primary" data-demo-act="check" data-sid="'+c.id+'" '+(m.choice===null?'disabled':'')+'>답 확인하기</button>');
+}
+$('class-dialog-close').onclick=()=>dlg.close();
+dlg.addEventListener('close',()=>{modalState=null;renderClass()});
 document.addEventListener('click',e=>{
- const link=e.target.closest('[data-class-open]');
- if(link){const i=+link.dataset.classOpen,a=activity();a[i]={openedAt:Date.now()};saveActivity(a);return}
- const b=e.target.closest('button');if(!b)return;
+ const a=e.target.closest('[data-demo-act]');
+ if(a){
+  const action=a.dataset.demoAct,id=a.dataset.sid,c=sampleById(id),st=c&&demoState[id],pos=Number(a.dataset.pos);
+  if(action==='close'){dlg.close();return}
+  if(action==='reset'){showModal('reset','');return}
+  if(action==='confirm-reset'){demoState=seedSamples();saveDemo();dlg.close();renderClass();return}
+  if(!c)return;
+  if(action==='pause'){st.status='paused';saveDemo();dlg.close();renderClass();return}
+  if(action==='restart'){showModal('restart-confirm',id);return}
+  if(action==='confirm-restart'){st.answers=[];st.status='ready';st.lastAt=null;saveDemo();showModal('study',id);return}
+  if(action==='choose'){modalState.choice=pos;drawModal();return}
+  if(action==='check'){
+   if(modalState?.mode!=='question'||modalState.choice===null||st.answers.length!==modalState.pos)return;
+   st.answers.push(modalState.choice);st.lastAt=Date.now();st.status=st.answers.length===c.units.length?'done':'active';saveDemo();showModal('feedback',id,st.answers.length-1);return
+  }
+  if(action==='study'){
+   if(st.status==='done'){showModal('result',id);return}
+   st.status='active';st.lastAt=Date.now();saveDemo();showModal('question',id,st.answers.length);return
+  }
+  if(action==='review'){if(pos<st.answers.length)showModal('review',id,pos);return}
+  if(action==='detail'||action==='wrong'||action==='result'){showModal(action,id);return}
+ }
+ const b=e.target.closest('button'),link=e.target.closest('[data-class-open]');
+ if(link){const i=+link.dataset.classOpen,a=activity();a[i]={openedAt:Date.now()};writeStore(activityKey,a);return}
+ if(!b)return;
  if(b.dataset.save!==undefined){let i=+b.dataset.save;saveCourses([...new Set([...enrolled(),i])]);$('sheet').close();classFilter='all';location.hash='my-class';renderClass()}
- if(b.dataset.remove!==undefined){const i=+b.dataset.remove,a=activity();delete a[i];saveActivity(a);saveCourses(enrolled().filter(n=>n!==i));renderClass()}
+ if(b.dataset.remove!==undefined){const i=+b.dataset.remove,a=activity();delete a[i];writeStore(activityKey,a);saveCourses(enrolled().filter(n=>n!==i));renderClass()}
  if(b.dataset.classfilter){classFilter=b.dataset.classfilter;renderClass()}
 });
 addEventListener('hashchange',()=>{scrollTo(0,0);renderClass()});renderClass();
