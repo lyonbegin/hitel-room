@@ -25,3 +25,5 @@ demo=target/'ssam-demo'
 if demo.exists():shutil.rmtree(demo)
 p=target/'migration-version.json'
 v=json.loads(p.read_text());v['ssam_demo']='official-a2ui-rive-v4';p.write_text(json.dumps(v,ensure_ascii=False))
+
+shutil.copytree(overlay/'home-review',app/'public/home-review',dirs_exist_ok=True)
