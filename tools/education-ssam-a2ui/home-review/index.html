@@ -164,7 +164,7 @@ go(0);$('subjects').onclick=e=>{if(e.target.dataset.index)go(Math.max(0,+e.targe
 let current=0;$('slides').onscroll=()=>{current=Math.round($('slides').scrollLeft/$('slides').clientWidth);$('counter').textContent=(current+1)+'　/　5';[...$('subjects').children].forEach((b,i)=>b.classList.toggle('on',i===current+1))};$('counter').onclick=()=>go((current+1)%5);
 const filters=['내신','선행','문제집','학교기출','학원'];function picks(n){$('filter').innerHTML=filters.map((s,i)=>'<button data-pick="'+i+'" class="'+(i===n?'on':'')+'">'+s+'</button>').join('<i></i>');$('today').innerHTML=[4,0,1,2,3].map(j=>{let i=(j+5+n-2)%5,x=data[i];return '<button class="pick" data-course="'+i+'"><span class="art" style="'+(j===4?'background:#27649b':j===1?'background:#d5e4ac':'')+'">'+cover(i)+'</span><strong>'+x[2]+'</strong><p>'+x[3]+'</p></button>'}).join('');$('today').scrollLeft=$('today').clientWidth*.83}
 picks(2);$('filter').onclick=e=>{if(e.target.dataset.pick)picks(+e.target.dataset.pick)};
-let profile=readStore('ssam-home-profile-v2',null);
+let profile=null;try{profile=JSON.parse(localStorage.getItem('ssam-home-profile-v2')||'null')}catch{}
 function display(){$('profile').textContent=profile?profile.school+' '+profile.grade+'학년　⌄':'학교·학년 설정　⌄'}display();
 function show(t,c){$('title').textContent=t;$('content').innerHTML=c;if(!$('sheet').open)$('sheet').showModal()}
 $('close').onclick=()=>$('sheet').close();$('profile').onclick=()=>openProfile();

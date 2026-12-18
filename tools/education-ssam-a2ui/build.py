@@ -3,6 +3,9 @@ import json, shutil, sys
 from pathlib import Path
 overlay,target=map(Path,sys.argv[1:])
 target=target.resolve()
+home=target/'ssam-demo'/'home-review'
+home.mkdir(parents=True,exist_ok=True)
+shutil.copyfile(overlay/'home-review'/'index.html',home/'index.html')
 ssam=target/'ssam'
 ssam.mkdir(parents=True,exist_ok=True)
 for name in ('index.html','ssam.css','ssam.js','academy-courses.json'):
