@@ -43,7 +43,9 @@ with sync_playwright() as engine:
     browser=engine.chromium.launch()
     for width in (360,390,414):
         page=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True)
+        page.on('pageerror',lambda e:print('SSAM_HOME_ERROR',str(e)[:240],flush=True))
         page.goto(base+'ssam-demo/home-review/')
+        assert page.evaluate('window.SSAMLibrary?.d.length && window.SSAMCourseCatalog?.count'), 'Missing SSAM public course or book index'
         page.locator('#sheet[open] #school-search').fill('등촌고')
         page.locator('#school-results [data-school-id=s01]').click()
         page.locator('#school-grade').select_option('2')

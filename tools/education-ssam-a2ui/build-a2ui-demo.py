@@ -27,3 +27,16 @@ p=target/'migration-version.json'
 v=json.loads(p.read_text());v['ssam_demo']='official-a2ui-rive-v4';p.write_text(json.dumps(v,ensure_ascii=False))
 
 shutil.copytree(overlay/'home-review',app/'public/home-review',dirs_exist_ok=True)
+
+# The Next.js export recreates ssam-demo and replaces the earlier staging directory.
+import gzip
+public_home=app/'public/home-review'
+archive=public_home/'library.js.gz'
+content=gzip.decompress(archive.read_bytes()).decode('utf-8')
+if not content.startswith('window.SSAMLibrary='):
+    raise ValueError('Missing SSAM course and book index')
+library=json.loads(content.removeprefix('window.SSAMLibrary=').strip().removesuffix(';'))
+assert library['c'] and library['d'] and library['p']
+(public_home/'library.js').write_text(content,encoding='utf-8')
+archive.unlink()
+print('SSAM_PUBLIC_LIBRARY',len(library['c']),len(library['d']),sum(map(len,library['p'].values())))

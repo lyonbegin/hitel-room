@@ -92,3 +92,8 @@ main .counter{bottom:7px;right:8px}
 #section-view .sc-head h1{font-size:20px}
 #section-view .sc-actions .sc-btn{font-size:13px}
 
+#today .kb-spine{width:27%;height:auto;aspect-ratio:4/5;transform:rotate(-8deg);font-size:35px;box-shadow:inset 6px 0 #0002,inset 7px 0 #fff5,0 9px 12px #17244519}
+.kb-related{margin-bottom:22px}
+.kb-match{margin-top:10px}
+.kb-match button{min-height:34px;font-size:12px}
+.kb-entry .sc-actions button,.kb-entry .sc-actions a{min-height:40px;display:inline-flex;align-items:center}

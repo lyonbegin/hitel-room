@@ -303,8 +303,15 @@ $('slides').innerHTML=data.map(([s,t,n,d,b,k],i)=>'<button class="slide" data-sc
 function go(i){$('slides').scrollTo({left:i*$('slides').clientWidth,behavior:'smooth'});$('list').innerHTML=[0,1,2,3,4].map(j=>{let n=(i+j)%5;return action(cover(n)+'<b>'+data[n][0]+'</b>'+data[n][2],n)}).join('')}
 go(0);$('subjects').onclick=e=>{if(e.target.dataset.index==='0')return document.querySelector('.kb-fast [data-sc-action=new]').click();if(e.target.dataset.index)go(Math.max(0,+e.target.dataset.index-1))};
 let current=0;$('slides').onscroll=()=>{current=Math.round($('slides').scrollLeft/$('slides').clientWidth);$('counter').textContent=(current+1)+'　/　5';[...$('subjects').children].forEach((b,i)=>b.classList.toggle('on',i===current+1))};$('counter').onclick=()=>go((current+1)%5);
-const filters=['내신','선행','문제집','학교기출','학원'];function picks(n){$('filter').innerHTML=filters.map((s,i)=>'<button data-pick="'+i+'" class="'+(i===n?'on':'')+'">'+s+'</button>').join('<i></i>');$('today').innerHTML=[4,0,1,2,3].map(j=>{let i=(j+5+n-2)%5,x=data[i];return '<button class="pick" data-course="'+i+'"><span class="art" style="'+(j===4?'background:#27649b':j===1?'background:#d5e4ac':'')+'">'+cover(i)+'</span><strong>'+x[2]+'</strong><p>'+x[3]+'</p></button>'}).join('');$('today').scrollLeft=$('today').clientWidth*.83}
-picks(2);$('filter').onclick=e=>{if(e.target.dataset.pick)picks(+e.target.dataset.pick)};
+const filters=['내신','선행','교재별','심화','특강'];
+let pickMode=2;
+function picks(n){
+ pickMode=n;
+ $('filter').innerHTML=filters.map((s,i)=>'<button data-pick="'+i+'" aria-pressed="'+(i===n)+'" class="'+(i===n?'on':'')+'">'+s+'</button>').join('');
+ $('today').innerHTML=window.SSAMCourseCatalog.daily(n,profile);
+ $('today').scrollLeft=0;
+}
+$('filter').onclick=e=>{if(e.target.dataset.pick)picks(+e.target.dataset.pick)};
 let profile=null;try{profile=JSON.parse(localStorage.getItem('ssam-home-profile-v2')||'null')}catch{}
 function display(){$('profile').textContent=profile?profile.school+' '+profile.grade+'학년　⌄':'학교·학년 설정　⌄'}display();
 function show(t,c){$('title').textContent=t;$('content').innerHTML=c;if(!$('sheet').open)$('sheet').showModal()}
@@ -559,7 +566,7 @@ function goMobileRoute(r){
 }
 document.addEventListener('click',e=>{
  const menu=e.target.closest('[data-nav-menu]');
- if(menu){show('전체 메뉴','<button class="nav-menu-item" data-nav="academies">쌤 과정</button>'+['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="academies">쌤 과정 전체</button><button class="nav-menu-item" data-nav="timed">기간별 과정</button><button class="nav-menu-item" data-nav="personal">맞춤 학습</button><button class="nav-menu-item" data-nav="notifications">알림</button><button class="nav-menu-item" data-nav="print-search">인쇄 자료 찾기</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
+ if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-sc-action="all">쌤 과정 전체</button><button class="nav-menu-item" data-nav="timed">기간별 과정</button><button class="nav-menu-item" data-nav="personal">맞춤 학습</button><button class="nav-menu-item" data-nav="notifications">알림</button><button class="nav-menu-item" data-nav="print-search">인쇄 자료 찾기</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
  const nav=e.target.closest('[data-nav]');if(nav){goMobileRoute(nav.dataset.nav);return}
  const action=e.target.closest('[data-route-action]')?.dataset.routeAction;
  if(!action)return;
@@ -713,6 +720,7 @@ function renderHomeContent(){
  homeButton('계속 공부하기','resume',c.id)+
  (readStore('ssam-learning-events-v1',[]).find(v=>v.threadId)?'<a class="primary" href="../../intelligent-ui/?ssam=1&thread='+encodeURIComponent(readStore('ssam-learning-events-v1',[]).find(v=>v.threadId).threadId)+'">마지막 대화 열기</a>':'')+homeButton('이번 방문 숨기기','dismiss')):'<p class="home-note">진행 중인 예시 수업이 없습니다.</p>';
  const summary=c?homeFeatureCard('학습 종료 요약',c.title,'푼 문항 '+st.answers.length+'개 · 남은 질문 '+(c.units.length-st.answers.length)+'개',homeButton('요약 보기','summary',c.id)):'';
+ picks(pickMode);
  $('kb-home').innerHTML=window.SSAMCourseCatalog.home(profile);
  $('home-sections').innerHTML='<p class="home-note">아래 학습·등록·시험 정보는 화면 확인용 예시입니다.</p>'+
  homeSection('빠른 복귀',recent)+homeSection('새로 등록된 문제집','<div class="home-grid">'+books+'</div>')+
@@ -720,7 +728,7 @@ function renderHomeContent(){
  homeSection('두 목표 비교','<div class="home-grid">'+goals.map(([label,title,i])=>'<button class="home-card" data-home-action="goal" data-home-id="'+label+'"><span class="home-badge">'+label+'</span><strong>'+title+'</strong><p>수업 범위 비교</p></button>').join('')+'</div>')+
  homeSection('오답과 새 문제',homeFeatureCard('학습 선택',fresh.title,'오답 '+wrongIndexes(fresh).length+'개 · 같은 개념 새 문항',homeButton('오답 원문','wrong',fresh.id)+homeButton('새 문제','resume',fresh.id)))+
  homeSection(season+' 기획전',homeFeatureCard(schoolYear(date)+'학년도 · '+month+'월','목표별 방학 학습',grade+'학년 기준 · 복습과 선행 범위 비교',homeButton('복습·선행 비교','goal','복습 목표')))+
- homeSection('쌤 과정 둘러보기',homeFeatureCard('전체 과정','학교급·학년·과목별 탐색','선행, 내신, 대회, 논술, 프로젝트 강좌까지 살펴보세요.','<button class="primary" data-nav="academies">전체 쌤 과정 보기</button>'))+
+ homeSection('쌤 과정 둘러보기',homeFeatureCard('전체 과정','학교급·학년·과목별 탐색','선행, 내신, 대회, 논술, 프로젝트 강좌까지 살펴보세요.','<button class="primary" data-sc-action="all">전체 쌤 과정 보기</button>'))+
  homeSection('교재 바꾸기',homeFeatureCard('같은 단원',c?.title||'지수와 로그','현재 단원의 기초·기본 교재 범위를 비교해요.',homeButton('교재 비교','compare',String(c?.subject??0))))+
  homeSection('학교별 기출 특집',papers.map((p,i)=>homeFeatureCard(p[4]+'년 · '+p[3],p[0]+' '+p[2]+'학년 '+p[5],'시험지 예시 · '+p[3]+' 범위',homeButton('시험지 보기','paper',paperSamples.indexOf(p)))).join(''))+
  homeSection('학습 종료 요약',summary||'<p class="home-note">학습을 시작하면 요약을 볼 수 있어요.</p>')+
@@ -789,8 +797,8 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    block('학년별 인기 과정',note('집계는 화면 확인용 예시입니다.')+rankList().slice(0,3).map(courseRow).join('')+btnCat('전체 순위 보기','rank','전체'));
   }
   if(r==='shelf'){
-   const list=bookList();html=head('문제집 서가','books')+tabs(['전체',...labels],state.subject,'subject')+tabs(goals,state.goal,'goal')+
-   note('교재 '+list.length+'권 · 개념과 유형별로 살펴보세요.')+(list.map(bookRow).join('')||empty);
+   const list=bookList(),shelfLinks=window.SSAMCourseCatalog.shelf(state.subject,state.goal);html=head('문제집 서가','books')+tabs(['전체',...labels],state.subject,'subject')+tabs(goals,state.goal,'goal')+
+   note('표지로 보는 교재 '+list.length+'권')+(list.map(bookRow).join('')||'')+shelfLinks+(!list.length&&!shelfLinks?empty:'');
   }
   if(r==='results'){
    const q=state.query.toLowerCase(),match=(...a)=>!q||a.join(' ').toLowerCase().includes(q);
@@ -811,7 +819,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    html=head('교재 목차',state.bookBack||'shelf')+cover(x.i,x.j).replace('class="cover"','class="cover cat-cover"')+
    '<h2>'+escHtml(x.b.title)+'</h2>'+note(x.s+' · 판본별 연결 단원 예시')+
    block('단원 선택',c.units.map((u,i)=>'<button class="cat-row" data-cat-action="unit" data-cat-id="'+c.id+','+i+'"><div><strong>'+escHtml(u[0])+'</strong>'+note((i+1)+'단원 · 과외 범위 선택')+'</div>›</button>').join(''))+
-   '<button class="primary" data-school-action="scope-book" data-school-id="'+x.i+','+x.j+'">단원 범위 고르기</button>'+btnCat('내 수업에 추가','save-book',x.i,'primary');
+   '<button class="primary" data-school-action="scope-book" data-school-id="'+x.i+','+x.j+'">단원 범위 고르기</button>'+btnCat('내 수업에 추가','save-book',x.i,'primary')+window.SSAMCourseCatalog.shelf(x.s,'전체');
   }
   if(r==='preview'){
    const c=sampleById(state.course)||sampleDb[0],u=c.units[state.unit]||c.units[0];

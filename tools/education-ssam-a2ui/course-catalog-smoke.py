@@ -79,6 +79,16 @@ with sync_playwright() as p:
         page.locator('#kb-home .kb-rail').evaluate('e=>e.scrollIntoView({block:"center"})')
         page.screenshot(path=f'evidence/ssam-v2-shelf-{width}.png')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.goto(base+'?view=new#academies',wait_until='domcontentloaded')
+        assert page.locator('.sc-count b').inner_text()=='79'
+        page.screenshot(path=f'evidence/ssam-v2-catalog-{width}.png')
+        page.goto(base+'?course=c0031#academy-detail',wait_until='domcontentloaded')
+        page.locator('.kb-match button').nth(1).click()
+        page.locator('#kb-resource .kb-entry').first.wait_for()
+        assert page.locator('.kb-related .kb-row').count()>0
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('.kb-materials').evaluate('el=>el.scrollIntoView()')
+        page.screenshot(path=f'evidence/ssam-v2-books-{width}.png')
         print('PASS_CURRICULUM_REVERSE_LOOKUP_PROGRESS',width,flush=True)
         assert not errors, errors
         context.close()

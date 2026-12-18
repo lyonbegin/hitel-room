@@ -413,17 +413,29 @@
   }
   const lookup = new Map(courses.map(c=>[c.id,c]));
   const subjects=unique(courses.flatMap(c=>c.tags)).sort((a,b)=>a.localeCompare(b,'ko'));
-  const preferred=['수학','영어','과학',...subjects.filter(s=>!['수학','영어','과학'].includes(s))]
+  const oldSubjects=unique([...origin.values()].flatMap(c=>c.tags)).sort((a,b)=>a.localeCompare(b,'ko'));
+  const preferred=['수학','영어','과학',...[...oldSubjects,...subjects.filter(s=>!oldSubjects.includes(s))].filter(s=>!['수학','영어','과학'].includes(s))]
     .map((subject,i)=>({id:i<3?'a'+(i+1):'subject-'+i,subject}));
   const profileSubject=id=>preferred.find(p=>p.id===id);
   const profileOptions=()=>preferred;
   const goals=Object.keys(goalText);
-  const defaults={mode:'all',book:'',docType:'전체',docQuery:'',docLimit:8,level:'전체',grade:'전체',term:'전체',subject:'전체',goal:'전체',kind:'전체',saved:false,q:'',limit:24,selected:''};
+  const defaults={mode:'all',match:'전체',book:'',docType:'전체',docQuery:'',docLimit:8,level:'전체',grade:'전체',term:'전체',subject:'전체',goal:'전체',kind:'전체',saved:false,q:'',limit:24,selected:''};
   const state={...defaults};
   try{Object.assign(state,JSON.parse(sessionStorage.getItem('ssam-course-filters-v1')||'{}'))}catch{}
   let saved=new Set();
   try{saved=new Set(JSON.parse(localStorage.getItem('ssam-course-saved-v1')||'[]').filter(id=>lookup.has(id)))}catch{}
   const persist=()=>{try{sessionStorage.setItem('ssam-course-filters-v1',JSON.stringify(state))}catch{}};
+  // Consume entry links once so filters and progress still survive a reload.
+  if(typeof location!=='undefined'){
+    const url=new URL(location.href),mode=url.searchParams.get('view'),cid=url.searchParams.get('course');
+    if(currentMobileRoute()==='academies'&&['documents','linked','new','all'].includes(mode)){
+      Object.assign(state,defaults,{mode,q:url.searchParams.get('q')||''});
+      url.searchParams.delete('view');url.searchParams.delete('q');persist();
+    }else if(currentMobileRoute()==='academy-detail'&&lookup.has(cid)){
+      Object.assign(state,defaults,{selected:cid});url.searchParams.delete('course');persist();
+    }
+    if(url.href!==location.href)try{history.replaceState(history.state,'',url)}catch{}
+  }
   function saveSet(){try{localStorage.setItem('ssam-course-saved-v1',JSON.stringify([...saved]))}catch{}}
   const fmt=n=>n.toLocaleString('ko-KR');
   const docs=library.d, refs=c=>library.p[c.id]||[], doc=k=>docs[Math.floor(k/10)];
@@ -444,10 +456,10 @@
   if(!mine||typeof mine!=='object'||Array.isArray(mine))mine={};
   const progressOf=c=>mine[c.id]||{done:[],book:''};
   function persistMine(){writeStore(shelfKey,mine)}
-  function route(r){if(currentMobileRoute()===r){redraw();scrollTo(0,0)}else goMobileRoute(r)}
+  function route(r){if($('sheet').open)$('sheet').close();if(currentMobileRoute()===r){redraw();scrollTo(0,0)}else goMobileRoute(r)}
   const open=(c,book='')=>{
     if($('sheet').open)$('sheet').close();
-    state.selected=c.id;state.book=book;state.docQuery='';state.docLimit=8;state.docType='전체';persist();route('academy-detail');linkTutor();
+    state.selected=c.id;state.book=book;state.match='전체';state.docQuery='';state.docLimit=8;state.docType='전체';persist();route('academy-detail');linkTutor();
   };
   const enter=patch=>{Object.assign(state,defaults,patch);persist();route('academies')};
   const symbol=c=>({수학:'π',국어:'가',영어:'A',과학:'Ω',역사:'史',사회:'社',정보:'{}',일본어:'あ',중국어:'文','전문·진로':'+'}[c.subject]||c.subject[0]);
@@ -478,13 +490,14 @@
   }).join('')+'</div>';
   function home(p){
     const active=Object.keys(mine).reverse().map(id=>lookup.get(id)).filter(Boolean);
-    const books=['c0031','c1273','c0078','c1243','c1261'].map(id=>lookup.get(id)).map(c=>Math.floor(refs(c)[0]/10));
+    const sampleBooks=['c0031','c1273','c0078','c1243','c1261'].map(id=>refs(lookup.get(id))[0]);
+    const books=sampleBooks.map(k=>Math.floor(k/10));
     return (active.length?heading('내가 선택한 쌤 과정','<button data-nav="my-class">내 수업 ›</button>')+active.slice(0,2).map(row).join(''):'')+
     heading('나에게 맞는 쌤 과정',quick('전체 '+fmt(courses.length)+'개 ›','all','','kb-all'))+
     '<div id="kb-rec">'+recommendations(p)+'</div>'+
     heading('학년을 넘나드는 특강',quick('신규 '+newCount+'개 ›','new'))+rail()+
     heading('교재로 찾는 수업',quick('자료 검색 ›','documents'))+
-    '<div class="kb-bookrail">'+books.map((i,j)=>quick('<span class="kb-cover" style="--tone:'+tones[j]+'"><i>SSAM</i><b>'+esc(['중학 수학','영어 독해','생명과학','국어 독서','대수'][j])+'</b><em>'+esc(['x²','Aa','Ω','가','Σ'][j])+'</em></span><strong>'+publicTitle(docs[i])+'</strong><small>연결 과정 '+inverse[i].length+'개</small>','doc',String(i),'kb-book')).join('')+'</div>';
+    '<div class="kb-bookrail">'+books.map((i,j)=>quick('<span class="kb-cover" style="--tone:'+tones[j]+'"><i>SSAM</i><b>'+esc(['중학 수학','영어 독해','생명과학','국어 독서','대수'][j])+'</b><em>'+esc(['x²','Aa','Ω','가','Σ'][j])+'</em></span><strong>'+publicTitle(docs[i])+'</strong><small>'+esc(library.s[sampleBooks[j]%10])+'</small><small>연결 과정 '+inverse[i].length+'개</small>','doc',String(i),'kb-book')).join('')+'</div>';
   }
   function hub(){
     const items=Object.keys(mine).reverse().map(id=>lookup.get(id)).filter(Boolean);
@@ -504,12 +517,12 @@
   }
   function showDoc(i){
     const d=docs[i],ids=inverse[i];if(!d)return;
-    show('교재와 연결된 과정','<div class="kb-doc"><h3>'+publicTitle(d)+'</h3><p>'+esc([d[2],d[3],d[4]].filter(Boolean).join(' · '))+'</p><a target="_blank" rel="noopener noreferrer" href="https://www.scribd.com/document/'+d[0]+'">Scribd 문서 정보 ↗</a><p>제목과 분류에 따른 연결 후보입니다. 원문과 판본을 확인해 주세요.</p><h3>관련 과정 '+ids.length+'개</h3>'+ids.map(id=>quick(esc(title(lookup.get(id)))+' ›','fromdoc',id+'|'+i,'kb-result')).join('')+'</div>');
+    show('교재와 연결된 과정','<div class="kb-doc"><h3>'+publicTitle(d)+'</h3><p>'+esc([d[2],d[3],d[4]].filter(Boolean).join(' · '))+'</p><a target="_blank" rel="noopener noreferrer" href="https://www.scribd.com/document/'+d[0]+'">Scribd 문서 정보 ↗</a><p>제목과 분류에 따른 연결 후보입니다. 원문과 판본을 확인해 주세요.</p><h3>관련 과정 '+ids.length+'개</h3>'+ids.map(id=>quick(esc(title(lookup.get(id)))+'<small>'+esc(library.s[refs(lookup.get(id)).find(k=>Math.floor(k/10)===i)%10])+' ›</small>','fromdoc',id+'|'+i,'kb-result')).join('')+'</div>');
   }
   function chosen(c){const id=state.book||mine[c.id]?.book;return id&&refs(c).find(k=>doc(k)[0]===id)!==undefined?docs.find(d=>d[0]===id):null}
   function resources(c){
     const query=clean(state.docQuery||'');
-    const result=refs(c).filter(k=>(!query||names[Math.floor(k/10)].includes(query))&&(!state.docType||state.docType==='전체'||doc(k)[2]===state.docType));
+    const result=refs(c).filter(k=>(!state.match||state.match==='전체'||library.s[k%10]===state.match)&&(!query||names[Math.floor(k/10)].includes(query))&&(!state.docType||state.docType==='전체'||doc(k)[2]===state.docType));
     const selected=chosen(c);
     return (selected?'<div class="kb-selected">'+(mine[c.id]?.book===selected[0]?'선택한 자료':'살펴보는 자료')+'<b>'+publicTitle(selected)+'</b>'+(mine[c.id]?.book===selected[0]?btn('선택 해제','unpick'):btn('이 교재로 공부하기','pick',String(docs.indexOf(selected))))+'</div>':'')+
     '<small class="kb-meta">검색 결과 '+fmt(result.length)+'건</small>'+
@@ -521,7 +534,7 @@
   }
   function sectionBooks(c){
     return '<section class="sc-card kb-materials"><h2>연결 교재와 자료 <span>'+num(c)+'</span></h2>'+
-    (refs(c).length?'<p>제목 기준으로 연결한 후보입니다. 판본과 범위를 확인하세요.</p><div class="kb-tools"><input id="kb-book-q" type="search" aria-label="과정 내 자료 검색" placeholder="이 과정에서 교재 찾기" value="'+esc(state.docQuery||'')+'"><select id="kb-type" aria-label="자료 형태">'+['전체',...new Set(refs(c).map(k=>doc(k)[2]))].map(v=>'<option '+(state.docType===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div><div id="kb-resource">'+resources(c)+'</div>':'<p>현재 연결된 자료가 없습니다. 같은 과목의 다른 과정도 살펴보세요.</p>'+quick('과목별 과정 찾기 ›','subject',c.subject))+'</section>';
+    (refs(c).length?'<p>제목 기준으로 연결한 후보입니다. 판본과 범위를 확인하세요.</p>'+docKinds(c)+'<div class="kb-tools"><input id="kb-book-q" type="search" aria-label="과정 내 자료 검색" placeholder="이 과정에서 교재 찾기" value="'+esc(state.docQuery||'')+'"><select id="kb-type" aria-label="자료 형태">'+['전체',...new Set(refs(c).map(k=>doc(k)[2]))].map(v=>'<option '+(state.docType===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div><div id="kb-resource">'+resources(c)+'</div>':'<p>현재 연결된 자료가 없습니다. 같은 과목의 다른 과정도 살펴보세요.</p>'+quick('연결 교재가 있는 과정 찾기 ›','linked'))+'</section>';
   }
   function plan(c){
     const d=chosen(c),s=progressOf(c);
@@ -532,11 +545,13 @@
   }
   function handle(b){
     const a=b.dataset.scAction,id=b.dataset.scId,c=lookup.get(state.selected)||courses[0];
+    if(a==='shelf'){const [subject,goal]=id.split('|');enter({mode:'linked',subject,goal});return true}
+    if(a==='match'){state.match=id;state.docLimit=8;persist();document.querySelector('.kb-match').outerHTML=docKinds(c);$('kb-resource').innerHTML=resources(c);return true}
     if(a==='goal'){homeGoal=id;$('kb-rec').innerHTML=recommendations(profile);return true}
     if(a==='doc'){showDoc(+id);return true}
     if(a==='fromdoc'){const [key,i]=id.split('|');open(lookup.get(key),docs[+i][0]);return true}
-    if(a==='open'){open(lookup.get(id));return true}
-    if(a==='subject'){enter({subject:id});return true}
+    if(a==='open'&&lookup.has(id)){if(!['academies','academy-detail'].includes(currentMobileRoute()))Object.assign(state,defaults);open(lookup.get(id));return true}
+    
     if(a==='query'){enter({q:id});return true}
     if(['all','documents','new','linked'].includes(a)){enter({mode:a,q:id});return true}
     if(a==='docmore'){state.docLimit=(state.docLimit||8)+8;persist();$('kb-resource').innerHTML=resources(c);return true}
@@ -578,6 +593,37 @@
   addEventListener('hashchange',linkTutor);
   document.addEventListener('DOMContentLoaded',linkTutor);
 
+  function related(c){
+    const bySubject=courses.filter(x=>x.id!==c.id&&refs(x).length&&x.subject===c.subject);
+    const broader={실과:['기술·가정','정보'],융합:['과학','정보'],진로:['전문·진로']}[c.subject]||[];
+    const alternatives=bySubject.length?bySubject:courses.filter(x=>refs(x).length&&broader.includes(x.subject));
+    const score=x=>(x.level===c.level?25:0)+(x.grade===c.grade?16:0)+(x.term===c.term?6:0)+(x.focus===c.focus?14:0)+(x.goals.some(g=>c.goals.includes(g))?5:0);
+    const selected=alternatives.sort((x,y)=>score(y)-score(x)).slice(0,3);
+    if(!selected.length)return '';
+    return '<section class="kb-related">'+heading(bySubject.length?'같은 과목에서 더 공부하기':'함께 살펴볼 다른 과목',quick('과정 전체 ›','all'))+selected.map(row).join('')+'</section>';
+  }
+  function shelf(subject,goal){
+    const matched=courses.filter(c=>refs(c).length&&(subject==='전체'||c.subject===subject)&&(goal==='전체'||c.goals.includes(goal)));
+    if(!matched.length)return '';
+    return heading('교재가 있는 과정 '+fmt(matched.length)+'개',quick('전체 보기 ›','shelf',subject+'|'+goal))+matched.slice(0,3).map(row).join('');
+  }
+  function daily(n,p){
+    const common=['c1261','c1273','c1243','c0078','c1306'];
+    const goal=['내신','선행','개념','심화','특강'][n];
+    const list=courses.filter(c=>refs(c).length&&c.goals.includes(goal));
+    const school={초:'초등',중:'중등',고:'고등'}[p?.level];
+    const score=x=>(x.level===school?12:0)+(x.grade===+p?.grade?6:0)+(x.sources.length?3:0)+(x.id[0]==='s'?4:0);
+    list.sort((a,b)=>score(b)-score(a));
+    const picks=n===2?common.map(id=>lookup.get(id)):['수학','영어','국어','과학','사회'].map(s=>list.find(c=>c.subject===s)).filter(Boolean);
+    return picks.map((c,i)=>quick('<span class="art" style="background:'+['#e1edf7','#e4f1e8','#fcf2dd','#eeeaf9','#f8e6e8'][i]+'">'+(n===2?cover(i):'<span class="kb-spine" style="--tone:'+tone(c)+'">'+esc(symbol(c))+'</span>')+'</span><strong>'+esc(title(c))+'</strong><p>자료 후보 '+num(c)+'건 · 4주 학습 계획</p>','open',c.id,'pick')).join('');
+  }
+  function docKinds(c){
+    const counts=new Map();
+    for(const k of refs(c)){const label=library.s[k%10];counts.set(label,(counts.get(label)||0)+1)}
+    if(!counts.size)return '';
+    return '<div class="kb-chips kb-match" aria-label="연결 근거로 거르기">'+[['전체',refs(c).length],...counts].map(([v,n])=>quick(esc(v)+' '+fmt(n),'match',v,(state.match||'전체')===v?'chosen':'')).join('')+'</div>';
+  }
+
   function filtered(){
     const q=clean(state.q);
     return courses.filter(c=>(state.mode!=='new'||c.id.startsWith('s'))&&(state.mode!=='linked'||refs(c).length)&&(state.level==='전체'||c.level===state.level)
@@ -597,7 +643,7 @@
   function card(c){
     const first=refs(c)[0];
     return '<article class="sc-card kb-listing" style="--tone:'+tone(c)+'">'+badge(c)+'<h2>'+esc(title(c))+'</h2>'+
-      (first!==undefined?'<div class="kb-caption"><b>자료 후보 '+num(c)+'건</b><p>'+publicTitle(doc(first))+'</p></div>':'<p>4주 학습 계획 · 연결 교재 준비 중</p>')+
+      (first!==undefined?'<div class="kb-caption"><b>자료 후보 '+num(c)+'건 · '+esc(library.s[first%10])+'</b><p>'+publicTitle(doc(first))+'</p></div>':'<p>4주 학습 계획 · 연결 교재 준비 중</p>')+
       '<div class="sc-actions">'+btn('과정 보기','open',c.id,'solid')+btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
   }
   function resultHtml(){
@@ -616,7 +662,7 @@
     const grades=['전체',...Array.from({length:max},(_,i)=>String(i+1))];
     return '<div class="sc-head"><button type="button" data-nav="home">‹ 홈</button><h1>쌤 과정 전체</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
       '<div class="kb-stats"><div><b>'+fmt(courses.length)+'</b>전체 과정</div><div><b>'+fmt(courses.filter(c=>c.kind==='특별강좌').length)+'</b>특별강좌</div><div><b>'+fmt(docs.length)+'</b>연결 자료</div></div>'+menuBar()+
-      '<div class="sc-filter"><label class="sc-field">'+(state.mode==='documents'?'교재 검색':'강좌 검색')+'<input type="search" id="sc-query" placeholder="강좌명, 교재명, 단원으로 검색" value="'+esc(state.q)+'"></label>'+
+      '<div class="sc-filter"><label class="sc-field">'+(state.mode==='documents'?'교재 검색':'강좌 검색')+'<input type="search" id="sc-query" placeholder="'+(state.mode==='documents'?'교재명 또는 문서 번호':'강좌명, 교재명, 단원으로 검색')+'" value="'+esc(state.q)+'"></label>'+
       (state.mode==='documents'?'':'<div class="sc-fields">'+select('학교급','level',['전체',...levels])+select('학년','grade',grades,x=>x==='전체'?x:x+'학년')+
       select('학기','term',['전체','1','2','방학','0'],x=>x==='전체'?x:termLabel(x))+
       select('과목','subject',['전체',...subjects])+select('목표','goal',['전체',...goals],x=>x==='전체'?x:goalText[x])+
@@ -646,11 +692,11 @@
     }).join('');
     const d=chosen(c);
     return '<div class="sc-head"><button type="button" data-sc-action="back">‹ 목록</button><h1>쌤 과정 상세</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
-      '<article class="sc-card"><div class="sc-tags"><span>'+esc(targetLabel(c))+'</span><span>'+esc(c.subject)+'</span><span>'+esc(c.kind)+'</span></div>'+
+      '<article class="sc-card"><div class="sc-tags"><span>'+esc(c.level==='공통·미지정'?'학년 공통':targetLabel(c))+'</span><span>'+esc(c.subject)+'</span><span>'+esc(c.kind)+'</span></div>'+
       '<h2 class="sc-title">'+esc(title(c))+'</h2><p>'+esc(c.goals.map(g=>goalText[g]).join(' / '))+' · '+progressOf(c).done.length+'주 완료</p>'+
       (d?'<p>선택 교재 · '+publicTitle(d)+'</p>':'')+
       '<div class="sc-actions">'+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+'</div></article>'+
-      plan(c)+sectionBooks(c)+
+      plan(c)+sectionBooks(c)+related(c)+
       '<section class="sc-card"><h2>조사 참고 자료</h2>'+(refs||'<p>분류 범위의 빈 영역을 보완하기 위해 추가한 자체 과정입니다.</p>')+'</section>';
   }
   function featured(profile){
@@ -661,7 +707,7 @@
   }
   function homeCard(profile){
     const c=featured(profile);
-    return '<div class="sc-home"><div class="sc-tags"><span>'+esc(targetLabel(c))+'</span><span>'+esc(c.subject)+'</span></div>'+
+    return '<div class="sc-home"><div class="sc-tags"><span>'+esc(c.level==='공통·미지정'?'학년 공통':targetLabel(c))+'</span><span>'+esc(c.subject)+'</span></div>'+
       '<b>'+esc(c.title)+'</b><div class="sc-actions">'+btn('과정 보기','open',c.id,'solid')+
       '<button type="button" class="sc-btn" data-nav="academies">전체 쌤 과정</button></div></div>';
   }
@@ -679,9 +725,7 @@
     const b=e.target.closest('[data-sc-action]');if(!b)return;
     if(handle(b))return;
     const action=b.dataset.scAction,id=b.dataset.scId;
-    if(action==='open'&&lookup.has(id)){
-      state.selected=id;persist();goMobileRoute('academy-detail');return;
-    }
+    
     if(action==='back'){goMobileRoute('academies');return}
     if(action==='save'&&lookup.has(id)){
       saved.has(id)?saved.delete(id):saved.add(id);saveSet();
@@ -710,7 +754,7 @@
     '.sc-weeks b{display:inline-block;margin-right:6px;color:#5049a6}.sc-ref a{color:#5049a6;text-decoration:underline}.sc-ref:last-child{border:0}'
   ].join('');
   document.head.appendChild(style);
-  window.SSAMCourseCatalog={list,detail,home,hub,rail,searchBlock,docs:docs.length,homeCard,profileSubject,profileOptions,count:courses.length,sourceCount:SOURCES.length,
+  window.SSAMCourseCatalog={list,detail,home,hub,rail,daily,shelf,searchBlock,docs:docs.length,homeCard,profileSubject,profileOptions,count:courses.length,sourceCount:SOURCES.length,
     coveredSources:new Set(courses.flatMap(c=>c.sources)).size};
   if(currentMobileRoute()==='my-class')renderClass();
 })();
