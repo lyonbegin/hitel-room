@@ -93,6 +93,34 @@ with sync_playwright() as engine:
         page.locator('.close5').click()
         page.locator('[aria-label="새 대화"]').click()
         assert page.locator('.lesson-ui textarea').input_value()==''
+        if width==390:
+            import json
+            page.locator('.lesson-ui textarea').fill('지수와 로그의 관계를 알려 주세요.')
+            page.locator('.send5').click()
+            page.locator('.foot5 [role=alert]').wait_for()
+            assert page.locator('.lesson-ui textarea').input_value().startswith('지수')
+            page.evaluate("localStorage.setItem('hitel-photo-dev-api-key-v1','local-simulated-response')")
+            requests=[]
+            def respond(route):
+                headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization,content-type'}
+                if route.request.method=='OPTIONS':return route.fulfill(status=204,headers=headers)
+                requests.append(route.request.post_data_json)
+                chunk=json.dumps(dict(choices=[dict(delta=dict(content='2를 몇 번 곱하면 8이 될까요?'))]))
+                return route.fulfill(status=200,headers=headers,content_type='text/event-stream',body='data: '+chunk+'\\n\\ndata: [DONE]\\n\\n')
+            page.route('https://api.openai.com/**',respond)
+            page.get_by_role('button',name='재시도').click()
+            page.locator('.status5 button').wait_for()
+            page.wait_for_timeout(650)
+            assert len(requests)==1 and len([x for x in requests[0]['messages'] if x['role']=='user'])==1
+            assert requests[0]['reasoning_effort']=='high'
+            page.screenshot(path='evidence/lesson-dialog.png')
+            page.locator('[aria-label="새 대화"]').click()
+            page.locator('.actor5.hello').wait_for()
+            page.locator('[aria-label="대화 목록"]').click()
+            page.locator('.veil5 section>button:not(.close5)').first.click()
+            page.locator('.status5 button').wait_for()
+            assert len(requests)==1
+            print('LESSON_RETRY_MOCK_RESTORE_OK',flush=True)
         page.locator('[aria-label="뒤로"]').click()
         page.locator('nav a.tutor').wait_for()
         print('LESSON5_PASS',width,flush=True)

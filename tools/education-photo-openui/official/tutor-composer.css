@@ -74,3 +74,8 @@
 .steps5 button[aria-pressed=true]{color:#5055b1;font-weight:800}
 .veil5 section .apply5{margin-top:18px;background:#5055b1;color:white;border-radius:10px;justify-content:center}
 @media(prefers-reduced-motion:reduce){.lesson-ui *{animation:none!important;transition:none!important}}
+.lesson5 .openui-agent-container,.lesson5 .openui-agent-thread-container{background:#fff!important}
+.lesson5 .openui-agent-composer-slot:empty{display:none}
+.lesson-ui .buddy5 canvas{height:109.33%}
+.lesson-ui:has(.hitel-photo-preview) .hello{width:min(112px,calc((var(--vh5) - var(--foot5) - 90px)*.65))}
+@media(max-height:490px){.actor5.hello{width:74px}.actor5 h1{font-size:17px;margin-top:5px}}

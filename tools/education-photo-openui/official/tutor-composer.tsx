@@ -138,12 +138,12 @@ function Buddy({state,small}:{state:number,small:boolean}){
  let dead=false;
  const load=()=>{const r=(window as any).rive;if(dead||!r)return;
  r.RuntimeLoader.setWasmUrl(root+"ssam-assets/rive.wasm");
- player.current=new r.Rive({canvas:canvas.current,src:root+"ssam-assets/ssam-v5.riv",autoplay:true,stateMachines:"SSAM Reaction",onLoad:()=>{if(!dead)ok(true)}})};
+ player.current=new r.Rive({canvas:canvas.current,src:root+"ssam-assets/ssam-v5.riv",autoplay:true,stateMachines:"SSAM Reaction",onLoad:()=>{if(!dead){player.current?.resizeDrawingSurfaceToCanvas(3);ok(true)}}})};
  if((window as any).rive)load();else{let script=document.createElement("script");script.src=root+"home-review/rive.js";script.onload=load;document.head.append(script)}
  return ()=>{dead=true;player.current?.cleanup()}
  },[]);
- useEffect(()=>{if(!ready)return;let p=player.current;let i=p.stateMachineInputs("SSAM Reaction")?.find((x:any)=>x.name==="reaction");if(i)i.value=state;small?p.pause():p.play()},[state,ready,small]);
- return <div className="buddy5" data-state={state}><canvas ref={canvas} width="600" height="400" hidden={!ready} data-loaded={String(ready)}/>{!ready&&<svg viewBox="0 0 60 60"><path fill="#5049a6" d="M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21"/><circle fill="#b6e95e" cx="46" cy="10" r="5"/><path stroke="white" fill="none" strokeWidth="3" d="M22 23v5m14-5v5m-11 6q4 5 9 0"/></svg>}</div>
+ useEffect(()=>{if(!ready)return;let p=player.current;let i=p.stateMachineInputs("SSAM Reaction")?.find((x:any)=>x.name==="reaction");if(i)i.value=state;small?p.pause():p.play();if(!small)requestAnimationFrame(()=>player.current?.resizeDrawingSurfaceToCanvas(3))},[state,ready,small]);
+ return <div className="buddy5" data-state={state}><canvas ref={canvas} width="600" height="400" style={{visibility:ready?"visible":"hidden"}} data-loaded={String(ready)}/>{!ready&&<svg viewBox="0 0 60 60"><path fill="#5049a6" d="M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21"/><circle fill="#b6e95e" cx="46" cy="10" r="5"/><path stroke="white" fill="none" strokeWidth="3" d="M22 23v5m14-5v5m-11 6q4 5 9 0"/></svg>}</div>
 }
 function Lesson(){
   const processMessage=useThread(s=>s.processMessage);
@@ -164,13 +164,29 @@ function Lesson(){
  const messages=useThread(s=>s.messages),replace=useThread(s=>s.setMessages),failed=useThread(s=>s.threadError);
  const threads=useThreadList(s=>s.threads),select=useThreadList(s=>s.selectThread),fresh=useThreadList(s=>s.switchToNewThread);
  const [panel,P]=useState(params.has("photo")?"photo":""),[level,L]=useState(getEffort),[context,C]=useState(params.get("course")||"");
+ const [feedback,signal]=useState(0);
  const [voice,V]=useState(""),[focus,F]=useState(false),[past,H]=useState(false);
  const box=useRef<HTMLDivElement>(null),rec=useRef<any>(null),audio=useRef<any>(null),last=useRef<any>(null),meter=useRef<any>(null);
  const key="ssam:draft:"+ (threadId||context||"free");
  const welcome=!messages.length&&!context&&!loading, speak=voice==="read",hearing=voice==="mic";
  const latest=messages.at(-1),answer=latest?.role==="assistant";
+ useEffect(()=>{
+   if(!threadId||!latest||running||failed)return;
+   let timer:number;
+   function confirmed(e:any){
+     const d=e.detail;
+     if(d?.threadId!==threadId||d.messageId!==latest.id)return;
+     const mood=({correct:5,retry:6,hint:4,solved:5,completed:1,missionConfirmed:5} as any)[d.result];
+     if(typeof mood!=="number")return;
+     signal(mood);clearTimeout(timer);timer=window.setTimeout(()=>signal(0),1250)
+   }
+   window.addEventListener("ssam:lesson-result",confirmed);
+   return ()=>{window.removeEventListener("ssam:lesson-result",confirmed);clearTimeout(timer);signal(0)}
+ },[threadId,latest?.id,running,failed]);
+ useEffect(()=>{function esc(e:KeyboardEvent){if(e.key==="Escape")P("")}
+ document.addEventListener("keydown",esc);return ()=>document.removeEventListener("keydown",esc)},[]);
  function silence(){
- let r=rec.current;rec.current=null;r?.abort();window.speechSynthesis?.cancel();audio.current?.();audio.current=null;V("")
+ let r=rec.current;rec.current=null;r?.abort();window.speechSynthesis?.cancel();audio.current?.();audio.current=null;document.querySelector<HTMLElement>(".buddy5")?.style.removeProperty("transform");V("")
  }
  useLayoutEffect(()=>{
  let el=document.documentElement,v=visualViewport;
@@ -186,12 +202,13 @@ function Lesson(){
  },[key]);
  useEffect(()=>{if(!failed||!last.current)return;setText(last.current.text);setPhotos(last.current.photos)},[failed]);
  useEffect(()=>{if(text||photos.length)try{sessionStorage.setItem(key,JSON.stringify({text,photos}))}catch{try{sessionStorage.setItem(key,JSON.stringify({text}))}catch{}}else try{sessionStorage.removeItem(key)}catch{}},[text,photos,key]);
- function change(id?:string){silence();last.current=null;P("");C("");if(id)select(id);else{fresh();setText("");setPhotos([]);setError("")}}
+ function change(id?:string){silence();H(false);last.current=null;P("");C("");if(id)select(id);else{fresh();setText("");setPhotos([]);setError("")}}
  function read(){
  silence();if(speak)return;
  let s=Array.from(document.querySelectorAll<HTMLElement>(".openui-agent-thread-message-assistant")).at(-1)?.innerText;
  if(!s||!window.speechSynthesis)return setError("이 브라우저에서는 읽어 주기를 사용할 수 없습니다.");
- let u=new SpeechSynthesisUtterance(s);u.lang="ko-KR";const gen=generation.current;u.onstart=()=>{if(gen===generation.current)V("read")};u.onend=()=>V("");u.onerror=()=>V("");speechSynthesis.speak(u)
+ let u=new SpeechSynthesisUtterance(s);u.lang="ko-KR";const gen=generation.current;u.onstart=()=>{if(gen===generation.current)V("read")};u.onboundary=()=>{if(!reduce&&meter.current&&!rec.current)for(let i of meter.current.children)i.animate([{transform:"scaleY(1)"},{transform:"scaleY("+ (1+Math.random()*4)+")"},{transform:"scaleY(1)"}],260)};
+ u.onend=u.onerror=()=>{if(gen===generation.current&&!rec.current)V("")};speechSynthesis.speak(u)
  }
  function listen(){
  silence();setError("");
@@ -201,7 +218,7 @@ function Lesson(){
  r.onstart=async()=>{if(rec.current!==r)return;V("mic");
  try{let stream=await navigator.mediaDevices.getUserMedia({audio:true});let stop=()=>stream.getTracks().forEach(t=>t.stop());if(rec.current!==r)return stop();
  audio.current=stop;let ctx=new AudioContext(),a=ctx.createAnalyser();a.fftSize=64;ctx.createMediaStreamSource(stream).connect(a);let buf=new Uint8Array(32),frame=0;
- function tick(){a.getByteFrequencyData(buf);if(meter.current)[...meter.current.children].forEach((e,i)=>e.style.height=4+buf[i]*.14+"px");frame=requestAnimationFrame(tick)}tick();audio.current=()=>{cancelAnimationFrame(frame);stop();ctx.close()}}catch{}};
+ function tick(){a.getByteFrequencyData(buf);if(meter.current&&!reduce){meter.current.parentElement.querySelector(".buddy5").style.transform="scale("+(1+Math.max(...buf)/3000)+")"}if(meter.current&&!reduce)[...meter.current.children].forEach((e,i)=>e.style.height=4+buf[i]*.14+"px");frame=requestAnimationFrame(tick)}tick();audio.current=()=>{cancelAnimationFrame(frame);stop();ctx.close()}}catch{}};
  r.onresult=(e:any)=>{if(rec.current===r)setText(old+Array.from(e.results,(x:any)=>x[0].transcript).join(""))};
  r.onerror=()=>{if(rec.current===r){setText(old);setError("마이크 권한과 연결을 확인한 뒤 다시 말씀해 주세요.");silence()}};
  r.onend=()=>{if(rec.current===r)silence()};r.undo=()=>{setText(old);silence()};try{r.start()}catch{silence();setError("마이크를 시작할 수 없습니다.")}
@@ -236,10 +253,10 @@ function Lesson(){
     setText("");setPhotos([]);setError("");
  }
  const status=hearing?"듣는 중":speak?"설명을 읽고 있어요":pending?"사진 준비 중…":running?(answer?"답변을 작성하고 있어요":"생각 중…"):"";
- return createPortal(<div className="lesson-ui">
+ return createPortal(<div className="lesson-ui" data-thread={threadId} data-message={latest?.id}>
  <header><button aria-label="뒤로" onClick={()=>{silence();cancelMessage();if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.href=root+"home-review/"}}><ChevronLeft/></button><b>1:1 쌤</b><button aria-label="새 대화" onClick={()=>change()}><Plus size={21}/></button><button aria-label="대화 목록" onClick={()=>P("list")}>목록</button></header>
  {context&&<button className="source5" onClick={()=>P("book")}>{context}　›</button>}
- <div className={"actor5 "+(voice?"sound":welcome?"hello":past?"tiny":"mini")}><Buddy small={past&&!voice} state={hearing?2:speak?3:panel==="photo"||photos.length?4:text||focus?2:running?answer?3:2:welcome?1:0}/>
+ <div className={"actor5 "+(voice?"sound":welcome?"hello":past?"tiny":"mini")}><Buddy small={past&&!voice&&!welcome} state={hearing?2:speak?3:panel==="photo"||photos.length?4:text||focus?2:running?answer?3:2:feedback||(welcome?1:0)}/>
  {welcome&&!voice&&<h1>무엇이든 물어보세요</h1>}
  {voice&&<div className="wave5" ref={meter}>{Array.from({length:32},(_,i)=><i key={i}/>)}</div>}</div>
  <div className="foot5" ref={box}>
