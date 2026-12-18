@@ -18,6 +18,16 @@ with sync_playwright() as p:
         assert page.evaluate('SSAMCourseCatalog.count') >= 152
         if page.locator('#profile-skip').is_visible():
             page.locator('#profile-skip').click()
+        page.evaluate('document.fonts.ready')
+        page.wait_for_function("""() => {
+          const images=[...document.querySelectorAll('#kb-home .kb-book img')];
+          return images.length >= 4 && images.every(i=>i.complete && i.naturalWidth>0);
+        }""")
+        assert page.locator('main > header').count()==0
+        assert page.locator('.search label').evaluate("e=>getComputedStyle(e).borderRadius")=='22px'
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        os.makedirs('evidence',exist_ok=True)
+        page.screenshot(path=f'evidence/ssam-store-home-{width}.png')
         page.get_by_role('button', name='전체 쌤 과정 보기').click()
         page.locator('[data-sc-field=level]').select_option('중등')
         page.locator('[data-sc-field=grade]').select_option('2')

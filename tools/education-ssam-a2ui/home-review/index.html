@@ -279,9 +279,10 @@ nav a.tutor:not(:has(#face[data-ready=yes])) .fallback{view-transition-name:ssam
  body:has(.rem-print) .rem-print,body:has(.rem-print) .rem-print *{visibility:visible!important}
  body:has(.rem-print) .rem-print{position:absolute;top:0;left:0;width:100%;border:0;background:white}
 }
-</style><link rel="stylesheet" href="./curriculum.css"><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
+</style><link rel="stylesheet" href="./curriculum.css"><link rel="stylesheet" href="./mobile-store.css"><main><section id="myclass" hidden></section><section id="section-view" hidden></section><h1 class="store-sr-only">쌤 홈</h1>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-sc-action="all">쌤 과정</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button data-nav="notifications" aria-label="알림"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6"/></svg></button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="강좌명, 교재명, 단원 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
+<div class="store-profile"><span>추천 기준</span><button id="profile"></button></div><div id="profile-context" hidden></div>
 <div id="subjects" class="strip"></div>
 <section class="hero"><div id="slides" class="rail"></div><button id="counter" aria-label="다음 추천 수업" class="counter">1　/　5</button></section>
 <div class="kb-fast"><button data-sc-action="linked">연결 교재</button><button data-sc-action="new">신규 특강</button><button data-nav="personal">맞춤 학습</button><button data-nav="my-wrongs">오답 복습</button><button data-nav="my-class">내 수업</button></div><div id="kb-home"></div><div class="strip short"><a href="../../intelligent-ui/?ssam=1&photo=1">사진 질문</a><button data-nav="timed">기간별 수업</button><button data-nav="books">내 교재</button><button data-nav="school">학교 기출</button><button data-nav="weekly-plan">주간 계획</button></div>
@@ -1619,4 +1620,12 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
 })();
 </script>
 <script src="./library.js"></script><script src="./course-catalog.js"></script>
+<script>
+// Keep the storefront presentation limited to the redesigned screens.
+function syncStoreView(){
+  document.body.classList.toggle('store-view',['home','academies','academy-detail','my-class'].includes(currentMobileRoute()));
+}
+syncStoreView();
+addEventListener('hashchange',syncStoreView);
+</script>
 </html>

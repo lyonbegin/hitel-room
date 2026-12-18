@@ -471,10 +471,38 @@
   const symbol=c=>({수학:'π',국어:'가',영어:'A',과학:'Ω',역사:'史',사회:'社',정보:'{}',일본어:'あ',중국어:'文','전문·진로':'+'}[c.subject]||c.subject[0]);
   const newCount=courses.filter(c=>c.id.startsWith('s')).length;
   const quick=(name,act,id='',cls='')=>'<button class="'+cls+'" data-sc-action="'+act+'" data-sc-id="'+esc(id)+'">'+name+'</button>';
-  const row=c=>quick('<span class="kb-spine" style="--tone:'+tone(c)+'">'+esc(symbol(c))+'</span><span class="kb-grow">'+badge(c)+'<b>'+esc(title(c))+'</b><small>'+(refs(c).length?'자료 후보 '+num(c)+'건':'4주 학습 계획')+'</small></span><span class="kb-next">›</span>','open',c.id,'kb-row');
+  // Only ISBN-backed covers with an exact title match are used for documents.
+  const extraCovers=[
+    ['9791175631236','2027 마더텅 수능기출문제집 영어 독해 (2026년)','마더텅','마더텅 수능기출문제집 영어 독해'],
+    ['9791175801592','자이스토리 영어 독해 실전 (2027)(2028 수능대비)','수경출판사','자이스토리 영어 독해'],
+    ['9791175631137','2027 마더텅 수능기출문제집 국어 독서 (2026년)','마더텅','마더텅 수능기출문제집 국어 독서'],
+    ['9791173165450','완자 고등 생명과학 (22개정)','비상교육','완자 생명과학'],
+    ['9791175632882','마더텅 수능·전국연합 학력평가 기출문제집 고2 현대사회와 윤리 (2026)','마더텅','현대사회와 윤리'],
+    ['9791168597891','2026 마더텅 수능기출문제집 수능 필수 한국사 벼락치기 (2025년)','마더텅','수능 필수 한국사']
+  ].map(([isbn,title,publisher,query])=>({isbn,title,publisher,query}));
+  const knownCovers=[...Object.values(catalogue).flat().map(b=>({...b,query:b.title})),...extraCovers];
+  const coverKey=s=>String(s||'').normalize('NFC').toLowerCase().replace(/[\s·()（）\[\].,\-]/g,'');
+  const coverMap=new Map(knownCovers.map(b=>[coverKey(b.title),b]));
+  const bookCover=d=>coverMap.get(coverKey(d?.[1]));
+  const bookImage=b=>'<img class="kb-real-cover" src="../ssam-assets/'+esc(b.isbn)+'.jpg" alt="">';
+  const paperIcon='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>';
+  const subjectPaths={
+    수학:'M3 20 20 3v17zM11 17l6-6v6zM5 17l2 2m1-5 2 2',
+    영어:'M3 19 9 5l6 14M5 15h8M16 12c6-4 6 7 0 7-4 0-4-5 1-5h4',
+    국어:'M3 5h7a3 3 0 0 1 3 3v12a4 4 0 0 0-4-3H3zM21 5h-5a3 3 0 0 0-3 3v12a4 4 0 0 1 4-3h4z',
+    과학:'M9 3h6m-5 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M7 16h10',
+    사회:'M3 9 12 3l9 6zM5 11v7m5-7v7m4-7v7m5-7v7M3 21h18',
+    역사:'M3 9 12 3l9 6zM5 11v7m5-7v7m4-7v7m5-7v7M3 21h18',
+    정보:'M8 7l-5 5 5 5m8-10 5 5-5 5m-3-13-3 16'
+  };
+  const subjectIcon=s=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(subjectPaths[s]||subjectPaths.국어)+'"/></svg>';
+  const thumb=b=>'<span class="kb-thumb '+(b?'has-cover':'is-placeholder')+'" aria-hidden="true">'+(b?bookImage(b):paperIcon)+'</span>';
+  const courseThumb=c=>courseCover(c)?thumb(courseCover(c)):'<span class="kb-thumb is-placeholder" aria-hidden="true">'+subjectIcon(c.subject)+'</span>';
+  const courseCover=c=>refs(c).map(k=>bookCover(doc(k))).find(Boolean);
+  const row=c=>quick(courseThumb(c)+'<span class="kb-grow">'+badge(c)+'<b>'+esc(title(c))+'</b><small>'+(refs(c).length?'연결 자료 후보 '+num(c)+'건':'4주 학습 계획')+'</small></span><span class="kb-next">›</span>','open',c.id,'kb-row');
   const heading=(t,action)=>'<div class="kb-heading"><h2>'+esc(t)+'</h2>'+action+'</div>';
   const publicTitle=d=>esc(d[1].normalize('NFC'));
-  const browseBook=(i,detail=false)=>quick('<small>'+esc(docs[i][2])+' · 연결 과정 '+inverse[i].length+'개</small><b>'+publicTitle(docs[i])+'</b>','doc',String(i),detail?'kb-result':'kb-result kb-compact');
+  const browseBook=(i,detail=false)=>quick(thumb(bookCover(docs[i]))+'<span class="kb-grow"><b>'+publicTitle(docs[i])+'</b><small>'+esc(docs[i][2])+' · 연결 과정 '+inverse[i].length+'개</small></span><span class="kb-next">›</span>','doc',String(i),detail?'kb-result':'kb-result kb-compact');
   let homeGoal='맞춤';
   const interests=['맞춤','내신','선행','심화','수능','대회','논술'];
   function picksFor(p){
@@ -492,18 +520,17 @@
   const specials=['s0015','s0031','s0022','s0023','s0052','s0071','s0057','s0038'];
   const rail=()=>'<div class="kb-rail">'+specials.map((id,i)=>{
     const c=lookup.get(id);
-    return quick(glyph(['x²','Aa','史','S','棋','☁','Ψ','✈'][i],i)+'<small>'+esc(c.subject)+'</small><b>'+esc(shortName(c))+'</b><small>자료 후보 '+num(c)+'건</small>','open',id,'kb-tile t'+(i%4))
+    return quick('<small>'+esc(c.subject)+' · 특별강좌</small><b>'+esc(shortName(c))+'</b><small>연결 자료 후보 '+num(c)+'건</small><span class="kb-next">›</span>','open',id,'kb-tile')
   }).join('')+'</div>';
   function home(p){
     const active=Object.keys(mine).reverse().map(id=>lookup.get(id)).filter(Boolean);
-    const sampleBooks=['c0031','c1273','c0078','c1243','c1261'].map(id=>refs(lookup.get(id))[0]);
-    const books=sampleBooks.map(k=>Math.floor(k/10));
+    const books=['9788961335973','9791175631236','9791175631137','9791173165450','9791175632882','9788928349012'].map(id=>knownCovers.find(b=>b.isbn===id)).filter(Boolean);
     return (active.length?heading('내가 선택한 쌤 과정','<button data-nav="my-class">내 수업 ›</button>')+active.slice(0,2).map(row).join(''):'')+
     heading('나에게 맞는 쌤 과정',quick('전체 '+fmt(courses.length)+'개 ›','all','','kb-all'))+
     '<div id="kb-rec">'+recommendations(p)+'</div>'+
     heading('학년을 넘나드는 특강',quick('신규 '+newCount+'개 ›','new'))+rail()+
     heading('교재로 찾는 수업',quick('자료 검색 ›','documents'))+
-    '<div class="kb-bookrail">'+books.map((i,j)=>quick('<span class="kb-cover" style="--tone:'+tones[j]+'"><i>SSAM</i><b>'+esc(['중학 수학','영어 독해','생명과학','국어 독서','대수'][j])+'</b><em>'+esc(['x²','Aa','Ω','가','Σ'][j])+'</em></span><strong>'+publicTitle(docs[i])+'</strong><small>'+esc(library.s[sampleBooks[j]%10])+'</small><small>연결 과정 '+inverse[i].length+'개</small>','doc',String(i),'kb-book')).join('')+'</div>';
+    '<div class="kb-bookrail">'+books.map(b=>quick(bookImage(b)+'<strong>'+esc(b.title)+'</strong><small>'+esc(b.publisher)+'</small>','coverbook',b.isbn,'kb-book')).join('')+'</div>';
   }
   function hub(){
     const items=Object.keys(mine).reverse().map(id=>lookup.get(id)).filter(Boolean);
@@ -523,7 +550,8 @@
   }
   function showDoc(i){
     const d=docs[i],ids=inverse[i];if(!d)return;
-    show('교재와 연결된 과정','<div class="kb-doc"><h3>'+publicTitle(d)+'</h3><p>'+esc([d[2],d[3],d[4]].filter(Boolean).join(' · '))+'</p><a target="_blank" rel="noopener noreferrer" href="https://www.scribd.com/document/'+d[0]+'">Scribd 문서 정보 ↗</a><p>제목과 분류에 따른 연결 후보입니다. 원문과 판본을 확인해 주세요.</p><h3>관련 과정 '+ids.length+'개</h3>'+ids.map(id=>quick(esc(title(lookup.get(id)))+'<small>'+esc(library.s[refs(lookup.get(id)).find(k=>Math.floor(k/10)===i)%10])+' ›</small>','fromdoc',id+'|'+i,'kb-result')).join('')+'</div>');
+    const b=bookCover(d);
+    show('교재와 연결된 과정','<div class="kb-doc"><div class="kb-doc-lead">'+thumb(b)+'<div><h3>'+publicTitle(d)+'</h3><p>'+esc([d[2],d[3],d[4]].filter(Boolean).join(' · '))+'</p></div></div><a target="_blank" rel="noopener noreferrer" href="https://www.scribd.com/document/'+d[0]+'">Scribd 문서 정보 ↗</a><p>제목과 분류에 따른 연결 후보입니다. 원문과 판본을 확인해 주세요.</p><h3>관련 과정 '+ids.length+'개</h3>'+ids.map(id=>quick(esc(title(lookup.get(id)))+'<small>'+esc(library.s[refs(lookup.get(id)).find(k=>Math.floor(k/10)===i)%10])+' ›</small>','fromdoc',id+'|'+i,'kb-result')).join('')+'</div>');
   }
   function chosen(c){const id=state.book||mine[c.id]?.book;return id&&refs(c).find(k=>doc(k)[0]===id)!==undefined?docs.find(d=>d[0]===id):null}
   function resources(c){
@@ -533,7 +561,7 @@
     return (selected?'<div class="kb-selected">'+(mine[c.id]?.book===selected[0]?'선택한 자료':'살펴보는 자료')+'<b>'+publicTitle(selected)+'</b>'+(mine[c.id]?.book===selected[0]?btn('선택 해제','unpick'):btn('이 교재로 공부하기','pick',String(docs.indexOf(selected))))+'</div>':'')+
     '<small class="kb-meta">검색 결과 '+fmt(result.length)+'건</small>'+
     result.slice(0,state.docLimit||8).map(k=>{const d=doc(k),i=Math.floor(k/10);
-      return '<div class="kb-entry"><small>'+esc(d[2])+' · '+esc(d[3])+' · '+esc(library.s[k%10])+'</small><b>'+publicTitle(d)+'</b><div class="sc-actions">'+btn(d===selected?'선택 중':'교재 선택','pick',String(i))+
+      return '<div class="kb-entry"><div class="kb-doc-lead">'+thumb(bookCover(d))+'<div><b>'+publicTitle(d)+'</b><small>'+esc(d[2])+' · '+esc(d[3])+' · '+esc(library.s[k%10])+'</small></div></div><div class="sc-actions">'+btn(d===selected?'선택 중':'교재 선택','pick',String(i))+
       quick('연결 과정 ›','doc',String(i))+'<a target="_blank" rel="noopener noreferrer" href="https://www.scribd.com/document/'+d[0]+'">Scribd ↗</a></div></div>'}).join('')+
       (result.length>(state.docLimit||8)?btn('자료 더 보기','docmore','','wide'):'')+
       (!result.length?'<p>조건에 맞는 자료가 없습니다.</p>':'');
@@ -554,6 +582,10 @@
     if(a==='shelf'){const [subject,goal]=id.split('|');enter({mode:'linked',subject,goal});return true}
     if(a==='match'){state.match=id;state.docLimit=8;persist();document.querySelector('.kb-match').outerHTML=docKinds(c);$('kb-resource').innerHTML=resources(c);return true}
     if(a==='goal'){homeGoal=id;$('kb-rec').innerHTML=recommendations(profile);return true}
+    if(a==='coverbook'){
+      const b=knownCovers.find(x=>x.isbn===id);if(!b)return true;
+      show('교재 정보','<div class="kb-doc-lead">'+thumb(b)+'<div><h3>'+esc(b.title)+'</h3><p>'+esc(b.publisher)+'</p></div></div><p>제목으로 연결 자료 후보를 검색합니다.</p>'+btn('교재명으로 자료 찾기','documents',b.query,'solid'));return true;
+    }
     if(a==='doc'){showDoc(+id);return true}
     if(a==='fromdoc'){const [key,i]=id.split('|');open(lookup.get(key),docs[+i][0]);return true}
     if(a==='open')return openById(id);
@@ -648,9 +680,10 @@
   const btn=(label,action,id='',cls='')=>'<button type="button" class="sc-btn '+cls+'" data-sc-action="'+action+'" data-sc-id="'+esc(id)+'">'+esc(label)+'</button>';
   function card(c){
     const first=refs(c)[0];
-    return '<article class="sc-card kb-listing" style="--tone:'+tone(c)+'">'+badge(c)+'<h2>'+esc(title(c))+'</h2>'+
-      (first!==undefined?'<div class="kb-caption"><b>자료 후보 '+num(c)+'건 · '+esc(library.s[first%10])+'</b><p>'+publicTitle(doc(first))+'</p></div>':'<p>4주 학습 계획 · 연결 교재 준비 중</p>')+
-      '<div class="sc-actions">'+btn('과정 보기','open',c.id,'solid')+btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
+    return '<article class="sc-card kb-listing"><div class="kb-doc-lead">'+courseThumb(c)+
+      '<div class="kb-grow">'+badge(c)+'<h2><button class="kb-title" data-sc-action="open" data-sc-id="'+esc(c.id)+'" aria-label="과정 보기 · '+esc(title(c))+'">'+esc(title(c))+'</button></h2>'+
+      '<p>'+(first!==undefined?'연결 자료 후보 '+num(c)+'건':'4주 학습 계획')+'</p></div></div>'+
+      '<div class="sc-actions">'+btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
   }
   function resultHtml(){
     if(state.mode==='documents'){
@@ -666,8 +699,8 @@
     const max=state.level==='초등'?6:['중등','고등'].includes(state.level)?3:0;
     if(state.grade!=='전체' && (!max || +state.grade>max))state.grade='전체';
     const grades=['전체',...Array.from({length:max},(_,i)=>String(i+1))];
-    return '<div class="sc-head"><button type="button" data-nav="home">‹ 홈</button><h1>쌤 과정 전체</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
-      '<div class="kb-stats"><div><b>'+fmt(courses.length)+'</b>전체 과정</div><div><b>'+fmt(courses.filter(c=>c.kind==='특별강좌').length)+'</b>특별강좌</div><div><b>'+fmt(docs.length)+'</b>연결 자료</div></div>'+menuBar()+
+    return '<div class="sc-head"><button type="button" data-nav="home" aria-label="홈으로">‹</button><h1>쌤 과정 전체</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
+      menuBar()+
       '<div class="sc-filter"><label class="sc-field">'+(state.mode==='documents'?'교재 검색':'강좌 검색')+'<input type="search" id="sc-query" placeholder="'+(state.mode==='documents'?'교재명 또는 문서 번호':'강좌명, 교재명, 단원으로 검색')+'" value="'+esc(state.q)+'"></label>'+
       (state.mode==='documents'?'':(state.mode==='new'?'<details class="kb-extra" '+(['level','grade','term','subject','goal','kind'].some(k=>state[k]!=='전체')?'open':'')+'><summary>학교급 · 과목 · 목표로 좁히기</summary>':'')+'<div class="sc-fields">'+select('학교급','level',['전체',...levels])+select('학년','grade',grades,x=>x==='전체'?x:x+'학년')+
       select('학기','term',['전체','1','2','방학','0'],x=>x==='전체'?x:termLabel(x))+
@@ -698,8 +731,8 @@
     }).join('');
     const d=chosen(c);
     return '<div class="sc-head"><button type="button" data-sc-action="back">‹ 목록</button><h1>쌤 과정 상세</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
-      '<article class="sc-card"><div class="sc-tags"><span>'+esc(c.level==='공통·미지정'?'학년 공통':targetLabel(c))+'</span><span>'+esc(c.subject)+'</span><span>'+esc(c.kind)+'</span></div>'+
-      '<h2 class="sc-title">'+esc(title(c))+'</h2><p>'+esc(c.goals.map(g=>goalText[g]).join(' / '))+' · '+progressOf(c).done.length+'주 완료</p>'+
+      '<article class="sc-card kb-detail-lead"><div class="kb-doc-lead">'+courseThumb(c)+'<div class="kb-grow"><div class="sc-tags"><span>'+esc(c.level==='공통·미지정'?'학년 공통':targetLabel(c))+'</span><span>'+esc(c.subject)+'</span></div>'+
+      '<h2 class="sc-title">'+esc(title(c))+'</h2><p>'+esc(c.kind+' · '+c.goals.map(g=>goalText[g]).join(' / '))+'</p><p>'+progressOf(c).done.length+'주 완료</p></div></div>'+
       (d?'<p>선택 교재 · '+publicTitle(d)+'</p>':'')+
       '<div class="sc-actions">'+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+'</div></article>'+
       plan(c)+sectionBooks(c)+related(c)+

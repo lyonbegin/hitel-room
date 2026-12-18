@@ -59,11 +59,11 @@ with sync_playwright() as engine:
         print('PASS_MOBILE_PROFILE_SETUP_PERSISTENCE',width,flush=True)
         page.locator('canvas[data-ready=yes]').wait_for(timeout=20000)
         assert page.locator('#ssam-mobile-design').count()==1
-        assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--indigo').trim().toUpperCase()==='#5055B1'")
+        assert page.evaluate("getComputedStyle(document.body).getPropertyValue('--indigo').trim().toUpperCase()==='#00836C'")
         assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--positive').trim().toUpperCase()==='#4DAC27'")
         assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--warning').trim().toUpperCase()==='#EC1F2D'")
         assert page.locator('.search label').evaluate("e=>getComputedStyle(e).height")=='40px'
-        assert page.locator('.search label').evaluate("e=>getComputedStyle(e).borderRadius")=='8px'
+        assert page.locator('.search label').evaluate("e=>getComputedStyle(e).borderRadius")=='22px'
         assert page.evaluate("getComputedStyle(document.body).fontFamily.includes('Noto Sans KR Variable')")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         print('PASS_MOBILE_DESIGN_RULES',width,flush=True)
