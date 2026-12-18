@@ -44,6 +44,17 @@ with sync_playwright() as engine:
     for width in (360,390,414):
         page=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True)
         page.goto(base+'ssam-demo/home-review/')
+        page.locator('#sheet[open] #school-search').fill('등촌고')
+        page.locator('#school-results [data-school-id=s01]').click()
+        page.locator('#school-grade').select_option('2')
+        page.locator('#owned-books input').first.check()
+        page.locator('#academy-select').select_option('a1')
+        page.locator('#profile-save').click()
+        page.locator('#profile-context').get_by_text('추천 기준',exact=False).wait_for()
+        assert page.locator('#profile').inner_text().find('등촌고등학교')>=0
+        page.reload()
+        assert not page.locator('#sheet[open]').count()
+        print('PASS_MOBILE_PROFILE_SETUP_PERSISTENCE',width,flush=True)
         page.locator('canvas[data-ready=yes]').wait_for(timeout=20000)
         assert page.locator('#ssam-mobile-design').count()==1
         assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--indigo').trim().toUpperCase()==='#5055B1'")

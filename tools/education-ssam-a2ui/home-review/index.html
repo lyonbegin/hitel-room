@@ -126,7 +126,19 @@ nav a.tutor{color:var(--indigo)}
 #content .nav-menu-item{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){nav{transition:none}}
 </style>
-<main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header>
+<style id="ssam-profile-design">
+#profile-context{margin:8px var(--space) 0;padding:10px 12px;border-radius:var(--radius);background:var(--soft);font-size:13px;color:var(--dim)}
+#profile-context[hidden]{display:none}
+#content .profile-results{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:var(--radius)}
+#content .profile-results button{display:block;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+#content .profile-results button[aria-pressed=true]{background:#eeedfb;color:var(--indigo)}
+#content .profile-check{display:flex;align-items:center;gap:8px;padding:5px 0}
+#content .profile-check input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--indigo)}
+#content .profile-hint{font-size:13px;line-height:20px;color:var(--dim)}
+#content .profile-actions{display:flex;gap:10px;align-items:center}
+#content .profile-actions .primary{flex:1}
+#content .profile-actions button:not(.primary){color:var(--dim);padding:12px 4px}
+</style><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
 <div id="subjects" class="strip"></div>
@@ -152,9 +164,10 @@ go(0);$('subjects').onclick=e=>{if(e.target.dataset.index)go(Math.max(0,+e.targe
 let current=0;$('slides').onscroll=()=>{current=Math.round($('slides').scrollLeft/$('slides').clientWidth);$('counter').textContent=(current+1)+'　/　5';[...$('subjects').children].forEach((b,i)=>b.classList.toggle('on',i===current+1))};$('counter').onclick=()=>go((current+1)%5);
 const filters=['내신','선행','문제집','학교기출','학원'];function picks(n){$('filter').innerHTML=filters.map((s,i)=>'<button data-pick="'+i+'" class="'+(i===n?'on':'')+'">'+s+'</button>').join('<i></i>');$('today').innerHTML=[4,0,1,2,3].map(j=>{let i=(j+5+n-2)%5,x=data[i];return '<button class="pick" data-course="'+i+'"><span class="art" style="'+(j===4?'background:#27649b':j===1?'background:#d5e4ac':'')+'">'+cover(i)+'</span><strong>'+x[2]+'</strong><p>'+x[3]+'</p></button>'}).join('');$('today').scrollLeft=$('today').clientWidth*.83}
 picks(2);$('filter').onclick=e=>{if(e.target.dataset.pick)picks(+e.target.dataset.pick)};
-let profile=JSON.parse(localStorage.getItem('ssam-home-winter')||'["고등학교","2학년"]');function display(){$('profile').textContent=profile.join(' ')+'　⌄'}display();
+let profile=readStore('ssam-home-profile-v2',null);
+function display(){$('profile').textContent=profile?profile.school+' '+profile.grade+'학년　⌄':'학교·학년 설정　⌄'}display();
 function show(t,c){$('title').textContent=t;$('content').innerHTML=c;if(!$('sheet').open)$('sheet').showModal()}
-$('close').onclick=()=>$('sheet').close();$('profile').onclick=()=>{show('학교와 학년','<form id="prefs"><label>학교<input required id="school" maxlength="32"></label><label>학년<select id="grade"><option>1학년</option><option>2학년</option><option>3학년</option></select></label><button class="primary">저장하기</button></form>');$('school').value=profile[0];$('grade').value=profile[1];$('prefs').onsubmit=e=>{e.preventDefault();profile=[$('school').value.trim(),$('grade').value];localStorage.setItem('ssam-home-winter',JSON.stringify(profile));display();$('sheet').close()}};
+$('close').onclick=()=>$('sheet').close();$('profile').onclick=()=>openProfile();
 const tutor='<a class="primary" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a>';
 function matches(q){return data.map((x,i)=>(x.slice(0,4).join(' ')+catalogue[x[0]].map(b=>b.title).join(' ')).includes(q)?action(x[0]+' · '+x[2],i):'').join('')||'<p>일치하는 추천 수업이 없습니다. 과목이나 단원으로 다시 검색해 주세요.</p>'}
 $('search').onsubmit=e=>{e.preventDefault();show('추천 수업 검색',matches($('q').value.trim()))};
@@ -411,5 +424,103 @@ document.addEventListener('click',e=>{
 function actionRow(title,n){return '<button class="line" data-course="'+n+'">'+esc(title)+'</button>'}
 addEventListener('hashchange',()=>{drawMobileRoute();window.scrollTo(0,0);lastMobileScroll=0});
 drawMobileRoute();
+</script>
+<script>
+const schoolSamples=[
+ ['s01','등촌고등학교','서울 강서구','고'],['s02','명지고등학교','서울 서대문구','고'],
+ ['s03','경복고등학교','서울 종로구','고'],['s04','중앙고등학교','서울 종로구','고'],
+ ['s05','서울고등학교','서울 서초구','고'],['s06','경기고등학교','서울 강남구','고'],
+ ['s07','등촌중학교','서울 강서구','중'],['s08','명지중학교','서울 서대문구','중'],
+ ['s09','등원초등학교','서울 강서구','초'],['s10','서울중학교','서울 중구','중']
+];
+const academySamples=[
+ {id:'a1',name:'수학 기본 과정',subject:'수학',weeks:['지수의 뜻','지수법칙','로그의 뜻','로그의 성질']},
+ {id:'a2',name:'영어 독해 과정',subject:'영어',weeks:['중심 내용','연결어','지시어','요약']},
+ {id:'a3',name:'생명과학 개념 과정',subject:'과학',weeks:['세포막','핵','세포 호흡','광합성']}
+];
+let profileDraft=null,profilePrompt=false;
+function schoolYear(d=new Date()){return d.getMonth()<2?d.getFullYear()-1:d.getFullYear()}
+function academyPlan(a,d){
+ const topics={
+  'a1':{'초':['수와 계산','분수','소수','도형'],'중':['정수와 유리수','문자와 식','방정식','함수'],'고':['지수의 뜻','지수법칙','로그의 뜻','로그의 성질']},
+  'a2':{'초':['낱말','짧은 문장','듣고 찾기','문장 읽기'],'중':['중심 내용','연결어','지시어','요약'],'고':['중심 내용','연결어','지시어','요약']},
+  'a3':{'초':['생물의 특징','몸의 구조','환경','관찰'],'중':['세포','생물의 구성','광합성','호흡'],'고':['세포막','핵','세포 호흡','광합성']}
+ };
+ const base=topics[a.id]?.[d.level]||a.weeks;
+ const advanced={
+  a1:{'초':['분수의 덧셈','분수의 뺄셈','소수의 덧셈','소수의 뺄셈'],'중':['일차함수','그래프','연립방정식','활용'],'고':['수열의 뜻','등차수열','등비수열','수열의 합']},
+  a2:{'초':['낱말 듣기','문장 듣기','문장 읽기','짧은 글 읽기'],'중':['글의 목적','중심 내용','문장 연결','요약'],'고':['글의 주제','문장 연결','빈칸 추론','요약']},
+  a3:{'초':['생물 분류','식물의 구조','동물의 구조','환경'],'중':['유전 정보','세포 호흡','광합성','생태계'],'고':['유전 원리','유전 자료 해석','항상성','생태계']}
+ };
+ const units=d.grade>=3?(advanced[a.id]?.[d.level]||base):base;
+ return units.map((t,i)=>(i+1)+'주차 '+t);
+}
+function profileContext(){
+ const el=$('profile-context');el.hidden=!profile;
+ if(!profile)return;
+ const d=new Date(),a=academySamples.find(x=>x.id===profile.academy);
+ el.innerHTML='<b>추천 기준</b> · '+esc(profile.school)+' '+profile.grade+'학년<br>'+
+ esc(schoolYear(d)+'학년도 · '+(d.getMonth()+1)+'월 · 보유 교재 '+(profile.books||[]).length+'권')+
+ ((profile.books||[]).length?'<br>'+esc('보유 교재 · '+profile.books.map(i=>catalogue[data[i][0]][0].title).join(', ')):'')+
+ (a?'<br>'+esc('학원 예시 과정 · '+a.name+' · '+academyPlan(a,profile).join(' → ')):'');
+}
+function openProfile(prompt=false){
+ profilePrompt=prompt;profileDraft=profile?JSON.parse(JSON.stringify(profile)):{schoolId:'',school:'',region:'',level:'고',grade:2,books:[],academy:''};
+ const d=profileDraft;
+ show(prompt?'학교와 학년 설정':'학교와 학년 변경',
+ '<form id="profile-form"><p class="profile-hint">학교와 학년을 설정하면 다음 방문에도 추천에 반영해요.</p>'+
+ '<p class="profile-hint">예시 학교 목록에서 찾거나 직접 입력해 주세요.</p><label>학교 검색<input id="school-search" autocomplete="off" placeholder="학교 이름을 입력하세요"></label>'+
+ '<div id="school-results" class="profile-results"></div><p id="school-selected" class="profile-hint"></p>'+
+ '<button type="button" id="custom-school">목록에 없는 학교 입력</button><div id="custom-fields" hidden></div>'+
+ '<label>학교급<select id="school-level"><option value="초">초등학교</option><option value="중">중학교</option><option value="고">고등학교</option></select></label>'+
+ '<label>학년<select id="school-grade"></select></label>'+
+ '<h3>보유 교재</h3><p class="profile-hint">선택 사항 · 예시 교재 목록</p><div id="owned-books">'+data.map((x,i)=>'<label class="profile-check"><input type="checkbox" value="'+i+'" '+(d.books.includes(i)?'checked':'')+'>'+esc(catalogue[x[0]][0].title)+'</label>').join('')+'</div>'+
+ '<label>학원 과정<select id="academy-select"><option value="">선택 안 함</option>'+academySamples.map(a=>'<option value="'+a.id+'">'+esc(a.name)+' (예시)</option>').join('')+'</select></label>'+
+ '<p id="academy-plan" class="profile-hint"></p><div class="profile-actions"><button class="primary" id="profile-save" type="submit">설정 저장</button>'+
+ (prompt?'<button type="button" id="profile-skip">나중에</button>':'')+'</div></form>');
+ $('school-level').value=d.level;$('academy-select').value=d.academy||'';
+ function grades(){const n=$('school-level').value==='초'?6:3;d.level=$('school-level').value;d.grade=Math.min(d.grade,n);$('school-grade').innerHTML=Array.from({length:n},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'학년</option>').join('');$('school-grade').value=String(d.grade)}
+ function results(){
+  const q=$('school-search').value.trim().toLowerCase();
+  const matches=schoolSamples.filter(x=>!q||(x[1]+' '+x[2]).toLowerCase().includes(q));
+  $('school-results').innerHTML=matches.length?matches.map(x=>'<button type="button" data-school-id="'+x[0]+'" aria-pressed="'+(d.schoolId===x[0])+'">'+esc(x[1]+' · '+x[2])+'</button>').join(''):'<p class="profile-hint">검색 결과가 없어요. 직접 입력할 수 있어요.</p>';
+  $('school-selected').textContent=d.school?d.school+' · '+d.region:'학교를 하나 선택해 주세요.';
+  $('profile-save').disabled=!d.schoolId;
+ }
+ function plan(){const a=academySamples.find(x=>x.id===$('academy-select').value);$('academy-plan').textContent=a?'예시 진도 · '+d.grade+'학년 · '+academyPlan(a,d).join(' → '):''}
+ grades();results();plan();
+ $('school-search').oninput=results;
+ $('school-results').onclick=e=>{const id=e.target.closest('[data-school-id]')?.dataset.schoolId,x=schoolSamples.find(s=>s[0]===id);if(!x)return;
+  [d.schoolId,d.school,d.region,d.level]=x;$('school-level').value=d.level;grades();$('custom-fields').hidden=true;results();plan()};
+ $('school-level').onchange=()=>{if(d.schoolId&&d.level!==$('school-level').value){d.schoolId='';d.school='';d.region=''}grades();results();plan()};
+ $('school-grade').onchange=()=>{d.grade=+$('school-grade').value;plan()};
+ $('academy-select').onchange=plan;
+ $('custom-school').onclick=()=>{
+  const f=$('custom-fields');f.hidden=!f.hidden;
+  if(!f.hidden){f.innerHTML='<label>학교 이름<input id="custom-name" maxlength="40"></label><label>지역<input id="custom-region" maxlength="40" placeholder="예: 서울 강서구"></label><button type="button" id="custom-use">이 학교 선택</button>';
+   $('custom-use').onclick=()=>{const name=$('custom-name').value.trim(),region=$('custom-region').value.trim();if(!name||!region)return;
+    d.schoolId='custom:'+region+':'+name;d.school=name;d.region=region;d.level=$('school-level').value;f.hidden=true;results()};}
+ };
+ $('profile-form').onsubmit=e=>{
+  e.preventDefault();if(!d.schoolId)return;
+  d.grade=+$('school-grade').value;d.books=[...$('owned-books').querySelectorAll('input:checked')].map(x=>+x.value);d.academy=$('academy-select').value;
+  profile=d;writeStore('ssam-home-profile-v2',profile);profilePrompt=false;display();profileContext();applyProfileRecommendations();$('sheet').close();
+  if(currentMobileRoute()==='home')window.scrollTo(0,0);
+ };
+ if(prompt)$('profile-skip').onclick=()=>$('sheet').close();
+}
+$('sheet').addEventListener('close',()=>{if(profilePrompt){try{sessionStorage.setItem('ssam-profile-deferred','1')}catch{}profilePrompt=false}});
+function applyProfileRecommendations(){
+ if(!profile||currentMobileRoute()!=='home')return;
+ const a=academySamples.find(x=>x.id===profile.academy),subjectIndex=a?data.findIndex(x=>x[0]===a.subject):-1;
+ const index=profile.books?.[0]??subjectIndex;
+ if(index>=0&&index<data.length)go(index);
+}
+addEventListener('hashchange',()=>{if(currentMobileRoute()==='home')applyProfileRecommendations()});
+document.addEventListener('DOMContentLoaded',()=>{
+ profileContext();applyProfileRecommendations();
+ let deferred=false;try{deferred=!!sessionStorage.getItem('ssam-profile-deferred')}catch{}
+ if(!profile&&!deferred&&currentMobileRoute()==='home')openProfile(true);
+});
 </script>
 </html>
