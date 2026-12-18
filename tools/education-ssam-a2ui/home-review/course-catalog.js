@@ -1,0 +1,542 @@
+/* Mobile SSAM course catalogue. Source records remain separate from proposed courses. */
+(() => {
+  'use strict';
+  const SOURCES = [
+{"academy":"포도밭국어논술학원","course":"중2 2학기 중간고사 국어 내신","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a7daa6fec85a6f60b609729?utm_source=chatgpt.com"]},
+{"academy":"포도밭국어논술학원","course":"중1·중2 기말고사 국어 내신","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/institute/65b7af56b8368381372eff5c/news?utm_source=chatgpt.com"]},
+{"academy":"포도밭국어논술학원","course":"초등 원데이 글쓰기·갈래별 글쓰기·논리적 글쓰기","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a4656847c37e0ac476aa213?utm_source=chatgpt.com"]},
+{"academy":"포도밭국어논술학원","course":"예비 중1 품사 특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a4656847c37e0ac476aa213?utm_source=chatgpt.com"]},
+{"academy":"목동키국어영어학원 송도점","course":"초3·초4·초5·초6 독서논술","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/699d09dadacf0124e6b51c07?utm_source=chatgpt.com"]},
+{"academy":"엘브라운 반포본관","course":"예비중1 국어 선행","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/institute/65b7af57b8368381372f0490/news?utm_source=chatgpt.com"]},
+{"academy":"엘브라운 반포본관","course":"고등 국어 준비","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/institute/65b7af57b8368381372f0490/news?utm_source=chatgpt.com"]},
+{"academy":"포도밭국어논술학원","course":"초등 세계사 역사논술","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/institute/65b7af56b8368381372eff5c/news?utm_source=chatgpt.com"]},
+{"academy":"포도밭국어논술학원","course":"중등 문법 프레임·논구술·심화논술 특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news?tags=%EA%B5%AD%EC%96%B4%EB%8F%85%EC%84%9C%EB%85%BC%EC%88%A0&utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"생각하는 나무 독서리더","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/program/level3?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"생각하는 나무 논리리더","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/program/level4?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"소크라테스 더 리더","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/program/level5?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"이지 중학 국어 문법","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/company/history?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"교과 문학 탐독","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/company/history?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"소클 고등 문학","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/company/history?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"똑독해","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/company/history?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"다다어휘","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/company/history?utm_source=chatgpt.com"]},
+{"academy":"대교 솔루니","course":"독해논술","status":"official_course_list","date":"2026-11-11","urls":["https://soluny.daekyo.com/study/course/list.do?pageIndex=1&seq=45&utm_source=chatgpt.com"]},
+{"academy":"대교 솔루니","course":"교과논술","status":"official_course_list","date":"2026-11-11","urls":["https://soluny.daekyo.com/study/course/view.do?pageIndex=1&seq=31&utm_source=chatgpt.com"]},
+{"academy":"대교 솔루니","course":"중등수행논술","status":"official_course_list","date":"2026-11-11","urls":["https://soluny.daekyo.com/study/course/list.do?pageIndex=1&seq=45&utm_source=chatgpt.com"]},
+{"academy":"대교 솔루니","course":"역사논술","status":"official_course_list","date":"2026-11-11","urls":["https://soluny.daekyo.com/study/course/view.do?pageIndex=1&seq=46&utm_source=chatgpt.com"]},
+{"academy":"대교 솔루니","course":"써밋 수능국어트레이닝","status":"official_course_list","date":"2026-11-11","urls":["https://soluny.daekyo.com/study/course/list.do?pageIndex=1&seq=45&utm_source=chatgpt.com"]},
+{"academy":"메디컬수학연구소학원 잠실","course":"중등 중간고사 내신 특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69d77f5cf0e9997f155f3b7f?utm_source=chatgpt.com"]},
+{"academy":"짱솔학원 대치","course":"2027 겨울방학 특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aed437377755fdbce2da4d6?utm_source=chatgpt.com"]},
+{"academy":"프라이머리수학전문학원 대치","course":"중1-1·중2-1·중3-1 기본·실력·심화반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/693a73b625d0669bb2b4e055?utm_source=chatgpt.com"]},
+{"academy":"프라이머리수학전문학원","course":"공통수학 1·2, 대수, 미적분 1·2 기본·실력반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/693a73b625d0669bb2b4e055?utm_source=chatgpt.com"]},
+{"academy":"깊은생각 서초본원","course":"중1-1학기 개념 완성","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69436d903e607cf12be19e79?utm_source=chatgpt.com"]},
+{"academy":"깊은생각 서초본원","course":"중1-2학기 심화 완성","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69436d903e607cf12be19e79?utm_source=chatgpt.com"]},
+{"academy":"깊은생각 서초본원","course":"초등 6학년 심화 완성","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69436d903e607cf12be19e79?utm_source=chatgpt.com"]},
+{"academy":"깊은생각 서초본원","course":"중1-1 일차방정식 활용 완성","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69436d903e607cf12be19e79?utm_source=chatgpt.com"]},
+{"academy":"CMS 대치경시관","course":"KMO 정수·기하·조합 과목별 특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/693266bb8e906ada402f9581?utm_source=chatgpt.com"]},
+{"academy":"CMS 대치경시관","course":"KMO 1차 파이널 실전반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6997bb9ffbed7912897bfc0e?utm_source=chatgpt.com"]},
+{"academy":"CMS 대치경시관","course":"KMO 2차 대비반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69ead7b6c8e792fa03c26c25?utm_source=chatgpt.com"]},
+{"academy":"CMS 대치경시관","course":"EMS12·EMS1 과정","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aed45139e5b209aeea8c614?utm_source=chatgpt.com"]},
+{"academy":"CMS 목동경시관","course":"KMO 겨울방학 특강·파이널","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6ac6f68ca7a6b89972ace096?utm_source=chatgpt.com"]},
+{"academy":"본엘리트학원 송도","course":"KMO반·영재고반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6ae00b0b21b168860a953ba0?utm_source=chatgpt.com"]},
+{"academy":"수이학원 분당","course":"영재학교 대비 실전반·경기형 과학고반·Math LID반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69420aa897fedcc2127a23bd?utm_source=chatgpt.com"]},
+{"academy":"CMS 온라인 영재관","course":"영재고 대비·KMO 대비·속진 심화·속진 기본","status":"historical_report","date":"2026-11-11","urls":["https://media.cmsedu.co.kr/genius/list/1000010000?utm_source=chatgpt.com"]},
+{"academy":"페리온영어학원 목동","course":"외고·국제고 자소서·면접 대비반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6ad967aacf3fa66b9a06c8ab?utm_source=chatgpt.com"]},
+{"academy":"리뉴어학원 목동","course":"2027학년도 특목고 자소서·면접 7월반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a20d83eb9fb7e21c8c4d370?utm_source=chatgpt.com"]},
+{"academy":"리뉴어학원 목동","course":"특목영어 IVY반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a0e69b1d6c4dbcb0f31285a?utm_source=chatgpt.com"]},
+{"academy":"리뉴어학원 목동","course":"IVY2 영재고·과학고 영어반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a0e69b1d6c4dbcb0f31285a?utm_source=chatgpt.com"]},
+{"academy":"함영원입시전문학원 대치","course":"중2·중3 외고 대비반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a2a17c221022306f8f44aa3?utm_source=chatgpt.com"]},
+{"academy":"함영원입시전문학원","course":"자소서 STARTER·MASTER·면접 파이널반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aec7d3086d3018b07a951de?utm_source=chatgpt.com"]},
+{"academy":"리본에듀케이션 송도","course":"포스코고·하늘고·미추홀외고·인천외고·인천국제고 자소서·면접반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/institute/65b7af93b83683813731a100/news?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"C1","status":"official_course_list","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"C2","status":"official_course_list","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"Debate Prep","status":"official_course_list","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"ST101 Storyscapes","status":"official_course_list","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"ST102 From Story to Screen","status":"official_course_list","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"ST203 Data Literacy","status":"official_course_list","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"ST204 Journalism","status":"official_course_list","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"D201 MUN 1","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"D202 MUN 2","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"D301 Mock Trial 1","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"D302 Mock Trial 2","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"GT101 TOEFL Reading & Listening","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"GT102 TOEFL Speaking & Writing","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"GL101 Coming of Age Literature","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"GL102 Social Conflict Literature","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원","course":"GL301 Advanced Literature & Composition","status":"official_course_list","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"세이지프렙 압구정","course":"IB DP 겨울특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aeda7939e5b209aeead7c7a?utm_source=chatgpt.com"]},
+{"academy":"세이지프렙 압구정","course":"IGCSE 과정","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aeda7939e5b209aeead7c7a?utm_source=chatgpt.com"]},
+{"academy":"세이지프렙 압구정","course":"MYP Language & Literature","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aeda7939e5b209aeead7c7a?utm_source=chatgpt.com"]},
+{"academy":"세이지프렙 압구정","course":"Academic Writing","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aeda7939e5b209aeead7c7a?utm_source=chatgpt.com"]},
+{"academy":"세이지프렙 압구정","course":"Junior Debate Lab","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aedacea9e5b209aeeadb226?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 목동","course":"중등 과학 내신 1등급 프로젝트","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 목동","course":"중등 화학·물리 기본","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 목동","course":"중등 화학·물리 심화","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 목동","course":"고등 물리학Ⅰ","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 목동","course":"고등 화학Ⅰ","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 목동","course":"고등 생명과학Ⅰ","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 목동","course":"고등 지구과학Ⅰ","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 분당","course":"고등 통합과학 1·2 선행반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/69f15951e5156eb1921a0de6?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육 분당","course":"고등 통합과학 1·2 선행반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/697810f31faa2c629645d918?utm_source=chatgpt.com"]},
+{"academy":"제피로스수학과학학원 일산","course":"물리학Ⅰ 개념A반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/692e5a7a25d0669bb22ce5d8?utm_source=chatgpt.com"]},
+{"academy":"제피로스수학과학학원","course":"물리학Ⅰ 주말실전반","status":"historical_report","date":"2026-11-11","urls":[]},
+{"academy":"제피로스수학과학학원","course":"화학Ⅰ 개념반","status":"historical_report","date":"2026-11-11","urls":[]},
+{"academy":"제피로스수학과학학원","course":"화학Ⅰ 주말반","status":"historical_report","date":"2026-11-11","urls":[]},
+{"academy":"정현수학학원 목동","course":"영재교육원 대비 논술 과학","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6865d7efaa26e35f4cc1c9ad?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"과학탐탐","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/program/advance1?utm_source=chatgpt.com"]},
+{"academy":"EBSi","course":"통합과학 20일 기초대작전","status":"historical_report","date":"2026-11-11","urls":["https://cloud.ebsi.co.kr/ebs/pot/potg/retrieveSeriesSubjectList.ebs?seriesGrpId=PKG_0002&seriesId=PRO_1983&utm_source=chatgpt.com"]},
+{"academy":"꾼 사회학원 목동","course":"고1 통합사회2·한국사2 학교별 내신반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news?tags=%ED%95%9C%EA%B5%AD%EC%82%AC&utm_source=chatgpt.com"]},
+{"academy":"꾼 사회학원 목동","course":"고1 통합사회·한국사 기말고사 대비","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news?tags=%ED%86%B5%ED%95%A9%EC%82%AC%ED%9A%8C&utm_source=chatgpt.com"]},
+{"academy":"엘브라운 반포본관","course":"청담고 한국사2 중간고사 대비","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/institute/65b7af57b8368381372f0490/news?utm_source=chatgpt.com"]},
+{"academy":"국풍2000 중계","course":"예비고3 수능 통합사회","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6af288e7fa831c48aee24986?utm_source=chatgpt.com"]},
+{"academy":"대치명인학원 미금","course":"고1 통합사회·한국사 기말대비 3회 특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/institute/65b7af70b836838137301cca/news?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"똑똑 한국사","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/program/advance2?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"세계 문화·지리","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/program/advance3?utm_source=chatgpt.com"]},
+{"academy":"한우리","course":"세계사","status":"official_course_list","date":"2026-11-11","urls":["https://www.hanuribook.com/program/advance4?utm_source=chatgpt.com"]},
+{"academy":"대교 솔루니","course":"역사논술","status":"official_course_list","date":"2026-11-11","urls":["https://soluny.daekyo.com/study/course/view.do?pageIndex=1&seq=46&utm_source=chatgpt.com"]},
+{"academy":"EBSi","course":"박봄의 사회·문화 표 분석의 패턴","status":"historical_report","date":"2026-11-11","urls":["https://www.ebsi.co.kr/ebs/lms/lmsm/retriveMyClmYear.ebs?utm_source=chatgpt.com"]},
+{"academy":"씨큐브코딩 송도국제센터","course":"2027 정보올림피아드 대비반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aea94dadd02e14993a8ade6?utm_source=chatgpt.com"]},
+{"academy":"유닛소프트목동코딩학원","course":"2026 한국정보올림피아드 KOI 대비반","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news?tags=%ED%95%9C%EA%B5%AD%EC%A0%95%EB%B3%B4%EC%98%AC%EB%A6%BC%ED%94%BC%EC%95%84%EB%93%9C&utm_source=chatgpt.com"]},
+{"academy":"이찬진 코딩학원","course":"정보올림피아드·한국코드페어 준비반","status":"official_course_list","date":"2026-11-11","urls":["https://www.codingkids.kr/default/menu03/menu03_cont02.php?sub=32&utm_source=chatgpt.com"]},
+{"academy":"디랩코딩 수원캠퍼스","course":"예비고1·예비대1 코딩 겨울특강","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6937d3c625d0669bb296991e?utm_source=chatgpt.com"]},
+{"academy":"이찬진 코딩학원","course":"엔트리·스크래치","status":"official_course_list","date":"2026-11-11","urls":["https://www.codingkids.kr/default/menu03/menu03_cont02.php?sub=32&utm_source=chatgpt.com"]},
+{"academy":"이찬진 코딩학원","course":"앱인벤터","status":"official_course_list","date":"2026-11-11","urls":["https://www.codingkids.kr/default/menu03/menu03_cont02.php?sub=32&utm_source=chatgpt.com"]},
+{"academy":"이찬진 코딩학원","course":"아두이노·로봇","status":"official_course_list","date":"2026-11-11","urls":["https://www.codingkids.kr/default/menu03/menu03_cont02.php?sub=32&utm_source=chatgpt.com"]},
+{"academy":"디랩코딩 순천신대","course":"마인크래프트 블록코딩","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a28c941be417e598a16271b?utm_source=chatgpt.com"]},
+{"academy":"디랩코딩 순천신대","course":"로블록스 베이직","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a28c941be417e598a16271b?utm_source=chatgpt.com"]},
+{"academy":"디랩코딩 순천신대","course":"파이썬 인텐시브","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a28c941be417e598a16271b?utm_source=chatgpt.com"]},
+{"academy":"코드이움 노원","course":"파이썬 pygame 실험실","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a39df86e1cdc0358d6ae602?utm_source=chatgpt.com"]},
+{"academy":"코드이움 노원","course":"VR/AR 창의체험 캠프","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a39df86e1cdc0358d6ae602?utm_source=chatgpt.com"]},
+{"academy":"코드이움 노원","course":"마이크로비트 게임기 만들기","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a39df86e1cdc0358d6ae602?utm_source=chatgpt.com"]},
+{"academy":"코드이움 노원","course":"파워포인트·문서작성 수행평가","status":"historical_report","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a39df86e1cdc0358d6ae602?utm_source=chatgpt.com"]},
+{"academy":"YBM 종로","course":"이윤희 JLPT 합격보장반","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"JLPT 파이널 모의고사·특강","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"황요찬 실전JPT","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"SJPT 레벨별 말하기 시험","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"일본유학시험 EJU","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"기초압축 일본어 4주 완성","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"고쿠고쿠 문법정리","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"리우HSK","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"김자연의 회화로 배우는 HSK","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"원스탑 속성 중국어","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"지니어스 여행중국어","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 건대","course":"Easy토플","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 건대","course":"Easy아이엘츠","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"원펀치토플","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"YBM 종로","course":"스타토플","status":"official_course_list","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese","https://www.ybmedu.com/chongno/searchBrand?colorType=01&sCode=1","https://www.ybmedu.com/keondae/tfielts","https://www.ybmedu.com/tfielts"]},
+{"academy":"메가스터디 러셀 대구","course":"고려대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"성균관대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"경희대 의학계열","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"경희대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"중앙대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"이화여대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"한양대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"아주대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"인하대 수리논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"가천대 약술형 국어·수학","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"국민대 자연계열 논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"메가스터디 러셀 대구","course":"경북대 의학계열 논술","status":"historical_report","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971"]},
+{"academy":"청담어학원 D201·D202","course":"영어 모의유엔(MUN) 준비","status":"supplementary_reference","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원 D301·D302","course":"영어 모의재판(Mock Trial)","status":"supplementary_reference","date":"2026-11-11","urls":["https://creverse.com/cdi/daechi/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원 ST204 Journalism","course":"영어 저널리즘·기사 작성","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"청담어학원 ST203 Data Literacy","course":"영어 데이터 리터러시","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.creverse.com/cdi/gangdong/curriculum/program?utm_source=chatgpt.com"]},
+{"academy":"세이지프렙 IB DP·IGCSE 겨울특강","course":"IB 국제학교 과목별 3주 집중","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aeda7939e5b209aeead7c7a?utm_source=chatgpt.com"]},
+{"academy":"포도밭국어논술학원 초4 특강","course":"국어 갈래별 글쓰기 완성","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a4656847c37e0ac476aa213?utm_source=chatgpt.com"]},
+{"academy":"포도밭국어논술학원","course":"예비중1 품사 4차시 완성","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a4656847c37e0ac476aa213?utm_source=chatgpt.com"]},
+{"academy":"와이즈만영재교육","course":"중등 과학 4개 영역 통합 선행","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a335531caa9a4b4d179d096?utm_source=chatgpt.com"]},
+{"academy":"제피로스수학과학학원","course":"물리·화학 개념반과 실전반 분리","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/692e5a7a25d0669bb22ce5d8?utm_source=chatgpt.com"]},
+{"academy":"한우리 과학탐탐","course":"초등 과학 독서·탐구","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.hanuribook.com/program/advance1?utm_source=chatgpt.com"]},
+{"academy":"한우리 똑똑 한국사","course":"한국사와 독서논술 결합","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.hanuribook.com/program/advance2?utm_source=chatgpt.com"]},
+{"academy":"한우리 통합사회 프로그램","course":"세계 문화·지리 독서논술","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.hanuribook.com/program/advance3?utm_source=chatgpt.com"]},
+{"academy":"씨큐브코딩 송도국제센터","course":"정보올림피아드 6개월 준비","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6aea94dadd02e14993a8ade6?utm_source=chatgpt.com"]},
+{"academy":"코드이움 노원 pygame 실험실","course":"파이썬 게임 제작","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a39df86e1cdc0358d6ae602?utm_source=chatgpt.com"]},
+{"academy":"코드이움 노원","course":"VR/AR 세계 만들기","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a39df86e1cdc0358d6ae602?utm_source=chatgpt.com"]},
+{"academy":"코드이움 노원","course":"마이크로비트 게임기 만들기","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.gangmom.kr/news/6a39df86e1cdc0358d6ae602?utm_source=chatgpt.com"]},
+{"academy":"YBM 종로","course":"일본유학시험 EJU 준비","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/Japan12?utm_source=chatgpt.com"]},
+{"academy":"YBM 종로","course":"시험 직전 JLPT 파이널 모의고사","status":"supplementary_reference","date":"2026-11-11","urls":["https://www.ybmedu.com/chongno/japanese?utm_source=chatgpt.com"]},
+{"academy":"메가스터디 러셀 대구","course":"대학별 약술형 국어·수학 논술","status":"supplementary_reference","date":"2026-11-11","urls":["https://mrusseldg.megastudy.net/board/notice_view.asp?code=36971&utm_source=chatgpt.com"]}
+  ];
+  const SPECS = `1|국|중2|2|내신|중간고사
+2|국|중1,중2|0|내신|기말고사
+3|국|초|0|역량|갈래별·논리 글쓰기
+4|국|예중1|0|선행|품사
+5|국|초|0|논술|독서와 토론
+6|국|예중1|0|선행|문학·비문학
+7|국|예고1|0|선행|고등 국어 준비
+8|국|초|0|논술|세계사 읽기
+9|국|중|0|심화,논술|문법·논구술
+10|국|초|0|역량|문학·비문학 독서
+11|국|초|0|논술|논리적 주장 쓰기
+12|국|중|0|심화|융합 독해
+13|국|중|0|개념|국어 문법
+14|국|공|0|역량|교과 문학 읽기
+15|국|고|0|심화|현대·고전 문학
+16|국|공|0|역량|독해 전략
+17|국|공|0|개념|어휘 확장
+18|국|공|0|논술|독해 논술
+19|국|공|0|논술|교과 논술
+20|국|중|0|논술|수행평가 글쓰기
+21|국|공|0|논술|역사 자료 읽고 쓰기
+22|국|고|0|수능|수능형 독해 훈련
+23|수|중|0|내신|중간고사
+24|수|공|0|특강|겨울방학 집중
+25|수|중1,중2,중3|1|개념,유형,심화|학기별 문제 해결
+26|수|고|0|개념,유형|공통수학·대수·미적분
+27|수|중1|1|개념|학기 개념
+28|수|중1|2|심화|학기 심화
+29|수|초6|0|심화|고난도 문제 해결
+30|수|중1|1|응용|일차방정식 활용
+31|수|공|0|대회|KMO 정수·기하·조합
+32|수|공|0|대회,실전|KMO 1차 파이널
+33|수|공|0|대회|KMO 2차
+34|수|공|0|심화|경시 수학 단계별 훈련
+35|수|공|0|대회,특강|KMO 겨울 파이널
+36|수|중|0|입시,대회|영재고·KMO 준비
+37|수|중|0|입시,실전|영재학교·과학고 실전
+38|수|중|0|선행,심화|영재고·KMO 속진
+39|영|중|0|입시|외고·국제고 면접과 자기소개
+40|영|중|0|입시|특목고 자기소개·면접
+41|영|중|0|심화|특목 영어 심화
+42|영|중|0|입시,심화|영재고·과학고 영어
+43|영|중2,중3|0|입시|외고 준비
+44|영|중|0|입시,실전|자기소개·면접 파이널
+45|영|중|0|입시|지원 학교별 면접
+46|영|공|0|역량|C1 고급 의사소통
+47|영|공|0|역량|C2 심화 의사소통
+48|영|공|0|역량|영어 토론 입문
+49|영|공|0|역량|이야기 구성
+50|영|공|0|프로젝트|이야기의 영상화
+51|영|공|0|역량|데이터 리터러시
+52|영|공|0|프로젝트|영어 기사 작성
+53|영|공|0|역량|모의유엔 입문
+54|영|공|0|심화|모의유엔 심화
+55|영|공|0|역량|모의재판 입문
+56|영|공|0|심화|모의재판 심화
+57|영|공|0|자격|TOEFL 읽기·듣기
+58|영|공|0|자격|TOEFL 말하기·쓰기
+59|영|공|0|역량|성장소설 읽기
+60|영|공|0|심화|사회 갈등 문학 읽기
+61|영|고|0|심화|영문학·작문
+62|영|고|0|특강|IB DP 겨울 집중
+63|영|중,고|0|개념|IGCSE 영어
+64|영|중|0|역량|MYP 언어·문학
+65|영|공|0|역량|학술 영어 작문
+66|영|초,중|0|역량|주니어 영어 토론
+67|과|중|0|내신|과학 내신 집중
+68|과|중|0|개념|물리·화학 기초
+69|과|중|0|심화|물리·화학 응용
+70|과|고|0|개념|물리학
+71|과|고|0|개념|화학
+72|과|고|0|개념|생명과학
+73|과|고|0|개념|지구과학
+74|과|고|0|선행|통합과학 1·2
+75|과|고|0|선행|통합과학 개념 연결
+76|과|고|0|개념|물리학 개념 정리
+77|과|고|0|실전|물리학 실전 문제
+78|과|고|0|개념|화학 개념 정리
+79|과|고|0|실전|화학 실전 문제
+80|과|초,중|0|입시,논술|영재교육원 과학 논술
+81|과|공|0|역량|과학 탐구 읽기
+82|과|고|0|특강,개념|통합과학 20일 기초
+83|사|고1|2|내신|통합사회·한국사 학교별 대비
+84|사|고1|0|내신|통합사회·한국사 기말
+85|사|고|0|내신|한국사 학교별 중간고사
+86|사|예고3|0|수능|통합사회 준비
+87|사|고1|0|특강,내신|통합사회·한국사 3회 집중
+88|사|공|0|개념|한국사 흐름
+89|사|공|0|개념|세계 문화·지리
+90|사|공|0|개념|세계사 흐름
+91|사|공|0|논술|역사 자료 논술
+92|사|고|0|유형|사회·문화 도표 분석
+93|정|공|0|대회|정보올림피아드 준비
+94|정|공|0|대회,실전|KOI 문제 해결
+95|정|공|0|대회|정보올림피아드·코드페어
+96|정|예고1,예대1|0|특강|겨울 코딩 집중
+97|정|공|0|개념|엔트리·스크래치
+98|정|공|0|프로젝트|앱 인벤터 앱 만들기
+99|정|공|0|프로젝트|아두이노·로봇
+100|정|초,중|0|프로젝트|마인크래프트 블록 코딩
+101|정|공|0|프로젝트|로블록스 게임 입문
+102|정|공|0|심화|파이썬 집중
+103|정|공|0|프로젝트|파이썬 게임 제작
+104|정|공|0|프로젝트|VR·AR 세계 만들기
+105|정|공|0|프로젝트|마이크로비트 게임기
+106|정|공|0|역량|발표 자료·문서 작성
+107|일|공|0|자격|JLPT 단계별 대비
+108|일|공|0|자격,실전|JLPT 파이널 모의고사
+109|일|공|0|자격|JPT 실전
+110|일|공|0|자격|SJPT 말하기
+111|일|공|0|입시|일본유학시험 EJU
+112|일|공|0|특강,개념|일본어 4주 기초
+113|일|공|0|개념|일본어 문법
+114|중|공|0|자격|HSK 대비
+115|중|공|0|자격,역량|회화로 익히는 HSK
+116|중|공|0|특강|중국어 속성
+117|중|공|0|역량|여행 중국어
+118|영|공|0|자격|TOEFL 기초
+119|영|공|0|자격|IELTS 기초
+120|영|공|0|자격,실전|TOEFL 집중
+121|영|공|0|자격,심화|TOEFL 고득점 훈련
+122|논|고|0|입시,논술|고려대 수리논술
+123|논|고|0|입시,논술|성균관대 수리논술
+124|논|고|0|입시,논술|경희대 의학계열 논술
+125|논|고|0|입시,논술|경희대 수리논술
+126|논|고|0|입시,논술|중앙대 수리논술
+127|논|고|0|입시,논술|이화여대 수리논술
+128|논|고|0|입시,논술|한양대 수리논술
+129|논|고|0|입시,논술|아주대 수리논술
+130|논|고|0|입시,논술|인하대 수리논술
+131|논|고|0|입시,논술|가천대 국어·수학 약술
+132|논|고|0|입시,논술|국민대 자연계열 논술
+133|논|고|0|입시,논술|경북대 의학계열 논술
+134|영|공|0|역량|영어 모의유엔
+135|영|공|0|역량|영어 모의재판
+136|영|공|0|프로젝트|영어 저널리즘
+137|영|공|0|역량|영어 데이터 리터러시
+138|융|고|0|특강|IB 과목별 3주 집중
+139|국|초|0|역량|갈래별 글쓰기
+140|국|예중1|0|선행|9품사 4차시 완성
+141|과|중|0|선행|물리·화학·생명·지구 통합
+142|과|중,고|0|개념,실전|물리·화학 개념과 실전
+143|과|초|0|역량|과학 독서와 탐구
+144|융|공|0|논술|한국사 독서논술
+145|사|공|0|논술|세계 문화·지리 독서
+146|정|공|0|대회|정보올림피아드 6개월
+147|정|공|0|프로젝트|파이썬 게임 만들기
+148|정|공|0|프로젝트|VR·AR 세계 설계
+149|정|공|0|프로젝트|마이크로비트 게임기 제작
+150|일|공|0|입시|일본유학시험 EJU 준비
+151|일|공|0|자격,실전|JLPT 시험 직전 모의고사
+152|논|고|0|입시,논술|대학별 국어·수학 약술`;
+  const subjectNames = {국:'국어',수:'수학',영:'영어',과:'과학',사:'사회',정:'정보',일:'일본어',중:'중국어',논:'논술',융:'융합'};
+  const goalText = {내신:'내신 대비',선행:'선행',심화:'심화',대회:'대회 대비',입시:'입시 대비',논술:'논술',자격:'시험 대비',프로젝트:'프로젝트',역량:'역량 강화',개념:'개념 학습',유형:'유형 연습',복습:'복습',실전:'실전 연습',수능:'수능 대비',특강:'특강',응용:'응용',교재완성:'교재 완성'};
+  const specialGoals = new Set(['선행','대회','입시','논술','자격','프로젝트','수능','특강','교재완성']);
+  const levels = ['초등','중등','고등','대학 준비','공통·미지정'];
+  const levelCode = {초:'초등',중:'중등',고:'고등',대:'대학 준비',공:'공통·미지정'};
+  const courses = [], byKey = new Map();
+  const clean = s => String(s || '').toLocaleLowerCase().replace(/\s+/g,'');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const unique = a => [...new Set(a)];
+  function targetOf(s) {
+    const m = /^(예)?([초중고대공])(\d)?$/.exec(s);
+    if (!m) throw Error('Unknown target '+s);
+    return {level:levelCode[m[2]],grade:+m[3]||0,prep:!!m[1]};
+  }
+  function targetLabel(t) {
+    if(t.prep) return '예비 '+({초:'초',중:'중',고:'고',대:'대'}[({초등:'초',중등:'중',고등:'고','대학 준비':'대'}[t.level])]||'')+(t.grade||'');
+    if(!t.grade) return t.level;
+    return ({초등:'초',중등:'중',고등:'고','대학 준비':'대'}[t.level]||'')+t.grade;
+  }
+  const termLabel = t => t==='1'?'1학기':t==='2'?'2학기':t==='방학'?'방학':'학기 미지정';
+  function add(t, term, subject, goals, focus, sourceIndex=null, tags=[]) {
+    if(!subject || !focus || goals.some(g=>!goalText[g])) throw Error('Invalid course '+focus);
+    const label=targetLabel(t);
+    const prefix=[label,term==='1'||term==='2'||term==='방학'?termLabel(term):'',subject].filter(Boolean);
+    const suffix=goals.map(g=>goalText[g]).filter(x=>!clean(focus).includes(clean(x)));
+    const title=[...prefix,focus,...suffix].join(' ');
+    const key=clean(title);
+    if(byKey.has(key)){
+      const c=byKey.get(key);
+      if(sourceIndex!==null&&!c.sources.includes(sourceIndex))c.sources.push(sourceIndex);
+      c.tags=unique([...c.tags,...tags]);return;
+    }
+    const c={id:'c'+String(courses.length+1).padStart(4,'0'),...t,term,subject,goals,focus,title,
+      kind:goals.some(g=>specialGoals.has(g))?'특별강좌':'교과 과정',
+      tags:unique([subject,...tags]),sources:sourceIndex===null?[]:[sourceIndex]};
+    byKey.set(key,c);courses.push(c);
+  }
+  for(const line of SPECS.trim().split('\n')){
+    const [n,s,targets,term,goals,focus]=line.split('|');
+    const index=+n-1;
+    if(!SOURCES[index] || !subjectNames[s]) throw Error('Invalid source '+n);
+    let subject=subjectNames[s];
+    if(s==='사' && /한국사|세계사|역사/.test(focus)) subject='역사';
+    const tags=s==='논' ? (/수리|수학|자연|의학/.test(focus)?['수학']: /국어|약술/.test(focus)?['국어','수학']:[]) :
+      s==='융'&&/한국사/.test(focus)?['역사','국어']:[];
+    for(const target of targets.split(',')){
+      const t=targetOf(target);
+      const tm=term==='0'&&/겨울|방학/.test(focus)?'방학':term;
+      add(t,tm,subject,goals.split(','),focus,index,tags);
+    }
+  }
+  // General course coverage is a proposal. Grade and term describe the target, not an official textbook edition.
+  const core = {
+    초등:['국어','수학','영어','사회','과학','도덕','실과','체육','음악','미술'],
+    중등:['국어','수학','영어','사회','역사','도덕','과학','기술·가정','정보','체육','음악','미술'],
+    고등:['국어','수학','영어','사회','역사','도덕','과학','기술·가정','정보','체육','음악','미술','제2외국어']
+  };
+  for(const [level,subjects] of Object.entries(core)){
+    const count=level==='초등'?6:3;
+    for(let grade=1;grade<=count;grade++)for(const term of ['1','2'])for(const subject of subjects){
+      const focus=level==='초등'?'교과 기초':'교과 핵심';
+      const goals=level==='초등'?['개념','유형','복습','선행']:['개념','내신','심화','선행'];
+      for(const g of goals)add({level,grade,prep:false},term,subject,[g],focus);
+    }
+  }
+  const electives = {
+    국어:['독서','문학','화법과 언어','언어와 매체','작문'],
+    수학:['공통수학','대수','미적분','확률과 통계','기하'],
+    영어:['영어 독해','영어 작문','영어 토론'],
+    사회:['통합사회','사회·문화','경제','정치와 법','세계지리'],
+    역사:['한국사','세계사','동아시아사'],
+    도덕:['생활과 윤리','윤리와 사상'],
+    과학:['통합과학','물리학','화학','생명과학','지구과학','과학탐구실험'],
+    정보:['정보','프로그래밍','인공지능 기초'],
+    '기술·가정':['기술·가정','생활과 기술'],
+    '제2외국어':['일본어','중국어','독일어','프랑스어','스페인어','한문'],
+    체육:['운동과 건강'],음악:['음악 감상과 비평'],미술:['미술 창작과 감상']
+  };
+  for(const [subject,topics] of Object.entries(electives))for(const focus of topics){
+    for(const g of ['개념','내신','심화'])add({level:'고등',grade:0,prep:false},'0',subject,[g],focus);
+  }
+  const extra = [
+    ['국어','선행','예비 중학 문법'],['국어','논술','교과 연계 독서'],['국어','역량','비문학 구조 읽기'],
+    ['수학','대회','수학올림피아드 정수'],['수학','대회','수학올림피아드 기하'],['수학','대회','수학올림피아드 조합'],
+    ['수학','교재완성','개념서 단계별 학습'],['수학','교재완성','유형서 B·C 단계'],['수학','복습','오답 유형 재도전'],
+    ['영어','자격','TOEFL 말하기'],['영어','자격','IELTS 쓰기'],['영어','역량','영어 발표와 토론'],
+    ['과학','대회','과학 탐구 발표'],['과학','프로젝트','실험 설계와 보고서'],['사회','논술','사회 쟁점 토론'],
+    ['역사','논술','역사 사료 읽기'],['정보','대회','정보올림피아드 알고리즘'],
+    ['정보','프로젝트','파이썬 데이터 분석'],['정보','프로젝트','로봇 제어'],
+    ['일본어','자격','JLPT 단계별 독해'],['중국어','자격','HSK 듣기와 독해'],
+    ['논술','입시','대학별 인문논술'],['논술','입시','대학별 수리논술'],
+    ['융합','프로젝트','환경 데이터 탐구'],['융합','특강','방학 주제 탐구'],
+    ['체육','프로젝트','운동 계획과 기록'],['음악','프로젝트','음악 감상 발표'],
+    ['미술','프로젝트','시각 작품 포트폴리오'],['진로','입시','학교별 면접 준비'],
+    ['진로','프로젝트','진로 탐구 보고서']
+  ];
+  for(const [s,g,f] of extra)add({level:'공통·미지정',grade:0,prep:false},'0',s,[g],f);
+  const lookup = new Map(courses.map(c=>[c.id,c]));
+  const subjects=unique(courses.flatMap(c=>c.tags)).sort((a,b)=>a.localeCompare(b,'ko'));
+  const preferred=['수학','영어','과학',...subjects.filter(s=>!['수학','영어','과학'].includes(s))]
+    .map((subject,i)=>({id:i<3?'a'+(i+1):'subject-'+i,subject}));
+  const profileSubject=id=>preferred.find(p=>p.id===id);
+  const profileOptions=()=>preferred;
+  const goals=Object.keys(goalText);
+  const defaults={level:'전체',grade:'전체',term:'전체',subject:'전체',goal:'전체',kind:'전체',saved:false,q:'',limit:24,selected:''};
+  const state={...defaults};
+  try{Object.assign(state,JSON.parse(sessionStorage.getItem('ssam-course-filters-v1')||'{}'))}catch{}
+  let saved=new Set();
+  try{saved=new Set(JSON.parse(localStorage.getItem('ssam-course-saved-v1')||'[]').filter(id=>lookup.has(id)))}catch{}
+  const persist=()=>{try{sessionStorage.setItem('ssam-course-filters-v1',JSON.stringify(state))}catch{}};
+  function saveSet(){try{localStorage.setItem('ssam-course-saved-v1',JSON.stringify([...saved]))}catch{}}
+  function filtered(){
+    const q=clean(state.q);
+    return courses.filter(c=>(state.level==='전체'||c.level===state.level)
+      &&(state.grade==='전체'||c.grade===+state.grade||c.grade===0)
+      &&(state.term==='전체'||c.term===state.term)
+      &&(state.subject==='전체'||c.tags.includes(state.subject))
+      &&(state.goal==='전체'||c.goals.includes(state.goal))
+      &&(state.kind==='전체'||c.kind===state.kind)
+      &&(!state.saved||saved.has(c.id))
+      &&(!q||clean([c.title,...c.tags,...c.goals,...c.sources.map(i=>SOURCES[i].course)].join(' ')).includes(q)));
+  }
+  function select(label,field,options,display=x=>x){
+    return '<label class="sc-field">'+esc(label)+'<select data-sc-field="'+field+'">'+options.map(v=>
+      '<option value="'+esc(v)+'"'+(state[field]===String(v)?' selected':'')+'>'+esc(display(v))+'</option>').join('')+'</select></label>';
+  }
+  const btn=(label,action,id='',cls='')=>'<button type="button" class="sc-btn '+cls+'" data-sc-action="'+action+'" data-sc-id="'+esc(id)+'">'+esc(label)+'</button>';
+  function card(c){
+    return '<article class="sc-card"><div class="sc-tags"><span>'+esc(targetLabel(c))+'</span><span>'+esc(c.subject)+'</span><span>'+esc(c.kind)+'</span></div>'+
+      '<h2>'+esc(c.title)+'</h2><p>'+esc(c.goals.map(g=>goalText[g]).join(' · '))+' · '+esc(termLabel(c.term))+'</p>'+
+      '<div class="sc-actions">'+btn('과정 보기','open',c.id,'solid')+btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
+  }
+  function resultHtml(){
+    const all=filtered(), shown=all.slice(0,state.limit);
+    return '<p class="sc-count" aria-live="polite">총 <b>'+all.length.toLocaleString('ko-KR')+'</b>개 · '+shown.length+'개 표시</p>'+
+      (shown.map(card).join('')||'<p class="sc-empty">조건에 맞는 과정이 없습니다. 필터를 바꿔 보세요.</p>')+
+      (shown.length<all.length?btn('더 보기','more','','wide'):'');
+  }
+  function list(){
+    const max=state.level==='초등'?6:['중등','고등'].includes(state.level)?3:0;
+    if(state.grade!=='전체' && (!max || +state.grade>max))state.grade='전체';
+    const grades=['전체',...Array.from({length:max},(_,i)=>String(i+1))];
+    return '<div class="sc-head"><button type="button" data-nav="home">‹ 홈</button><h1>쌤 과정 전체</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
+      '<div class="sc-intro"><b>자체 강좌 목록</b><p>학년과 과목, 목표별로 찾아보세요. 조사 사례를 참고한 과정과 추가 기획 과정을 함께 제공합니다.</p></div>'+
+      '<div class="sc-filter"><label class="sc-field">강좌 검색<input type="search" id="sc-query" placeholder="예: 일차방정식, 논술, 선행" value="'+esc(state.q)+'"></label>'+
+      '<div class="sc-fields">'+select('학교급','level',['전체',...levels])+select('학년','grade',grades,x=>x==='전체'?x:x+'학년')+
+      select('학기','term',['전체','1','2','방학','0'],x=>x==='전체'?x:termLabel(x))+
+      select('과목','subject',['전체',...subjects])+select('목표','goal',['전체',...goals],x=>x==='전체'?x:goalText[x])+
+      select('과정 구분','kind',['전체','교과 과정','특별강좌'])+'</div>'+
+      '<div class="sc-actions">'+btn(state.saved?'저장한 과정만 보는 중':'저장한 과정','saved')+btn('필터 초기화','reset')+'</div></div>'+
+      '<div id="sc-results">'+resultHtml()+'</div>';
+  }
+  function weekly(c){
+    const f=c.focus;
+    if(c.goals.includes('프로젝트'))return ['목표와 결과물 정하기','필요한 개념·도구 익히기','결과물 제작과 수정','발표·피드백·회고'];
+    if(c.goals.some(g=>['내신','수능','대회','입시','자격'].includes(g)))return [f+' 범위와 진단','핵심 개념과 대표 유형','시간을 정한 문제 연습','오답 정리와 최종 점검'];
+    if(c.goals.includes('선행'))return ['선수 개념 확인',f+' 핵심 개념','대표 유형 적용','다음 단원 연결과 점검'];
+    return [f+' 기초 확인','핵심 개념과 예제','유형별 연습과 적용','오답 복습과 학습 결과 정리'];
+  }
+  function detail(){
+    const c=lookup.get(state.selected)||filtered()[0]||courses[0];
+    const refs=c.sources.map(i=>{
+      const r=SOURCES[i],status={historical_report:'과거 공고',official_course_list:'공식 과정 목록',supplementary_reference:'보충 참고·개설 미확인'}[r.status]||'확인 필요';
+      const links=r.urls.filter(u=>/^https:\/\//i.test(u)).map((u,j)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">출처 '+(j+1)+'</a>').join(' · ');
+      return '<div class="sc-ref"><b>'+esc(r.academy)+'</b><p>'+esc(r.course)+'</p><small>'+esc(status)+' · 조사 '+esc(r.date)+'</small><p>'+ (links||'URL 미확보')+'</p></div>';
+    }).join('');
+    const params=new URLSearchParams({ssam:'1',course:c.title,unit:c.focus});
+    return '<div class="sc-head"><button type="button" data-sc-action="back">‹ 목록</button><h1>쌤 과정 상세</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
+      '<article class="sc-card"><div class="sc-tags"><span>'+esc(targetLabel(c))+'</span><span>'+esc(c.subject)+'</span><span>'+esc(c.kind)+'</span></div>'+
+      '<h2 class="sc-title">'+esc(c.title)+'</h2><p>'+esc(termLabel(c.term))+' · '+esc(c.goals.map(g=>goalText[g]).join(' / '))+'</p>'+
+      '<div class="sc-actions">'+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+'<a class="sc-btn solid" href="../../intelligent-ui/?'+esc(params.toString())+'">이 과정으로 1:1 질문</a></div></article>'+
+      '<section class="sc-card"><h2>주차별 진도 예시</h2><p>과정 목표에 맞춘 기획 예시입니다.</p><ol class="sc-weeks">'+weekly(c).map((w,i)=>'<li><b>'+ (i+1)+'주</b> '+esc(w)+'</li>').join('')+'</ol></section>'+
+      '<section class="sc-card"><h2>조사 참고 자료</h2>'+(refs||'<p>분류 범위의 빈 영역을 보완하기 위해 추가한 자체 과정입니다.</p>')+'</section>';
+  }
+  function featured(profile){
+    const level={초:'초등',중:'중등',고:'고등'}[profile?.level]||'중등';
+    const grade=profile?.grade||2;
+    return courses.find(c=>c.level===level&&c.grade===grade&&!c.prep&&c.sources.length&&c.goals.includes('내신'))||
+      courses.find(c=>c.level===level&&c.grade===grade&&!c.prep&&c.sources.length)||courses[0];
+  }
+  function homeCard(profile){
+    const c=featured(profile);
+    return '<div class="sc-home"><div class="sc-tags"><span>'+esc(targetLabel(c))+'</span><span>'+esc(c.subject)+'</span></div>'+
+      '<b>'+esc(c.title)+'</b><div class="sc-actions">'+btn('과정 보기','open',c.id,'solid')+
+      '<button type="button" class="sc-btn" data-nav="academies">전체 쌤 과정</button></div></div>';
+  }
+  function redraw(){if(typeof window.drawSchoolRoute==='function')window.drawSchoolRoute()}
+  function refreshResults(){const el=document.getElementById('sc-results');if(el)el.innerHTML=resultHtml()}
+  document.addEventListener('input',e=>{
+    if(e.target.id==='sc-query'){state.q=e.target.value;state.limit=24;persist();refreshResults()}
+  });
+  document.addEventListener('change',e=>{
+    const field=e.target.dataset.scField;
+    if(!field||!Object.hasOwn(defaults,field))return;
+    state[field]=e.target.value;state.limit=24;if(field==='level')state.grade='전체';persist();redraw();
+  });
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-sc-action]');if(!b)return;
+    const action=b.dataset.scAction,id=b.dataset.scId;
+    if(action==='open'&&lookup.has(id)){
+      state.selected=id;persist();goMobileRoute('academy-detail');return;
+    }
+    if(action==='back'){goMobileRoute('academies');return}
+    if(action==='save'&&lookup.has(id)){
+      saved.has(id)?saved.delete(id):saved.add(id);saveSet();
+      if(['academies','academy-detail'].includes(currentMobileRoute()))redraw();
+      else if(typeof renderHomeContent==='function')renderHomeContent();
+      return;
+    }
+    if(action==='more'){state.limit+=24;persist();refreshResults();return}
+    if(action==='saved'){state.saved=!state.saved;state.limit=24;persist();redraw();return}
+    if(action==='reset'){const selected=state.selected;Object.assign(state,defaults,{selected});persist();redraw()}
+  });
+  const style=document.createElement('style');
+  style.textContent=[
+    '.sc-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}.sc-head h1{font-size:22px;flex:1}.sc-head button{min-height:42px;color:var(--indigo,#5049a6)}',
+    '.sc-intro,.sc-filter,.sc-card,.sc-home{border:1px solid var(--line,#dfe3eb);border-radius:12px;padding:14px;margin:0 0 12px;background:white}',
+    '.sc-intro{background:#f3f2fc}.sc-intro p,.sc-card p,.sc-home p,.sc-ref small{color:#586174;font-size:13px;line-height:1.5}',
+    '.sc-filter{background:#f8f8fc}.sc-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:#444b62;min-width:0}',
+    '.sc-field input,.sc-field select{width:100%;min-width:0;min-height:42px;border:1px solid #cdd1de;border-radius:8px;background:white;padding:8px;color:#171b2b;font:inherit;font-size:14px}',
+    '.sc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}',
+    '.sc-actions,.sc-tags{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.sc-actions{margin-top:12px}.sc-tags{margin-bottom:7px}',
+    '.sc-tags span{font-size:11px;color:#45408d;background:#efedff;padding:4px 8px;border-radius:12px;font-weight:650}',
+    '.sc-card h2,.sc-home b{font-size:17px;line-height:1.35;overflow-wrap:anywhere}.sc-card p{margin-top:6px}.sc-card .sc-title{font-size:21px}',
+    '.sc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border:1px solid #cccde0;color:#45408d;border-radius:8px;padding:7px 12px;font-size:14px;font-weight:650;background:white;text-decoration:none}',
+    '.sc-btn.solid{background:#5049a6;color:white;border-color:#5049a6}.sc-btn.wide{width:100%;margin-bottom:12px}',
+    '.sc-count,.sc-empty{font-size:14px;color:#454d61;margin:14px 0}.sc-weeks{padding-left:0;list-style:none}.sc-weeks li,.sc-ref{padding:10px 0;border-bottom:1px solid #e3e5ed}',
+    '.sc-weeks b{display:inline-block;margin-right:6px;color:#5049a6}.sc-ref a{color:#5049a6;text-decoration:underline}.sc-ref:last-child{border:0}'
+  ].join('');
+  document.head.appendChild(style);
+  window.SSAMCourseCatalog={list,detail,homeCard,profileSubject,profileOptions,count:courses.length,sourceCount:SOURCES.length,
+    coveredSources:new Set(courses.flatMap(c=>c.sources)).size};
+})();

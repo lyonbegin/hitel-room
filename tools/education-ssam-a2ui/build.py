@@ -8,6 +8,8 @@ home.mkdir(parents=True,exist_ok=True)
 inline = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', (overlay/'home-review'/'index.html').read_text())
 subprocess.run(['node','--check'], input='\n;\n'.join(inline), text=True, check=True)
 shutil.copyfile(overlay/'home-review'/'index.html',home/'index.html')
+subprocess.run(['node','--check',str(overlay/'home-review'/'course-catalog.js')],check=True)
+shutil.copyfile(overlay/'home-review'/'course-catalog.js',home/'course-catalog.js')
 shutil.copyfile(overlay/'home-review'/'sample-exams.pdf',home/'sample-exams.pdf')
 ssam=target/'ssam'
 ssam.mkdir(parents=True,exist_ok=True)

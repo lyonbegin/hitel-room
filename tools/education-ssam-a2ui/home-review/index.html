@@ -558,7 +558,7 @@ function goMobileRoute(r){
 }
 document.addEventListener('click',e=>{
  const menu=e.target.closest('[data-nav-menu]');
- if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="timed">기간별 과정</button><button class="nav-menu-item" data-nav="personal">맞춤 학습</button><button class="nav-menu-item" data-nav="notifications">알림</button><button class="nav-menu-item" data-nav="print-search">인쇄 자료 찾기</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
+ if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="academies">쌤 과정 전체</button><button class="nav-menu-item" data-nav="timed">기간별 과정</button><button class="nav-menu-item" data-nav="personal">맞춤 학습</button><button class="nav-menu-item" data-nav="notifications">알림</button><button class="nav-menu-item" data-nav="print-search">인쇄 자료 찾기</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
  const nav=e.target.closest('[data-nav]');if(nav){goMobileRoute(nav.dataset.nav);return}
  const action=e.target.closest('[data-route-action]')?.dataset.routeAction;
  if(!action)return;
@@ -610,11 +610,11 @@ function academyPlan(a,d){
 function profileContext(){
  const el=$('profile-context');el.hidden=!profile;
  if(!profile)return;
- const d=new Date(),a=academySamples.find(x=>x.id===profile.academy);
+ const d=new Date(),a=window.SSAMCourseCatalog.profileSubject(profile.academy);
  el.innerHTML='<b>추천 기준</b> · '+esc(profile.school)+' '+profile.grade+'학년<br>'+
  esc(schoolYear(d)+'학년도 · '+(d.getMonth()+1)+'월 · 보유 교재 '+(profile.books||[]).length+'권')+
  ((profile.books||[]).length?'<br>'+esc('보유 교재 · '+profile.books.map(i=>catalogue[data[i][0]][0].title).join(', ')):'')+
- (a?'<br>'+esc('학원 예시 과정 · '+a.name+' · '+academyPlan(a,profile).join(' → ')):'');
+ (a?'<br>'+esc('관심 과목 · '+a.subject):'');
 }
 function openProfile(prompt=false){
  profilePrompt=prompt;profileDraft=profile?JSON.parse(JSON.stringify(profile)):{schoolId:'',school:'',region:'',level:'고',grade:2,books:[],academy:''};
@@ -627,7 +627,7 @@ function openProfile(prompt=false){
  '<label>학교급<select id="school-level"><option value="초">초등학교</option><option value="중">중학교</option><option value="고">고등학교</option></select></label>'+
  '<label>학년<select id="school-grade"></select></label>'+
  '<h3>보유 교재</h3><p class="profile-hint">선택 사항 · 예시 교재 목록</p><div id="owned-books">'+data.map((x,i)=>'<label class="profile-check"><input type="checkbox" value="'+i+'" '+(d.books.includes(i)?'checked':'')+'>'+esc(catalogue[x[0]][0].title)+'</label>').join('')+'</div>'+
- '<label>학원 과정<select id="academy-select"><option value="">선택 안 함</option>'+academySamples.map(a=>'<option value="'+a.id+'">'+esc(a.name)+' (예시)</option>').join('')+'</select></label>'+
+ '<label>관심 과목<select id="academy-select"><option value="">선택 안 함</option>'+window.SSAMCourseCatalog.profileOptions().map(a=>'<option value="'+a.id+'">'+esc(a.subject)+'</option>').join('')+'</select></label>'+
  '<p id="academy-plan" class="profile-hint"></p><div class="profile-actions"><button class="primary" id="profile-save" type="submit">설정 저장</button>'+
  (prompt?'<button type="button" id="profile-skip">나중에</button>':'')+'</div></form>');
  $('school-level').value=d.level;$('academy-select').value=d.academy||'';
@@ -639,7 +639,7 @@ function openProfile(prompt=false){
   $('school-selected').textContent=d.school?d.school+' · '+d.region:'학교를 하나 선택해 주세요.';
   $('profile-save').disabled=!d.schoolId;
  }
- function plan(){const a=academySamples.find(x=>x.id===$('academy-select').value);$('academy-plan').textContent=a?'예시 진도 · '+d.grade+'학년 · '+academyPlan(a,d).join(' → '):''}
+ function plan(){const a=window.SSAMCourseCatalog.profileSubject($('academy-select').value);$('academy-plan').textContent=a?'추천 기준 · '+d.grade+'학년 · '+a.subject:''}
  grades();results();plan();
  $('school-search').oninput=results;
  $('school-results').onclick=e=>{const id=e.target.closest('[data-school-id]')?.dataset.schoolId,x=schoolSamples.find(s=>s[0]===id);if(!x)return;
@@ -664,7 +664,7 @@ function openProfile(prompt=false){
 $('sheet').addEventListener('close',()=>{if(profilePrompt){try{sessionStorage.setItem('ssam-profile-deferred','1')}catch{}profilePrompt=false}});
 function applyProfileRecommendations(){
  if(!profile||currentMobileRoute()!=='home')return;
- const a=academySamples.find(x=>x.id===profile.academy),subjectIndex=a?data.findIndex(x=>x[0]===a.subject):-1;
+ const a=window.SSAMCourseCatalog.profileSubject(profile.academy),subjectIndex=a?data.findIndex(x=>x[0]===a.subject):-1;
  const index=profile.books?.[0]??subjectIndex;
  if(index>=0&&index<data.length)go(index);
 }
@@ -714,11 +714,11 @@ function renderHomeContent(){
  const summary=c?homeFeatureCard('학습 종료 요약',c.title,'푼 문항 '+st.answers.length+'개 · 남은 질문 '+(c.units.length-st.answers.length)+'개',homeButton('요약 보기','summary',c.id)):'';
  $('home-sections').innerHTML='<p class="home-note">아래 학습·등록·시험 정보는 화면 확인용 예시입니다.</p>'+
  homeSection('빠른 복귀',recent)+homeSection('새로 등록된 문제집','<div class="home-grid">'+books+'</div>')+
- homeSection('대표 학원 과정',homeFeatureCard('학원 과정 예시',academy.name,plan.join(' · '),homeButton('주차별 교재','academy',academy.id)+homeButton('첫 수업 열기','resume',subjectCourse(academy.subject).id)))+
+ homeSection('대표 쌤 과정',window.SSAMCourseCatalog.homeCard(profile))+
  homeSection('두 목표 비교','<div class="home-grid">'+goals.map(([label,title,i])=>'<button class="home-card" data-home-action="goal" data-home-id="'+label+'"><span class="home-badge">'+label+'</span><strong>'+title+'</strong><p>수업 범위 비교</p></button>').join('')+'</div>')+
  homeSection('오답과 새 문제',homeFeatureCard('학습 선택',fresh.title,'오답 '+wrongIndexes(fresh).length+'개 · 같은 개념 새 문항',homeButton('오답 원문','wrong',fresh.id)+homeButton('새 문제','resume',fresh.id)))+
  homeSection(season+' 기획전',homeFeatureCard(schoolYear(date)+'학년도 · '+month+'월','목표별 방학 학습',grade+'학년 기준 · 복습과 선행 범위 비교',homeButton('복습·선행 비교','goal','복습 목표')))+
- homeSection('오늘의 대표 쌤',homeFeatureCard('추천 과정 · '+data[academySamples.indexOf(academy)===1?1:academySamples.indexOf(academy)===2?3:0][0],academy.name,profile?'선택 학년과 보유 교재 기준':'기본 예시 교재 기준',homeButton('과정 보기','academy',academy.id)))+
+ homeSection('쌤 과정 둘러보기',homeFeatureCard('전체 과정','학교급·학년·과목별 탐색','선행, 내신, 대회, 논술, 프로젝트 강좌까지 살펴보세요.','<button class="primary" data-nav="academies">전체 쌤 과정 보기</button>'))+
  homeSection('교재 바꾸기',homeFeatureCard('같은 단원',c?.title||'지수와 로그','현재 단원의 기초·기본 교재 범위를 비교해요.',homeButton('교재 비교','compare',String(c?.subject??0))))+
  homeSection('학교별 기출 특집',papers.map((p,i)=>homeFeatureCard(p[4]+'년 · '+p[3],p[0]+' '+p[2]+'학년 '+p[5],'시험지 예시 · '+p[3]+' 범위',homeButton('시험지 보기','paper',paperSamples.indexOf(p)))).join(''))+
  homeSection('학습 종료 요약',summary||'<p class="home-note">학습을 시작하면 요약을 볼 수 있어요.</p>')+
@@ -906,19 +906,8 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    '<div class="paper-preview"><h2>창작 예시 시험지</h2>'+e.questions.map(q=>check(q.number+'번 · '+q.unit,'기출 예시 · PDF '+q.page+'쪽 · '+q.question,'exam',qid(e.course,q.number-1),st.paperSelected.includes(qid(e.course,q.number-1)))).join('')+'</div>'+
    actions(B('모두 선택','select-exam',e.id)+B('선택 문항 확인','compose'));
   }
-  if(r==='academies'){
-   html=head('학원별 과정','books')+note('학원과 과정 출처는 화면 확인용 예시입니다.')+
-   academySamples.map(a=>box(a.name,note(a.subject+' · 4주 과정 · 예시 학원 자료')+actions(B('과정과 교재 보기','academy',a.id)))).join('');
-  }
-  if(r==='academy-detail'){
-   const a=academy(),base=academyPlan(a,{level:'고',grade:2}),plan=academyPlan(a,profile||{level:'고',grade:2});
-   const changed=base.join()!==plan.join();
-   html=head(a.name,'academies')+note('출처 · 예시 학원 편성표 / 교재 연결 예시')+
-   box('원래 과정 순서',base.map(w=>'<p>'+esc(w)+'</p>').join(''))+
-   box('추천 과정 순서',note(changed?'선택 학년 기준으로 변경된 단원이 있어요.':'기본 편성과 같은 순서예요.')+
-   plan.map((w,i)=>'<p>'+esc(w)+(w!==base[i]?' · 변경':'')+'</p>').join(''))+
-   actions(B('연결 교재 범위 선택','academy-scope',a.id)+B('학교 기출 보기','papers'));
-  }
+  if(r==='academies'){html=window.SSAMCourseCatalog.list();}
+  if(r==='academy-detail'){html=window.SSAMCourseCatalog.detail();}
   if(r==='scope'){
    const {i,j,b,c}=bookData();
    html=head('교재 범위 선택',st.back)+cover(i,j).replace('class="cover"','class="cover cat-cover"')+
@@ -1619,4 +1608,5 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  setInterval(tick,30000);
 })();
 </script>
+<script src="./course-catalog.js"></script>
 </html>

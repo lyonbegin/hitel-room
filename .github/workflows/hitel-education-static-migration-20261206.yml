@@ -224,6 +224,7 @@ jobs:
           SOLVER_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-photo-openui/official/smoke.py "http://127.0.0.1:8767/hitel-room/education/" upstream-src
           python solver-overlay/tools/education-ssam-a2ui/smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/demo-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
+          python solver-overlay/tools/education-ssam-a2ui/course-catalog-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
       - name: Audit SSAM v5 mobile criteria at three widths
         run: |
           set -euo pipefail
