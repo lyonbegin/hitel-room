@@ -192,9 +192,34 @@ function Lesson(){
  const [feedback,signal]=useState(0);
  const [voice,V]=useState(""),[focus,F]=useState(false),[past,H]=useState(false);
  const box=useRef<HTMLDivElement>(null),rec=useRef<any>(null),audio=useRef<any>(null),last=useRef<any>(null),meter=useRef<any>(null);
+
  const key="ssam:draft:"+ (threadId||context||"free");
  const welcome=!messages.length&&!context&&!loading, speak=voice==="read",hearing=voice==="mic";
  const latest=messages.at(-1),answer=latest?.role==="assistant";
+ useEffect(()=>{
+   const requested=params.get("thread");
+   if(requested){
+     try{const saved=JSON.parse(sessionStorage.getItem(sourceKey+requested)||"{}");C(saved.context||"");Scope(saved.scope||"")}catch{}
+     select(requested);
+   }
+ },[]);
+ useEffect(()=>{
+   if(!threadId||running||failed||latest?.role!=="assistant")return;
+   const user=[...messages].reverse().find(m=>m.role==="user");
+   if(!user)return;
+   const textOf=(content:any):string=>typeof content==="string"?content:Array.isArray(content)?content.filter(x=>x.type==="text").map(x=>x.text||"").join("\\n"):"";
+   const question=textOf(user.content),answerText=textOf(latest.content);
+   if(!answerText)return;
+   try{
+     const storageKey="ssam-learning-events-v1";
+     const old=JSON.parse(localStorage.getItem(storageKey)||"[]");
+     const id=threadId+":"+latest.id;
+     if(old.some((x:any)=>x.id===id))return;
+     const event={id,type:"dialogue",at:Date.now(),threadId,title:context||"자유 질문",subject:"1:1 쌤",source:"1:1 쌤 대화",question,answer:answerText,scope};
+     localStorage.setItem(storageKey,JSON.stringify([event,...old].slice(0,60)));
+   }catch{}
+ },[threadId,latest?.id,running,failed,context,scope]);
+
  useEffect(()=>{
    if(!threadId||!latest||running||failed)return;
    let timer:number;

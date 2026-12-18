@@ -228,6 +228,17 @@ nav a.tutor{color:var(--indigo)}
 nav a.tutor:has(#face[data-ready=yes]) #face{view-transition-name:ssam-buddy}
 nav a.tutor:not(:has(#face[data-ready=yes])) .fallback{view-transition-name:ssam-buddy}
 @media(prefers-reduced-motion:reduce){@view-transition{navigation:none}nav a.tutor *{view-transition-name:none!important}}
+</style><style id="ssam-my-study">
+.my-hub-links{display:flex;gap:8px;overflow-x:auto;margin:12px 0 18px}
+.my-hub-links button{flex:none;border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--indigo);font-weight:600}
+#section-view .study-card{padding:15px;border:1px solid var(--line);border-radius:12px;margin:10px 0;box-shadow:var(--shadow-card)}
+#section-view .study-card h2{margin:0 0 6px}
+#section-view .study-meta{font-size:13px;line-height:20px;color:var(--dim)}
+#section-view .study-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#section-view .study-actions button,#section-view .study-actions a{border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--indigo);font-weight:600}
+#section-view .study-choice{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0}
+#section-view .study-choice[aria-pressed=true]{background:#eeedfb;border-color:var(--indigo)}
+#section-view .study-figure{width:100%;max-height:140px;background:#f5f6fa;border-radius:8px}
 </style><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
@@ -398,6 +409,7 @@ function renderClass(){
  (filtered.length?filtered.map(sampleCard).join(''):'<div class="empty">해당 상태의 예시 수업이 없어요.</div>')+'</section>'+
  (homeIds.length?'<section><h2>직접 추가한 수업</h2>'+homeIds.map(homeCard).join('')+'</section>':'')+
  '<div class="sample-note"><button data-demo-act="reset">예시 데이터 초기화</button><button data-do="홈">홈으로</button></div>';
+ $('myclass').querySelector('h1').insertAdjacentHTML('afterend','<div class="my-hub-links"><button data-nav="my-study">오늘의 내 공부</button><button data-nav="my-dialogues">나의 대화</button><button data-nav="my-wrongs">오답 복습</button></div>');
  $('myclass').insertAdjacentHTML('beforeend','<button class="outline" data-nav="timed">기간별 과정 보기</button>');
  $('myclass').insertAdjacentHTML('beforeend','<button class="outline" data-nav="personal">맞춤 학습 보기</button>');
 }
@@ -481,8 +493,9 @@ const mobileRoutes={
  together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
  missions:{title:'용돈미션',lead:'공부 목표를 제안하고 응원 현황을 확인하세요.',items:[['공부펀딩 제안','목표와 희망 금액을 정하는 경로','mission-new'],['내 미션 현황','진행 중인 목표와 응원 현황 확인','mission-status']]}
 };
-function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result','personal','personal-unit','personal-help','personal-map'].includes(r)?r:'home'}
+function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result','personal','personal-unit','personal-help','personal-map','my-study','my-dialogues','my-wrongs','review-item','material-fallback','study-summary'].includes(r)?r:'home'}
 function drawMobileRoute(){
+ if(typeof drawMyStudyRoute==='function'&&drawMyStudyRoute())return;
  if(typeof drawPersonalRoute==='function'&&drawPersonalRoute())return;
  if(typeof drawTimedRoute==='function'&&drawTimedRoute())return;
  if(typeof drawSchoolRoute==='function'&&drawSchoolRoute())return;
@@ -1096,6 +1109,93 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  document.addEventListener('submit',e=>{if(e.target.id!=='personal-search')return;e.preventDefault();st.query=e.target.querySelector('input').value.trim();route('personal')});
  addEventListener('hashchange',()=>window.drawPersonalRoute());
  document.addEventListener('DOMContentLoaded',()=>window.drawPersonalRoute());
+})();
+</script>
+<script id="ssam-my-study">
+(()=>{
+ const key='ssam-learning-events-v1',reviewKey='ssam-review-state-v1';
+ const events=()=>readStore(key,[]),reviews=()=>readStore(reviewKey,{});
+ let filter='전체',current=readStore('ssam-review-current',''),choice=null,checked=false;
+ const B=(t,a,id='',cl='')=>'<button class="'+cl+'" data-study-action="'+a+'" data-study-id="'+esc(id)+'">'+esc(t)+'</button>';
+ const head=(t,b)=>'<div class="cat-head">'+B('‹ 뒤로','back',b,'cat-small')+'<h1>'+esc(t)+'</h1></div>';
+ const note=t=>'<p class="study-meta">'+esc(t)+'</p>';
+ const actions=s=>'<div class="study-actions">'+s+'</div>';
+ const card=(t,s)=>'<section class="study-card"><h2>'+esc(t)+'</h2>'+s+'</section>';
+ const samples=()=>sampleDb.flatMap(c=>wrongIndexes(c).map(i=>({id:c.id+':'+i,course:c.id,index:i,subject:data[c.subject][0],title:c.title,unit:c.units[i][0],at:demoState[c.id].lastAt||Date.now(),source:'예시 수업',available:true}))).concat([
+  {id:'missing-paper',subject:'수학',title:'학교 시험지 4번',unit:'시험 범위',at:Date.now()-86400000,source:'원문 연결 대기 예시',available:false}
+ ]).sort((a,b)=>b.at-a.at);
+ const item=()=>samples().find(x=>x.id===current);
+ const resolved=x=>reviews()[x.id]?.resolved===true;
+ const tutorLink=x=>'../../intelligent-ui/?ssam=1&course='+encodeURIComponent(x.title)+'&unit='+encodeURIComponent(x.unit)+'&scope='+encodeURIComponent(x.id);
+ const figure=x=>{
+  if(['math-powers','math-log'].includes(x?.course))return '<svg class="study-figure" viewBox="0 0 300 110" role="img" aria-label="지수·로그 관련 개념 그래프 예시"><path d="M25 85H275M65 100V12" stroke="#929aac" fill="none"/><path d="M30 85Q115 84 160 63T260 12" stroke="#5055b1" stroke-width="3" fill="none"/><text x="270" y="101" font-size="12">x</text><text x="51" y="15" font-size="12">y</text></svg>';
+  if(x?.course==='science-cell')return '<svg class="study-figure" viewBox="0 0 300 110" role="img" aria-label="세포 구조 예시"><ellipse cx="150" cy="55" rx="70" ry="39" fill="#e4f1e9" stroke="#41865a"/><circle cx="150" cy="55" r="17" fill="#b5b5e7" stroke="#5055b1"/><text x="173" y="51" font-size="12">핵</text></svg>';
+  return '';
+ };
+ const route=r=>{if(currentMobileRoute()===r){window.drawMyStudyRoute();window.scrollTo(0,0)}else goMobileRoute(r)};
+ window.drawMyStudyRoute=()=>{
+  const r=currentMobileRoute();if(!['my-study','my-dialogues','my-wrongs','review-item','material-fallback','study-summary'].includes(r))return false;
+  const el=$('section-view');document.body.classList.remove('myview','down','nav-away');document.body.classList.add('sectionview');el.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav==='my-class')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  let html='',c=latestStudy(),x=item(),all=samples();
+  if(r==='my-study'){
+   html=head('오늘의 내 공부','my-class')+note(dateLabel(Date.now())+' · 진행 중인 학습')+
+   (c?card(c.title,note('목표 · '+c.goal)+note('남은 분량 '+(c.units.length-demoState[c.id].answers.length)+'문항 · '+c.units[demoState[c.id].answers.length][0])+
+    actions(B('마지막 질문 이어서','continue',c.id)+B('오늘 요약','summary'))):note('진행 중인 예시 수업이 없습니다.'))+
+   actions(B('나의 대화','dialogues')+B('오답 복습','wrongs'));
+  }
+  if(r==='my-wrongs'){
+   const list=all.filter(v=>filter==='전체'||(filter==='해결' ? resolved(v):!resolved(v)));
+   html=head('오답 복습','my-class')+note('예시 학습과 복습 기록')+
+   '<div class="cat-tabs">'+['전체','미해결','해결'].map(v=>'<button data-study-action="filter" data-study-id="'+v+'" aria-pressed="'+(filter===v)+'">'+v+'</button>').join('')+'</div>'+
+   (list.map(v=>card(v.title,note(v.subject+' · '+dateLabel(v.at)+' · '+v.source+' · '+(resolved(v)?'해결':'미해결'))+actions(B(v.available?'문항 복습':'원문 확인','open',v.id)))).join('')||note('해당 오답이 없어요.'));
+  }
+  if(r==='review-item'){
+   if(!x||!x.available){route('material-fallback');return true}
+   const q=sampleById(x.course).units[x.index],done=reviews()[x.id];
+   html=head('오답 문항 복습','my-wrongs')+note(x.subject+' · '+x.source+' · '+x.unit)+figure(x)+
+   card(q[1],q[2].map((v,i)=>'<button class="study-choice" data-study-action="choose" data-study-id="'+i+'" aria-pressed="'+(choice===i)+'">'+esc(v)+'</button>').join('')+
+    (checked?note((choice===q[3]?'정답이에요. 해결로 표시했어요. ':'다시 살펴봐요. ')+q[4]):'')+
+    (done?note('최근 복습 · '+dateLabel(done.at)+' · '+(done.resolved?'해결':'미해결')):'')+
+    actions(B('답 확인','check')+'<a href="'+tutorLink(x)+'">이 문항으로 1:1 쌤</a>'));
+  }
+  if(r==='material-fallback'){
+   html=head('자료를 열 수 없어요','my-wrongs')+card('원문 연결 확인',note('이 예시 문항의 원문 자료가 아직 연결되지 않았습니다. 기존 학습 기록은 유지됩니다.')+
+   actions(B('원문 다시 시도','retry-source')+B('일반 연습 열기','general')));
+  }
+  if(r==='my-dialogues'){
+   const logs=events().filter(v=>v.type==='dialogue').sort((a,b)=>b.at-a.at);
+   const examples=sampleDb.slice(0,3).map(c=>({title:c.title,subject:data[c.subject][0],unit:c.units[0][0],question:c.units[0][1],answer:c.units[0][4],at:demoState[c.id].lastAt||Date.now(),scope:c.id+':0',source:'예시 대화'}));
+   html=head('나의 대화','my-class')+note('최근 질문과 자료 출처를 확인하세요.')+
+   [...logs,...examples].map(v=>card(v.title||'자유 질문',note((v.subject||'자유 질문')+' · '+dateLabel(v.at)+' · '+(v.source||'1:1 쌤'))+
+    '<p>'+esc(v.question||'사진 질문')+'</p>'+(v.answer?'<p>'+esc(v.answer.slice(0,180))+'</p>':'')+
+    actions('<a href="../../intelligent-ui/?ssam=1'+(v.threadId?'&thread='+encodeURIComponent(v.threadId):'&course='+encodeURIComponent(v.title)+'&unit='+encodeURIComponent(v.unit||'')+'&scope='+encodeURIComponent(v.scope||''))+'">대화 열기</a>'))).join('');
+  }
+  if(r==='study-summary'){
+   html=head('오늘의 학습 요약','my-study')+card(c?.title||'학습 기록',note(c?('푼 문항 '+demoState[c.id].answers.length+'개 · 남은 문항 '+(c.units.length-demoState[c.id].answers.length)):'진행 중인 수업 없음')+
+   actions(B('오답 보기','wrongs')+B('내 수업으로','back','my-class')));
+  }
+  el.innerHTML=html;return true;
+ };
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-study-action]');if(!b)return;const a=b.dataset.studyAction,v=b.dataset.studyId;
+  if(a==='back'){route(v);return}
+  if(a==='dialogues'){route('my-dialogues');return}
+  if(a==='wrongs'){route('my-wrongs');return}
+  if(a==='summary'){route('study-summary');return}
+  if(a==='continue'){showModal('study',v);return}
+  if(a==='filter'){filter=v;window.drawMyStudyRoute();return}
+  if(a==='open'){current=v;writeStore('ssam-review-current',v);choice=null;checked=false;route(item()?.available?'review-item':'material-fallback');return}
+  if(a==='choose'){choice=+v;checked=false;window.drawMyStudyRoute();return}
+  if(a==='check'){
+   const x=item();if(!x?.available||choice===null)return;
+   const q=sampleById(x.course).units[x.index],all=reviews();all[x.id]={resolved:choice===q[3],choice,at:Date.now()};writeStore(reviewKey,all);checked=true;window.drawMyStudyRoute();return;
+  }
+  if(a==='retry-source'){if(item()?.available){route('review-item');return}show('원문 연결 상태','<p>원문 연결이 아직 준비되지 않았어요. 일반 연습을 이용할 수 있어요.</p>');return}
+  if(a==='general'){showModal('study','math-powers');return}
+ });
+ addEventListener('hashchange',()=>window.drawMyStudyRoute());
+ document.addEventListener('DOMContentLoaded',()=>window.drawMyStudyRoute());
 })();
 </script>
 </html>

@@ -247,6 +247,7 @@ with sync_playwright() as engine:
             assert page.locator('.buddy5').get_attribute('data-state')!='5'
             page.evaluate("""() => {const el=document.querySelector('.lesson-ui');window.dispatchEvent(new CustomEvent('ssam:lesson-result',{detail:{threadId:el.dataset.thread,messageId:el.dataset.message,result:'correct'}}))}""")
             page.locator('.buddy5[data-state="5"]').wait_for()
+            page.wait_for_function("JSON.parse(localStorage.getItem('ssam-learning-events-v1')||'[]').some(e=>e.type==='dialogue')")
             page.screenshot(path='evidence/lesson-dialog.png')
             page.locator('[aria-label="새 대화"]').click()
             page.locator('.actor5.hello').wait_for()
@@ -258,6 +259,15 @@ with sync_playwright() as engine:
             print('LESSON_RETRY_MOCK_RESTORE_OK',flush=True)
         page.locator('[aria-label="뒤로"]').click()
         page.locator('nav a.tutor').wait_for()
+        page.goto(base+'ssam-demo/home-review/#my-wrongs')
+        page.get_by_role('heading',name='오답 복습').wait_for()
+        page.locator('#section-view [data-study-action=open]').first.click()
+        page.locator('#section-view [data-study-action=choose]').first.click()
+        page.locator('#section-view [data-study-action=check]').click()
+        page.locator('#section-view').get_by_text('최근 복습',exact=False).wait_for()
+        page.goto(base+'ssam-demo/home-review/#my-dialogues')
+        page.get_by_role('heading',name='나의 대화').wait_for()
+        print('PASS_MOBILE_STUDY_REVIEW_DIALOGUES',width,flush=True)
         from urllib.parse import urlencode
         page.goto(base+'intelligent-ui/?'+urlencode({'ssam':'1','course':'지수와 로그','unit':'로그의 뜻','scope':'math-powers:1,math-powers:2'}))
         page.locator('.source5').get_by_text('지수와 로그',exact=False).wait_for()
