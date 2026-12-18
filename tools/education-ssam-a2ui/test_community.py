@@ -39,6 +39,12 @@ def run():
     for offer in m['offers']:m=call('a','approve',m,offer=offer['id'])
     assert m['accepted']==30000 and not m['prepaid'] and not m['paid']
     denied('a','approve',m,offer=m['offers'][0]['id'])
+    denied('b','review',m,count=5,rate=100)
+    m=call('a','review',m,count=5,rate=80)
+    assert m['review']['rate']==80 and m['paid']==0
+    assert call('d','view',m,invite=m['invite'])['review'] is None
+    assert call('b','view',m)['review']['count']==5
+    denied('a','review',m,count=5,rate=100)
     denied('b','markPaid',m)
     print('PASS sharing, capacity race, cents, revision, leave, multi-sponsor consent, payment boundary')
 if __name__=='__main__':run()

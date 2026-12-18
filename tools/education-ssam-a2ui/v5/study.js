@@ -90,7 +90,20 @@ function bookScope(c,b,initial=0){
  button('선택 범위로 과외',()=>{
    if([page,end].some(x=>!x.input.checkValidity())||end.input.value&&(!page.input.value||+end.input.value<+page.input.value)){note.textContent='시작 쪽과 마지막 쪽을 확인하세요.';return}
    startScope(c,b,selected.input.selectedIndex,page.input.value?page.input.value+'~'+(end.input.value||page.input.value)+'쪽':'');
- },'primary'),button('관련 과정',()=>preview(c,b,()=>bookScope(c,b))),button('교재 바꾸기',()=>{
+ },'primary'),button('관련 과정',()=>{
+   const index=selected.input.selectedIndex,unit=selected.input.value;
+   const body=block(b.title,el('small',[b.publisher,b.isbn,b.semester].filter(Boolean).join(' · ')),el('p','시작 단원 · '+unit));
+   const remaining=names.slice(index);
+   for(const weeks of [2,3,4]){
+     const a=block(weeks+'주 · '+remaining.length+'개 단계');
+     for(let w=0;w<weeks;w++){
+       const part=remaining.slice(Math.ceil(w*remaining.length/weeks),Math.ceil((w+1)*remaining.length/weeks));
+       a.append(el('p',(w+1)+'주 · '+(part.join(', ')||'복습과 오답 풀이')));
+     }
+     a.append(button(weeks+'주로 시작',()=>{const x=study(c,b,index);x.weeks=weeks;x.startUnit=index;startScope(c,b,index)}));body.append(a);
+   }
+   modal('이 교재로 시작하는 과정',body).append(button('기본 계획',()=>preview(c,b)),button('단원 다시 선택',()=>bookScope(c,b,index)));
+ }),button('교재 바꾸기',()=>{
    const body=el('div');body.append(el('p','현재 · '+b.title+' / '+selected.input.value),el('small','기존 진도와 쪽수는 그대로 둡니다. 새 교재의 판본과 단원을 확인하세요.'));
    alternatives.slice(0,8).forEach(x=>{
      const index=units(c,x.b).indexOf(selected.input.value);
@@ -216,7 +229,10 @@ function historyList(){
  for(const {q,date} of unresolved())body.append(block(q.text,el('small',date+' · 수학 / '+q.label),button('다시 풀기',()=>quizView(q)),button('새 문제',()=>quizView(freshQuestion(q)))));
  if(!unresolved().length)body.append(el('p','남은 오답이 없습니다.'));
  body.append(el('h3','풀이 기록'));
- for(const x of state.attempts.slice().reverse().slice(0,50))body.append(button((x.ok?'해결':'재도전')+' · '+x.date+' · '+x.q.text,()=>quizView(x.q)));
+ for(const x of state.attempts.slice().reverse().slice(0,50)){
+   const source=state.lessons.find(s=>s.code===x.lesson)?.name||state.missions.find(m=>m.id===x.q.mission)?.title||'일반 연습';
+   body.append(button((x.ok?'해결':'재도전')+' · '+x.date+' · '+x.q.subject+' · '+source+' · '+x.q.text,()=>quizView(x.q)));
+ }
  body.append(el('h3','최근 대화'));
  for(const h of state.history)body.append(button(new Date(h.at).toLocaleDateString('ko-KR')+' · '+h.context,()=>ask(h.context,true,{thread:h.id})));
  modal('대화와 오답',body).append(button('일차함수 연습',()=>quizView(questionFor())));
@@ -296,6 +312,7 @@ function personal(){
  for(const item of state.saved){
    const {c,b}=currentBook(item),a=block(item.book),p=c.plan[item.step],bar=el('progress');
    bar.max=c.plan.length;bar.value=item.step;
+   if(item.weeks)a.append(el('small',item.weeks+'주 과정 · '+units(c,b)[item.startUnit]+'부터'));
    a.append(cover(c,b),el('p',p?.title||'전 단계 완료'),el('small',Math.max(0,c.plan.length-item.step)+'단계 남음 · '+(item.updated?new Date(item.updated).toLocaleDateString('ko-KR'):'시작 전')),bar,
      actions(button(p?'이어하기':'복습',()=>{item.updated=Date.now();save();continueBook(item)},'primary'),
      button(p?'이 단계 완료':'처음부터',()=>{item.step=p?item.step+1:0;item.range='';save();render()}),
@@ -323,10 +340,11 @@ function freshQuestion(q){
  while(state.attempts.some(x=>x.q.id==='m-'+q.unit+'-'+n))n++;
  return questionFor(q.unit,n);
 }
-function unitMap(c){
+function unitMap(c,only){
  const rows=libraryBooks().filter(x=>x.c===c);
  const list=el('div');
  c.plan.forEach((p,i)=>{
+   if(only!==undefined&&i!==only)return;
    const completed=rows.filter(({b})=>state.saved.some(x=>x.book===b.title&&x.step>i)).length;
    const done=completed===rows.length;
    const papers=matchesSchool().filter(x=>x.subject===c.subject&&x.unit===p.title);

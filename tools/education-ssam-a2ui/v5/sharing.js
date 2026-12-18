@@ -84,6 +84,16 @@ function detailRoom(r,invite){
    }));
  }else{
    box.append(el('p','희망 '+won(r.amount)+' · 제안 '+won(r.proposed)+' · 동의 '+won(r.accepted)),el('p','선결제 '+won(r.prepaid)+' · 지급 '+won(r.paid)));
+   if(r.review){
+     box.append(el('p','검토 요청 · '+r.review.date+' · '+r.review.count+'문항 · 정답률 '+r.review.rate+'%'),el('small','기기 집계로 제출한 기록입니다. 지급이 확정되지 않았습니다.'));
+   }else if(r.owner&&r.accepted){
+     const m=state.missions.find(x=>x.remote===r.id);
+     if(m){
+       const stats=missionProgress(m);
+       box.append(el('small','검토를 요청하면 응원자에게 문항 수와 정답률만 공유합니다. 대화와 답안은 전송하지 않습니다.'));
+       act.append(action('학습 결과 검토 요청','review',()=>({count:stats.n,rate:stats.rate})));
+     }
+   }
    if(open&&!r.owner&&!r.member){
      const amount=field('응원 제안액',null,String(r.amount));amount.input.type='number';box.append(amount.label);
      act.append(action('응원 제안','offer',()=>({amount:+amount.input.value})));

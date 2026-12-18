@@ -33,7 +33,7 @@ def summary(r,who):
         info.update(current=shares,agreedCount=len(r['agreed']),mine=shares[people.index(who)] if mine else None,
                     after=r['amount']//(n+1),agreed=who in r['agreed'])
     else:
-        info.update(target=r['target'],score=r['score'],proposed=sum(r['offers'].values()),
+        info.update(review=r.get('review') if owner or who in r['agreed'] else None,target=r['target'],score=r['score'],proposed=sum(r['offers'].values()),
                     myOffer=r['offers'].get(who),accepted=sum(v for k,v in r['offers'].items() if k in r['agreed']),
                     prepaid=0,paid=0)
         if owner:info['offers']=[dict(id=x,amount=v,accepted=x in r['agreed']) for x,v in r['offers'].items()]
@@ -92,6 +92,10 @@ def transact(who,p):
             check(r['phase']=='confirm' and who in people and who not in r['agreed'],'다시 확인해 주세요.')
             r['agreed'].append(who)
             if len(people)==len(r['agreed']):r['phase']='awaiting_payment' if r['amount'] else 'registered'
+        elif op=='review':
+            check(owner and r['kind']=='mission' and not r.get('review'),'이미 요청했거나 권한이 없습니다.')
+            check(len(r['agreed'])>0,'동의한 응원자가 있어야 합니다.')
+            r['review']=dict(count=number(p['count'],0,100000),rate=number(p['rate'],0,100),date=date.today().isoformat())
         elif op=='approve':
             check(owner and p.get('offer') in r['offers'] and p['offer'] not in r['agreed'],'제안 금액을 확인하세요.')
             check(r['deadline']>=date.today().isoformat(),'기간이 끝났습니다.')

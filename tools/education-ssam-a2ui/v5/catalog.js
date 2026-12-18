@@ -12,6 +12,7 @@ function setView(v){view=v;limit=18;render();scrollTo(0,0)}
 function profile(){
  const name=field('학교 이름',null,state.school),region=field('지역 · 동명 학교 구분',null,state.region||'');
  const grade=field('학년',['초','중','고'].flatMap((s,i)=>Array.from({length:i?3:6},(_,n)=>s+(n+1))),state.grade);
+ grade.input.setAttribute('aria-label','학년');grade.input.id='schoolGrade';
  const results=el('div'),note=el('small','학교 검색 시 입력한 학교명만 나이스에 전달합니다. 검색이 어려우면 학교와 지역을 직접 입력하세요.');
  let selected=null,version=0;
  const invalidate=()=>{version++;selected=null;results.replaceChildren()};
@@ -89,11 +90,34 @@ function rankView(shared){
  if(connected)list.append(el('small','참여 시 앞으로 시작하는 수업의 교재 번호·학년·과목을 기기별로 7일 집계합니다.'),opt);
  modal(ranked.length?'이번 주 인기 과정':'이번 주 나의 수업',strip(...['전체','수학','영어','국어','과학','사회'].map(s=>button(s,()=>{subject=s;rankView();render()}))),list);
 }
+function academyGoal(r){
+ const t=r.course+' '+r.description;
+ return /내신|중간|기말/.test(t)?'내신':/수능|모의/.test(t)?'수능':/선행|예비/.test(t)?'선행':/기초|복습/.test(t)?'복습':'기타';
+}
+function relevant(r){
+ return (r.course+' '+r.description).replace(/\s/g,'').includes(state.grade);
+}
 function academies(c,b){
+ const goal=field('학습 목표별 보기',['전체','내신','수능','선행','복습','기타'],'전체');
+ const mine=field('내 학년이 명시된 과정만',null,'');mine.input.type='checkbox';
+ const picks=new Map(),compare=button('두 과정 비교',()=>{
+    if(picks.size!==2)return;
+    const body=el('div','','compare');
+    for(const [r,{lesson,book}] of picks){
+      const a=block(r.academy,el('p',r.course),el('small',r.report_date+' 조사 · '+r.description));
+      if(lesson&&book){
+        a.append(el('h3','쌤 자체 구성'),el('p',book.title),...lesson.plan.map(p=>el('small',p.period+' · '+p.title+' ')),button('첫 단원',()=>bookScope(lesson,book)));
+      }else a.append(el('p','연결 교재 확인 필요'));
+      body.append(a);
+    }
+    const ids=[...picks.values()].map(x=>x.book?.isbn);
+    modal('학원 과정 비교',el('small',ids[0]&&ids[0]===ids[1]?'두 재구성 과정의 교재가 같습니다.':'같은 판본으로 확인된 공통 교재가 없습니다.'),body).append(button('학원 목록',()=>academies(c,b)));
+ });
+ compare.disabled=true;
  const list=el('div'),q=field('학원명 또는 과정명',null,'');
  function draw(){
    list.replaceChildren();
-   const rows=lib.academy.filter(r=>(!c||r.subject_group.includes(c.subject))&&clean(r.academy+r.course).includes(clean(q.input.value)));
+   const rows=lib.academy.filter(r=>(!mine.input.checked||relevant(r))&&(goal.input.value==='전체'||academyGoal(r)===goal.input.value)&&(!c||r.subject_group.includes(c.subject))&&clean(r.academy+r.course).includes(clean(q.input.value)));
    const grouped=new Map();
    for(const r of rows){if(!grouped.has(r.academy))grouped.set(r.academy,[]);grouped.get(r.academy).push(r)}
    for(const [name,items] of grouped){
@@ -101,13 +125,19 @@ function academies(c,b){
      items.forEach(r=>{
        const lesson=c||courses.find(x=>r.subject_group.includes(x.subject));
        const book=b||libraryBooks().find(x=>x.c===lesson)?.b;
-       a.append(el('h3',r.course),el('p',r.description),el('small',r.report_date+' 조사 기록 · 현재 개설 여부 미확인'));
+       const check=field('비교 선택 · '+academyGoal(r),null,'');check.input.type='checkbox';check.input.checked=picks.has(r);
+       check.input.onchange=()=>{
+         if(check.input.checked&&picks.size>=2){check.input.checked=false;return}
+         if(check.input.checked)picks.set(r,{lesson,book});else picks.delete(r);
+         compare.disabled=picks.size!==2;compare.textContent='두 과정 비교 ('+picks.size+'/2)';
+       };
+       a.append(check.label,el('h3',r.course),el('p',r.description),el('small',r.report_date+' 조사 기록 · 현재 개설 여부 미확인'));
        if(lesson&&book)a.append(button('쌤 재구성 계획과 교재 비교',()=>preview(lesson,book,()=>academies(c,b),r)));
      });list.append(a);
    }
    if(!rows.length)list.append(el('p','일치하는 조사 자료가 없습니다.'));
  }
- q.input.oninput=draw;draw();modal('학원별 과정',el('small','기존 조사 자료 152건 · 제휴 및 현재 모집을 뜻하지 않습니다.'),q.label,list);
+ q.input.oninput=goal.input.onchange=mine.input.onchange=draw;draw();modal('학원별 과정',el('small','기존 조사 자료 152건 · 제휴 및 현재 모집을 뜻하지 않습니다.'),q.label,goal.label,mine.label,compare,list);
 }
 function menu(){
  modal('전체 메뉴',actions(button('학교·학년 변경',profile),button('학원별 과정',()=>academies()),button('주간 계획',weekly),button('대화·오답',historyList),button('인쇄 자료 찾기',lookupLesson),button('보관함',vault)),
@@ -137,6 +167,11 @@ function render(){
    .sort((a,b)=>Number(clean(b.b.title)===query)-Number(clean(a.b.title)===query));
  if(view==='학교족보'&&!query){paperShelf();return}
  if(query){
+   const unitHits=[];
+   for(const c of new Set(pool.map(x=>x.c)))c.plan.forEach((u,i)=>{
+     if(clean(u.title).includes(query))unitHits.push(button(c.subject+' · '+u.title,()=>unitMap(c,i)));
+   });
+   if(unitHits.length&&filter==='전체')main.append(strip(...unitHits));
    main.append(el('h2',state.grade+' · '+$('#search').value+' 검색 결과'),
      strip(...['전체','쌤','문제집','학교족보'].map(t=>button(t,()=>{filter=t;setView(view)},filter===t?'primary':''))));
    if(filter==='학교족보'||filter==='전체')paperResults(query);
@@ -173,6 +208,11 @@ function render(){
  if(!grid.children.length)main.append(el('p','일치하는 교재가 없습니다. 학년이나 과목을 바꿔 보세요.'));
  if(!home&&list.length>limit)main.append(button('더 보기',()=>{limit+=18;render()}));
  if(home){
+   const recommended=lib.academy.find(r=>relevant(r)&&list.some(x=>r.subject_group.includes(x.c.subject)));
+   if(recommended){
+     const pair=list.find(x=>recommended.subject_group.includes(x.c.subject));
+     main.append(block('학원 과정 · '+recommended.academy,el('p',recommended.course),el('small',recommended.report_date+' 조사 · 쌤 자체 구성'),button('주차별 교재와 계획',()=>preview(pair.c,pair.b,null,recommended))));
+   }
    main.append(el('h2','기간별 수업'),strip(...Object.keys(plans).map(k=>button(k,()=>period(k)))));
    const fresh=matches.filter(x=>x.b.id&&state.registered?.[x.b.id]>=datePlus(-6));
    if(fresh.length){

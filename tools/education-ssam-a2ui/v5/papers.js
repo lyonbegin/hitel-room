@@ -80,12 +80,12 @@ function paperShelf(){
 }
 async function showPaper(id,at=1,selectedNumber='',crop=[0,100]){
  const p=state.papers.find(x=>x.id===id);if(!p)return paperShelf();
- const status=el('p','시험지 여는 중…'),canvas=el('canvas','','paper'),controls=el('div'),box=el('div');
+ const status=el('p','자료 여는 중…'),canvas=el('canvas','','paper'),controls=el('div'),box=el('div');
  const a=modal(p.title,status,controls,canvas,box);
  let doc,seq=0,number=at,question=selectedNumber,start=crop[0],finish=crop[1];
  sheet.addEventListener('close',()=>{seq++;doc?.destroy()},{once:true});
  async function draw(n){
-   const ticket=++seq;
+   const ticket=++seq;canvas.width=0;send.disabled=true;
    try{
      const page=await doc.getPage(n),v=page.getViewport({scale:1}),view=page.getViewport({scale:Math.min(2,1500/Math.max(v.width,v.height))});
      const tmp=document.createElement('canvas');tmp.width=view.width;tmp.height=view.height;
@@ -93,8 +93,8 @@ async function showPaper(id,at=1,selectedNumber='',crop=[0,100]){
      if(ticket!==seq)return;
      canvas.width=tmp.width;canvas.height=tmp.height;canvas.getContext('2d').drawImage(tmp,0,0);
      number=n;status.textContent=(question?question+'번 · ':'')+n+' / '+p.pages+'쪽';
-     send.disabled=false;
-   }catch{if(ticket===seq){status.textContent='페이지를 다시 열어 주세요.';send.disabled=true}}
+     send.disabled=start===finish;status.classList.remove('problem');
+   }catch{if(ticket===seq){status.classList.add('problem');status.textContent='페이지를 다시 열어 주세요.';send.disabled=true}}
  }
  const send=button('선택 영역으로 질문',()=>{
    const selected=document.createElement('canvas');selected.width=canvas.width;selected.height=Math.max(1,canvas.height*(finish-start)/100);
@@ -118,7 +118,7 @@ async function showPaper(id,at=1,selectedNumber='',crop=[0,100]){
    box.append(top.label,bottom.label,el('small','선택 영역만 초안에 첨부합니다. 이름 등 개인정보를 제외하세요.'));
    a.append(send,button('등록 삭제',async()=>{if(!confirm('이 기기의 시험지와 등록 정보를 삭제할까요?'))return;await fileStore(id,null);if(state.last?.paper===id)delete state.last;state.papers=state.papers.filter(x=>x.id!==id);save();sheet.close();render()}));
    await draw(number);
- }catch{status.textContent='등록 파일을 열지 못했습니다.';a.append(button('다시 열기',()=>showPaper(id,at)),button('새 파일 등록',addPaper),button('일반 연습',()=>quizView(questionFor())))}
+ }catch{status.classList.add('problem');status.textContent='등록 파일을 열지 못했습니다.';a.append(button('다시 열기',()=>showPaper(id,at)),button('새 파일 등록',addPaper),button('일반 연습',()=>quizView(questionFor())))}
 }
 function compose(title){
  const books=[...new Set([title,...state.saved.map(x=>x.book)].filter(Boolean))];

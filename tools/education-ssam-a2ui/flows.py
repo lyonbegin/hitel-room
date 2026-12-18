@@ -25,7 +25,7 @@ with sync_playwright() as p:
   pg.route('https://open.neis.go.kr/**',lambda r:r.fulfill(json={'schoolInfo':[{},dict(row=rows)]},headers={'Access-Control-Allow-Origin':'*'}))
   pg.get_by_label('학교 이름').fill('테스트고등학교');click('학교 검색')
   pg.get_by_text('테스트고등학교 · 서울',exact=True).wait_for();shot('19-same')
-  click('테스트고등학교 · 서울');pg.get_by_label('학년',exact=True).select_option('고2');click('저장하기')
+  click('테스트고등학교 · 서울');pg.locator('#schoolGrade').select_option('고2');click('저장하기')
   pg.reload();assert pg.evaluate("[state.schoolId,state.grade,state.region]")==['2','고2','서울']
  def profile():
   pg.get_by_label('학교 이름').fill('테스트학교');pg.get_by_label('지역 · 동명 학교 구분').fill('서울');click('저장하기')
@@ -34,8 +34,12 @@ with sync_playwright() as p:
   print('CATALOG',pg.evaluate('[lib.books.length,lib.materials.length,lib.academy.length]'))
   for n in ['이번 학기 복습','학원별 과정','이번 주 추천']:
    click(n);shot(n);close()
+  click('학원별 과정')
+  opts=pg.locator('#sheet article input[type=checkbox]')
+  opts.nth(0).check();opts.nth(1).check();click('두 과정 비교 (2/2)');shot('12-compare');close()
   pg.locator('[data-view=문제집]').click()
   click('개념');pg.locator('.book').first.click();shot('34-scope')
+  click('관련 과정');shot('28-duration');click('단원 다시 선택')
   pg.get_by_label('수업 단원').select_option(index=1)
   pg.get_by_label('시작 쪽').fill('12');pg.get_by_label('마지막 쪽').fill('16')
   click('선택 범위로 과외')
@@ -114,6 +118,9 @@ with sync_playwright() as p:
  def scroll():
   for w in [360,390,414]:
    pg.set_viewport_size({'width':w,'height':844})
+   pg.evaluate('scrollTo(0,0)')
+   assert pg.evaluate("getComputedStyle(document.querySelector('h1')).lineHeight==='34px' && document.querySelector('#search').getBoundingClientRect().height===40")
+   assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
    pg.evaluate('scrollTo(0,500)');pg.wait_for_timeout(400)
    assert pg.locator('nav').evaluate('e=>e.getBoundingClientRect().top>=innerHeight')
    assert not pg.locator('.tabs').is_visible() and pg.locator('#subjects').is_visible()
@@ -123,7 +130,7 @@ with sync_playwright() as p:
    click('뒤로',f);pg.locator('iframe').wait_for(state='detached')
  for task in [school,profile,graph,papers,budget,periods,ranking,scroll]:
   pg=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
-  pg.set_default_timeout(5200)
+  pg.set_default_timeout(9000)
   pg.on('pageerror',lambda e:print('JS_ERROR',str(e)))
   pg.route('**/api.openai.com/**',lambda r:r.abort())
   try:

@@ -241,8 +241,10 @@ export function TutorReaction({text,photos,mode,focused,menu,pending}:{
   const reaction=mode==="listening"?7:mode==="reading"?3:menu||pending||photos?2:feedback?feedback:text?paused?6:4:focused&&!isRunning?4:
     isRunning?last?.role==="assistant"?3:2:threadError?6:finished?4:welcome?1:0;
   useEffect(()=>{player.current?.react(reaction,menu||photos?1:0,focused||text?1:0)},[reaction,menu,photos,focused,text]);
+  const retryAt=useRef(0);
   function retry(){
     if(isRunning||isLoadingMessages||last?.role!=="user")return;
+    const now=Date.now();if(now-retryAt.current<1200)return;retryAt.current=now;
     setMessages(messages.slice(0,-1));
     void processMessage({role:"user",content:last.content});
   }
