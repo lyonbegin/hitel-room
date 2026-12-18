@@ -1479,7 +1479,8 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    html=head('미션 상세','missions')+card(x.title,note(status(x)+' · '+x.source)+bar(x)+
     note('학습 '+done(x)+'/'+x.target+(x.catalogId?'개 항목':'문항')+' · 목표 '+x.target+(x.catalogId?'개':'문항'))+
     note('응원금 '+money(total(x))+' · 응원자 '+x.supporters.length+'명')+
-    (x.catalogId?note('기간 '+x.start+' ~ '+x.end+' · 통과 기준 '+x.minScore+'점 · 희망 '+money(x.amountGoal)):'')+
+    (x.catalogId?note('연결한 쌤 · '+(course(x)?.title||'수업 확인 필요'))+
+      note('기간 '+x.start+' ~ '+x.end+' · 통과 기준 '+x.minScore+'점 · 희망 '+money(x.amountGoal)):'')+
     actions((x.catalogId&&!course(x)?.enrolled?'':B(x.catalogId?'매일 일정':'연결 수업','study'))+(x.state==='pending'?B('승인 검토','review-approval'):'')+
     (['funding','active'].includes(x.state)?B('응원 요청','share')+B('응원금 선결제','support'):'')+
     (status(x)==='달성 · 지급 대기'?B('지급 확인','payout'):'')))+
