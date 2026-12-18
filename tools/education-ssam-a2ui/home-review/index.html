@@ -25,7 +25,41 @@ nav{box-shadow:none;filter:drop-shadow(0 -3px 8px #17244510);background:white;bo
 nav:before{content:"";position:absolute;left:50%;transform:translateX(-50%);width:112px;top:-19px;height:21px;background:white;clip-path:path('M 0 21 C 26 21 24 1 56 1 S 86 21 112 21 Z')}
 nav>*{font-size:12px;line-height:18px;gap:4px;height:68px;font-weight:400;color:#555a66;position:relative}nav svg{width:26px;height:26px;stroke-width:1.55}nav button:first-child{color:#303582;font-weight:600}nav a.tutor{padding-bottom:9px;font-weight:600}canvas,.fallback{top:-15px;filter:drop-shadow(0 3px 4px #393b9b25)}.down nav{transform:translate(-50%,160%)}.line .cover{height:58px;box-shadow:0 2px 6px #0002}.line{font-size:14px;text-align:left}.line b{white-space:nowrap}.pick p{font-weight:400;color:#535d70}.pick{padding-bottom:4px}#content .cover{height:140px;margin:20px auto}#content .line .cover{height:54px;margin:0}
 @media(max-width:370px){:root{--space:16px}.tabs{gap:22px}#subjects{font-size:14px}.slide strong{font-size:21px}.short{font-size:12px}}
-nav a.tutor:active{transform:scale(.9)}</style><style>#myclass{padding:0 20px 32px}#myclass h1{font-size:26px;color:#162337;margin:24px 0 8px}#myclass h2{margin:28px 0 12px}#myclass .coursebox{border:1px solid #e2e5eb;border-radius:12px;padding:18px;margin:12px 0}#myclass .coursehead{display:flex;gap:16px;align-items:center}#myclass .coursehead img{width:66px;height:90px}#myclass .muted{color:#666b75;font-size:13px}#myclass .coursehead b{font-size:17px}#myclass .empty{padding:48px 12px;text-align:center;color:#666b75}#myclass .tabs2{display:flex;border-bottom:1px solid #ddd;gap:24px;margin-top:24px}#myclass .tabs2 button{padding:12px 0}#myclass .tabs2 .selected{border-bottom:2px solid #5055b1;color:#5055b1;font-weight:700}body.myview nav button:first-child{color:#555a66;font-weight:400}body.myview nav button:nth-child(2){color:#303582;font-weight:700}body.myview main{padding-top:1px}body.myview main> :not(#myclass){display:none}body.myview #myclass{display:block}#myclass[hidden]{display:none}#myclass .primary{margin-top:14px}#myclass .remove{color:#777;font-size:12px;margin-top:12px}#myclass .details{border-top:1px solid #eee;margin-top:18px;padding-top:12px}#myclass summary{cursor:pointer;padding:10px 0;font-weight:600}</style>
+nav a.tutor:active{transform:scale(.9)}</style><style>
+/* My Classes uses the home typography, cover, colors and primary button. */
+#myclass{padding:24px var(--space) 32px;--line:#e6e8ed;--soft:#f5f6fa}
+#myclass h1{margin:0 0 4px;font-size:clamp(21px,5.95cqw,28px);line-height:1.35;font-weight:700;color:#17365a}
+#myclass h2{margin:0;font-size:20px;line-height:30px;letter-spacing:-.01em}
+#myclass .mc-muted{color:var(--dim);font-size:13px;line-height:20px}
+#myclass .tabs2{display:flex;gap:24px;border-bottom:1px solid var(--line);margin:24px 0}
+#myclass .tabs2 button{padding:10px 0;border-bottom:2px solid transparent;color:#555a66}
+#myclass .tabs2 .selected{border-color:var(--indigo);color:var(--indigo);font-weight:700}
+#myclass .coursebox{border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 3px 10px #28305006}
+#myclass .coursehead{display:flex;gap:16px;align-items:center}
+#myclass .coursehead .cover{width:60px;height:82px;flex:none}
+#myclass .coursehead strong{display:block;font-size:17px;line-height:25px;font-weight:700}
+#myclass .status{display:inline-block;color:var(--indigo);background:#f0f0fb;border-radius:12px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:600;margin-bottom:5px}
+#myclass .courseinfo{margin-top:16px;padding:12px;background:var(--soft);border-radius:9px}
+#myclass .courseinfo p+p{margin-top:5px}
+#myclass .primary{margin-top:14px}
+#myclass .coursefoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+#myclass details{flex:1}
+#myclass summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 0}
+#myclass .remove{color:var(--dim);font-size:13px;padding:8px 0}
+#myclass .empty{text-align:center;padding:38px 16px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+#myclass .empty p{margin:8px 0 0}
+#myclass .empty .primary{max-width:300px;margin:16px auto 0}
+#myclass .recent{border:1px solid #dfe1f4;border-radius:12px;background:#f5f5fd;padding:16px;margin-bottom:24px}
+#myclass .recent .resume{width:100%;margin:12px 0 0;background:white}
+#myclass .recent .mini{width:60px;height:64px;flex:none}
+#myclass .recent .mini .cover{height:52px}
+body.myview nav button:first-child{color:#555a66;font-weight:400}
+body.myview nav button:nth-child(2){color:#303582;font-weight:700}
+body.myview main{padding-top:1px}
+body.myview main> :not(#myclass){display:none}
+body.myview #myclass{display:block}
+#myclass[hidden]{display:none}
+</style>
 <main><section id="myclass" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header>
 <div class="row tabs"><button class="brand" data-do="홈">쌤</button><button data-do="문제집">문제집</button><button data-do="학교족보">학교족보</button><button aria-label="전체 메뉴" data-do="전체 메뉴" data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
@@ -65,11 +99,47 @@ addEventListener('scroll',scrollState,{passive:true});addEventListener('resize',
 <script src="./rive.js"></script><script>
 if(window.rive&&!matchMedia('(prefers-reduced-motion: reduce)').matches){rive.RuntimeLoader.setWasmUrl('../ssam-assets/rive.wasm');const mascot=new rive.Rive({src:'../ssam-assets/ssam-v5.riv',canvas:$('face'),autoplay:true,stateMachines:'SSAM Reaction',onLoad:()=>{document.querySelector('.fallback').style.display='none';$('face').dataset.ready='yes'}})}
 </script><script>
-const savedKey='ssam-home-enrolled-v1';
+const savedKey='ssam-home-enrolled-v1', activityKey='ssam-home-class-activity-v1';
+const goals=[
+ '지수와 로그의 성질을 이해하고 식에 적용하기',
+ '핵심 어휘의 뜻을 문맥에서 파악하고 독해에 적용하기',
+ '문단의 중심 문장과 답의 근거 찾기',
+ '세포의 구조와 각 부분의 역할 연결하기',
+ '현대사회와 윤리의 쟁점을 관점별로 설명하기'
+];
 function enrolled(){try{return JSON.parse(localStorage.getItem(savedKey)||'[]').filter(i=>Number.isInteger(i)&&data[i])}catch{return []}}
 function saveCourses(a){localStorage.setItem(savedKey,JSON.stringify(a))}
+function activity(){try{return JSON.parse(localStorage.getItem(activityKey)||'{}')||{}}catch{return {}}}
+function saveActivity(a){localStorage.setItem(activityKey,JSON.stringify(a))}
 let classFilter='all';
-function renderClass(){const active=location.hash==='#my-class';document.body.classList.toggle('myview',active);$('myclass').hidden=!active;if(!active){scrollState();return}document.body.classList.remove('down');document.querySelector('nav').inert=false;let ids=enrolled();$('myclass').innerHTML='<h1>내 수업</h1><p class="muted">선택한 수업을 한곳에서 이어가세요.</p><div class="tabs2"><button data-classfilter="all" class="'+(classFilter==='all'?'selected':'')+'">전체 '+ids.length+'</button><button data-classfilter="active" class="'+(classFilter==='active'?'selected':'')+'">수강 중 '+ids.length+'</button></div>'+(!ids.length?'<div class="empty"><h2>아직 시작한 수업이 없어요</h2><p>나에게 맞는 쌤을 찾아 공부를 시작해 보세요.</p><button class="primary" data-do="홈">쌤 찾아보기</button></div>':'<h2>이어서 공부하기</h2>'+ids.map(i=>{let x=data[i],book=catalogue[x[0]][0];return '<article class="coursebox"><div class="coursehead">'+cover(i)+'<div><p class="muted">'+x[0]+' · 겨울방학 특강</p><b>'+x[2]+'</b><p class="muted">수업 등록됨</p></div></div><a class="primary" href="../../intelligent-ui/?ssam=1&course='+encodeURIComponent(x[2]+' · '+book.title)+'">1:1 쌤으로 공부하기</a><div class="details"><details><summary>연결 교재</summary><p>'+book.title+'</p></details><details><summary>학습 기록 · 오답 · 진도</summary><p class="muted">학습 데이터 연동 전입니다.</p></details></div><button class="remove" data-remove="'+i+'">수업 삭제</button></article>'}).join(''))}
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.save!==undefined){let i=+b.dataset.save;saveCourses([...new Set([...enrolled(),i])]);$('sheet').close();location.hash='my-class';renderClass()}if(b.dataset.remove!==undefined){saveCourses(enrolled().filter(i=>i!==+b.dataset.remove));renderClass()}if(b.dataset.classfilter){classFilter=b.dataset.classfilter;renderClass()}});
+function courseUrl(i){return '../../intelligent-ui/?ssam=1&course='+encodeURIComponent(data[i][2]+' · '+catalogue[data[i][0]][0].title)}
+function renderClass(){
+ const active=location.hash==='#my-class';
+ document.body.classList.toggle('myview',active);$('myclass').hidden=!active;
+ if(!active){scrollState();return}
+ document.body.classList.remove('down');document.querySelector('nav').inert=false;
+ const ids=enrolled(), a=activity(), studying=ids.filter(i=>a[i]&&a[i].openedAt);
+ const recent=studying.slice().sort((x,y)=>a[y].openedAt-a[x].openedAt)[0];
+ const visible=classFilter==='active'?studying:ids;
+ const recentHtml=recent===undefined?'':'<section class="recent"><h2>이어서 공부하기</h2><a class="resume" data-class-open="'+recent+'" href="'+courseUrl(recent)+'"><span class="mini">'+cover(recent)+'</span><span><b>'+data[recent][2]+'</b><span>최근 열어본 수업</span></span></a></section>';
+ const cards=visible.map(i=>{
+  const x=data[i],book=catalogue[x[0]][0],started=!!a[i]?.openedAt;
+  return '<article class="coursebox"><div class="coursehead">'+cover(i)+'<div><span class="status">'+(started?'수강 중':'시작 전')+'</span><strong>'+x[2]+'</strong><p class="mc-muted">'+x[0]+' · '+book.title+'</p></div></div>'+
+  '<div class="courseinfo"><p><b>단원 목표</b></p><p class="mc-muted">'+goals[i]+'</p><p class="mc-muted">남은 분량 · 학습 기록 연동 후 확인</p></div>'+
+  '<a class="primary" data-class-open="'+i+'" href="'+courseUrl(i)+'">'+(started?'1:1 쌤으로 이어하기':'1:1 쌤으로 시작하기')+'</a>'+
+  '<div class="coursefoot"><details><summary>교재·학습 기록</summary><p class="mc-muted">'+book.title+'</p><p class="mc-muted">오답과 마지막 질문은 학습 데이터 연동 후 확인할 수 있어요.</p></details><button class="remove" data-remove="'+i+'">수업 삭제</button></div></article>';
+ }).join('');
+ $('myclass').innerHTML='<h1>내 수업</h1><p class="mc-muted">선택한 수업을 한곳에서 이어가세요.</p>'+
+ '<div class="tabs2" role="tablist"><button role="tab" aria-selected="'+(classFilter==='all')+'" data-classfilter="all" class="'+(classFilter==='all'?'selected':'')+'">전체 '+ids.length+'</button><button role="tab" aria-selected="'+(classFilter==='active')+'" data-classfilter="active" class="'+(classFilter==='active'?'selected':'')+'">수강 중 '+studying.length+'</button></div>'+
+ recentHtml+(visible.length?'<section><h2>수업 목록</h2>'+cards+'</section>':'<div class="empty"><h2>'+(ids.length?'수강 중인 수업이 없어요':'아직 시작한 수업이 없어요')+'</h2><p class="mc-muted">'+(ids.length?'전체에서 시작할 수업을 골라 주세요.':'나에게 맞는 쌤을 찾아 공부를 시작해 보세요.')+'</p><button class="primary" '+(ids.length?'data-classfilter="all"':'data-do="홈"')+'>'+(ids.length?'전체 수업 보기':'쌤 찾아보기')+'</button></div>');
+}
+document.addEventListener('click',e=>{
+ const link=e.target.closest('[data-class-open]');
+ if(link){const i=+link.dataset.classOpen,a=activity();a[i]={openedAt:Date.now()};saveActivity(a);return}
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.save!==undefined){let i=+b.dataset.save;saveCourses([...new Set([...enrolled(),i])]);$('sheet').close();classFilter='all';location.hash='my-class';renderClass()}
+ if(b.dataset.remove!==undefined){const i=+b.dataset.remove,a=activity();delete a[i];saveActivity(a);saveCourses(enrolled().filter(n=>n!==i));renderClass()}
+ if(b.dataset.classfilter){classFilter=b.dataset.classfilter;renderClass()}
+});
 addEventListener('hashchange',()=>{scrollTo(0,0);renderClass()});renderClass();
 </script></html>
