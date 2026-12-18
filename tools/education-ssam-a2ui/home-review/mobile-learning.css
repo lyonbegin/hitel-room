@@ -1,0 +1,725 @@
+/* Mobile reading and learning surfaces. The storefront has its own layout. */
+body.sectionview:not(.store-view) {
+  --learn-ink: #171717;
+  --learn-muted: #626262;
+  --learn-line: #e3e3e3;
+  --learn-soft: #f5f5f5;
+  --learn-green: #00836c;
+  --learn-tint: #edf6f2;
+  --indigo: var(--learn-green);
+  --ink: var(--learn-ink);
+  --dim: var(--learn-muted);
+  --line: var(--learn-line);
+  --soft: var(--learn-soft);
+  --positive: var(--learn-green);
+  --shadow-card: none;
+  --shadow-overlay: 0 8px 24px #0002;
+  background: #f4f4f4;
+}
+:where(body.sectionview:not(.store-view)) main {
+  background: #fff;
+  box-shadow: none;
+}
+:where(body.sectionview:not(.store-view)) #section-view {
+  padding: 0 16px calc(32px + env(safe-area-inset-bottom, 0px));
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 55px;
+  margin: 0 -16px 18px;
+  padding: env(safe-area-inset-top, 0px) 12px 0;
+  background: #fff;
+  border-bottom: 1px solid var(--learn-line);
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-head h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -.02em;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-head button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 44px;
+  border: 0;
+  padding: 0 3px;
+  background: transparent;
+  color: #343434;
+  font-size: 13px;
+  font-weight: 500;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-menu svg {
+  width: 22px;
+  height: 22px;
+}
+:where(body.sectionview:not(.store-view)) #section-view h2 {
+  color: var(--learn-ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -.02em;
+}
+:where(body.sectionview:not(.store-view)) #section-view h3 {
+  color: var(--learn-ink);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 700;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .cat-muted, .time-meta, .personal-meta, .study-meta, .group-meta, .mission-meta, .rem-meta
+) {
+  color: var(--learn-muted);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-head + p {
+  margin: 0 0 16px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-tabs {
+  gap: 6px;
+  margin: 10px 0 14px;
+  padding: 1px 0 4px;
+  scrollbar-width: none;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-tabs button {
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 1px solid #f2f2f2;
+  border-radius: 20px;
+  background: #f2f2f2;
+  color: #444;
+  font-size: 13px;
+  font-weight: 500;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-tabs button[aria-pressed=true] {
+  border-color: #333;
+  background: #333;
+  color: #fff;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 10px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-search input {
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid #bdbdbd;
+  border-radius: 22px;
+  background: #fff;
+  padding: 8px 15px;
+  color: var(--learn-ink);
+  font-size: 15px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-search button {
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 20px;
+  background: var(--learn-green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-block {
+  margin: 22px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--learn-line);
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-block > h2 {
+  margin: 0 0 10px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-row,
+:where(body.sectionview:not(.store-view)) #section-view .map-row {
+  width: 100%;
+  min-height: 54px;
+  gap: 12px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--learn-line);
+  background: #fff;
+  text-align: left;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-row strong,
+:where(body.sectionview:not(.store-view)) #section-view .map-row b {
+  color: var(--learn-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 23px;
+  overflow-wrap: anywhere;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-row .cover {
+  width: 50px;
+  height: 70px;
+  object-fit: contain;
+  box-shadow: none;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-row > span,
+:where(body.sectionview:not(.store-view)) #section-view .map-row > span {
+  color: #777;
+  font-size: 20px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-tile {
+  min-width: 0;
+  min-height: 64px;
+  padding: 11px 12px;
+  border: 1px solid var(--learn-line);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: none;
+  text-align: left;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-tile strong {
+  color: var(--learn-ink);
+  font-size: 16px;
+  line-height: 23px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-grid .cat-tile {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-content: center;
+  column-gap: 9px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 64px;
+  border-radius: 3px;
+  background: var(--learn-soft);
+  color: #6d6d6d;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-glyph svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.6;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-grid .learn-glyph {
+  grid-row: span 2;
+  width: 34px;
+  height: 34px;
+  align-self: center;
+  border-radius: 6px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-grid .learn-glyph svg {
+  width: 19px;
+  height: 19px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-grid .cat-muted {
+  grid-column: 2;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-rail {
+  gap: 10px;
+  margin: 8px 0;
+  padding: 2px 0 6px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-rail .cat-tile {
+  flex-basis: 72%;
+  background: #fff;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-empty {
+  padding: 20px 14px;
+  border: 1px solid var(--learn-line);
+  border-radius: 7px;
+  background: var(--learn-soft);
+  color: var(--learn-muted);
+  font-size: 14px;
+}
+/* Real covers lead the book discovery screen. */
+:where(body.sectionview:not(.store-view)) #section-view .learn-showcase {
+  margin: 20px 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--learn-line);
+  border-bottom: 1px solid var(--learn-line);
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-showcase-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-showcase-head button {
+  color: var(--learn-green);
+  font-size: 13px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-book-rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-book-rail button {
+  flex: 0 0 calc((100% - 24px) / 3);
+  min-width: 0;
+  text-align: left;
+  scroll-snap-align: start;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-book-rail .cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  border-radius: 1px;
+  background: var(--learn-soft);
+  box-shadow: 0 2px 4px #0002;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-book-rail strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 7px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-book-rail small {
+  display: block;
+  color: var(--learn-muted);
+  font-size: 12px;
+}
+/* Book and preview headers use a compact cover and a separate text column. */
+:where(body.sectionview:not(.store-view)) #section-view .learn-hero {
+  display: flex;
+  gap: 15px;
+  align-items: flex-start;
+  padding: 15px 0 18px;
+  border-bottom: 1px solid var(--learn-line);
+  margin-bottom: 16px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-hero > :is(.cat-cover,.learn-glyph) {
+  flex: none;
+  width: 72px;
+  height: 96px;
+  margin: 0;
+  object-fit: contain;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-hero > div {
+  min-width: 0;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-hero h2 {
+  margin: 1px 0 5px;
+  font-size: 20px;
+  line-height: 28px;
+}
+/* Learning plans, group rooms, missions and alerts. */
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .school-box, .time-card, .personal-card, .study-card, .group-card, .mission-card, .rem-card
+) {
+  margin: 12px 0;
+  padding: 15px 0;
+  border: 0;
+  border-bottom: 1px solid var(--learn-line);
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .school-box, .time-card, .personal-card, .study-card, .group-card, .mission-card, .rem-card
+) > h2 {
+  margin: 0 0 5px;
+}
+:where(body.sectionview:not(.store-view)) #section-view[data-learning-route=timed-detail] .time-card {
+  position: relative;
+  padding-left: 14px;
+  border-left: 2px solid #b6d9cd;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(.time-track,.mission-progress) {
+  height: 6px;
+  overflow: hidden;
+  margin: 10px 0;
+  border-radius: 6px;
+  background: #e7e7e7;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(.time-track,.mission-progress) i {
+  display: block;
+  height: 100%;
+  background: var(--learn-green);
+}
+:where(body.sectionview:not(.store-view)) #section-view .group-badge {
+  margin: 2px 0 7px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--learn-tint);
+  color: #276452;
+  font-size: 12px;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view .group-seats {
+  gap: 4px;
+  margin: 10px 0 6px;
+}
+:where(body.sectionview:not(.store-view)) #section-view .group-seats i {
+  height: 6px;
+  border-radius: 5px;
+  background: #e8e8e8;
+}
+:where(body.sectionview:not(.store-view)) #section-view .group-seats i.filled {
+  background: var(--learn-green);
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .school-actions, .time-actions, .personal-actions, .study-actions,
+  .group-actions, .mission-actions, .rem-actions
+) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0 2px;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .school-actions, .time-actions, .personal-actions, .study-actions,
+  .group-actions, .mission-actions, .rem-actions
+) :is(button,a):not(.primary) {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #d4d4d4;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--learn-green);
+  font-size: 13px;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view .primary {
+  min-height: 44px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--learn-green);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view .primary:not(form *) {
+  margin-top: 10px;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .time-actions,.group-actions,.mission-actions,.school-actions
+) .primary {
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  padding: 7px 13px;
+}
+/* Search filters and accessible form controls. */
+:where(body.sectionview:not(.store-view)) #section-view .school-controls {
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .school-controls label, .group-form label, .mission-form label, .rem-form label
+) {
+  color: #454545;
+  font-size: 14px;
+  font-weight: 500;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .school-controls, .group-form, .mission-form, .rem-form
+) :is(input:not([type=checkbox]),select,textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 9px 11px;
+  border: 1px solid #c8c8c8;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--learn-ink);
+  font: inherit;
+  font-size: 16px;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .group-form,.mission-form,.rem-form
+) label {
+  display: block;
+  margin: 14px 0;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .school-check, .rem-form label:has(input[type=checkbox])
+) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--learn-line);
+}
+:where(body.sectionview:not(.store-view)) #section-view input[type=checkbox] {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--learn-green);
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .time-choice,.personal-answer,.study-choice
+) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #d6d6d6;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--learn-ink);
+  text-align: left;
+  font-size: 15px;
+  line-height: 22px;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(
+  .time-choice,.personal-answer,.study-choice
+)[aria-pressed=true] {
+  border-color: var(--learn-green);
+  background: var(--learn-tint);
+  color: #17614e;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(.time-feedback,.cat-empty) {
+  background: var(--learn-soft);
+  color: var(--learn-ink);
+}
+:where(body.sectionview:not(.store-view)) #section-view .study-figure {
+  max-height: 160px;
+  margin: 12px 0;
+  border: 1px solid var(--learn-line);
+  border-radius: 5px;
+  background: #fafafa;
+}
+/* Recruitment and funding cards keep status, progress and actions together. */
+:where(body.sectionview:not(.store-view)) #section-view :is(.group-card,.mission-card) {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--learn-line);
+  border-radius: 8px;
+  background: #fff;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-status {
+  display: inline-block;
+  margin: 3px 3px 3px 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--learn-tint);
+  color: #276452;
+  font-size: 12px;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-track {
+  display: flex;
+  gap: 4px;
+  margin: 9px 0;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-track i {
+  flex: 1;
+  height: 5px;
+  border-radius: 4px;
+  background: #e5e5e5;
+}
+:where(body.sectionview:not(.store-view)) #section-view .learn-track i.done {
+  background: var(--learn-green);
+}
+:where(body.sectionview:not(.store-view)) #section-view[data-learning-route=timed] .time-card {
+  margin: 9px 0;
+  padding: 13px 0;
+}
+:where(body.sectionview:not(.store-view)) #section-view .cat-row .learn-glyph {
+  flex: none;
+}
+:where(body.sectionview:not(.store-view)) #section-view[data-learning-route=rank] .cat-row > .cat-row {
+  padding: 0;
+  border: 0;
+}
+:where(body.sectionview:not(.store-view)) #section-view[data-learning-route=rank] .cat-row > b {
+  min-width: 26px;
+  color: var(--learn-green);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+:where(body.sectionview:not(.store-view)) #section-view[data-learning-route=book-detail] .cat-block {
+  counter-reset: learn-unit;
+}
+:where(body.sectionview:not(.store-view)) #section-view[data-learning-route=book-detail] [data-cat-action=unit]::before {
+  counter-increment: learn-unit;
+  content: counter(learn-unit, decimal-leading-zero);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--learn-soft);
+  color: #505050;
+  font-size: 13px;
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) #section-view [data-cat-action=save-book].primary {
+  border: 1px solid #a9cfc1;
+  background: #fff;
+  color: var(--learn-green);
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(.paper-preview,.rem-print) {
+  padding: 16px;
+  border: 1px solid #d5d5d5;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 2px 5px #0000000b;
+}
+:where(body.sectionview:not(.store-view)) #section-view :is(.paper-preview,.rem-print) .question {
+  padding: 12px 0;
+  border-top: 1px solid var(--learn-line);
+  break-inside: avoid;
+}
+:where(body.sectionview:not(.store-view)) nav {
+  border-top: 1px solid var(--learn-line);
+  background: #fff;
+  filter: none;
+  box-shadow: none;
+}
+:where(body.sectionview:not(.store-view)) nav:before {display: none}
+:where(body.sectionview:not(.store-view)) nav > * {
+  height: 58px;
+  gap: 3px;
+  color: #555;
+  font-size: 12px;
+  font-weight: 400;
+}
+:where(body.sectionview:not(.store-view)) nav svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.6;
+}
+:where(body.sectionview:not(.store-view)) nav [aria-current=page] {
+  color: var(--learn-green);
+  font-weight: 600;
+}
+:where(body.sectionview:not(.store-view)) nav a.tutor {
+  justify-content: flex-end;
+  padding: 0;
+  color: #555;
+}
+:where(body.sectionview:not(.store-view)) nav a.tutor :is(canvas,.fallback) {
+  top: 4px;
+  left: 50%;
+  width: 36px;
+  height: 25px;
+  transform: translateX(-50%);
+  filter: none;
+}
+/* Dialogs share the mobile sheet treatment on every page. */
+body:has(dialog[open]) {overflow: hidden}
+dialog:is(#sheet,#class-dialog) {
+  --indigo: #00836c;
+  --line: #e3e3e3;
+  --dim: #626262;
+  --soft: #f5f5f5;
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 520px);
+  max-width: none;
+  max-height: calc(85dvh - env(safe-area-inset-top, 0px));
+  margin: 0 auto;
+  padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 -5px 24px #0002;
+}
+dialog:is(#sheet,#class-dialog)::backdrop {background: #0006}
+dialog:is(#sheet,#class-dialog) > .row {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 56px;
+  margin: 0 -16px 12px;
+  padding: 0 16px;
+  background: #fff;
+  border-bottom: 1px solid #e3e3e3;
+}
+dialog:is(#sheet,#class-dialog) > .row h2 {
+  color: #171717;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+dialog:is(#sheet,#class-dialog) > .row button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 44px;
+  font-size: 26px;
+  color: #444;
+}
+dialog :is(.primary,button.primary) {
+  border-radius: 5px;
+  background: #00836c;
+  color: white;
+  font-weight: 600;
+}
+dialog :is(input:not([type=checkbox]),select,textarea) {
+  border-color: #c8c8c8;
+  border-radius: 5px;
+  background: #fff;
+}
+dialog #content .nav-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid #e3e3e3;
+  border-radius: 0;
+  color: #171717;
+  text-align: left;
+  font-size: 16px;
+}
+dialog #content .learn-sheet-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: #f3f3f3;
+  color: #555;
+}
+dialog #content .learn-sheet-icon svg {width: 19px; height: 19px}
+dialog #content .learn-menu-group {
+  margin: 18px 0 4px;
+  color: #626262;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+@media(max-width: 370px) {
+  :where(body.sectionview:not(.store-view)) #section-view {padding-inline: 14px}
+  :where(body.sectionview:not(.store-view)) #section-view .cat-head {
+    margin-inline: -14px;
+    padding-inline: 10px;
+  }
+}
+@media(prefers-reduced-motion: reduce) {
+  dialog:is(#sheet,#class-dialog) {scroll-behavior: auto}
+}

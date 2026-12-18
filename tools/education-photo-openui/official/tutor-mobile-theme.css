@@ -1,0 +1,97 @@
+/* SSAM's teacher surface keeps the OpenUI renderer and controls. */
+html.lesson5 .lesson-ui,
+.hitel-tutor-shell {
+  --ssam-tutor-theme: mobile-storefront;
+  --openui-font-body: "Noto Sans KR Variable", "Apple SD Gothic Neo", sans-serif;
+  --openui-font-heading: "Noto Sans KR Variable", "Apple SD Gothic Neo", sans-serif;
+  --openui-interactive-accent-default: #00836c;
+  --openui-interactive-accent-hover: #006c59;
+  --openui-interactive-accent-pressed: #005c4c;
+  --openui-border-interactive-selected: #00836c;
+  --openui-chat-user-response-bg: #edf6f2;
+  --openui-chat-user-response-text: #172b25;
+  --openui-text-brand: #00836c;
+}
+html.lesson5 #root {width: min(100%, 520px) !important}
+html.lesson5 .lesson-ui {
+  width: min(100%, 520px);
+  color: #171717;
+  font-family: "Noto Sans KR Variable", "Apple SD Gothic Neo", sans-serif;
+  letter-spacing: -.01em;
+}
+html.lesson5 .lesson-ui header {
+  color: #242424;
+  border-bottom-color: #e3e3e3;
+}
+html.lesson5 .lesson-ui header b {
+  color: #171717;
+  font-size: 19px;
+  font-weight: 700;
+}
+html.lesson5 .lesson-ui .actor5 h1 {
+  color: #171717;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+html.lesson5 .lesson-ui .source5 {
+  border: 1px solid #e1e1e1;
+  border-radius: 6px;
+  background: #f5f5f5;
+  color: #454545;
+}
+html.lesson5 .lesson-ui .entry5,
+.hitel-tutor-shell .hitel-tutor-input-frame {
+  border: 1px solid #bdbdbd;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: none;
+}
+html.lesson5 .lesson-ui .entry5:focus-within,
+.hitel-tutor-shell .hitel-tutor-input-frame:focus-within {
+  border-color: #00836c;
+}
+html.lesson5 .lesson-ui :is(.level5,.status5),
+.hitel-tutor-shell .hitel-effort input {
+  color: #007561;
+  accent-color: #00836c;
+}
+html.lesson5 .lesson-ui .row5 .send5 {
+  background: #00836c;
+  color: #fff;
+}
+html.lesson5 .lesson-ui .row5 .send5:disabled {
+  background: #d5d9d7;
+  color: #fff;
+  opacity: 1;
+}
+html.lesson5 .lesson-ui .veil5 section {
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  border-top: 1px solid #e3e3e3;
+}
+html.lesson5 .lesson-ui .veil5 input {accent-color: #00836c}
+html.lesson5 .lesson-ui .veil5 section .apply5 {
+  background: #00836c;
+  border-radius: 6px;
+  color: #fff;
+}
+html.lesson5 .lesson-ui .steps5 button[aria-pressed=true] {color: #007561}
+html.lesson5 .lesson-ui .quiz5 button {
+  border-color: #d6d6d6;
+  border-radius: 5px;
+  background: #fff;
+}
+html.lesson5 .lesson-ui .quiz5 button[aria-pressed=true] {
+  border-color: #00836c;
+  background: #edf6f2;
+  color: #17614e;
+}
+html.lesson5 .openui-agent-thread-message-user__content,
+html.lesson5 .openui-shell-thread-message-user__content {
+  background: #edf6f2 !important;
+  color: #172b25 !important;
+}
+html.lesson5 .openui-shell-thread-message-assistant__content:before {color: #007561}
+@media (prefers-reduced-motion: reduce) {
+  html.lesson5 .lesson-ui * {scroll-behavior: auto !important}
+}

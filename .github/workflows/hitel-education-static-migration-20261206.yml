@@ -225,6 +225,7 @@ jobs:
           python solver-overlay/tools/education-ssam-a2ui/smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/demo-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/course-catalog-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
+          python solver-overlay/tools/education-ssam-a2ui/mobile-learning-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
       - name: Audit SSAM v5 mobile criteria at three widths
         run: |
           set -euo pipefail
@@ -271,6 +272,12 @@ jobs:
               curl -fsSL "$base/ssam/ssam.js" | grep -q "fixed-html-dom"
               grep -q "curriculum-content-json-v2" /tmp/hitel-version.json
               curl -fsSL "$base/ssam-demo/" | grep -q "ssam-demo/_next/"
+              curl -fsSL "$base/ssam-demo/home-review/?browse=1" -o /tmp/ssam-home.html
+              grep -q "mobile-learning.css?v=1" /tmp/ssam-home.html
+              curl -fsSL "$base/ssam-demo/home-review/mobile-learning.js?v=1" -o /tmp/ssam-learning.js
+              grep -q "learn-showcase" /tmp/ssam-learning.js
+              curl -fsSL "$base/intelligent-ui/app.css?v=ssam-mobile-1" -o /tmp/ssam-tutor.css
+              grep -q -- "--ssam-tutor-theme" /tmp/ssam-tutor.css
               grep -q "official-a2ui-rive-v4" /tmp/hitel-version.json
               curl -fsSL "$base/ssam-demo/quality-report.html" -o /tmp/ssam-quality.html
               grep -q 'SSAM v5 모바일 검수' /tmp/ssam-quality.html

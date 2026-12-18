@@ -7,6 +7,8 @@ target.mkdir(parents=True,exist_ok=True)
 base='/hitel-room/education/intelligent-ui'
 for name in ('pages-transport.ts','upstream-entry.tsx','tutor-composer.tsx','tutor-composer.css','tutor-questions.json'):
     shutil.copy2(here/name,src/'src'/name)
+with (src/'src'/'tutor-composer.css').open('a', encoding='utf-8') as css:
+    css.write('\n' + (here/'tutor-mobile-theme.css').read_text(encoding='utf-8'))
 # Generate a separate teacher entry from the pinned Home. Original page and gallery
 # remain unchanged and accessible through ?sample=1 and /gallery/.
 home=(src/'src/app/page.tsx').read_text()
@@ -34,7 +36,7 @@ shutil.copy2(src/'LICENSE',target/'LICENSE')
 worker=src/'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs'
 if worker.exists():
     d=target/'maplibre-gl/dist';d.mkdir(parents=True,exist_ok=True);shutil.copy2(worker,d/worker.name)
-html=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Intelligent UI</title><link rel="stylesheet" href="{base}/app.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"><style>body{{font-family:Inter,system-ui,sans-serif}}#root{{width:100%;height:100%}}</style></head><body><div id="root"></div><script type="module" src="{base}/app.js"></script></body></html>"""
+html=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Intelligent UI</title><link rel="stylesheet" href="{base}/app.css?v=ssam-mobile-1"><link rel="stylesheet" href="/hitel-room/education/ssam-demo/home-review/noto-sans-kr/index.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"><style>body{{font-family:Inter,system-ui,sans-serif}}#root{{width:100%;height:100%}}</style></head><body><div id="root"></div><script type="module" src="{base}/app.js"></script></body></html>"""
 (target/'index.html').write_text(html)
 (target/'gallery').mkdir(exist_ok=True)
 (target/'gallery/index.html').write_text(html)
