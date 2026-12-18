@@ -39,7 +39,7 @@ with sync_playwright() as p:
   click('그래프 질문');shot('11-graph');click('그림과 함께 질문')
   f=tutor()
   f.get_by_role('img',name='학습 자료.jpg').wait_for()
-  assert '얼마나' in f.locator('textarea').first.input_value()
+  assert '얼마나' in f.get_by_role('textbox',name='쌤에게 질문').input_value()
   shot('20-transfer');click('뒤로',f)
   click('그래프 질문');click('직접 풀기')
   pg.get_by_label('나의 답').fill('7');click('답 확인');shot('37-wrong')
@@ -78,7 +78,7 @@ with sync_playwright() as p:
   for name in ['2주 기본','3주 내신','4주 방학','2주 복습']:
    click(name);shot(name);click('과정 시작');code=pg.locator('#sheet strong').inner_text().split()[-1]
    click('문제 풀기');pg.get_by_label('나의 답').fill('2');click('답 확인');close()
-   click('전체 메뉴');click('인쇄 자료 찾기');pg.get_by_label('학습지 수업 번호').fill(code);click('찾기')
+   pg.evaluate('scrollTo(0,0)');click('전체 메뉴');click('인쇄 자료 찾기');pg.get_by_label('학습지 수업 번호').fill(code);click('찾기')
    shot('44-code');click('다음 주로');assert '2주 ·' in pg.locator('#sheet').inner_text()
    close()
  def scroll():

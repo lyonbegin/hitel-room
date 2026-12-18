@@ -21,6 +21,12 @@ function addPaper(){
  if(!state.schoolId)return profile();
  const year=field('학년도',null,String(new Date().getFullYear())),sem=field('학기',['1학기','2학기'],'1학기'),exam=field('시험',['중간고사','기말고사','직접 등록 자료'],'중간고사');
  const sub=field('과목',courses.map(c=>c.subject),subject==='전체'?'수학':subject);
+ const unit=field('관련 수업 단원 · 선택',null,'');
+ const choices=el('datalist');choices.id='planUnits';unit.input.setAttribute('list',choices.id);
+ function refreshUnits(){
+   choices.replaceChildren(...courses.find(c=>c.subject===sub.input.value).plan.map(p=>new Option(p.title,p.title)));
+ }
+ sub.input.onchange=()=>{unit.input.value='';refreshUnits()};refreshUnits();
  const file=el('input');file.type='file';file.accept='application/pdf';file.setAttribute('aria-label','내 시험지 PDF');
  const questions=field('문항 번호와 쪽 · 선택',null,'');questions.input.placeholder='예: 1=1, 2=1, 3=2';
  const note=el('p','본인이 사용할 수 있는 자료를 등록하세요. PDF는 이 브라우저에만 저장합니다.');
@@ -38,18 +44,18 @@ function addPaper(){
    const id=crypto.randomUUID();
    const title=[state.school,state.grade,year.input.value,sem.input.value,exam.input.value,sub.input.value].join(' · ');
    await fileStore(id,f);
-   state.papers.push({id,title,pages,map,schoolId:state.schoolId,grade:state.grade,subject:sub.input.value,year:year.input.value});
+   state.papers.push({id,title,pages,map,schoolId:state.schoolId,grade:state.grade,subject:sub.input.value,unit:unit.input.value,year:year.input.value});
    save();go('학교족보');
   }catch{note.textContent='PDF를 읽거나 저장할 수 없습니다. 암호와 저장 공간을 확인하고 다시 시도하세요.'}
   finally{add.disabled=false}
  });
- modal('내 시험지 추가',el('p',state.school+' · '+state.grade),year.label,sem.label,exam.label,sub.label,file,questions.label,note).append(add);
+ modal('내 시험지 추가',el('p',state.school+' · '+state.grade),year.label,sem.label,exam.label,sub.label,unit.label,choices,file,questions.label,note).append(add);
 }
 function matchesSchool(){
  return state.papers.filter(p=>p.schoolId===state.schoolId&&p.grade===state.grade&&(subject==='전체'||subject===p.subject)).sort((a,b)=>b.year-a.year);
 }
 function paperResults(query){
- const list=matchesSchool().filter(p=>clean(p.title).includes(query));
+ const list=matchesSchool().filter(p=>clean(p.title+' '+(p.unit||'')).includes(query));
  main.append(el('h3','내 시험지 · '+list.length+'건'));
  list.forEach(p=>main.append(button(p.title+' · '+p.pages+'쪽',()=>showPaper(p.id))));
 }
@@ -80,7 +86,7 @@ async function showPaper(id,at=1){
  const send=button('선택 영역으로 질문',()=>{
    const selected=document.createElement('canvas');selected.width=canvas.width;selected.height=Math.max(1,canvas.height*(finish-start)/100);
    selected.getContext('2d').drawImage(canvas,0,-canvas.height*start/100);
-   openLesson(p.subject+' · '+p.year+' · '+number+'쪽 '+(question?question+'번':''),{photo:selected.toDataURL('image/jpeg',.83),paper:id});
+   openLesson(p.subject+' · '+p.year+' · '+number+'쪽 '+(question?question+'번':''),{photo:selected.toDataURL('image/jpeg',.83),paper:id,page:number});
  },'primary');send.disabled=true;
  try{
    doc=await readPDF(await fileStore(id));

@@ -40,7 +40,7 @@ function cover(c,b){
   return img;
 }
 function card(c,b,fn,label,detail){
-  const item=button('',fn,'book'),copy=el('div',label);
+  const item=button('',fn,'book'),copy=el('div');copy.append(el('strong',label));
   copy.append(el('small',detail));item.append(cover(c,b),copy);return item;
 }
 function go(next){
@@ -107,5 +107,5 @@ if(courses[savedIndex]){
   let book;
   try{book=JSON.parse(localStorage.getItem('ssam-a2ui-demo-saved-v1')||'[]').find(s=>s.index===savedIndex)?.books[0]}catch{}
   ask(c.books.find(b=>b.title===book)?.title||c.title,true);
-}else if(!state.school)profile();else resumeOffer();
+}else if(state.last)resumeOffer();else if(!state.school)profile();
 connect();

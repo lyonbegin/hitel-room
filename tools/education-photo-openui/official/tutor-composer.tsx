@@ -79,7 +79,7 @@ export function TutorComposer(){
     injected.current=true;
     if(host.dataset.autoCamera==="1")setMenu(true);
     const img=host.ssamPhoto;
-    if(!messages.length&&host.dataset.draft)setText(host.dataset.draft);
+    if(host.dataset.draft)setText(host.dataset.draft);
     if(img?.startsWith("data:image/jpeg;base64,")){
       const gen=generation.current;setPending(true);
       const bytes=Uint8Array.from(atob(img.split(",")[1]),c=>c.charCodeAt(0));

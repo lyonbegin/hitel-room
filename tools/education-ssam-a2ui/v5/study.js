@@ -26,6 +26,7 @@ function study(c,b,unit=0){
  if(!item){
    item={course:c.title,book:b.title,bookId:b.id,step:unit,started:dayKey()};
    state.saved.unshift(item);
+   state.registered??={};if(b.id)state.registered[b.id]=dayKey();
    state.coursesStarted.push({title:b.title,subject:c.subject,grade:state.grade,date:dayKey()});
  }
  save();return item;
@@ -41,7 +42,7 @@ function preview(c,b,back,origin){
  if(back)act.prepend(button('목록 복귀',back));
 }
 function compareGoals(goal){
- const body=el('div');
+ const body=el('div','','compare');
  for(const t of ['복습','선행']){
   const cards=libraryBooks().filter(x=>(subject==='전체'||x.c.subject===subject)&&(t==='복습'?kind(x.b)==='개념':kind(x.b)!=='개념'));
   const a=block(t==='복습'?'이번 학기 복습':'다음 학기 선행',el('small',t==='복습'?'배운 개념과 남은 오답부터':'첫 단원의 새 유형부터'));
@@ -80,12 +81,12 @@ function startScope(c,b,i,range=''){
  openLesson([b.title,units(c,b)[i],range].filter(Boolean).join(' · '));
 }
 function openLesson(label,options={}){
- state.last={label,at:Date.now(),quiz:options.quiz,paper:options.paper};
+ state.last={label,at:Date.now(),quiz:options.quiz,paper:options.paper,page:options.page};
  save();ask(label,true,options);
 }
 function resumeLast(){
  const r=state.last;if(!r)return;
- if(r.paper)return showPaper(r.paper);
+ if(r.paper)return showPaper(r.paper,r.page);
  if(r.quiz)return quizView(r.quiz);
  ask(r.label,true);
 }
@@ -110,10 +111,20 @@ function graphLesson(slope=2){
    ctx.beginPath();ctx.arc(80+x*40,y,7,0,Math.PI*2);ctx.fill();ctx.fillText('('+x+', '+x*slope+')',98+x*40,y+4);
  }
  const question='x가 1에서 2로 바뀔 때 y는 얼마나 늘까요?';
+ const interval=field('살펴볼 구간',['0 → 1','1 → 2','0 → 2'],'1 → 2');
+ const problem=el('p',question);
+ interval.input.onchange=()=>{problem.textContent='x가 '+interval.input.value.replace(' → ','에서 ')+'로 바뀔 때 y는 얼마나 늘까요?'};
  const choice=field('기울기',['1','2','3'],String(slope));choice.input.onchange=()=>graphLesson(+choice.input.value);
- modal('일차함수 · 두 점 사이의 변화',graph,choice.label,el('p',question)).append(
- button('그림과 함께 질문',()=>openLesson('일차함수 y = '+slope+'x · x=1~2',{photo:graph.toDataURL('image/jpeg'),draft:question}),'primary'),
- button('직접 풀기',()=>quizView(questionFor(0,slope))));
+ modal('일차함수 · 두 점 사이의 변화',graph,choice.label,interval.label,problem).append(
+ button('그림과 함께 질문',()=>openLesson('일차함수 y = '+slope+'x · x='+interval.input.value,{photo:graph.toDataURL('image/jpeg'),draft:problem.textContent}),'primary'),
+ button('직접 풀기',()=>{
+ const q=questionFor(0,slope);
+ if(interval.input.value!=='1 → 2'){
+   q.text='y = '+slope+'x, '+problem.textContent;
+   q.answer=String(slope*(interval.input.value==='0 → 2'?2:1));q.id+='-'+interval.input.value;
+ }
+ quizView(q);
+ }));
 }
 function questionFor(unit=0,n=2){
  const a=n%7+1;
@@ -139,13 +150,23 @@ function quizView(q,back){
  const input=field('나의 답',null,''),result=el('p'),prior=state.attempts.filter(x=>x.q.id===q.id);
  const info=el('div');info.append(el('p',q.text),input.label,result);
  if(prior.length)info.append(el('small','처음 답 '+prior[0].answer+' · 최근 답 '+prior.at(-1).answer+' · '+prior.length+'회 시도'));
+ if(back)info.prepend(el('p','이전 문제를 이해하려면 먼저 '+q.label+'부터 확인해 보세요.'));
+ if(q.unit===1||q.unit===0){
+   const g=el('canvas','','graph');g.width=580;g.height=220;const ctx=g.getContext('2d');
+   ctx.fillStyle='#f0f3ff';ctx.fillRect(0,0,580,220);ctx.strokeStyle='#5055b1';ctx.lineWidth=4;
+   ctx.beginPath();ctx.moveTo(35,12);ctx.lineTo(35,190);ctx.lineTo(550,190);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(35,190);ctx.lineTo(310,52);ctx.stroke();
+   ctx.fillStyle='#5055b1';ctx.beginPath();ctx.arc(310,52,8,0,Math.PI*2);ctx.fill();
+   ctx.font='24px sans-serif';ctx.fillText(q.unit===1?'('+(q.n%7+1)+', '+q.n+')':'y = '+q.n+'x',330,53);
+   info.prepend(g);
+ }
  const label=q.label+' · '+q.text;
  const act=modal(q.label+' · 일반 연습',info);
  act.append(button('답 확인',()=>{
    if(!input.input.value.trim())return input.input.focus();
    result.textContent=record(q,input.input.value)?'정답이에요. '+q.hint:'다시 생각해 보세요. '+q.hint;
    input.input.select();
- },'primary'),button('기초 보충',()=>quizView(questionFor(1,q.n),q)),
+ },'primary'),button('기초 보충',()=>quizView(questionFor(q.unit===1?2:1,q.n),q)),
  button('비슷한 새 문제',()=>quizView({...questionFor(q.unit,q.n+1),lesson:q.lesson})),
  button('이 문제로 질문',()=>openLesson(label,{quiz:q,draft:prior.length?'제가 처음 쓴 답은 '+prior[0].answer+'입니다. 힌트를 주세요.':q.text})),
  button('수업 끝내기',summary));
@@ -163,7 +184,7 @@ function summary(){
 }
 function historyList(){
  const body=el('div');body.append(el('h3','다시 풀 문제'));
- for(const {q,date} of unresolved())body.append(block(q.text,el('small',date+' · 수학 / '+q.label),button('다시 풀기',()=>quizView(q)),button('새 문제',()=>quizView(questionFor(q.unit,q.n+1)))));
+ for(const {q,date} of unresolved())body.append(block(q.text,el('small',date+' · 수학 / '+q.label),button('다시 풀기',()=>quizView(q)),button('새 문제',()=>quizView(freshQuestion(q)))));
  if(!unresolved().length)body.append(el('p','남은 오답이 없습니다.'));
  body.append(el('h3','풀이 기록'));
  for(const x of state.attempts.slice().reverse().slice(0,50))body.append(button((x.ok?'해결':'재도전')+' · '+x.date+' · '+x.q.text,()=>quizView(x.q)));
@@ -182,7 +203,7 @@ function period(name){
 }
 function planDetail(s){
  const steps=plans[s.name],i=s.step,history=state.attempts.filter(x=>x.lesson===s.code);
- const wrong=history.find(x=>!x.ok)||unresolved()[0];
+ const wrong=unresolved().find(x=>x.lesson===s.code)||unresolved()[0];
  const done=i>=steps.length;
  const unit=wrong?wrong.q.unit:[1,0,2,3][i]||0;
  const q={...questionFor(unit,(wrong?.q.n||1)+i+1),lesson:s.code};
@@ -220,7 +241,7 @@ function checkTime(){
  if(!pending&&!week)return;
  state.notified=dayKey();save();
  const {c,b}=pending?currentBook(pending):{};
- modal('이어서 공부할 시간이에요',pending?cover(c,b):el('span'),el('p',pending?.book||week.name))
+ modal('이어서 공부할 시간이에요',pending?cover(c,b):el('span'),el('p',pending?.book||week.name),el('small',pending?units(c,b)[pending.step]:plans[week.name][week.step]))
  .append(button('남은 수업 열기',()=>pending?continueBook(pending):planDetail(week)),button('주간 계획',weekly));
 }
 setInterval(checkTime,30000);
@@ -243,4 +264,23 @@ function personal(){
  }
  if(!state.saved.length&&!state.lessons.length)main.append(button('교재를 골라 수업을 담아보세요',()=>go('문제집')));
  for(const g of state.groups)if(g.enrolled)main.append(button('공동 수강 · '+g.title,()=>openLesson(g.title)));
+}
+
+function freshQuestion(q){
+ let n=q.n+1;
+ while(state.attempts.some(x=>x.q.id==='m-'+q.unit+'-'+n))n++;
+ return questionFor(q.unit,n);
+}
+function unitMap(c){
+ const rows=libraryBooks().filter(x=>x.c===c);
+ const list=el('div');
+ c.plan.forEach((p,i)=>{
+   const done=rows.some(({b})=>state.saved.some(x=>x.book===b.title&&x.step>i));
+   const papers=matchesSchool().filter(x=>x.unit===p.title);
+   const a=block((done?'완료 · ':'학습 전 · ')+p.title,el('small',p.period+' · '+p.content));
+   a.append(button('관련 자료 '+(rows.length+papers.length)+'건',()=>{
+      modal(p.title,...papers.map(x=>button(x.title,()=>showPaper(x.id))),...rows.slice(0,20).map(({b})=>card(c,b,()=>startScope(c,b,i),b.title,p.title+' · '+(b.isbn||'판본 확인 필요'))));
+   }));list.append(a);
+ });
+ modal(state.grade+' '+c.subject+' · 쌤 단원 지도',list);
 }

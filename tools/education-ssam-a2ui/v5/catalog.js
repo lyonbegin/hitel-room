@@ -63,7 +63,13 @@ function rankView(){
  list.append(el('p',state.grade+' · '+subject+' · '+since+' ~ '+dayKey()),el('small','학교별 수강생 수는 공개하지 않습니다. 이 기기에서 시작한 기록만 집계합니다.'));
  if(!stats.length)list.append(el('h3','집계 전 · 편집 추천'));
  const sorted=stats.length?pool.filter(x=>byTitle.has(x.b.title)).sort((a,b)=>byTitle.get(b.b.title)-byTitle.get(a.b.title)):pool;
- sorted.slice(0,8).forEach(({c,b})=>list.append(card(c,b,()=>preview(c,b,rankView),b.title,(stats.length?byTitle.get(b.title)+'회 시작 · ':'')+c.subject+' · '+c.plan[0].title)));
+ sorted.slice(0,8).forEach(({c,b},i)=>list.append(card(c,b,()=>{
+   const act=modal('첫 수업 미리보기',cover(c,b),el('p',b.title),el('h3',units(c,b)[0]),el('p',c.daily+' · '+c.duration),el('small',recommendation(c,b)));
+   sheet.classList.add('bottomSheet');
+   sheet.addEventListener('close',()=>sheet.classList.remove('bottomSheet'),{once:true});
+   act.firstChild.onclick=()=>{sheet.classList.remove('bottomSheet');rankView()};
+   act.append(button('과정 상세',()=>preview(c,b,rankView)));
+ },b.title,(stats.length?(i+1)+'위 · '+byTitle.get(b.title)+'회 시작 · ':'')+c.subject+' · '+c.plan[0].title)));
  modal('이번 주 나의 수업',strip(...['전체','수학','영어','국어','과학','사회'].map(s=>button(s,()=>{subject=s;rankView();render()}))),list);
 }
 function academies(c,b){
@@ -71,7 +77,8 @@ function academies(c,b){
  function draw(){
    list.replaceChildren();
    const rows=lib.academy.filter(r=>(!c||r.subject_group.includes(c.subject))&&clean(r.academy+r.course).includes(clean(q.input.value)));
-   const grouped=Map.groupBy(rows,r=>r.academy);
+   const grouped=new Map();
+   for(const r of rows){if(!grouped.has(r.academy))grouped.set(r.academy,[]);grouped.get(r.academy).push(r)}
    for(const [name,items] of grouped){
      const a=block(name);
      items.forEach(r=>{
@@ -100,6 +107,12 @@ function render(){
    b.setAttribute('aria-current',String(s===subject));return b;
  }));
  main.replaceChildren();scrollState();
+ const banner=$('#season');
+ banner.hidden=view!=='홈'||!!query;
+ if(!banner.hidden){
+   const pair=libraryBooks().filter(x=>x.b.cover).slice(0,2);
+   banner.replaceChildren(el('strong',season()+' · 나의 첫 쌤'),...pair.map(x=>cover(x.c,x.b)));
+ }
  if(!catalog){main.append(el('h2',view));personal();return}
  const pool=libraryBooks().filter(x=>subject==='전체'||x.c.subject===subject);
  const matches=pool.filter(({b,c})=>!query||clean([b.title,b.publisher,c.subject,c.title,...units(c,b),state.school].join(' ')).includes(query))
@@ -124,6 +137,10 @@ function render(){
  }
  const list=!query&&view==='문제집'&&filter!=='전체'?matches.filter(x=>kind(x.b)===filter):matches;
  const home=view==='홈'&&!query;
+ if(!query&&subject!=='전체'){
+   main.append(strip(button('쌤 · '+new Set(matches.map(x=>x.c)).size,()=>setView('홈')),button('문제집 · '+matches.length,()=>setView('문제집')),button('학교족보 · '+matchesSchool().length,()=>setView('학교족보'))));
+ }
+ if(home&&subject!=='전체'&&list.length)main.append(button('단원 지도 · '+subject,()=>unitMap(list[0].c)));
  main.append(el('h2',home?'오늘의 쌤':(query?filter:'교재')+' · '+list.length+'권'));
  if(!query)main.append(el('small',home?'교재와 단원, 학교 이름을 검색해 보세요.':'같은 제목이라도 학기·판본을 확인해 주세요.'));
  const grid=el('div','',home?'rail':'grid'),seen=new Set();
@@ -139,6 +156,10 @@ function render(){
  if(!home&&list.length>limit)main.append(button('더 보기',()=>{limit+=18;render()}));
  if(home){
    main.append(el('h2','기간별 수업'),strip(...Object.keys(plans).map(k=>button(k,()=>period(k)))));
+   const fresh=matches.filter(x=>x.b.id&&state.registered?.[x.b.id]>=datePlus(-6));
+   if(fresh.length){
+     main.append(el('h2','이번 주 내 서가에 등록한 책'),strip(...fresh.map(({c,b})=>card(c,b,()=>bookScope(c,b),b.title,state.registered[b.id]+' 등록 · '+state.grade+' · '+b.isbn))));
+   }
    main.append(el('h2','교재로 시작하기'),el('small','카탈로그에 수록된 판본 · 날짜는 출간일입니다.'));
    const shelf=el('div','','grid');
    matches.filter(x=>x.b.published_at).sort((a,b)=>String(b.b.published_at).localeCompare(String(a.b.published_at))).slice(0,6)
