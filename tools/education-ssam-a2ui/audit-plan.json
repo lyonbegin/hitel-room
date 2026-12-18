@@ -1,0 +1,2123 @@
+[
+  {
+    "page": 1,
+    "title": "표지",
+    "criteria": [
+      "문서명",
+      "버전",
+      "기준일",
+      "전체 범위",
+      "100쪽 구성"
+    ],
+    "route": null,
+    "checks": [],
+    "steps": []
+  },
+  {
+    "page": 2,
+    "title": "화면별 목차",
+    "criteria": [
+      "장별 구분",
+      "시작 쪽",
+      "서비스 범위",
+      "상세 설계",
+      "검수 구분"
+    ],
+    "route": null,
+    "checks": [],
+    "steps": []
+  },
+  {
+    "page": 3,
+    "title": "진행 중인 수업 복귀",
+    "criteria": [
+      "홈 복귀 제안",
+      "직전 교재",
+      "미완료 문항",
+      "마지막 질문 복원",
+      "방문 중 다시 숨김"
+    ],
+    "route": "home",
+    "checks": [
+      ".resume~풀던 문제",
+      ".resume span~문항",
+      ".resume span~수학",
+      ".resume[data-home-action=resume]",
+      "?"
+    ],
+    "steps": [
+      [
+        "click",
+        ".resume"
+      ]
+    ]
+  },
+  {
+    "page": 4,
+    "title": "새로 등록된 문제집",
+    "criteria": [
+      "신규 서가",
+      "등록일",
+      "판본·학년",
+      "교재 표지",
+      "표지에서 목차 이동"
+    ],
+    "route": "home",
+    "checks": [
+      "#home-sections h2~새로 등록된 문제집",
+      "#home-sections .home-grid img",
+      "#home-sections .home-grid .home-card strong",
+      "[data-home-action=book]",
+      "#sheet[open] #title"
+    ],
+    "steps": [
+      [
+        "click",
+        "[data-home-action=book]"
+      ]
+    ]
+  },
+  {
+    "page": 5,
+    "title": "대표 학원 과정",
+    "criteria": [
+      "대표 배너",
+      "학원 출처",
+      "진도표 연계",
+      "주차별 교재",
+      "첫 수업 열기"
+    ],
+    "route": "home",
+    "checks": [
+      "#home-sections h2~대표 학원 과정",
+      "?",
+      "#content p~주차",
+      "?",
+      "[data-home-action=resume]"
+    ],
+    "steps": [
+      [
+        "click",
+        "[data-home-action=academy]"
+      ]
+    ]
+  },
+  {
+    "page": 6,
+    "title": "두 목표 나란히 비교",
+    "criteria": [
+      "두 목표 병렬 배치",
+      "복습 범위",
+      "선행 범위",
+      "목표별 필터",
+      "과정 비교"
+    ],
+    "route": "home",
+    "checks": [
+      "#home-sections .home-grid [data-home-action=goal]~복습 목표",
+      "#home-sections .home-grid [data-home-action=goal]~선행 목표",
+      "#content p~복습 범위",
+      "#content p~선행 범위",
+      "?"
+    ],
+    "steps": [
+      [
+        "click",
+        "[data-home-action=goal]"
+      ]
+    ]
+  },
+  {
+    "page": 7,
+    "title": "오답과 새 문제의 갈림길",
+    "criteria": [
+      "두 갈래 선택",
+      "오답 기록",
+      "같은 개념 후보",
+      "원문 열기",
+      "새 문제 열기"
+    ],
+    "route": "home",
+    "checks": [
+      "#home-sections h2~오답과 새 문제",
+      "#home-sections [data-home-action=wrong]",
+      "#home-sections [data-home-action=resume]",
+      "#class-dialog[open] #class-dialog-title",
+      "?"
+    ],
+    "steps": [
+      [
+        "click",
+        "[data-home-action=wrong]"
+      ]
+    ]
+  },
+  {
+    "page": 8,
+    "title": "겨울방학 기획전",
+    "criteria": [
+      "시즌 표시",
+      "학년·시점",
+      "과목별 강좌",
+      "기간별 비교",
+      "목표별 비교"
+    ],
+    "route": "home",
+    "checks": [
+      "#season-heading~겨울방학",
+      "#profile-context~추천 기준",
+      "#list .line",
+      "#home-sections h2~기획전",
+      "#content p~선행 범위"
+    ],
+    "steps": [
+      [
+        "click",
+        "[data-home-action=goal]"
+      ]
+    ]
+  },
+  {
+    "page": 9,
+    "title": "첫 방문 설정",
+    "criteria": [
+      "첫 방문 유도",
+      "학교명·동명 지역 구분",
+      "학년 선택",
+      "설정 저장",
+      "맞춤 홈 이동"
+    ],
+    "route": "home",
+    "checks": [
+      "#sheet[open] #profile-form",
+      "#school-results [data-school-id=s01]",
+      "#school-grade",
+      "#profile-save",
+      "#profile-context~추천 기준"
+    ],
+    "steps": [
+      [
+        "click",
+        "#profile"
+      ],
+      [
+        "fill",
+        "#school-search",
+        "등촌고"
+      ]
+    ]
+  },
+  {
+    "page": 10,
+    "title": "교재·족보·과정 통합 검색",
+    "criteria": [
+      "검색창",
+      "단원 검색",
+      "과목 필터",
+      "학년 반영",
+      "자료 유형 필터"
+    ],
+    "route": "results",
+    "checks": [
+      "#section-view .cat-search",
+      "#section-view [data-cat-action=type]",
+      "#section-view [data-cat-action=type]~학교족보",
+      "?",
+      "#section-view h1~통합 검색 결과"
+    ],
+    "steps": []
+  },
+  {
+    "page": 11,
+    "title": "개념 설명에서 문답 시작",
+    "criteria": [
+      "기존 그래프",
+      "구간 선택",
+      "그림 첨부",
+      "첫 질문 연결",
+      "원래 맥락 유지"
+    ],
+    "route": "@tutor-scope",
+    "checks": [
+      ".lesson-ui .source5",
+      ".buddy5",
+      ".lesson-ui textarea",
+      ".source5~로그의 뜻",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 12,
+    "title": "학원별 과정 모음",
+    "criteria": [
+      "학원별 묶음",
+      "학원 출처",
+      "대상 학년",
+      "과정 순서 비교",
+      "공통 교재 비교"
+    ],
+    "route": "@academies",
+    "checks": [
+      "#section-view h1~학원별 과정",
+      "#section-view .school-box",
+      "#section-view .school-box p~예시 학원",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 13,
+    "title": "수업 재개 제안",
+    "criteria": [
+      "모바일 제안창",
+      "이전 대화",
+      "마지막 교재",
+      "계속 버튼",
+      "위치 복원"
+    ],
+    "route": "home",
+    "checks": [
+      ".resume~풀던 문제",
+      ".resume span~문항",
+      "?",
+      ".resume[data-home-action=resume]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 14,
+    "title": "오늘의 대표 쌤",
+    "criteria": [
+      "대표 강좌",
+      "선택 학년",
+      "현재 시점",
+      "사용 가능 교재",
+      "단일 소개로 이동"
+    ],
+    "route": "home",
+    "checks": [
+      "#home-sections h2~오늘의 대표 쌤",
+      "?",
+      "#profile-context~추천 기준",
+      "#home-sections .home-card~대표",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 15,
+    "title": "빠른 복귀 띠",
+    "criteria": [
+      "홈 복귀 띠",
+      "최근 수업",
+      "페이지 번호",
+      "문항 위치",
+      "바로 복귀"
+    ],
+    "route": "home",
+    "checks": [
+      ".resume",
+      ".resume span~수학",
+      "?",
+      ".resume span~문항",
+      ".resume[data-home-action=resume]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 16,
+    "title": "교재 바꾸기",
+    "criteria": [
+      "현재 단원",
+      "쉬운 교재",
+      "동일 단원 연결",
+      "전후 범위 비교",
+      "교재 전환"
+    ],
+    "route": "home",
+    "checks": [
+      "#home-sections h2~교재 바꾸기",
+      "#content~기본",
+      "#content .home-card",
+      "#content~교재 비교",
+      "#content [data-home-action=book]"
+    ],
+    "steps": [
+      [
+        "click",
+        "[data-home-action=compare]"
+      ]
+    ]
+  },
+  {
+    "page": 17,
+    "title": "학교별 기출 특집",
+    "criteria": [
+      "족보 탭",
+      "학교 일치",
+      "학년 일치",
+      "시험지 표지",
+      "연도별 목록"
+    ],
+    "route": "school",
+    "checks": [
+      "#section-view h1~학교족보",
+      "#section-view .school-box~등촌고등학교",
+      "#section-view .school-box~2학년",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 18,
+    "title": "학습 종료 요약",
+    "criteria": [
+      "종료 요약창",
+      "푼 문항",
+      "남은 질문",
+      "끝내기",
+      "수업 기록"
+    ],
+    "route": "@summary",
+    "checks": [
+      "#class-dialog[open]",
+      "#class-dialog-body~정답",
+      "#class-dialog-body~미풀이",
+      "?",
+      "#class-dialog-body~단원별 학습"
+    ],
+    "steps": []
+  },
+  {
+    "page": 19,
+    "title": "첫 추천 준비",
+    "criteria": [
+      "학교 입력",
+      "학교 검색",
+      "학교 식별값",
+      "학년 선택",
+      "추천 반영"
+    ],
+    "route": "home",
+    "checks": [
+      "#profile",
+      "#school-search",
+      "#school-results [data-school-id]",
+      "#school-grade",
+      "#profile-save"
+    ],
+    "steps": [
+      [
+        "click",
+        "#profile"
+      ],
+      [
+        "fill",
+        "#school-search",
+        "등촌고"
+      ]
+    ]
+  },
+  {
+    "page": 20,
+    "title": "그림에서 바로 질문",
+    "criteria": [
+      "그림 표시",
+      "질문 입력",
+      "과외 연결",
+      "그림 유지",
+      "후속 문답"
+    ],
+    "route": "@tutor-photo",
+    "checks": [
+      ".lesson-ui [role=dialog]~사진 첨부",
+      ".lesson-ui [aria-label=\"사진 첨부\"]",
+      ".lesson-ui textarea",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 21,
+    "title": "학원 과정 둘러보기",
+    "criteria": [
+      "학원별 구분",
+      "목표별 분류",
+      "주차별 진도",
+      "연결 교재",
+      "필요 도서 확인"
+    ],
+    "route": "@academy",
+    "checks": [
+      "#section-view h1~수학 기본 과정",
+      "#section-view .school-box~원래 과정 순서",
+      "#section-view .school-box~추천 과정 순서",
+      "#section-view [data-school-action=academy-scope]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 22,
+    "title": "찾을 수 있는 자료 안내",
+    "criteria": [
+      "세 가지 탭",
+      "검색창",
+      "유형별 힌트",
+      "입력 시 안내 해제",
+      "결과 갱신"
+    ],
+    "route": "books",
+    "checks": [
+      "#section-view .cat-search",
+      " #section-view h2~과목별 자료",
+      "#section-view .cat-tabs",
+      "#section-view .cat-tile",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 23,
+    "title": "과목별 자료 탐색",
+    "criteria": [
+      "과목 선택",
+      "단원 표시",
+      "자료 수",
+      "세 갈래 분류",
+      "분류별 이동"
+    ],
+    "route": "books",
+    "checks": [
+      "#section-view .cat-grid .cat-tile",
+      "#section-view .cat-grid .cat-muted",
+      "#section-view .cat-tabs",
+      "?",
+      "#section-view [data-cat-action=subject]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 24,
+    "title": "이번 주 추천 쌤",
+    "criteria": [
+      "주간 기준",
+      "추천 이유",
+      "연결 교재",
+      "대표 표지",
+      "미리보기"
+    ],
+    "route": "books",
+    "checks": [
+      "#section-view h2~이번 주 추천 쌤",
+      "#section-view .cat-rail .cat-tile",
+      "#section-view .cat-rail .cat-muted",
+      "?",
+      "#section-view .cat-rail [data-cat-action=course]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 25,
+    "title": "인기 과정 미리보기",
+    "criteria": [
+      "인기 순위",
+      "교재 구성",
+      "목록 위 미리보기",
+      "닫기",
+      "목록 유지"
+    ],
+    "route": "rank",
+    "checks": [
+      "#section-view h1~인기 과정 순위",
+      "#section-view .cat-row",
+      "?",
+      "?",
+      "#section-view [data-cat-action=course]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 26,
+    "title": "학년별 인기 과정",
+    "criteria": [
+      "학년별 집계",
+      "집계 기간",
+      "실제 시작 수",
+      "과목 순위",
+      "소개 이동"
+    ],
+    "route": "rank",
+    "checks": [
+      "?",
+      "#section-view [data-cat-action=period]",
+      "#section-view .cat-muted~예시 시작",
+      "#section-view [data-cat-action=rank-subject]",
+      "#section-view [data-cat-action=course]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 27,
+    "title": "문제집 첫 화면",
+    "criteria": [
+      "독립 탭",
+      "학년 일치",
+      "개념·유형 구분",
+      "목적 선택",
+      "서가 이동"
+    ],
+    "route": "books",
+    "checks": [
+      "#section-view h1~문제집",
+      "?",
+      "#section-view .cat-tabs",
+      "#section-view h2~목적으로 찾기",
+      "#section-view [data-cat-action=shelf]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 28,
+    "title": "교재와 연결된 과정",
+    "criteria": [
+      "교재 선택",
+      "판본 매칭",
+      "단원 매칭",
+      "시작 단원",
+      "기간 비교"
+    ],
+    "route": "book-detail",
+    "checks": [
+      "#section-view h1~교재 목차",
+      "?",
+      "#section-view [data-cat-action=unit]",
+      "#section-view [data-school-action=scope-book]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 29,
+    "title": "내 학습 자료 확인",
+    "criteria": [
+      "교재 선택",
+      "시험지 선택",
+      "이용 가능 범위",
+      "추가·제거",
+      "범위 확정"
+    ],
+    "route": "scope",
+    "checks": [
+      "#section-view h2",
+      "#section-view .school-check",
+      "#section-view [data-school-action=merge-scope]",
+      "#section-view [data-school-check=scope]",
+      "#section-view [data-school-action=tutor-scope]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 30,
+    "title": "검색과 과외 질문 분리",
+    "criteria": [
+      "검색 입력",
+      "사진 진입",
+      "돋보기 동작",
+      "사진 초안",
+      "자동 전송 방지"
+    ],
+    "route": "home",
+    "checks": [
+      "#search #q",
+      "#search [aria-label=\"사진 질문\"]",
+      "#search [aria-label=검색]",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 31,
+    "title": "오늘의 쌤 가로 진열",
+    "criteria": [
+      "가로 진열",
+      "대표 이미지",
+      "과정명",
+      "추천 사유",
+      "가운데 카드 열기"
+    ],
+    "route": "home",
+    "checks": [
+      "#today .pick",
+      "#today .pick img",
+      "#today .pick strong",
+      "#today .pick p",
+      "#today [data-course]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 32,
+    "title": "순위 항목 빠른 확인",
+    "criteria": [
+      "순위 목록",
+      "첫 단원",
+      "첫 분량",
+      "하단 요약",
+      "상세 연결"
+    ],
+    "route": "rank",
+    "checks": [
+      "#section-view .cat-row",
+      "#section-view .cat-row .cat-muted",
+      "?",
+      "?",
+      "#section-view [data-cat-action=course]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 33,
+    "title": "과목별 인기 목록",
+    "criteria": [
+      "학년",
+      "과목 전환",
+      "기간",
+      "인기 집계",
+      "순위 갱신"
+    ],
+    "route": "rank",
+    "checks": [
+      "?",
+      "#section-view [data-cat-action=rank-subject]",
+      "#section-view [data-cat-action=period]",
+      "#section-view .cat-muted~예시 시작",
+      "#section-view .cat-row"
+    ],
+    "steps": []
+  },
+  {
+    "page": 34,
+    "title": "문제집 서가",
+    "criteria": [
+      "교재 표지",
+      "제목",
+      "학기·판본",
+      "목차 열기",
+      "단원 선택"
+    ],
+    "route": "shelf",
+    "checks": [
+      "#section-view .cat-row img",
+      "#section-view .cat-row strong",
+      "?",
+      "#section-view [data-cat-action=book]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 35,
+    "title": "선택 단원에서 과외 시작",
+    "criteria": [
+      "교재 선택",
+      "단원 선택",
+      "첫 유효 문항",
+      "범위 전달",
+      "과외 진입"
+    ],
+    "route": "book-detail",
+    "checks": [
+      "#section-view h1~교재 목차",
+      "#section-view [data-cat-action=unit]",
+      "#section-view a.primary[href*=\"unit=\"]",
+      "#section-view a.primary[href*=\"course=\"]",
+      "#section-view a.primary[href*=\"intelligent-ui\"]"
+    ],
+    "steps": [
+      [
+        "click",
+        "#section-view [data-cat-action=unit]"
+      ]
+    ]
+  },
+  {
+    "page": 36,
+    "title": "단원별 통합 모음",
+    "criteria": [
+      "단원 검색",
+      "공통 식별자",
+      "쌤·교재 묶음",
+      "기출 연결",
+      "같은 단원 유지"
+    ],
+    "route": "personal",
+    "checks": [
+      "#personal-search",
+      "#section-view .map-row~공통",
+      "?",
+      "?",
+      "#section-view [data-personal-action=unit]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 37,
+    "title": "내게 필요한 보충 문제",
+    "criteria": [
+      "직전 오답",
+      "선행 개념",
+      "연결 이유",
+      "보충 문항",
+      "복귀"
+    ],
+    "route": "personal",
+    "checks": [
+      "?",
+      "?",
+      "?",
+      "#section-view .personal-answer",
+      "#section-view [data-personal-action=original]"
+    ],
+    "steps": [
+      [
+        "click",
+        "#section-view [data-personal-action=help]"
+      ],
+      [
+        "click",
+        "#section-view [data-personal-action=choose]"
+      ],
+      [
+        "click",
+        "#section-view [data-personal-action=check]"
+      ]
+    ]
+  },
+  {
+    "page": 38,
+    "title": "학년별 단원 지도",
+    "criteria": [
+      "학년별 목차",
+      "완료 표시",
+      "미완료 선택",
+      "연결 교재",
+      "단원 이동"
+    ],
+    "route": "personal-map",
+    "checks": [
+      "#section-view h1~학년별 단원 지도",
+      "#section-view .personal-card",
+      "#section-view .map-row~미완료",
+      "?",
+      "#section-view [data-personal-action=unit]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 39,
+    "title": "문항 하나씩 보충",
+    "criteria": [
+      "막힌 단계 감지",
+      "관련 시각 자료",
+      "보충 질문",
+      "한 문항 단위",
+      "원문 복귀"
+    ],
+    "route": "personal",
+    "checks": [
+      "?",
+      "?",
+      "#section-view .personal-answer",
+      "#section-view [data-personal-action=original]",
+      "#section-view [data-personal-action=original]"
+    ],
+    "steps": [
+      [
+        "click",
+        "#section-view [data-personal-action=help]"
+      ],
+      [
+        "click",
+        "#section-view [data-personal-action=choose]"
+      ],
+      [
+        "click",
+        "#section-view [data-personal-action=check]"
+      ]
+    ]
+  },
+  {
+    "page": 40,
+    "title": "과목별 맞춤 모음",
+    "criteria": [
+      "과목 선택",
+      "학년 반영",
+      "시점 반영",
+      "목표 분류",
+      "가로 탐색"
+    ],
+    "route": "personal",
+    "checks": [
+      "#section-view [data-personal-action=subject]",
+      "#section-view h1~과목별 맞춤 학습",
+      "?",
+      "#section-view [data-personal-action=goal]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 41,
+    "title": "주간 계획 안내",
+    "criteria": [
+      "주간 알림",
+      "내 수업 계획",
+      "미완료 표시",
+      "주간 화면",
+      "직접 이동"
+    ],
+    "route": "notifications",
+    "checks": [
+      "#section-view .rem-card~주간 계획",
+      "#section-view [data-rem-action=weekly]",
+      "#section-view .rem-card~미완료",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 42,
+    "title": "표지로 알아보는 복습 안내",
+    "criteria": [
+      "복습 알림",
+      "최근 표지",
+      "복습 단원",
+      "단원 링크",
+      "복습 진입"
+    ],
+    "route": "notifications",
+    "checks": [
+      "#section-view .rem-card~복습할 문항",
+      "#section-view img.rem-cover",
+      "#section-view .rem-card~복습",
+      "#section-view [data-rem-action=open]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 43,
+    "title": "오늘의 수업 알림",
+    "criteria": [
+      "시간 설정",
+      "예약 발송",
+      "진행 상태",
+      "남은 수업",
+      "직접 열기"
+    ],
+    "route": "reminder-settings",
+    "checks": [
+      "#rem-settings [name=time]",
+      "?",
+      "#rem-settings [name=daily]",
+      "?",
+      "#section-view [data-rem-action=preview]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 44,
+    "title": "인쇄 자료에서 수업 찾기",
+    "criteria": [
+      "인쇄 레이아웃",
+      "단원 표시",
+      "수업 번호",
+      "번호 검색",
+      "해당 단원 복원"
+    ],
+    "route": "print-search",
+    "checks": [
+      "#print-find",
+      "#section-view .rem-print~지수법칙",
+      "#section-view .rem-print~SS-MATH-POWERS-02",
+      "#print-find input",
+      "#section-view [data-rem-action=study]"
+    ],
+    "steps": [
+      [
+        "fill",
+        "#print-find input",
+        "SS-MATH-POWERS-02"
+      ],
+      [
+        "click",
+        "#print-find button"
+      ],
+      [
+        "click",
+        "#section-view [data-rem-action=print-open]"
+      ]
+    ]
+  },
+  {
+    "page": 45,
+    "title": "2주 기본 과정",
+    "criteria": [
+      "2주 구성",
+      "1주 개념",
+      "2주 유형",
+      "오답 반영",
+      "다음 문제 선택"
+    ],
+    "route": "@basic",
+    "checks": [
+      "#section-view h1~2주 기본 과정",
+      "#section-view .time-card~개념 익히기",
+      "#section-view .time-card~유형 연습",
+      "?",
+      "#section-view [data-time-action=lesson]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 46,
+    "title": "3주 내신 과정",
+    "criteria": [
+      "3주 구성",
+      "개념·유형",
+      "3주 기출",
+      "시험 범위 대조",
+      "겹치는 문항 우선"
+    ],
+    "route": "@examtrack",
+    "checks": [
+      "#section-view h1~3주 내신 과정",
+      "#section-view .time-card~핵심 개념",
+      "#section-view .time-card~유형 연습",
+      "#section-view .time-card~기출 대조",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 47,
+    "title": "4주 방학 과정",
+    "criteria": [
+      "4주 구성",
+      "진단",
+      "기초·응용",
+      "재도전",
+      "다음 주 조정"
+    ],
+    "route": "@vacation",
+    "checks": [
+      "#section-view h1~4주 방학 과정",
+      "#section-view .time-card~진단",
+      "#section-view .time-card~기초 다지기",
+      "#section-view .time-card~응용",
+      "#section-view .time-card~재도전"
+    ],
+    "steps": []
+  },
+  {
+    "page": 48,
+    "title": "2주 복습 과정",
+    "criteria": [
+      "2주 구성",
+      "오답 복기",
+      "변형 문제",
+      "복귀 안내",
+      "당일 문항"
+    ],
+    "route": "@reviewtrack",
+    "checks": [
+      "#section-view h1~2주 복습 과정",
+      "#section-view .time-card~오답 복기",
+      "#section-view .time-card~변형 문제",
+      "?",
+      "#section-view [data-time-action=lesson]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 49,
+    "title": "과정이 끝난 뒤",
+    "criteria": [
+      "최초 답변",
+      "마지막 설명",
+      "남은 오답",
+      "결과 요약",
+      "내 수업 조회"
+    ],
+    "route": "@timeresult",
+    "checks": [
+      "#section-view h1~과정 결과",
+      "#section-view .time-card~최초 답변",
+      "#section-view .time-card~마지막 답변",
+      "#section-view .time-card~남은 오답",
+      "#section-view [data-time-action=my-class]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 50,
+    "title": "상단 탐색과 하단 활동 메뉴",
+    "criteria": [
+      "상단 3탭",
+      "하단 5메뉴",
+      "중앙 과외",
+      "시작 경로 유지",
+      "내 수업 기록 통합"
+    ],
+    "route": "home",
+    "checks": [
+      ".tabs .brand",
+      ".tabs [data-nav=books]",
+      ".tabs [data-nav=school]",
+      "nav a.tutor",
+      "nav [data-nav=my-class]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 51,
+    "title": "학교와 학년으로 추천 시작",
+    "criteria": [
+      "학교·학년 설정",
+      "한 번만 설정",
+      "현재 시점",
+      "보유 자료",
+      "학원 진도 재구성"
+    ],
+    "route": "home",
+    "checks": [
+      "#profile",
+      "#profile-context~추천 기준",
+      "#profile-context~학년도",
+      "#profile-context~보유 교재",
+      "#profile-context~학원 예시 과정"
+    ],
+    "steps": []
+  },
+  {
+    "page": 52,
+    "title": "위에서 아래로 읽는 순서",
+    "criteria": [
+      "계절 이미지",
+      "탭·전체 메뉴",
+      "검색·과목",
+      "대표 과정",
+      "바로가기·오늘의 쌤"
+    ],
+    "route": "home",
+    "checks": [
+      "header h1~겨울방학",
+      ".tabs [data-nav-menu]",
+      "#search #q",
+      "#subjects",
+      ".short"
+    ],
+    "steps": []
+  },
+  {
+    "page": 53,
+    "title": "스크롤 전후 두 상태",
+    "criteria": [
+      "초기 전체 헤더",
+      "초기 하단 바",
+      "과목 줄 고정",
+      "나머지 상단 숨김",
+      "하단 숨김·복원"
+    ],
+    "route": "home",
+    "checks": [
+      "nav",
+      "#subjects",
+      "?",
+      "?",
+      "js:document.querySelector(\"nav\").getBoundingClientRect().bottom<=innerHeight+2"
+    ],
+    "steps": []
+  },
+  {
+    "page": 54,
+    "title": "과정이 스스로 설명할 내용",
+    "criteria": [
+      "첫 수업",
+      "주차 목표",
+      "교재",
+      "학교 기출",
+      "목표 확인 후 선택"
+    ],
+    "route": "academy-detail",
+    "checks": [
+      "?",
+      "#section-view .school-box~추천 과정 순서",
+      "?",
+      "#section-view [data-school-action=academy-scope]",
+      "#section-view [data-school-action=papers]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 55,
+    "title": "학원 커리큘럼의 재구성",
+    "criteria": [
+      "출처 검증",
+      "시기",
+      "목차·판본",
+      "개인화 순서",
+      "변경 단원 표시"
+    ],
+    "route": "academy-detail",
+    "checks": [
+      "?",
+      "?",
+      "?",
+      "#section-view .school-box~추천 과정 순서",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 56,
+    "title": "한 권에서 범위 고르기",
+    "criteria": [
+      "출판사·판본",
+      "학기",
+      "단원과 쪽수",
+      "일부 선택",
+      "관련 문항"
+    ],
+    "route": "scope",
+    "checks": [
+      "#section-view h2",
+      "#section-view~판본",
+      "#section-view .school-check~쪽",
+      "#section-view [data-school-check=scope]",
+      "#section-view [data-school-action=tutor-scope]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 57,
+    "title": "우리 학교 시험지 찾기",
+    "criteria": [
+      "학교·학년",
+      "학기·시험",
+      "과목",
+      "검증 메타데이터",
+      "원문 미리보기"
+    ],
+    "route": "school-papers",
+    "checks": [
+      "#section-view [data-school-filter=school]",
+      "#section-view [data-school-filter=grade]",
+      "#section-view [data-school-filter=term]",
+      "#section-view [data-school-filter=subject]",
+      "#section-view [data-school-action=exam]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 58,
+    "title": "문항별 자료와 통합 PDF",
+    "criteria": [
+      "자료 구분",
+      "문항 번호",
+      "PDF 쪽",
+      "선택 영역",
+      "수업 전달"
+    ],
+    "route": "exam-detail",
+    "checks": [
+      "#section-view~창작 예시 시험지",
+      "#section-view .school-check~1번",
+      "#section-view .school-check~PDF",
+      "#section-view [data-school-check=exam]",
+      "#section-view a[href*=\"sample-exams.pdf\"]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 59,
+    "title": "교재와 기출 조합",
+    "criteria": [
+      "교재만",
+      "기출만",
+      "혼합",
+      "중복 제거",
+      "문항 수 확인"
+    ],
+    "route": "exam-compose",
+    "checks": [
+      "#section-view .cat-tabs~혼합",
+      "#section-view .cat-tabs~기출만",
+      "?",
+      "#section-view .school-box~선택 문항",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 60,
+    "title": "1:1 쌤을 여는 순간",
+    "criteria": [
+      "중앙 진입",
+      "첫 인사",
+      "자료 진입 시 생략",
+      "문항·대화 복원",
+      "한 캐릭터 이동"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui header [aria-label=뒤로]",
+      ".actor5.hello",
+      ".lesson-ui [aria-label=\"새 대화\"]",
+      ".lesson-ui [aria-label=\"대화 목록\"]",
+      ".lesson-ui .buddy5"
+    ],
+    "steps": []
+  },
+  {
+    "page": 61,
+    "title": "대화 중 입력과 반응",
+    "criteria": [
+      "OpenUI 유지",
+      "사진·추론",
+      "전송·중지",
+      "음성 조작",
+      "검증된 평가 연동"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui",
+      ".lesson-ui [aria-label=\"사진 첨부\"]",
+      ".lesson-ui .level5",
+      ".lesson-ui .send5",
+      ".lesson-ui [aria-label=마이크]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 62,
+    "title": "오늘의 내 공부",
+    "criteria": [
+      "수업 목록",
+      "남은 분량",
+      "단원 목표",
+      "최근 학습",
+      "마지막 질문 복귀"
+    ],
+    "route": "my-study",
+    "checks": [
+      "#section-view h1~오늘의 내 공부",
+      "#section-view .study-card~남은 분량",
+      "#section-view .study-card~목표",
+      "#section-view [data-study-action=continue]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 63,
+    "title": "나의 대화와 오답",
+    "criteria": [
+      "날짜·과목",
+      "자료 출처",
+      "미해결·해결 구분",
+      "해당 그림",
+      "원래 대화 이동"
+    ],
+    "route": "my-wrongs",
+    "checks": [
+      "#section-view .study-card~수학",
+      "#section-view .study-card~예시 수업",
+      "#section-view .cat-tabs~미해결",
+      "#section-view .cat-tabs~해결",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 64,
+    "title": "자료가 부족할 때",
+    "criteria": [
+      "원문 없음 안내",
+      "열기 실패 구분",
+      "일반 연습",
+      "원문 재시도",
+      "기존 진도 유지"
+    ],
+    "route": "my-wrongs",
+    "checks": [
+      "#section-view .study-card~원문 연결 대기 예시",
+      "#section-view [data-study-action=open]",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 65,
+    "title": "한 학생의 경로로 확인",
+    "criteria": [
+      "학교 선택",
+      "강좌·교재 선택",
+      "기출 연계",
+      "과외와 내 수업",
+      "다음 날 동일 문항"
+    ],
+    "route": "my-class",
+    "checks": [
+      "#profile",
+      "#myclass h1~내 수업",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 66,
+    "title": "색상과 글꼴",
+    "criteria": [
+      "기본 #5055B1",
+      "긍정 #4DAC27",
+      "주의 #EC1F2D",
+      "서체·자간",
+      "제목·본문 규격"
+    ],
+    "route": "home",
+    "checks": [
+      "js:getComputedStyle(document.documentElement).getPropertyValue(\"--indigo\").trim().toUpperCase()===\"#5055B1\"",
+      "js:getComputedStyle(document.documentElement).getPropertyValue(\"--positive\").trim().toUpperCase()===\"#4DAC27\"",
+      "js:getComputedStyle(document.documentElement).getPropertyValue(\"--warning\").trim().toUpperCase()===\"#EC1F2D\"",
+      "js:getComputedStyle(document.body).fontFamily.includes(\"Noto Sans KR Variable\")",
+      "#home-sections h2"
+    ],
+    "steps": []
+  },
+  {
+    "page": 67,
+    "title": "배치와 그림자",
+    "criteria": [
+      "6·12열 그리드",
+      "그림자 규격",
+      "검색창 40px·8px",
+      "스크롤 전환",
+      "두 줄 말줄임"
+    ],
+    "route": "home",
+    "checks": [
+      "?",
+      "js:getComputedStyle(document.querySelector(\"main\")).boxShadow!==\"none\"",
+      "js:getComputedStyle(document.querySelector(\".search label\")).height===\"40px\"&&getComputedStyle(document.querySelector(\".search label\")).borderRadius===\"8px\"",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 68,
+    "title": "대조 기준과 검수",
+    "criteria": [
+      "색·타입·객체",
+      "내비게이션",
+      "세 폭 점검",
+      "실기기 안전영역",
+      "기존 과외 회귀"
+    ],
+    "route": "home",
+    "checks": [
+      "js:getComputedStyle(document.documentElement).getPropertyValue(\"--indigo\").trim()!==\"\"",
+      "nav",
+      "js:document.documentElement.scrollWidth<=innerWidth+1",
+      "?",
+      "nav a.tutor"
+    ],
+    "steps": []
+  },
+  {
+    "page": 69,
+    "title": "함께에서 빈자리 찾기",
+    "criteria": [
+      "홈 과정 진입",
+      "함께 진입",
+      "학교·학년 검색",
+      "교재·시작일 검색",
+      "빈자리 하위 메뉴"
+    ],
+    "route": "together",
+    "checks": [
+      ".sectionview #section-view h1~함께",
+      "#section-view [data-group-action=filter]",
+      "#section-view .group-card~등촌고등학교",
+      "?",
+      "#section-view [data-group-action=detail]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 70,
+    "title": "쌤 상세에서 수강 방법 선택",
+    "criteria": [
+      "무료 즉시 시작",
+      "유료 가격",
+      "모집 정원·기간",
+      "교재·진도",
+      "조건 비교"
+    ],
+    "route": "@group",
+    "checks": [
+      "?",
+      "#section-view .group-card~수강료",
+      "#section-view .group-card~정원",
+      "?",
+      "#section-view [data-group-action=cost]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 71,
+    "title": "한 방의 수강료를 인원수로 나누기",
+    "criteria": [
+      "총액 입력",
+      "인원 설정",
+      "5명 분담액",
+      "원 단위 합계 보존",
+      "개인별 금액 고지"
+    ],
+    "route": "group-new",
+    "checks": [
+      "#group-create [name=total]",
+      "#group-create [name=capacity]",
+      "?",
+      "?",
+      "#group-create [name=total]"
+    ],
+    "steps": []
+  },
+  {
+    "page": 72,
+    "title": "내가 들어가면 얼마일까요",
+    "criteria": [
+      "현재 금액",
+      "참여 후 예상액",
+      "두 금액 병렬",
+      "마지막 자리 동시성",
+      "대기·대안"
+    ],
+    "route": "@group",
+    "checks": [
+      "#content~명 · 1인",
+      "#content~나머지",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": [
+      [
+        "click",
+        "#section-view [data-group-action=cost]"
+      ]
+    ]
+  },
+  {
+    "page": 73,
+    "title": "공개 모집과 초대 전용 방",
+    "criteria": [
+      "방식 선택",
+      "공개 검색",
+      "개인정보 제한",
+      "초대 링크",
+      "만료·정원 확인"
+    ],
+    "route": "together",
+    "checks": [
+      "#group-code input",
+      "?",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": [
+      [
+        "click",
+        "#section-view [data-group-action=invite]"
+      ]
+    ]
+  },
+  {
+    "page": 74,
+    "title": "모집 마감 후 결제",
+    "criteria": [
+      "마감 확정",
+      "최종 금액 확인",
+      "개별 결제",
+      "이탈 재동의",
+      "실패·취소 상태"
+    ],
+    "route": "@grouppay",
+    "checks": [
+      "#section-view h1~공동 수강 결제",
+      "#section-view .group-card~모집 마감",
+      "#section-view .group-card~내 부담",
+      "#section-view [data-group-action=confirm-pay]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 75,
+    "title": "공동 목표와 개인별 과외",
+    "criteria": [
+      "공동 진도",
+      "공통 일정",
+      "개인 대화",
+      "개별 진도",
+      "내 수업 연결"
+    ],
+    "route": "@grouplearn",
+    "checks": [
+      "#section-view .group-card~공동 목표",
+      "#section-view .group-card~개인별 질문",
+      "#section-view a[href*=\"intelligent-ui\"]",
+      "#section-view [data-group-action=method]",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 76,
+    "title": "전체 메뉴와 연결 관리",
+    "criteria": [
+      "함께 메뉴",
+      "내 수업 관리",
+      "보관함",
+      "중앙 과외 분리",
+      "역할별 공유"
+    ],
+    "route": "together",
+    "checks": [
+      "nav [data-nav=together]",
+      "#section-view [data-group-action=list]",
+      "?",
+      "nav a.tutor",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 77,
+    "title": "학생이 먼저 제안하는 공부펀딩",
+    "criteria": [
+      "미션 메뉴",
+      "학생 목표",
+      "희망 금액",
+      "응원자",
+      "금액 단계 구분"
+    ],
+    "route": "missions",
+    "checks": [
+      "#section-view h1~용돈미션",
+      "#section-view [data-mission-action=new]",
+      "#section-view .mission-card~문항",
+      "#section-view .mission-card~응원",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 78,
+    "title": "수업에서 미션 만들기",
+    "criteria": [
+      "수업·범위 연결",
+      "기간",
+      "대상 문항",
+      "검증 조건",
+      "중복 문항 제외"
+    ],
+    "route": "mission-new",
+    "checks": [
+      "#mission-create [name=title]",
+      "#mission-create [name=course]",
+      "#mission-create [name=target]",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 79,
+    "title": "카카오톡과 문자로 응원 요청",
+    "criteria": [
+      "공유 링크",
+      "채널 선택",
+      "정보 최소화",
+      "수신자 확인",
+      "모바일 조건 안내"
+    ],
+    "route": "@missionshare",
+    "checks": [
+      "#mission-link",
+      "#section-view [data-mission-action=copy]",
+      "#section-view [data-mission-action=share-native]",
+      "#mission-link",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 80,
+    "title": "승인과 응원금 선결제",
+    "criteria": [
+      "승인",
+      "변경 재동의",
+      "선결제",
+      "성공 후 시작",
+      "중복 청구 방지"
+    ],
+    "route": "@missionapprove",
+    "checks": [
+      "#section-view h1~미션 승인 검토",
+      "#section-view [data-mission-action=approve]",
+      "#section-view [data-mission-action=reject]",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 81,
+    "title": "진행 현황과 달성 판정",
+    "criteria": [
+      "진행률",
+      "제출 검증",
+      "평가 점수",
+      "부족 항목",
+      "검토 요청"
+    ],
+    "route": "@missiondetail",
+    "checks": [
+      "#section-view .mission-progress",
+      "#section-view .mission-card~학습",
+      "#section-view .mission-card~문항",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 82,
+    "title": "달성 후 등록 수령처로 지급",
+    "criteria": [
+      "달성 확정",
+      "수령처 확인",
+      "지급 요청",
+      "완료·실패",
+      "미달성 처리"
+    ],
+    "route": "@missionpayout",
+    "checks": [
+      "#section-view h1~달성 후 지급",
+      "#section-view .mission-card~등록 수령처",
+      "#section-view [data-mission-action=pay]",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 83,
+    "title": "여러 응원자와 한 목표",
+    "criteria": [
+      "다중 참여",
+      "개별 상태",
+      "결제액 합산",
+      "약관·미성년자 조건",
+      "환불·세금"
+    ],
+    "route": "@missionfunded",
+    "checks": [
+      "#section-view .mission-card~응원자",
+      "#section-view .mission-card~보호자",
+      "#section-view .mission-card~응원 친구",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 84,
+    "title": "공동 수강과 용돈미션 통합 검수",
+    "criteria": [
+      "수강료·응원금 분리",
+      "중복 등록 방지",
+      "타인 결과 비공개",
+      "한 번만 지급",
+      "취소 시 검토"
+    ],
+    "route": "missions",
+    "checks": [
+      "#section-view .mission-card~응원",
+      "nav [data-nav=together]",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 85,
+    "title": "1:1 쌤의 설계 범위",
+    "criteria": [
+      "기존 렌더러·프롬프트",
+      "대화 저장",
+      "화면 진입",
+      "사진·추론·전송",
+      "캐릭터·음성·평가"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui",
+      ".lesson-ui [aria-label=\"대화 목록\"]",
+      ".lesson-ui textarea",
+      ".lesson-ui .level5",
+      ".lesson-ui .buddy5"
+    ],
+    "steps": []
+  },
+  {
+    "page": 86,
+    "title": "중앙 버튼이 선생님으로",
+    "criteria": [
+      "중앙 캐릭터",
+      "접근성 이름",
+      "하단 동시 숨김",
+      "누름·복원",
+      "한 개체 확대 전환"
+    ],
+    "route": "home",
+    "checks": [
+      "nav a.tutor canvas",
+      "nav a.tutor[aria-label]",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 87,
+    "title": "자유 질문의 첫 화면",
+    "criteria": [
+      "뒤로·제목",
+      "새 대화·목록",
+      "120~150px 캐릭터",
+      "첫 인사·메뉴 숨김",
+      "입력 시 이동"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui header [aria-label=뒤로]",
+      ".lesson-ui [aria-label=\"새 대화\"]",
+      ".lesson-ui [aria-label=\"대화 목록\"]",
+      "js:document.querySelector(\".actor5.hello\")?.getBoundingClientRect().width>=120",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 88,
+    "title": "교재를 들고 들어오는 경우",
+    "criteria": [
+      "첫 인사 생략",
+      "교재 범위 한 줄",
+      "이전 대화",
+      "오답·기출·공동·미션",
+      "닫은 뒤 복귀"
+    ],
+    "route": "@tutor-scope",
+    "checks": [
+      ".source5~로그의 뜻",
+      ".lesson-ui .source5",
+      ".lesson-ui header [aria-label=뒤로]",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 89,
+    "title": "대화 중 캐릭터의 자리",
+    "criteria": [
+      "한 캐릭터",
+      "입력창 위 40~48px",
+      "과거 대화 축소",
+      "최신 복귀",
+      "키보드 동행"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui .buddy5",
+      "?",
+      ".lesson-ui .foot5",
+      ".actor5.hello",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 90,
+    "title": "입력창과 키보드",
+    "criteria": [
+      "도구 배치",
+      "빈 전송 차단",
+      "5줄 제한",
+      "한글 조합·Enter·줄바꿈",
+      "키보드·안전영역"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui textarea",
+      ".lesson-ui .send5:disabled",
+      "js:parseFloat(getComputedStyle(document.querySelector(\".lesson-ui textarea\")).maxHeight)<=120",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 91,
+    "title": "사진과 학습 자료 첨부",
+    "criteria": [
+      "촬영·앨범",
+      "3장 제한·삭제",
+      "사진 단독 전송",
+      "처리 중 차단",
+      "지원 자료만 노출"
+    ],
+    "route": "@tutor-photo",
+    "checks": [
+      ".lesson-ui [role=dialog]~카메라 촬영",
+      ".lesson-ui [role=dialog]~사진 앨범",
+      ".lesson-ui input[multiple]",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 92,
+    "title": "루나와 추론 수준",
+    "criteria": [
+      "실제 설정 표시",
+      "접힌 표시",
+      "6단계 조정",
+      "다음 전송에 반영",
+      "초안·첨부 유지"
+    ],
+    "route": "@tutoreffort",
+    "checks": [
+      ".lesson-ui [role=dialog]~루나",
+      ".lesson-ui .steps5 button",
+      ".lesson-ui .apply5",
+      ".lesson-ui textarea",
+      ".lesson-ui .level5"
+    ],
+    "steps": []
+  },
+  {
+    "page": 93,
+    "title": "듣기와 음성 인식",
+    "criteria": [
+      "권한·대체 입력",
+      "80~100px 반응",
+      "음량 연동",
+      "편집 가능한 초안",
+      "종료·취소·자동 전송 방지"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui [aria-label=마이크]",
+      "?",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 94,
+    "title": "읽어 주기와 끼어들기",
+    "criteria": [
+      "읽기 실행",
+      "재생 중 입 모양",
+      "마이크로 중단",
+      "화면 이동 정지",
+      "오류 후 텍스트 유지"
+    ],
+    "route": "@tutor",
+    "checks": [
+      "?",
+      "?",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 95,
+    "title": "입력에 반응하는 표정",
+    "criteria": [
+      "입력 초점",
+      "작성 중 반응",
+      "멈춤·삭제",
+      "첨부 시선",
+      "중복 방지"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui textarea",
+      ".lesson-ui .buddy5",
+      "?",
+      ".lesson-ui [aria-label=\"사진 첨부\"]",
+      ".lesson-ui .send5:disabled"
+    ],
+    "steps": []
+  },
+  {
+    "page": 96,
+    "title": "답변을 기다리는 동안",
+    "criteria": [
+      "전송 대기",
+      "첫 응답 전환",
+      "중지 버튼",
+      "완료 반응",
+      "부분 대화 보존"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui .send5",
+      "?",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 97,
+    "title": "수업 결과에 따른 피드백",
+    "criteria": [
+      "평가 확정 신호",
+      "정답·오답 구분",
+      "힌트·재도전",
+      "완료 축하",
+      "보상 오인 방지"
+    ],
+    "route": "@tutor-scope",
+    "checks": [
+      ".quiz5 [role=status]~정답이에요",
+      ".buddy5[data-state=\"5\"]",
+      ".quiz5 [role=status]",
+      "?",
+      "?"
+    ],
+    "steps": [
+      [
+        "click",
+        ".source5"
+      ],
+      [
+        "click",
+        ".quiz5 button:nth-of-type(2)"
+      ],
+      [
+        "click",
+        ".quiz5 button:has-text(\"답 확인\")"
+      ]
+    ]
+  },
+  {
+    "page": 98,
+    "title": "Rive 상태를 바꾸는 기준",
+    "criteria": [
+      "로컬 조작",
+      "수업 신호",
+      "우선순위",
+      "지연 신호 차단",
+      "기본 대기 복귀"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".buddy5",
+      ".buddy5[data-state=\"2\"]",
+      "?",
+      "?",
+      "?"
+    ],
+    "steps": [
+      [
+        "fill",
+        ".lesson-ui textarea",
+        "지수 질문"
+      ],
+      [
+        "wait",
+        "800"
+      ]
+    ]
+  },
+  {
+    "page": 99,
+    "title": "실패와 화면 복원",
+    "criteria": [
+      "오류 안내",
+      "질문·사진 재시도",
+      "중복 방지",
+      "캐릭터 대체·동작 감소",
+      "대화 보존"
+    ],
+    "route": "@tutor",
+    "checks": [
+      "?",
+      "?",
+      "?",
+      ".buddy5",
+      "?"
+    ],
+    "steps": []
+  },
+  {
+    "page": 100,
+    "title": "과외 화면 최종 검수",
+    "criteria": [
+      "세 폭·진입 복귀",
+      "사진·한글·추론",
+      "음성 중단·권한",
+      "중지·재시도",
+      "회귀·오보상 방지"
+    ],
+    "route": "@tutor",
+    "checks": [
+      ".lesson-ui header [aria-label=뒤로]",
+      ".lesson-ui [aria-label=\"사진 첨부\"]",
+      ".lesson-ui .level5",
+      ".lesson-ui [aria-label=마이크]",
+      "?"
+    ],
+    "steps": []
+  }
+]

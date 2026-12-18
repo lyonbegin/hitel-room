@@ -689,13 +689,13 @@ const homeFeatureCard=(badge,title,desc,actions)=>'<article class="home-card"><s
 const homeSection=(title,body)=>'<section><h2>'+esc(title)+'</h2>'+body+'</section>';
 function renderHomeContent(){
  const date=new Date(),month=date.getMonth()+1,season=[12,1,2].includes(month)?'겨울방학':[7,8].includes(month)?'여름방학':'학기 중';
- const c=latestStudy(),st=c&&demoState[c.id],hidden=readStore(homeKey,false);
+ const c=latestStudy(),st=c&&demoState[c.id];let hidden=false;try{hidden=!!sessionStorage.getItem(homeKey)}catch{}
  const resume=document.querySelector('.resume');
  resume.hidden=!c||hidden;resume.removeAttribute('data-do');
  if(c){
   resume.dataset.homeAction='resume';resume.dataset.homeId=c.id;
   resume.querySelector('b').textContent='풀던 문제 이어서';
-  resume.querySelector('span').textContent=data[c.subject][0]+' · '+c.title+' · '+(st.answers.length+1)+'번 문항';
+  resume.querySelector('span').textContent=data[c.subject][0]+' · '+c.title+' · 예시 '+(12+st.answers.length*8)+'쪽 · '+(st.answers.length+1)+'번 문항';
   $('mini').innerHTML=cover(c.subject);
  }else{resume.removeAttribute('data-home-action')}
  $('season-heading').textContent=season+' 추천 수업';
@@ -709,7 +709,8 @@ function renderHomeContent(){
  let papers=paperSamples.filter(p=>p[0]===currentSchool&&p[2]===grade);
  if(!papers.length)papers=paperSamples.slice(0,3);
  const recent=c?homeFeatureCard('최근 수업 · '+dateLabel(st.lastAt),c.title,'다음 문항 '+(st.answers.length+1)+' / '+c.units.length,
- homeButton('계속 공부하기','resume',c.id)+homeButton('이번 방문 숨기기','dismiss')):'<p class="home-note">진행 중인 예시 수업이 없습니다.</p>';
+ homeButton('계속 공부하기','resume',c.id)+
+ (readStore('ssam-learning-events-v1',[]).find(v=>v.threadId)?'<a class="primary" href="../../intelligent-ui/?ssam=1&thread='+encodeURIComponent(readStore('ssam-learning-events-v1',[]).find(v=>v.threadId).threadId)+'">마지막 대화 열기</a>':'')+homeButton('이번 방문 숨기기','dismiss')):'<p class="home-note">진행 중인 예시 수업이 없습니다.</p>';
  const summary=c?homeFeatureCard('학습 종료 요약',c.title,'푼 문항 '+st.answers.length+'개 · 남은 질문 '+(c.units.length-st.answers.length)+'개',homeButton('요약 보기','summary',c.id)):'';
  $('home-sections').innerHTML='<p class="home-note">아래 학습·등록·시험 정보는 화면 확인용 예시입니다.</p>'+
  homeSection('빠른 복귀',recent)+homeSection('새로 등록된 문제집','<div class="home-grid">'+books+'</div>')+
@@ -729,7 +730,7 @@ document.addEventListener('click',e=>{
  if(a==='resume'){showModal('study',id);return}
  if(a==='wrong'){showModal('wrong',id);return}
  if(a==='summary'){showModal('result',id);return}
- if(a==='dismiss'){writeStore(homeKey,true);renderHomeContent();return}
+ if(a==='dismiss'){try{sessionStorage.setItem(homeKey,'1')}catch{}renderHomeContent();return}
  if(a==='book'){const [i,j]=id.split(',').map(Number),book=catalogue[data[i][0]][j];show(book.title,cover(i,j)+'<p>'+esc(data[i][0])+' · 교재 등록 예시</p><p>단원 · '+esc(data[i][2])+'</p><button class="primary" data-save="'+i+'">내 수업에 추가</button>');return}
  if(a==='academy'){const ac=academySamples.find(x=>x.id===id);if(!ac)return;show(ac.name,'<p>학원 과정 예시 · '+esc(ac.subject)+'</p>'+academyPlan(ac,profile||{level:'고',grade:2}).map((w,i)=>'<p>'+esc(w)+'</p>').join('')+homeButton('첫 수업 열기','resume',subjectCourse(ac.subject).id));return}
  if(a==='goal'){show('복습·선행 비교','<p>복습 범위 · 지수법칙, 로그의 뜻</p><p>선행 범위 · 수열의 뜻, 등차수열</p>'+homeButton('복습 수업','resume','math-powers')+homeButton('선행 교재 비교','compare','0'));return}

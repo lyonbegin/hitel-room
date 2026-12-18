@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Checkout exact final Railway education source
         uses: actions/checkout@v4
@@ -224,6 +224,13 @@ jobs:
           SOLVER_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-photo-openui/official/smoke.py "http://127.0.0.1:8767/hitel-room/education/" upstream-src
           python solver-overlay/tools/education-ssam-a2ui/smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/demo-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
+      - name: Audit SSAM v5 mobile criteria at three widths
+        run: |
+          set -euo pipefail
+          python -m http.server 8768 --bind 127.0.0.1 --directory smoke > /tmp/ssam-audit-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" || true' EXIT
+          python solver-overlay/tools/education-ssam-a2ui/full-audit.py "http://127.0.0.1:8768/hitel-room/education/" main-src/dist/education/ssam-demo/quality-report.html
       - name: Upload migration evidence and recoverable static snapshot
         uses: actions/upload-artifact@v4
         with:
@@ -264,6 +271,8 @@ jobs:
               grep -q "curriculum-content-json-v2" /tmp/hitel-version.json
               curl -fsSL "$base/ssam-demo/" | grep -q "ssam-demo/_next/"
               grep -q "official-a2ui-rive-v4" /tmp/hitel-version.json
+              curl -fsSL "$base/ssam-demo/quality-report.html" -o /tmp/ssam-quality.html
+              grep -q 'SSAM v5 모바일 검수' /tmp/ssam-quality.html
               echo "VERIFIED_PUBLIC_PHOTO_SOLVER=$base/?screen=groupPhotoSolve"
               echo "VERIFIED_PUBLIC_EDUCATION=$base/"
               exit 0
