@@ -40,3 +40,6 @@ html=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="
 (target/'gallery/index.html').write_text(html)
 (target/'upstream-version.json').write_text(json.dumps({'repository':'thesysdev/open-intelligent-ui','commit':'068982d3135664386641faab7f2c31feebb1969f','library':'@openuidev/intelligent-ui-library','license':'MIT','source_ui':'Original Home (?sample=1), Gallery and renderer unchanged; teacher Home adds only multimodal composer and teacher identity','tutor':'Luna, selectable reasoning, camera/album, Socratic prompt','transport':'browser direct OpenAI Chat Completions adapted to Responses SSE'}))
 print('UPSTREAM_STATIC_BUILD_OK',target)
+
+# Build the independent HITEL home and assistant without modifying the SSAM bundle.
+subprocess.run([sys.executable, str(here/'hitel/build.py'), str(src), str(target.parent/'hitel')], check=True)

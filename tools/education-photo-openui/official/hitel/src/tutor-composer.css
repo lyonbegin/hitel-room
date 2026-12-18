@@ -1,0 +1,92 @@
+/* Official composer typography, buttons, theme and sizing remain in use. Only
+   the attachment and reasoning controls require additional styles. */
+.hitel-tutor-shell .openui-agent-welcome-screen__desktop-composer {display:none!important}
+.hitel-tutor-shell .openui-agent-welcome-screen--with-composer {display:flex!important;justify-content:center;gap:0!important;padding-bottom:0!important}
+.hitel-tutor-shell .openui-agent-welcome-screen__header {margin-bottom:0!important}
+.hitel-tutor-shell .openui-agent-thread-container:has(.openui-agent-welcome-screen) .hitel-tutor-composer {display:block!important}
+.hitel-tutor-input-frame {border-radius:24px;background:var(--openui-foreground,#fff);box-shadow:0 0 0 .5px color-mix(in oklch,var(--openui-text-neutral-primary) 10%,transparent),0 4px 16px oklch(0 0 0/.06);padding:9px 10px 5px}
+.hitel-tutor-composer .openui-agent-thread-composer__input-wrapper {overflow:visible;box-shadow:none;background:transparent;padding:4px 3px 2px 7px;gap:8px;min-height:48px}
+.hitel-tutor-composer .openui-agent-thread-composer__action-bar {gap:7px}
+.hitel-effort {display:grid;grid-template-columns:98px minmax(0,1fr);align-items:center;column-gap:7px;row-gap:2px;padding:2px 7px 5px;color:var(--openui-text-neutral-secondary,#666);font-size:11px}
+.hitel-effort label {font-weight:500;white-space:nowrap}
+.hitel-effort strong {display:block;color:var(--openui-text-neutral-primary,#222);font-size:12px}
+.hitel-effort input {width:100%;min-width:0;accent-color:var(--openui-inverted-background,#222);cursor:pointer;height:20px}
+.hitel-effort-labels {grid-column:2;display:flex;justify-content:space-between;gap:2px}
+.hitel-effort-labels button {font-size:9px;line-height:1.5;white-space:nowrap;color:inherit}
+.hitel-effort-labels button.active {font-weight:700;color:var(--openui-text-neutral-primary,#222)}
+.hitel-plus-anchor {position:relative;display:flex;align-items:center}
+.hitel-plus-anchor > button {border-radius:50%}
+.hitel-attachment-menu {position:absolute;z-index:20;bottom:calc(100% + 10px);right:0;background:var(--openui-foreground,#fff);border:1px solid #d9d9d9;border-radius:14px;box-shadow:0 8px 24px #0002;padding:5px;min-width:168px}
+.hitel-attachment-menu button {display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;text-align:left;white-space:nowrap;font-size:14px;border-radius:9px}
+.hitel-attachment-menu button:hover,.hitel-attachment-menu button:focus-visible {background:#8882}
+.hitel-photo-previews {display:flex;gap:7px;padding:5px 7px;overflow-x:auto}
+.hitel-photo-preview {position:relative;flex:0 0 70px;height:70px}
+.hitel-photo-preview img {width:100%;height:100%;object-fit:cover;border-radius:10px;border:1px solid #8883}
+.hitel-photo-preview button {position:absolute;top:3px;right:3px;border-radius:50%;height:23px;width:23px;display:grid;place-items:center;background:#262626;color:#fff}
+.hitel-attachment-status {font-size:12px;padding:3px 7px;color:var(--openui-text-neutral-secondary,#555)}
+@media(max-width:390px){.hitel-effort{grid-template-columns:76px minmax(0,1fr);column-gap:5px}.hitel-effort-labels button{font-size:8px}}
+.lesson5 body{background:#fff;overflow:hidden}
+.lesson5 #root{position:fixed;top:calc(var(--top5,0px) + 56px + env(safe-area-inset-top));height:calc(var(--vh5,100dvh) - 56px - env(safe-area-inset-top) - var(--foot5,150px))!important;width:min(100%,640px)!important;left:50%;transform:translateX(-50%)}
+.lesson5 :is(.openui-agent-mobile-header,.openui-agent-thread-header,.openui-agent-welcome-screen,.openui-agent-sidebar,.openui-agent-thread-error,.openui-agent-thread-composer){display:none!important}
+.lesson5 .openui-agent-thread-scroll-area{padding:42px 0 10px!important;mask-image:none!important;scroll-padding:40px 0 12px!important}
+.lesson5 .openui-agent-thread-chat-panel{min-width:0}
+.lesson5 .openui-agent-thread-messages>*:last-child{min-height:0!important}
+.lesson-ui{position:fixed;top:var(--top5,0);left:50%;transform:translateX(-50%);width:min(100%,640px);height:var(--vh5,100dvh);pointer-events:none;font:15px/1.5 'Roboto Variable','Noto Sans KR Variable',sans-serif;color:#12224c;letter-spacing:-.02em;z-index:10}
+.lesson-ui :is(header,.foot5,.veil5,.source5){pointer-events:auto;background:#fff}
+.lesson-ui button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:40px;min-height:40px;background:none;color:inherit;font:inherit;cursor:pointer}
+.lesson-ui button:active{opacity:.6;transform:scale(.96)}
+.lesson-ui header{display:flex;align-items:center;padding:env(safe-area-inset-top) 13px 0;height:calc(56px + env(safe-area-inset-top));border-bottom:1px solid #eef0f5;color:#161a24;font-size:14px}
+.lesson-ui header b{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;color:#112351}
+.lesson-ui header button:first-child,.lesson-ui .row5 button:first-child{margin-right:auto}
+.lesson-ui .source5{margin:8px auto;background:#f4f5f9;border-radius:9px;padding:0 14px;font-size:13px;max-width:94%;min-height:32px;overflow:hidden;white-space:nowrap}
+.actor5{position:absolute;left:20px;bottom:calc(var(--foot5) - 48px);width:46px;transition:all .38s cubic-bezier(.2,.72,.25,1);text-align:center;z-index:2}
+.buddy5{width:100%;aspect-ratio:1;position:relative}
+.buddy5 canvas{position:absolute;width:164%;max-width:none;top:-5%;left:-32%;height:auto}
+.buddy5 canvas[hidden]{display:none}
+.actor5.hello{left:50%;bottom:calc(var(--foot5) + (100% - var(--foot5) - 54px)*.5);transform:translate(-50%,50%);width:min(138px,23vh);animation:arrive5 .46s ease-out}
+@keyframes arrive5{from{transform:translate(-50%,40vh) scale(.32)}}
+.actor5 h1{font-size:22px;font-weight:700;white-space:nowrap;width:280px;margin:16px 0 0 50%;transform:translateX(-50%);letter-spacing:-.045em}
+.actor5.tiny{width:30px}
+.actor5.sound{width:90px;left:50%;transform:translateX(-50%);bottom:var(--foot5);background:white;border-radius:20px}
+.wave5{display:flex;gap:3px;align-items:center;justify-content:center;height:42px}
+.wave5 i{width:2px;min-width:2px;height:4px;background:#5055b1;border-radius:3px}
+.foot5{position:absolute;bottom:0;width:100%;padding:0 16px calc(18px + env(safe-area-inset-bottom))}
+.status5{height:54px;padding-left:60px;display:flex;align-items:center;font-size:13px;color:#5055b1}
+.status5 button{margin-left:auto}
+.foot5 [role=alert]{font-size:13px;color:#873c37;padding:4px 0 8px 54px}
+.foot5 [role=alert] button{display:inline;min-height:24px;text-decoration:underline}
+.entry5{border:1px solid #cdd2df;border-radius:21px;padding:14px 12px 9px 15px;box-shadow:0 3px 12px #16204905}
+.entry5:focus-within{border-color:#8589c7}
+.entry5 textarea{width:100%;display:block;resize:none;outline:none;max-height:120px;font:inherit;font-size:16px;line-height:24px;color:#151b2b;background:transparent}
+.entry5 textarea::placeholder{color:#737681}
+.row5,.steps5{display:flex;align-items:center;justify-content:space-between;margin-top:5px}
+.row5 .level5{font-size:12px;color:#5055b1;font-weight:650}
+.row5 .send5{color:white;background:#5055b1;min-width:36px;min-height:36px;border-radius:50%;margin-left:5px}
+.row5 :disabled{opacity:.52}
+.lesson-ui .hitel-photo-preview button{background:#192039bd;color:white;min-height:24px;min-width:24px}
+.lesson-ui .veil5{position:absolute;inset:0;z-index:5;background:#10183233;display:flex;align-items:end}
+.veil5 section{width:100%;background:#f8f9fe;border-radius:22px 22px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));max-height:85%;overflow:auto}
+.veil5 h2{font-weight:700;font-size:17px;padding:6px 0 22px}
+.veil5 section>button{justify-content:start;min-height:48px;width:100%;text-align:left;overflow-wrap:anywhere}
+.veil5 section .close5{float:right;width:auto;min-height:34px;justify-content:center}
+.veil5 input{width:calc(100% - 26px);margin:10px 13px 0;accent-color:#5055b1}
+.steps5 button{font-size:11px;color:#494e6b}
+.steps5 button[aria-pressed=true]{color:#5055b1;font-weight:800}
+.veil5 section .apply5{margin-top:18px;background:#5055b1;color:white;border-radius:10px;justify-content:center}
+@media(prefers-reduced-motion:reduce){.lesson-ui *{animation:none!important;transition:none!important}}
+.lesson5 .openui-agent-container,.lesson5 .openui-agent-thread-container{background:#fff!important}
+.lesson5 .openui-agent-composer-slot:empty{display:none}
+.lesson-ui .buddy5 canvas{height:109.33%}
+.lesson-ui:has(.hitel-photo-preview) .hello{width:min(112px,calc((var(--vh5) - var(--foot5) - 90px)*.65))}
+@media(max-height:490px){.actor5.hello{width:74px}.actor5 h1{font-size:17px;margin-top:5px}}
+.lesson5 :is(.openui-agent-thread-message-user__content,.openui-shell-thread-message-user__content){color:#202541!important;background:#efeffa!important}
+.lesson5 .openui-shell-thread-message-assistant__logo{display:none!important}
+.lesson5 .openui-shell-thread-message-assistant__content:before{content:"AI 비서";display:block;color:#5055b1;font-size:14px;font-weight:650;margin-bottom:10px}
+
+.lesson-ui .ideas{display:flex;justify-content:center;gap:6px;pointer-events:auto}
+.lesson-ui .ideas button{font-size:13px;color:#48458b;background:#f2f2fc;border-radius:24px;padding:10px;white-space:nowrap;width:auto;height:auto}
+@media(max-height:610px){.ideas{display:none!important}}
+.lesson5:has(.actor5.hello) #root{visibility:hidden}
+.lesson-ui .actor5.hello {bottom:calc(var(--foot5) + (var(--vh5) - var(--foot5) - 54px)*.5);animation:none}
+.lesson-ui .actor5.hello h1{font:700 22px/1.4 sans-serif}
+.lesson-ui .buddy5 svg{width:100%;height:100%}
