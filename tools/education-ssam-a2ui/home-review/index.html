@@ -107,16 +107,35 @@ nav{padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(max-width:370px){:root{--space:14px;--gutter:8px;--type-title:22px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
-<main><section id="myclass" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header>
-<div class="row tabs"><button class="brand" data-do="홈">쌤</button><button data-do="문제집">문제집</button><button data-do="학교족보">학교족보</button><button aria-label="전체 메뉴" data-do="전체 메뉴" data-icon="menu"></button></div>
+<style id="ssam-mobile-navigation">
+#section-view{padding:20px var(--space) 32px}
+#section-view .section-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+#section-view .section-top h1{flex:1}
+#section-view .nav-card{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:var(--card-radius);padding:16px;margin:12px 0;box-shadow:var(--shadow-card)}
+#section-view .nav-card strong{display:block;font-size:17px;line-height:25px}
+#section-view .nav-card p{font-size:13px;color:var(--dim);margin-top:5px}
+#section-view .section-lead{padding:16px;background:var(--soft);border-radius:var(--card-radius);margin-bottom:18px}
+body.sectionview main> :not(#section-view){display:none}
+body.sectionview #section-view{display:block}
+#section-view[hidden]{display:none}
+.down nav{transform:translateX(-50%);pointer-events:auto}
+.nav-away nav{transform:translate(-50%,160%);pointer-events:none}
+nav [aria-current=page],nav button:first-child[aria-current=page]{color:var(--indigo);font-weight:700}
+nav button:not([aria-current=page]){color:var(--dim);font-weight:400}
+nav a.tutor{color:var(--indigo)}
+#content .nav-menu-item{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){nav{transition:none}}
+</style>
+<main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header>
+<div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
 <div id="subjects" class="strip"></div>
 <section class="hero"><div id="slides" class="rail"></div><button id="counter" aria-label="다음 추천 수업" class="counter">1　/　5</button></section>
-<div class="strip short"><a href="../../intelligent-ui/?ssam=1&photo=1">사진 질문</a><button data-do="오답">오답</button><button data-do="문제집">내 교재</button><button data-do="학교족보">학교 기출</button><button data-do="이어서">이어서</button></div>
+<div class="strip short"><a href="../../intelligent-ui/?ssam=1&photo=1">사진 질문</a><button data-nav="my-class">오답</button><button data-nav="books">내 교재</button><button data-nav="school">학교 기출</button><button data-nav="my-class">이어서</button></div>
 <button class="resume" data-do="이어서"><div class="mini" id="mini"></div><div><b>어제 풀던 문제 이어서</b><span>수학　·　지수와 로그</span></div><svg class="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 <div class="row heading"><h2>오늘의 쌤</h2><button data-do="모든 수업">더보기 ＋</button></div><div id="filter" class="strip filter"></div><div id="today" class="rail"></div>
 <div class="row heading"><h2>겨울방학 추천 수업</h2></div><div id="list"></div></main>
-<nav><button data-do="홈" data-icon="home">홈</button><button data-do="내 수업" data-icon="bag">내 수업</button><a class="tutor" href="../../intelligent-ui/?ssam=1" aria-label="1:1 쌤 열기"><svg class="fallback" viewBox="0 0 60 60" style="stroke:none"><path fill="#5049a6" d="M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21"/><circle fill="#b6e95e" cx="46" cy="10" r="5"/><path stroke="white" stroke-width="3" d="M22 23v5m14-5v5m-11 6q4 5 9 0"/></svg><canvas id="face" width="300" height="200"></canvas>1:1 쌤</a><button data-do="함께" data-icon="group">함께</button><button data-do="용돈미션" data-icon="coin">용돈미션</button></nav>
+<nav aria-label="하단 활동 메뉴"><button data-nav="home" data-icon="home">홈</button><button data-nav="my-class" data-icon="bag">내 수업</button><a class="tutor" href="../../intelligent-ui/?ssam=1" aria-label="1:1 쌤 열기"><svg class="fallback" viewBox="0 0 60 60" style="stroke:none"><path fill="#5049a6" d="M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21"/><circle fill="#b6e95e" cx="46" cy="10" r="5"/><path stroke="white" stroke-width="3" d="M22 23v5m14-5v5m-11 6q4 5 9 0"/></svg><canvas id="face" width="300" height="200"></canvas>1:1 쌤</a><button data-nav="together" data-icon="group">함께</button><button data-nav="missions" data-icon="coin">용돈미션</button></nav>
 <button id="up" data-do="홈" aria-label="맨 위로" data-icon="up"></button>
 <dialog id="sheet"><div class="row"><h2 id="title"></h2><button id="close" aria-label="닫기">×</button></div><div id="content"></div></dialog>
 <script src="./books.js"></script><script>
@@ -140,7 +159,18 @@ const tutor='<a class="primary" href="../../intelligent-ui/?ssam=1">1:1 쌤 열�
 function matches(q){return data.map((x,i)=>(x.slice(0,4).join(' ')+catalogue[x[0]].map(b=>b.title).join(' ')).includes(q)?action(x[0]+' · '+x[2],i):'').join('')||'<p>일치하는 추천 수업이 없습니다. 과목이나 단원으로 다시 검색해 주세요.</p>'}
 $('search').onsubmit=e=>{e.preventDefault();show('추천 수업 검색',matches($('q').value.trim()))};
 document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let {do:s,course:i}=b.dataset;if(i!==undefined){let x=data[i];show(x[2],cover(i)+'<p>'+x[0]+' · 겨울방학 특강</p><p>'+x[3]+'</p><p>'+(catalogue[x[0]][0]?.title||'')+'</p><button class="primary" data-save="'+i+'">내 수업에 추가</button>'+tutor.replace('ssam=1','ssam=1&course='+encodeURIComponent(x[2]+' · '+(catalogue[x[0]][0]?.title||x[0]))));return}if(!s)return;if(s==='홈'){if(document.body.classList.contains('myview')){location.hash='';return}scrollTo({top:0,behavior:'smooth'});return}if(s==='학교·학년 변경')return $('profile').click();if(s==='전체 메뉴')return show(s,menu(['학교·학년 변경','문제집','학교족보','내 수업','함께','용돈미션']));if(s==='문제집')return show(s,data.map(([subject],n)=>catalogue[subject].map((b,j)=>action(cover(n,j)+b.title,n)).join('')).join(''));if(s==='모든 수업')return show(s,matches(''));if(s==='이어서'||s==='내 수업'){if($('sheet').open)$('sheet').close();location.hash='my-class';return}show(s,'<p>이번 홈 시안에서는 메뉴 위치만 확인하실 수 있습니다.</p>')});
-function scrollState(){if(document.body.classList.contains('myview'))return;let down=$('subjects').getBoundingClientRect().top<=0;document.body.classList.toggle('down',down);document.querySelector('nav').inert=down}
+let lastMobileScroll=window.scrollY;
+function scrollState(){
+ const y=window.scrollY,onHome=!location.hash||location.hash==='#home';
+ const past=onHome&&$('subjects').getBoundingClientRect().top<=0;
+ const hide=!!(past&&y>80&&y>lastMobileScroll+1);
+ const restore=!past||y<lastMobileScroll-1;
+ if(restore)document.body.classList.remove('nav-away');
+ else if(hide)document.body.classList.add('nav-away');
+ document.body.classList.toggle('down',past);
+ document.querySelector('nav').inert=document.body.classList.contains('nav-away');
+ lastMobileScroll=y;
+}
 addEventListener('scroll',scrollState,{passive:true});addEventListener('resize',scrollState);scrollState();
 </script>
 <script src="./rive.js"></script><script>
@@ -339,4 +369,47 @@ document.addEventListener('click',e=>{
  if(b.dataset.classfilter){classFilter=b.dataset.classfilter;renderClass()}
 });
 addEventListener('hashchange',()=>{scrollTo(0,0);renderClass()});renderClass();
-</script></html>
+</script><script>
+const mobileRoutes={
+ books:{title:'문제집',lead:'교재를 살펴보고 공부할 단원을 선택하세요.',items:[['과목별 교재','과목별 문제집 목록 보기','catalog'],['내 교재','홈에서 추가한 수업과 교재 확인','my-class']]},
+ school:{title:'학교족보',lead:'학교와 학년에 맞는 시험 자료를 찾으세요.',items:[['학교·학년 설정','추천 기준이 되는 학교와 학년 확인','profile'],['기출 자료 탐색','학교 시험 자료의 탐색 경로 확인','papers']]},
+ together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
+ missions:{title:'용돈미션',lead:'공부 목표를 제안하고 응원 현황을 확인하세요.',items:[['공부펀딩 제안','목표와 희망 금액을 정하는 경로','mission-new'],['내 미션 현황','진행 중인 목표와 응원 현황 확인','mission-status']]}
+};
+function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions'].includes(r)?r:'home'}
+function drawMobileRoute(){
+ const r=currentMobileRoute(),section=$('section-view'),obj=mobileRoutes[r];
+ document.body.classList.toggle('sectionview',!!obj);section.hidden=!obj;
+ document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav===r)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ document.querySelector('nav a.tutor').removeAttribute('aria-current');
+ document.body.classList.remove('nav-away','down');document.querySelector('nav').inert=false;
+ if(obj)section.innerHTML='<div class="section-top"><button data-nav="home" aria-label="홈으로">‹ 홈</button><h1>'+obj.title+'</h1><button data-nav-menu aria-label="전체 메뉴">☰</button></div><p class="section-lead">'+obj.lead+'</p>'+obj.items.map(([t,d,a])=>'<button class="nav-card" data-route-action="'+a+'"><strong>'+t+' ›</strong><p>'+d+'</p></button>').join('');
+}
+function goMobileRoute(r){
+ if(r==='profile'){$('profile').click();return}
+ if($('sheet').open)$('sheet').close();
+ if(currentMobileRoute()===r){window.scrollTo({top:0,behavior:'smooth'});return}
+ location.hash=r==='home'?'home':r;
+}
+document.addEventListener('click',e=>{
+ const menu=e.target.closest('[data-nav-menu]');
+ if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
+ const nav=e.target.closest('[data-nav]');if(nav){goMobileRoute(nav.dataset.nav);return}
+ const action=e.target.closest('[data-route-action]')?.dataset.routeAction;
+ if(!action)return;
+ if(action==='my-class'){goMobileRoute('my-class');return}
+ if(action==='profile'){goMobileRoute('profile');return}
+ if(action==='catalog'){show('과목별 교재',data.map(([subject],n)=>catalogue[subject].map(b=>actionRow(b.title,n)).join('')).join(''));return}
+ const info={
+  papers:['기출 자료 탐색','학교와 학년을 설정하면 해당 학교의 자료를 찾을 수 있어요.','학교·학년 설정','profile'],
+  'together-find':['빈자리 찾기','공동 수강은 학교·학년·교재 조건으로 찾습니다.','내 수업 확인','my-class'],
+  'mission-new':['공부펀딩 제안','공부 목표와 희망 금액을 정하고 응원을 요청하는 단계입니다.','내 미션으로','mission-status'],
+  'mission-status':['내 미션 현황','목표별 진행 상태와 응원 내역을 확인하는 곳입니다.','내 수업 확인','my-class']
+ }[action];
+ if(info)show(info[0],'<p>'+info[1]+'</p><button class="primary" data-nav="'+info[3]+'">'+info[2]+'</button>');
+});
+function actionRow(title,n){return '<button class="line" data-course="'+n+'">'+esc(title)+'</button>'}
+addEventListener('hashchange',()=>{drawMobileRoute();window.scrollTo(0,0);lastMobileScroll=0});
+drawMobileRoute();
+</script>
+</html>

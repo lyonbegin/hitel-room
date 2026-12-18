@@ -60,6 +60,17 @@ with sync_playwright() as engine:
         assert page.locator('.slide').first.locator('img').count()==2
         print('HOME_STYLE',width,page.evaluate("""[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).filter((x,i,a)=>a.indexOf(x)===i)"""),page.locator('.slide img').count())
         page.screenshot(path=f'evidence/home-{width}.png')
+        for route,title in [('my-class','내 수업'),('together','함께'),('missions','용돈미션')]:
+            page.locator('nav [data-nav='+route+']').click()
+            page.get_by_role('heading',name=title,exact=True).wait_for()
+            assert page.locator('nav [data-nav='+route+']').get_attribute('aria-current')=='page'
+        page.locator('nav [data-nav=home]').click()
+        page.locator('.tabs [data-nav-menu]').click()
+        page.locator('dialog[open]').get_by_role('button',name='문제집',exact=True).click()
+        page.get_by_role('heading',name='문제집',exact=True).wait_for()
+        page.locator('nav [data-nav=home]').click()
+        page.locator('#subjects').wait_for()
+        print('PASS_MOBILE_NAVIGATION',width,flush=True)
         page.evaluate('scrollTo(0,document.querySelector("#subjects").offsetTop+20)')
         page.wait_for_timeout(550)
         assert page.evaluate('document.querySelector("nav").getBoundingClientRect().top>=innerHeight && document.querySelector("#subjects").getBoundingClientRect().top===0')
