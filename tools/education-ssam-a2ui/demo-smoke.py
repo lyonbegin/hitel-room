@@ -87,7 +87,7 @@ with sync_playwright() as engine:
         page.locator('.hitel-photo-preview').nth(2).wait_for()
         page.locator('.hitel-photo-preview button').first.click()
         assert page.locator('.hitel-photo-preview').count()==2
-        page.locator('.lesson-ui textarea').fill('하나씩 설명해 주세요.\\n'*8)
+        page.locator('.lesson-ui textarea').fill('하나씩 설명해 주세요.\n'*8)
         assert page.locator('.lesson-ui textarea').bounding_box()['height']<=121
         page.locator('[aria-label="대화 목록"]').click()
         page.locator('.close5').click()
@@ -106,7 +106,7 @@ with sync_playwright() as engine:
                 if route.request.method=='OPTIONS':return route.fulfill(status=204,headers=headers)
                 requests.append(route.request.post_data_json)
                 chunk=json.dumps(dict(choices=[dict(delta=dict(content='2를 몇 번 곱하면 8이 될까요?'))]))
-                return route.fulfill(status=200,headers=headers,content_type='text/event-stream',body='data: '+chunk+'\\n\\ndata: [DONE]\\n\\n')
+                return route.fulfill(status=200,headers=headers,content_type='text/event-stream',body='data: '+chunk+'\n\ndata: [DONE]\n\n')
             page.route('https://api.openai.com/**',respond)
             page.get_by_role('button',name='재시도').click()
             page.locator('.status5 button').wait_for()
