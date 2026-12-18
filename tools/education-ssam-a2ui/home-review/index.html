@@ -550,7 +550,7 @@ const paperSamples=[
 const subjectCourse=s=>sampleDb.find(c=>data[c.subject][0]===s);
 const latestStudy=()=>sampleDb.filter(c=>demoState[c.id].status==='active'&&demoState[c.id].answers.length).sort((a,b)=>(demoState[b.id].lastAt||0)-(demoState[a.id].lastAt||0))[0];
 const homeButton=(label,act,id='')=>'<button type="button" data-home-action="'+act+'" data-home-id="'+esc(id)+'">'+esc(label)+'</button>';
-const homeCard=(badge,title,desc,actions)=>'<article class="home-card"><span class="home-badge">'+esc(badge)+'</span><strong>'+esc(title)+'</strong><p>'+esc(desc)+'</p><div class="home-actions">'+actions+'</div></article>';
+const homeFeatureCard=(badge,title,desc,actions)=>'<article class="home-card"><span class="home-badge">'+esc(badge)+'</span><strong>'+esc(title)+'</strong><p>'+esc(desc)+'</p><div class="home-actions">'+actions+'</div></article>';
 const homeSection=(title,body)=>'<section><h2>'+esc(title)+'</h2>'+body+'</section>';
 function renderHomeContent(){
  const date=new Date(),month=date.getMonth()+1,season=[12,1,2].includes(month)?'겨울방학':[7,8].includes(month)?'여름방학':'학기 중';
@@ -573,20 +573,20 @@ function renderHomeContent(){
  const currentSchool=profile?.school||'등촌고등학교',grade=profile?.grade||2;
  let papers=paperSamples.filter(p=>p[0]===currentSchool&&p[2]===grade);
  if(!papers.length)papers=paperSamples.slice(0,3);
- const recent=c?homeCard('최근 수업 · '+dateLabel(st.lastAt),c.title,'다음 문항 '+(st.answers.length+1)+' / '+c.units.length,
+ const recent=c?homeFeatureCard('최근 수업 · '+dateLabel(st.lastAt),c.title,'다음 문항 '+(st.answers.length+1)+' / '+c.units.length,
  homeButton('계속 공부하기','resume',c.id)+homeButton('이번 방문 숨기기','dismiss')):'<p class="home-note">진행 중인 예시 수업이 없습니다.</p>';
- const summary=c?homeCard('학습 종료 요약',c.title,'푼 문항 '+st.answers.length+'개 · 남은 질문 '+(c.units.length-st.answers.length)+'개',homeButton('요약 보기','summary',c.id)):'';
+ const summary=c?homeFeatureCard('학습 종료 요약',c.title,'푼 문항 '+st.answers.length+'개 · 남은 질문 '+(c.units.length-st.answers.length)+'개',homeButton('요약 보기','summary',c.id)):'';
  $('home-sections').innerHTML='<p class="home-note">아래 학습·등록·시험 정보는 화면 확인용 예시입니다.</p>'+
  homeSection('빠른 복귀',recent)+homeSection('새로 등록된 문제집','<div class="home-grid">'+books+'</div>')+
- homeSection('대표 학원 과정',homeCard('학원 과정 예시',academy.name,plan.join(' · '),homeButton('주차별 교재','academy',academy.id)+homeButton('첫 수업 열기','resume',subjectCourse(academy.subject).id)))+
+ homeSection('대표 학원 과정',homeFeatureCard('학원 과정 예시',academy.name,plan.join(' · '),homeButton('주차별 교재','academy',academy.id)+homeButton('첫 수업 열기','resume',subjectCourse(academy.subject).id)))+
  homeSection('두 목표 비교','<div class="home-grid">'+goals.map(([label,title,i])=>'<button class="home-card" data-home-action="goal" data-home-id="'+label+'"><span class="home-badge">'+label+'</span><strong>'+title+'</strong><p>수업 범위 비교</p></button>').join('')+'</div>')+
- homeSection('오답과 새 문제',homeCard('학습 선택',fresh.title,'오답 '+wrongIndexes(fresh).length+'개 · 같은 개념 새 문항',homeButton('오답 원문','wrong',fresh.id)+homeButton('새 문제','resume',fresh.id)))+
- homeSection(season+' 기획전',homeCard(schoolYear(date)+'학년도 · '+month+'월','목표별 방학 학습',grade+'학년 기준 · 복습과 선행 범위 비교',homeButton('복습·선행 비교','goal','복습 목표')))+
- homeSection('오늘의 대표 쌤',homeCard('추천 과정 · '+data[academySamples.indexOf(academy)===1?1:academySamples.indexOf(academy)===2?3:0][0],academy.name,profile?'선택 학년과 보유 교재 기준':'기본 예시 교재 기준',homeButton('과정 보기','academy',academy.id)))+
- homeSection('교재 바꾸기',homeCard('같은 단원',c?.title||'지수와 로그','현재 단원의 기초·기본 교재 범위를 비교해요.',homeButton('교재 비교','compare',String(c?.subject??0))))+
- homeSection('학교별 기출 특집',papers.map((p,i)=>homeCard(p[4]+'년 · '+p[3],p[0]+' '+p[2]+'학년 '+p[5],'시험지 예시 · '+p[3]+' 범위',homeButton('시험지 보기','paper',paperSamples.indexOf(p)))).join(''))+
+ homeSection('오답과 새 문제',homeFeatureCard('학습 선택',fresh.title,'오답 '+wrongIndexes(fresh).length+'개 · 같은 개념 새 문항',homeButton('오답 원문','wrong',fresh.id)+homeButton('새 문제','resume',fresh.id)))+
+ homeSection(season+' 기획전',homeFeatureCard(schoolYear(date)+'학년도 · '+month+'월','목표별 방학 학습',grade+'학년 기준 · 복습과 선행 범위 비교',homeButton('복습·선행 비교','goal','복습 목표')))+
+ homeSection('오늘의 대표 쌤',homeFeatureCard('추천 과정 · '+data[academySamples.indexOf(academy)===1?1:academySamples.indexOf(academy)===2?3:0][0],academy.name,profile?'선택 학년과 보유 교재 기준':'기본 예시 교재 기준',homeButton('과정 보기','academy',academy.id)))+
+ homeSection('교재 바꾸기',homeFeatureCard('같은 단원',c?.title||'지수와 로그','현재 단원의 기초·기본 교재 범위를 비교해요.',homeButton('교재 비교','compare',String(c?.subject??0))))+
+ homeSection('학교별 기출 특집',papers.map((p,i)=>homeFeatureCard(p[4]+'년 · '+p[3],p[0]+' '+p[2]+'학년 '+p[5],'시험지 예시 · '+p[3]+' 범위',homeButton('시험지 보기','paper',paperSamples.indexOf(p)))).join(''))+
  homeSection('학습 종료 요약',summary||'<p class="home-note">학습을 시작하면 요약을 볼 수 있어요.</p>')+
- homeSection('그림에서 바로 질문',homeCard('사진 질문','그림을 보며 1:1 쌤에게 질문','사진을 선택하고 문제와 함께 질문을 작성하세요.', '<a class="primary" href="../../intelligent-ui/?ssam=1&photo=1">사진 질문 열기</a>'));
+ homeSection('그림에서 바로 질문',homeFeatureCard('사진 질문','그림을 보며 1:1 쌤에게 질문','사진을 선택하고 문제와 함께 질문을 작성하세요.', '<a class="primary" href="../../intelligent-ui/?ssam=1&photo=1">사진 질문 열기</a>'));
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-home-action]');if(!b)return;
@@ -598,7 +598,7 @@ document.addEventListener('click',e=>{
  if(a==='book'){const [i,j]=id.split(',').map(Number),book=catalogue[data[i][0]][j];show(book.title,cover(i,j)+'<p>'+esc(data[i][0])+' · 교재 등록 예시</p><p>단원 · '+esc(data[i][2])+'</p><button class="primary" data-save="'+i+'">내 수업에 추가</button>');return}
  if(a==='academy'){const ac=academySamples.find(x=>x.id===id);if(!ac)return;show(ac.name,'<p>학원 과정 예시 · '+esc(ac.subject)+'</p>'+academyPlan(ac,profile||{level:'고',grade:2}).map((w,i)=>'<p>'+esc(w)+'</p>').join('')+homeButton('첫 수업 열기','resume',subjectCourse(ac.subject).id));return}
  if(a==='goal'){show('복습·선행 비교','<p>복습 범위 · 지수법칙, 로그의 뜻</p><p>선행 범위 · 수열의 뜻, 등차수열</p>'+homeButton('복습 수업','resume','math-powers')+homeButton('선행 교재 비교','compare','0'));return}
- if(a==='compare'){const i=Number(id);show('같은 단원 교재 비교',catalogue[data[i][0]].slice(0,4).map((b,j)=>homeCard(j===0?'기본':'추가 교재',b.title,data[i][2],homeButton('교재 보기','book',i+','+j))).join(''));return}
+ if(a==='compare'){const i=Number(id);show('같은 단원 교재 비교',catalogue[data[i][0]].slice(0,4).map((b,j)=>homeFeatureCard(j===0?'기본':'추가 교재',b.title,data[i][2],homeButton('교재 보기','book',i+','+j))).join(''));return}
  if(a==='paper'){const p=paperSamples[Number(id)];show(p[0]+' '+p[5],'<p>'+esc(p[4]+'년 · '+p[2]+'학년 · '+p[3])+'</p><p>시험 범위 예시 · '+esc(p[3])+' 핵심 개념</p>'+homeButton('관련 수업 열기','resume',subjectCourse(p[3]).id));return}
 });
 dlg.addEventListener('close',renderHomeContent);

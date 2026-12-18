@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-import json, shutil, sys
+import json, shutil, sys, re, subprocess
 from pathlib import Path
 overlay,target=map(Path,sys.argv[1:])
 target=target.resolve()
 home=target/'ssam-demo'/'home-review'
 home.mkdir(parents=True,exist_ok=True)
+inline = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', (overlay/'home-review'/'index.html').read_text())
+subprocess.run(['node','--check'], input='\n;\n'.join(inline), text=True, check=True)
 shutil.copyfile(overlay/'home-review'/'index.html',home/'index.html')
 ssam=target/'ssam'
 ssam.mkdir(parents=True,exist_ok=True)
