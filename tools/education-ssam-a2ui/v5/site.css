@@ -49,3 +49,35 @@ body:has(dialog[open]){overflow:hidden}
 progress{width:100%;accent-color:var(--green)}
 @media(min-width:760px){header{display:grid;grid-template-columns:1fr 1fr;align-items:center}#subjects{grid-column:1/-1}.hero{padding:36px 10%}}
 @media(prefers-reduced-motion:reduce){nav{transition:none}button:active{transform:none}}
+:root{--positive:#4dac27;--warning:#ec1f2d;font:16px/24px Roboto,"Noto Sans KR",sans-serif;letter-spacing:-.01em}
+[hidden]{display:none!important}
+.searchRow{display:flex;align-items:center;position:relative}
+.searchRow input{padding-right:46px;border-radius:8px;min-height:40px;height:40px;min-width:0}
+#find{margin-left:-44px;background:transparent}
+.searchRow button{font-size:22px;min-width:44px}
+#camera{color:var(--accent)}
+h1{font-size:24px;line-height:34px}h2{font-size:20px;line-height:30px}h3{font-size:18px;line-height:28px}
+small{font-size:14px;line-height:22px}
+header{padding-top:env(safe-area-inset-top)}
+body.reading .tabs,body.reading .searchRow{display:none}
+body.reading #subjects{grid-column:1/-1}
+.rail,.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 0;align-items:stretch}
+.strip button,.badge{flex:none;border-radius:10px;padding:8px 12px;background:#f2f3fa;font-size:14px}
+.strip .primary{background:var(--accent)}
+.rail .book{scroll-snap-align:center;flex:0 0 78%}
+.book>div{min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4}
+.book small{color:var(--accent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:18px}
+#ask canvas{filter:drop-shadow(0 4px 8px #4dac2766)}
+article{margin:12px 0;overflow-wrap:anywhere}article>.cover,dialog section>.cover{width:92px;margin:12px auto;box-shadow:0 20px 40px #0001}
+button.continue{display:block;width:100%;text-align:left;background:#f5f7fa;padding:14px;border-radius:12px}
+.paper,.graph{width:100%;height:auto;margin:8px 0}
+input[type=checkbox]{width:22px;min-height:20px;vertical-align:middle}
+dialog .actions{position:sticky;bottom:-22px;padding:10px 0;background:white}
+dialog .actions:has(>button:nth-child(4)){position:static}
+dialog .actions button{font-size:14px}
+#lesson.entering{animation:lesson-in .28s ease-out}
+@keyframes lesson-in{from{transform:translateY(42%) scale(.1);opacity:.4}to{transform:none;opacity:1}}
+@media(min-width:760px){.rail .book{flex-basis:31%}h1{font-size:32px;line-height:44px}.grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.grid>.book{grid-column:span 4}}
+@media(max-width:759px){.grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.grid>.book{grid-column:span 6}}
+@media(prefers-reduced-motion:reduce){#lesson.entering{animation:none}}
+@media print{body>*:not(#sheet),#sheet button,#sheet .actions{display:none!important}#sheet{position:static;display:block;width:100%;max-height:none;overflow:visible}#sheet::backdrop{background:white}}

@@ -62,3 +62,31 @@ import shutil
 site=app/'public/v5'
 shutil.copytree(Path(__file__).parent/'v5',site,dirs_exist_ok=True)
 (site/'courses.js').write_text('window.SSAM_DEMO_DATA='+json.dumps(data,ensure_ascii=False)+';')
+
+# Preserve the local cover cache. Only publish catalogue fields used by the UI.
+covers={b['isbn']:b['cover'] for c in data['courses'] for b in c['books'] if b.get('isbn') and b.get('cover','').startswith('/')}
+records=[]
+for b in books:
+    row={k:b.get(k) or '' for k in ['id','series_id','title','publisher','isbn','published_at','grade','semester','school_level','subject','category','detail_checked']}
+    url=b.get('cover') or ''
+    row['cover']=covers.get(b['isbn']) or (url if valid(b,b['subject']) else '')
+    records.append(row)
+materials=[]
+for f in manifest['files']:
+    if f['type']=='materials':
+        for values in json.loads((catalog/f['file']).read_text())['rows']:
+            m=dict(zip(manifest['schema']['materials'],values))
+            materials.append([m['related_book_id'],m['title'],m['edition_warning']])
+(site/'library.js').write_text('window.SSAM_LIBRARY='+json.dumps({
+    'books':records,'materials':materials,
+    'academy':json.loads((Path(__file__).parent/'academy-courses.json').read_text())
+},ensure_ascii=False,separators=(',',':'))+';')
+print('V5_LIBRARY',len(records),len(materials))
+
+# Bundle the PDF renderer at build time. Student files always stay in IndexedDB.
+import subprocess,tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    subprocess.run(['npm','install','--prefix',tmp,'--ignore-scripts','--no-audit','--no-fund','--omit=optional','pdfjs-dist@5.4.296'],check=True)
+    for name in ('build/pdf.min.mjs','build/pdf.worker.min.mjs','LICENSE'):
+        source=Path(tmp)/'node_modules/pdfjs-dist'/name
+        shutil.copyfile(source,site/(source.name if name!='LICENSE' else 'PDFJS-LICENSE.txt'))
