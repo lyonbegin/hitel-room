@@ -692,14 +692,14 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
   }
   if(r==='book-detail'){
    const [i,j]=state.book.split(',').map(Number),x=books.find(b=>b.i===i&&b.j===j)||books[0],c=subjectCourse(x.s);
-   html=head('교재 목차','shelf')+cover(x.i,x.j).replace('class="cover"','class="cover cat-cover"')+
+   html=head('교재 목차',state.bookBack||'shelf')+cover(x.i,x.j).replace('class="cover"','class="cover cat-cover"')+
    '<h2>'+escHtml(x.b.title)+'</h2>'+note(x.s+' · 판본별 연결 단원 예시')+
    block('단원 선택',c.units.map((u,i)=>'<button class="cat-row" data-cat-action="unit" data-cat-id="'+c.id+','+i+'"><div><strong>'+escHtml(u[0])+'</strong>'+note((i+1)+'단원 · 과외 범위 선택')+'</div>›</button>').join(''))+
    btnCat('내 수업에 추가','save-book',x.i,'primary');
   }
   if(r==='preview'){
    const c=sampleById(state.course)||sampleDb[0],u=c.units[state.unit]||c.units[0];
-   html=head('수업 미리보기','rank')+cover(c.subject).replace('class="cover"','class="cover cat-cover"')+
+   html=head('수업 미리보기',state.previewBack||'rank')+cover(c.subject).replace('class="cover"','class="cover cat-cover"')+
    '<h2>'+escHtml(c.title)+'</h2>'+note(c.goal)+block('선택 단원',c.units.map((v,i)=>btnCat((i+1)+'. '+v[0],'unit',c.id+','+i)).join(''))+
    block('과외 범위',note(u[0]+' · 첫 예시 문항부터 시작')+
    '<a class="primary" href="../../intelligent-ui/?ssam=1&course='+encodeURIComponent(c.title)+'&unit='+encodeURIComponent(u[0])+'">이 단원에서 1:1 쌤 시작</a>');
@@ -721,9 +721,9 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
   if(a==='rank'){state.rank=id||'전체';openRoute('rank');return}
   if(a==='rank-subject'){state.rank=id;openRoute('rank');return}
   if(a==='period'){state.period=id;openRoute('rank');return}
-  if(a==='book'){state.book=id;openRoute('book-detail');return}
-  if(a==='course'){state.course=id;state.unit=0;openRoute('preview');return}
-  if(a==='unit'){const [c,i]=id.split(',');state.course=c;state.unit=+i;openRoute('preview');return}
+  if(a==='book'){state.bookBack=currentMobileRoute();state.book=id;openRoute('book-detail');return}
+  if(a==='course'){state.previewBack=currentMobileRoute();state.course=id;state.unit=0;openRoute('preview');return}
+  if(a==='unit'){const [c,i]=id.split(',');if(currentMobileRoute()!=='preview')state.previewBack=currentMobileRoute();state.course=c;state.unit=+i;openRoute('preview');return}
   if(a==='save-book'){saveCourses([...new Set([...enrolled(),+id])]);goMobileRoute('my-class');return}
   if(a==='paper'){const p=paperSamples[+id];show(p[0]+' '+p[5],'<p>'+escHtml(p[4]+'년 · '+p[2]+'학년 · '+p[3])+'</p>');return}
  });
