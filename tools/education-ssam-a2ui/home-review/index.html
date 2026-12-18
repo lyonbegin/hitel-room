@@ -957,7 +957,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    html=head((week+1)+'주 · '+track().weeks[week],'timed-detail')+note(track().mode[week]+' · '+q.u[0])+
    card(q.u[1],q.u[2].map((v,i)=>'<button class="time-choice" data-time-action="choose" data-time-id="'+i+'" aria-pressed="'+(attempt.choice===i)+'" '+(attempt.checked?'disabled':'')+'>'+esc(v)+'</button>').join('')+
    (attempt.checked?'<div class="time-feedback"><b>'+(answer===q.u[3]?'정답이에요':'다시 살펴봐요')+'</b><p>'+esc(q.u[4])+'</p></div>':'')+
-   actions(attempt.checked?B('다음 주차','next')+B('결과 보기','result'):B('답 확인','check','','primary'))+
+   actions(attempt.checked?B('다음 주차','next')+B('결과 보기','result'):B('답 확인','check','','primary')+B('결과 보기','result'))+
    (old?note('최초 답변 '+(old.first+1)+'번 · 마지막 답변 '+(old.last+1)+'번'):''));
   }
   if(r==='timed-result'){
