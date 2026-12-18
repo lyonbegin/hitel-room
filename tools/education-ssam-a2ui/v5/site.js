@@ -79,6 +79,7 @@ window.addEventListener('message',e=>{
   if(e.data==='ssam-close')lesson.close();
   else if(e.data?.type==='ssam-thread'&&typeof e.data.id==='string'){
     const t=e.data;
+    if(state.last&&state.last.label===frame.dataset.context)state.last.thread=t.id;
     state.history=[{id:t.id,context:t.context||'자유 질문',at:Date.now()},...state.history.filter(x=>x.id!==t.id)].slice(0,60);
     save();
   }else if(e.data?.type==='ssam-grade'&&frame.ssamQuiz?.id===e.data.id){

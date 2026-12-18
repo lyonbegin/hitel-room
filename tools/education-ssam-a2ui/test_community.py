@@ -11,6 +11,12 @@ def run():
         try:call(*args,**kwargs)
         except ValueError:return
         raise AssertionError('operation should have been denied')
+    scope=dict(grade='고2',subject='수학')
+    for user in ['a','a','b']:call(user,'start',book='test',**scope)
+    assert call('c','ranking',**scope)==[{'book':'test','count':2}]
+    assert not call('c','ranking',grade='고1',subject='전체')
+    assert not call('c','ranking',grade='고2',subject='국어')
+    print('PASS unique daily starts and subject, grade filters')
     common=dict(title='수학',deadline='2099-01-01',capacity=2,amount=50001,grade='고2')
     r=call('a','create',kind='class',**common)
     assert not call('b','list')

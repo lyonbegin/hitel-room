@@ -2,7 +2,7 @@
 No card data, payouts, API keys, chat text or answers are accepted.
 """
 from contextlib import closing
-from datetime import date
+from datetime import date,timedelta
 from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import json,os,secrets,sqlite3,sys,time
@@ -22,6 +22,7 @@ def digest(s):return sha256(s.encode()).hexdigest()
 def init():
     with closing(sqlite3.connect(DB)) as db:
         db.execute('PRAGMA journal_mode=WAL')
+        db.execute('CREATE TABLE IF NOT EXISTS starts (day TEXT, grade TEXT, subject TEXT, book TEXT, device TEXT, PRIMARY KEY(day,grade,subject,book,device))')
         db.execute('CREATE TABLE IF NOT EXISTS groups_v1 (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
 def summary(r,who):
     people=r['people'];n=len(people);mine=who in people;owner=r['owner']==who
@@ -42,6 +43,16 @@ def transact(who,p):
     op=p.get('op')
     with closing(sqlite3.connect(DB,timeout=8)) as db,db:
         db.execute('BEGIN IMMEDIATE')
+        if op in ('start','ranking'):
+            grade=string(p['grade'],8);subject=string(p['subject'],15)
+            today=date.today()
+            db.execute('DELETE FROM starts WHERE day < ?',((today-timedelta(days=6)).isoformat(),))
+            if op=='start':
+                book=string(p['book'],80)
+                db.execute('INSERT OR IGNORE INTO starts VALUES(?,?,?,?,?)',(today.isoformat(),grade,subject,book,digest(who+today.isoformat()+book)))
+                return {'recorded':True}
+            rows=db.execute("SELECT book,COUNT(*) FROM starts WHERE grade=? AND (subject=? OR ?='전체') GROUP BY book ORDER BY COUNT(*) DESC,book LIMIT 100",(grade,subject,subject))
+            return [dict(book=k,count=n) for k,n in rows]
         if op=='list':
             rows=(json.loads(t[0]) for t in db.execute('SELECT data FROM groups_v1 ORDER BY rowid DESC'))
             return [summary(r,who) for r in rows if who==r['owner'] or who in r['people'] or

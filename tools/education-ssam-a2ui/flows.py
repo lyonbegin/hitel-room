@@ -58,7 +58,7 @@ with sync_playwright() as p:
   pg.get_by_label('내 시험지 PDF').set_input_files({'name':'practice.pdf','mimeType':'application/pdf','buffer':data})
   pg.get_by_label('문항 번호와 쪽').fill('1=1, 2=2');click('시험지 등록')
   pg.get_by_role('button',name='테스트학교 ·',exact=False).first.click()
-  click('2번');pg.get_by_text('2번 · 2 / 2쪽').wait_for();shot('58-pdf')
+  shot('17-shelf');click('2번');pg.get_by_text('2번 · 2 / 2쪽').wait_for();shot('58-pdf')
   click('선택 영역으로 질문');f=tutor();f.get_by_role('img',name='학습 자료.jpg').wait_for()
   assert '2쪽 2번' in f.locator('summary').first.inner_text()
   shot('58-crop');click('뒤로',f);click('교재와 조합');pg.locator('input[type=checkbox]').first.check()
@@ -81,6 +81,19 @@ with sync_playwright() as p:
    pg.evaluate('scrollTo(0,0)');click('전체 메뉴');click('인쇄 자료 찾기');pg.get_by_label('학습지 수업 번호').fill(code);click('찾기')
    shot('44-code');click('다음 주로');assert '2주 ·' in pg.locator('#sheet').inner_text()
    close()
+ def ranking():
+  click('이번 주 추천');click('인기 집계 참여 켜기');click('닫기')
+  pg.locator('[data-view=문제집]').click();pg.locator('.book').first.click()
+  click('선택 범위로 과외');f=tutor();click('뒤로',f)
+  pg.locator('nav [data-view=홈]').click();click('이번 주 추천')
+  pg.get_by_text('이번 주 인기 과정',exact=True).wait_for()
+  pg.get_by_text('1위 · 1회 시작',exact=False).first.wait_for();shot('26-rank')
+  pg.locator('#sheet .book').first.click();shot('32-bottom');click('닫기')
+  pg.get_by_text('이번 주 인기 과정',exact=True).wait_for();close()
+  pg.locator('nav [data-view=함께]').click();click('함께 수강 계획 만들기')
+  pg.get_by_label('한 반 수강료').fill('0');click('계획 저장');click('조건 보기')
+  click('모집방 등록');click('등록 확인');click('모집 마감');click('0원 부담 동의')
+  shot('75-confirm');click('내 수업에 등록');pg.get_by_text('공동 수강 · ',exact=False).first.wait_for()
  def scroll():
   for w in [360,390,414]:
    pg.set_viewport_size({'width':w,'height':844})
@@ -91,7 +104,7 @@ with sync_playwright() as p:
    click('1:1 쌤 열기');f=tutor()
    assert f.get_by_role('button',name='보내기',exact=True).is_disabled()
    click('뒤로',f);pg.locator('iframe').wait_for(state='detached')
- for task in [profile,graph,papers,budget,periods,scroll]:
+ for task in [profile,graph,papers,budget,periods,ranking,scroll]:
   pg=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   pg.set_default_timeout(5200)
   pg.on('pageerror',lambda e:print('JS_ERROR',str(e)))

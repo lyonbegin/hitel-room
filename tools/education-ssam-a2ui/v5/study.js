@@ -47,13 +47,13 @@ function compareGoals(goal){
   const cards=libraryBooks().filter(x=>(subject==='전체'||x.c.subject===subject)&&(t==='복습'?kind(x.b)==='개념':kind(x.b)!=='개념'));
   const a=block(t==='복습'?'이번 학기 복습':'다음 학기 선행',el('small',t==='복습'?'배운 개념과 남은 오답부터':'첫 단원의 새 유형부터'));
   a.append(button(t+' 과정 '+cards.length+'권',()=>compareGoals(t),goal===t?'primary':''));
-  if(goal===t)for(const {b,c} of cards.slice(0,5))a.append(card(c,b,()=>preview(c,b,()=>compareGoals(t)),b.title,units(c,b)[0]+' · '+c.duration));
+  for(const {b,c} of cards.slice(0,goal===t?5:1))a.append(card(c,b,()=>preview(c,b,()=>compareGoals(t)),b.title,units(c,b)[0]+' · '+c.duration));
   body.append(a);
  }
  modal('두 목표 비교',body);
 }
-function bookScope(c,b){
- const list=el('section'),names=units(c,b),selected=field('수업 단원',names,names[0]);
+function bookScope(c,b,initial=0){
+ const list=el('section'),names=units(c,b),selected=field('수업 단원',names,names[initial]||names[0]);
  const page=field('시작 쪽 · 선택',null,''),end=field('마지막 쪽 · 선택',null,'');
  for(const x of [page,end]){x.input.type='number';x.input.min=1;x.input.max=9999}
  const saved=state.saved.find(s=>s.book===b.title);
@@ -71,24 +71,26 @@ function bookScope(c,b){
    startScope(c,b,selected.input.selectedIndex,page.input.value?page.input.value+'~'+(end.input.value||page.input.value)+'쪽':'');
  },'primary'),button('관련 과정',()=>preview(c,b,()=>bookScope(c,b))),button('교재 바꾸기',()=>{
    const body=el('div');body.append(el('p','현재 · '+b.title+' / '+selected.input.value),el('small','기존 진도와 쪽수는 그대로 둡니다. 새 교재의 판본과 단원을 확인하세요.'));
-   alternatives.slice(0,8).forEach(x=>body.append(card(c,x.b,()=>bookScope(c,x.b),x.b.title,selected.input.value+' · 개념부터 다시 시작')));
+   alternatives.slice(0,8).forEach(x=>body.append(card(c,x.b,()=>bookScope(c,x.b,selected.input.selectedIndex),x.b.title,selected.input.value+' · 개념부터 다시 시작')));
    if(!alternatives.length)body.append(el('p','이 과목에서 확인한 다른 개념 교재가 없습니다.'));
-   modal('같은 단원 · 쉬운 교재',body).append(button('기존 교재',()=>bookScope(c,b)));
+   modal('같은 단원 · 쉬운 교재',body).append(button('기존 교재',()=>bookScope(c,b,selected.input.selectedIndex)));
  }));
 }
 function startScope(c,b,i,range=''){
+ if(connected&&state.shareStarts&&(b.id||b.isbn))requestRoom('start',null,{grade:state.grade,subject:c.subject,book:String(b.id||b.isbn)}).catch(()=>{});
  const s=study(c,b,i);s.step=i;s.range=range;s.updated=Date.now();save();
  openLesson([b.title,units(c,b)[i],range].filter(Boolean).join(' · '));
 }
 function openLesson(label,options={}){
- state.last={label,at:Date.now(),quiz:options.quiz,paper:options.paper,page:options.page};
+ state.last={label,at:Date.now(),draft:options.draft,question:options.question,crop:options.crop,quiz:options.quiz,paper:options.paper,page:options.page};
  save();ask(label,true,options);
 }
 function resumeLast(){
  const r=state.last;if(!r)return;
- if(r.paper)return showPaper(r.paper,r.page);
+ if(r.paper)return showPaper(r.paper,r.page,r.question,r.crop);
  if(r.quiz)return quizView(r.quiz);
- ask(r.label,true);
+ if(r.thread)return ask(r.label,true,{thread:r.thread});
+ ask(r.label,true,{draft:r.draft});
 }
 function resumeOffer(){
  if(!state.last||sessionStorage.getItem('ssam-resume-hidden'))return;
@@ -220,7 +222,18 @@ function planDetail(s){
    if(!history.some(x=>x.q.id===s.active.id&&x.ok)){body.append(el('p','먼저 이번 문제의 답을 확인해 주세요.'));return}
    s.step++;delete s.active;save();planDetail(s);
  }));
- if(s.name==='3주 내신'&&i===2)a.prepend(button('학교 시험지 확인',()=>go('학교족보')));
+ if(s.name==='3주 내신'){
+   const unit=field('시험 범위 단원',null,s.scope||'');
+   unit.input.onchange=()=>{s.scope=unit.input.value.trim();save();planDetail(s)};
+   body.append(unit.label);
+   const all=matchesSchool().filter(x=>x.subject==='수학');
+   const overlap=all.filter(x=>s.scope&&x.unit&&clean(s.scope).includes(clean(x.unit)));
+   body.append(el('small','시험 범위 일치 '+overlap.length+'건 · 등록한 단원 기준'));
+   for(const x of [...overlap,...all.filter(x=>!overlap.includes(x))]){
+      body.append(button((overlap.includes(x)?'우선 · ':'')+x.title+' · '+(x.unit||'단원 미지정'),()=>showPaper(x.id)));
+   }
+   a.append(button('학교 시험지 확인',()=>go('학교족보')));
+ }
 }
 function lookupLesson(){
  const f=field('학습지 수업 번호',null,''),note=el('small');
@@ -230,8 +243,8 @@ function lookupLesson(){
 }
 function weekly(){
  const f=field('앱에서 알려줄 시간',null,state.reminder||'18:00');f.input.type='time';
- const a=modal('이번 주 계획',...state.lessons.map(x=>button(x.name+' · '+(plans[x.name][x.step]||'완료'),()=>planDetail(x))),
- ...state.saved.map(x=>button(x.book,()=>continueBook(x))),f.label,el('small','앱이 열려 있을 때만 표시합니다. 이미 완료한 수업은 제외합니다.'));
+ const a=modal('이번 주 계획',el('p',dayKey()+' ~ '+datePlus(6)),...state.lessons.map(x=>button(x.name+' · '+(plans[x.name][x.step]||'완료'),()=>planDetail(x))),
+ ...state.saved.map(x=>button(x.book+' · '+(units(currentBook(x).c,currentBook(x).b)[x.step]||'완료'),()=>continueBook(x))),f.label,el('small','앱이 열려 있을 때만 표시합니다. 이미 완료한 수업은 제외합니다.'));
  a.append(button('알림 켜기',()=>{state.reminder=f.input.value;save();sheet.close();checkTime()}),button('알림 끄기',()=>{delete state.reminder;save();sheet.close()}));
 }
 function checkTime(){
@@ -262,6 +275,7 @@ function personal(){
      button('미션 만들기',()=>mission(item.book)),button('삭제',()=>{state.saved=state.saved.filter(x=>x!==item);save();render()})));
    main.append(a);
  }
+ if(state.last)main.append(button('마지막 질문 · '+state.last.label,resumeLast));
  if(!state.saved.length&&!state.lessons.length)main.append(button('교재를 골라 수업을 담아보세요',()=>go('문제집')));
  for(const g of state.groups)if(g.enrolled)main.append(button('공동 수강 · '+g.title,()=>openLesson(g.title)));
 }

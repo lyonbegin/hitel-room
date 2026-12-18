@@ -54,23 +54,40 @@ function libraryBooks(){
  const weight=({b,c})=>(own.has(b.title)?100:0)+(b.cover?.startsWith('/')?20:0)+(b.grade?5:0)+(b.detail_checked?3:0)+(c.subject==='수학'?2:0);
  return pool.sort((a,b)=>weight(b)-weight(a));
 }
-function rankView(){
+function rankView(shared){
+ if(!Array.isArray(shared))shared=null;
+ if(connected&&!shared){
+   const scope={grade:state.grade,subject};
+   const pending=el('p','이번 주 시작 수 집계 중…');
+   modal('이번 주 인기 과정',pending);
+   requestRoom('ranking',null,scope).then(rows=>{if(pending.isConnected&&sheet.open)rankView(rows)})
+   .catch(()=>{if(pending.isConnected&&sheet.open)rankView([])});
+   return;
+ }
  const list=el('div'),since=datePlus(-6);
  const stats=state.coursesStarted.filter(x=>x.date>=since&&x.grade===state.grade&&(subject==='전체'||x.subject===subject));
  const byTitle=new Map();
  for(const a of stats)byTitle.set(a.title,(byTitle.get(a.title)||0)+1);
  const pool=libraryBooks().filter(x=>subject==='전체'||x.c.subject===subject);
- list.append(el('p',state.grade+' · '+subject+' · '+since+' ~ '+dayKey()),el('small','학교별 수강생 수는 공개하지 않습니다. 이 기기에서 시작한 기록만 집계합니다.'));
- if(!stats.length)list.append(el('h3','집계 전 · 편집 추천'));
- const sorted=stats.length?pool.filter(x=>byTitle.has(x.b.title)).sort((a,b)=>byTitle.get(b.b.title)-byTitle.get(a.b.title)):pool;
+ const globalCounts=new Map((shared||[]).map(x=>[x.book,x.count]));
+ const ranked=pool.filter(x=>globalCounts.has(String(x.b.id||x.b.isbn)));
+ if(ranked.length){
+    byTitle.clear();
+    for(const {b} of ranked)byTitle.set(b.title,globalCounts.get(String(b.id||b.isbn)));
+ }
+ list.append(el('p',state.grade+' · '+subject+' · '+since+' ~ '+dayKey()),el('small',ranked.length?'집계에 동의한 기기만 포함 · 하루 한 교재당 한 번': '학교별 수강생 수는 공개하지 않습니다. 이 기기에서 시작한 기록만 집계합니다.'));
+ if(!byTitle.size)list.append(el('h3','집계 전 · 편집 추천'));
+ const sorted=byTitle.size?(ranked.length?ranked:pool).filter(x=>byTitle.has(x.b.title)).sort((a,b)=>byTitle.get(b.b.title)-byTitle.get(a.b.title)):pool;
  sorted.slice(0,8).forEach(({c,b},i)=>list.append(card(c,b,()=>{
    const act=modal('첫 수업 미리보기',cover(c,b),el('p',b.title),el('h3',units(c,b)[0]),el('p',c.daily+' · '+c.duration),el('small',recommendation(c,b)));
    sheet.classList.add('bottomSheet');
    sheet.addEventListener('close',()=>sheet.classList.remove('bottomSheet'),{once:true});
    act.firstChild.onclick=()=>{sheet.classList.remove('bottomSheet');rankView()};
    act.append(button('과정 상세',()=>preview(c,b,rankView)));
- },b.title,(stats.length?(i+1)+'위 · '+byTitle.get(b.title)+'회 시작 · ':'')+c.subject+' · '+c.plan[0].title)));
- modal('이번 주 나의 수업',strip(...['전체','수학','영어','국어','과학','사회'].map(s=>button(s,()=>{subject=s;rankView();render()}))),list);
+ },b.title,(byTitle.size?(i+1)+'위 · '+byTitle.get(b.title)+'회 시작 · ':'')+c.subject+' · '+c.plan[0].title)));
+ const opt=button(state.shareStarts?'인기 집계 참여 끄기':'인기 집계 참여 켜기',()=>{state.shareStarts=!state.shareStarts;save();rankView()});
+ if(connected)list.append(el('small','참여 시 앞으로 시작하는 수업의 교재 번호·학년·과목을 기기별로 7일 집계합니다.'),opt);
+ modal(ranked.length?'이번 주 인기 과정':'이번 주 나의 수업',strip(...['전체','수학','영어','국어','과학','사회'].map(s=>button(s,()=>{subject=s;rankView();render()}))),list);
 }
 function academies(c,b){
  const list=el('div'),q=field('학원명 또는 과정명',null,'');
@@ -107,6 +124,7 @@ function render(){
    b.setAttribute('aria-current',String(s===subject));return b;
  }));
  main.replaceChildren();scrollState();
+ $('#search').placeholder=({'홈':'교재명, 학교, 단원으로 검색','학교족보':'학교명, 연도, 시험, 단원 검색','문제집':'교재명, 출판사, 단원 검색'})[view]||'검색';
  const banner=$('#season');
  banner.hidden=view!=='홈'||!!query;
  if(!banner.hidden){
@@ -115,7 +133,7 @@ function render(){
  }
  if(!catalog){main.append(el('h2',view));personal();return}
  const pool=libraryBooks().filter(x=>subject==='전체'||x.c.subject===subject);
- const matches=pool.filter(({b,c})=>!query||clean([b.title,b.publisher,c.subject,c.title,...units(c,b),state.school].join(' ')).includes(query))
+ const matches=pool.filter(({b,c})=>!query||clean([b.title,b.publisher,c.subject,c.title,...units(c,b)].join(' ')).includes(query))
    .sort((a,b)=>Number(clean(b.b.title)===query)-Number(clean(a.b.title)===query));
  if(view==='학교족보'&&!query){paperShelf();return}
  if(query){

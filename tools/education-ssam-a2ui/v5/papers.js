@@ -34,7 +34,11 @@ function addPaper(){
   const f=file.files[0];if(!f||!/^\d{4}$/.test(year.input.value)){note.textContent='학년도와 PDF를 확인하세요.';return}
   add.disabled=true;
   try{
-   const doc=await readPDF(f),pages=doc.numPages;await doc.destroy();
+   const doc=await readPDF(f),pages=doc.numPages;
+   const first=await doc.getPage(1),v=first.getViewport({scale:1}),vp=first.getViewport({scale:Math.min(140/v.width,190/v.height)});
+   const thumb=el('canvas');thumb.width=vp.width;thumb.height=vp.height;
+   await first.render({canvasContext:thumb.getContext('2d'),viewport:vp}).promise;
+   const coverData=thumb.toDataURL('image/jpeg',0.65);await doc.destroy();
    const map={};
    for(const pair of questions.input.value.split(',').map(s=>s.trim()).filter(Boolean)){
      const m=/^([1-9]\d*)\s*=\s*([1-9]\d*)$/.exec(pair);
@@ -44,7 +48,7 @@ function addPaper(){
    const id=crypto.randomUUID();
    const title=[state.school,state.grade,year.input.value,sem.input.value,exam.input.value,sub.input.value].join(' · ');
    await fileStore(id,f);
-   state.papers.push({id,title,pages,map,schoolId:state.schoolId,grade:state.grade,subject:sub.input.value,unit:unit.input.value,year:year.input.value});
+   state.papers.push({id,title,pages,coverData,map,schoolId:state.schoolId,grade:state.grade,subject:sub.input.value,unit:unit.input.value,year:year.input.value});
    save();go('학교족보');
   }catch{note.textContent='PDF를 읽거나 저장할 수 없습니다. 암호와 저장 공간을 확인하고 다시 시도하세요.'}
   finally{add.disabled=false}
@@ -57,7 +61,11 @@ function matchesSchool(){
 function paperResults(query){
  const list=matchesSchool().filter(p=>clean(p.title+' '+(p.unit||'')).includes(query));
  main.append(el('h3','내 시험지 · '+list.length+'건'));
- list.forEach(p=>main.append(button(p.title+' · '+p.pages+'쪽',()=>showPaper(p.id))));
+ list.forEach(p=>{
+   const item=button(p.title+' · '+p.pages+'쪽',()=>showPaper(p.id));
+   if(p.coverData){const thumb=el('img');thumb.alt='';thumb.width=64;thumb.src=p.coverData;item.prepend(thumb)}
+   main.append(item);
+ });
 }
 function paperShelf(){
  main.append(el('h2',(state.school||'학교를 선택해 주세요')+' · '+state.grade),strip(button('학교·학년 변경',profile),button('시험지 추가',addPaper),button('교재와 조합',()=>compose())));
@@ -65,11 +73,11 @@ function paperShelf(){
  if(!matchesSchool().length)main.append(el('p','일치하는 등록 시험지가 없습니다. 아래 자료는 일반 연습입니다.'),button('일반 연습 · 일차함수',()=>quizView(questionFor())),button('문제 사진으로 질문',()=>ask('',false,{camera:true}),'primary'));
  else main.append(el('small','직접 등록한 자료입니다. 학교에서 검증한 원문과 구분합니다.'));
 }
-async function showPaper(id,at=1){
+async function showPaper(id,at=1,selectedNumber='',crop=[0,100]){
  const p=state.papers.find(x=>x.id===id);if(!p)return paperShelf();
  const status=el('p','시험지 여는 중…'),canvas=el('canvas','','paper'),controls=el('div'),box=el('div');
  const a=modal(p.title,status,controls,canvas,box);
- let doc,seq=0,number=at,question='',start=0,finish=100;
+ let doc,seq=0,number=at,question=selectedNumber,start=crop[0],finish=crop[1];
  sheet.addEventListener('close',()=>{seq++;doc?.destroy()},{once:true});
  async function draw(n){
    const ticket=++seq;
@@ -86,7 +94,7 @@ async function showPaper(id,at=1){
  const send=button('선택 영역으로 질문',()=>{
    const selected=document.createElement('canvas');selected.width=canvas.width;selected.height=Math.max(1,canvas.height*(finish-start)/100);
    selected.getContext('2d').drawImage(canvas,0,-canvas.height*start/100);
-   openLesson(p.subject+' · '+p.year+' · '+number+'쪽 '+(question?question+'번':''),{photo:selected.toDataURL('image/jpeg',.83),paper:id,page:number});
+   openLesson(p.subject+' · '+p.year+' · '+number+'쪽 '+(question?question+'번':''),{photo:selected.toDataURL('image/jpeg',.83),paper:id,page:number,question,crop:[start,finish]});
  },'primary');send.disabled=true;
  try{
    doc=await readPDF(await fileStore(id));
@@ -94,17 +102,18 @@ async function showPaper(id,at=1){
    const pn=field('쪽 번호',null,String(number));pn.input.type='number';pn.input.min=1;pn.input.max=p.pages;
    pn.input.onchange=()=>{if(pn.input.value&&pn.input.checkValidity()){send.disabled=true;question='';draw(+pn.input.value)}};
    controls.append(pn.label,strip(...Object.keys(p.map).map(k=>button(k+'번',()=>{send.disabled=true;question=k;pn.input.value=p.map[k];draw(p.map[k])}))));
-   const top=field('영역 위쪽 (%)',null,'0'),bottom=field('영역 아래쪽 (%)',null,'100');
+   const top=field('영역 위쪽 (%)',null,String(start)),bottom=field('영역 아래쪽 (%)',null,String(finish));
    for(const f of [top,bottom]){
     f.input.type='range';f.input.oninput=()=>{
       start=Math.min(+top.input.value,+bottom.input.value);finish=Math.max(+top.input.value,+bottom.input.value);
       canvas.style.clipPath='inset('+start+'% 0 '+(100-finish)+'% 0)';send.disabled=start===finish||!canvas.width;
     };
    }
+   top.input.oninput();
    box.append(top.label,bottom.label,el('small','선택 영역만 초안에 첨부합니다. 이름 등 개인정보를 제외하세요.'));
-   a.append(send,button('등록 삭제',async()=>{if(!confirm('이 기기의 시험지와 등록 정보를 삭제할까요?'))return;await fileStore(id,null);state.papers=state.papers.filter(x=>x.id!==id);save();sheet.close();render()}));
+   a.append(send,button('등록 삭제',async()=>{if(!confirm('이 기기의 시험지와 등록 정보를 삭제할까요?'))return;await fileStore(id,null);if(state.last?.paper===id)delete state.last;state.papers=state.papers.filter(x=>x.id!==id);save();sheet.close();render()}));
    await draw(number);
- }catch{status.textContent='등록 파일을 열지 못했습니다.';a.append(button('다시 열기',()=>showPaper(id,at)),button('새 파일 등록',addPaper))}
+ }catch{status.textContent='등록 파일을 열지 못했습니다.';a.append(button('다시 열기',()=>showPaper(id,at)),button('새 파일 등록',addPaper),button('일반 연습',()=>quizView(questionFor())))}
 }
 function compose(title){
  const books=[...new Set([title,...state.saved.map(x=>x.book)].filter(Boolean))];

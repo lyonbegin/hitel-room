@@ -26,7 +26,18 @@ function showError(e){modal('연결을 확인하세요',el('p',e.message)).appen
 async function openRooms(){
  try{
   const rooms=await requestRoom('list'),body=el('div');
-  for(const r of rooms)body.append(block(r.title,el('small',r.grade+' · '+r.deadline+' · '+r.count+' / '+r.capacity),button('조건 확인',()=>detailRoom(r))));
+  const query=field('학년, 교재, 시작일로 모집방 검색',null,''),list=el('div');
+  const only=field('빈자리만 보기',null,'');only.input.type='checkbox';
+  function draw(){
+    list.replaceChildren();
+    for(const r of rooms){
+      if(only.input.checked&&(r.phase!=='open'||r.count>=r.capacity||r.expired||r.kind!=='class'))continue;
+      if(!clean(r.grade+r.title+r.deadline).includes(clean(query.input.value)))continue;
+      list.append(block(r.title,el('small',r.grade+' · '+r.deadline+' · '+r.count+' / '+r.capacity),button('조건 확인',()=>detailRoom(r))));
+    }
+    if(rooms.length&&!list.children.length)list.append(el('p','조건에 맞는 모집방이 없습니다.'));
+  }
+  query.input.oninput=only.input.onchange=draw;draw();body.append(query.label,only.label,list);
   if(!rooms.length)body.append(el('p','등록한 모집방이나 응원 요청이 없습니다.'));
   modal('공동 수강과 응원 요청',body);
  }catch(e){showError(e)}
