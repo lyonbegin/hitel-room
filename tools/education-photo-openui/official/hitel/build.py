@@ -19,3 +19,6 @@ shutil.copy2(upstream/'LICENSE',target/'LICENSE')
 worker=upstream/'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs'
 if worker.exists():
     d=target/'maplibre-gl/dist';d.mkdir(parents=True,exist_ok=True);shutil.copy2(worker,d/worker.name)
+
+# Publish customer discovery UI after building the assistant.
+shutil.copytree(overlay/'customer-v2', site, dirs_exist_ok=True)

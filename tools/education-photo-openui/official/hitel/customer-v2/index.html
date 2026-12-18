@@ -1,0 +1,17 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>HITEL | 플레이스</title><link rel="stylesheet" href="./place.css"></head><body>
+<header><a class="brand" href="./">HITEL<span>PLACE</span></a><div class="head-right"><button id="lang">한국어 ▾</button><button id="saved">♡ 저장</button></div></header>
+<main>
+<section class="intro"><div><div class="eyebrow">HITEL PLACE</div><h1 id="headline">어디를 찾고 계세요?</h1><p id="subtitle">장소부터 이동과 예약까지, 한곳에서 찾아보세요.</p></div>
+<form id="search"><span>⌕</span><input id="query" placeholder="장소, 음식점, 호텔 또는 하고 싶은 일" aria-label="장소 검색"><button>검색</button></form>
+</section>
+<div class="categories" id="cats"></div>
+<section class="workspace">
+<div class="results"><div class="result-head"><div><small>PLACE DISCOVERY</small><h2 id="resultTitle">서울의 추천 장소</h2></div><button id="listToggle">지도 보기</button></div><p class="demo">체험용 장소 · 실제 영업 및 예약 정보는 별도 확인</p><div id="cards"></div></div>
+<div class="map" id="map" aria-label="장소 지도"><div id="tiles"></div><div id="pins"></div><div class="map-controls"><button id="plus" aria-label="확대">＋</button><button id="minus" aria-label="축소">−</button><button id="reset" aria-label="서울 중심으로">◎</button></div><div class="map-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</div></div>
+</section>
+</main>
+<nav class="bottom"><button id="home">⌂ <span>홈</span></button><button id="navSaved">♡ <span>저장</span></button><button id="agent" class="agent">✦ <span>플레이스 에이전트</span></button><button id="navTrip">▤ <span>여행 계획</span></button></nav>
+<dialog id="detail"><button class="close" aria-label="닫기">×</button><div id="detailBody"></div></dialog>
+<dialog id="trip"><button class="close" aria-label="닫기">×</button><h2>내 여행 계획</h2><p>장소 상세에서 여행 계획에 추가해 주세요.</p><div id="tripBody"></div></dialog>
+<dialog id="assistantDialog"><button class="close" aria-label="닫기">×</button><small>HITEL PLACE · 체험</small><h2 id="assistantTitle">플레이스 에이전트</h2><div id="chatLog"></div><div id="suggestions" class="actions"></div><a id="openAI" class="chat-link" href="./agent/?ssam=1">AI 비서에서 이어서 질문 ↗</a><form id="chatForm"><input id="chatInput" placeholder="장소에 대해 질문하세요" aria-label="에이전트 질문"><button class="primary">보내기</button></form></dialog>
+<script src="./place.js"></script></body></html>
