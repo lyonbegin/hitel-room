@@ -45,6 +45,15 @@ with sync_playwright() as engine:
         page=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True)
         page.goto(base+'ssam-demo/home-review/')
         page.locator('canvas[data-ready=yes]').wait_for(timeout=20000)
+        assert page.locator('#ssam-mobile-design').count()==1
+        assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--indigo').trim().toUpperCase()==='#5055B1'")
+        assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--positive').trim().toUpperCase()==='#4DAC27'")
+        assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--warning').trim().toUpperCase()==='#EC1F2D'")
+        assert page.locator('.search label').evaluate("e=>getComputedStyle(e).height")=='40px'
+        assert page.locator('.search label').evaluate("e=>getComputedStyle(e).borderRadius")=='8px'
+        assert page.evaluate("getComputedStyle(document.body).fontFamily.includes('Noto Sans KR Variable')")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        print('PASS_MOBILE_DESIGN_RULES',width,flush=True)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("nav").getBoundingClientRect().bottom<=innerHeight+1')
         page.evaluate("document.fonts.ready")
         page.wait_for_function("Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)")

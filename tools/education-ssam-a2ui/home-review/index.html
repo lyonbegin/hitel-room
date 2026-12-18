@@ -75,6 +75,38 @@ body.myview main> :not(#myclass){display:none}
 body.myview #myclass{display:block}
 #myclass[hidden]{display:none}
 </style>
+<style id="ssam-mobile-design">
+:root{
+ --indigo:#5055B1;--positive:#4DAC27;--warning:#EC1F2D;
+ --ink:#162337;--dim:#555E6D;--surface:#fff;--soft:#F5F6FA;--line:#E2E5EB;
+ --space:16px;--gutter:12px;--radius:8px;--card-radius:12px;
+ --font-ui:"Roboto Variable","Noto Sans KR Variable","Apple SD Gothic Neo",sans-serif;
+ --shadow-card:0 2px 8px rgb(22 35 55 / 8%);--shadow-overlay:0 8px 24px rgb(22 35 55 / 16%);
+ --type-title:24px;--type-section:20px;--type-body:15px;--type-caption:13px;
+}
+body{font-family:var(--font-ui);font-size:var(--type-body);line-height:22px;letter-spacing:-.01em;color:var(--ink);background:var(--soft)}
+main{width:100%;max-width:520px;background:var(--surface);padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow-card)}
+h1,#myclass h1{font-size:var(--type-title);line-height:32px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+h2,#myclass h2{font-size:var(--type-section);line-height:28px;font-weight:700;letter-spacing:-.01em}
+p,.mc-muted{line-height:1.5}
+.mc-muted{font-size:var(--type-caption);color:var(--dim)}
+.search label{height:40px;border:1px solid var(--line);border-radius:var(--radius)}
+.search label:focus-within{border-color:var(--indigo);box-shadow:0 0 0 2px rgb(80 85 177 / 15%)}
+.primary{background:var(--indigo);border-radius:var(--radius);min-height:44px;font-weight:600}
+:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+dialog{box-shadow:var(--shadow-overlay);border-radius:var(--card-radius);max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px))}
+#myclass .coursehead{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gutter);align-items:center}
+#myclass .coursehead>.cover{grid-column:span 1;width:100%;height:76px}
+#myclass .coursehead>div{grid-column:span 5;min-width:0}
+#myclass .coursehead strong,.mobile-two-lines{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#myclass .coursebox{border-color:var(--line);border-radius:var(--card-radius);box-shadow:var(--shadow-card)}
+#myclass .status.done{color:#245D36;background:#EAF5E5}
+#myclass .status.paused{color:#9B2832;background:#FDECEE}
+#myclass .track i{background:var(--indigo)}
+nav{padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(max-width:370px){:root{--space:14px;--gutter:8px;--type-title:22px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
 <main><section id="myclass" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header>
 <div class="row tabs"><button class="brand" data-do="홈">쌤</button><button data-do="문제집">문제집</button><button data-do="학교족보">학교족보</button><button aria-label="전체 메뉴" data-do="전체 메뉴" data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
