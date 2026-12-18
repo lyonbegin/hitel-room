@@ -50,11 +50,12 @@ function groupsView(){
 function groupDetail(g){
  const a=modal(g.title,el('p',g.start+' · 정원 '+g.capacity+'명'),el('p','총 '+won(g.total)+' · '+g.count+'명'),...shares(g.total,g.count).map((v,i)=>el('small',(i+1)+'번째 참여자 '+won(v))));
  function commit(){save();sheet.close();render()}
+ if(connected&&g.remote)a.append(button('등록한 방에서 관리',openRooms));
  if(connected&&!g.remote)a.append(button("모집방 등록",()=>publishRoom(g,"class")));
- if(!g.closed)a.append(button('모집 마감',()=>{g.closed=true;g.enrolled=g.total===0;commit()}));
- if(!g.enrolled&&g.count>1)a.append(button('인원 변경 후 다시 확인',()=>{g.count--;g.closed=false;commit()}));
+ if(!g.closed&&!g.remote)a.append(button('모집 마감',()=>{g.closed=true;g.enrolled=g.total===0;commit()}));
+ if(!g.remote&&!g.enrolled&&g.count>1)a.append(button('인원 변경 후 다시 확인',()=>{g.count--;g.closed=false;commit()}));
  if(g.closed&&!g.enrolled)a.append(el('p','결제 서비스에 연결되지 않아 수강료를 확정하거나 청구하지 않았습니다.'));
- if(!g.closed&&g.count<g.capacity)a.append(button('참여 예정자 1명 추가',()=>{g.count++;commit()}));
+ if(!g.remote&&!g.closed&&g.count<g.capacity)a.append(button('참여 예정자 1명 추가',()=>{g.count++;commit()}));
 }
 function mission(book=''){
  const goal=field('학습 목표',null,'수학 문제 풀이'),days=field('목표 일수',['3','5','7','14','28'],'7'),amount=field('희망 응원금 (원)',null,'10000'),count=field('서로 다른 문항 수',null,'5'),score=field('목표 정답률 (%)',null,'80');
@@ -62,10 +63,11 @@ function mission(book=''){
  for(const [f,min,max] of [[amount,0,10000000],[count,1,1000],[score,0,100]]){
   f.input.type='number';f.input.min=min;f.input.max=max;f.input.required=true;
  }
+ const unit=field('평가할 연습 범위',['전체','일차함수','좌표 읽기','일차식','직선의 기울기'],'전체');
  const note=el('small','수학 일반 연습의 자동 채점 결과만 집계합니다. 응원금은 별도 승인·선결제가 필요합니다.');
- modal('용돈미션 만들기',goal.label,scope.label,days.label,count.label,score.label,amount.label,note).append(button('미션 시작',()=>{
+ modal('용돈미션 만들기',goal.label,scope.label,unit.label,days.label,count.label,score.label,amount.label,note).append(button('미션 시작',()=>{
    if(!goal.input.value.trim()||![amount,count,score].every(f=>f.input.reportValidity()))return;
-   const m={id:crypto.randomUUID(),title:goal.input.value.trim(),scope:scope.input.value,days:+days.input.value,target:+count.input.value,score:+score.input.value,amount:+amount.input.value,start:Date.now(),end:datePlus(+days.input.value-1),dates:[],supporters:[]};
+   const m={id:crypto.randomUUID(),title:goal.input.value.trim(),scope:scope.input.value,unit:unit.input.selectedIndex-1,days:+days.input.value,target:+count.input.value,score:+score.input.value,amount:+amount.input.value,start:Date.now(),end:datePlus(+days.input.value-1),dates:[],supporters:[]};
    state.missions.push(m);save();go('용돈미션');
  },'primary'));
 }
@@ -81,9 +83,9 @@ function missionsView(){
  for(const m of state.missions){
    if(!m.id){main.append(block(m.title,el('p',m.dates.length+' / '+m.days+'일 · 이전 기록')));continue}
    const {n,rate}=missionProgress(m);
-   const a=block(m.title,el('small',m.scope+' · '+m.end+'까지'),el('p','서로 다른 문항 '+n+' / '+m.target+'개 · 정답률 '+rate+'% / '+m.score+'%'),
+   const a=block(m.title,el('small',m.scope+' · '+(m.unit>=0?questionFor(m.unit).label:'전체')+' · '+m.end+'까지'),el('p','서로 다른 문항 '+n+' / '+m.target+'개 · 정답률 '+rate+'% / '+m.score+'%'),
    el('small','희망 '+won(m.amount)+' · 선결제 0원 · 지급 0원'),el('p',n>=m.target&&rate>=m.score?'학습 목표 충족 · 지급 확정 전':'남은 문항 '+Math.max(0,m.target-n)+'개 · 정답률 '+Math.max(0,m.score-rate)+'%p 부족'));
-   if(dayKey()<=m.end)a.append(button('오늘 문제 풀기',()=>quizView({...questionFor(n%4,2+Math.floor(n/4)),mission:m.id}),'primary'));
+   if(dayKey()<=m.end)a.append(button('오늘 문제 풀기',()=>quizView({...questionFor(m.unit>=0?m.unit:n%4,2+(m.unit>=0?n:Math.floor(n/4))),mission:m.id}),'primary'));
    a.append(button('응원 요청 보기',()=>support(m)),button('미션 과외',()=>openLesson(m.scope+' · '+m.title)));
    main.append(a);
  }

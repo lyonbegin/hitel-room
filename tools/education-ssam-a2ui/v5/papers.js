@@ -17,8 +17,9 @@ async function readPDF(file){
  pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',location.href).href;
  return pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
 }
-function addPaper(){
- if(!state.schoolId)return profile();
+function addPaper(edition){
+ if(!edition?.book)edition=null;
+ if(!edition&&!state.schoolId)return profile();
  const year=field('학년도',null,String(new Date().getFullYear())),sem=field('학기',['1학기','2학기'],'1학기'),exam=field('시험',['중간고사','기말고사','직접 등록 자료'],'중간고사');
  const sub=field('과목',courses.map(c=>c.subject),subject==='전체'?'수학':subject);
  const unit=field('관련 수업 단원 · 선택',null,'');
@@ -27,10 +28,11 @@ function addPaper(){
    choices.replaceChildren(...courses.find(c=>c.subject===sub.input.value).plan.map(p=>new Option(p.title,p.title)));
  }
  sub.input.onchange=()=>{unit.input.value='';refreshUnits()};refreshUnits();
- const file=el('input');file.type='file';file.accept='application/pdf';file.setAttribute('aria-label','내 시험지 PDF');
+ if(edition){sub.input.value=edition.subject;refreshUnits();unit.input.value=edition.unit}
+ const file=el('input');file.type='file';file.accept='application/pdf';file.setAttribute('aria-label',edition?'내 교재 PDF':'내 시험지 PDF');
  const questions=field('문항 번호와 쪽 · 선택',null,'');questions.input.placeholder='예: 1=1, 2=1, 3=2';
  const note=el('p','본인이 사용할 수 있는 자료를 등록하세요. PDF는 이 브라우저에만 저장합니다.');
- const add=button('시험지 등록',async()=>{
+ const add=button(edition?'교재 문항 등록':'시험지 등록',async()=>{
   const f=file.files[0];if(!f||!/^\d{4}$/.test(year.input.value)){note.textContent='학년도와 PDF를 확인하세요.';return}
   add.disabled=true;
   try{
@@ -45,18 +47,21 @@ function addPaper(){
      if(!m||+m[2]>pages||map[m[1]]){note.textContent='중복 문항과 쪽 번호를 확인하세요. 전체 '+pages+'쪽';return}
      map[m[1]]=+m[2];
    }
+   if(edition&&!Object.keys(map).length){note.textContent='교재 문항과 쪽을 입력하세요.';return}
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
    const id=crypto.randomUUID();
-   const title=[state.school,state.grade,year.input.value,sem.input.value,exam.input.value,sub.input.value].join(' · ');
+   const title=edition?edition.book+' · '+edition.unit:[state.school,state.grade,year.input.value,sem.input.value,exam.input.value,sub.input.value].join(' · ');
    await fileStore(id,f);
-   state.papers.push({id,title,pages,coverData,map,schoolId:state.schoolId,grade:state.grade,subject:sub.input.value,unit:unit.input.value,year:year.input.value});
-   save();go('학교족보');
+   state.papers.push({id,title,pages,hash,edition:edition?{book:edition.book,key:edition.key,unit:edition.unit}:null,coverData,map,schoolId:state.schoolId,grade:state.grade,subject:sub.input.value,unit:unit.input.value,year:year.input.value});
+   save();if(edition)return bookScope(edition.c,edition.b,edition.index);go('학교족보');
   }catch{note.textContent='PDF를 읽거나 저장할 수 없습니다. 암호와 저장 공간을 확인하고 다시 시도하세요.'}
   finally{add.disabled=false}
  });
+ if(edition){modal('단원에 내 교재 연결',el('p',edition.book+' · '+edition.unit),file,questions.label,note).append(add);return}
  modal('내 시험지 추가',el('p',state.school+' · '+state.grade),year.label,sem.label,exam.label,sub.label,unit.label,choices,file,questions.label,note).append(add);
 }
 function matchesSchool(){
- return state.papers.filter(p=>p.schoolId===state.schoolId&&p.grade===state.grade&&(subject==='전체'||subject===p.subject)).sort((a,b)=>b.year-a.year);
+ return state.papers.filter(p=>!p.edition&&p.schoolId===state.schoolId&&p.grade===state.grade&&(subject==='전체'||subject===p.subject)).sort((a,b)=>b.year-a.year);
 }
 function paperResults(query){
  const list=matchesSchool().filter(p=>clean(p.title+' '+(p.unit||'')).includes(query));
@@ -94,7 +99,7 @@ async function showPaper(id,at=1,selectedNumber='',crop=[0,100]){
  const send=button('선택 영역으로 질문',()=>{
    const selected=document.createElement('canvas');selected.width=canvas.width;selected.height=Math.max(1,canvas.height*(finish-start)/100);
    selected.getContext('2d').drawImage(canvas,0,-canvas.height*start/100);
-   openLesson(p.subject+' · '+p.year+' · '+number+'쪽 '+(question?question+'번':''),{photo:selected.toDataURL('image/jpeg',.83),paper:id,page:number,question,crop:[start,finish]});
+   openLesson((p.edition?p.title:p.subject+' · '+p.year)+' · '+number+'쪽 '+(question?question+'번':''),{photo:selected.toDataURL('image/jpeg',.83),paper:id,page:number,question,crop:[start,finish]});
  },'primary');send.disabled=true;
  try{
    doc=await readPDF(await fileStore(id));
@@ -117,13 +122,19 @@ async function showPaper(id,at=1,selectedNumber='',crop=[0,100]){
 }
 function compose(title){
  const books=[...new Set([title,...state.saved.map(x=>x.book)].filter(Boolean))];
- const items=[...books.map(t=>({title:t})),...matchesSchool()];
+ const originals=state.papers.filter(x=>x.edition&&books.includes(x.edition.book));
+ const items=[...books.filter(t=>!originals.some(x=>x.edition.book===t)).map(t=>({title:t})),...originals,...matchesSchool()];
+ function total(rows){
+   const unique=new Set();
+   for(const x of rows)for(const [n,page] of Object.entries(x.map||{}))unique.add([x.hash||x.id,n,page].join('/'));
+   return unique.size;
+ }
  const selected=new Set(),body=el('div'),note=el('p','자료를 선택하세요.');
  if(!items.length)body.append(el('p','내 수업에 교재를 담거나 시험지를 먼저 추가하세요.'));
  items.forEach(x=>{
   const f=field(x.title,null,'');f.input.type='checkbox';f.input.onchange=()=>{
    if(f.input.checked)selected.add(x);else selected.delete(x);
-   note.textContent=selected.size+'개 자료 · 등록 문항 '+[...selected].reduce((n,p)=>n+Object.keys(p.map||{}).length,0)+'개';
+   note.textContent=selected.size+'개 자료 · 등록 문항 '+total(selected)+'개';
   };body.append(f.label);
  });
  modal('교재와 기출 조합',body,note).append(button('범위 확정',async()=>{
@@ -134,6 +145,6 @@ function compose(title){
    }
    if(!valid.length){note.textContent='열 수 있는 자료를 선택하세요.';return}
    const list=valid.map(x=>button(x.title,()=>x.id?showPaper(x.id):openLesson(x.title)));
-   modal('선택한 학습 자료',el('p',valid.length+'개 사용 가능 · '+(selected.size-valid.length)+'개 제외'),...list);
+   modal('선택한 학습 자료',el('p',valid.length+'개 사용 가능 · '+(selected.size-valid.length)+'개 제외 · 중복 제외 '+total(valid)+'문항'),...list);
  }));
 }

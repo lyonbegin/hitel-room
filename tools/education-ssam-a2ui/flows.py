@@ -20,6 +20,13 @@ with sync_playwright() as p:
   f=pg.frame_locator('iframe')
   f.get_by_role('textbox',name='쌤에게 질문').wait_for()
   return f
+ def school():
+  rows=[dict(SCHUL_NM='테스트고등학교',SCHUL_KND_SC_NM='고등학교',ORG_RDNMA=x,SD_SCHUL_CODE=str(k)) for k,x in enumerate(['부산','서울'],1)]
+  pg.route('https://open.neis.go.kr/**',lambda r:r.fulfill(json={'schoolInfo':[{},dict(row=rows)]},headers={'Access-Control-Allow-Origin':'*'}))
+  pg.get_by_label('학교 이름').fill('테스트고등학교');click('학교 검색')
+  pg.get_by_text('테스트고등학교 · 서울',exact=True).wait_for();shot('19-same')
+  click('테스트고등학교 · 서울');pg.get_by_label('학년',exact=True).select_option('고2');click('저장하기')
+  pg.reload();assert pg.evaluate("[state.schoolId,state.grade,state.region]")==['2','고2','서울']
  def profile():
   pg.get_by_label('학교 이름').fill('테스트학교');pg.get_by_label('지역 · 동명 학교 구분').fill('서울');click('저장하기')
   pg.reload();pg.locator('.hero').wait_for()
@@ -63,6 +70,16 @@ with sync_playwright() as p:
   assert '2쪽 2번' in f.locator('summary').first.inner_text()
   shot('58-crop');click('뒤로',f);click('교재와 조합');pg.locator('input[type=checkbox]').first.check()
   click('범위 확정');pg.get_by_text('1개 사용 가능',exact=False).wait_for();shot('59-mix')
+  close();pg.locator('[data-view=문제집]').click();pg.locator('.book').first.click()
+  click('이 단원에 교재 PDF 연결')
+  pg.get_by_label('내 교재 PDF').set_input_files({'name':'copy.pdf','mimeType':'application/pdf','buffer':data})
+  pg.get_by_label('문항 번호와 쪽').fill('2=2, 1=1');click('교재 문항 등록')
+  pg.get_by_label('시작 쪽').fill('2');click('범위 첫 문항 열기')
+  pg.get_by_text('2번 · 2 / 2쪽').wait_for();shot('35-first');close()
+  pg.locator('[data-view=학교족보]').click();click('교재와 조합')
+  checks=pg.locator('#sheet input[type=checkbox]');assert checks.count()==2
+  for x in checks.all():x.check()
+  click('범위 확정');pg.get_by_text('2개 사용 가능 · 0개 제외 · 중복 제외 2문항',exact=True).wait_for();shot('59-unique')
  def budget():
   pg.locator('nav [data-view=함께]').click();click('함께 수강 계획 만들기')
   pg.get_by_label('참여 인원').select_option('3');pg.locator('#sheet summary').click()
@@ -93,7 +110,7 @@ with sync_playwright() as p:
   pg.locator('nav [data-view=함께]').click();click('함께 수강 계획 만들기')
   pg.get_by_label('한 반 수강료').fill('0');click('계획 저장');click('조건 보기')
   click('모집방 등록');click('등록 확인');click('모집 마감');click('0원 부담 동의')
-  shot('75-confirm');click('내 수업에 등록');pg.get_by_text('공동 수강 · ',exact=False).first.wait_for()
+  shot('75-confirm');click('내 수업에 등록');pg.get_by_text('공동 수강 · ',exact=False).first.wait_for();click('내 단계 완료');pg.get_by_text('나의 진도 1 /',exact=False).wait_for();shot('75-private')
  def scroll():
   for w in [360,390,414]:
    pg.set_viewport_size({'width':w,'height':844})
@@ -104,14 +121,14 @@ with sync_playwright() as p:
    click('1:1 쌤 열기');f=tutor()
    assert f.get_by_role('button',name='보내기',exact=True).is_disabled()
    click('뒤로',f);pg.locator('iframe').wait_for(state='detached')
- for task in [profile,graph,papers,budget,periods,ranking,scroll]:
+ for task in [school,profile,graph,papers,budget,periods,ranking,scroll]:
   pg=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   pg.set_default_timeout(5200)
   pg.on('pageerror',lambda e:print('JS_ERROR',str(e)))
   pg.route('**/api.openai.com/**',lambda r:r.abort())
   try:
    pg.goto(base,wait_until='domcontentloaded')
-   if task not in [profile,papers]:close()
+   if task not in [school,profile,papers]:close()
    task();print('ACCEPTED',task.__name__,flush=True)
   except Exception as e:
    print('BROKEN',task.__name__,str(e)[:450]);traceback.print_exc()

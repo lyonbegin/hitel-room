@@ -77,7 +77,9 @@ function detailRoom(r,invite){
    if(r.phase==='confirm')box.append(el('p',r.agreedCount+'명 동의 · 인원 변경 시 재확인'));
    if(r.phase==='awaiting_payment')box.append(el('p','전원 동의 · 결제 대기'));
    if(r.phase==='registered'&&r.member)act.append(button('내 수업에 등록',()=>{
-     if(!state.groups.some(g=>g.remote===r.id&&g.enrolled))state.groups.push({remote:r.id,enrolled:true,title:r.title,description:'무료 수강'});
+     let local=state.groups.find(g=>g.remote===r.id);
+     if(!local){local={remote:r.id,title:r.title,description:'무료 수강'};state.groups.push(local)}
+     Object.assign(local,{enrolled:true,closed:true,start:r.deadline,count:r.count,step:local.step||0});
      save();go('내 수업');
    }));
  }else{

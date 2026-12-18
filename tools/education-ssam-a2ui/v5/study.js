@@ -44,10 +44,13 @@ function preview(c,b,back,origin){
 function compareGoals(goal){
  const body=el('div','','compare');
  for(const t of ['복습','선행']){
+  const term=[2,3,4,5,6,7].includes(new Date().getMonth()+1)?1:2;
+  const semester=t==='복습'?term:3-term;
   const cards=libraryBooks().filter(x=>(subject==='전체'||x.c.subject===subject)&&(t==='복습'?kind(x.b)==='개념':kind(x.b)!=='개념'));
+  cards.sort((x,y)=>Number(String(y.b.semester).includes(semester))-Number(String(x.b.semester).includes(semester)));
   const a=block(t==='복습'?'이번 학기 복습':'다음 학기 선행',el('small',t==='복습'?'배운 개념과 남은 오답부터':'첫 단원의 새 유형부터'));
   a.append(button(t+' 과정 '+cards.length+'권',()=>compareGoals(t),goal===t?'primary':''));
-  for(const {b,c} of cards.slice(0,goal===t?5:1))a.append(card(c,b,()=>preview(c,b,()=>compareGoals(t)),b.title,units(c,b)[0]+' · '+c.duration));
+  for(const {b,c} of cards.slice(0,goal===t?5:1))a.append(card(c,b,()=>preview(c,b,()=>compareGoals(t)),b.title,(b.semester||'학기 공통')+' · '+units(c,b)[0]+' · '+c.duration));
   body.append(a);
  }
  modal('두 목표 비교',body);
@@ -59,19 +62,43 @@ function bookScope(c,b,initial=0){
  const saved=state.saved.find(s=>s.book===b.title);
  list.append(cover(c,b),el('small',[b.publisher,b.semester,b.isbn,b.published_at].filter(Boolean).join(' · ')),
  el('p','쌤 학습 순서 · 실제 교재 쪽수는 직접 지정하세요.'));
- names.forEach((u,i)=>list.append(button((i<(saved?.step||0)?'✓ ':'')+(i+1)+'. '+u,()=>{selected.input.value=u})));
+ names.forEach((u,i)=>list.append(button((i<(saved?.step||0)?'✓ ':'')+(i+1)+'. '+u,()=>{selected.input.value=u;renderPapers()})));
+ const key=String(b.id||b.isbn||b.title);
+ const papers=el('div');
+ function renderPapers(){
+   const unit=selected.input.value,index=selected.input.selectedIndex;
+   papers.replaceChildren(button('이 단원에 교재 PDF 연결',()=>addPaper({key,book:b.title,c,b,index,unit,subject:c.subject})));
+   const linked=state.papers.filter(x=>x.edition?.key===key&&x.edition.unit===unit);
+   for(const x of linked){
+      const rows=Object.entries(x.map).sort((a,b)=>a[1]-b[1]||Number(a[0])-Number(b[0]));
+      papers.append(el('small',rows.length+'문항 · '+x.pages+'쪽'),button('범위 첫 문항 열기',()=>{
+        const row=rows.find(([n,p])=>p>=(+page.input.value||1)&&p<=(+end.input.value||+page.input.value||x.pages));
+        if(!row){note.textContent='선택 범위에 등록 문항이 없습니다.';return}
+        const item=study(c,b,index);item.step=index;item.range=row[1]+'쪽 '+row[0]+'번';item.updated=Date.now();save();
+        showPaper(x.id,row[1],row[0]);
+      }));
+   }
+   for(const x of matchesSchool().filter(x=>x.subject===c.subject&&x.unit===unit))papers.append(button('같은 단원 기출 · '+x.title,()=>showPaper(x.id)));
+ }
+ selected.input.onchange=renderPapers;renderPapers();
  const linked=lib.materials.filter(m=>m[0]&&m[0]===b.id);
  if(linked.length)list.append(el('h3','관련 자료'),...linked.slice(0,6).map(m=>el('p',m[1]+(m[2]?' · 판본 확인 필요':''))));
  const alternatives=libraryBooks().filter(x=>x.c===c&&x.b.title!==b.title&&kind(x.b)==='개념');
  const note=el('small','수업에서 문항 사진을 직접 첨부할 수 있습니다.');
- modal(b.title,list,selected.label,page.label,end.label,note).append(
+ modal(b.title,list,selected.label,page.label,end.label,papers,note).append(
  button('전체 범위',()=>startScope(c,b,0,'전 단원')),
  button('선택 범위로 과외',()=>{
    if([page,end].some(x=>!x.input.checkValidity())||end.input.value&&(!page.input.value||+end.input.value<+page.input.value)){note.textContent='시작 쪽과 마지막 쪽을 확인하세요.';return}
    startScope(c,b,selected.input.selectedIndex,page.input.value?page.input.value+'~'+(end.input.value||page.input.value)+'쪽':'');
  },'primary'),button('관련 과정',()=>preview(c,b,()=>bookScope(c,b))),button('교재 바꾸기',()=>{
    const body=el('div');body.append(el('p','현재 · '+b.title+' / '+selected.input.value),el('small','기존 진도와 쪽수는 그대로 둡니다. 새 교재의 판본과 단원을 확인하세요.'));
-   alternatives.slice(0,8).forEach(x=>body.append(card(c,x.b,()=>bookScope(c,x.b,selected.input.selectedIndex),x.b.title,selected.input.value+' · 개념부터 다시 시작')));
+   alternatives.slice(0,8).forEach(x=>{
+     const index=units(c,x.b).indexOf(selected.input.value);
+     if(index<0)return;
+     const linked=state.papers.find(p=>p.edition?.key===String(x.b.id||x.b.isbn||x.b.title)&&p.edition.unit===selected.input.value);
+     body.append(card(c,x.b,()=>bookScope(c,x.b,index),x.b.title,selected.input.value+' · '+(linked?Object.keys(linked.map).length+'문항':'쪽수 직접 선택')));
+   });
+   body.prepend(el('p','기존 범위 '+(page.input.value?page.input.value+'~'+(end.input.value||page.input.value)+'쪽':saved?.range||'전 단원')));
    if(!alternatives.length)body.append(el('p','이 과목에서 확인한 다른 개념 교재가 없습니다.'));
    modal('같은 단원 · 쉬운 교재',body).append(button('기존 교재',()=>bookScope(c,b,selected.input.selectedIndex)));
  }));
@@ -277,7 +304,18 @@ function personal(){
  }
  if(state.last)main.append(button('마지막 질문 · '+state.last.label,resumeLast));
  if(!state.saved.length&&!state.lessons.length)main.append(button('교재를 골라 수업을 담아보세요',()=>go('문제집')));
- for(const g of state.groups)if(g.enrolled)main.append(button('공동 수강 · '+g.title,()=>openLesson(g.title)));
+ for(const g of state.groups)if(g.enrolled){
+   const c=libraryBooks().find(({b})=>b.title===g.title)?.c||courses.find(c=>c.title===g.title);
+   const steps=c?.plan.map(p=>p.title)||['교재와 목표 확인','개념 학습','문제 풀이','복습'];
+   const i=g.step||0;
+   const week=Math.max(0,Math.floor((Date.parse(dayKey())-Date.parse(g.start))/604800000));
+   const box=block('공동 수강 · '+g.title,el('p',g.start+' 시작 · 공동 목표 '+(dayKey()<g.start?'시작 예정':steps[week]||'과정 마무리')),
+      el('small','나의 진도 '+i+' / '+steps.length+' · 대화와 답안은 다른 참여자에게 공유되지 않습니다.'));
+   steps.forEach((t,j)=>box.append(el('p',(j+1)+'주 · '+t+(j<i?' ✓':''))));
+   box.append(button('개인 과외 열기',()=>openLesson(g.title+' · '+(steps[i]||'복습'))));
+   if(i<steps.length)box.append(button('내 단계 완료',()=>{g.step=i+1;save();render()}));
+   main.append(box);
+ }
 }
 
 function freshQuestion(q){
@@ -289,11 +327,12 @@ function unitMap(c){
  const rows=libraryBooks().filter(x=>x.c===c);
  const list=el('div');
  c.plan.forEach((p,i)=>{
-   const done=rows.some(({b})=>state.saved.some(x=>x.book===b.title&&x.step>i));
-   const papers=matchesSchool().filter(x=>x.unit===p.title);
-   const a=block((done?'완료 · ':'학습 전 · ')+p.title,el('small',p.period+' · '+p.content));
+   const completed=rows.filter(({b})=>state.saved.some(x=>x.book===b.title&&x.step>i)).length;
+   const done=completed===rows.length;
+   const papers=matchesSchool().filter(x=>x.subject===c.subject&&x.unit===p.title);
+   const a=block((done?'완료 · ':'학습 전 · ')+p.title,el('small',p.period+' · '+p.content+' · 완료 교재 '+completed+'권'));
    a.append(button('관련 자료 '+(rows.length+papers.length)+'건',()=>{
-      modal(p.title,...papers.map(x=>button(x.title,()=>showPaper(x.id))),...rows.slice(0,20).map(({b})=>card(c,b,()=>startScope(c,b,i),b.title,p.title+' · '+(b.isbn||'판본 확인 필요'))));
+      modal(p.title,...papers.map(x=>button(x.title,()=>showPaper(x.id))),...rows.slice(0,20).map(({b})=>card(c,b,()=>bookScope(c,b,i),b.title,p.title+' · '+(b.isbn||'판본 확인 필요'))));
    }));list.append(a);
  });
  modal(state.grade+' '+c.subject+' · 쌤 단원 지도',list);
