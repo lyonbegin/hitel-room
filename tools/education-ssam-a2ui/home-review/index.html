@@ -263,8 +263,24 @@ nav a.tutor:not(:has(#face[data-ready=yes])) .fallback{view-transition-name:ssam
 #section-view .mission-actions .primary{width:auto;background:var(--indigo);color:white;margin:0}
 #section-view .mission-form label{display:block;margin:12px 0}
 #section-view .mission-form input,#section-view .mission-form select,#section-view .mission-form textarea{display:block;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:5px;font:inherit}
+</style><style id="ssam-reminder-mobile">
+#section-view .rem-card{border:1px solid var(--line);border-radius:12px;padding:15px;margin:12px 0;box-shadow:var(--shadow-card)}
+#section-view .rem-card h2{margin:0 0 6px}
+#section-view .rem-meta{font-size:13px;line-height:20px;color:var(--dim)}
+#section-view .rem-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#section-view .rem-actions button,#section-view .rem-actions a{border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--indigo);font-weight:600}
+#section-view .rem-cover{width:52px;height:74px;object-fit:contain;float:left;margin:0 12px 8px 0}
+#section-view .rem-form label{display:block;margin:12px 0}
+#section-view .rem-form :is(input:not([type=checkbox]),select){display:block;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px;margin-top:5px}
+#section-view .rem-print{border:1px solid var(--line);padding:18px;border-radius:8px}
+#section-view .rem-print .question{border-top:1px solid var(--line);padding:12px 0;break-inside:avoid}
+@media print{
+ body:has(.rem-print) *{visibility:hidden!important}
+ body:has(.rem-print) .rem-print,body:has(.rem-print) .rem-print *{visibility:visible!important}
+ body:has(.rem-print) .rem-print{position:absolute;top:0;left:0;width:100%;border:0;background:white}
+}
 </style><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
-<div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
+<div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button data-nav="notifications" aria-label="알림"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6"/></svg></button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
 <div id="subjects" class="strip"></div>
 <section class="hero"><div id="slides" class="rail"></div><button id="counter" aria-label="다음 추천 수업" class="counter">1　/　5</button></section>
@@ -517,8 +533,9 @@ const mobileRoutes={
  together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
  missions:{title:'용돈미션',lead:'공부 목표를 제안하고 응원 현황을 확인하세요.',items:[['공부펀딩 제안','목표와 희망 금액을 정하는 경로','mission-new'],['내 미션 현황','진행 중인 목표와 응원 현황 확인','mission-status']]}
 };
-function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result','personal','personal-unit','personal-help','personal-map','my-study','my-dialogues','my-wrongs','review-item','material-fallback','study-summary','group-detail','group-pay','group-room','group-new','group-invite','group-list','group-learn','mission-new','mission-detail','mission-support','mission-approve','mission-payout','mission-share'].includes(r)?r:'home'}
+function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result','personal','personal-unit','personal-help','personal-map','my-study','my-dialogues','my-wrongs','review-item','material-fallback','study-summary','group-detail','group-pay','group-room','group-new','group-invite','group-list','group-learn','mission-new','mission-detail','mission-support','mission-approve','mission-payout','mission-share','notifications','weekly-plan','reminder-settings','print-search','print-lesson'].includes(r)?r:'home'}
 function drawMobileRoute(){
+ if(typeof drawReminderRoute==='function'&&drawReminderRoute())return;
  if(typeof drawMissionRoute==='function'&&drawMissionRoute())return;
  if(typeof drawGroupRoute==='function'&&drawGroupRoute())return;
  if(typeof drawMyStudyRoute==='function'&&drawMyStudyRoute())return;
@@ -541,7 +558,7 @@ function goMobileRoute(r){
 }
 document.addEventListener('click',e=>{
  const menu=e.target.closest('[data-nav-menu]');
- if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="timed">기간별 과정</button><button class="nav-menu-item" data-nav="personal">맞춤 학습</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
+ if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="timed">기간별 과정</button><button class="nav-menu-item" data-nav="personal">맞춤 학습</button><button class="nav-menu-item" data-nav="notifications">알림</button><button class="nav-menu-item" data-nav="print-search">인쇄 자료 찾기</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
  const nav=e.target.closest('[data-nav]');if(nav){goMobileRoute(nav.dataset.nav);return}
  const action=e.target.closest('[data-route-action]')?.dataset.routeAction;
  if(!action)return;
@@ -1493,6 +1510,112 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  dlg.addEventListener('close',()=>window.drawMissionRoute());
  addEventListener('hashchange',()=>window.drawMissionRoute());
  document.addEventListener('DOMContentLoaded',()=>window.drawMissionRoute());
+})();
+</script>
+<script id="ssam-reminders">
+(()=>{
+ const key='ssam-reminder-settings-v1',inboxKey='ssam-reminder-inbox-v1',planKey='ssam-weekly-plan-v1';
+ let cfg={daily:true,weekly:true,review:true,time:'18:00',weekday:1,push:false,...readStore(key,{})};
+ let inbox=readStore(inboxKey,[]),plans=readStore(planKey,{}),query='',printId='math-powers:0',printBack='print-search';
+ const localDay=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const monday=d=>{let v=new Date(d);v.setHours(0,0,0,0);v.setDate(v.getDate()-(v.getDay()+6)%7);return v};
+ const weekKey=()=>localDay(monday(new Date()));
+ const save=()=>{writeStore(key,cfg);writeStore(inboxKey,inbox);writeStore(planKey,plans)};
+ const ids=()=>sampleDb.flatMap(c=>c.units.map((u,i)=>({id:c.id+':'+i,c,i,u,code:'SS-'+c.id.toUpperCase()+'-'+String(i+1).padStart(2,'0')})));
+ const find=id=>ids().find(v=>v.id===id);
+ const active=()=>latestStudy();
+ const B=(t,a,id='',cl='')=>'<button class="'+cl+'" data-rem-action="'+a+'" data-rem-id="'+esc(id)+'">'+esc(t)+'</button>';
+ const head=(t,b)=>'<div class="cat-head">'+B('‹ 뒤로','back',b,'cat-small')+'<h1>'+esc(t)+'</h1></div>';
+ const note=t=>'<p class="rem-meta">'+esc(t)+'</p>';
+ const actions=s=>'<div class="rem-actions">'+s+'</div>';
+ const card=(t,s)=>'<section class="rem-card"><h2>'+esc(t)+'</h2>'+s+'</section>';
+ const plan=()=>plans[weekKey()]||(plans[weekKey()]=Array.from({length:7},(_,i)=>({course:sampleDb[i%sampleDb.length].id,checked:false})));
+ function add(kind,tag,title,desc,route,ref=''){
+  const id=kind+':'+tag;if(inbox.some(n=>n.id===id))return;
+  inbox.unshift({id,kind,title,desc,route,ref,at:Date.now(),read:false});inbox=inbox.slice(0,100);
+  if(cfg.push&&'Notification' in window&&Notification.permission==='granted'){
+   try{const n=new Notification(title,{body:desc,tag:id});n.onclick=()=>{window.focus();if(ref&&route==='print-lesson')printId=ref;goMobileRoute(route);n.close()}}catch{}
+  }
+ }
+ function tick(){
+  const d=new Date(),day=localDay(d),time=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),c=active();
+  if(cfg.daily&&time>=cfg.time&&c)add('daily',day,'오늘의 수업 알림',c.title+' · 남은 '+(c.units.length-demoState[c.id].answers.length)+'문항','my-study');
+  if(cfg.weekly&&((d.getDay()+6)%7+1)>=+cfg.weekday)add('weekly',weekKey(),'주간 계획 안내','이번 주 미완료 '+plan().filter(x=>!x.checked).length+'개','weekly-plan');
+  const w=sampleDb.find(v=>wrongIndexes(v).length);
+  if(cfg.review&&w)add('review',day,'복습할 문항이 있어요',w.title+' · '+w.units[wrongIndexes(w)[0]][0],'my-wrongs',w.id);
+  save();const badge=document.querySelector('header + .row.tabs [data-nav=notifications]');if(badge)badge.setAttribute('aria-label','알림'+(inbox.some(n=>!n.read)?' · 읽지 않음':''));
+ }
+ const route=r=>{save();if(currentMobileRoute()===r){window.drawReminderRoute();window.scrollTo(0,0)}else goMobileRoute(r)};
+ window.drawReminderRoute=()=>{
+  const r=currentMobileRoute();if(!['notifications','weekly-plan','reminder-settings','print-search','print-lesson'].includes(r))return false;
+  const el=$('section-view');document.body.classList.remove('myview','down','nav-away');document.body.classList.add('sectionview');el.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav==='home')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  let html='';
+  if(r==='notifications'){
+   html=head('알림','home')+actions(B('알림 설정','settings')+B('주간 계획','weekly')+B('인쇄 자료 찾기','print')+B('모두 읽음','read-all'))+
+   (inbox.map(n=>card(n.title,(n.kind==='review'&&sampleById(n.ref)?cover(sampleById(n.ref).subject).replace('class="cover"','class="cover rem-cover"'):'')+note((n.read?'읽음':'새 알림')+' · '+dateLabel(n.at))+note(n.desc)+actions(B('바로 열기','open',n.id)))).join('')||note('아직 알림이 없어요.'));
+  }
+  if(r==='reminder-settings'){
+   html=head('알림 설정','notifications')+note('이 브라우저를 열어 둔 동안 설정한 시간에 안내합니다.')+
+   '<form class="rem-form" id="rem-settings">'+
+   [['daily','오늘의 수업'],['weekly','주간 계획'],['review','오답 복습']].map(([k,t])=>'<label><input type="checkbox" name="'+k+'" '+(cfg[k]?'checked':'')+'> '+t+'</label>').join('')+
+   '<label>오늘의 수업 시간<input type="time" name="time" value="'+esc(cfg.time)+'" required></label>'+
+   '<label>주간 안내 요일<select name="weekday">'+['월요일','화요일','수요일','목요일','금요일','토요일','일요일'].map((v,i)=>'<option value="'+(i+1)+'" '+(cfg.weekday===i+1?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+   '<button class="primary">설정 저장</button></form>'+actions(B('브라우저 알림 권한 요청','permission')+B('안내 미리보기','preview'))+note('브라우저 권한과 운영체제 설정에 따라 알림 표시가 달라집니다.');
+  }
+  if(r==='weekly-plan'){
+   const p=plan(),start=monday(new Date());
+   html=head('주간 학습 계획','notifications')+note(localDay(start)+' 시작 · 미완료 '+p.filter(v=>!v.checked).length+'개')+
+   p.map((v,i)=>{let d=new Date(start);d.setDate(d.getDate()+i);let c=sampleById(v.course);return card(['월','화','수','목','금','토','일'][i]+'요일 · '+localDay(d),
+    note(c.title+' · '+(v.checked?'계획 확인 완료':'계획 미확인'))+actions(B('수업 열기','study',c.id)+B(v.checked?'확인 취소':'계획 확인','plan-check',i)))}).join('');
+  }
+  if(r==='print-search'){
+   const match=ids().filter(v=>(v.code+' '+v.c.title+' '+v.u[0]+' '+v.id).toLowerCase().includes(query.toLowerCase()));
+   html=head('인쇄 자료 찾기','notifications')+note('인쇄물의 수업 번호, 단원명으로 찾으세요.')+
+   '<form class="cat-search" id="print-find"><input aria-label="수업 번호 검색" value="'+esc(query)+'" placeholder="예: SS-MATH-POWERS-02"><button>검색</button></form>'+
+   note(match.length+'개 예시 자료')+match.map(v=>card(v.code,note(v.c.title+' · '+v.u[0])+actions(B('인쇄 자료 열기','print-open',v.id)))).join('');
+  }
+  if(r==='print-lesson'){
+   const v=find(printId);
+   if(!v){html=head('자료를 찾을 수 없어요','print-search')+note('수업 번호를 다시 확인해 주세요.')}
+   else html=head('인쇄 자료',printBack)+actions(B('인쇄 / PDF 저장','print')+B('해당 단원 열기','study',v.c.id))+
+    '<div class="rem-print"><h2>'+esc(v.c.title)+'</h2>'+note(v.code+' · '+v.u[0]+' · 창작 예시')+
+    '<div class="question"><b>'+esc(v.u[1])+'</b>'+v.u[2].map((a,i)=>'<p>'+(i+1)+') '+esc(a)+'</p>').join('')+'</div>'+
+    note('수업 번호를 자료 찾기에 입력하면 같은 단원을 열 수 있어요.')+'<p><a href="?lesson='+encodeURIComponent(v.code)+'#print-lesson">이 인쇄 자료 연결</a></p>'+'</div>';
+  }
+  el.innerHTML=html;return true;
+ };
+ document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-rem-action]');if(!b)return;const a=b.dataset.remAction,id=b.dataset.remId;
+  if(a==='back'){route(id);return}
+  if(a==='settings'){route('reminder-settings');return}
+  if(a==='weekly'){route('weekly-plan');return}
+  if(a==='print'){if(currentMobileRoute()==='print-lesson')window.print();else route('print-search');return}
+  if(a==='read-all'){inbox.forEach(n=>n.read=true);save();window.drawReminderRoute();return}
+  if(a==='open'){const n=inbox.find(v=>v.id===id);if(!n)return;n.read=true;route(n.route);return}
+  if(a==='plan-check'){const p=plan();p[+id].checked=!p[+id].checked;save();window.drawReminderRoute();return}
+  if(a==='study'){const c=sampleById(id);if(c)showModal(demoState[c.id].status==='done'?'result':'study',c.id);return}
+  if(a==='print-open'){printId=id;printBack='print-search';route('print-lesson');return}
+  if(a==='preview'){const c=active();inbox.unshift({id:'preview:'+Date.now(),title:'오늘의 수업 안내 예시',desc:c?.title||'진행 중인 수업 없음',route:'my-study',at:Date.now(),read:false});save();route('notifications');return}
+  if(a==='permission'){
+   let result='이 브라우저는 알림 권한을 지원하지 않아요.';
+   if('Notification' in window){try{const p=await Notification.requestPermission();cfg.push=p==='granted';result=p==='granted'?'브라우저 알림 권한이 허용됐어요.':'브라우저 알림 권한이 허용되지 않았어요.'}catch{result='브라우저 알림을 사용할 수 없어요.'}}
+   save();show('알림 권한','<p>'+esc(result)+'</p>');return;
+  }
+ });
+ document.addEventListener('submit',e=>{
+  if(e.target.id==='rem-settings'){
+   e.preventDefault();const f=new FormData(e.target);cfg={...cfg,daily:f.has('daily'),weekly:f.has('weekly'),review:f.has('review'),time:f.get('time'),weekday:+f.get('weekday')};save();tick();route('notifications');
+  }
+  if(e.target.id==='print-find'){e.preventDefault();query=e.target.querySelector('input').value.trim();window.drawReminderRoute()}
+ });
+ const requested=new URLSearchParams(location.search).get('lesson');
+ if(requested){const v=ids().find(x=>x.code===requested||x.id===requested);if(v)printId=v.id}
+ dlg.addEventListener('close',()=>window.drawReminderRoute());
+ addEventListener('hashchange',()=>window.drawReminderRoute());
+ document.addEventListener('DOMContentLoaded',()=>{tick();window.drawReminderRoute()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+ setInterval(tick,30000);
 })();
 </script>
 </html>
