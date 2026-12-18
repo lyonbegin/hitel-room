@@ -72,6 +72,23 @@ export function TutorComposer(){
     window.addEventListener("ssam-clear",reset);
     return ()=>{generation.current++;window.removeEventListener("ssam-clear",reset)};
   },[threadId]);
+  const injected=useRef(false);
+  useEffect(()=>{
+    if(!v5||loading||injected.current||!window.frameElement)return;
+    const host=window.frameElement as HTMLIFrameElement & {ssamPhoto?:string};
+    injected.current=true;
+    if(host.dataset.autoCamera==="1")setMenu(true);
+    const img=host.ssamPhoto;
+    if(!messages.length&&host.dataset.draft)setText(host.dataset.draft);
+    if(img?.startsWith("data:image/jpeg;base64,")){
+      const gen=generation.current;setPending(true);
+      const bytes=Uint8Array.from(atob(img.split(",")[1]),c=>c.charCodeAt(0));
+      preparePhoto(new File([bytes],"학습 자료.jpg",{type:"image/jpeg"}))
+        .then(p=>{if(gen===generation.current)setPhotos([p])})
+        .catch(()=>{if(gen===generation.current)setError("이미지를 다시 첨부해 주세요.")})
+        .finally(()=>{if(gen===generation.current)setPending(false)});
+    }
+  },[loading,threadId,messages.length]);
   useEffect(()=>{
     if(!menu)return;
     const close=(e:PointerEvent)=>{if(!menuRef.current?.contains(e.target as Node))setMenu(false);};
@@ -134,14 +151,14 @@ export function TutorComposer(){
       {pending&&<p role="status" className="hitel-attachment-status">사진 준비 중…</p>}
       <div className="openui-agent-thread-composer__input-wrapper">
         <textarea ref={textarea} value={text} rows={1} className="openui-agent-thread-composer__input" aria-label="쌤에게 질문" placeholder="쌤에게 질문하세요…"
-          onFocus={()=>focus(true)} onBlur={()=>focus(false)}
-          onChange={e=>{if(voice.mode)voice.stop();setText(e.target.value)}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){e.preventDefault();submit();}}}/>
+          onFocus={()=>{focus(true);setMenu(false)}} onBlur={()=>focus(false)}
+          onChange={e=>{setMenu(false);if(voice.mode)voice.stop();setText(e.target.value)}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){e.preventDefault();submit();}}}/>
         <div className="openui-agent-thread-composer__action-bar">
           {v5&&<>
             <button className="v5-level" onClick={()=>{setDraft(effort);panel.current?.showModal()}}>추론 {effort.toUpperCase()}</button>
             {messages.at(-1)?.role==="assistant"&&!running&&voice.mode!=="listening"&&<button onClick={voice.speak}>{voice.mode==="reading"?"읽기 중지":"읽기"}</button>}
             <button disabled={running||loading} onClick={voice.listen}>{voice.mode==="listening"?"녹음 종료":"마이크"}</button>
-            {voice.mode==="listening"&&<button onClick={()=>voice.stop()}>취소</button>}
+            {voice.mode==="listening"&&<button onClick={voice.cancel}>취소</button>}
           </>}
           <div className="hitel-plus-anchor" ref={menuRef}>
             <IconButton size="small" variant="secondary" icon={<Plus size="1.15em"/>} aria-label="사진 첨부" aria-expanded={menu} disabled={running||loading||pending} onClick={()=>setMenu(v=>!v)}/>

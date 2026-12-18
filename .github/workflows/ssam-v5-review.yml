@@ -157,6 +157,7 @@ jobs:
           trap 'kill "$SERVER" || true' EXIT
           python solver-overlay/tools/education-ssam-a2ui/review-matrix.py
           python solver-overlay/tools/education-ssam-a2ui/review.py
+          python solver-overlay/tools/education-ssam-a2ui/flows.py
       - name: Save screenshots and results
         if: always()
         uses: actions/upload-artifact@v4

@@ -57,6 +57,7 @@ const tutorShapes=[
 const tutorAnimations=animations.map(a=>({...a,tracks:a.tracks.filter(t=>!["leaf","orbit"].includes(t.target))}));
 for(const a of tutorAnimations){
   if(["ready","explain"].includes(a.name)){
+    a.loop="loop";
     a.tracks.push(track("smile","scaleY",[[0,1],[.3,1.5],[.55,.8],[.9,1.6],[a.duration,1]]));
   }
 }

@@ -21,12 +21,13 @@ export function TutorHeader(){
   const restored=useRef(false);
   useEffect(()=>{
     if(restored.current||isLoadingThreads||id||source?.resume!=="true"||!initial)return;
-    const saved=read(resumeKey(initial));
+    const saved=source?.thread||read(resumeKey(initial));
     if(!saved||!threads.length)return;
     restored.current=true;
     if(threads.some(t=>t.id===saved))selectThread(saved);
   },[threads,id,isLoadingThreads,selectThread]);
   useEffect(()=>{
+    if(id&&parent!==window)parent.postMessage({type:"ssam-thread",id,context},location.origin);
     if(id&&context){save(contextKey(id),context);save(resumeKey(context),id)}
   },[id,context]);
   useEffect(()=>{
@@ -45,6 +46,7 @@ export function TutorHeader(){
   function change(next?:string){
     if(isRunning)return;
     restored.current=true;stopAudio();list.current?.close();
+    if(window.frameElement)(window.frameElement as any).ssamQuiz=undefined;
     initial=next?read(contextKey(next)):"";setContext(initial);
     if(next)selectThread(next);else switchToNewThread();
     window.dispatchEvent(new Event("ssam-clear"));
@@ -64,8 +66,37 @@ export function TutorHeader(){
 export function useVoice(text:string,setText:(s:string)=>void,report:(s:string)=>void){
   const [mode,setMode]=useState("");
   const current=useRef<any>(null),epoch=useRef(0);
+  const release=useRef(()=>{});
+  const before=useRef("");
+  async function meter(token:number){
+    if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext)return;
+    let stream:MediaStream|undefined,ctx:AudioContext|undefined,raf=0;
+    const clean=()=>{
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach(t=>t.stop());
+      if(ctx&&ctx.state!=="closed")void ctx.close();
+      document.body.style.removeProperty("--volume");
+    };
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(epoch.current!==token){clean();return}
+      release.current=clean;
+      ctx=new AudioContext();const analyser=ctx.createAnalyser();analyser.fftSize=512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const samples=new Uint8Array(analyser.fftSize);
+      function paint(){
+        if(epoch.current!==token)return;
+        analyser.getByteTimeDomainData(samples);
+        const rms=Math.sqrt(samples.reduce((s,n)=>s+(n-128)**2,0)/samples.length);
+        document.body.style.setProperty("--volume",String(Math.min(1,rms/28)));
+        raf=requestAnimationFrame(paint);
+      }
+      paint();
+    }catch{clean()}
+  }
+  function silence(){release.current();release.current=()=>{}}
   function stop(){
-    epoch.current++;
+    epoch.current++;silence();
     const r=current.current;current.current=null;
     r?.abort();
     if(v5)window.speechSynthesis?.cancel();
@@ -92,7 +123,7 @@ export function useVoice(text:string,setText:(s:string)=>void,report:(s:string)=
     const token=epoch.current;
     try{
       const r=new API();current.current=r;r.lang="ko-KR";r.interimResults=true;
-      const prefix=text.trimEnd();
+      before.current=text;const prefix=text.trimEnd();
       r.onresult=(e:any)=>{
         if(epoch.current!==token)return;
         const phrase=Array.from(e.results,(part:any)=>part[0].transcript).join("");
@@ -103,8 +134,8 @@ export function useVoice(text:string,setText:(s:string)=>void,report:(s:string)=
         report(e.error==="not-allowed"?"마이크 권한을 확인해 주세요.":"음성을 확인하지 못했습니다. 입력한 글을 확인해 주세요.");
         stop();
       };
-      r.onend=()=>{if(epoch.current===token){epoch.current++;current.current=null;setMode("")}};
-      r.start();setMode("listening");
+      r.onend=()=>{if(epoch.current===token){epoch.current++;silence();current.current=null;setMode("")}};
+      r.onstart=()=>{if(epoch.current===token)void meter(token)};r.start();setMode("listening");
     }catch{stop();report("마이크를 시작하지 못했습니다. 글로 입력해 주세요.")}
   }
   function speak(){
@@ -119,7 +150,7 @@ export function useVoice(text:string,setText:(s:string)=>void,report:(s:string)=
     voice.onerror=()=>{if(token===epoch.current){setMode("");report("음성 재생을 시작할 수 없습니다.")}};
     setMode("reading");window.speechSynthesis.speak(voice);
   }
-  return {mode,listen,speak,stop};
+  return {mode,listen,speak,stop,cancel:()=>{stop();setText(before.current)}};
 }
 
 function loadScript(file:string){
@@ -172,17 +203,53 @@ export function TutorReaction({text,photos,mode,focused,menu,pending}:{
     if(!feedback)return;
     const timer=setTimeout(()=>setFeedback(0),1900);return()=>clearTimeout(timer);
   },[feedback]);
-  const reaction=mode==="listening"?7:mode==="reading"?3:menu||pending||photos?2:text||focused&&!isRunning?4:
-    isRunning?last?.role==="assistant"?3:2:threadError?6:feedback|| (welcome?1:0);
-  useEffect(()=>{player.current?.react(reaction)},[reaction]);
+  const [past,setPast]=useState(false),[paused,setPaused]=useState(false),[finished,setFinished]=useState(false);
+  const previous=useRef(false),graded=useRef(""),[mark,setMark]=useState("");
+  useEffect(()=>{
+    const onScroll=(ev:Event)=>{
+      const target=ev.target;
+      if(target instanceof HTMLElement&&target.querySelector(".openui-agent-thread-message-user,.openui-shell-thread-message-user"))
+        setPast(target.scrollHeight-target.scrollTop-target.clientHeight>80);
+    };
+    document.addEventListener("scroll",onScroll,true);setPast(false);setMark("");
+    return ()=>document.removeEventListener("scroll",onScroll,true);
+  },[id]);
+  useEffect(()=>{
+    setPaused(false);
+    if(!text)return;
+    const timer=setTimeout(()=>setPaused(true),1400);
+    return ()=>clearTimeout(timer);
+  },[text]);
+  useEffect(()=>{
+    const justEnded=previous.current&&!isRunning;previous.current=isRunning;
+    if(!justEnded||threadError||last?.role!=="assistant"||!id)return;
+    setFinished(true);
+    const timer=setTimeout(()=>setFinished(false),750);
+    return ()=>{clearTimeout(timer);setFinished(false)};
+  },[id,isRunning,threadError,last?.id]);
+  const quiz=(window.frameElement as any)?.ssamQuiz;
+  function checkAnswer(){
+    if(!quiz||!text.trim()||isRunning||isLoadingMessages||mode)return;
+    const key=[id,quiz.id,text.trim()].join("|");
+    if(graded.current===key)return;
+    graded.current=key;
+    const right=text.trim()===quiz.answer;
+    setFeedback(right?5:6);setMark(right?"정답이에요.":quiz.hint);
+    parent.postMessage({type:"ssam-grade",id:quiz.id,answer:text.trim()},location.origin);
+  }
+  useEffect(()=>{graded.current="";setMark("")},[text]);
+  const reaction=mode==="listening"?7:mode==="reading"?3:menu||pending||photos?2:feedback?feedback:text?paused?6:4:focused&&!isRunning?4:
+    isRunning?last?.role==="assistant"?3:2:threadError?6:finished?4:welcome?1:0;
+  useEffect(()=>{player.current?.react(reaction,menu||photos?1:0,focused||text?1:0)},[reaction,menu,photos,focused,text]);
   function retry(){
     if(isRunning||isLoadingMessages||last?.role!=="user")return;
     setMessages(messages.slice(0,-1));
     void processMessage({role:"user",content:last.content});
   }
-  return <div className={"v5-reaction "+(mode?"voice":welcome&&!focused&&!text&&!photos&&!menu&&!pending?"greeting":"")} data-state={reaction}>
+  return <div className={"v5-reaction "+(past?"past ":"")+(mode?"voice":welcome&&!focused&&!text&&!photos&&!menu&&!pending?"greeting":"")} data-state={reaction}>
     <span><canvas ref={canvas} width={300} height={200} aria-label="쌤"/></span>
-    <div role="status">{welcome&&!focused&&!text&&!photos&&!menu&&!pending&&!mode?"무엇이든 물어보세요":mode==="listening"?"듣는 중…":mode==="reading"?"설명을 읽고 있어요":isRunning?
+    {quiz&&!mode&&!isRunning&&<button type="button" disabled={!text.trim()} onClick={checkAnswer}>연습 답 확인</button>}
+    <div role="status">{mark}{welcome&&!focused&&!text&&!photos&&!menu&&!pending&&!mode?"무엇이든 물어보세요":mode==="listening"?"듣는 중…":mode==="reading"?"설명을 읽고 있어요":isRunning?
       last?.role==="assistant"?"답변을 작성하고 있어요":"답변을 기다리고 있어요":threadError?
       <>연결과 API 설정을 확인해 주세요. {last?.role==="user"&&<button onClick={retry}>다시 보내기</button>}</>:null}</div>
   </div>;

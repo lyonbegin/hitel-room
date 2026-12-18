@@ -32,3 +32,11 @@
 .v5-reaction.greeting canvas{width:210px;height:140px}
 .v5-reaction.voice canvas{width:132px;height:88px}
 @media(max-height:520px){.v5-reaction.greeting{position:static;transform:none;font-size:15px}.v5-reaction.greeting canvas,.v5-reaction.voice canvas{width:66px;height:44px}}
+.v5-reaction.past:not(.voice) canvas{width:45px;height:30px}
+.v5-reaction canvas{transition:width .2s,height .2s}
+.v5-reaction.voice[data-state="7"]>span{position:relative}
+.v5-reaction.voice[data-state="7"]>span:after{content:"";height:calc(3px + 14px * var(--volume,0));width:80%;position:absolute;left:10%;bottom:2px;background:repeating-linear-gradient(90deg,#5055b1 0 3px,transparent 3px 6px);border-radius:6px}
+.ssam5 button.openui-agent-thread-composer__submit-button{background:#5055b1!important;color:white!important;display:grid;place-items:center;padding:0!important;min-width:36px;min-height:36px}
+.ssam5 button.openui-agent-thread-composer__submit-button svg{width:20px;height:20px}
+.ssam5 button.openui-agent-thread-composer__submit-button:disabled{opacity:.42}
+@media(prefers-reduced-motion:reduce){.v5-reaction canvas{transition:none}.v5-reaction.voice>span:after{display:none}}

@@ -8,7 +8,11 @@ window.ssamCharacter = (canvas, root) => {
       canvas.parentElement.dataset.fallback = '쌤';
     }
   };
-  function react(value) {
+  function react(value,x=0,y=0) {
+    if(input&&!reduced.matches)for(const control of player.stateMachineInputs("SSAM Reaction")||[]){
+      if(control.name==="lookX")control.value=x;
+      if(control.name==="lookY")control.value=y;
+    }
     desired = value;
     if (input) input.value = reduced.matches ? 0 : value;
   }
