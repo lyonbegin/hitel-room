@@ -97,3 +97,9 @@ main .counter{bottom:7px;right:8px}
 .kb-match{margin-top:10px}
 .kb-match button{min-height:34px;font-size:12px}
 .kb-entry .sc-actions button,.kb-entry .sc-actions a{min-height:40px;display:inline-flex;align-items:center}
+
+.kb-extra summary{font-size:13px;color:#424f69;cursor:pointer;padding:13px 0 3px}
+#section-view .kb-stats+.kb-chips{justify-content:space-between;gap:4px}
+#section-view .kb-stats+.kb-chips button{font-size:clamp(12px,3.4cqw,14px);padding-inline:clamp(7px,2.5cqw,14px)}
+#profile-context summary{font-size:clamp(12px,3.35cqw,14px)}
+.kb-entry .sc-actions .sc-btn{padding-inline:10px}

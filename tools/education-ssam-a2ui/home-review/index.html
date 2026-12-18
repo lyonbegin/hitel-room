@@ -319,7 +319,7 @@ $('close').onclick=()=>$('sheet').close();$('profile').onclick=()=>openProfile()
 const tutor='<a class="primary" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a>';
 function matches(q){return data.map((x,i)=>(x.slice(0,4).join(' ')+catalogue[x[0]].map(b=>b.title).join(' ')).includes(q)?action(x[0]+' · '+x[2],i):'').join('')||'<p>일치하는 추천 수업이 없습니다. 과목이나 단원으로 다시 검색해 주세요.</p>'}
 $('search').onsubmit=e=>{e.preventDefault();show('추천 수업 검색',matches($('q').value.trim()))};
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let {do:s,course:i}=b.dataset;if(i!==undefined){let x=data[i];show(x[2],cover(i)+'<p>'+x[0]+' · 겨울방학 특강</p><p>'+x[3]+'</p><p>'+(catalogue[x[0]][0]?.title||'')+'</p><button class="primary" data-save="'+i+'">내 수업에 추가</button>'+tutor.replace('ssam=1','ssam=1&course='+encodeURIComponent(x[2]+' · '+(catalogue[x[0]][0]?.title||x[0]))));return}if(!s)return;if(s==='홈'){if(document.body.classList.contains('myview')){location.hash='';return}scrollTo({top:0,behavior:'smooth'});return}if(s==='학교·학년 변경')return $('profile').click();if(s==='전체 메뉴')return show(s,menu(['학교·학년 변경','문제집','학교족보','내 수업','함께','용돈미션']));if(s==='문제집')return show(s,data.map(([subject],n)=>catalogue[subject].map((b,j)=>action(cover(n,j)+b.title,n)).join('')).join(''));if(s==='모든 수업')return show(s,matches(''));if(s==='이어서'||s==='내 수업'){if($('sheet').open)$('sheet').close();location.hash='my-class';return}show(s,'<p>이번 홈 시안에서는 메뉴 위치만 확인하실 수 있습니다.</p>')});
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let {do:s,course:i}=b.dataset;if(i!==undefined){if(window.SSAMCourseCatalog?.openById(i))return;let x=data[i];show(x[2],cover(i)+'<p>'+x[0]+' · 겨울방학 특강</p><p>'+x[3]+'</p><p>'+(catalogue[x[0]][0]?.title||'')+'</p><button class="primary" data-save="'+i+'">내 수업에 추가</button>'+tutor.replace('ssam=1','ssam=1&course='+encodeURIComponent(x[2]+' · '+(catalogue[x[0]][0]?.title||x[0]))));return}if(!s)return;if(s==='홈'){if(document.body.classList.contains('myview')){location.hash='';return}scrollTo({top:0,behavior:'smooth'});return}if(s==='학교·학년 변경')return $('profile').click();if(s==='전체 메뉴')return show(s,menu(['학교·학년 변경','문제집','학교족보','내 수업','함께','용돈미션']));if(s==='문제집')return show(s,data.map(([subject],n)=>catalogue[subject].map((b,j)=>action(cover(n,j)+b.title,n)).join('')).join(''));if(s==='모든 수업')return show(s,matches(''));if(s==='이어서'||s==='내 수업'){if($('sheet').open)$('sheet').close();location.hash='my-class';return}show(s,'<p>이번 홈 시안에서는 메뉴 위치만 확인하실 수 있습니다.</p>')});
 let lastMobileScroll=window.scrollY;
 function scrollState(){
  const y=window.scrollY,onHome=!location.hash||location.hash==='#home';
@@ -619,8 +619,7 @@ function profileContext(){
  const el=$('profile-context');el.hidden=!profile;
  if(!profile)return;
  const d=new Date(),a=window.SSAMCourseCatalog.profileSubject(profile.academy);
- el.innerHTML='<details><summary>추천 기준 · '+esc(profile.grade)+'학년 · '+esc(a?.subject||'전 과목')+'</summary><div> · '+esc(profile.school)+' '+profile.grade+'학년<br>'+
- esc(schoolYear(d)+'학년도 · '+(d.getMonth()+1)+'월 · 보유 교재 '+(profile.books||[]).length+'권')+
+ el.innerHTML='<details><summary>추천 기준 · '+esc(schoolYear(d))+'학년도 '+(d.getMonth()+1)+'월 · 보유 교재 '+(profile.books||[]).length+'권</summary><div>'+esc(profile.school)+' '+esc(profile.grade)+'학년'+
  ((profile.books||[]).length?'<br>'+esc('보유 교재 · '+profile.books.map(i=>catalogue[data[i][0]][0].title).join(', ')):'')+
  (a?'<br>'+esc('관심 과목 · '+a.subject):'')+'</div></details>';
 }

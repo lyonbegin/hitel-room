@@ -79,6 +79,9 @@ with sync_playwright() as p:
         page.locator('#kb-home .kb-rail').evaluate('e=>e.scrollIntoView({block:"center"})')
         page.screenshot(path=f'evidence/ssam-v2-shelf-{width}.png')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#today [data-course]').first.click()
+        page.locator('#section-view .sc-title').wait_for()
+        assert '대수' in page.locator('#section-view .sc-title').inner_text()
         page.goto(base+'?view=new#academies',wait_until='domcontentloaded')
         assert page.locator('.sc-count b').inner_text()=='79'
         page.screenshot(path=f'evidence/ssam-v2-catalog-{width}.png')
