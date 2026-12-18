@@ -199,6 +199,19 @@ nav a.tutor{color:var(--indigo)}
  body:has(.print-sheet) .print-sheet{position:absolute;top:0;left:0;width:100%;background:white;border:0;box-shadow:none}
  .print-sheet .question{break-inside:avoid}
 }
+</style><style id="ssam-timed-mobile">
+#section-view .time-card{border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;box-shadow:var(--shadow-card)}
+#section-view .time-card h2,#section-view .time-card h3{margin:0 0 6px}
+#section-view .time-track{height:7px;border-radius:8px;overflow:hidden;background:var(--soft);margin:10px 0}
+#section-view .time-track i{display:block;background:var(--indigo);height:100%}
+#section-view .time-choice{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0}
+#section-view .time-choice[aria-pressed=true]{border-color:var(--indigo);background:#eeedfb;color:var(--indigo)}
+#section-view .time-choice:disabled{opacity:.55}
+#section-view .time-meta{font-size:13px;color:var(--dim)}
+#section-view .time-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#section-view .time-actions button:not(.primary){border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--indigo);font-weight:600}
+#section-view .time-actions .primary{width:auto;margin:0;padding:10px 16px}
+#section-view .time-feedback{background:var(--soft);padding:14px;border-radius:10px;margin:12px 0}
 </style><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
@@ -369,6 +382,7 @@ function renderClass(){
  (filtered.length?filtered.map(sampleCard).join(''):'<div class="empty">해당 상태의 예시 수업이 없어요.</div>')+'</section>'+
  (homeIds.length?'<section><h2>직접 추가한 수업</h2>'+homeIds.map(homeCard).join('')+'</section>':'')+
  '<div class="sample-note"><button data-demo-act="reset">예시 데이터 초기화</button><button data-do="홈">홈으로</button></div>';
+ $('myclass').insertAdjacentHTML('beforeend','<button class="outline" data-nav="timed">기간별 과정 보기</button>');
 }
 document.body.insertAdjacentHTML('beforeend','<dialog id="class-dialog" aria-labelledby="class-dialog-title"><div class="row"><h2 id="class-dialog-title"></h2><button id="class-dialog-close" aria-label="닫기">×</button></div><div id="class-dialog-body"></div></dialog>');
 const dlg=$('class-dialog');
@@ -450,8 +464,9 @@ const mobileRoutes={
  together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
  missions:{title:'용돈미션',lead:'공부 목표를 제안하고 응원 현황을 확인하세요.',items:[['공부펀딩 제안','목표와 희망 금액을 정하는 경로','mission-new'],['내 미션 현황','진행 중인 목표와 응원 현황 확인','mission-status']]}
 };
-function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope'].includes(r)?r:'home'}
+function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result'].includes(r)?r:'home'}
 function drawMobileRoute(){
+ if(typeof drawTimedRoute==='function'&&drawTimedRoute())return;
  if(typeof drawSchoolRoute==='function'&&drawSchoolRoute())return;
  if(typeof drawCatalogueRoute==='function'&&drawCatalogueRoute())return;
  const r=currentMobileRoute(),section=$('section-view'),obj=mobileRoutes[r];
@@ -469,7 +484,7 @@ function goMobileRoute(r){
 }
 document.addEventListener('click',e=>{
  const menu=e.target.closest('[data-nav-menu]');
- if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
+ if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="timed">기간별 과정</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
  const nav=e.target.closest('[data-nav]');if(nav){goMobileRoute(nav.dataset.nav);return}
  const action=e.target.closest('[data-route-action]')?.dataset.routeAction;
  if(!action)return;
@@ -879,6 +894,102 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  });
  addEventListener('hashchange',()=>window.drawSchoolRoute());
  document.addEventListener('DOMContentLoaded',()=>window.drawSchoolRoute());
+})();
+</script>
+<script id="ssam-timed-courses">
+(()=>{
+ const tracks=[
+  {id:'basic',name:'2주 기본 과정',weeks:['개념 익히기','유형 적용'],mode:['개념','유형']},
+  {id:'exam',name:'3주 내신 과정',weeks:['핵심 개념','유형 연습','기출 대조'],mode:['개념','유형','기출']},
+  {id:'vacation',name:'4주 방학 과정',weeks:['진단','기초 다지기','응용','재도전'],mode:['진단','기초','응용','재도전']},
+  {id:'review',name:'2주 복습 과정',weeks:['오답 복기','변형 문제'],mode:['오답','변형']}
+ ];
+ const key='ssam-timed-progress-v1';
+ let records=readStore(key,{}),subject='수학',trackId='basic',week=0,back='timed',attempt=null;
+ const subjects=data.map(x=>x[0]),track=()=>tracks.find(t=>t.id===trackId)||tracks[0];
+ const id=()=>track().id+'-'+data.findIndex(x=>x[0]===subject);
+ const course=()=>subjectCourse(subject)||sampleDb[0];
+ const rec=()=>records[id()]||(records[id()]={answers:{},startedAt:Date.now()});
+ const save=()=>writeStore(key,records);
+ const qFor=(w)=>{
+  const c=course(),alt=sampleDb.filter(x=>data[x.subject][0]===subject);
+  let source=c,i=w%c.units.length;
+  if(trackId==='review'&&w===0){
+   const wrong=alt.find(x=>wrongIndexes(x).length);if(wrong){source=wrong;i=wrongIndexes(wrong)[0]}
+  }else if(trackId==='review'&&w===1){source=alt[1]||c;i=1}
+  else if(trackId==='exam'&&w===2){source=alt[1]||c;i=0}
+  else if(trackId==='vacation'&&w===3){
+   const prior=rec().answers;const missed=[0,1,2].find(n=>prior[n]&&prior[n].last!==qFor(n).u[3]);
+   if(missed!==undefined)return qFor(missed);
+   source=alt[1]||c;i=3;
+  }else if(w>=2){source=alt[1]||c;i=w%source.units.length}
+  return {c:source,i,u:source.units[i]};
+ };
+ const B=(t,a,v='',cl='')=>'<button class="'+cl+'" data-time-action="'+a+'" data-time-id="'+esc(v)+'">'+esc(t)+'</button>';
+ const head=(t,b)=>'<div class="cat-head">'+B('‹ 뒤로','back',b,'cat-small')+'<h1>'+esc(t)+'</h1></div>';
+ const note=t=>'<p class="time-meta">'+esc(t)+'</p>';
+ const actions=s=>'<div class="time-actions">'+s+'</div>';
+ const card=(t,s)=>'<section class="time-card"><h2>'+esc(t)+'</h2>'+s+'</section>';
+ const done=()=>Object.keys(rec().answers).length;
+ const bar=()=>'<div class="time-track"><i style="width:'+Math.round(done()/track().weeks.length*100)+'%"></i></div>';
+ const route=r=>{save();if(currentMobileRoute()===r){window.drawTimedRoute();window.scrollTo(0,0)}else goMobileRoute(r)};
+ const loadAttempt=()=>{const q=qFor(week);attempt={week,choice:null,checked:false,q}};
+ window.drawTimedRoute=()=>{
+  const r=currentMobileRoute();if(!['timed','timed-detail','timed-lesson','timed-result'].includes(r))return false;
+  const el=$('section-view');document.body.classList.remove('myview','down','nav-away');document.body.classList.add('sectionview');el.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav==='my-class')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  let html='';
+  if(r==='timed'){
+   html=head('기간별 학습 과정','home')+note('과정별 주차 구성과 학습 결과를 예시로 확인하세요.')+
+   '<div class="cat-tabs">'+subjects.map(s=>'<button data-time-action="subject" data-time-id="'+esc(s)+'" aria-pressed="'+(s===subject)+'">'+esc(s)+'</button>').join('')+'</div>'+
+   tracks.map(t=>{const v=records[t.id+'-'+subjects.indexOf(subject)],n=Object.keys(v?.answers||{}).length;return card(t.name,note(subject+' · '+n+'/'+t.weeks.length+'주 완료')+actions(B('과정 보기','track',t.id)))}).join('');
+  }
+  if(r==='timed-detail'){
+   const t=track(),n=done();
+   html=head(t.name,'timed')+note(subject+' · '+course().title+' · 예시 일정')+bar()+note(n+'/'+t.weeks.length+'주 완료')+
+   t.weeks.map((w,i)=>card((i+1)+'주 · '+w,note(t.mode[i]+' · '+qFor(i).u[0]+(rec().answers[i]?' · 완료':''))+
+    actions(B(rec().answers[i]?'풀이 다시 보기':'이 주차 시작','lesson',i)))).join('')+
+   actions(B('과정 결과','result'));
+  }
+  if(r==='timed-lesson'){
+   if(!attempt||attempt.week!==week)loadAttempt();
+   const q=attempt.q,old=rec().answers[week],answer=attempt.checked?attempt.choice:null;
+   html=head((week+1)+'주 · '+track().weeks[week],'timed-detail')+note(track().mode[week]+' · '+q.u[0])+
+   card(q.u[1],q.u[2].map((v,i)=>'<button class="time-choice" data-time-action="choose" data-time-id="'+i+'" aria-pressed="'+(attempt.choice===i)+'" '+(attempt.checked?'disabled':'')+'>'+esc(v)+'</button>').join('')+
+   (attempt.checked?'<div class="time-feedback"><b>'+(answer===q.u[3]?'정답이에요':'다시 살펴봐요')+'</b><p>'+esc(q.u[4])+'</p></div>':'')+
+   actions(attempt.checked?B('다음 주차','next')+B('결과 보기','result'):B('답 확인','check','','primary'))+
+   (old?note('최초 답변 '+(old.first+1)+'번 · 마지막 답변 '+(old.last+1)+'번'):''));
+  }
+  if(r==='timed-result'){
+   const t=track(),answers=rec().answers,wrong=Object.keys(answers).filter(i=>answers[i].last!==qFor(+i).u[3]);
+   html=head('과정 결과','timed-detail')+card(t.name,note(subject+' · '+done()+'/'+t.weeks.length+'주 완료')+bar()+note('남은 오답 '+wrong.length+'개'))+
+   Object.keys(answers).map(i=>card((+i+1)+'주 · '+t.weeks[+i],note('최초 답변 '+(answers[i].first+1)+'번 · 마지막 답변 '+(answers[i].last+1)+'번')+
+   '<p>'+esc(qFor(+i).u[4])+'</p>'+actions(B('다시 풀기','retry',i)))).join('')+
+   actions(B('남은 오답 복습','review',wrong[0]??'')+B('내 수업 보기','my-class'));
+  }
+  el.innerHTML=html;return true;
+ };
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-time-action]');if(!b)return;const a=b.dataset.timeAction,v=b.dataset.timeId;
+  if(a==='back'){route(v);return}
+  if(a==='subject'){subject=v;route('timed');return}
+  if(a==='track'){trackId=v;attempt=null;route('timed-detail');return}
+  if(a==='lesson'||a==='retry'||a==='review'){
+   if(v==='')return;week=+v;loadAttempt();const old=rec().answers[week];
+   if(a==='lesson'&&old){attempt.choice=old.last;attempt.checked=true}
+   route('timed-lesson');return;
+  }
+  if(a==='choose'){if(attempt&&!attempt.checked){attempt.choice=+v;window.drawTimedRoute()}return}
+  if(a==='check'){
+   if(!attempt||attempt.choice===null)return;
+   const old=rec().answers[week];rec().answers[week]={first:old?.first??attempt.choice,last:attempt.choice,explanation:attempt.q.u[4]};attempt.checked=true;save();window.drawTimedRoute();return;
+  }
+  if(a==='next'){if(week+1>=track().weeks.length){route('timed-result');return}week++;loadAttempt();route('timed-lesson');return}
+  if(a==='result'){route('timed-result');return}
+  if(a==='my-class'){route('my-class');return}
+ });
+ addEventListener('hashchange',()=>window.drawTimedRoute());
+ document.addEventListener('DOMContentLoaded',()=>window.drawTimedRoute());
 })();
 </script>
 </html>
