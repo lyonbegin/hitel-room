@@ -36,8 +36,10 @@ body.store-view{background:#fff;color:var(--store-text);letter-spacing:-.01em}
 :where(body.store-view) #profile-context summary{color:var(--store-text)}
 :where(body.store-view) main #subjects{height:42px;justify-content:flex-start;gap:22px;padding:0 16px;border-bottom:1px solid var(--store-line);font-size:14px}
 :where(body.store-view) main #subjects button{color:#555;font-weight:500;white-space:nowrap;position:relative;height:100%}
-:where(body.store-view) main #subjects .on,:where(body.store-view) main #subjects button:first-child{color:var(--store-green);font-weight:700}
-:where(body.store-view) main #subjects .on:after,:where(body.store-view) main #subjects button:first-child:after{top:auto;bottom:0;left:0;right:0;width:auto;height:2px;background:var(--store-green)}
+:where(body.store-view) main #subjects button.on{color:var(--store-green);font-weight:700}
+:where(body.store-view) main #subjects button.on:after{top:auto;bottom:0;left:0;right:0;width:auto;height:2px;background:var(--store-green)}
+:where(body.store-view) main #subjects button:not(.on){color:#555;font-weight:500}
+:where(body.store-view) main #subjects button:not(.on):after{display:none}
 :where(body.store-view) main>.hero{margin:12px 16px 0;border-radius:8px;overflow:hidden}
 :where(body.store-view) main>.hero .slide{height:clamp(160px,45cqw,210px);padding:0 38% 0 16px;background:#f1f1f3;align-items:flex-start}
 :where(body.store-view) main>.hero .slide:nth-child(2n){background:#eef5f2}
@@ -74,7 +76,7 @@ body.store-view{background:#fff;color:var(--store-text);letter-spacing:-.01em}
 :where(body.store-view) .kb-tile .kb-next{position:absolute;right:9px;top:32%}
 :where(body.store-view) .kb-tile small,:where(body.store-view) .kb-book small{color:var(--store-muted);font-size:12px;line-height:18px;font-weight:400}
 :where(body.store-view) .kb-bookrail{align-items:flex-start;gap:12px;scroll-snap-type:x proximity}
-:where(body.store-view) .kb-book{flex:0 0 calc((100% - 24px)/3);width:auto;min-width:0;text-align:left}
+:where(body.store-view) .kb-bookrail .kb-book{flex:0 0 calc((100% - 24px)/3);width:calc((100% - 24px)/3);min-width:0;text-align:left}
 :where(body.store-view) .kb-book>.kb-real-cover{width:100%;height:auto;aspect-ratio:3/4;object-fit:contain;background:var(--store-soft);box-shadow:1px 2px 4px #0002}
 :where(body.store-view) .kb-book strong{margin:7px 0 2px;font-size:14px;line-height:20px;font-weight:600;color:var(--store-text)}
 :where(body.store-view) #section-view{padding:0 16px 32px}

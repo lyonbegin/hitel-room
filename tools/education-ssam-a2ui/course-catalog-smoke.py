@@ -25,6 +25,18 @@ with sync_playwright() as p:
         }""")
         assert page.locator('main > header').count()==0
         assert page.locator('.search label').evaluate("e=>getComputedStyle(e).borderRadius")=='22px'
+        assert page.locator('#subjects button.on').count()==1
+        assert page.locator('#subjects button:first-child').evaluate(
+            "e=>getComputedStyle(e, ':after').display")=='none'
+        assert page.locator('#subjects button.on').evaluate(
+            "e=>getComputedStyle(e, ':after').display")!='none'
+        assert page.locator('.kb-bookrail .kb-book').first.evaluate("""e => {
+          const rail=e.parentElement.getBoundingClientRect();
+          const book=e.getBoundingClientRect();
+          const cover=e.querySelector('img').getBoundingClientRect();
+          return book.width > rail.width/4 && book.width < rail.width*0.4
+            && cover.width <= book.width + 1 && cover.height < rail.width*0.6;
+        }""")
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         os.makedirs('evidence',exist_ok=True)
         page.screenshot(path=f'evidence/ssam-store-home-{width}.png')
