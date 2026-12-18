@@ -107,7 +107,7 @@ with sync_playwright() as engine:
         page.get_by_role('heading',name='우리 학교 시험지').wait_for()
         page.locator('#section-view [data-school-action=exam]').first.click()
         page.locator('#section-view [data-school-check=exam]').first.check()
-        page.locator('#section-view [data-school-action=compose]').click()
+        page.get_by_role('button',name='선택 문항 확인',exact=True).click()
         page.get_by_role('heading',name='수업 자료 조합').wait_for()
         page.locator('#section-view .print-sheet').wait_for()
         page.locator('nav [data-nav=home]').click()
