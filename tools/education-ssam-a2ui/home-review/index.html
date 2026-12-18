@@ -212,6 +212,17 @@ nav a.tutor{color:var(--indigo)}
 #section-view .time-actions button:not(.primary){border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--indigo);font-weight:600}
 #section-view .time-actions .primary{width:auto;margin:0;padding:10px 16px}
 #section-view .time-feedback{background:var(--soft);padding:14px;border-radius:10px;margin:12px 0}
+</style><style id="ssam-personal-mobile">
+#section-view .personal-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;box-shadow:var(--shadow-card)}
+#section-view .personal-card h2{margin:0 0 5px}
+#section-view .personal-meta{color:var(--dim);font-size:13px;line-height:20px}
+#section-view .personal-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#section-view .personal-actions button{border:1px solid var(--line);border-radius:8px;color:var(--indigo);padding:9px 12px;font-weight:600}
+#section-view .map-row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:13px 0}
+#section-view .map-row span{font-size:13px;color:var(--dim)}
+#section-view .map-row div{flex:1}
+#section-view .personal-answer{display:block;width:100%;text-align:left;border:1px solid var(--line);padding:10px;border-radius:8px;margin:8px 0}
+#section-view .personal-answer[aria-pressed=true]{background:#eeedfb;border-color:var(--indigo)}
 </style><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
@@ -383,6 +394,7 @@ function renderClass(){
  (homeIds.length?'<section><h2>직접 추가한 수업</h2>'+homeIds.map(homeCard).join('')+'</section>':'')+
  '<div class="sample-note"><button data-demo-act="reset">예시 데이터 초기화</button><button data-do="홈">홈으로</button></div>';
  $('myclass').insertAdjacentHTML('beforeend','<button class="outline" data-nav="timed">기간별 과정 보기</button>');
+ $('myclass').insertAdjacentHTML('beforeend','<button class="outline" data-nav="personal">맞춤 학습 보기</button>');
 }
 document.body.insertAdjacentHTML('beforeend','<dialog id="class-dialog" aria-labelledby="class-dialog-title"><div class="row"><h2 id="class-dialog-title"></h2><button id="class-dialog-close" aria-label="닫기">×</button></div><div id="class-dialog-body"></div></dialog>');
 const dlg=$('class-dialog');
@@ -464,8 +476,9 @@ const mobileRoutes={
  together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
  missions:{title:'용돈미션',lead:'공부 목표를 제안하고 응원 현황을 확인하세요.',items:[['공부펀딩 제안','목표와 희망 금액을 정하는 경로','mission-new'],['내 미션 현황','진행 중인 목표와 응원 현황 확인','mission-status']]}
 };
-function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result'].includes(r)?r:'home'}
+function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result','personal','personal-unit','personal-help','personal-map'].includes(r)?r:'home'}
 function drawMobileRoute(){
+ if(typeof drawPersonalRoute==='function'&&drawPersonalRoute())return;
  if(typeof drawTimedRoute==='function'&&drawTimedRoute())return;
  if(typeof drawSchoolRoute==='function'&&drawSchoolRoute())return;
  if(typeof drawCatalogueRoute==='function'&&drawCatalogueRoute())return;
@@ -484,7 +497,7 @@ function goMobileRoute(r){
 }
 document.addEventListener('click',e=>{
  const menu=e.target.closest('[data-nav-menu]');
- if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="timed">기간별 과정</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
+ if(menu){show('전체 메뉴',['home','my-class','books','school','together','missions'].map((r,i)=>'<button class="nav-menu-item" data-nav="'+r+'">'+['홈','내 수업','문제집','학교족보','함께','용돈미션'][i]+'</button>').join('')+'<button class="nav-menu-item" data-nav="timed">기간별 과정</button><button class="nav-menu-item" data-nav="personal">맞춤 학습</button><a class="nav-menu-item" href="../../intelligent-ui/?ssam=1">1:1 쌤 열기</a><button class="nav-menu-item" data-nav="profile">학교·학년 설정</button>');return}
  const nav=e.target.closest('[data-nav]');if(nav){goMobileRoute(nav.dataset.nav);return}
  const action=e.target.closest('[data-route-action]')?.dataset.routeAction;
  if(!action)return;
@@ -990,6 +1003,94 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  });
  addEventListener('hashchange',()=>window.drawTimedRoute());
  document.addEventListener('DOMContentLoaded',()=>window.drawTimedRoute());
+})();
+</script>
+<script id="ssam-personal-study">
+(()=>{
+ const seeds=[
+ ['초','수학',3,'분수의 덧셈','같은 분모의 뜻','1/4 + 2/4는?',['3/4','3/8','1/2'],0,'분모가 같으면 분자만 더해요.','1/5와 2/5의 분모는?',['5','3','2'],0,'같은 크기로 나눈 조각의 수가 분모예요.'],
+ ['초','영어',4,'짧은 문장 읽기','주어와 동사','I like apples에서 동사는?',['I','like','apples'],1,'like는 좋아한다는 동작을 나타내요.','She runs에서 동사는?',['She','runs','둘 다'],1,'runs가 동사예요.'],
+ ['초','국어',3,'중심 문장 찾기','문장의 뜻','“비가 왔다. 길이 젖었다.”에서 먼저 일어난 일은?',['비가 옴','길이 젖음','둘 다 아님'],0,'첫 문장이 먼저 일어난 일을 말해요.','“바람이 불었다. 나뭇잎이 흔들렸다.”의 첫 일은?',['바람이 붐','잎이 흔들림','모름'],0,'바람이 부는 일이 먼저 나와요.'],
+ ['초','과학',4,'식물의 구조','식물의 각 부분','물을 주로 흡수하는 부분은?',['뿌리','꽃','열매'],0,'뿌리가 흙에서 물을 흡수해요.','잎이 주로 받는 것은?',['빛','흙','돌'],0,'잎은 빛을 받아요.'],
+ ['초','사회',5,'지역의 특징','지도 읽기','지도에서 방위를 나타내는 것은?',['방위표','가격표','시간표'],0,'방위표로 동서남북을 확인해요.','해가 뜨는 쪽은?',['동쪽','서쪽','북쪽'],0,'해는 동쪽에서 떠요.'],
+ ['중','수학',1,'정수와 유리수','수직선의 방향','-3과 -1 중 큰 수는?',['-3','-1','같음'],1,'수직선에서 오른쪽 수가 커요.','0보다 작은 수는?',['2','-2','0'],1,'음수는 0보다 작아요.'],
+ ['중','영어',2,'접속사와 문장','주어와 동사','It was cold, but we walked에서 but은?',['대조','원인','시간'],0,'but은 대조를 나타내요.','and의 기본 역할은?',['연결','부정','질문'],0,'and는 내용을 연결해요.'],
+ ['중','국어',2,'설명문 구조','중심 문장','주장을 뒷받침하는 문장은?',['근거 문장','제목','인사말'],0,'근거 문장이 주장을 뒷받침해요.','중심 문장은 무엇을 담나요?',['핵심 내용','쪽 번호','글자 수'],0,'핵심 내용을 담아요.'],
+ ['중','과학',2,'생물의 구성','세포의 기본 구조','생물의 기본 구조 단위는?',['세포','기관','조직'],0,'세포는 생물의 기본 단위예요.','세포를 둘러싼 막은?',['세포막','핵','잎'],0,'세포막이 세포의 경계를 이뤄요.'],
+ ['중','사회',1,'사회적 규칙','공동체','공동체의 규칙이 필요한 이유는?',['갈등 조정','시간 삭제','인구 감소'],0,'규칙은 공동생활의 갈등을 조정해요.','법의 역할은?',['권리와 의무 정리','날씨 예측','물건 생산'],0,'법은 권리와 의무를 정리해요.'],
+ ['고','수학',2,'지수와 로그','거듭제곱','log₂8의 값은?',['2','3','4'],1,'2³ = 8이므로 3이에요.','2³의 값은?',['6','8','9'],1,'2를 세 번 곱하면 8이에요.'],
+ ['고','영어',2,'독해의 근거','문장 연결','It rained, so we stayed in에서 so는?',['결과','대조','예시'],0,'so는 앞 문장의 결과를 연결해요.','but은 어떤 관계인가요?',['대조','결과','시간'],0,'but은 대조를 나타내요.'],
+ ['고','국어',1,'독서 지문의 중심 문장','문단의 핵심','주장과 근거를 연결할 때 확인할 것은?',['근거의 관련성','글자 크기','문단 번호'],0,'근거가 주장과 관련되는지 확인해요.','중심 문장은?',['핵심 내용을 담은 문장','가장 긴 문장','마지막 문장'],0,'위치와 길이보다 핵심 내용이 중요해요.'],
+ ['고','과학',2,'세포의 구조와 기능','세포 소기관','ATP 생성에 주로 관여하는 소기관은?',['핵','미토콘드리아','세포막'],1,'미토콘드리아는 세포 호흡에 관여해요.','유전 정보를 담는 물질은?',['DNA','물','ATP'],0,'DNA는 유전 정보를 담아요.'],
+ ['고','사회',2,'현대사회와 윤리','윤리적 판단','공리주의가 중시하는 것은?',['결과와 행복','의무만','전통만'],0,'공리주의는 행동의 결과와 행복을 중시해요.','의무론이 중시하는 것은?',['행동의 원칙','인기','가격'],0,'의무론은 행동의 원칙과 의무를 중시해요.']
+ ];
+ const units=seeds.map((r,i)=>({id:'u'+i,level:r[0],subject:r[1],grade:r[2],title:r[3],pre:r[4],q:r[5],choices:r[6],answer:r[7],why:r[8],help:r[9],hc:r[10],ha:r[11],hw:r[12]}));
+ const key='ssam-personal-v1';
+ let st={subject:'수학',level:profile?.level||'고',grade:profile?.grade||2,goal:'전체',unit:'u10',choice:null,stage:'help',answers:{}};
+ try{st={...st,...JSON.parse(localStorage.getItem(key)||'{}')}}catch{}
+ const save=()=>writeStore(key,st);
+ const unit=()=>units.find(u=>u.id===st.unit)||units[0];
+ const B=(t,a,id='',cl='')=>'<button class="'+cl+'" data-personal-action="'+a+'" data-personal-id="'+esc(id)+'">'+esc(t)+'</button>';
+ const head=(t,b)=>'<div class="cat-head">'+B('‹ 뒤로','back',b,'cat-small')+'<h1>'+esc(t)+'</h1></div>';
+ const note=t=>'<p class="personal-meta">'+esc(t)+'</p>';
+ const actions=s=>'<div class="personal-actions">'+s+'</div>';
+ const card=(t,s)=>'<section class="personal-card"><h2>'+esc(t)+'</h2>'+s+'</section>';
+ const tabs=(arr,v,a)=>'<div class="cat-tabs">'+arr.map(x=>'<button data-personal-action="'+a+'" data-personal-id="'+esc(x)+'" aria-pressed="'+(x===v)+'">'+esc(x)+'</button>').join('')+'</div>';
+ const filtered=()=>units.filter(u=>u.level===st.level&&u.subject===st.subject);
+ const needs=u=>st.answers[u.id]?.wrong??(u.level==='고'&&['수학','영어','과학'].includes(u.subject));
+ const goalList=()=>filtered().sort((a,b)=>Math.abs(a.grade-st.grade)-Math.abs(b.grade-st.grade)).filter(u=>(st.goal==='전체'||(st.goal==='복습'?needs(u):!needs(u)))&&(!st.query||(u.title+' '+u.pre).includes(st.query)));
+ const row=u=>'<button class="map-row" data-personal-action="unit" data-personal-id="'+u.id+'"><div><b>'+esc(u.title)+'</b><br>'+note(u.grade+'학년 · '+(st.answers[u.id]?.complete?'완료':needs(u)?'보충 추천':'미완료'))+'</div><span>›</span></button>';
+ const route=r=>{save();if(currentMobileRoute()===r){window.drawPersonalRoute();window.scrollTo(0,0)}else goMobileRoute(r)};
+ window.drawPersonalRoute=()=>{
+  const r=currentMobileRoute();if(!['personal','personal-unit','personal-help','personal-map'].includes(r))return false;
+  const el=$('section-view');document.body.classList.remove('myview','down','nav-away');document.body.classList.add('sectionview');el.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav==='my-class')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  let html='',u=unit();
+  if(r==='personal'){
+   html=head('과목별 맞춤 학습','home')+note(st.level+'학교 '+st.grade+'학년 · 단원별 창작 예시')+
+   tabs(['초','중','고'],st.level,'level')+tabs(['수학','영어','국어','과학','사회'],st.subject,'subject')+
+   tabs(['전체','복습','선행'],st.goal,'goal')+
+   '<form class="cat-search" id="personal-search"><input aria-label="단원 검색" placeholder="단원 또는 선행 개념" value="'+esc(st.query||'')+'"><button>검색</button></form>'+
+   card('추천 단원',goalList().map(row).join('')||note('선택한 조건의 예시가 없어요.'))+
+   actions(B('학년별 단원 지도','map')+B('오답 보충','help',filtered()[0]?.id||''));
+  }
+  if(r==='personal-map'){
+   const list=filtered().sort((a,b)=>a.grade-b.grade);
+   html=head('학년별 단원 지도','personal')+tabs(['초','중','고'],st.level,'level')+
+   tabs(['수학','영어','국어','과학','사회'],st.subject,'subject')+
+   [1,2,3,4,5,6].filter(n=>st.level==='초'||n<=3).map(n=>card(n+'학년',list.filter(u=>u.grade===n).map(row).join('')||note('등록된 예시 단원이 없어요.'))).join('');
+  }
+  if(r==='personal-unit'){
+   html=head(u.title,'personal')+note(u.level+'학교 '+u.grade+'학년 · 공통 단원 '+u.id)+
+   card('연결 자료',note('선행 개념 · '+u.pre)+actions(B('보충 문제 풀기','help',u.id)+B('연결 교재·기출 보기','related',u.id)))+
+   card('단원 문제', '<p>'+esc(u.q)+'</p>'+actions(B('원문 풀기','original',u.id)));
+  }
+  if(r==='personal-help'){
+   const isHelp=st.stage==='help',q=isHelp?u.help:u.q,choices=isHelp?u.hc:u.choices,answer=isHelp?u.ha:u.answer;
+   const saved=st.answers[u.id]||{},checked=saved.checked===st.stage;
+   html=head(isHelp?'보충 문제':'원문 문제','personal-unit')+note(u.title+' · '+(isHelp?'선행 개념 '+u.pre:'원문 복귀'))+
+   card(q,choices.map((v,i)=>'<button class="personal-answer" data-personal-action="choose" data-personal-id="'+i+'" aria-pressed="'+(st.choice===i)+'">'+esc(v)+'</button>').join('')+
+   (checked?note((st.choice===answer?'정답이에요. ':'다시 살펴봐요. ')+(isHelp?u.hw:u.why)):'')+
+   actions(checked?B(isHelp?'원문으로 복귀':'단원으로 돌아가기',isHelp?'original':'unit',u.id):B('답 확인','check')));
+  }
+  el.innerHTML=html;return true;
+ };
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-personal-action]');if(!b)return;const a=b.dataset.personalAction,v=b.dataset.personalId;
+  if(a==='back'){route(v);return}
+  if(a==='level'){st.level=v;st.grade=v==='초'?3:2;route(currentMobileRoute());return}
+  if(a==='subject'){st.subject=v;route(currentMobileRoute());return}
+  if(a==='goal'){st.goal=v;route('personal');return}
+  if(a==='map'){route('personal-map');return}
+  if(a==='unit'){if(!v)return;st.unit=v;route('personal-unit');return}
+  if(a==='help'||a==='original'){if(!v)return;st.unit=v;st.stage=a;st.choice=null;st.answers[v]={...(st.answers[v]||{}),checked:null};route('personal-help');return}
+  if(a==='choose'){st.choice=+v;save();window.drawPersonalRoute();return}
+  if(a==='check'){if(st.choice===null)return;st.answers[st.unit]={...(st.answers[st.unit]||{}),checked:st.stage,...(st.stage==='original'?{complete:st.choice===unit().answer,wrong:st.choice!==unit().answer}:{})};save();window.drawPersonalRoute();return}
+  if(a==='related'){const u=unit(),i=data.findIndex(x=>x[0]===u.subject),p=paperSamples.filter(x=>x[3]===u.subject);show('연결 자료 · '+u.title,'<p>교재 예시 · '+esc(u.pre)+'</p>'+cover(i)+'<p>'+esc(catalogue[u.subject][0].title)+'</p><p>기출 예시 '+p.length+'개</p><a class="primary" href="../../intelligent-ui/?ssam=1&unit='+encodeURIComponent(u.title)+'">이 단원에서 1:1 쌤 시작</a>');return}
+ });
+ document.addEventListener('submit',e=>{if(e.target.id!=='personal-search')return;e.preventDefault();st.query=e.target.querySelector('input').value.trim();route('personal')});
+ addEventListener('hashchange',()=>window.drawPersonalRoute());
+ document.addEventListener('DOMContentLoaded',()=>window.drawPersonalRoute());
 })();
 </script>
 </html>
