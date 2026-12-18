@@ -28,6 +28,7 @@ function group(title){
  }),button('개인 무료 수업',()=>openLesson(title)));
 }
 function groupsView(){
+ if(connected)main.append(button("공동 수강과 응원 요청",openRooms));
  const q=field('학교, 학년, 교재, 시작일 검색',null,''),body=el('div');
  let tab='내 모집방';
  function draw(){
@@ -49,6 +50,7 @@ function groupsView(){
 function groupDetail(g){
  const a=modal(g.title,el('p',g.start+' · 정원 '+g.capacity+'명'),el('p','총 '+won(g.total)+' · '+g.count+'명'),...shares(g.total,g.count).map((v,i)=>el('small',(i+1)+'번째 참여자 '+won(v))));
  function commit(){save();sheet.close();render()}
+ if(connected&&!g.remote)a.append(button("모집방 등록",()=>publishRoom(g,"class")));
  if(!g.closed)a.append(button('모집 마감',()=>{g.closed=true;g.enrolled=g.total===0;commit()}));
  if(!g.enrolled&&g.count>1)a.append(button('인원 변경 후 다시 확인',()=>{g.count--;g.closed=false;commit()}));
  if(g.closed&&!g.enrolled)a.append(el('p','결제 서비스에 연결되지 않아 수강료를 확정하거나 청구하지 않았습니다.'));
@@ -74,6 +76,7 @@ function missionProgress(m){
  return {n:unique.size,rate:unique.size?Math.floor(100*correct/unique.size):0};
 }
 function missionsView(){
+ if(connected)main.append(button("공동 수강과 응원 요청",openRooms));
  main.append(button('미션 만들기',()=>mission(),'primary'));
  for(const m of state.missions){
    if(!m.id){main.append(block(m.title,el('p',m.dates.length+' / '+m.days+'일 · 이전 기록')));continue}
@@ -89,6 +92,7 @@ function support(m){
  const text='서로 다른 수학 문제 '+m.target+'개, 정답률 '+m.score+'%에 도전합니다. '+m.end+'까지 · 희망 응원금 '+won(m.amount);
  const note=el('small','요청 문구만 공유합니다. 승인·선결제·지급은 연결되지 않았습니다.');
  const a=modal('응원 요청 미리보기',el('p',text),note);
+ if(connected)a.append(button(m.remote?"등록된 요청 확인":"응원 요청 등록",m.remote?openRooms:()=>publishRoom(m,"mission")));
  a.append(button('문구 복사',async()=>{try{await navigator.clipboard.writeText(text);note.textContent='복사했습니다.'}catch{note.textContent='미리보기 문구를 직접 선택해 주세요.'}}));
  if(navigator.share)a.append(button('카카오톡·문자 공유',async()=>{try{await navigator.share({text})}catch{note.textContent='전송되지 않았습니다.'}}));
 }

@@ -152,12 +152,14 @@ jobs:
           python -m playwright install --with-deps chromium
           mkdir -p smoke/hitel-room evidence
           cp -a education-src/_pages_site smoke/hitel-room/education
-          python -m http.server 8767 --bind 127.0.0.1 --directory smoke > /tmp/http.log 2>&1 &
+          python solver-overlay/tools/education-ssam-a2ui/test_community.py
+          python solver-overlay/tools/education-ssam-a2ui/community_service.py smoke > /tmp/http.log 2>&1 &
           SERVER=$!
           trap 'kill "$SERVER" || true' EXIT
           python solver-overlay/tools/education-ssam-a2ui/review-matrix.py
-          python solver-overlay/tools/education-ssam-a2ui/review.py
+          python solver-overlay/tools/education-ssam-a2ui/review.py || review_failed=1
           python solver-overlay/tools/education-ssam-a2ui/flows.py
+          test "${review_failed:-0}" = 0
       - name: Save screenshots and results
         if: always()
         uses: actions/upload-artifact@v4

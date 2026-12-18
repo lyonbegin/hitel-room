@@ -239,6 +239,7 @@ function personal(){
      actions(button(p?'이어하기':'복습',()=>{item.updated=Date.now();save();continueBook(item)},'primary'),
      button(p?'이 단계 완료':'처음부터',()=>{item.step=p?item.step+1:0;item.range='';save();render()}),
      button('미션 만들기',()=>mission(item.book)),button('삭제',()=>{state.saved=state.saved.filter(x=>x!==item);save();render()})));
+   main.append(a);
  }
  if(!state.saved.length&&!state.lessons.length)main.append(button('교재를 골라 수업을 담아보세요',()=>go('문제집')));
  for(const g of state.groups)if(g.enrolled)main.append(button('공동 수강 · '+g.title,()=>openLesson(g.title)));

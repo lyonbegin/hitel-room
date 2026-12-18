@@ -108,3 +108,4 @@ if(courses[savedIndex]){
   try{book=JSON.parse(localStorage.getItem('ssam-a2ui-demo-saved-v1')||'[]').find(s=>s.index===savedIndex)?.books[0]}catch{}
   ask(c.books.find(b=>b.title===book)?.title||c.title,true);
 }else if(!state.school)profile();else resumeOffer();
+connect();
