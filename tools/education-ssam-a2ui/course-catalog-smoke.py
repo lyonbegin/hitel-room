@@ -16,6 +16,8 @@ with sync_playwright() as p:
         page.goto(base, wait_until='domcontentloaded')
         page.wait_for_function('window.SSAMCourseCatalog && window.SSAMCourseCatalog.coveredSources === 152')
         assert page.evaluate('SSAMCourseCatalog.count') >= 152
+        if page.locator('#profile-skip').is_visible():
+            page.locator('#profile-skip').click()
         page.get_by_role('button', name='전체 쌤 과정 보기').click()
         page.locator('[data-sc-field=level]').select_option('중등')
         page.locator('[data-sc-field=grade]').select_option('2')
