@@ -11,6 +11,10 @@ shutil.copyfile(overlay/'home-review'/'index.html',home/'index.html')
 subprocess.run(['node','--check',str(overlay/'home-review'/'course-catalog.js')],check=True)
 shutil.copyfile(overlay/'home-review'/'course-catalog.js',home/'course-catalog.js')
 shutil.copyfile(overlay/'home-review'/'sample-exams.pdf',home/'sample-exams.pdf')
+import gzip
+shutil.copyfile(overlay/'home-review'/'curriculum.css',home/'curriculum.css')
+(home/'library.js').write_bytes(gzip.decompress((overlay/'home-review'/'library.js.gz').read_bytes()))
+subprocess.run(['node','--check',str(home/'library.js')],check=True)
 ssam=target/'ssam'
 ssam.mkdir(parents=True,exist_ok=True)
 for name in ('index.html','ssam.css','ssam.js','academy-courses.json'):
