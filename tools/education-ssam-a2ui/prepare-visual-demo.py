@@ -55,3 +55,33 @@ report={'catalog_matches':len(picked),'local_covers':ok,'remote_fallbacks':len(p
 (assets/'cover-report.json').write_text(json.dumps(report,ensure_ascii=False))
 print('SSAM_COVER_REPORT',json.dumps(report,ensure_ascii=False))
 assert any(b['cover'].startswith('/hitel-room/') for c in data['courses'] if c['subject']=='영어' for b in c['books']), 'No English cover downloaded: verify source before deployment'
+
+# Home review uses only local licensed fonts and actual ISBN covers.
+import shutil,subprocess,tempfile
+home=app/'public/home-review'
+with tempfile.TemporaryDirectory() as tmp:
+    subprocess.run(['npm','install','--ignore-scripts','--no-audit','--no-fund','--prefix',tmp,'@fontsource-variable/noto-sans-kr@5','@fontsource-variable/roboto@5'],check=True)
+    for family in ['noto-sans-kr','roboto']:
+        root=Path(tmp)/'node_modules/@fontsource-variable'/family
+        dest=home/family;dest.mkdir(exist_ok=True)
+        for name in ['index.css','LICENSE']:
+            if (root/name).exists():shutil.copyfile(root/name,dest/name)
+        shutil.copytree(root/'files',dest/'files',dirs_exist_ok=True,ignore=shutil.ignore_patterns('*italic*'))
+        assert (dest/'index.css').exists()
+catalogue={}
+for s in ['수학','영어','국어','과학','사회']:
+    options=[b.copy() for b in supplement if b['subject']==s]
+    if s=='수학':
+        options=[b.copy() for code in ['9788961335973','9788928349012','9788954798051','9791162408391'] for b in books if b.get('isbn')==code]
+    options.extend(b for c in data['courses'] if c['subject']==s for b in c['books'])
+    selected=[]
+    for b in options:
+        isbn=b.get('isbn','')
+        if not re.fullmatch('[0-9]{13}',isbn) or any(x['isbn']==isbn for x in selected):continue
+        path=assets/(isbn+'.jpg')
+        if not path.exists() and not download(b):continue
+        selected.append(dict(isbn=isbn,title=b['title'],publisher=b.get('publisher','')))
+        if len(selected)==2:break
+    catalogue[s]=selected
+print('HOME_BOOKS',catalogue,flush=True)
+(home/'books.js').write_text('const catalogue='+json.dumps(catalogue,ensure_ascii=False)+';')

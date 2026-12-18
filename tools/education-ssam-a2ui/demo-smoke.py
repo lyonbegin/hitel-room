@@ -46,6 +46,10 @@ with sync_playwright() as engine:
         page.goto(base+'ssam-demo/home-review/')
         page.locator('canvas[data-ready=yes]').wait_for(timeout=20000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("nav").getBoundingClientRect().bottom<=innerHeight+1')
+        page.evaluate("document.fonts.ready")
+        page.wait_for_function("Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)")
+        assert page.locator('.slide').first.locator('img').count()==2
+        print('HOME_STYLE',width,page.evaluate("""[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).filter((x,i,a)=>a.indexOf(x)===i)"""),page.locator('.slide img').count())
         page.screenshot(path=f'evidence/home-{width}.png')
         page.evaluate('scrollTo(0,document.querySelector("#subjects").offsetTop+20)')
         page.wait_for_timeout(550)
