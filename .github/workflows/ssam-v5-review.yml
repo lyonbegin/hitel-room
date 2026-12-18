@@ -1,0 +1,165 @@
+name: SSAM v5 Pages review
+on:
+  push:
+    branches: [feature/ssam-design-v5-20261218]
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact final Railway education source
+        uses: actions/checkout@v4
+        with:
+          ref: cc875042ee94976c07a277282357f465e90d2150
+          path: education-src
+          persist-credentials: false
+      - name: Checkout tested photo solver overlay
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: solver-overlay
+          persist-credentials: false
+      - name: Checkout original MIT Open Intelligent UI
+        uses: actions/checkout@v4
+        with:
+          repository: thesysdev/open-intelligent-ui
+          ref: 068982d3135664386641faab7f2c31feebb1969f
+          path: upstream-src
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build education without modifying original UI source
+        working-directory: education-src
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = cc875042ee94976c07a277282357f465e90d2150
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('tools/build_hitel_education_pages.py')
+          s=p.read_text()
+          old='BASE = "/" + repo_name + "/"'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'BASE = "/" + repo_name + "/education/"'))
+          PY
+          python tools/build_hitel_education_pages.py
+          git restore tools/build_hitel_education_pages.py
+          git diff --exit-code -- public tools
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('_pages_site')
+          # Preserve query routing when a requested screen is registered by a later UI module.
+          for name in ['index.html','ypt-rebuild.html']:
+              p=root/name
+              s=p.read_text()
+              s=s.replace('<script src=', '<script>window.__HITEL_PAGES_REQUESTED_SCREEN = new URLSearchParams(location.search).get("screen");</script>\n<script src=',1)
+              s=s.replace('</body>','<script>if(window.__HITEL_PAGES_REQUESTED_SCREEN && window.YPT_GRAPH && window.YPT_GRAPH[window.__HITEL_PAGES_REQUESTED_SCREEN] && state.screen !== window.__HITEL_PAGES_REQUESTED_SCREEN){go(window.__HITEL_PAGES_REQUESTED_SCREEN);}</script>\n</body>',1)
+              p.write_text(s)
+          # A static host cannot execute question-answer POST requests.
+          p=root/'pages-zocbo-static-adapter.js'
+          s=p.read_text()
+          anchor='    // Only intercept the unavailable Railway Zocbo API on this origin.'
+          assert anchor in s
+          s=s.replace(anchor,'    if (url.origin === location.origin && url.pathname === "/api/education/ask") return restrictedError();\n'+anchor)
+          p.write_text(s)
+          manifest=json.loads((root/'data/catalog-v3/manifest.json').read_text())
+          assert manifest['counts']=={'series':370,'books':1739,'materials':2154}
+          assert len(manifest['files'])==40
+          (root/'migration-version.json').write_text(json.dumps({'source_commit':'cc875042ee94976c07a277282357f465e90d2150','hosting':'GitHub Pages','catalog':manifest['counts'],'live_apis':False},ensure_ascii=False))
+          PY
+      - name: Build original Open Intelligent UI source and gallery for static Pages
+        working-directory: upstream-src
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 068982d3135664386641faab7f2c31feebb1969f
+          npm ci --no-audit --no-fund --ignore-scripts
+          TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
+          OVERLAY="$GITHUB_WORKSPACE/solver-overlay/tools/education-photo-openui"
+          python "$OVERLAY/official/build-upstream-pages.py" "$GITHUB_WORKSPACE/upstream-src" "$TARGET/intelligent-ui"
+          # Original chat and gallery UI source must remain identical to the pinned upstream.
+          git diff --exit-code -- src/app/page.tsx src/app/gallery src/lib/library.ts src/lib/prompt-options.ts src/generated
+          cp "$OVERLAY/official/shell.js" "$TARGET/hitel-photo-solver.js"
+          cp "$OVERLAY/solver.css" "$TARGET/hitel-photo-solver.css"
+          cp "$OVERLAY/photo-setup.html" "$TARGET/photo-setup.html"
+          python - <<'PY'
+          from pathlib import Path
+          import os,json
+          root=Path(os.environ['GITHUB_WORKSPACE'])/'education-src'/'_pages_site'
+          for file in ('index.html','ypt-rebuild.html'):
+              p=root/file
+              html=p.read_text()
+              anchor='<script>if(window.__HITEL_PAGES_REQUESTED_SCREEN'
+              assert html.count(anchor)==1
+              html=html.replace(anchor,'<script src="/hitel-room/education/hitel-photo-solver.js"></script>\n'+anchor,1)
+              html=html.replace('</head>','<link rel="stylesheet" href="/hitel-room/education/hitel-photo-solver.css">\n</head>',1)
+              p.write_text(html)
+          p=root/'migration-version.json'
+          v=json.loads(p.read_text());v['photo_solver']='official-open-intelligent-ui';v['solver_commit']=os.environ['GITHUB_SHA'];v['upstream_commit']='068982d3135664386641faab7f2c31feebb1969f';p.write_text(json.dumps(v,ensure_ascii=False))
+          PY
+      - name: Build fixed SSAM first page (content JSON only)
+        run: |
+          set -euo pipefail
+          OVERLAY="$GITHUB_WORKSPACE/solver-overlay/tools/education-ssam-a2ui"
+          TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
+          python "$OVERLAY/build.py" "$OVERLAY" "$TARGET"
+          node --check "$TARGET/ssam/ssam.js"
+          test -s "$TARGET/ssam/index.html"
+      - name: Checkout original A2UI Playground for offline demo
+        uses: actions/checkout@v4
+        with:
+          repository: CopilotKit/CopilotKit
+          ref: bbc3702f284b1fbb1d26274c444071d035e5c49f
+          path: a2ui-upstream
+          sparse-checkout: examples/showcases/a2ui-playground
+          persist-credentials: false
+      - name: Checkout attributed open source Rive binary compiler
+        uses: actions/checkout@v4
+        with:
+          repository: bryllim/kabi-mascot
+          ref: 7dee2abc2320fcc72f08c7064214ba9df84687f5
+          path: rive-compiler
+          persist-credentials: false
+      - name: Build official A2UI static surfaces without model
+        run: |
+          set -euo pipefail
+          APP="$GITHUB_WORKSPACE/a2ui-upstream/examples/showcases/a2ui-playground"
+          OVERLAY="$GITHUB_WORKSPACE/solver-overlay/tools/education-ssam-a2ui"
+          TARGET="$GITHUB_WORKSPACE/education-src/_pages_site"
+          python "$OVERLAY/build-a2ui-demo.py" "$APP" "$OVERLAY" "$TARGET"
+          python "$OVERLAY/prepare-visual-demo.py" "$APP" "$TARGET"
+          cd "$APP"
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm add --save-exact @rive-app/canvas@2.43.1 --ignore-scripts
+          node "$OVERLAY/build-ssam-rive.mjs" "$GITHUB_WORKSPACE/rive-compiler" "$APP/public/ssam-assets/ssam.riv"
+          cp node_modules/@rive-app/canvas/rive.wasm "$APP/public/ssam-assets/rive.wasm"
+          cp "$GITHUB_WORKSPACE/rive-compiler/LICENSE" "$APP/public/ssam-assets/RIVE-COMPILER-LICENSE.txt"
+          printf '%s\n' 'Rive compiler by Bryl Lim (https://github.com/bryllim/kabi-mascot), CC BY 4.0. Original SSAM character art and animation model; no Kabi character artwork used.' > "$APP/public/ssam-assets/RIVE-ATTRIBUTION.txt"
+          NODE_OPTIONS=--max-old-space-size=6144 pnpm exec next build --webpack
+          mkdir -p "$TARGET/ssam-demo"
+          cp -a out/. "$TARGET/ssam-demo/"
+          git diff --exit-code -- src/a2ui/catalog src/a2ui/export src/components/app/static-surface.tsx src/components/app/surface-renderer.tsx
+      - name: Run Chromium against public Pages and v5 build
+        run: |
+          set -euo pipefail
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          mkdir -p smoke/hitel-room evidence
+          cp -a education-src/_pages_site smoke/hitel-room/education
+          python -m http.server 8767 --bind 127.0.0.1 --directory smoke > /tmp/http.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" || true' EXIT
+          python solver-overlay/tools/education-ssam-a2ui/review.py
+      - name: Save screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ssam-pages-review
+          path: evidence/
+          retention-days: 14
