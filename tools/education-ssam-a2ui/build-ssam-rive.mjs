@@ -44,3 +44,23 @@ for(const axis of ["x","y"]){for(const v of [-1,0,1])animations.push({name:"look
 const layers=[{name:"Reaction",entry:"idle",states:states.map(name=>({name,animation:name})),transitions:states.flatMap(from=>states.flatMap((to,i)=>from!==to?[{from,to,duration:160,ease:"easeInOut",conditions:[{input:"reaction",op:"eq",value:i}]}]:[]))},{name:"Blink",entry:"blink",states:[{name:"blink",animation:"blink"}],transitions:[]},...["x","y"].map(axis=>({name:"Gaze"+axis,entry:"look",states:[{name:"look",blend:{input:"look"+axis.toUpperCase(),animations:[-1,0,1].map(v=>({animation:"look"+axis+v,value:v}))}}],transitions:[]}))];
 const model={name:"SSAM Folded Seed",artboard:{name:"SSAM",width:300,height:200},nodes,shapes,animations,stateMachines:[{name:"SSAM Reaction",inputs:[{name:"reaction",type:"number",value:0},{name:"lookX",type:"number",value:0},{name:"lookY",type:"number",value:0}],layers}]};
 const out=compileModel(model);writeFileSync(process.argv[3],out);writeFileSync(process.argv[3]+".model.json",JSON.stringify(model,null,2));console.log("SSAM_RIVE_COMPILED",out.length,"bytes",states.length,"reaction states",layers.length,"layers");
+
+// A second artboard file for the SSAM v5 reference. The v4 demo keeps the seed.
+const tutorShapes=[
+  {id:"body",parent:"float",fill:"#5049A6",d:"M -59 -25 C -67 -62 -49 -76 -17 -64 C 6 -52 16 -78 40 -68 C 65 -60 49 -34 62 -19 C 85 6 80 28 51 39 C 23 46 27 73 2 74 C -24 76 -22 48 -49 42 C -76 36 -83 15 -65 -6 Q -58 -13 -59 -25 Z"},
+  {id:"eyeL",parent:"eyes",x:-22,y:-8,ellipse:{w:10,h:19},fill:"#FFFFFF"},
+  {id:"eyeR",parent:"eyes",x:22,y:-8,ellipse:{w:10,h:19},fill:"#FFFFFF"},
+  {id:"smile",parent:"eyes",d:"M -10 12 Q 0 22 10 12",stroke:{color:"#FFFFFF",width:4}},
+  {id:"signal",parent:"satellite",x:-16,y:-21,ellipse:{w:27,h:27},fill:"#B6E95E"},
+  shapes.find(s=>s.id==="star")
+];
+const tutorAnimations=animations.map(a=>({...a,tracks:a.tracks.filter(t=>!["leaf","orbit"].includes(t.target))}));
+for(const a of tutorAnimations){
+  if(["ready","explain"].includes(a.name)){
+    a.tracks.push(track("smile","scaleY",[[0,1],[.3,1.5],[.55,.8],[.9,1.6],[a.duration,1]]));
+  }
+}
+const tutor=compileModel({...model,name:"SSAM Tutor",shapes:tutorShapes,animations:tutorAnimations});
+const tutorPath=resolve(process.argv[3],"..","ssam-v5.riv");
+writeFileSync(tutorPath,tutor);
+console.log("SSAM_V5_RIVE_COMPILED",tutor.length,"bytes");

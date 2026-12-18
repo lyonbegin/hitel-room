@@ -55,7 +55,7 @@ function construct(profile:Profile,view:string,subject:string,index:number,selec
   children.push(row([btn("추천 쌤","home",{},{variant:view==="home"?"primary":"borderless",size:"md"}),btn("내 쌤 "+saved.length,"saved",{},{variant:view==="saved"?"primary":"borderless",size:"md"})],{role:"navigation",gap:1,padding:1,background:"#f0f1ed",radius:"lg"}));
   if(view==="saved"){
    if(!saved.length)children.push(card([text("아직 선택한 쌤이 없습니다."),btn("추천 쌤 만나보기","home",{},{variant:"primary"})]));
-   for(const item of saved){const c=sample.courses[item.index];if(!c)continue;children.push(card([badge(c.subject),heading(c.title),text(item.books.join(" · ")||"선택 교재 없음",{size:"sm"}),node("Progress",{label:"학습 진도",value:0,caption:"학습 시작 전"}),row([btn("커리큘럼","open",{index:item.index,saved:true}),btn("AI 쌤 열기","notice",{message:"데모이므로 실제 AI 과외를 호출하지 않습니다."},{variant:"primary"}),btn("삭제","delete",{index:item.index},{color:"danger",variant:"borderless"})],{wrap:"wrap"})]));}
+   for(const item of saved){const c=sample.courses[item.index];if(!c)continue;children.push(card([badge(c.subject),heading(c.title),text(item.books.join(" · ")||"선택 교재 없음",{size:"sm"}),node("Progress",{label:"학습 진도",value:0,caption:"학습 시작 전"}),row([btn("커리큘럼","open",{index:item.index,saved:true}),btn("AI 쌤 열기","tutor",{index:item.index},{variant:"primary"}),btn("삭제","delete",{index:item.index},{color:"danger",variant:"borderless"})],{wrap:"wrap"})]));}
   }else{
    children.push(row(subjects.map(s=>btn(s,"subject",{subject:s},{size:"sm",variant:subject===s?"soft":"borderless"})),{role:"toolbar",wrap:"nowrap",scrollable:true,gap:1,align:"center"}));
    const matches=sample.courses.map((c,i)=>({c,i})).filter(({c})=>subject==="전체"||c.subject===subject);
@@ -95,11 +95,13 @@ export default function Page(){
   else if(name==="open"&&sample.courses[i]){const c=sample.courses[i],item=ctx.saved?saved.find(x=>x.index===i):undefined;setIndex(i);setBooks(item?.books??[c.books[0].title]);setExam(item?.exam??true);setView("detail")}
   else if(name==="save"&&sample.courses[i]){const allowed=sample.courses[i].books.map(b=>b.title),chosen=Array.isArray(ctx.books)?ctx.books.filter((b):b is string=>typeof b==="string"&&allowed.includes(b)):[];const next=[{index:i,books:chosen,exam:ctx.exam===true},...saved.filter(x=>x.index!==i)];setSaved(next);writeSaved(next);setView("saved")}
   else if(name==="delete"){const next=saved.filter(x=>x.index!==i);setSaved(next);writeSaved(next)}
+  else if(name==="tutor"&&sample.courses[i])location.assign("/hitel-room/education/ssam-demo/v5/?course="+i);
   else if(name==="notice")setNotice(String(ctx.message||"데모입니다."));
   else if(name==="dismiss")setNotice("");
   setVersion(v=>v+1);window.scrollTo(0,0);
  };
  useEffect(()=>{if(!runtime)return;const original=runtime.forwardEvent;runtime.forwardEvent=async(event)=>{handler.current(event.name,event.context||{});return {ok:true,result:undefined}};return()=>{runtime.forwardEvent=original}},[runtime]);
  const ops=useMemo(()=>construct(profile,view,subject,index,books,exam,saved,notice,version),[profile,view,subject,index,books,exam,saved,notice,version]);
- return <main className="pg-root ssam-app min-h-[100dvh]"><div className="ssam-page mx-auto w-full max-w-[600px]" data-ssam-a2ui-demo="official"><div className="ssam-masthead"><MotionMascot reaction={reaction} sequence={sequence}/></div><div key={version} className="ssam-surface-transition" onChangeCapture={()=>reactTo(4)} onClickCapture={ev=>{const target=ev.target as HTMLElement;if(target.closest('[role="checkbox"],[role="radio"],input[type="checkbox"],input[type="radio"]'))reactTo(4)}}><StaticSurface key={version} ops={ops}/></div></div></main>;
+ return <main className="pg-root ssam-app min-h-[100dvh]"><div className="ssam-page mx-auto w-full max-w-[600px]" data-ssam-a2ui-demo="official"><a href="/hitel-room/education/ssam-demo/v5/">쌤 v5 · 홈과 1:1 수업 열기 →</a><div className="ssam-masthead"><MotionMascot reaction={reaction} sequence={sequence}/></div><div key={version} className="ssam-surface-transition" onChangeCapture={()=>reactTo(4)} onClickCapture={ev=>{const target=ev.target as HTMLElement;if(target.closest('[role="checkbox"],[role="radio"],input[type="checkbox"],input[type="radio"]'))reactTo(4)}}><StaticSurface key={version} ops={ops}/></div></div></main>;
 }
+

@@ -3,6 +3,7 @@ import {useThread, useThreadList, IconButton, GenUIUserMessage, type Message} fr
 import {ArrowUp, Camera, ImagePlus, Plus, Square, X} from "lucide-react";
 import {EFFORTS, getEffort, setEffort} from "./pages-transport";
 import "./tutor-composer.css";
+import {v5,useVoice,TutorReaction,lessonContext} from "./tutor-v5";
 // The pinned SDK has its own safe multimodal user-message renderer.
 // Its auto-GenUI user-message override handles only strings, so use the
 // official multimodal renderer for array content and keep GenUI for text.
@@ -56,8 +57,21 @@ export function TutorComposer(){
   const [error,setError]=useState("");
   const textarea=useRef<HTMLTextAreaElement>(null);
   const camera=useRef<HTMLInputElement>(null),album=useRef<HTMLInputElement>(null),menuRef=useRef<HTMLDivElement>(null);
+  const voice=useVoice(text,setText,setError);
+  const messages=useThread(s=>s.messages);
+  const [focused,focus]=useState(false);
+  const [draft,setDraft]=useState(effort);
+  const panel=useRef<HTMLDialogElement>(null);
   const generation=useRef(0);
-  useEffect(()=>{generation.current++;setText("");setPhotos([]);setMenu(false);setError("");setPending(false);},[threadId]);
+  useEffect(()=>{
+    function reset(){
+      generation.current++;setText("");setPhotos([]);setMenu(false);setError("");setPending(false);
+      panel.current?.close();
+    }
+    reset();
+    window.addEventListener("ssam-clear",reset);
+    return ()=>{generation.current++;window.removeEventListener("ssam-clear",reset)};
+  },[threadId]);
   useEffect(()=>{
     if(!menu)return;
     const close=(e:PointerEvent)=>{if(!menuRef.current?.contains(e.target as Node))setMenu(false);};
@@ -83,28 +97,52 @@ export function TutorComposer(){
   }
   function submit(){
     if(running||loading||pending||(!text.trim()&&!photos.length))return;
-    const prompt=text.trim();
+    if(voice.mode==="listening")return;
+    if(v5)voice.stop();
+    const context=v5&&!messages.length?lessonContext():"";
+    const prompt=(context?"[학습 범위: "+context+"]\n":"")+(text.trim()||(photos.length?"사진 속 문제를 함께 풀어 주세요.":""));
     const content=photos.length
       ? [{type:"text" as const,text:prompt||"사진 속 문제를 함께 풀어 주세요."},...photos.map(p=>({type:"binary" as const,mimeType:"image/jpeg",url:p.url,filename:p.name}))]
       : prompt;
     void processMessage({role:"user",content});
     setText("");setPhotos([]);setError("");setMenu(false);
   }
+  const level=v5?draft:effort;
+  function update(value:typeof effort){
+    if(v5)setDraft(value);
+    else {setEffort(value);setLevel(value)}
+  }
+  const picker=<div className="hitel-effort">
+        <label htmlFor="hitel-reasoning-effort">추론 수준 <strong>{level.toUpperCase()}</strong></label>
+        <input id="hitel-reasoning-effort" aria-label="추론 수준" aria-valuetext={level} type="range" min="0" max={EFFORTS.length-1} step="1" value={EFFORTS.indexOf(level)}
+          onChange={e=>{const level=EFFORTS[Number(e.target.value)];update(level);}}/>
+        <div className="hitel-effort-labels">{EFFORTS.map(l=><button key={l} type="button" className={l===level?"active":""} onClick={()=>{update(l);}}>{l.toUpperCase()}</button>)}</div>
+      </div>;
   return <div className="openui-agent-thread-composer hitel-tutor-composer">
+    {v5&&<TutorReaction text={text} photos={photos.length} mode={voice.mode} focused={focused} menu={menu} pending={pending}/>}
     <div className="hitel-tutor-input-frame">
-      <div className="hitel-effort">
-        <label htmlFor="hitel-reasoning-effort">추론 수준 <strong>{effort.toUpperCase()}</strong></label>
-        <input id="hitel-reasoning-effort" aria-label="추론 수준" aria-valuetext={effort} type="range" min="0" max={EFFORTS.length-1} step="1" value={EFFORTS.indexOf(effort)}
-          onChange={e=>{const level=EFFORTS[Number(e.target.value)];setEffort(level);setLevel(level);}}/>
-        <div className="hitel-effort-labels">{EFFORTS.map(l=><button key={l} type="button" className={l===effort?"active":""} onClick={()=>{setEffort(l);setLevel(l);}}>{l.toUpperCase()}</button>)}</div>
-      </div>
+      {v5?<dialog ref={panel} className="v5-effort" aria-label="루나 추론 수준">
+        <h3>루나 / 추론 수준</h3>
+      {picker}
+        <button onClick={()=>panel.current?.close()}>취소</button>
+        <button onClick={()=>{setEffort(draft);setLevel(draft);panel.current?.close()}}>적용</button>
+      </dialog>:
+      picker
+      }
       {photos.length>0&&<div className="hitel-photo-previews">{photos.map((p,i)=><div className="hitel-photo-preview" key={p.name+i}><img src={p.url} alt={p.name}/><button type="button" aria-label={p.name+" 삭제"} onClick={()=>setPhotos(old=>old.filter((_,k)=>k!==i))}><X size={15}/></button></div>)}</div>}
       {error&&<p role="alert" className="hitel-attachment-status">{error}</p>}
       {pending&&<p role="status" className="hitel-attachment-status">사진 준비 중…</p>}
       <div className="openui-agent-thread-composer__input-wrapper">
         <textarea ref={textarea} value={text} rows={1} className="openui-agent-thread-composer__input" aria-label="쌤에게 질문" placeholder="쌤에게 질문하세요…"
-          onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){e.preventDefault();submit();}}}/>
+          onFocus={()=>focus(true)} onBlur={()=>focus(false)}
+          onChange={e=>{if(voice.mode)voice.stop();setText(e.target.value)}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){e.preventDefault();submit();}}}/>
         <div className="openui-agent-thread-composer__action-bar">
+          {v5&&<>
+            <button className="v5-level" onClick={()=>{setDraft(effort);panel.current?.showModal()}}>추론 {effort.toUpperCase()}</button>
+            {messages.at(-1)?.role==="assistant"&&!running&&voice.mode!=="listening"&&<button onClick={voice.speak}>{voice.mode==="reading"?"읽기 중지":"읽기"}</button>}
+            <button disabled={running||loading} onClick={voice.listen}>{voice.mode==="listening"?"녹음 종료":"마이크"}</button>
+            {voice.mode==="listening"&&<button onClick={()=>voice.stop()}>취소</button>}
+          </>}
           <div className="hitel-plus-anchor" ref={menuRef}>
             <IconButton size="small" variant="secondary" icon={<Plus size="1.15em"/>} aria-label="사진 첨부" aria-expanded={menu} disabled={running||loading||pending} onClick={()=>setMenu(v=>!v)}/>
             {menu&&<div className="hitel-attachment-menu" role="group" aria-label="사진 첨부 선택">
@@ -115,9 +153,10 @@ export function TutorComposer(){
             <input ref={album} type="file" accept="image/*" multiple data-testid="album-input" hidden onChange={choose}/>
           </div>
           <IconButton onClick={running?cancelMessage:submit} icon={running?<Square size="1em" fill="currentColor"/>:<ArrowUp size="1em"/>} size="small" variant="primary"
-            disabled={!running&&(loading||pending||(!text.trim()&&!photos.length))} aria-label={running?"응답 중지":"보내기"} className="openui-agent-thread-composer__submit-button"/>
+            disabled={!running&&(voice.mode==="listening"||loading||pending||(!text.trim()&&!photos.length))} aria-label={running?"응답 중지":"보내기"} className="openui-agent-thread-composer__submit-button"/>
         </div>
       </div>
     </div>
   </div>;
 }
+

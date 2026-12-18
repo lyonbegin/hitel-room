@@ -5,7 +5,7 @@ target=pathlib.Path(sys.argv[2]).resolve()
 here=pathlib.Path(__file__).resolve().parent
 target.mkdir(parents=True,exist_ok=True)
 base='/hitel-room/education/intelligent-ui'
-for name in ('pages-transport.ts','upstream-entry.tsx','tutor-composer.tsx','tutor-composer.css'):
+for name in ('pages-transport.ts','upstream-entry.tsx','tutor-composer.tsx','tutor-composer.css','tutor-v5.tsx','tutor-v5.css'):
     shutil.copy2(here/name,src/'src'/name)
 # Generate a separate teacher entry from the pinned Home. Original page and gallery
 # remain unchanged and accessible through ?sample=1 and /gallery/.
@@ -14,7 +14,11 @@ home=home.replace('import "@/lib/devtools";','import "@/lib/devtools";\nimport {
 home=home.replace('className="chat-shell"','className="chat-shell hitel-tutor-shell"').replace('agentName="OpenUI"','agentName="AI 쌤"\n          components={{UserMessage:TutorUserMessage}}')
 home=home.replace('          starters={starters}\n','').replace('title="What can I help with?"','title="AI 쌤과 함께 풀어 볼까요?"')
 home=home.replace('          <SaveMessages />','          <AgentInterface.Composer><TutorComposer /></AgentInterface.Composer>\n          <SaveMessages />')
-assert 'TutorComposer' in home and 'AI 쌤' in home
+home=home.replace('import "@/lib/devtools";','import "@/lib/devtools";\nimport {v5,TutorHeader} from "../tutor-v5";')
+home=home.replace('<SaveMessages />','{v5 && <TutorHeader />}<SaveMessages />')
+home=home.replace('title="AI 쌤과 함께 풀어 볼까요?"','title={v5?"무엇이든 물어보세요":"AI 쌤과 함께 풀어 볼까요?"}')
+assert '<TutorHeader />' in home and '<TutorComposer />' in home
+assert 'TutorComposer'  in home and 'AI 쌤' in home
 (src/'src/app/tutor-page.tsx').write_text(home)
 # Retain the original API handler algorithms. Browser fetch must not set User-Agent.
 for name in ('wiki','image-search','street-route'):
@@ -34,9 +38,10 @@ shutil.copy2(src/'LICENSE',target/'LICENSE')
 worker=src/'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs'
 if worker.exists():
     d=target/'maplibre-gl/dist';d.mkdir(parents=True,exist_ok=True);shutil.copy2(worker,d/worker.name)
-html=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Intelligent UI</title><link rel="stylesheet" href="{base}/app.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"><style>body{{font-family:Inter,system-ui,sans-serif}}#root{{width:100%;height:100%}}</style></head><body><div id="root"></div><script type="module" src="{base}/app.js"></script></body></html>"""
+html=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Intelligent UI</title><link rel="stylesheet" href="{base}/app.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"><style>body{{font-family:Inter,system-ui,sans-serif}}#root{{width:100%;height:100%}}</style></head><body><script>if(new URLSearchParams(location.search).get("ssam")==="5"){{document.body.classList.add("ssam5");document.documentElement.lang="ko";document.title="1:1 쌤"}}</script><div id="root"></div><script type="module" src="{base}/app.js"></script></body></html>"""
 (target/'index.html').write_text(html)
 (target/'gallery').mkdir(exist_ok=True)
 (target/'gallery/index.html').write_text(html)
 (target/'upstream-version.json').write_text(json.dumps({'repository':'thesysdev/open-intelligent-ui','commit':'068982d3135664386641faab7f2c31feebb1969f','library':'@openuidev/intelligent-ui-library','license':'MIT','source_ui':'Original Home (?sample=1), Gallery and renderer unchanged; teacher Home adds only multimodal composer and teacher identity','tutor':'Luna, selectable reasoning, camera/album, Socratic prompt','transport':'browser direct OpenAI Chat Completions adapted to Responses SSE'}))
 print('UPSTREAM_STATIC_BUILD_OK',target)
+

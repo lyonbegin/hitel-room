@@ -55,3 +55,10 @@ report={'catalog_matches':len(picked),'local_covers':ok,'remote_fallbacks':len(p
 (assets/'cover-report.json').write_text(json.dumps(report,ensure_ascii=False))
 print('SSAM_COVER_REPORT',json.dumps(report,ensure_ascii=False))
 assert any(b['cover'].startswith('/hitel-room/') for c in data['courses'] if c['subject']=='영어' for b in c['books']), 'No English cover downloaded: verify source before deployment'
+
+
+# Preserve the official demo and publish the integrated site alongside it.
+import shutil
+site=app/'public/v5'
+shutil.copytree(Path(__file__).parent/'v5',site,dirs_exist_ok=True)
+(site/'courses.js').write_text('window.SSAM_DEMO_DATA='+json.dumps(data,ensure_ascii=False)+';')
