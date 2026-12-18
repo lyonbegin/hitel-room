@@ -8,6 +8,7 @@ home.mkdir(parents=True,exist_ok=True)
 inline = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', (overlay/'home-review'/'index.html').read_text())
 subprocess.run(['node','--check'], input='\n;\n'.join(inline), text=True, check=True)
 shutil.copyfile(overlay/'home-review'/'index.html',home/'index.html')
+shutil.copyfile(overlay/'home-review'/'sample-exams.pdf',home/'sample-exams.pdf')
 ssam=target/'ssam'
 ssam.mkdir(parents=True,exist_ok=True)
 for name in ('index.html','ssam.css','ssam.js','academy-courses.json'):

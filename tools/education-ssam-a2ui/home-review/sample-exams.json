@@ -1,0 +1,410 @@
+[
+  {
+    "id": "exam-1",
+    "school": "등촌고등학교",
+    "level": "고",
+    "grade": 2,
+    "subject": "수학",
+    "year": 2026,
+    "term": "2학기 기말",
+    "course": "math-powers",
+    "pages": [
+      1,
+      2
+    ],
+    "questions": [
+      {
+        "number": 1,
+        "page": 1,
+        "unit": "지수법칙",
+        "question": "2³ × 2²의 값은?",
+        "choices": [
+          "16",
+          "32",
+          "64"
+        ],
+        "answer": 1,
+        "explanation": "같은 밑의 거듭제곱을 곱하면 지수를 더합니다."
+      },
+      {
+        "number": 2,
+        "page": 1,
+        "unit": "로그의 뜻",
+        "question": "log₂8의 값은?",
+        "choices": [
+          "2",
+          "3",
+          "4"
+        ],
+        "answer": 1,
+        "explanation": "2³ = 8이므로 log₂8 = 3입니다."
+      },
+      {
+        "number": 3,
+        "page": 2,
+        "unit": "로그의 성질",
+        "question": "log₁₀100 + log₁₀10의 값은?",
+        "choices": [
+          "2",
+          "3",
+          "4"
+        ],
+        "answer": 1,
+        "explanation": "각각 2와 1이므로 합은 3입니다."
+      },
+      {
+        "number": 4,
+        "page": 2,
+        "unit": "지수방정식",
+        "question": "3ˣ = 27일 때 x는?",
+        "choices": [
+          "2",
+          "3",
+          "9"
+        ],
+        "answer": 1,
+        "explanation": "27 = 3³이므로 x = 3입니다."
+      }
+    ]
+  },
+  {
+    "id": "exam-2",
+    "school": "등촌고등학교",
+    "level": "고",
+    "grade": 1,
+    "subject": "영어",
+    "year": 2026,
+    "term": "2학기 중간",
+    "course": "english-reading",
+    "pages": [
+      3,
+      4
+    ],
+    "questions": [
+      {
+        "number": 1,
+        "page": 3,
+        "unit": "중심 내용",
+        "question": "“Walking helps me relax. It also clears my mind.”의 중심 내용은?",
+        "choices": [
+          "걷기의 장점",
+          "걷는 시간",
+          "운동 경기"
+        ],
+        "answer": 0,
+        "explanation": "두 문장 모두 걷기의 장점을 설명합니다."
+      },
+      {
+        "number": 2,
+        "page": 3,
+        "unit": "연결어",
+        "question": "“It was raining, but we went outside.”에서 but의 역할은?",
+        "choices": [
+          "원인",
+          "대조",
+          "예시"
+        ],
+        "answer": 1,
+        "explanation": "비가 왔지만 밖에 나갔다는 대조를 나타냅니다."
+      },
+      {
+        "number": 3,
+        "page": 4,
+        "unit": "지시어",
+        "question": "“I bought a book. It was useful.”에서 It이 가리키는 것은?",
+        "choices": [
+          "I",
+          "a book",
+          "useful"
+        ],
+        "answer": 1,
+        "explanation": "두 번째 문장의 It은 앞 문장의 a book을 가리킵니다."
+      },
+      {
+        "number": 4,
+        "page": 4,
+        "unit": "문장 요약",
+        "question": "“She practiced daily, so she improved.”의 관계는?",
+        "choices": [
+          "원인과 결과",
+          "나열",
+          "반대"
+        ],
+        "answer": 0,
+        "explanation": "매일 연습한 결과 실력이 늘었다는 관계입니다."
+      }
+    ]
+  },
+  {
+    "id": "exam-3",
+    "school": "명지고등학교",
+    "level": "고",
+    "grade": 2,
+    "subject": "수학",
+    "year": 2025,
+    "term": "2학기 기말",
+    "course": "math-log",
+    "pages": [
+      5,
+      6
+    ],
+    "questions": [
+      {
+        "number": 1,
+        "page": 5,
+        "unit": "로그 정의",
+        "question": "log₃9의 값은?",
+        "choices": [
+          "1",
+          "2",
+          "3"
+        ],
+        "answer": 1,
+        "explanation": "3² = 9입니다."
+      },
+      {
+        "number": 2,
+        "page": 5,
+        "unit": "밑의 조건",
+        "question": "로그의 밑으로 사용할 수 없는 것은?",
+        "choices": [
+          "2",
+          "3",
+          "1"
+        ],
+        "answer": 2,
+        "explanation": "로그의 밑은 양수이고 1이 아니어야 합니다."
+      },
+      {
+        "number": 3,
+        "page": 6,
+        "unit": "곱의 법칙",
+        "question": "log₂4 + log₂8의 값은?",
+        "choices": [
+          "5",
+          "6",
+          "12"
+        ],
+        "answer": 0,
+        "explanation": "log₂4 = 2, log₂8 = 3이므로 합은 5입니다."
+      },
+      {
+        "number": 4,
+        "page": 6,
+        "unit": "나눗셈",
+        "question": "log₁₀1000 − log₁₀10의 값은?",
+        "choices": [
+          "1",
+          "2",
+          "3"
+        ],
+        "answer": 1,
+        "explanation": "3에서 1을 빼면 2입니다."
+      }
+    ]
+  },
+  {
+    "id": "exam-4",
+    "school": "경복고등학교",
+    "level": "고",
+    "grade": 1,
+    "subject": "국어",
+    "year": 2026,
+    "term": "1학기 중간",
+    "course": "korean-reading",
+    "pages": [
+      7,
+      8
+    ],
+    "questions": [
+      {
+        "number": 1,
+        "page": 7,
+        "unit": "중심 문장",
+        "question": "“물은 생명 유지에 필요하다. 체온 조절에도 쓰인다.”의 중심 내용은?",
+        "choices": [
+          "물의 필요성",
+          "물의 온도",
+          "물의 색"
+        ],
+        "answer": 0,
+        "explanation": "두 문장은 물이 필요한 이유를 설명합니다."
+      },
+      {
+        "number": 2,
+        "page": 7,
+        "unit": "근거 문장",
+        "question": "“도서관은 조용해야 한다. 독서에 집중하기 어렵기 때문이다.”의 근거는?",
+        "choices": [
+          "도서관은 조용해야 한다",
+          "독서에 집중하기 어렵기 때문이다",
+          "도서관"
+        ],
+        "answer": 1,
+        "explanation": "두 번째 문장이 주장을 뒷받침합니다."
+      },
+      {
+        "number": 3,
+        "page": 8,
+        "unit": "문단 관계",
+        "question": "“비가 왔다. 따라서 길이 젖었다.”의 관계는?",
+        "choices": [
+          "원인과 결과",
+          "대조",
+          "예시"
+        ],
+        "answer": 0,
+        "explanation": "비가 온 것이 길이 젖은 원인입니다."
+      },
+      {
+        "number": 4,
+        "page": 8,
+        "unit": "제목 선택",
+        "question": "“나무는 그늘을 만들고 공기를 정화한다.”의 제목은?",
+        "choices": [
+          "나무의 역할",
+          "나무의 가격",
+          "나무의 나이"
+        ],
+        "answer": 0,
+        "explanation": "그늘과 공기 정화는 나무가 하는 역할입니다."
+      }
+    ]
+  },
+  {
+    "id": "exam-5",
+    "school": "등촌중학교",
+    "level": "중",
+    "grade": 2,
+    "subject": "과학",
+    "year": 2026,
+    "term": "2학기 기말",
+    "course": "science-cell",
+    "pages": [
+      9,
+      10
+    ],
+    "questions": [
+      {
+        "number": 1,
+        "page": 9,
+        "unit": "세포막",
+        "question": "세포막의 주요 역할은?",
+        "choices": [
+          "물질 출입 조절",
+          "유전 정보 복제",
+          "빛 흡수"
+        ],
+        "answer": 0,
+        "explanation": "세포막은 물질의 출입을 선택적으로 조절합니다."
+      },
+      {
+        "number": 2,
+        "page": 9,
+        "unit": "핵",
+        "question": "핵에 주로 저장되는 것은?",
+        "choices": [
+          "DNA",
+          "녹말",
+          "산소"
+        ],
+        "answer": 0,
+        "explanation": "핵에는 유전 정보를 담은 DNA가 있습니다."
+      },
+      {
+        "number": 3,
+        "page": 10,
+        "unit": "미토콘드리아",
+        "question": "미토콘드리아의 주요 기능은?",
+        "choices": [
+          "단백질 저장",
+          "ATP 생성",
+          "빛 반사"
+        ],
+        "answer": 1,
+        "explanation": "세포 호흡을 통해 ATP를 생성합니다."
+      },
+      {
+        "number": 4,
+        "page": 10,
+        "unit": "엽록체",
+        "question": "엽록체에서 일어나는 과정은?",
+        "choices": [
+          "광합성",
+          "소화",
+          "세포 분열"
+        ],
+        "answer": 0,
+        "explanation": "엽록체는 빛에너지를 이용한 광합성에 관여합니다."
+      }
+    ]
+  },
+  {
+    "id": "exam-6",
+    "school": "등촌고등학교",
+    "level": "고",
+    "grade": 2,
+    "subject": "수학",
+    "year": 2025,
+    "term": "2학기 기말",
+    "course": "math-sequence",
+    "pages": [
+      11,
+      12
+    ],
+    "questions": [
+      {
+        "number": 1,
+        "page": 11,
+        "unit": "등차수열",
+        "question": "2, 5, 8, 11 다음 항은?",
+        "choices": [
+          "12",
+          "14",
+          "16"
+        ],
+        "answer": 1,
+        "explanation": "매번 3을 더하므로 다음 항은 14입니다."
+      },
+      {
+        "number": 2,
+        "page": 11,
+        "unit": "등비수열",
+        "question": "3, 6, 12 다음 항은?",
+        "choices": [
+          "18",
+          "24",
+          "30"
+        ],
+        "answer": 1,
+        "explanation": "매번 2를 곱합니다."
+      },
+      {
+        "number": 3,
+        "page": 12,
+        "unit": "공차",
+        "question": "4, 9, 14의 공차는?",
+        "choices": [
+          "4",
+          "5",
+          "9"
+        ],
+        "answer": 1,
+        "explanation": "이웃한 항의 차이는 5입니다."
+      },
+      {
+        "number": 4,
+        "page": 12,
+        "unit": "공비",
+        "question": "2, 6, 18의 공비는?",
+        "choices": [
+          "2",
+          "3",
+          "6"
+        ],
+        "answer": 1,
+        "explanation": "이웃한 항을 나누면 3입니다."
+      }
+    ]
+  }
+]

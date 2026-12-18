@@ -178,6 +178,27 @@ nav a.tutor{color:var(--indigo)}
 #section-view .cat-search button{background:var(--indigo);color:white;border-radius:8px;padding:0 14px}
 #section-view .cat-empty{background:var(--soft);border-radius:12px;padding:20px;margin:12px 0}
 #section-view .cat-cover{height:130px;width:92px;object-fit:contain;margin:8px auto 16px}
+</style><style id="ssam-school-mobile">
+#section-view .school-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+#section-view .school-controls label{font-size:13px;color:var(--dim)}
+#section-view .school-controls select{display:block;width:100%;margin-top:4px}
+#section-view .school-box{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;box-shadow:var(--shadow-card)}
+#section-view .school-box h2,#section-view .school-box h3{margin:0 0 8px}
+#section-view .school-check{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);text-align:left}
+#section-view .school-check input{width:19px;height:19px;accent-color:var(--indigo)}
+#section-view .school-check div{flex:1}
+#section-view .school-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#section-view .school-actions button:not(.primary),#section-view .school-actions a:not(.primary){border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--indigo);font-weight:600}
+#section-view .paper-preview{background:#fff;border:1px solid #ccd2dd;border-radius:6px;padding:18px;box-shadow:var(--shadow-card)}
+#section-view .paper-preview p{margin:8px 0}
+#section-view .paper-preview .question{padding:12px 0;border-top:1px solid var(--line)}
+#section-view .school-actions .primary{width:auto;padding:10px 14px;margin:0}
+@media print{
+ body:has(.print-sheet) *{visibility:hidden!important}
+ body:has(.print-sheet) .print-sheet,body:has(.print-sheet) .print-sheet *{visibility:visible!important}
+ body:has(.print-sheet) .print-sheet{position:absolute;top:0;left:0;width:100%;background:white;border:0;box-shadow:none}
+ .print-sheet .question{break-inside:avoid}
+}
 </style><main><section id="myclass" hidden></section><section id="section-view" hidden></section><header><h1>겨울방학,<br>나의 첫 쌤</h1><button id="profile"></button></header><div id="profile-context" hidden></div>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="교재명, 과목, 단원으로 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
@@ -429,8 +450,9 @@ const mobileRoutes={
  together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
  missions:{title:'용돈미션',lead:'공부 목표를 제안하고 응원 현황을 확인하세요.',items:[['공부펀딩 제안','목표와 희망 금액을 정하는 경로','mission-new'],['내 미션 현황','진행 중인 목표와 응원 현황 확인','mission-status']]}
 };
-function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results'].includes(r)?r:'home'}
+function currentMobileRoute(){const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope'].includes(r)?r:'home'}
 function drawMobileRoute(){
+ if(typeof drawSchoolRoute==='function'&&drawSchoolRoute())return;
  if(typeof drawCatalogueRoute==='function'&&drawCatalogueRoute())return;
  const r=currentMobileRoute(),section=$('section-view'),obj=mobileRoutes[r];
  document.body.classList.toggle('sectionview',!!obj);section.hidden=!obj;
@@ -623,7 +645,7 @@ document.addEventListener('click',e=>{
  if(a==='academy'){const ac=academySamples.find(x=>x.id===id);if(!ac)return;show(ac.name,'<p>학원 과정 예시 · '+esc(ac.subject)+'</p>'+academyPlan(ac,profile||{level:'고',grade:2}).map((w,i)=>'<p>'+esc(w)+'</p>').join('')+homeButton('첫 수업 열기','resume',subjectCourse(ac.subject).id));return}
  if(a==='goal'){show('복습·선행 비교','<p>복습 범위 · 지수법칙, 로그의 뜻</p><p>선행 범위 · 수열의 뜻, 등차수열</p>'+homeButton('복습 수업','resume','math-powers')+homeButton('선행 교재 비교','compare','0'));return}
  if(a==='compare'){const i=Number(id);show('같은 단원 교재 비교',catalogue[data[i][0]].slice(0,4).map((b,j)=>homeFeatureCard(j===0?'기본':'추가 교재',b.title,data[i][2],homeButton('교재 보기','book',i+','+j))).join(''));return}
- if(a==='paper'){const p=paperSamples[Number(id)];show(p[0]+' '+p[5],'<p>'+esc(p[4]+'년 · '+p[2]+'학년 · '+p[3])+'</p><p>시험 범위 예시 · '+esc(p[3])+' 핵심 개념</p>'+homeButton('관련 수업 열기','resume',subjectCourse(p[3]).id));return}
+ if(a==='paper'){window.openSampleExam(Number(id));return}
 });
 dlg.addEventListener('close',renderHomeContent);
 $('sheet').addEventListener('close',renderHomeContent);
@@ -670,6 +692,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    html=head(r==='books'?'문제집':'자료 탐색','home')+search()+note('교재·학교 기출·수업을 함께 찾아보세요.')+
    block('과목별 자료', '<div class="cat-grid">'+labels.map(s=>tile(s,books.filter(x=>x.s===s).length+'권 · 교재 탐색','subject',s)).join('')+'</div>')+
    block('목적으로 찾기',tabs(goals,state.goal,'goal')+btnCat('선택한 서가 보기','shelf'))+
+   block('학원 과정',btnCat('학원별 과정 둘러보기','academies'))+
    block('이번 주 추천 쌤', '<div class="cat-rail">'+sampleStats.slice(0,4).map(x=>tile(x.c.title,x.subject+' · '+x.c.goal,'course',x.c.id)).join('')+'</div>')+
    block('학년별 인기 과정',note('집계는 화면 확인용 예시입니다.')+rankList().slice(0,3).map(courseRow).join('')+btnCat('전체 순위 보기','rank','전체'));
   }
@@ -695,7 +718,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    html=head('교재 목차',state.bookBack||'shelf')+cover(x.i,x.j).replace('class="cover"','class="cover cat-cover"')+
    '<h2>'+escHtml(x.b.title)+'</h2>'+note(x.s+' · 판본별 연결 단원 예시')+
    block('단원 선택',c.units.map((u,i)=>'<button class="cat-row" data-cat-action="unit" data-cat-id="'+c.id+','+i+'"><div><strong>'+escHtml(u[0])+'</strong>'+note((i+1)+'단원 · 과외 범위 선택')+'</div>›</button>').join(''))+
-   btnCat('내 수업에 추가','save-book',x.i,'primary');
+   '<button class="primary" data-school-action="scope-book" data-school-id="'+x.i+','+x.j+'">단원 범위 고르기</button>'+btnCat('내 수업에 추가','save-book',x.i,'primary');
   }
   if(r==='preview'){
    const c=sampleById(state.course)||sampleDb[0],u=c.units[state.unit]||c.units[0];
@@ -717,6 +740,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
   if(a==='subject'){state.subject=id;state.goal='전체';openRoute('shelf');return}
   if(a==='goal'){state.goal=id;openRoute(currentMobileRoute());return}
   if(a==='shelf'){openRoute('shelf');return}
+  if(a==='academies'){goMobileRoute('academies');return}
   if(a==='type'){state.type=id;openRoute('results');return}
   if(a==='rank'){state.rank=id||'전체';openRoute('rank');return}
   if(a==='rank-subject'){state.rank=id;openRoute('rank');return}
@@ -725,10 +749,136 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
   if(a==='course'){state.previewBack=currentMobileRoute();state.course=id;state.unit=0;openRoute('preview');return}
   if(a==='unit'){const [c,i]=id.split(',');if(currentMobileRoute()!=='preview')state.previewBack=currentMobileRoute();state.course=c;state.unit=+i;openRoute('preview');return}
   if(a==='save-book'){saveCourses([...new Set([...enrolled(),+id])]);goMobileRoute('my-class');return}
-  if(a==='paper'){const p=paperSamples[+id];show(p[0]+' '+p[5],'<p>'+escHtml(p[4]+'년 · '+p[2]+'학년 · '+p[3])+'</p>');return}
+  if(a==='paper'){window.openSampleExam(+id);return}
  });
  addEventListener('hashchange',()=>window.drawCatalogueRoute());
  document.addEventListener('DOMContentLoaded',()=>window.drawCatalogueRoute());
+})();
+</script>
+<script id="ssam-school-study">
+(()=>{
+ const exams=[{"id":"exam-1","school":"등촌고등학교","level":"고","grade":2,"subject":"수학","year":2026,"term":"2학기 기말","course":"math-powers","pages":[1,2],"questions":[{"number":1,"page":1,"unit":"지수법칙","question":"2³ × 2²의 값은?","choices":["16","32","64"],"answer":1,"explanation":"같은 밑의 거듭제곱을 곱하면 지수를 더합니다."},{"number":2,"page":1,"unit":"로그의 뜻","question":"log₂8의 값은?","choices":["2","3","4"],"answer":1,"explanation":"2³ = 8이므로 log₂8 = 3입니다."},{"number":3,"page":2,"unit":"로그의 성질","question":"log₁₀100 + log₁₀10의 값은?","choices":["2","3","4"],"answer":1,"explanation":"각각 2와 1이므로 합은 3입니다."},{"number":4,"page":2,"unit":"지수방정식","question":"3ˣ = 27일 때 x는?","choices":["2","3","9"],"answer":1,"explanation":"27 = 3³이므로 x = 3입니다."}]},{"id":"exam-2","school":"등촌고등학교","level":"고","grade":1,"subject":"영어","year":2026,"term":"2학기 중간","course":"english-reading","pages":[3,4],"questions":[{"number":1,"page":3,"unit":"중심 내용","question":"“Walking helps me relax. It also clears my mind.”의 중심 내용은?","choices":["걷기의 장점","걷는 시간","운동 경기"],"answer":0,"explanation":"두 문장 모두 걷기의 장점을 설명합니다."},{"number":2,"page":3,"unit":"연결어","question":"“It was raining, but we went outside.”에서 but의 역할은?","choices":["원인","대조","예시"],"answer":1,"explanation":"비가 왔지만 밖에 나갔다는 대조를 나타냅니다."},{"number":3,"page":4,"unit":"지시어","question":"“I bought a book. It was useful.”에서 It이 가리키는 것은?","choices":["I","a book","useful"],"answer":1,"explanation":"두 번째 문장의 It은 앞 문장의 a book을 가리킵니다."},{"number":4,"page":4,"unit":"문장 요약","question":"“She practiced daily, so she improved.”의 관계는?","choices":["원인과 결과","나열","반대"],"answer":0,"explanation":"매일 연습한 결과 실력이 늘었다는 관계입니다."}]},{"id":"exam-3","school":"명지고등학교","level":"고","grade":2,"subject":"수학","year":2025,"term":"2학기 기말","course":"math-log","pages":[5,6],"questions":[{"number":1,"page":5,"unit":"로그 정의","question":"log₃9의 값은?","choices":["1","2","3"],"answer":1,"explanation":"3² = 9입니다."},{"number":2,"page":5,"unit":"밑의 조건","question":"로그의 밑으로 사용할 수 없는 것은?","choices":["2","3","1"],"answer":2,"explanation":"로그의 밑은 양수이고 1이 아니어야 합니다."},{"number":3,"page":6,"unit":"곱의 법칙","question":"log₂4 + log₂8의 값은?","choices":["5","6","12"],"answer":0,"explanation":"log₂4 = 2, log₂8 = 3이므로 합은 5입니다."},{"number":4,"page":6,"unit":"나눗셈","question":"log₁₀1000 − log₁₀10의 값은?","choices":["1","2","3"],"answer":1,"explanation":"3에서 1을 빼면 2입니다."}]},{"id":"exam-4","school":"경복고등학교","level":"고","grade":1,"subject":"국어","year":2026,"term":"1학기 중간","course":"korean-reading","pages":[7,8],"questions":[{"number":1,"page":7,"unit":"중심 문장","question":"“물은 생명 유지에 필요하다. 체온 조절에도 쓰인다.”의 중심 내용은?","choices":["물의 필요성","물의 온도","물의 색"],"answer":0,"explanation":"두 문장은 물이 필요한 이유를 설명합니다."},{"number":2,"page":7,"unit":"근거 문장","question":"“도서관은 조용해야 한다. 독서에 집중하기 어렵기 때문이다.”의 근거는?","choices":["도서관은 조용해야 한다","독서에 집중하기 어렵기 때문이다","도서관"],"answer":1,"explanation":"두 번째 문장이 주장을 뒷받침합니다."},{"number":3,"page":8,"unit":"문단 관계","question":"“비가 왔다. 따라서 길이 젖었다.”의 관계는?","choices":["원인과 결과","대조","예시"],"answer":0,"explanation":"비가 온 것이 길이 젖은 원인입니다."},{"number":4,"page":8,"unit":"제목 선택","question":"“나무는 그늘을 만들고 공기를 정화한다.”의 제목은?","choices":["나무의 역할","나무의 가격","나무의 나이"],"answer":0,"explanation":"그늘과 공기 정화는 나무가 하는 역할입니다."}]},{"id":"exam-5","school":"등촌중학교","level":"중","grade":2,"subject":"과학","year":2026,"term":"2학기 기말","course":"science-cell","pages":[9,10],"questions":[{"number":1,"page":9,"unit":"세포막","question":"세포막의 주요 역할은?","choices":["물질 출입 조절","유전 정보 복제","빛 흡수"],"answer":0,"explanation":"세포막은 물질의 출입을 선택적으로 조절합니다."},{"number":2,"page":9,"unit":"핵","question":"핵에 주로 저장되는 것은?","choices":["DNA","녹말","산소"],"answer":0,"explanation":"핵에는 유전 정보를 담은 DNA가 있습니다."},{"number":3,"page":10,"unit":"미토콘드리아","question":"미토콘드리아의 주요 기능은?","choices":["단백질 저장","ATP 생성","빛 반사"],"answer":1,"explanation":"세포 호흡을 통해 ATP를 생성합니다."},{"number":4,"page":10,"unit":"엽록체","question":"엽록체에서 일어나는 과정은?","choices":["광합성","소화","세포 분열"],"answer":0,"explanation":"엽록체는 빛에너지를 이용한 광합성에 관여합니다."}]},{"id":"exam-6","school":"등촌고등학교","level":"고","grade":2,"subject":"수학","year":2025,"term":"2학기 기말","course":"math-sequence","pages":[11,12],"questions":[{"number":1,"page":11,"unit":"등차수열","question":"2, 5, 8, 11 다음 항은?","choices":["12","14","16"],"answer":1,"explanation":"매번 3을 더하므로 다음 항은 14입니다."},{"number":2,"page":11,"unit":"등비수열","question":"3, 6, 12 다음 항은?","choices":["18","24","30"],"answer":1,"explanation":"매번 2를 곱합니다."},{"number":3,"page":12,"unit":"공차","question":"4, 9, 14의 공차는?","choices":["4","5","9"],"answer":1,"explanation":"이웃한 항의 차이는 5입니다."},{"number":4,"page":12,"unit":"공비","question":"2, 6, 18의 공비는?","choices":["2","3","6"],"answer":1,"explanation":"이웃한 항을 나누면 3입니다."}]}];
+ const routes=['school','academies','academy-detail','school-papers','exam-detail','exam-compose','scope'];
+ const key='ssam-school-study-v1';
+ let st={school:profile?.school||'전체',grade:String(profile?.grade||'전체'),subject:'전체',term:'전체',year:'전체',exam:'exam-1',academy:'a1',book:'0,0',selected:[],paperSelected:[],bookSelected:[],scope:[],back:'school-papers',mix:'혼합'};
+ try{st={...st,...JSON.parse(localStorage.getItem(key)||'{}')}}catch{}
+ const save=()=>writeStore(key,st);
+ const route=r=>{save();if(currentMobileRoute()===r){window.drawSchoolRoute();window.scrollTo(0,0)}else goMobileRoute(r)};
+ const B=(label,a,id='',cls='cat-small')=>'<button class="'+cls+'" data-school-action="'+a+'" data-school-id="'+esc(id)+'">'+esc(label)+'</button>';
+ const head=(t,back)=>'<div class="cat-head">'+B('‹ 뒤로','back',back)+'<h1>'+esc(t)+'</h1></div>';
+ const note=t=>'<p class="cat-muted">'+esc(t)+'</p>';
+ const actions=s=>'<div class="school-actions">'+s+'</div>';
+ const box=(t,s)=>'<section class="school-box"><h2>'+esc(t)+'</h2>'+s+'</section>';
+ const sel=(label,field,opts)=>'<label>'+esc(label)+'<select data-school-filter="'+field+'">'+opts.map(v=>'<option '+(String(v)===String(st[field])?'selected':'')+' value="'+esc(v)+'">'+esc(v)+'</option>').join('')+'</select></label>';
+ const all=(a)=>['전체',...new Set(a)];
+ const exam=()=>exams.find(e=>e.id===st.exam)||exams[0];
+ const academy=()=>academySamples.find(a=>a.id===st.academy)||academySamples[0];
+ const qid=(c,i)=>c+':'+i;
+ const question=(id)=>{
+  const [c,i]=id.split(':'),course=sampleById(c),u=course?.units[+i];
+  return u?{id,course,number:+i+1,unit:u[0],question:u[1],choices:u[2],answer:u[3],explanation:u[4]}:null;
+ };
+ const qHtml=(q,showAnswer=false)=>'<div class="question"><b>'+q.number+'. '+esc(q.question)+'</b>'+
+ q.choices.map((v,i)=>'<p>'+ (i+1)+') '+esc(v)+'</p>').join('')+
+ (showAnswer?note('정답 '+(q.answer+1)+' · '+q.explanation):'')+'</div>';
+ const check=(label,desc,kind,id,checked)=>'<label class="school-check"><input type="checkbox" data-school-check="'+kind+'" value="'+esc(id)+'" '+(checked?'checked':'')+'><div><b>'+esc(label)+'</b>'+note(desc)+'</div></label>';
+ const paperRow=e=>'<button class="cat-row" data-school-action="exam" data-school-id="'+e.id+'"><div><strong>'+esc(e.school+' '+e.term)+'</strong>'+note(e.year+'년 · '+e.grade+'학년 · '+e.subject+' · '+e.questions.length+'문항')+'</div>›</button>';
+ const bookData=()=>{const [i,j]=st.book.split(',').map(Number);return {i,j,b:catalogue[data[i][0]][j],c:subjectCourse(data[i][0])}};
+ function filtered(){return exams.filter(e=>(st.school==='전체'||e.school===st.school)&&(st.grade==='전체'||e.grade===+st.grade)&&(st.subject==='전체'||e.subject===st.subject)&&(st.term==='전체'||e.term===st.term)&&(st.year==='전체'||e.year===+st.year))}
+ function scopeIds(){return st.scope.map(i=>qid(bookData().c.id,i))}
+ function chooseList(){return [...new Set([...st.paperSelected,...(st.mix==='혼합'?st.bookSelected:[])])].map(question).filter(Boolean)}
+ window.openSampleExam=(i)=>{st.exam=exams[i]?.id||exams[0].id;st.back=currentMobileRoute();route('exam-detail')};
+ window.drawSchoolRoute=()=>{
+  const r=currentMobileRoute();if(!routes.includes(r))return false;
+  const el=$('section-view');document.body.classList.remove('myview','down','nav-away');document.body.classList.add('sectionview');
+  el.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav===(r==='school'||r==='school-papers'||r==='exam-detail'||r==='exam-compose'?'school':'books'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  let html='';
+  if(r==='school'){
+   const list=filtered();
+   html=head('학교족보','home')+note('학교·학년별 시험지와 선택 문항을 확인하세요. 모든 시험지는 창작 예시입니다.')+
+   actions(B('학교·학년 설정','profile')+B('기출 자료 전체 보기','papers'))+
+   box('최근 시험지',list.slice(0,3).map(paperRow).join('')||note('조건에 맞는 예시 시험지가 없어요.'));
+  }
+  if(r==='school-papers'){
+   const list=filtered();
+   html=head('우리 학교 시험지','school')+note('시험지의 학교, 학년, 시험 시기와 원문 쪽수를 확인할 수 있어요.')+
+   '<div class="school-controls">'+sel('학교','school',all([...exams.map(e=>e.school),...(profile?[profile.school]:[])]))+
+   sel('학년','grade',['전체','1','2','3'])+sel('과목','subject',all(exams.map(e=>e.subject)))+
+   sel('시험','term',all(exams.map(e=>e.term)))+sel('연도','year',all(exams.map(e=>String(e.year))))+'</div>'+
+   note('창작 예시 · '+list.length+'개 시험지')+(list.map(paperRow).join('')||'<div class="cat-empty">조건에 맞는 시험지가 없어요. 필터를 바꿔 주세요.</div>')+
+   actions(B('필터 초기화','reset-filter')+B('선택 문항 보기','compose'));
+  }
+  if(r==='exam-detail'){
+   const e=exam();
+   html=head('시험지 미리보기',st.back)+note(e.school+' · '+e.grade+'학년 · '+e.subject+' · '+e.year+'년 '+e.term)+
+   actions('<a target="_blank" rel="noopener" href="./sample-exams.pdf#page='+e.pages[0]+'">통합 PDF 원문 열기 · '+e.pages[0]+'쪽</a>'+B('선택 문항 보기','compose'))+
+   '<div class="paper-preview"><h2>창작 예시 시험지</h2>'+e.questions.map(q=>check(q.number+'번 · '+q.unit,'기출 예시 · PDF '+q.page+'쪽 · '+q.question,'exam',qid(e.course,q.number-1),st.paperSelected.includes(qid(e.course,q.number-1)))).join('')+'</div>'+
+   actions(B('모두 선택','select-exam',e.id)+B('선택 문항 확인','compose'));
+  }
+  if(r==='academies'){
+   html=head('학원별 과정','books')+note('학원과 과정 출처는 화면 확인용 예시입니다.')+
+   academySamples.map(a=>box(a.name,note(a.subject+' · 4주 과정 · 예시 학원 자료')+actions(B('과정과 교재 보기','academy',a.id)))).join('');
+  }
+  if(r==='academy-detail'){
+   const a=academy(),base=academyPlan(a,{level:'고',grade:2}),plan=academyPlan(a,profile||{level:'고',grade:2});
+   const changed=base.join()!==plan.join();
+   html=head(a.name,'academies')+note('출처 · 예시 학원 편성표 / 교재 연결 예시')+
+   box('원래 과정 순서',base.map(w=>'<p>'+esc(w)+'</p>').join(''))+
+   box('추천 과정 순서',note(changed?'선택 학년 기준으로 변경된 단원이 있어요.':'기본 편성과 같은 순서예요.')+
+   plan.map((w,i)=>'<p>'+esc(w)+(w!==base[i]?' · 변경':'')+'</p>').join(''))+
+   actions(B('연결 교재 범위 선택','academy-scope',a.id)+B('학교 기출 보기','papers'));
+  }
+  if(r==='scope'){
+   const {i,j,b,c}=bookData();
+   html=head('교재 범위 선택',st.back)+cover(i,j).replace('class="cover"','class="cover cat-cover"')+
+   '<h2>'+esc(b.title)+'</h2>'+note('판본 연결 및 쪽수는 예시입니다. 필요한 단원만 고르세요.')+
+   c.units.map((u,i)=>check(u[0],(12+i*8)+'–'+(19+i*8)+'쪽 · 관련 문항 1개','scope',String(i),st.scope.includes(i))).join('')+
+   actions(B('전체 선택','scope-all')+B('선택 문항에 합치기','merge-scope')+B('선택 범위로 과외','tutor-scope'));
+  }
+  if(r==='exam-compose'){
+   const qs=chooseList();
+   html=head('수업 자료 조합',st.back)+note('기출과 교재에서 선택한 문항을 중복 없이 모았습니다.')+
+   '<div class="cat-tabs">'+['기출만','혼합'].map(m=>'<button data-school-action="mix" data-school-id="'+m+'" aria-pressed="'+(st.mix===m)+'">'+m+'</button>').join('')+'</div>'+
+   box('선택 문항 '+qs.length+'개',qs.map(q=>check(q.unit,q.course.title+' · '+q.question,'remove',q.id,true)).join('')||note('먼저 시험지나 교재에서 문항을 선택하세요.'))+
+   (qs.length?'<div class="paper-preview print-sheet"><h2>선택 문항 모음</h2>'+qs.map(q=>qHtml(q)).join('')+'</div>':'')+
+   actions(B('시험지 추가','papers')+B('교재 추가','scope-default')+(qs.length?B('PDF로 인쇄','print')+B('선택 범위로 과외','tutor-composed'):'')); 
+  }
+  el.innerHTML=html;return true;
+ };
+ document.addEventListener('change',e=>{
+  const f=e.target.dataset.schoolFilter,k=e.target.dataset.schoolCheck;
+  if(f){st[f]=e.target.value;save();window.drawSchoolRoute();return}
+  if(!k)return;
+  const id=e.target.value;
+  if(k==='exam')st.paperSelected=e.target.checked?[...new Set([...st.paperSelected,id])]:st.paperSelected.filter(x=>x!==id);
+  if(k==='scope')st.scope=e.target.checked?[...new Set([...st.scope,+id])]:st.scope.filter(x=>x!==+id);
+  if(k==='remove'&&!e.target.checked){st.paperSelected=st.paperSelected.filter(x=>x!==id);st.bookSelected=st.bookSelected.filter(x=>x!==id);save();window.drawSchoolRoute();return}
+  save();
+ });
+ const tutor=(ids)=>{if(!ids.length)return;const q=question(ids[0]);if(!q)return;location.href='../../intelligent-ui/?ssam=1&course='+encodeURIComponent(q.course.title)+'&unit='+encodeURIComponent(q.unit)+'&scope='+encodeURIComponent(ids.join(','))};
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-school-action]');if(!b)return;const a=b.dataset.schoolAction,id=b.dataset.schoolId;
+  if(a==='back'){route(id);return}
+  if(a==='profile'){goMobileRoute('profile');return}
+  if(a==='papers'){st.back='school-papers';route('school-papers');return}
+  if(a==='exam'){st.exam=id;st.back=currentMobileRoute();route('exam-detail');return}
+  if(a==='compose'){st.back=currentMobileRoute();route('exam-compose');return}
+  if(a==='reset-filter'){Object.assign(st,{school:'전체',grade:'전체',subject:'전체',term:'전체',year:'전체'});route('school-papers');return}
+  if(a==='select-exam'){const x=exam();st.paperSelected=[...new Set([...st.paperSelected,...x.questions.map(q=>qid(x.course,q.number-1))])];save();window.drawSchoolRoute();return}
+  if(a==='academy'){st.academy=id;route('academy-detail');return}
+  if(a==='academy-scope'){const a=academy(),i=data.findIndex(x=>x[0]===a.subject);st.book=i+',0';st.scope=[];st.back='academy-detail';route('scope');return}
+  if(a==='scope-book'){st.book=id;st.scope=[];st.back='book-detail';route('scope');return}
+  if(a==='scope-default'){st.back='exam-compose';route('scope');return}
+  if(a==='scope-all'){st.scope=bookData().c.units.map((_,i)=>i);save();window.drawSchoolRoute();return}
+  if(a==='merge-scope'){st.bookSelected=[...new Set([...st.bookSelected,...scopeIds()])];st.mix='혼합';st.back='scope';route('exam-compose');return}
+  if(a==='mix'){st.mix=id;window.drawSchoolRoute();save();return}
+  if(a==='print'){window.print();return}
+  if(a==='tutor-scope'){tutor(scopeIds());return}
+  if(a==='tutor-composed'){tutor(chooseList().map(q=>q.id));return}
+ });
+ addEventListener('hashchange',()=>window.drawSchoolRoute());
+ document.addEventListener('DOMContentLoaded',()=>window.drawSchoolRoute());
 })();
 </script>
 </html>
