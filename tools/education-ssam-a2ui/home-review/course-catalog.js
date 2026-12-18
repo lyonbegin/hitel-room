@@ -468,6 +468,54 @@
     return true;
   }
   const enter=patch=>{Object.assign(state,defaults,patch);persist();route('academies')};
+  const pickKey='ssam-mission-course-pick-v1';
+  const isPicking=()=>{try{return sessionStorage.getItem(pickKey)==='1'}catch{return false}};
+  function clearPick(){try{sessionStorage.removeItem(pickKey)}catch{}}
+  function startMissionPick(){
+    try{sessionStorage.setItem(pickKey,'1')}catch{}
+    enter({mode:'all'});
+  }
+  function courseInfo(id){
+    const c=lookup.get(id);if(!c)return null;
+    const book=docs.find(d=>d[0]===mine[id]?.book);
+    return {id:c.id,title:title(c),subject:c.subject,focus:c.focus,book:book?.[1]||'',weeks:weekly(c),enrolled:!!mine[id]};
+  }
+  function myCourses(){return Object.keys(mine).reverse().map(courseInfo).filter(Boolean)}
+  function ensureMine(id){
+    if(!lookup.has(id))return false;
+    if(!mine[id]){mine[id]={done:[],book:state.selected===id?(state.book||''):''};persistMine()}
+    return true;
+  }
+  function localDate(d){
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function dailyPlan(id,create=true){
+    const c=lookup.get(id),m=mine[id];if(!c||!m)return [];
+    if(!Array.isArray(m.days)&&create){
+      const weeks=weekly(c),today=new Date();today.setHours(12,0,0,0);
+      const activities=['개념 살펴보기','예제 확인하기','직접 적용하기','풀이 정리하기','다른 유형 익히기','복습하기','주간 점검하기'];
+      m.days=Array.from({length:28},(_,i)=>{
+        const d=new Date(today);d.setDate(d.getDate()+i);
+        return {id:'day-'+(i+1),date:localDate(d),topic:weeks[Math.floor(i/7)]+' · '+activities[i%7],
+          quantity:5,done:(m.done||[]).includes(Math.floor(i/7))};
+      });
+      persistMine();
+    }
+    return (m.days||[]).map(d=>({...d})).sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function updateDay(id,dayId,patch){
+    dailyPlan(id);const m=mine[id],d=m?.days?.find(x=>x.id===dayId);if(!d)return false;
+    const date=String(patch.date||''),topic=String(patch.topic||'').trim(),quantity=Number(patch.quantity);
+    const parsed=new Date(date+'T12:00:00');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsed.getTime())||localDate(parsed)!==date||
+      !topic||topic.length>120||!Number.isInteger(quantity)||quantity<1||quantity>1000||
+      m.days.some(x=>x.id!==dayId&&x.date===date))return false;
+    Object.assign(d,{date,topic,quantity,done:!!patch.done});
+    const week=Math.floor((Number(dayId.slice(4))-1)/7),weekDays=m.days.filter(v=>Math.floor((Number(v.id.slice(4))-1)/7)===week);
+    m.done=(m.done||[]).filter(n=>n!==week);
+    if(weekDays.length&&weekDays.every(v=>v.done))m.done.push(week);
+    persistMine();return true;
+  }
   const symbol=c=>({수학:'π',국어:'가',영어:'A',과학:'Ω',역사:'史',사회:'社',정보:'{}',일본어:'あ',중국어:'文','전문·진로':'+'}[c.subject]||c.subject[0]);
   const newCount=courses.filter(c=>c.id.startsWith('s')).length;
   const quick=(name,act,id='',cls='')=>'<button class="'+cls+'" data-sc-action="'+act+'" data-sc-id="'+esc(id)+'">'+name+'</button>';
@@ -579,6 +627,13 @@
   }
   function handle(b){
     const a=b.dataset.scAction,id=b.dataset.scId,c=lookup.get(state.selected)||courses[0];
+    if(a==='mission-cancel'){clearPick();route('missions');return true}
+    if(a==='mission-pick'||a==='mission-open'||a==='schedule'){
+      if(!ensureMine(id))return true;
+      clearPick();
+      if(window.SSAMMissionJourney)window.SSAMMissionJourney.openCourse(id,a==='schedule'?'course':'missions');
+      return true;
+    }
     if(a==='shelf'){const [subject,goal]=id.split('|');enter({mode:'linked',subject,goal});return true}
     if(a==='match'){state.match=id;state.docLimit=8;persist();document.querySelector('.kb-match').outerHTML=docKinds(c);$('kb-resource').innerHTML=resources(c);return true}
     if(a==='goal'){homeGoal=id;$('kb-rec').innerHTML=recommendations(profile);return true}
@@ -598,7 +653,10 @@
       if(a==='enroll'&&mine[c.id]){
         show('내 수업에서 빼기','<p>'+esc(title(c))+' 과정의 교재 선택과 주차별 진도가 삭제됩니다.</p>'+btn('취소','cancel')+btn('빼기','drop',c.id));return true;
       }
-      if(a==='week')s.done=s.done.includes(+id)?s.done.filter(i=>i!==+id):[...s.done,+id];
+      if(a==='week'){
+        s.done=s.done.includes(+id)?s.done.filter(i=>i!==+id):[...s.done,+id];
+        if(Array.isArray(s.days))s.days.forEach(d=>{if(Math.floor((Number(d.id.slice(4))-1)/7)===+id)d.done=s.done.includes(+id)});
+      }
       if(a==='pick')state.book=docs[+id][0];
       if(a==='unpick')s.book=state.book='';
       s.book=state.book||s.book;mine[c.id]=s;persistMine();persist();redraw();linkTutor();
@@ -683,7 +741,8 @@
     return '<article class="sc-card kb-listing"><div class="kb-doc-lead">'+courseThumb(c)+
       '<div class="kb-grow">'+badge(c)+'<h2><button class="kb-title" data-sc-action="open" data-sc-id="'+esc(c.id)+'" aria-label="과정 보기 · '+esc(title(c))+'">'+esc(title(c))+'</button></h2>'+
       '<p>'+(first!==undefined?'연결 자료 후보 '+num(c)+'건':'4주 학습 계획')+'</p></div></div>'+
-      '<div class="sc-actions">'+btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
+      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 일정 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):'')+
+      btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
   }
   function resultHtml(){
     if(state.mode==='documents'){
@@ -699,7 +758,9 @@
     const max=state.level==='초등'?6:['중등','고등'].includes(state.level)?3:0;
     if(state.grade!=='전체' && (!max || +state.grade>max))state.grade='전체';
     const grades=['전체',...Array.from({length:max},(_,i)=>String(i+1))];
-    return '<div class="sc-head"><button type="button" data-nav="home" aria-label="홈으로">‹</button><h1>쌤 과정 전체</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
+    return '<div class="sc-head">'+(isPicking()?'<button type="button" data-sc-action="mission-cancel">‹ 미션</button>':'<button type="button" data-nav="home" aria-label="홈으로">‹</button>')+
+      '<h1>'+(isPicking()?'미션에 연결할 쌤 선택':'쌤 과정 전체')+'</h1><button type="button" data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
+      (isPicking()?'<section class="sc-intro"><b>쌤 선택</b><p>기존 과정을 고르면 내 수업에 연결하고 매일 일정을 확인합니다.</p></section>':'')+
       menuBar()+
       '<div class="sc-filter"><label class="sc-field">'+(state.mode==='documents'?'교재 검색':'강좌 검색')+'<input type="search" id="sc-query" placeholder="'+(state.mode==='documents'?'교재명 또는 문서 번호':'강좌명, 교재명, 단원으로 검색')+'" value="'+esc(state.q)+'"></label>'+
       (state.mode==='documents'?'':(state.mode==='new'?'<details class="kb-extra" '+(['level','grade','term','subject','goal','kind'].some(k=>state[k]!=='전체')?'open':'')+'><summary>학교급 · 과목 · 목표로 좁히기</summary>':'')+'<div class="sc-fields">'+select('학교급','level',['전체',...levels])+select('학년','grade',grades,x=>x==='전체'?x:x+'학년')+
@@ -734,7 +795,8 @@
       '<article class="sc-card kb-detail-lead"><div class="kb-doc-lead">'+courseThumb(c)+'<div class="kb-grow"><div class="sc-tags"><span>'+esc(c.level==='공통·미지정'?'학년 공통':targetLabel(c))+'</span><span>'+esc(c.subject)+'</span></div>'+
       '<h2 class="sc-title">'+esc(title(c))+'</h2><p>'+esc(c.kind+' · '+c.goals.map(g=>goalText[g]).join(' / '))+'</p><p>'+progressOf(c).done.length+'주 완료</p></div></div>'+
       (d?'<p>선택 교재 · '+publicTitle(d)+'</p>':'')+
-      '<div class="sc-actions">'+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+'</div></article>'+
+      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 일정 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):
+        (mine[c.id]?btn('매일 일정 보기','schedule',c.id,'solid'):''))+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+'</div></article>'+
       plan(c)+sectionBooks(c)+related(c)+
       '<section class="sc-card"><h2>조사 참고 자료</h2>'+(refs||'<p>분류 범위의 빈 영역을 보완하기 위해 추가한 자체 과정입니다.</p>')+'</section>';
   }
@@ -793,7 +855,8 @@
     '.sc-weeks b{display:inline-block;margin-right:6px;color:#5049a6}.sc-ref a{color:#5049a6;text-decoration:underline}.sc-ref:last-child{border:0}'
   ].join('');
   document.head.appendChild(style);
-  window.SSAMCourseCatalog={openById,list,detail,home,hub,rail,daily,shelf,searchBlock,docs:docs.length,homeCard,profileSubject,profileOptions,count:courses.length,sourceCount:SOURCES.length,
+  addEventListener('hashchange',()=>{if(!['academies','academy-detail'].includes(currentMobileRoute()))clearPick()});
+  window.SSAMCourseCatalog={openById,list,detail,home,hub,rail,daily,shelf,searchBlock,courseInfo,myCourses,dailyPlan,updateDay,ensureMine,startMissionPick,clearPick,docs:docs.length,homeCard,profileSubject,profileOptions,count:courses.length,sourceCount:SOURCES.length,
     coveredSources:new Set(courses.flatMap(c=>c.sources)).size};
   if(currentMobileRoute()==='my-class')renderClass();
 })();

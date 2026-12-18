@@ -1,0 +1,111 @@
+/* Mobile steps for selecting a course and connecting its daily plan. */
+.mj-flow,.mj-card,.mj-empty,.mj-day,.mj-preview {
+  border:1px solid #e2e2e2;
+  border-radius:8px;
+  background:#fff;
+  padding:16px;
+  margin:0 0 14px;
+  color:#202020;
+}
+.mj-flow h2,.mj-card h2,.mj-empty h2,.mj-section {
+  font-size:19px;
+  line-height:1.4;
+  font-weight:700;
+  margin:0 0 8px;
+}
+.mj-flow ol {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  list-style:none;
+  padding:0;
+  margin:14px 0 0;
+}
+.mj-flow li {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  position:relative;
+  gap:6px;
+  text-align:center;
+  color:#626262;
+  font-size:13px;
+}
+.mj-flow li:not(:last-child)::after {
+  content:"";
+  position:absolute;
+  height:1px;
+  background:#d0d0d0;
+  top:14px;
+  left:calc(50% + 17px);
+  width:calc(100% - 34px);
+}
+.mj-flow li span,.mj-empty-icon,.mj-course-mark {
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+}
+.mj-flow li span {
+  width:29px;
+  height:29px;
+  border:1px solid #d0d0d0;
+  background:#f5f5f5;
+  font-weight:700;
+}
+.mj-flow .current {color:#006b58}
+.mj-flow .current span {background:#00836c;border-color:#00836c;color:#fff}
+.mj-flow .complete {color:#006b58}
+.mj-flow .complete span {background:#e8f4ef;border-color:#b7dacf;color:#006b58}
+.mj-note {color:#5b5b5b;font-size:14px;line-height:1.5;margin:4px 0}
+.mj-section {margin:20px 0 8px}
+.mj-empty {text-align:center;padding:24px 16px}
+.mj-empty-icon {
+  width:64px;height:64px;margin:0 auto 14px;
+  background:#edf6f2;color:#00836c;
+}
+.mj-empty-icon svg {width:42px;height:42px;stroke:currentColor;stroke-width:1.6;fill:none}
+.mj-actions {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.mj-empty .mj-actions {justify-content:center}
+.mj-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  padding:8px 13px;
+  border:1px solid #c8c8c8;
+  border-radius:5px;
+  background:white;
+  color:#006b58;
+  font-size:15px;
+  font-weight:600;
+  text-decoration:none;
+}
+.mj-btn.mj-primary {background:#00836c;border-color:#00836c;color:white}
+.mj-btn:disabled {color:#888;background:#f5f5f5;cursor:default}
+.mj-course {display:flex;gap:12px;align-items:flex-start}
+.mj-course-mark {width:44px;height:44px;flex:0 0 44px;background:#edf6f2;color:#006b58;font-size:19px;font-weight:700}
+.mj-course-body {min-width:0}
+.mj-course-body small {color:#626262}
+.mj-course-body h3 {font-size:17px;margin:3px 0;overflow-wrap:anywhere}
+.mj-day {padding:13px 14px}
+.mj-day.selected {border-color:#79b7a6}
+.mj-day-top,.mj-pagination {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mj-day-top span {font-size:12px;background:#edf6f2;color:#006b58;border-radius:12px;padding:3px 8px}
+.mj-day > p {margin-top:5px;overflow-wrap:anywhere}
+.mj-pagination {margin:10px 0 12px}
+.mj-pagination b {font-size:13px;color:#555;white-space:nowrap}
+.mj-form {display:grid;gap:13px;margin:12px 0}
+.mj-form label {display:block;color:#383838;font-size:15px;font-weight:600}
+.mj-form :is(input:not([type=checkbox]),select) {
+  display:block;width:100%;min-width:0;min-height:44px;margin-top:5px;
+  border:1px solid #c8c8c8;border-radius:5px;background:white;padding:9px 10px;
+  font:inherit;font-size:16px;color:#202020;
+}
+.mj-form .mj-check {display:flex;gap:8px;align-items:center}
+.mj-check input {width:18px;height:18px;accent-color:#00836c}
+.mj-preview {background:#f3f8f6;border-color:#c6dfd7;margin:0}
+.mj-error {color:#a52828;font-size:14px;margin:0}
+.mj-error:empty {display:none}
+@media(max-width:370px) {
+  .mj-flow,.mj-card,.mj-empty,.mj-day,.mj-preview {padding:12px}
+  .mj-pagination .mj-btn {padding:7px 8px;font-size:13px}
+}
