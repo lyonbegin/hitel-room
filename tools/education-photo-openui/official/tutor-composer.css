@@ -82,3 +82,20 @@
 .lesson5 :is(.openui-agent-thread-message-user__content,.openui-shell-thread-message-user__content){color:#202541!important;background:#efeffa!important}
 .lesson5 .openui-shell-thread-message-assistant__logo{display:none!important}
 .lesson5 .openui-shell-thread-message-assistant__content:before{content:"쌤";display:block;color:#5055b1;font-size:14px;font-weight:650;margin-bottom:10px}
+
+/* Mobile teacher entry and the shared SSAM character. */
+@view-transition { navigation: auto; }
+.lesson-ui{width:min(100%,520px)}
+.lesson-ui .buddy5{view-transition-name:ssam-buddy}
+.lesson-ui .source5{white-space:normal;text-align:left;line-height:1.35}
+.lesson-ui .actor5:not(.hello):not(.sound):not(.tiny){width:46px}
+::view-transition-group(ssam-buddy){animation-duration:.38s;animation-timing-function:cubic-bezier(.2,.72,.25,1)}
+@media(prefers-reduced-motion:reduce){
+ @view-transition { navigation:none; }
+ .lesson-ui .buddy5{view-transition-name:none}
+ ::view-transition-group(ssam-buddy){animation:none}
+}
+
+.lesson-ui .quiz5 button{border:1px solid #dce0eb;border-radius:8px;padding:8px 12px;margin:5px 0;justify-content:flex-start}
+.lesson-ui .quiz5 button[aria-pressed=true]{border-color:#5055b1;background:#eeedfb}
+.lesson-ui .quiz5 button:disabled{opacity:.65}

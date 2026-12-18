@@ -5,7 +5,7 @@ target=pathlib.Path(sys.argv[2]).resolve()
 here=pathlib.Path(__file__).resolve().parent
 target.mkdir(parents=True,exist_ok=True)
 base='/hitel-room/education/intelligent-ui'
-for name in ('pages-transport.ts','upstream-entry.tsx','tutor-composer.tsx','tutor-composer.css'):
+for name in ('pages-transport.ts','upstream-entry.tsx','tutor-composer.tsx','tutor-composer.css','tutor-questions.json'):
     shutil.copy2(here/name,src/'src'/name)
 # Generate a separate teacher entry from the pinned Home. Original page and gallery
 # remain unchanged and accessible through ?sample=1 and /gallery/.

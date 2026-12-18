@@ -243,6 +243,10 @@ with sync_playwright() as engine:
             page.wait_for_timeout(650)
             assert len(requests)==1 and len([x for x in requests[0]['messages'] if x['role']=='user'])==1
             assert requests[0]['reasoning_effort']=='high'
+            page.evaluate("""() => {const el=document.querySelector('.lesson-ui');window.dispatchEvent(new CustomEvent('ssam:lesson-result',{detail:{threadId:'stale',messageId:el.dataset.message,result:'correct'}}))}""")
+            assert page.locator('.buddy5').get_attribute('data-state')!='5'
+            page.evaluate("""() => {const el=document.querySelector('.lesson-ui');window.dispatchEvent(new CustomEvent('ssam:lesson-result',{detail:{threadId:el.dataset.thread,messageId:el.dataset.message,result:'correct'}}))}""")
+            page.locator('.buddy5[data-state="5"]').wait_for()
             page.screenshot(path='evidence/lesson-dialog.png')
             page.locator('[aria-label="새 대화"]').click()
             page.locator('.actor5.hello').wait_for()
@@ -254,6 +258,18 @@ with sync_playwright() as engine:
             print('LESSON_RETRY_MOCK_RESTORE_OK',flush=True)
         page.locator('[aria-label="뒤로"]').click()
         page.locator('nav a.tutor').wait_for()
+        from urllib.parse import urlencode
+        page.goto(base+'intelligent-ui/?'+urlencode({'ssam':'1','course':'지수와 로그','unit':'로그의 뜻','scope':'math-powers:1,math-powers:2'}))
+        page.locator('.source5').get_by_text('지수와 로그',exact=False).wait_for()
+        page.locator('.source5').click()
+        page.get_by_text('선택 문항 · 2개',exact=True).wait_for()
+        page.locator('.quiz5 button').first.click()
+        page.get_by_role('button',name='답 확인',exact=True).click()
+        page.locator('.quiz5 [role=status]').wait_for()
+        page.get_by_role('button',name='다음 문항').click()
+        page.get_by_role('button',name='대화로 돌아가기').click()
+        assert page.locator('.lesson-ui canvas').count()==1
+        print('PASS_MOBILE_TUTOR_CONTEXT_AND_CHARACTER',width,flush=True)
         print('LESSON5_PASS',width,flush=True)
         page.close()
     browser.close()
