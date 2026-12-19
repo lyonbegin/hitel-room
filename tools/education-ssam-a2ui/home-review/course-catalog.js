@@ -651,6 +651,9 @@
     if(['week','pick','enroll','unpick'].includes(a)){
       const s=progressOf(c);
       if(a==='enroll'&&mine[c.id]){
+        if(window.SSAMMissionJourney?.linked(c.id)){
+          show('용돈미션에 참여 중이에요','<p>미션 관리에서 과목을 변경하거나 미션을 종료한 뒤 빼주세요.</p><button data-nav="missions">용돈미션 보기</button>');return true
+        }
         show('내 수업에서 빼기','<p>'+esc(title(c))+' 과정의 교재 선택과 주차별 진도가 삭제됩니다.</p>'+btn('취소','cancel')+btn('빼기','drop',c.id));return true;
       }
       if(a==='week'){
@@ -741,7 +744,7 @@
     return '<article class="sc-card kb-listing"><div class="kb-doc-lead">'+courseThumb(c)+
       '<div class="kb-grow">'+badge(c)+'<h2><button class="kb-title" data-sc-action="open" data-sc-id="'+esc(c.id)+'" aria-label="과정 보기 · '+esc(title(c))+'">'+esc(title(c))+'</button></h2>'+
       '<p>'+(first!==undefined?'연결 자료 후보 '+num(c)+'건':'4주 학습 계획')+'</p></div></div>'+
-      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 일정 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):'')+
+      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):'')+
       btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
   }
   function resultHtml(){
@@ -795,7 +798,7 @@
       '<article class="sc-card kb-detail-lead"><div class="kb-doc-lead">'+courseThumb(c)+'<div class="kb-grow"><div class="sc-tags"><span>'+esc(c.level==='공통·미지정'?'학년 공통':targetLabel(c))+'</span><span>'+esc(c.subject)+'</span></div>'+
       '<h2 class="sc-title">'+esc(title(c))+'</h2><p>'+esc(c.kind+' · '+c.goals.map(g=>goalText[g]).join(' / '))+'</p><p>'+progressOf(c).done.length+'주 완료</p></div></div>'+
       (d?'<p>선택 교재 · '+publicTitle(d)+'</p>':'')+
-      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 일정 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):
+      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):
         (mine[c.id]?btn('매일 일정 보기','schedule',c.id,'solid'):''))+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+'</div></article>'+
       plan(c)+sectionBooks(c)+related(c)+
       '<section class="sc-card"><h2>조사 참고 자료</h2>'+(refs||'<p>분류 범위의 빈 영역을 보완하기 위해 추가한 자체 과정입니다.</p>')+'</section>';
@@ -856,7 +859,15 @@
   ].join('');
   document.head.appendChild(style);
   addEventListener('hashchange',()=>{if(!['academies','academy-detail'].includes(currentMobileRoute()))clearPick()});
-  window.SSAMCourseCatalog={openById,list,detail,home,hub,rail,daily,shelf,searchBlock,courseInfo,myCourses,dailyPlan,updateDay,ensureMine,startMissionPick,clearPick,docs:docs.length,homeCard,profileSubject,profileOptions,count:courses.length,sourceCount:SOURCES.length,
+  window.SSAMCourseCatalog={
+    missionPicks:()=>picksFor(profile).map(c=>c.id),
+    missionCover:id=>lookup.has(id)?courseThumb(lookup.get(id)):'',
+    missionProgress:(id,week,day,done)=>{
+      const m=mine[id]; if(!m)return;
+      dailyPlan(id);
+      const d=m.days.find(x=>x.id==='day-'+(week*7+day+1));
+      if(d)updateDay(id,d.id,{...d,done});
+    },openById,list,detail,home,hub,rail,daily,shelf,searchBlock,courseInfo,myCourses,dailyPlan,updateDay,ensureMine,startMissionPick,clearPick,docs:docs.length,homeCard,profileSubject,profileOptions,count:courses.length,sourceCount:SOURCES.length,
     coveredSources:new Set(courses.flatMap(c=>c.sources)).size};
   if(currentMobileRoute()==='my-class')renderClass();
 })();

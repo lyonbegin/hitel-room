@@ -31,11 +31,11 @@ ALIASES={
  '@group':(HOME+'#together',[click('[data-group-action=detail]')]),
  '@grouppay':(HOME+'#together',[click('[data-group-action=list]'),click('[data-group-action=detail][data-group-id=g4]'),click('[data-group-action=pay]')]),
  '@grouplearn':(HOME+'#together',[click('[data-group-action=list]'),click('[data-group-action=detail][data-group-id=g4]'),click('[data-group-action=learn]')]),
- '@missionshare':(HOME+'#missions',[click('[data-mission-action=detail][data-mission-id=m1]'),click('[data-mission-action=share]')]),
- '@missionapprove':(HOME+'#missions',[click('[data-mission-action=detail][data-mission-id=m0]'),click('[data-mission-action=review-approval]')]),
- '@missiondetail':(HOME+'#missions',[click('[data-mission-action=detail][data-mission-id=m2]')]),
- '@missionpayout':(HOME+'#missions',[click('[data-mission-action=detail][data-mission-id=m3]'),click('[data-mission-action=payout]')]),
- '@missionfunded':(HOME+'#missions',[click('[data-mission-action=detail][data-mission-id=m2]')]),
+ '@missionshare':(HOME+'#missions/cases',[click('[data-wm=example][data-val="4"]'),click('[data-val=share]')]),
+ '@missionapprove':(HOME+'#missions/cases',[click('[data-wm=example][data-val="4"]'),click('[data-val=invite]')]),
+ '@missiondetail':(HOME+'#missions/cases',[click('[data-wm=example][data-val="8"]')]),
+ '@missionpayout':(HOME+'#missions/cases',[click('[data-wm=example][data-val="17"]')]),
+ '@missionfunded':(HOME+'#missions/cases',[click('[data-wm=example][data-val="8"]'),click('[data-val=people]')]),
 }
 PROBE="""p => {
  try {

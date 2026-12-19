@@ -1630,9 +1630,9 @@
     "route": "missions",
     "checks": [
       "#section-view h1~용돈미션",
-      "#section-view [data-mission-action=new]",
-      "#section-view .mission-card~문항",
-      "#section-view .mission-card~응원",
+      ".wm-tiles~미션 할래요",
+      "?",
+      ".wm-tiles~응원 요청",
       "?"
     ],
     "steps": []
@@ -1649,9 +1649,9 @@
     ],
     "route": "mission-new",
     "checks": [
-      "#mission-create [name=title]",
-      "#mission-create [name=course]",
-      "#mission-create [name=target]",
+      ".wm-book",
+      "?",
+      "?",
       "?",
       "?"
     ],
@@ -1669,11 +1669,11 @@
     ],
     "route": "@missionshare",
     "checks": [
-      "#mission-link",
-      "#section-view [data-mission-action=copy]",
-      "#section-view [data-mission-action=share-native]",
-      "#mission-link",
-      "?"
+      "#wm-url",
+      "[data-wm=native]",
+      ".wm-panel~링크에는",
+      "?",
+      ".wm-panel~휴대폰"
     ],
     "steps": []
   },
@@ -1689,9 +1689,9 @@
     ],
     "route": "@missionapprove",
     "checks": [
-      "#section-view h1~미션 승인 검토",
-      "#section-view [data-mission-action=approve]",
-      "#section-view [data-mission-action=reject]",
+      "[data-wm=respond]",
+      "?",
+      "?",
       "?",
       "?"
     ],
@@ -1709,10 +1709,10 @@
     ],
     "route": "@missiondetail",
     "checks": [
-      "#section-view .mission-progress",
-      "#section-view .mission-card~학습",
-      "#section-view .mission-card~문항",
+      ".wm-track",
       "?",
+      "?",
+      ".wm-tiles~오늘의 미션",
       "?"
     ],
     "steps": []
@@ -1729,9 +1729,9 @@
     ],
     "route": "@missionpayout",
     "checks": [
-      "#section-view h1~달성 후 지급",
-      "#section-view .mission-card~등록 수령처",
-      "#section-view [data-mission-action=pay]",
+      ".wm-hero~미션 성공",
+      "?",
+      "[data-wm=pay]",
       "?",
       "?"
     ],
@@ -1749,9 +1749,9 @@
     ],
     "route": "@missionfunded",
     "checks": [
-      "#section-view .mission-card~응원자",
-      "#section-view .mission-card~보호자",
-      "#section-view .mission-card~응원 친구",
+      ".wm-row~추가 응원",
+      ".wm-row~매주",
+      ".wm-hero~25,000원",
       "?",
       "?"
     ],
@@ -1769,8 +1769,8 @@
     ],
     "route": "missions",
     "checks": [
-      "#section-view .mission-card~응원",
-      "nav [data-nav=together]",
+      "?",
+      "?",
       "?",
       "?",
       "?"
