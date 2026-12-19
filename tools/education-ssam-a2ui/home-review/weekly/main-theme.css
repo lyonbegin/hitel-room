@@ -190,3 +190,20 @@ dialog::backdrop { background: #0006; }
 @media(prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto!important; animation-duration: .01ms!important; transition-duration: .01ms!important; }
 }
+
+/* Temporary, same-browser guardian review entry points. Real anchors preserve hash routing. */
+.parent-access { margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.parent-access-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.parent-access-title svg { width: 18px; height: 18px; color: var(--p); }
+.parent-access-title .badge { margin-left: auto; }
+.parent-access .parent-page-link { display: flex; text-align: center; text-decoration: none; margin-top: 10px; }
+.parent-access .parent-page-link svg { width: 16px; height: 16px; }
+.parent-access .parent-family-link { display: block; text-align: center; margin-top: 4px; }
+.parent-access>.sub:last-child { font-size: 12px; }
+.student-return { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; margin: -6px 0 8px; text-decoration: none; }
+.student-return svg { width: 16px; height: 16px; }
+
+.parent-preview { margin: 8px 0 0; }
+.parent-preview .parent-page-link { min-height: 40px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; text-decoration: none; }
+.parent-preview .parent-page-link svg { width: 16px; height: 16px; }
+.parent-preview .parent-page-link .badge { margin-left: auto; }

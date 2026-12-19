@@ -325,13 +325,32 @@ with sync_playwright() as engine:
         page.locator('header [data-m="leaveLesson"]').click()
         page.locator('dialog[open] [data-a="close"]').click()
         page.locator('nav [data-nav=missions]').click()
+        # The visible temporary parent link is a real, same-origin approval page.
+        page.locator('[data-parent-link]').wait_for()
+        assert page.locator('[data-parent-link]').get_attribute('href') == '#family'
         page.locator('[data-m="toInvite"]').click()
         page.locator('[data-m="send"]').click()
-        page.locator('header [data-m="help"]').click()
-        page.locator('dialog [data-m="go:family"]').click()
-        page.locator('main [data-m="go:support:0"]').click()
-        page.locator('[data-m="approve:0"]').click()
-        page.get_by_text('약속 완료 · 이미 답한 요청이에요.',exact=True).wait_for()
+        parent_link = page.locator('[data-parent-link]')
+        parent_link.wait_for()
+        assert parent_link.get_attribute('href') == '#support/0'
+        assert parent_link.get_attribute('target') == '_blank'
+        with page.context.expect_page() as opened:
+            parent_link.click()
+        parent = opened.value
+        parent.locator('[data-m="approve:0"]').wait_for()
+        assert parent.url.endswith('#support/0'), parent.url
+        assert parent.locator('[data-m="counter:0"]').is_visible()
+        assert parent.locator('[data-m="reject:0"]').is_visible()
+        parent.locator('[data-m="approve:0"]').click()
+        parent.get_by_text('약속 완료 · 이미 답한 요청이에요.',exact=True).wait_for()
+        # The other tab must get the updated approval from the shared local record.
+        page.wait_for_function("document.querySelector('[data-parent-link]')?.getAttribute('href') === '#family'")
+        assert page.evaluate("JSON.parse(localStorage.getItem('ssam-mission-v4-0')).people[0].status") == 'ok'
+        parent.locator('[data-student-link]').click()
+        parent.wait_for_url('**/#missions')
+        parent.locator('main h1').wait_for()
+        parent.close()
+        print('PASS_WEEKLY_DIRECT_GUARDIAN_LINK_APPROVAL_SYNC',width,flush=True)
         for scenario in range(1,26):
             page.locator('header [data-m="help"]').click()
             page.locator('dialog [data-m="go:lab"]').click()

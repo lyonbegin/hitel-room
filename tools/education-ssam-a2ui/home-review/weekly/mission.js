@@ -49,6 +49,24 @@ function saveM(){
  try{localStorage.setItem(key,JSON.stringify(m))}catch{toast('이 브라우저에는 기록이 저장되지 않아요.')}
 }
 const target=p=>'#'+(group?'demo'+group+'/':'')+p
+
+// A real URL opens the same saved mission in a separate tab on this browser.
+// No personal information or authorization token is encoded in the URL.
+function parentAccess(){
+ const waiting=!['new','ended','won','lost'].includes(m.phase)?m.people.findIndex(p=>p.status==='wait'&&!p.inviting):-1
+ const href=target(waiting>=0?'support/'+waiting:'family')
+ if(m.phase==='new')return '<div class="parent-preview"><a class="parent-page-link" data-parent-link href="'+href+'" target="_blank" rel="noopener">'+icon('people')+'<span>부모님 페이지 미리보기</span><span class="badge">임시 체험</span>'+icon('chev')+'</a></div>'
+ const label=waiting>=0?'부모님 승인 페이지 열기':'부모님 페이지 열기'
+ const explanation=waiting>=0?'부모님 화면에서 학습 조건을 확인하고 승인·변경·거절할 수 있어요.':'부모님 화면에서 후원 약속과 용돈 지급 내역을 확인할 수 있어요.'
+ return '<div class="parent-access"><div class="parent-access-title">'+icon('people')+'<b>부모님 페이지</b><span class="badge">임시 체험</span></div>'+sub(explanation)+
+ '<a class="parent-page-link btn light" data-parent-link href="'+href+'" target="_blank" rel="noopener">'+label+icon('chev')+'</a>'+
+ (waiting>=0&&m.people.length>1?'<a class="parent-family-link link" href="'+target('family')+'" target="_blank" rel="noopener">전체 후원자 보기</a>':'')+
+ '<p class="sub">같은 브라우저에서만 요청과 승인 기록이 연결돼요.</p></div>'
+}
+function studentReturn(){
+ return '<a class="student-return link" data-student-link href="'+target('missions')+'">'+icon('back')+'학생 용돈미션으로 돌아가기</a>'
+}
+
 function go(p,replace=false){
  if(page==='add'&&p!=='add')m.people=m.people.filter(p=>!p.inviting)
  dlg.close();saveM()
@@ -118,7 +136,7 @@ function planning(edit){
  const diff='<div class="toggle levels">'+levels.map((l,i)=>toggle('level:'+(i+1),l,p.level===i+1)).join('')+'</div>'
  const hero='<div class="welcome">'+art(true)+'<div class="eyebrow">우리 가족의 주간 약속</div><h2>매일 쌤과 공부하고<br>용돈을 받아요</h2></div>'
  display(heading(edit?'다음 주 약속':'용돈미션',edit?'go:promise':'',edit?'':steps(1)),
- (edit?msg('대표 후원자가 승인하면 다음 주 월요일에 바뀌어요.'):hero)+
+ (edit?msg('대표 후원자가 승인하면 다음 주 월요일에 바뀌어요.'):hero+parentAccess())+
  desc(edit?'다음 주 수업':!group&&!m.picked&&!state.rooms.length?'추천 수업으로 시작하기':'내 수업으로 미션 만들기',p.ids.length?link('expand',expanded?'접기':'수업 추가·변경'):'')+picks+
  desc('하루 공부량',link('calendar','주간 계획 보기'))+diff+
  '<div class="estimate" aria-live="polite">'+(p.ids.length?'<b>평일 약 '+mins+'분</b>'+sub(p.ids.map(i=>{const t=spec(p,i,0);return courses[i][0]+' '+t.qty+t.unit}).join(' · ')):'수업을 하나 이상 선택해 주세요.')+'</div>'+
@@ -141,7 +159,7 @@ function invite(addOnly=false){
  (people.length?people.map(p=>personRow(p,m.people.indexOf(p),true)).join(''):b('person:new','후원자 선택','btn light'))+
  sub('첫 후원자가 학습 조건을 확인해요. 추가 후원자는 각자 금액과 횟수를 정할 수 있어요.')+
  memo('letter','함께 보낼 말',m.note)+link('compose','쌤에게 문장 추천받기')+
- msg('주중에 승인하면 다음 월요일부터 시작해요. 이 목업에서는 같은 브라우저의 후원자 화면으로만 전달돼요.'),
+ msg('주중에 승인하면 다음 월요일부터 시작해요. 요청하면 학생 화면에 부모님 승인 페이지 링크가 나타나요. 같은 브라우저에서만 체험할 수 있어요.'),
  '<div class="summary"><span>'+people.length+'명에게 요청</span><b>'+won(total(people))+'</b></div>'+b('send',people.length===1?esc(people[0].name)+'에게 요청하기':'용돈 요청하기'),false)
 }
 function personRow(p,i,edit=false){
@@ -196,8 +214,8 @@ function dashboard(){
  let body='',act=''
  if(m.phase==='pending'){
   body=hero('주간 약속 · '+won(total(all)),all.some(x=>x.status==='offer')?'새 조건이 왔어요':p.status==='no'?'다시 정해 볼까요?':'답장을 기다려요',p.status==='no'?'조건을 바꿔 다시 요청할 수 있어요.':'대표 후원자가 승인하면 시작해요.')+
-   desc('후원자 답장',link('go:add','후원자 추가'))+all.map((x,i)=>personRow(x,i)).join('')+
-   panel(planSummary(m.plan,true)+link('calendar','요일별 계획 보기'))+msg(esc(m.note))+'<p class="phoneReview">목업에서 답장하려면 위쪽 도움말(?)에서 후원자를 선택하세요.</p>'
+   parentAccess()+desc('후원자 답장',link('go:add','후원자 추가'))+all.map((x,i)=>personRow(x,i)).join('')+
+   panel(planSummary(m.plan,true)+link('calendar','요일별 계획 보기'))+msg(esc(m.note))
   act=all.some(x=>x.status==='offer')?b('personView:'+all.findIndex(x=>x.status==='offer'),'변경 조건 확인하기'):p.status==='no'?b('revise','신청 내용 수정하기'):b('go:promise','요청 내용 보기','btn light')
  }else if(m.phase==='warm'){
   body=hero('승인 완료 · '+won(total(approved(m))),fmt(m.week)+' 월요일에<br>시작해요','이번 주는 자유롭게 연습해요.',true)+desc('시작 전 연습',link('calendar','주간 계획'))+sub('연습 기록은 첫 주 달성률에 포함되지 않아요.')+m.plan.ids.map(i=>taskRow(freeTask(i))).join('')+line('첫 지급 요청일',fmt(add(m.week,6))+' 일요일')
@@ -231,7 +249,7 @@ function dashboard(){
   (end&&a.length?dailyFeedback(a):'')+
   (a.length?desc('오늘의 수업',link('go:week','일정 조정'))+a.map(t=>taskRow(t)).join(''):'')+weeklyCard()
  }
- display(top(),body,act)
+ display(top(),body+(m.phase==='pending'?'':parentAccess()),act)
 }
 function dailyFeedback(a){
  const misses=a.reduce((n,t)=>n+(t.miss?.length||0),0)
@@ -242,7 +260,7 @@ function promises(){
  const live=['active','warm','paused'].includes(m.phase)
  const ongoing=['pending','active','warm'].includes(m.phase)
  display(top(),hero(phase[m.phase],won(total(approved(m))),m.phase==='pending'?'승인된 금액 · 요청 '+won(total(m.people)):'승인한 후원자 '+approved(m).length+'명')+
- desc('후원자',ongoing?link('go:add','후원자 추가'):'')+m.people.map((p,i)=>personRow(p,i)).join('')+
+ desc('후원자',ongoing?link('go:add','후원자 추가'):'')+m.people.map((p,i)=>personRow(p,i)).join('')+parentAccess()+
  desc('학습 조건',link('calendar','계획 보기'))+planSummary()+sub('일요일까지 보충과 승인된 예외를 반영한 과제를 모두 마치면 지급을 요청해요.')+
  (m.change?msg('다음 주 변경 요청에 대한 답장을 기다리고 있어요.'):'')+
  (m.next?msg('다음 주부터 '+levels[m.next.plan.level-1]+' · 대표 후원 금액 '+won(m.next.amount)):'')+
@@ -362,7 +380,7 @@ function records(){
   return menu('go:report:'+i,span(r.week)+' · '+r.percent+'%',r.ok?owed?'대기 '+won(owed):'수령 '+won(got):'미달성')
  }).join('')
  display(top(),hero('지금까지 받은 용돈',won(paid),'기다리는 용돈 '+won(total(all)-paid),true)+
- desc('주간 기록','')+'<div class="chips">'+['전체','대기 중','받음'].map((v,i)=>toggle('filterMoney:'+i,v,filterMoney===i)).join('')+'</div>'+
+ parentAccess()+desc('주간 기록','')+'<div class="chips">'+['전체','대기 중','받음'].map((v,i)=>toggle('filterMoney:'+i,v,filterMoney===i)).join('')+'</div>'+
  (rows||msg('해당하는 기록이 없어요. 한 주를 마치면 공부 결과와 용돈 내역이 함께 표시돼요.')))
 }
 function progressRows(tasks){
@@ -378,7 +396,7 @@ function family(){
  const paid=m.history.flatMap((r,i)=>r.pay.map((p,j)=>({p,i,j,w:r.week})))
  const h=heading(page==='family'?'가족 후원함':'후원 약속',page==='family'?'':'go:family',tag('후원자'))
  if(page==='family'){
-  display(h,hero('가족 후원자 전용','응원할 약속을<br>확인해 주세요','이 기기에서만 체험할 수 있어요.',true)+
+  display(h,studentReturn()+hero('가족 후원자 전용','응원할 약속을<br>확인해 주세요','이 기기에서만 체험할 수 있어요.',true)+
   (m.phase==='new'||m.phase==='ended'?msg('새로 도착한 요청이 없어요.'):desc('내 이름 선택','')+ps.map((p,i)=>b('go:support:'+i,'<span class="avatar color'+i%3+'">'+esc(p.name.slice(0,1))+'</span><div class="grow"><b>'+esc(p.name)+'</b>'+sub((i===0?'대표 후원자':'추가 후원자')+' · '+term[p.status])+'</div><b>'+won(p.amount)+'</b>'+icon('chev'),'person')).join(''))+
   (paid.length?desc('용돈 지급 내역','')+paid.map(({p,i,j,w})=>menu('go:pay:'+i+':'+j,esc(p.name)+' · '+fmt(w)+' 주',term[p.status]+' · '+won(p.amount))).join(''):''),
   '',false);return
@@ -388,7 +406,7 @@ function family(){
  const tasks=roll(m)
  const reviews=isLead?m.issues.map((x,j)=>panel('<h3>'+days[x.day]+'요일 · '+({skip:'일정 제외',record:'기록 확인',review:'재확인'})[x.type]+'</h3>'+sub(esc(x.msg))+(x.key&&task(x.key)?line('강좌',courses[task(x.key).id][2]):'')+(x.answer?msg(x.answer):'<div class="pair mt">'+b('resolve:'+j+':0','반려','btn gray')+b('resolve:'+j+':1','승인')+'</div>'))).join(''):''
  const change=isLead&&m.change?panel('<h3>다음 주 변경 요청</h3>'+planSummary(m.change.plan,true)+line('주간 금액',won(m.change.amount))+'<div class="pair">'+b('change:0','거절','btn gray')+b('change:1','승인')+'</div>'):''
- display(h,hero(esc(p.name)+'에게 온 요청',won(p.amount),p.once?'한 주만':'매주 목표를 달성할 때',true)+
+ display(h,studentReturn()+hero(esc(p.name)+'에게 온 요청',won(p.amount),p.once?'한 주만':'매주 목표를 달성할 때',true)+
  (p.status==='wait'?msg(closed?'이번 주 요청이 마감됐어요.':esc(p.note||m.note)):'')+desc('약속한 학습 조건','')+
  (isLead?planSummary()+link('calendar','요일별 계획 확인'):sub('대표 후원자가 승인한 주간 계획을 모두 마치면 지급을 요청해요. 추가 후원자에게는 성공 여부만 표시돼요.'))+
  (p.status==='wait'&&closed?'':p.status==='wait'?sub('주중에 대표 후원자가 승인하면 다음 월요일에 시작해요. 승인 시 결제되는 금액은 없어요.')+
@@ -400,7 +418,7 @@ function family(){
 }
 function payView(){
  const r=m.history[arg],p=r?.pay[arg2];if(!p)return go('family',true)
- display(heading('용돈 보내기','go:family',tag('후원자')),hero(esc(p.name)+' · '+span(r.week),won(p.amount),'주간 목표 달성 · '+term[p.status],true)+
+ display(heading('용돈 보내기','go:family',tag('후원자')),studentReturn()+hero(esc(p.name)+' · '+span(r.week),won(p.amount),'주간 목표 달성 · '+term[p.status],true)+
  (p.status==='due'?msg('송금 절차를 체험하는 화면이에요. 실제 돈은 이동하지 않아요.')+memo('cheer','응원 한마디','이번 주도 정말 잘했어!'):msg(p.status==='sent'?'학생이 입금을 확인하면 수령 완료로 바뀌어요.':'학생이 용돈을 받았어요.')+(p.thanks?sub('학생의 답장 · '+esc(p.thanks)):'')),
  p.status==='due'?b('paid','송금 기록 남기기'):b('go:family','후원함으로'),false)
 }
