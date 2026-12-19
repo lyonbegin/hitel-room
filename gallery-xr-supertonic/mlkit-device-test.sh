@@ -87,6 +87,37 @@ for key in "${idle_keys[@]}"; do
 done
 adb shell dumpsys jobscheduler > evidence/mlkit-idle-config.txt 2>&1 || true
 grep -E 'ic_dit_inactivity_idle' evidence/mlkit-idle-config.txt || true
+# Start the public download request with the display awake, then allow natural idle.
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard || true
+adb shell svc power stayon true
+adb shell dumpsys power > evidence/mlkit-power-before.txt 2>&1 || true
+adb shell cmd netpolicy set restrict-background false
+adb shell dumpsys battery > evidence/mlkit-battery.txt
+adb shell dumpsys deviceidle > evidence/mlkit-idle.txt
+# Preserve service lifecycle logs from before instrumentation; package replacement
+# or process death can invalidate the SDK's remote binding.
+adb logcat -d -v threadtime > evidence/mlkit-logcat-before.txt
+adb shell dumpsys package com.google.android.tts > evidence/mlkit-package-before-test.txt 2>&1 || true
+adb shell dumpsys activity exit-info com.google.android.tts > evidence/mlkit-exit-before.txt 2>&1 || true
+adb shell cmd package query-services --brief -a android.speech.RecognitionService -p com.google.android.tts > evidence/mlkit-recognition-before.txt 2>&1 || true
+set +e
+(
+  set -o pipefail
+  timeout 300 adb shell am instrument -w -r -e class 'com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest#platformKoreanRecognition' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/platform-instrumentation.txt
+) &
+platform_pid=$!
+# Observe the request before sleeping; retain UI evidence for possible approval.
+for attempt in $(seq 1 30); do
+  adb logcat -d -s HITEL_MLKIT_TEST:I > evidence/mlkit-download-awake.txt
+  if grep -Fq PLATFORM_KOREAN_DOWNLOAD_REQUESTED evidence/mlkit-download-awake.txt; then
+    break
+  fi
+  if ! kill -0 "$platform_pid" 2>/dev/null; then break; fi
+  sleep 1
+done
+adb shell uiautomator dump /data/local/tmp/mlkit-download-window.xml || true
+adb pull /data/local/tmp/mlkit-download-window.xml evidence/mlkit-download-window.xml || true
 adb shell svc power stayon false
 adb shell input keyevent KEYCODE_SLEEP
 # Wait for asynchronous display/power transition before triggering scheduler idle.
@@ -113,15 +144,8 @@ done
 adb shell dumpsys jobscheduler > evidence/mlkit-jobs-before-instrumentation.txt 2>&1 || true
 grep -A 12 "IdleController:" evidence/mlkit-idle-trigger.txt || true
 grep -A 12 "IdleController:" evidence/mlkit-jobs-before-instrumentation.txt || true
-# Preserve service lifecycle logs from before instrumentation; package replacement
-# or process death can invalidate the SDK's remote binding.
-adb logcat -d -v threadtime > evidence/mlkit-logcat-before.txt
-adb shell dumpsys package com.google.android.tts > evidence/mlkit-package-before-test.txt 2>&1 || true
-adb shell dumpsys activity exit-info com.google.android.tts > evidence/mlkit-exit-before.txt 2>&1 || true
-adb shell cmd package query-services --brief -a android.speech.RecognitionService -p com.google.android.tts > evidence/mlkit-recognition-before.txt 2>&1 || true
-set +e
-timeout 300 adb shell am instrument -w -r -e class 'com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest#platformKoreanRecognition' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/platform-instrumentation.txt
-platform_rc=${PIPESTATUS[0]}
+wait "$platform_pid"
+platform_rc=$?
 timeout 900 adb shell am instrument -w -r -e class 'com.google.ai.edge.gallery.services.asr.ManagedMlKitDeviceTest#koreanBasicRecognition' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/mlkit-instrumentation.txt
 rc=${PIPESTATUS[0]}
 set -e
