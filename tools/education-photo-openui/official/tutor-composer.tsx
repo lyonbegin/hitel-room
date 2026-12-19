@@ -185,13 +185,6 @@ function Lesson(){
  const threads=useThreadList(s=>s.threads),select=useThreadList(s=>s.selectThread),fresh=useThreadList(s=>s.switchToNewThread);
  const incoming=[params.get("course"),params.get("unit")].filter(Boolean).join(" · ");
  const [panel,P]=useState(params.has("photo")?"photo":""),[level,L]=useState(getEffort),[context,C]=useState(incoming);
- const missionKey="ssam-week-tutor-v1";
- const missionAttempt=params.get("mission");
- const mission=(()=>{
-   if(!missionAttempt)return null;
-   try{const entry=JSON.parse(sessionStorage.getItem(missionKey)||"null");return entry?.attempt===missionAttempt&&entry.course===params.get("course")&&entry.topic===params.get("unit")?entry:null}catch{return null}
- })();
- const [missionReady,setMissionReady]=useState(false);
  const [typing,T]=useState(false);
  const [scope,Scope]=useState(params.get("scope")||"");
  const sourceKey="ssam:thread-source:";
@@ -222,13 +215,6 @@ function Lesson(){
  const key="ssam:draft:"+ (threadId||context||"free");
  const welcome=!messages.length&&!context&&!loading, speak=voice==="read",hearing=voice==="mic";
  const latest=messages.at(-1),answer=latest?.role==="assistant";
- const missionMessage=useRef(false);
- useEffect(()=>{
-   if(!mission||!missionMessage.current||running||failed||latest?.role!=="assistant"||!latest.content)return;
-   try{sessionStorage.setItem(missionKey+"-result",JSON.stringify({attempt:mission.attempt,threadId,at:Date.now()}));setMissionReady(true)}catch{}
- },[running,failed,latest?.id,threadId]);
- function returnMission(){silence();cancelMessage();location.href=root+"home-review/?browse=1#missions/study"}
-
  useEffect(()=>{
    const requested=params.get("thread");
    if(requested){
@@ -339,25 +325,17 @@ function Lesson(){
     if(failed&&latest?.role==="user")replace(messages.slice(0,-1));
     const prefix=context&&!messages.length?"[학습 자료: "+context+(scope?"; 문항 범위 "+scope:"")+"] ":"";
     if(prefix&&Array.isArray(content))content[0].text=prefix+content[0].text;
-    if(mission&&context===incoming)missionMessage.current=true;
     void processMessage({role:"user",content:typeof content==="string"?prefix+content:content});
     setText("");setPhotos([]);setError("");
  }
- function startMission(){
-   if(!mission||running||loading||pending)return;
-   setText("오늘 용돈미션은 "+mission.topic+" · "+mission.qty+mission.unit+"입니다. 한 번에 한 문제씩 출제하고 내 답을 확인해 주세요. 틀린 문제는 힌트와 다시 풀기를 통해 확인해 주세요.");
-   textarea.current?.focus();
- }
  const status=hearing?"듣는 중":speak?"설명을 읽고 있어요":pending?"사진 준비 중…":running?(answer?"답변을 작성하고 있어요":"생각 중…"):"";
  return createPortal(<div className="lesson-ui" data-thread={threadId} data-message={latest?.id}>
- <header><button aria-label="뒤로" onClick={()=>{silence();cancelMessage();if(mission)returnMission();else if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.href=root+"home-review/"}}><ChevronLeft/></button><b>1:1 쌤</b><button aria-label="새 대화" onClick={()=>change()}><Plus size={21}/></button><button aria-label="대화 목록" onClick={()=>P("list")}>목록</button></header>
+ <header><button aria-label="뒤로" onClick={()=>{silence();cancelMessage();if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.href=root+"home-review/"}}><ChevronLeft/></button><b>1:1 쌤</b><button aria-label="새 대화" onClick={()=>change()}><Plus size={21}/></button><button aria-label="대화 목록" onClick={()=>P("list")}>목록</button></header>
  {context&&<button className="source5" onClick={()=>P("book")}>{context}　›</button>}
  <div className={"actor5 "+(voice?"sound":welcome?"hello":past?"tiny":"mini")}><Buddy small={past&&!voice&&!welcome} state={hearing?2:speak?3:running?answer?3:2:feedback|| (panel==="photo"||photos.length?4:typing?2:focus?2:welcome?1:0)}/>
  {welcome&&!voice&&<h1>무엇이든 물어보세요</h1>}
  {voice&&<div className="wave5" ref={meter}>{Array.from({length:32},(_,i)=><i key={i}/>)}</div>}</div>
  <div className="foot5" ref={box}>
- {mission&&context===incoming&&<div className="mission5"><div><b>용돈미션</b> · {mission.qty}{mission.unit}</div><div>{!messages.length&&<button disabled={running||loading} onClick={startMission}>오늘 미션 시작</button>}<button disabled={running} onClick={returnMission}>{missionReady?"학습 결과 확인":"미션으로 돌아가기"}</button></div></div>}
-
  <div className="status5" role="status">{status}{answer&&!running&&!hearing&&<button onClick={read}><Volume2 size={16}/>{speak?"중지":"읽어 주기"}</button>}</div>
  {failed&&<div role="alert"><p>{failureMessage(failed)}</p><p>작성한 질문과 사진은 그대로 보관돼요.</p><button onClick={submit}>재시도</button></div>}
  {error&&<div role="alert">{error}</div>}

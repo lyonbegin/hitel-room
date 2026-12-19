@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const root=$('section-view'), C=window.SSAMCourseCatalog, key='ssam-study-rooms-2', DAY=86400000, E=esc;
-const money=n=>n.toLocaleString('ko-KR')+'원', date=t=>new Date(t).toLocaleDateString('ko-KR',{month:'long',day:'numeric',timeZone:'Asia/Seoul'}), now=()=>Date.now();
+const money=n=>n.toLocaleString('ko-KR')+'원', date=t=>new Date(t).toLocaleDateString('ko-KR',{month:'long',day:'numeric'}), now=()=>Date.now();
 const names=['민준','서연','지우','현우','수빈'], modes=['친구만','우리 학교','같은 교재','공개 모집'];
 const mine=()=>[...C.myCourses().map(c=>c.id),...enrolled().map(i=>'home-'+i)];
 function info(id){
@@ -11,43 +11,17 @@ function info(id){
 }
 const samples=['c0743',...['영어','국어','과학','사회','역사'].map(sub=>SSAMLibrary.c.find(a=>a[5]===sub&&a[2]==='중등'&&a[3]===2)?.[0])].filter(id=>id&&info(id));
 const rows=readStore(key,{}), first=samples[0];
-const marketFace=`<path fill="#5749ab" d="M9 35Q5 9 27 13Q38 17 46 12Q70 1 71 29Q71 38 78 45Q89 66 63 69Q55 69 49 80Q40 92 29 78Q24 69 14 69Q-6 65 4 48Z"/><circle cx="68" cy="17" r="7.5" fill="#b9e962"/><g fill="#e1f8c4"><rect x="27" y="37" width="5" height="10" rx="3"/><rect x="49" y="37" width="5" height="10" rx="3"/></g><path d="M35 52q5 6 11 0" stroke="#e1f8c4" stroke-width="2.8" fill="none" stroke-linecap="round"/>`
-function marketArt(mission){return `<svg aria-hidden="true" class="tg-art" viewBox="0 0 164 127">
-<path opacity="${mission?0:1}" fill="${mission?'#ddd7ff':'#d1f0ba'}" d="M22 127Q-14 65 30 28T164 6V127Z"/>
-<g transform="translate(${mission?'42 12':'20 13'}) rotate(-7 40 40)">${marketFace}</g>
-<path fill="none" stroke="#fbd046" stroke-width="5" d="M52 17l-5-8m15 4L61 2m10 13 5-9"/>
-${mission?`<g transform="rotate(7 90 89)"><rect x="40" y="73" width="92" height="48" rx="10" fill="#8472ec"/><path d="M44 83h83" stroke="#c6bfff" stroke-width="3"/><rect x="105" y="89" width="31" height="20" rx="6" fill="#4839a9"/><circle cx="115" cy="99" r="3" fill="#ffe678"/></g>
-<g fill="#ffcd4b" stroke="#fff0a9" stroke-width="3"><circle cx="37" cy="93" r="19"/><circle cx="137" cy="42" r="14"/></g>
-<path d="M26 88l6 13 5-14 5 14 5-13m-22 5h24m81-55 4 9 3-10 3 10 4-9m-15 4h16" stroke="#ad6100" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
-<path d="M24 38l3 9 9 3-9 3-3 10-3-10-9-3 9-3Z" fill="#fff"/>`:
-`<g transform="translate(93 34) scale(.79)">${marketFace}</g><path d="M119 34Q96 9 117 14Q129 10 127 22Z" fill="#df7364"/><path fill="#64a2ba" d="M47 85q-2-8 7-8h70q8 0 6 8l-6 38H54Z"/><circle cx="89" cy="100" r="6" fill="#d1f5b1"/>`}
-<g fill="#7261bf"><ellipse cx="${mission?58:49}" cy="93" rx="10" ry="7" transform="rotate(35 ${mission?58:49} 93)"/><ellipse cx="127" cy="86" rx="10" ry="7" transform="rotate(-35 127 86)"/></g></svg>`}
-
 function room(course,n=0,age=0,me=-1,id=crypto.randomUUID()){
  return {course,id,start:now()-age*DAY,me,n,total:50000,mode:0,log:[],chat:[],checks:{},answers:[],votes:[],muted:[],cheers:[]};
 }
-const bookTypes=['기출문제집','수능특강','교과서'];
-const offers=samples.map((c,i)=>({...room(c,[4,3,2,4,1,2][i],i+1,-1,'public'+i),mode:1+i%3,total:[50000,40000,30000,0,50000,40000][i],bookType:bookTypes[i%3]}));
-// Profile-based catalog recommendations are also offered as clearly labelled sample rooms.
-const profileOffers=new Map();
-function availableOffers(){
- const picks=profile?C.missionPicks().filter(id=>info(id)&&!samples.includes(id)).slice(0,6):[];
- picks.forEach((id,i)=>{if(!profileOffers.has(id))profileOffers.set(id,{...room(id,[4,3,2,3,1,2][i],i+1,-1,'sample-'+id),mode:1+i%3,total:[50000,40000,30000,35000,45000,40000][i],bookType:bookTypes[i%3]})});
- return [...picks.map(id=>profileOffers.get(id)),...offers];
-}
-const period=x=>[1,3,7,14].includes(x.period)?x.period:14; // Legacy rooms retain their original 14-day rule.
-const inviteCode=x=>x.code||('SSAM'+x.id.replace(/[^a-z0-9]/gi,'').slice(-8).toUpperCase());
-
-const activeKey='ssam-study-room-active-v2';
-const activeRoom=()=>{try{return rows[sessionStorage.getItem(activeKey)]}catch{return null}};
-const rememberRoom=x=>{try{if(x?.id)sessionStorage.setItem(activeKey,x.id);else sessionStorage.removeItem(activeKey)}catch{}};
-let r=activeRoom()||room(first),demo='',flash='',filter='전체',page='',loop,invited='',note='',last='',pendingCheck=null,query='',sort='deadline',entry='',entryError='';
-const save=()=>{if(!demo&&r.me>=0){rows[r.id]=r;rememberRoom(r);writeStore(key,rows)}};
-const closeAt=x=>x.start+period(x)*DAY, left=x=>Math.max(0,Math.ceil((closeAt(x)-now())/DAY)),closed=x=>x.n===5||!left(x);
+const offers=samples.map((c,i)=>({...room(c,[4,3,2,4,1,2][i],i+1,-1,'public'+i),mode:1+i%3,total:[50000,40000,30000,0,50000,40000][i]}));
+let r=room(first),demo='',flash='',filter='전체',page='',loop,invited='',note='',last='',pendingCheck=null;
+const save=()=>{if(!demo&&r.me>=0){rows[r.id]=r;writeStore(key,rows)}};
+const closeAt=x=>x.start+14*DAY, left=x=>Math.max(0,Math.ceil((closeAt(x)-now())/DAY)),closed=x=>x.n===5||!left(x);
 const age=x=>Math.max(0,Math.floor((now()-x.start)/DAY)), price=x=>x.total/5;
 const share=(x,count,index)=>Math.floor(x.total/count)+(index<x.total%count?1:0);
 const balance=x=>share(x,Math.max(x.n,1),Math.max(x.me,0))-price(x);
-const stamp=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()),who=i=>i===r.me?'나':names[i];
+const stamp=()=>new Date().toLocaleDateString('sv-SE'),who=i=>i===r.me?'나':names[i];
 const A='혼자 개설|기존 방 참여|친구 초대|참여자도 초대|다시 공유|비회원 초대장|동시 신청|마지막 자리 마감|공개로 전환|우리 학교|같은 교재|친구 탈퇴|정원 충족|마감 3일 전|마감 하루 전|혼자 마감|3명 정산|마지막 날 합류|중복 참여|방장 인계'.split('|');
 const B='첫날 공부|새 친구 참여|중간 합류|실력 진단|같이 시작|집중방 합류|집중 타이머|공부 초대|완료 인증|전원 완료|연속 달성|응원하기|문제 공유|친구의 설명|나도 궁금해요|쌤의 공동 풀이|개인 과외|서로 다른 진도|심화학습|기초 보충|결석 후 복귀|시험 일정 조율|함께 시험|나중에 응시|공동 오답 분석|내 오답 복습|자료 공유|대화 알림|신고와 차단|목표 제안|일정 투표|중도 탈퇴|용돈미션 연결|수료|다음 쌤'.split('|');
 const pagesA='plan detail invite invite invite detail detail full manage find find manage bill room room bill bill detail detail leave'.split(' ');
@@ -55,7 +29,7 @@ const pagesB='study room catchup diagnose focus focus focus friends study friend
 function example(code){
  const a=code[0]==='A',i=Number(code.slice(1));
  if(!(a?A:B)[i-1])return;
- demo=code;filter='전체';query='';sort='deadline';note='';
+ demo=code;filter='전체';note='';
  r=room(first,3,6,0);
  if(a){
   r.n=[0,2,1,2,3,3,4,5,2,2,3,3,5,3,4,1,3,2,2,3][i-1];
@@ -87,7 +61,7 @@ function example(code){
  }
  go((a?pagesA:pagesB)[i-1]);
 }
-const btn=(t,a,v='',cl='plain')=>'<button type="button" class="wm-btn '+cl+'" data-tg="'+a+'" data-v="'+E(v)+'">'+t+'</button>';
+const btn=(t,a,v='',cl='plain')=>'<button class="wm-btn '+cl+'" data-tg="'+a+'" data-v="'+E(v)+'">'+t+'</button>';
 const solid=(t,a,v)=>btn(t,a,v,'solid'), outline=(t,a,v)=>btn(t,a,v,'outline'), h=t=>'<h2>'+t+'</h2>', small=t=>'<p class="wm-note">'+t+'</p>',tag=t=>'<small class="wm-tag">'+t+'</small>',box=t=>'<section class="wm-panel">'+t+'</section>';
 const line=(t,v)=>'<div class="wm-row"><span>'+t+'</span><strong>'+v+'</strong></div>',link=(t,v)=>btn('<span>'+t+'</span><span>›</span>','go',v,'line');
 const hero=(k,t,d)=>'<div class="wm-hero"><div>'+k+'<strong>'+t+'</strong>'+d+'</div><div class="wm-art">'+document.querySelector('nav .fallback').outerHTML.replace(/style="[^"]*"/,'style="display:block;stroke:none"')+'</div></div>';
@@ -95,30 +69,12 @@ function book(id,sub=''){
  const c=info(id);
  return '<span class="wm-book"><span class="tg-cover">'+(id.startsWith('home-')?cover(bookRef(+id.slice(5)).i,bookRef(+id.slice(5)).j):C.missionCover(id))+'</span><span><b>'+E(c.title)+'</b><small>'+E(sub||c.book||c.focus)+'</small></span></span>';
 }
-const list=()=>Object.values(rows).filter(x=>x&&info(x.course)).reverse();
-const viewOffers=()=>availableOffers().filter(x=>!rows[x.id]&&!closed(x)&&!list().some(y=>y.course===x.course&&!y.finished));
-function matches(x){
- const c=info(x.course),text=[c.title,c.subject,c.focus,c.book,x.bookType,modes[x.mode]].filter(Boolean).join(' ').toLocaleLowerCase('ko-KR');
- const q=query.trim().toLocaleLowerCase('ko-KR');
- return (!q||q.split(/\s+/).every(t=>text.includes(t)))&&(filter==='전체'||filter==='한 자리'&&x.n===4||filter==='무료'&&!x.total||filter==='우리 학교'&&x.mode===1||filter==='같은 교재'&&x.mode===2||bookTypes.includes(filter)&&x.bookType===filter);
-}
-function marketList(){
- const found=viewOffers().filter(matches).sort((a,b)=>sort==='price'?price(a)-price(b)||closeAt(a)-closeAt(b):sort==='members'?b.n-a.n||closeAt(a)-closeAt(b):closeAt(a)-closeAt(b));
- return '<div class="tg-market-title">'+h('모집 중인 공부방')+'<select id="tg-sort" aria-label="공부방 정렬">'+[['deadline','마감순'],['price','낮은 가격순'],['members','참여 많은 순']].map(([v,t])=>'<option value="'+v+'" '+(v===sort?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
- '<div class="tg-filter" aria-label="공부방 필터">'+[['전체','전체'],['한 자리','한 자리 남음'],['우리 학교','우리 학교'],['같은 교재','같은 교재'],['무료','무료']].map(([v,t])=>btn(t,'filter',v,'chip'+(v===filter?' active':''))).join('')+btn((bookTypes.includes(filter)?filter:'교재별')+' ﹀','go','books','chip'+(bookTypes.includes(filter)?' active':''))+'</div>'+
- (filter==='우리 학교'?small(profile?E(profile.school)+' · 우리 학교 모집 예시':'학교·학년을 설정하면 학교 기준을 확인할 수 있어요.'):'' )+
- (query?'<div class="tg-search-caption">'+E(query)+' 검색 결과 '+found.length+'개 '+btn('검색 해제','clear-search')+'</div>':'')+
- (found.length?found.map(card).join(''):'<div class="tg-empty">'+h('조건에 맞는 공부방이 없어요')+small('다른 검색어 또는 필터를 선택해 보세요.')+outline('전체 공부방 보기','clear-filter')+'</div>');
-}
-function marketTabs(active){return '<div class="tg-market-tabs" aria-label="함께 메뉴">'+[['home','방 찾기'],['list','내 공부방']].map(([v,t])=>'<button class="wm-btn '+(active===v?'active':'')+'" data-tg="go" data-v="'+v+'" aria-pressed="'+(active===v)+'">'+t+'</button>').join('')+'</div>'}
-function marketActions(){return '<div class="tg-actions">'+solid('＋ 공부방 만들기','go','choose')+outline('초대 코드 입력','go','code')+'</div>'}
-function marketHero(){return btn('<span class="tg-banner-text"><strong>수강료는 <em>함께</em> 나누고<br>AI 과외는 <em>1:1로</em></strong><small>5명 모이면 수강료가 1/5</small></span>'+marketArt(false),'go','help','tg-banner')}
-function marketHome(){return marketTabs('home')+marketHero()+marketActions()+marketList()+(mine().length?h('내가 고른 쌤과 함께')+mine().slice(0,2).map(id=>btn(book(id),'pick',id,'select')).join(''):'')+link('받은 초대장','inbox')}
-function marketMine(all){return marketTabs('list')+(all.length?h('내 공부방')+all.map(card).join(''):'<div class="tg-empty">'+h('아직 참여한 공부방이 없어요')+small('듣고 싶은 강좌를 골라 친구와 수강료를 나눠 보세요.')+solid('모집 중인 공부방 찾기','go','home')+'</div>')+marketActions()+link('받은 초대장','inbox')}
-
+const icons=['M10 3a7 7 0 1 0 .1 0M15 15l6 6','M9 3a4 4 0 1 0 .1 0M2 21v-2a7 6 0 0 1 14 0v2M19 7v6m-3-3h6','M2 5h20v14H2zM2 5l10 8L22 5','M3 5q4-2 9 1 5-3 9-1v15q-5-2-9 0-5-2-9 0zM12 6v14'];
+const tiles=()=>'<div class="wm-tiles">'+[['빈자리 찾기','모집 중','find'],['친구와 시작','쌤 고르기','choose'],['초대장','받은 초대','inbox'],['내 공부방','이어서 공부','list']].map(([t,d,p],i)=>btn('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+t+'<small>'+d+'</small>','go',p,'tile')).join('')+'</div>';
+const list=()=>Object.values(rows).reverse();
 function card(x){
- const joined=x.me>=0,amount=x.total;
- return btn(book(x.course,(joined?(x.finished?'수료':age(x)+1+'일째 공부 중'):modes[x.mode]+' · '+(x.bookType||'공동 수강')))+'<div class="tg-roster"><span class="tg-bars" aria-hidden="true">'+Array.from({length:5},(_,i)=>'<i class="'+(i<x.n?'on':'')+'"></i>').join('')+'</span><small>'+x.n+'/5명</small><span class="tg-rate"><small>5명일 때</small> <b>'+money(price(x))+'</b></span></div>'+ '<div class="tg-roster"><span>'+tag(closed(x)?'모집 종료':(5-x.n)+'자리 남음')+' <small>'+ (closed(x)?'':left(x)===1?'내일 마감':left(x)+'일 뒤 마감')+'</small></span><small>'+ (joined?closed(x)?balance(x)&&!x.paid?'차액 확인':'정산 완료':'공부방 입장':'혼자 '+money(amount))+'</small></div>',joined?'open':'offer',x.id,'tg-card');
+ const joined=x.me>=0;
+ return btn(book(x.course,(joined?(x.finished?'수료':age(x)+1+'일째 공부 중'):modes[x.mode])+' · '+x.n+'/5명')+'<span class="tg-cost">'+tag(closed(x)?'모집 종료':(5-x.n)+'자리 · D-'+left(x))+'<b>'+(joined?closed(x)?balance(x)&&!x.paid?'차액 확인':'정산 완료':'초대하기 ›':x.total?'첫 납부 '+money(price(x)):'무료 스터디')+'</b></span>',joined?'open':'offer',x.id,'select');
 }
 function seats(){
  return '<div class="tg-seats">'+names.map((n,i)=>i<r.n?'<div><i>'+who(i)[0]+'</i>'+who(i)+(i===0?' · 방장':'')+'</div>':closed(r)?'<div><i>−</i>마감</div>':btn('<i>＋</i>초대','go','invite')).join('')+'</div>';
@@ -127,36 +83,15 @@ const feeTable=()=>h('마감 인원별 1인 수강료')+[5,4,3,2,1].map(n=>line(
 function summary(){
  const n=r.n+(r.me<0&&r.n<5?1:0),diff=share(r,n,r.me<0?n-1:r.me)-price(r);
  return line('전체 수강료 · 정원 5명',money(r.total))+line(r.me<0?'지금 낼 금액':'처음 낸 금액',money(price(r)))+line(closed(r)?'최종 부담금':'현재 인원 기준 · '+n+'명',money(diff+price(r)))+line(r.paid?'정산 완료':closed(r)?'추가 납부액':'예상 추가금',money(r.paid?0:diff))+
- small('개설 '+date(r.start)+' · 마감 '+date(closeAt(r))+' '+new Date(closeAt(r)).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'})+' 또는 5명 충족 시')+
- (!closed(r)&&r.total?small('개설 후 '+period(r)+'일 동안 모집해요. 혼자 마감하면 최대 '+money(r.total-price(r))+'을 더 내요. 자동 결제는 없어요.'):'');
+ small('개설 '+date(r.start)+' · 마감 '+date(closeAt(r))+' '+new Date(closeAt(r)).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+' 또는 5명 충족 시')+
+ (!closed(r)&&r.total?small('개설 후 14일 동안 모집해요. 혼자 마감하면 최대 '+money(r.total-price(r))+'을 더 내요. 자동 결제는 없어요.'):'');
 }
 function tabs(){
  return '<div class="tg-tabs">'+['공부방','일정','친구들','자료','대화'].map((t,i)=>{let v=['room','schedule','friends','materials','chat'][i];return btn(t,'go',v,page===v?'here':'plain')}).join('')+'</div>';
 }
 function shareURL(){
  const u=new URL(location.pathname,location.origin);u.search='?browse=1';
- u.hash='together/join/'+[r.id,r.course,r.start,r.n,r.total,r.mode,period(r)].join('~');return u.href;
-}
-function parseInvite(token){
- const [id,course,t,n,total,mode,days,...rest]=(token||'').split('~');
- if(rest.length||!/^[a-zA-Z0-9-]{1,50}$/.test(id)||!/^([cs]\d+|home-\d+)$/.test(course)||!info(course)||!/^\d{13}$/.test(t)||+t>now()+60000||!(/^[1-5]$/.test(n))||!/^\d{1,6}$/.test(total)||![0,30000,35000,40000,45000,50000].includes(+total)||!(/^[0-3]$/.test(mode))||(days!==undefined&&!/^(1|3|7|14)$/.test(days)))return null;
- return Object.hasOwn(rows,id)?rows[id]:{...room(course,+n,0,-1,id),start:+t,total:+total,mode:+mode,period:days===undefined?14:+days};
-}
-function redeem(raw){
- entry=raw.trim();entryError='';const code=entry.toUpperCase();
- if(!code){entryError='초대 코드를 입력해 주세요.';draw();return}
- const stored=list().find(x=>inviteCode(x)===code);
- if(stored){r=stored;rememberRoom(r);go('room');return}
- if(code==='SSAM25'){
-  r={...room(samples[3]||first,3,1,-1,'invite-example'),mode:0,period:7,code:'SSAM25'};go('detail');return;
- }
- try{
-  const u=new URL(entry,location.origin);
-  if(u.origin===location.origin&&u.pathname===location.pathname&&u.hash.startsWith('#together/join/')){
-   const parsed=parseInvite(u.hash.slice('#together/join/'.length));if(parsed){r=parsed;go(r.me>=0?'room':'detail');return}
-  }
- }catch{}
- entryError='초대 코드를 확인해 주세요. 다른 기기에서 받은 초대는 전체 링크를 붙여 넣어 주세요.';draw();
+ u.hash='together/join/'+[r.id,r.course,r.start,r.n,r.total,r.mode].join('~');return u.href;
 }
 function qr(url){
  const q=new StudyQR(-1,1);q.addData(url);q.make();let path='';
@@ -188,30 +123,31 @@ const explanation=i=>quiz()===prompts?explanations[i]:quiz()[i][1+i%2];
 const materials=()=>book(r.course)+line('이번 주 범위',E(topic()))+btn('공부방에 교재와 범위 공유','resource','','outline')+link('공유한 자료 확인','chat');
 const choices=(labels,act)=>labels.map((x,i)=>outline(x,act,i)).join('');
 function screen(){
- const c=info(r.course),all=list(),open=viewOffers(),n=r.n;
+ const c=info(r.course),all=list(),active=all.find(x=>!x.finished),open=offers.filter(x=>!rows[x.id]),n=r.n;
  const members=names.slice(0,n).map((_,i)=>who(i)), peer=members.find(t=>t!=='나')||'친구';
  const courseRow=id=>btn(book(id),'pick',id,'select');
  const goRoom=solid('공부방으로','go','room');
  switch(page){
  case 'cases':return h('모집과 정산 · 20')+A.map((t,i)=>btn('A'+(i+1)+'　'+t+'  ›','example','A'+(i+1),'line')).join('')+h('함께 공부하기 · 35')+B.map((t,i)=>btn('B'+(i+1)+'　'+t+'  ›','example','B'+(i+1),'line')).join('');
- case 'home':return marketHome();
- case 'list':return marketMine(all);
+ case 'home':return (active?hero('내 공부방 · '+active.n+'/5명',active.checks[stamp()]?.length===3?'오늘 공부 완료':'오늘도 같이 공부해요',E(info(active.course).title))+solid('공부방 들어가기','open',active.id):hero('함께 배우는 1:1 과외','친구와 바로 시작해요','먼저 공부하고 14일 동안 친구를 모아요.'))+tiles()+
+ (all.length?h('내 공부방')+all.slice(0,2).map(card).join(''):'')+
+ (mine().length?h('내가 고른 쌤과 함께')+mine().slice(0,2).map(courseRow).join(''):'')+
+ h('한 자리 남았어요')+open.filter(x=>x.n===4).map(card).join('')+link('빈자리 전체 보기','find')+h('같은 교재로 공부해요')+open.filter(x=>x.mode===2).map(card).join('')+btn('우리 학교 모집 보기 ›','filter','우리 학교','line');
+ case 'list':return all.map(card).join('')||small('아직 참여한 공부방이 없어요.')+link('빈자리 찾기','find')+link('친구와 시작하기','choose');
  case 'choose':return h('어떤 쌤과 공부할까요?')+(mine().length?mine().map(courseRow).join(''):small('먼저 함께 공부할 쌤을 골라주세요.'))+h('추천 쌤')+[...new Set([...samples,...C.missionPicks()])].slice(0,8).map(courseRow).join('')+outline('전체 과정에서 고르기','catalog');
- case 'find':return marketHome();
- case 'search':return h('공부방 검색')+'<form id="tg-search-form"><label for="tg-query">과목, 쌤, 강좌명, 교재</label><input id="tg-query" type="search" autocomplete="off" maxlength="80" value="'+E(query)+'" placeholder="예: 수학, 영어, 교과서">'+ '<button class="wm-btn solid" type="submit">검색</button></form>'+outline('취소','go','home');
- case 'books':return h('교재별 보기')+bookTypes.map(v=>btn(v,'filter',v,'line')).join('')+btn('같은 교재로 공부하는 방','filter','같은 교재','line')+outline('전체 보기','clear-filter');
- case 'help':return marketHero()+h('공동 수강 안내')+small('수강료는 모집 마감 인원으로 나누고, AI 수업은 각자 1:1로 진행해요.')+small('정원은 5명이며, 모집 종료 시 인원에 따라 차액을 확인해요. 공동 일정과 대화는 공부방에서 이용할 수 있어요.')+small('현재 참여, 결제, 초대 코드, 메시지는 브라우저 체험 기능이며 실제 결제나 기기 간 동기화는 이루어지지 않아요.')+solid('공부방 찾기','go','home');
- case 'code':return h('초대 코드 입력')+'<form id="tg-code-form"><label for="tg-entry">친구가 보낸 코드 또는 전체 초대 링크</label><input id="tg-entry" value="'+E(entry)+'" autocomplete="off" placeholder="초대 코드" maxlength="600">'+(entryError?'<p class="tg-error" role="alert">'+E(entryError)+'</p>':'')+box(tag('체험용 초대장 · SSAM25')+small('친구의 공부방 참여 조건을 확인해 보세요.')+btn('예시 코드 넣기','fill-code'))+'<button class="wm-btn solid" type="submit">초대장 확인</button></form>'+outline('취소','go','home');
+ case 'find':{
+ const found=open.filter(x=>filter==='전체'||modes[x.mode]===filter||filter==='한 자리'&&x.n===4||filter==='무료'&&!x.total);
+ return h('함께할 친구를 찾아요')+'<div class="wm-group">'+['전체','우리 학교','같은 교재','한 자리','무료'].map(v=>btn(v,'filter',v,'chip'+(v===filter?' active':''))).join('')+'</div>'+small(filter==='우리 학교'?E(profile?.school||'우리 학교')+' · 학교 일치 예시':filter==='같은 교재'?'교재 이름과 학습 범위를 확인해 주세요.':'첫 납부액은 전체 수강료의 1/5이에요.')+(found.map(card).join('')||small('조건에 맞는 빈자리가 없어요.'))+link('새 공부방 시작하기','choose')}
  case 'inbox':return h('받은 초대장')+small('친구가 보낸 링크를 열면 수업과 참여 조건을 확인할 수 있어요.')+open.slice(0,2).map((x,i)=>tag(names[i]+'님의 예시 초대')+card(x)).join('')+link('이미 참여한 방','list');
- case 'plan':return book(r.course)+h('모집 방식 정하기')+'<div class="tg-seg" aria-label="모집 방식">'+[[3,'공개 모집'],[0,'초대 전용'],[1,'우리 학교'],[2,'같은 교재']].map(([v,t])=>btn(t,'mode',v,r.mode===v?'active':'')).join('')+'</div>'+small(r.mode===0?'초대코드 또는 링크로만 참여하는 방이에요.':'방 찾기에 표시되며 친구에게 초대 링크도 보낼 수 있어요.')+h('모집 기간')+'<div class="tg-seg" aria-label="모집 기간">'+[1,3,7,...(period(r)===14?[14]:[])].map(v=>btn(v+'일','period',v,period(r)===v?'active':'')).join('')+'</div>'+line('방장인 나 포함','1/5명')+solid('내 수강료 확인','go','detail')+h('쌤이 준비한 4주 계획')+c.weeks.slice(0,4).map((w,i)=>line(i+1+'주차',E(w))).join('')+open.filter(x=>x.course===r.course).map(x=>h('이 쌤의 빈자리')+card(x)).join('');
- case 'detail':return book(r.course)+(r.me>=0?small('이미 참여한 공부방이에요.')+goRoom:closed(r)?screenFull():tag(modes[r.mode]+' · '+(n+1)+'/5명 (나 포함)')+small('지금 참여하면 바로 공부할 수 있어요. '+(n?'공부방 '+(age(r)+1)+'일 차':'오늘부터 모집 시작'))+box(line('나를 포함한 인원',(n+1)+'/5명')+line('현재 인원으로 마감하면',money(share(r,n+1,n)))+line('5명이 모이면',money(price(r)))+line('현재 예상 추가 부담',money(share(r,n+1,n)-price(r))))+summary()+solid(r.total?money(price(r))+' 납부하고 바로 시작 · 체험':'무료로 시작하기','join')+(n?btn('친구에게 다시 공유','go','invite'):'')+feeTable()+h('공동 학습 계획')+c.weeks.slice(0,4).map((w,i)=>line(i+1+'주차',E(w))).join(''));
+ case 'plan':return book(r.course)+h('쌤이 준비한 4주 계획')+c.weeks.slice(0,4).map((w,i)=>line(i+1+'주차',E(w))).join('')+h('누구와 공부할까요?')+modes.map((m,i)=>btn((i===r.mode?'● ':'○ ')+m,'mode',i,'line')).join('')+solid('수강료 확인','go','detail')+open.filter(x=>x.course===r.course).map(x=>h('이 쌤의 빈자리')+card(x)).join('');
+ case 'detail':return book(r.course)+(r.me>=0?small('이미 참여한 공부방이에요.')+goRoom:closed(r)?screenFull():tag(modes[r.mode]+' · '+n+'/5명')+small('지금 참여하면 바로 공부할 수 있어요. '+(n?'공부방 '+(age(r)+1)+'일 차':'오늘부터 모집 시작'))+summary()+solid(r.total?money(price(r))+' 납부하고 바로 시작 · 체험':'무료로 시작하기','join')+(n?btn('친구에게 다시 공유','go','invite'):'')+feeTable()+h('공동 학습 계획')+c.weeks.slice(0,4).map((w,i)=>line(i+1+'주차',E(w))).join(''));
  case 'full':return screenFull();
  case 'invite':{
  if(closed(r))return screenFull();
  const u=shareURL();
- return hero('친구 초대장','나랑 같이 공부할래?',(5-n)+'자리 남음 · 마감까지 '+left(r)+'일')+book(r.course)+line('친구의 첫 납부액',money(price(r)))+small('방장과 참여자 모두 초대할 수 있어요. 링크에는 현재 인원과 과정 정보만 담겨요. 다른 기기와 실시간으로 연결되지는 않아요.')+solid('카카오톡 · 휴대폰으로 공유','share')+'<a class="wm-btn outline" href="sms:?body='+encodeURIComponent('같이 공부할래? '+u)+'">문자로 초대</a>'+outline('링크 복사','copy')+box(line('초대 코드',E(inviteCode(r)))+small('코드는 이 브라우저에서 확인할 수 있으며, 다른 기기는 전체 링크를 이용해 주세요.')+outline('초대 코드 복사','copy-code'))+'<input readonly aria-label="초대 링크" value="'+E(u)+'">'+qr(u)+(r.me>=0?outline('친구가 참여한 상황 체험','add')+goRoom:link('참여 조건 확인','detail'))}
+ return hero('친구 초대장','나랑 같이 공부할래?',(5-n)+'자리 남음 · 마감까지 '+left(r)+'일')+book(r.course)+line('친구의 첫 납부액',money(price(r)))+small('방장과 참여자 모두 초대할 수 있어요. 링크에는 현재 인원과 과정 정보만 담겨요. 다른 기기와 실시간으로 연결되지는 않아요.')+solid('카카오톡 · 휴대폰으로 공유','share')+'<a class="wm-btn outline" href="sms:?body='+encodeURIComponent('같이 공부할래? '+u)+'">문자로 초대</a>'+outline('링크 복사','copy')+'<input readonly aria-label="초대 링크" value="'+E(u)+'">'+qr(u)+(r.me>=0?outline('친구가 참여한 상황 체험','add')+goRoom:link('참여 조건 확인','detail'))}
  case 'room':return tabs()+book(r.course,'공부방 '+(age(r)+1)+'일 차 · '+modes[r.mode])+(r.finished?link('수료 기록','finish'):studyBlock())+recruiting()+h('공부방 소식')+(r.log.slice(0,4).map(t=>small(E(t))).join('')||small('쌤이 이번 주 공부할 범위를 준비했어요.'))+link('함께 보는 시험','exam')+link('용돈미션 연결','mission')+link('공부방 관리','manage');
- case 'manage':return seats()+summary()+(!closed(r)?outline('친구 초대하기','go','invite')+(r.me===0&&r.mode!==3?outline('공개 모집으로 전환','public'):'')+(n>1?btn('한 명이 나간 상황 체험','drop'):'')+btn(period(r)+'일 마감 체험','expire'):'')+link('정산 내역','bill')+link('알림 · 신고 · 차단','safety')+link('공부방 나가기','leave')+feeTable();
+ case 'manage':return seats()+summary()+(!closed(r)?outline('친구 초대하기','go','invite')+(r.me===0&&r.mode!==3?outline('공개 모집으로 전환','public'):'')+(n>1?btn('한 명이 나간 상황 체험','drop'):'')+btn('14일 마감 체험','expire'):'')+link('정산 내역','bill')+link('알림 · 신고 · 차단','safety')+link('공부방 나가기','leave')+feeTable();
  case 'bill':return hero(closed(r)?'모집 종료 · '+n+'명':'모집 중 · '+n+'명',r.paid?'정산 완료':money(balance(r)),closed(r)?'남은 차액':'현재 예상 추가금')+summary()+(closed(r)&&balance(r)&&!r.paid?solid('차액 납부 체험','pay'):goRoom)+feeTable();
  case 'leave':return h('공부방을 나갈까요?')+small((r.me===0&&n>1?'서연님에게 방장 권한을 넘겨요. ':'')+'개인 학습 기록은 내 수업에 남아요. '+(closed(r)?'확정된 다른 참여자의 부담금은 바뀌지 않아요.':'모집 중인 빈자리는 다시 열려요.')+' 환불은 처리하지 않는 체험입니다.')+outline('계속 공부하기','go','room')+btn('나가기 확인','leave');
  case 'catchup':return hero('공부방 '+(age(r)+1)+'일 차','어디서 시작할까요?',E(topic()))+small('친구들 일정은 그대로 두고 내 진도만 정해요.')+outline('처음부터 차근차근','track','기초 보충')+outline('친구들 진도에 맞추기','track','함께 복습')+solid('쌤에게 진단받기','go','diagnose');
@@ -237,13 +173,13 @@ function screen(){
 function screenFull(){return h('모집이 끝났어요')+small('다른 방의 빈자리를 확인해 보세요.')+link('다른 공부방 찾기','find')}
 function clock(){let t=r.timer?Math.max(0,Math.floor((now()-r.timer)/1000)):0;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 
-const titles={home:'함께',cases:'상황별 보기',choose:'쌤 고르기',find:'빈자리 찾기',list:'내 공부방',inbox:'받은 초대장',plan:'공동 학습 계획',detail:'수강 조건 확인',full:'모집 종료',room:'우리 공부방',study:'오늘의 공부',manage:'모집 관리',bill:'수강료 정산',invite:'친구 초대',chat:'공부방 대화',friends:'친구들',schedule:'공동 일정',materials:'함께 보는 자료',focus:'집중 공부',search:'공부방 검색',books:'교재별 보기',help:'공동 수강 안내',code:'초대 코드 입력',safety:'안전 관리',mission:'용돈미션',vote:'목표와 일정',leave:'공부방 나가기',catchup:'진도 맞추기',diagnose:'실력 확인',exam:'확인 시험',result:'시험 결과',finish:'수료 기록',next:'다음 쌤'};
+const titles={home:'함께',cases:'상황별 보기',choose:'쌤 고르기',find:'빈자리 찾기',list:'내 공부방',inbox:'받은 초대장',plan:'공동 학습 계획',detail:'수강 조건 확인',full:'모집 종료',room:'우리 공부방',study:'오늘의 공부',manage:'모집 관리',bill:'수강료 정산',invite:'친구 초대',chat:'공부방 대화',friends:'친구들',schedule:'공동 일정',materials:'함께 보는 자료',focus:'집중 공부',safety:'안전 관리',mission:'용돈미션',vote:'목표와 일정',leave:'공부방 나가기',catchup:'진도 맞추기',diagnose:'실력 확인',exam:'확인 시험',result:'시험 결과',finish:'수료 기록',next:'다음 쌤'};
 function go(p){
  if(p!=='study')pendingCheck=null;
  const hash='together'+(p==='home'?'':'/'+p);
  if(location.hash==='#'+hash)draw();else location.hash=hash;
 }
-function restore(resetFilter=true){demo='';r=activeRoom()||list()[0]||room(first);note='';if(resetFilter){filter='전체';query='';sort='deadline'}}
+function restore(){demo='';r=list()[0]||room(first);note='';filter='전체'}
 function draw(){
  clearInterval(loop);
  if(currentMobileRoute()!=='together')return false;
@@ -261,13 +197,14 @@ function draw(){
   page='detail';
   if(invited!==token){
    invited=token;restore();
-   const parsed=parseInvite(token);if(!parsed)page='full';else{r=parsed;if(r.me>=0)page='room'};
+   const [id,course,t,n,total,mode]=(token||'').split('~');
+   if(!/^[a-zA-Z0-9-]{1,50}$/.test(id)||!/^([cs]\d+|home-\d+)$/.test(course)||!info(course)||!/^\d{13}$/.test(t)||+t>now()+60000||!(/^[1-5]$/.test(n))||![0,30000,40000,50000].includes(+total)||!(/^[0-3]$/.test(mode)))page='full';
+   else r=Object.hasOwn(rows,id)?rows[id]:{...room(course,+n,0,-1,id),start:+t,total:+total,mode:+mode};
   }
  }else invited='';
- if(page==='home'&&demo)restore();
- if(page==='home')last='';
- if(!['home','cases','choose','find','list','inbox','plan','detail','full','invite','next','search','books','help','code'].includes(page)&&r.me<0){
-  if(!demo&&list().length)r=activeRoom()||list()[0];else page='home';
+ if(page==='home'){restore();last=''}
+ if(!['home','cases','choose','find','list','inbox','plan','detail','full','invite','next'].includes(page)&&r.me<0){
+  if(!demo&&list().length)r=list()[0];else page='home';
  }
  if(page==='invite'&&!r.n)page='home';
  if(page==='detail'&&!r.n)r.start=now();
@@ -275,8 +212,7 @@ function draw(){
  root.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
  document.querySelectorAll('nav [aria-current]').forEach(el=>el.removeAttribute('aria-current'));
  document.querySelector('nav [data-nav=together]').setAttribute('aria-current','page');
- const top=['home','find','list'].includes(page);
- root.innerHTML='<div class="cat-head '+(top?'tg-head':'')+'">'+btn('‹ 뒤로','back')+'<h1>'+(top?'함께':titles[page])+'</h1>'+(top?'<button class="tg-profile" data-nav="profile">'+(profile?E(profile.school+' '+profile.grade+'학년'):'학교·학년 설정')+'</button>'+btn('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>','go','search','tg-head-icon').replace('<button ','<button aria-label="공부방 검색" ')+btn('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 1-1 2-1 2m0 3h.1"/></svg>','go','help','tg-head-icon').replace('<button ','<button aria-label="공동 수강 안내" '):'')+'</div><div class="wm tg '+(top?'tg-market':'')+'">'+
+ root.innerHTML='<div class="cat-head">'+btn('‹ 뒤로','back')+'<h1>'+titles[page]+'</h1></div><div class="wm tg">'+
  '<div class="wm-demo">'+(demo?tag(demo+' · '+(demo[0]==='A'?A:B)[+demo.slice(1)-1])+btn('다른 예시','go','cases')+btn('종료','exit'):tag('체험용 · 실제 결제 없음')+btn('상황별 보기 55 ›','go','cases'))+'</div>'+
  (flash||note?'<div role="status">'+E(flash||note)+'</div>':'')+screen()+'<div class="wm-foot">학습·참여·결제는 이 브라우저에서 체험할 수 있어요.</div></div>';
  flash='';note='';window.scrollTo(0,0);
@@ -294,32 +230,28 @@ document.addEventListener('click',async e=>{
  const {tg:a,v}=b.dataset;
  switch(a){
  case 'back':if(page==='home')return goMobileRoute('home');
-  if(['cases','list','inbox','choose','find','search','books','help','code'].includes(page))return go('home');
+  if(page==='cases'||page==='list'||page==='inbox'||page==='choose'||page==='find')return go('home');
   if(demo)return go('cases');
   return go(({room:'home',plan:'choose',detail:r.n?'find':'plan',invite:r.me<0?'detail':'room',diagnose:'catchup',result:'room',next:'finish'})[page]||'room');
- case 'go':if(v==='cases')restore();if(v==='code'){entry='';entryError=''}return go(v);
+ case 'go':if(v==='cases')restore();return go(v);
  case 'exit':restore();return go('home');
  case 'example':return example(v);
  case 'catalog':return goMobileRoute('discover');
  case 'filter':filter=v;return go('find');
- case 'clear-filter':query='';filter='전체';return go('find');
- case 'clear-search':query='';return go('find');
- case 'fill-code':entry='SSAM25';entryError='';$('tg-entry').value=entry;$('tg-entry').focus();return;
- case 'open':if(!rows[v])return go('list');r=rows[v];rememberRoom(r);return go('room');
- case 'offer':{const offer=availableOffers().find(x=>x.id===v);if(!offer)return;r=structuredClone(offer);return go('detail')}
+ case 'open':r=rows[v];return go('room');
+ case 'offer':r=structuredClone(offers.find(x=>x.id===v));return go('detail');
  case 'pick':{
   if(currentMobileRoute()!=='together')restore();
   const old=!demo&&list().find(x=>x.course===v&&!x.finished);
-  if(old){r=old;rememberRoom(r);flash='이미 참여한 공부방이에요.';return go('room')}
-  r={...room(v),period:3,mode:3};return go('plan')}
+  if(old){r=old;flash='이미 참여한 공부방이에요.';return go('room')}
+  r=room(v);return go('plan')}
  case 'mode':r.mode=+v;break;
- case 'period':if([1,3,7,14].includes(+v))r.period=+v;break;
  case 'join':{
-  if(r.me>=0){rememberRoom(r);return go('room')}
+  if(r.me>=0)return go('room');
   if(r.race){r.n=5;flash='다른 학생이 먼저 신청했어요. 납부액은 0원이에요.';return go('full')}
   if(closed(r))return go('full');
   const old=!demo&&list().find(x=>x.course===r.course&&!x.finished);
-  if(old){r=old;rememberRoom(r);flash='이미 같은 쌤과 공부하고 있어요.';return go('room')}
+  if(old){r=old;flash='이미 같은 쌤과 공부하고 있어요.';return go('room')}
   if(!r.n)r.start=now();
   r.me=r.n++;r.log.unshift('내가 참여했어요. 첫 납부 '+money(price(r)));
   if(!demo){if(r.course.startsWith('home-'))saveCourses([...new Set([...enrolled(),+r.course.slice(5)])]);else {C.ensureMine(r.course);C.dailyPlan(r.course)}}
@@ -327,11 +259,10 @@ document.addEventListener('click',async e=>{
  case 'add':if(!closed(r)){r.log.unshift(names[r.n]+'님이 초대에 응했어요.');r.n++}save();return go('room');
  case 'drop':if(r.n>1&&!closed(r)){r.n--;r.me=Math.min(r.me,r.n-1);flash='빈자리와 추가금을 갱신했어요.'}break;
  case 'public':r.mode=3;flash='공개 모집으로 전환했어요.';break;
- case 'expire':r.start=now()-period(r)*DAY;save();return go('bill');
+ case 'expire':r.start=now()-14*DAY;save();return go('bill');
  case 'pay':if(closed(r)&&!r.paid&&balance(r)>0){r.paid=true;flash='추가금 납부 체험을 마쳤어요.'}break;
- case 'leave':if(!demo){delete rows[r.id];rememberRoom(null);writeStore(key,rows)}
+ case 'leave':if(!demo){delete rows[r.id];writeStore(key,rows)}
  flash=r.me===0&&r.n>1?'서연님에게 방장을 넘기고 나왔어요.':'공부방에서 나왔어요.';restore();return go('home');
- case 'copy-code':try{await navigator.clipboard.writeText(inviteCode(r));flash='초대 코드를 복사했어요.'}catch{flash='표시된 초대 코드를 직접 복사해 주세요.'}break;
  case 'share':case 'copy':try{
   if(a==='share'&&navigator.share)await navigator.share({title:'쌤 · 친구 초대',text:'같이 공부할래?',url:shareURL()});
   else{await navigator.clipboard.writeText(shareURL());flash='초대 링크를 복사했어요.'}
@@ -363,12 +294,6 @@ document.addEventListener('click',async e=>{
  }
  save();draw();
 });
-document.addEventListener('change',e=>{if(e.target.id==='tg-sort'){sort=e.target.value;draw()}});
-document.addEventListener('submit',e=>{
- if(e.target.id==='tg-search-form'){e.preventDefault();query=$('tg-query').value.trim();filter='전체';go('find')}
- if(e.target.id==='tg-code-form'){e.preventDefault();redeem($('tg-entry').value)}
-});
 window.drawGroupRoute=draw;
- $('sheet')?.addEventListener('close',()=>{if(currentMobileRoute()==='together'&&['home','find','list'].includes(page))draw()});
 document.addEventListener('DOMContentLoaded',draw);
 })();
