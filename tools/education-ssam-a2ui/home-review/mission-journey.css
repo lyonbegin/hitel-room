@@ -95,13 +95,28 @@
 .mj-pagination b {font-size:13px;color:#555;white-space:nowrap}
 .mj-form {display:grid;gap:13px;margin:12px 0}
 .mj-form label {display:block;color:#383838;font-size:15px;font-weight:600}
-.mj-form :is(input:not([type=checkbox]),select) {
+.mj-form :is(input:not([type=checkbox]):not([type=hidden]),select,textarea) {
   display:block;width:100%;min-width:0;min-height:44px;margin-top:5px;
   border:1px solid #c8c8c8;border-radius:5px;background:white;padding:9px 10px;
   font:inherit;font-size:16px;color:#202020;
 }
 .mj-form .mj-check {display:flex;gap:8px;align-items:center}
 .mj-check input {width:18px;height:18px;accent-color:#00836c}
+.mj-select {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:42px;
+  padding:0 10px;
+  color:#343434;
+  font-size:15px;
+  font-weight:600;
+}
+.mj-select input {width:19px;height:19px;accent-color:#00836c}
+.mj-selection {position:sticky;bottom:76px;z-index:2;box-shadow:0 2px 10px #17244518}
+.mj-selection .mj-btn {width:100%;margin-top:8px}
+.mj-selected-list {border:1px solid #e2e2e2;border-radius:6px;padding:12px;color:#343434}
+.mj-selected-list summary {cursor:pointer;font-weight:600;line-height:1.5}
 .mj-preview {background:#f3f8f6;border-color:#c6dfd7;margin:0}
 .mj-error {color:#a52828;font-size:14px;margin:0}
 .mj-error:empty {display:none}

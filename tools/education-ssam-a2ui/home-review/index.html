@@ -279,7 +279,7 @@ nav a.tutor:not(:has(#face[data-ready=yes])) .fallback{view-transition-name:ssam
  body:has(.rem-print) .rem-print,body:has(.rem-print) .rem-print *{visibility:visible!important}
  body:has(.rem-print) .rem-print{position:absolute;top:0;left:0;width:100%;border:0;background:white}
 }
-</style><link rel="stylesheet" href="./curriculum.css"><link rel="stylesheet" href="./mobile-store.css?v=2"><link rel="stylesheet" href="./mobile-learning.css?v=1"><link rel="stylesheet" href="./mission-journey.css?v=1"><main><section id="myclass" hidden></section><section id="section-view" hidden></section><h1 class="store-sr-only">쌤 홈</h1>
+</style><link rel="stylesheet" href="./curriculum.css"><link rel="stylesheet" href="./mobile-store.css?v=2"><link rel="stylesheet" href="./mobile-learning.css?v=1"><link rel="stylesheet" href="./mission-journey.css?v=2"><main><section id="myclass" hidden></section><section id="section-view" hidden></section><h1 class="store-sr-only">쌤 홈</h1>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-sc-action="all">쌤 과정</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button data-nav="notifications" aria-label="알림"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6"/></svg></button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="강좌명, 교재명, 단원 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
 <div class="store-profile"><span>추천 기준</span><button id="profile"></button></div><div id="profile-context" hidden></div>
@@ -1448,7 +1448,8 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
    const id='m'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
    list.unshift({id,title:input.title,catalogId:input.catalogId,days:days.map(d=>({id:d.id,date:d.date,quantity:d.quantity})),
     target:days.reduce((n,d)=>n+d.quantity,0),amountGoal:input.amountGoal,minScore:input.minScore,start:input.start,end:input.end,
-    deadline:new Date(input.end+'T23:59:59').getTime(),state:'pending',supporters:[],recipient:'미등록',source:'내 쌤 일정 연결'});
+    deadline:new Date(input.end+'T23:59:59').getTime(),state:'pending',supporters:[],recipient:input.guardian,
+    message:input.message||'',source:'내 쌤 일정 연결'});
    selected=id;save();return {id};
   },
   open:id=>open(id)
@@ -1480,14 +1481,16 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
     note('학습 '+done(x)+'/'+x.target+(x.catalogId?'개 항목':'문항')+' · 목표 '+x.target+(x.catalogId?'개':'문항'))+
     note('응원금 '+money(total(x))+' · 응원자 '+x.supporters.length+'명')+
     (x.catalogId?note('연결한 쌤 · '+(course(x)?.title||'수업 확인 필요'))+
-      note('기간 '+x.start+' ~ '+x.end+' · 통과 기준 '+x.minScore+'점 · 희망 '+money(x.amountGoal)):'')+
+      note('기간 '+x.start+' ~ '+x.end+' · '+(x.minScore>0?'통과 기준 '+x.minScore+'점 · ':'')+'희망 용돈 '+money(x.amountGoal))+
+      note('요청한 보호자 · '+x.recipient)+(x.message?note('전한 말 · '+x.message):''):'')+
     actions((x.catalogId&&!course(x)?.enrolled?'':B(x.catalogId?'매일 일정':'연결 수업','study'))+(x.state==='pending'?B('승인 검토','review-approval'):'')+
-    (['funding','active'].includes(x.state)?B('응원 요청','share')+B('응원금 선결제','support'):'')+
+    (!x.catalogId&&['funding','active'].includes(x.state)?B('응원 요청','share')+B('응원금 선결제','support'):'')+
     (status(x)==='달성 · 지급 대기'?B('지급 확인','payout'):'')))+
     card('응원자 내역',x.supporters.map(s=>note(s.name+' · '+money(s.amount)+' · 예시 선결제')).join('')||note('아직 응원금이 없어요.'));
   }
   if(r==='mission-approve'){
-   html=head('미션 승인 검토','mission-detail')+card(x.title,note('목표 '+x.target+(x.catalogId?'개 항목':'문항')+' · 수령처 '+x.recipient)+
+   html=head('미션 승인 검토','mission-detail')+card(x.title,note('목표 '+x.target+(x.catalogId?'개 항목':'문항')+' · '+(x.catalogId?'요청한 보호자 ':'수령처 ')+x.recipient)+
+   (x.catalogId?note('희망 용돈 '+money(x.amountGoal)+' · '+x.start+' ~ '+x.end)+note('예시 보호자 화면에서 승인 또는 반려할 수 있어요.'):'')+
    actions(B('승인','approve')+B('반려','reject')));
   }
   if(r==='mission-support'){
@@ -1512,7 +1515,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
   if(a==='new'){route('mission-new');return}
   if(a==='detail'){open(id);return}
   if(a==='review-approval'){route('mission-approve');return}
-  if(a==='approve'&&x.state==='pending'){x.state='funding';open(x.id);return}
+  if(a==='approve'&&x.state==='pending'){x.state=x.catalogId?'active':'funding';open(x.id);return}
   if(a==='reject'&&x.state==='pending'){x.state='rejected';open(x.id);return}
   if(a==='support'){route('mission-support');return}
   if(a==='payout'){route('mission-payout');return}
@@ -1658,7 +1661,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  setInterval(tick,30000);
 })();
 </script>
-<script src="./library.js"></script><script src="./course-catalog.js?v=3"></script><script src="./mission-journey.js?v=1"></script><script src="./mobile-learning.js?v=1"></script>
+<script src="./library.js"></script><script src="./course-catalog.js?v=3"></script><script src="./mission-journey.js?v=2"></script><script src="./mobile-learning.js?v=1"></script>
 <script>
 // Keep the storefront presentation limited to the redesigned screens.
 function syncStoreView(){
