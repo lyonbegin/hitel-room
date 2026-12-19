@@ -62,3 +62,51 @@
 .wm-art i{z-index:1}
 .wm .wm-btn:focus-visible{outline:3px solid #196dbc;outline-offset:2px}
 .wm .wm-btn{scroll-margin-block:75px 160px}
+
+/* Allowance mission uses the same mobile shell as the class and tutor. */
+#section-view .wm:not(.tg){--g:#5844da;--border:#e8e7ef;--wm-ink:#232238}
+.wm:not(.tg) .wm-hero{background:linear-gradient(115deg,#f2efff,#e7e2ff);color:var(--wm-ink);border-radius:20px}
+.wm:not(.tg) .wm-tag{background:#efedff;color:#5944c0}
+.wm:not(.tg) .wm-btn.plain,.wm:not(.tg) .wm-row strong,.wm:not(.tg) .wm .line span:last-child{color:#5844c4}
+.wm:not(.tg) .wm-btn.outline{color:#5844c4;border-color:#dad4f5}
+.wm:not(.tg) .wm-btn.solid{border-radius:13px}
+.wm-tabs{display:flex;gap:24px;border-bottom:1px solid #eeedf4;margin-bottom:16px}
+.wm .wm-tab{position:relative;color:#747483;font-weight:700}
+.wm .wm-tab.active{color:#222136}
+.wm .wm-tab.active::after{content:"";height:3px;border-radius:3px;background:#262438;position:absolute;inset:auto 0 0}
+#section-view .wm .wm-section-title{padding:0;border:none;margin:16px 0 8px;gap:4px}
+#section-view .wm .wm-section-title h2{font-size:18px;margin:0}
+.wm:not(.tg) .wm-plan-courses{display:grid;gap:6px;max-height:250px;overflow:auto;overscroll-behavior:contain}
+.wm:not(.tg) .wm-plan-courses .select{margin:0;padding:8px 10px;border-radius:13px}
+.wm:not(.tg) .wm-plan-courses .wm-book{margin:0}
+.wm:not(.tg) .wm-plan-courses .kb-thumb{height:48px;width:36px}
+.wm:not(.tg) .wm-plan-courses .chosen{background:#f6f3ff;box-shadow:none}
+.wm-check{color:#5844da;font-size:20px;flex:none}
+.wm-levels{display:flex;gap:3px;padding:4px;background:#f4f3f8;border-radius:12px}
+.wm .wm-levels .chip{padding:8px 2px;flex:1;white-space:nowrap;border-radius:9px;border:0;text-align:center;font-size:13px}
+.wm:not(.tg) .wm-custom{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#55556a;gap:8px;margin:8px 0}
+.wm:not(.tg) .wm-custom input{width:52%;font-size:16px!important;padding:7px;margin:0}
+.wm-plan-action{background:#fff;position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:2;padding:8px 0;border-top:1px solid #eae8f1}
+.wm-plan-action .wm-row{padding:0;border:0;font-size:13px}
+.wm-plan-action .solid{margin:8px 0 0}
+.wm:not(.tg) .wm-today{flex-wrap:wrap;padding:16px;margin-bottom:12px}
+.wm-today>div:first-child{flex:1}
+.wm:not(.tg) .wm-today strong{font-size:clamp(19px,5.4vw,25px)}
+.wm-today .solid{margin:8px 0 0}
+.wm-ring{display:grid;place-items:center;width:76px;height:76px;background:conic-gradient(#5844da var(--pct),#ded8fa 0);flex:none;border-radius:100%}
+.wm-ring>div{display:grid;place-content:center;text-align:center;width:62px;height:62px;border-radius:100%;background:#f4f1ff}
+.wm-ring b{font-size:19px;line-height:1.3}
+.wm-ring small{font-size:10px;color:#6c6684}
+.wm:not(.tg) .wm-task{display:flex;width:100%;gap:6px;justify-content:space-between;border-bottom:1px solid #edeaf5;text-align:left;padding:7px 0}
+.wm-task .wm-book{flex:1;gap:8px;margin:2px 0}
+.wm-task .kb-thumb{width:36px;height:45px}
+.wm-task .wm-book b{font-size:14px}
+.wm-task .wm-task-meta{flex:none;max-width:42%;text-align:right;font-size:12px;color:#696879}
+.wm-task-meta b{color:#242238}
+.wm-week-card{border-radius:15px;background:#f6f5fb;padding:12px 14px;margin:18px 0}
+.wm-week-card .wm-row{border:0;padding:0}
+.wm-week-card .wm-section-title{margin:0!important}
+.wm:not(.tg) .wm-track{background:#ded9fa}
+.wm:not(.tg) .wm-week .wm-btn:not(.on){color:#55536b}
+.wm:not(.tg) .wm-week .wm-btn{border-radius:12px}
+@media(max-width:360px){.wm-ring{width:65px;height:65px}.wm-ring>div{width:53px;height:53px}.wm-task .kb-thumb{display:none}.wm .wm-levels .chip{font-size:12px}}

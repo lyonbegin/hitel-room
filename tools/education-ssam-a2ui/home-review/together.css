@@ -22,3 +22,52 @@
 .tg .wm-art svg{max-height:92px}
 .tg .wm-panel{overflow-wrap:anywhere}
 .tg .wm-panel .wm-btn{white-space:normal}
+
+/* Market and room discovery from the published SSAM mockup; existing room routes stay available. */
+#section-view .tg{--tg-purple:#5946df;--tg-green:#07785e;--tg-ink:#1e1e2b;--tg-muted:#606373;--tg-line:#ebebf1;--tg-tint:#efedff;color:var(--tg-ink)}
+#section-view .tg-head{gap:5px;align-items:center;flex-wrap:nowrap}
+#section-view .tg-head h1{font-weight:900;font-size:clamp(18px,5vw,24px);margin:0;white-space:nowrap}
+#section-view .tg-head .tg-profile{max-width:40%;width:auto;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.2;color:#606373;font-weight:600;border:0;border-left:1px solid #dcdde6;padding:0 7px;background:transparent}
+#section-view .tg-head .tg-head-icon{width:36px;min-width:32px;height:44px;min-height:44px;padding:5px;background:none;border:0;color:#30323c;display:grid;place-items:center;flex:none}
+#section-view .tg-head .tg-head-icon svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#section-view .tg-head>.wm-btn:first-child{font-size:13px;white-space:nowrap;max-width:62px;flex:none;padding:0 3px;min-height:44px}
+#section-view .tg .tg-market-tabs{display:flex;gap:24px;border-bottom:1px solid var(--tg-line);margin:0 0 18px;align-items:center}
+#section-view .tg .tg-market-tabs .wm-btn{flex:none;padding:0 2px;min-height:47px;font-weight:700;font-size:16px;position:relative;color:var(--tg-muted)}
+#section-view .tg .tg-market-tabs .active{font-weight:850;color:var(--tg-ink)}
+#section-view .tg .tg-market-tabs .active::after{content:"";height:3px;position:absolute;bottom:-1px;left:0;right:0;background:var(--tg-ink);border-radius:4px}
+#section-view .tg .tg-banner{display:block;position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:126px;border-radius:20px;background:#e6f8df;padding:17px 18px;color:#1b3540;text-align:left}
+#section-view .tg .tg-banner-text{display:block;position:relative;z-index:1;max-width:78%;font-size:15px}
+#section-view .tg .tg-banner-text strong{display:block;font-size:clamp(18px,5.4vw,24px);font-weight:850;letter-spacing:-.05em;line-height:1.32}
+#section-view .tg .tg-banner-text em{font-style:normal;color:var(--tg-green)}
+#section-view .tg .tg-banner-text small{display:block;margin-top:12px;color:#315641;font-size:14px;font-weight:650}
+#section-view .tg .tg-art{position:absolute;width:39%;height:auto;max-height:126px;right:0;bottom:0;z-index:0;pointer-events:none}
+#section-view .tg .tg-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 25px}
+#section-view .tg .tg-actions .wm-btn{margin:0;border-radius:14px;min-height:47px;font-size:14px;padding:7px 6px;background:var(--tg-purple);color:white;border:none;white-space:normal;text-align:center}
+#section-view .tg .tg-actions .outline{background:var(--tg-tint);color:#4b39c0}
+#section-view .tg .tg-market-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0 12px}
+#section-view .tg .tg-market-title h2{margin:0;font-size:20px;font-weight:850}
+#section-view .tg #tg-sort{width:auto;max-width:46%;margin:0;padding:6px 1px;border:0;background:transparent;font-size:13px;font-weight:650;min-height:38px;color:var(--tg-muted);text-align:right}
+#section-view .tg .tg-filter{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+#section-view .tg .tg-filter .wm-btn{min-height:36px;border-radius:99px;padding:6px 10px;color:#535664;background:white;border:1px solid #e5e5ee;white-space:nowrap;font-size:13px;font-weight:700}
+#section-view .tg .tg-filter .active{background:#262735;color:white;border-color:#262735}
+#section-view .tg .tg-card{display:block;width:100%;padding:19px 0 16px;margin:0;border-bottom:1px solid var(--tg-line);text-align:left;min-width:0;background:transparent}
+#section-view .tg .tg-card .wm-book{margin:0 0 9px;gap:12px}
+#section-view .tg .tg-card .wm-book b{font-size:17px;line-height:1.35;letter-spacing:-.03em}
+#section-view .tg .tg-roster{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-top:11px;flex-wrap:wrap}
+#section-view .tg .tg-roster small{font-size:13px;color:var(--tg-muted);font-weight:600}
+#section-view .tg .tg-rate{margin-left:auto;white-space:nowrap}
+#section-view .tg .tg-rate b{font-size:18px;color:var(--tg-purple);font-weight:850}
+#section-view .tg .tg-bars{display:inline-flex;align-items:center;gap:3px;flex:none}
+#section-view .tg .tg-bars i{width:11px;height:6px;border-radius:6px;background:#e7e7ef}
+#section-view .tg .tg-bars i.on{background:#7d6ae6}
+#section-view .tg .tg-card .wm-tag{font-size:12px;font-weight:700;background:#e3f7ef;color:#07745c;white-space:nowrap}
+#section-view .tg .tg-empty{padding:30px 7px 18px;text-align:center}
+#section-view .tg .tg-empty h2{font-size:18px;margin:0 0 9px}
+#section-view .tg .tg-search-caption{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#515160;font-size:13px;overflow-wrap:anywhere}
+#section-view .tg .tg-seg{display:flex;flex-wrap:wrap;gap:5px;padding:4px;background:#f1f2f7;border-radius:13px;margin:10px 0}
+#section-view .tg .tg-seg .wm-btn{flex:1 1 60px;min-height:44px;padding:8px 4px;border-radius:10px;color:var(--tg-muted);font-size:14px;font-weight:700;text-align:center}
+#section-view .tg .tg-seg .active{background:white;color:var(--tg-purple);box-shadow:0 1px 5px #22213717}
+#section-view .tg>.wm-btn.solid,#section-view .tg .tg-empty .solid,#section-view .tg :is(#tg-search-form,#tg-code-form) .solid{background:var(--tg-purple);border-color:var(--tg-purple);color:white;border-radius:14px}
+#section-view .tg .tg-error{font-size:14px;color:#b4432f;background:#fff5f3;padding:10px;border-radius:8px}
+#section-view .tg label{font-size:14px;font-weight:600}
+@media(max-width:380px){#section-view .tg-head .tg-profile{font-size:11px;max-width:32%}#section-view .tg .tg-banner{padding:15px 12px}#section-view .tg .tg-banner-text small{font-size:12px}#section-view .tg .tg-filter .wm-btn{padding:5px 8px;font-size:12.5px}#section-view .tg .tg-bars i{width:8px}#section-view .tg .tg-rate b{font-size:16px}#section-view .tg .tg-roster small{font-size:12px}}
