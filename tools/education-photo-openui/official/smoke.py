@@ -67,10 +67,10 @@ with sync_playwright() as p:
     # Real native input elements, SDK binary messages and exact API payload.
     pg.goto(demo,wait_until='domcontentloaded')
     pg.get_by_text('AI 쌤과 함께 풀어 볼까요?',exact=True).wait_for()
-    effort=pg.get_by_role('slider',name='추론 수준')
+    effort=pg.get_by_role('slider',name='설명 수준')
     assert effort.input_value()=='1'
     effort.focus();effort.press('End')
-    assert effort.get_attribute('aria-valuetext')=='max'
+    assert effort.get_attribute('aria-valuetext')=='최대한 자세히'
     pg.get_by_role('button',name='사진 첨부',exact=True).click()
     pg.get_by_role('button',name='카메라 촬영',exact=True).wait_for()
     assert pg.get_by_test_id('camera-input').get_attribute('capture')=='environment'
@@ -97,7 +97,7 @@ with sync_playwright() as p:
     image=with_photo['messages'][-1]['content'][1]
     assert image['type']=='image_url' and image['image_url']['url'].startswith('data:image/jpeg;base64,')
     assert pg.get_by_role('img',name='test-camera.png',exact=True).count()==1
-    pg.get_by_role('button',name='HIGH',exact=True).click()
+    pg.get_by_role('button',name='자세히',exact=True).click()
     pg.get_by_role('textbox',name='쌤에게 질문').fill('다음 단계가 궁금해요.')
     pg.get_by_role('button',name='보내기',exact=True).click()
     pg.wait_for_function("document.querySelectorAll('.openui-agent-thread-message-user, .openui-shell-thread-message-user').length===2")
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     print('PASS_TUTOR_PHOTO_CAMERA_ALBUM_MAX_HIGH_AND_HISTORY')
     if evidence:pg.screenshot(path=os.path.join(evidence,'tutor-history.png'),full_page=True)
     pg.goto(demo,wait_until='domcontentloaded')
-    assert pg.get_by_role('slider',name='추론 수준').get_attribute('aria-valuetext')=='high'
+    assert pg.get_by_role('slider',name='설명 수준').get_attribute('aria-valuetext')=='자세히'
     # Desktop welcome must expose the same composer (not an unmodified second input).
     pg.set_viewport_size({'width':1280,'height':900})
     pg.get_by_role('button',name='사진 첨부',exact=True).wait_for()
