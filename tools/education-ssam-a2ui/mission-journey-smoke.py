@@ -1,7 +1,7 @@
 """Exercise the weekly student and supporter flows in a fresh mobile browser."""
 import sys, os
 from playwright.sync_api import sync_playwright, expect
-url=sys.argv[1].rstrip('/')+'/ssam-demo/home-review/?browse=1#missions'
+url=sys.argv[1].rstrip('/')+'/ssam-demo/home-review/?browse=1#missions/home'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(**({'executable_path':os.environ['CHROMIUM_EXECUTABLE']} if os.getenv('CHROMIUM_EXECUTABLE') else {}))
     for width in [360,390,414]:
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
         title('조건 협의')
         click('agree')
         title('응원 약속')
-        page.goto(url.split('#')[0]+'&reload=1#missions',wait_until='domcontentloaded')
+        page.goto(url.split('#')[0]+'&reload=1#missions/home',wait_until='domcontentloaded')
         title('용돈미션')
         expect(page.locator('.wm')).to_contain_text('20,000원' if page.locator('.wm-week').count() else '적응 기간')
         for i in range(1,26):

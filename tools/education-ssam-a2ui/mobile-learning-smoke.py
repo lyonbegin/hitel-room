@@ -38,9 +38,14 @@ with sync_playwright() as pw:
         for i, route in enumerate(routes):
             errors.clear()
             page.goto(home + '?browse=1&layout=' + str(i) + '#' + route, wait_until='domcontentloaded')
-            page.locator('#section-view .cat-head .learn-menu').wait_for()
-            page.wait_for_function("document.querySelector('#section-view').dataset.learningRoute === currentMobileRoute()")
-            assert page.locator('#section-view .cat-head h1').is_visible(), route
+            if route in ('together','missions'):
+                page.wait_for_url('**/weekly/#'+route)
+                page.locator('nav [data-nav="'+route+'"][aria-current="page"]').wait_for()
+                assert page.locator('#section-view header h1').is_visible(), route
+            else:
+                page.locator('#section-view .cat-head .learn-menu').wait_for()
+                page.wait_for_function("document.querySelector('#section-view').dataset.learningRoute === currentMobileRoute()")
+                assert page.locator('#section-view .cat-head h1').is_visible(), route
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, route, 'overflow')
             assert not errors, (width, route, errors)
             if width == 390 and route in sample:
