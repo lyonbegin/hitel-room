@@ -15,10 +15,10 @@ function info(id){
  if(i<0)return C.courseInfo(id);
  if(!data[i])return null;
  const [subject,,title,focus]=data[i];
- return {id,subject,title,focus,book:catalogue[subject]?.[0]?.title||'',weeks:[title,focus,'응용 연습','오답 점검']};
+ return {id,subject,title,focus,book:bookRef(i).b.title,weeks:[title,focus,'응용 연습','오답 점검']};
 }
 const mine=()=>[...C.myCourses().map(x=>x.id),...enrolled().map(i=>'home-'+i)];
-const imageFor=id=>homeIndex(id)<0?C.missionCover(id):'<span class="kb-thumb">'+cover(homeIndex(id))+'</span>';
+const imageFor=id=>homeIndex(id)<0?C.missionCover(id):'<span class="kb-thumb">'+cover(bookRef(homeIndex(id)).i,bookRef(homeIndex(id)).j)+'</span>';
 const sampleIds=['수학','영어','국어','과학'].map(sub=>window.SSAMLibrary.c.find(r=>r[5]===sub&&r[2]==='중등'&&r[3]===2&&info(r[0]))?.[0]||window.SSAMLibrary.c.find(r=>r[5]===sub&&info(r[0]))?.[0]).filter(Boolean);
 const fresh=()=>({ids:[],level:2,amount:10000,state:'new',week:monday,part:0,day:weekday,done:{},people:[],history:[],message:'매일 꾸준히 공부할게요. 이번 주 미션에 성공하면 용돈으로 응원해 주세요!',mode:'기본',moves:{},demo:0});
 let s=readStore(K,null)||fresh(), view='home', selected='',draft=null, notice='',payIndex=0,filter='전체',extra=false,external=false;
@@ -85,7 +85,7 @@ function roll(){
 }
 const b=(label,a,cl='',v='')=>'<button type="button" class="wm-btn '+cl+'" data-wm="'+a+'" data-val="'+E(v)+'">'+label+'</button>';
 const go=(label,page,cl='')=>b(label,'go',cl,page), primary=(label,page)=>go(label,page,'solid');
-const note=t=>'<p class="wm-note">'+t+'</p>', h=t=>'<h2>'+t+'</h2>', panel=t=>'<section class="wm-panel">'+t+'</section>';
+const note=t=>'<p class="wm-note">'+t+'</p>', h=(t,id='')=>'<h2'+(id?' id="'+id+'"':'')+'>'+t+'</h2>', panel=t=>'<section class="wm-panel">'+t+'</section>';
 const row=(l,r)=>'<div class="wm-row"><span>'+l+'</span><strong>'+r+'</strong></div>';
 const list=(l,page,r='')=>go('<span>'+l+'</span><span>'+r+'  ›</span>',page,'line');
 const tag=t=>'<small class="wm-tag">'+t+'</small>';
@@ -142,7 +142,7 @@ function link(){
  const data={ids:s.ids,level:s.level,amount:s.amount,extra,token:s.token};
  url.hash='missions/invite/'+encodeURIComponent(JSON.stringify(data));return url.href;
 }
-const sendOptions=()=>panel(h('어떻게 보낼까요?')+note('카카오톡은 휴대폰 공유 메뉴에서 선택해 주세요. 링크에는 과목, 단계, 금액이 담깁니다.')+
+const sendOptions=()=>panel(h('어떻게 보낼까요?','wm-share-title')+note('카카오톡은 휴대폰 공유 메뉴에서 선택해 주세요. 링크에는 과목, 단계, 금액이 담깁니다.')+
  b('카카오톡 · 다른 앱으로 공유','native','solid')+'<a class="wm-btn outline" href="sms:?body='+encodeURIComponent(s.message+' '+link())+'">문자로 보내기</a>'+b('초대 링크 복사','copy','outline')+
  '<input aria-label="초대 링크" readonly id="wm-url" value="'+E(link())+'">');
 function statusView(){
@@ -198,7 +198,7 @@ function screen(){
  case 'money':return hero('매주 성공할 때마다','얼마씩 받고 싶어요?')+amount(s)+note('일요일마다 약속한 학습량을 채우면 지급을 요청해요.')+b('신청서 확인','letter','solid');
  case 'letter':return hero('열심히 공부할게요!',money(s.amount)+'씩 매주')+summary()+list('희망 금액 수정','money')+message('함께 보낼 메시지',s.message)+b('쌤이 메시지 써주기','compose','plain')+b('용돈 조르기','request','solid');
  case 'extra':return h('한 분 더 응원받기')+roster()+note('학습 조건은 그대로 유지돼요. 추가 응원자는 자신의 금액과 횟수를 정해요.')+b('응원 초대장 만들기','add','solid');
- case 'share':return hero('초대장을 준비했어요',money(s.amount)+' 응원 요청')+primary('상대방 화면 체험','invite')+list('요청 관리','status')+'<dialog id="wm-share"><div class="wm">'+sendOptions()+b('닫기','closeShare','plain')+'</div></dialog>'+b('카카오톡 · 문자 · 링크','openShare','solid');
+ case 'share':return hero('초대장을 준비했어요',money(s.amount)+' 응원 요청')+primary('상대방 화면 체험','invite')+list('요청 관리','status')+'<dialog id="wm-share" aria-labelledby="wm-share-title"><div class="wm">'+sendOptions()+b('닫기','closeShare','plain')+'</div></dialog>'+b('카카오톡 · 문자 · 링크','openShare','solid');
  case 'status':case 'counter':return statusView();
  case 'invite':return (external?note('외부 기기의 독립된 예시입니다. 답장은 원래 기기로 전송되지 않아요.'):'')+hero('함께 응원해 주세요','매일 공부할게요!',note(s.ids.map(id=>E(info(id).subject)).join(' · ')))+summary()+note(E(s.message))+
  (s.duplicate?note('이미 응답한 초대장이에요.'):b('응원 조건 확인하기','respond','solid')+(extra?'':list('다음에 할게요','reject')));
@@ -250,6 +250,14 @@ function draw(){
  if(mascot&&!faceCanvas.hidden&&faceCanvas.isConnected)mascot.pause();
  const route=currentMobileRoute();
  if(route!=='missions'&&!route.startsWith('mission-')&&route!=='legacy-missions')return false;
+ if(['mission-detail','mission-share'].includes(route)){
+  document.body.classList.remove('myview','down','nav-away','store-view');document.body.classList.add('sectionview');
+  root.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [aria-current]').forEach(n=>n.removeAttribute('aria-current'));
+  document.querySelector('nav [data-nav=missions]').setAttribute('aria-current','page');
+  root.innerHTML='<div class="cat-head"><button data-nav="home">‹ 홈</button><h1>이전 미션 링크</h1></div><div class="wm"><section class="wm-panel"><h2>상세 정보를 복원할 수 없어요</h2><p class="wm-note">이전 버전의 주소에는 현재 미션을 복원할 정보가 없어요. 용돈미션 홈에서 현재 상태를 확인해 주세요.</p><button class="wm-btn solid" data-nav="missions">용돈미션 홈으로</button></section></div>';
+  return true;
+ }
  const parts=location.hash.split('/');
  view=parts[1]|| (route==='mission-new'?'pick':'home');
  if(view==='invite'&&parts[2]&&ticket!==parts[2]){

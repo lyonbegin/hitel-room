@@ -7,7 +7,7 @@ const names=['민준','서연','지우','현우','수빈'], modes=['친구만','
 const mine=()=>[...C.myCourses().map(c=>c.id),...enrolled().map(i=>'home-'+i)];
 function info(id){
  if(!/^home-\d+$/.test(id))return C.courseInfo(id);
- const d=data[+id.slice(5)];return d&&{title:d[2],subject:d[0],focus:d[3],book:catalogue[d[0]]?.[0]?.title,weeks:[d[2],d[3],'응용과 실전','오답과 복습']};
+ const i=+id.slice(5),d=data[i];return d&&{title:d[2],subject:d[0],focus:d[3],book:bookRef(i).b.title,weeks:[d[2],d[3],'응용과 실전','오답과 복습']};
 }
 const samples=['c0743',...['영어','국어','과학','사회','역사'].map(sub=>SSAMLibrary.c.find(a=>a[5]===sub&&a[2]==='중등'&&a[3]===2)?.[0])].filter(id=>id&&info(id));
 const rows=readStore(key,{}), first=samples[0];
@@ -15,7 +15,7 @@ function room(course,n=0,age=0,me=-1,id=crypto.randomUUID()){
  return {course,id,start:now()-age*DAY,me,n,total:50000,mode:0,log:[],chat:[],checks:{},answers:[],votes:[],muted:[],cheers:[]};
 }
 const offers=samples.map((c,i)=>({...room(c,[4,3,2,4,1,2][i],i+1,-1,'public'+i),mode:1+i%3,total:[50000,40000,30000,0,50000,40000][i]}));
-let r=room(first),demo='',flash='',filter='전체',page='',loop,invited='',note='',last='';
+let r=room(first),demo='',flash='',filter='전체',page='',loop,invited='',note='',last='',pendingCheck=null;
 const save=()=>{if(!demo&&r.me>=0){rows[r.id]=r;writeStore(key,rows)}};
 const closeAt=x=>x.start+14*DAY, left=x=>Math.max(0,Math.ceil((closeAt(x)-now())/DAY)),closed=x=>x.n===5||!left(x);
 const age=x=>Math.max(0,Math.floor((now()-x.start)/DAY)), price=x=>x.total/5;
@@ -67,7 +67,7 @@ const line=(t,v)=>'<div class="wm-row"><span>'+t+'</span><strong>'+v+'</strong><
 const hero=(k,t,d)=>'<div class="wm-hero"><div>'+k+'<strong>'+t+'</strong>'+d+'</div><div class="wm-art">'+document.querySelector('nav .fallback').outerHTML.replace(/style="[^"]*"/,'style="display:block;stroke:none"')+'</div></div>';
 function book(id,sub=''){
  const c=info(id);
- return '<span class="wm-book"><span class="tg-cover">'+(id.startsWith('home-')?cover(+id.slice(5)):C.missionCover(id))+'</span><span><b>'+E(c.title)+'</b><small>'+E(sub||c.book||c.focus)+'</small></span></span>';
+ return '<span class="wm-book"><span class="tg-cover">'+(id.startsWith('home-')?cover(bookRef(+id.slice(5)).i,bookRef(+id.slice(5)).j):C.missionCover(id))+'</span><span><b>'+E(c.title)+'</b><small>'+E(sub||c.book||c.focus)+'</small></span></span>';
 }
 const icons=['M10 3a7 7 0 1 0 .1 0M15 15l6 6','M9 3a4 4 0 1 0 .1 0M2 21v-2a7 6 0 0 1 14 0v2M19 7v6m-3-3h6','M2 5h20v14H2zM2 5l10 8L22 5','M3 5q4-2 9 1 5-3 9-1v15q-5-2-9 0-5-2-9 0zM12 6v14'];
 const tiles=()=>'<div class="wm-tiles">'+[['빈자리 찾기','모집 중','find'],['친구와 시작','쌤 고르기','choose'],['초대장','받은 초대','inbox'],['내 공부방','이어서 공부','list']].map(([t,d,p],i)=>btn('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+t+'<small>'+d+'</small>','go',p,'tile')).join('')+'</div>';
@@ -105,6 +105,10 @@ function tutor(text){
 const topic=()=>info(r.course).weeks[Math.min(3,Math.floor(age(r)/7))]||info(r.course).focus;
 const done=()=>r.checks[stamp()]||[];
 const dayDone=()=>done().length===3;
+function checkPanel(i){
+ if(pendingCheck!==i||done().includes(i))return '';
+ return box(tag('완료 확인')+h(work[i])+small('1:1 쌤과 학습한 뒤, 실제로 마친 경우에만 완료를 기록해 주세요.')+tutor('1:1 쌤과 공부하기')+solid('학습 완료 확인','check-confirm',i)+outline('다음에 하기','check-cancel',i));
+}
 const studyBlock=()=>h('오늘의 공부')+small(E(topic())+' · '+E(r.track||'기본')+' 과정')+'<progress max="3" value="'+done().length+'"></progress>'+solid(dayDone()?'오늘 공부 완료 · 기록 보기':done().length?'이어서 공부하기':'오늘 공부하기','go','study')+link('친구와 집중하기','focus');
 function recruiting(){
  return h('함께 공부하는 친구들 · '+r.n+'/5명')+seats()+(closed(r)?
@@ -148,7 +152,7 @@ function screen(){
  case 'leave':return h('공부방을 나갈까요?')+small((r.me===0&&n>1?'서연님에게 방장 권한을 넘겨요. ':'')+'개인 학습 기록은 내 수업에 남아요. '+(closed(r)?'확정된 다른 참여자의 부담금은 바뀌지 않아요.':'모집 중인 빈자리는 다시 열려요.')+' 환불은 처리하지 않는 체험입니다.')+outline('계속 공부하기','go','room')+btn('나가기 확인','leave');
  case 'catchup':return hero('공부방 '+(age(r)+1)+'일 차','어디서 시작할까요?',E(topic()))+small('친구들 일정은 그대로 두고 내 진도만 정해요.')+outline('처음부터 차근차근','track','기초 보충')+outline('친구들 진도에 맞추기','track','함께 복습')+solid('쌤에게 진단받기','go','diagnose');
  case 'diagnose':return h('한 문제로 시작해요')+small(quiz()[0][0])+choices(quiz()[0].slice(1),'diagnose');
- case 'study':return book(r.course)+tag(E(r.track||'기본')+' · 나만의 진도')+h(E(topic()))+small(r.track==='심화'?'풀이 방법 두 가지를 비교하고 응용 문제까지 도전해요.':r.track==='기초 보충'?'예제를 먼저 읽고 놓친 개념을 하나씩 익혀요.':'공동 목표에 맞춰 내 속도로 풀어요.')+work.map((t,i)=>btn((done().includes(i)?'✓ ':'○ ')+t+' · '+['10분',r.track==='심화'?'10문제':'5문제','3문제'][i],'check',i,'line')).join('')+small('항목을 눌러 완료를 기록하세요. 개인 점수와 오답은 공개되지 않아요.')+tutor('1:1 쌤에게 질문하기')+(dayDone()?box(tag('오늘 공부 완료')+link('친구들 활동 보기','friends')+link('용돈미션 확인','mission')):'')+link('진도 다시 맞추기','catchup')+link('함께 시험 보기','exam')+goRoom;
+ case 'study':return book(r.course)+tag(E(r.track||'기본')+' · 나만의 진도')+h(E(topic()))+small(r.track==='심화'?'풀이 방법 두 가지를 비교하고 응용 문제까지 도전해요.':r.track==='기초 보충'?'예제를 먼저 읽고 놓친 개념을 하나씩 익혀요.':'공동 목표에 맞춰 내 속도로 풀어요.')+work.map((t,i)=>btn((done().includes(i)?'✓ ':'○ ')+t+' · '+['10분',r.track==='심화'?'10문제':'5문제','3문제'][i],'check',i,'line')+checkPanel(i)).join('')+small('항목을 눌러 학습 방법을 확인하고, 학습을 마친 뒤 완료를 기록하세요. 개인 점수와 오답은 공개되지 않아요.')+tutor('1:1 쌤에게 질문하기')+(dayDone()?box(tag('오늘 공부 완료')+link('친구들 활동 보기','friends')+link('용돈미션 확인','mission')):'')+link('진도 다시 맞추기','catchup')+link('함께 시험 보기','exam')+goRoom;
  case 'schedule':return tabs()+h('이번 주 공동 목표')+small(E(r.goal||topic()))+line('공동 시험',E(r.testTime||'일요일 오후 7시'))+c.weeks.slice(0,4).map((w,i)=>line((i+1)+'주차',E(w))).join('')+link('목표와 일정 제안','vote')+link('내 진도 조정','catchup')+link('함께 시험 보기','exam')+link('과정 수료 확인','finish');
  case 'friends':return tabs()+h('오늘 함께한 친구들')+seats()+line('공부 완료',((r.everyone?n-1:Math.floor((n-1)/2))+(dayDone()?1:0))+'/'+n+'명')+line('전원 연속 완료',(r.streak||0)+'일')+members.map((m,i)=>i===r.me?line('나',dayDone()?'완료':'공부 중'):line(m+' · '+(r.everyone||members.filter(t=>t!=='나').indexOf(m)<Math.floor((n-1)/2)?'완료':'공부 중'),btn(r.cheers.includes(m)?'응원했어요':'응원하기','cheer',m))).join('')+solid('같이 집중하기','go','focus')+outline('공부 시작 권유하기','nudge')+(!closed(r)?link('친구 초대','invite'):'')+link('안전 관리','safety');
  case 'focus':return hero('함께 집중하기','<span id="tg-clock">'+clock()+'</span>',n>1?peer+'님과 각자의 문제를 풀어요.':'첫 집중 시간을 시작해 보세요.')+solid(r.timer?'집중 마치기':'집중 시작','timer')+line('누적 집중 시간',Math.floor((r.seconds||0)/60)+'분')+outline('친구에게 시작 알리기','nudge')+link('내 공부로 이동','study');
@@ -171,6 +175,7 @@ function clock(){let t=r.timer?Math.max(0,Math.floor((now()-r.timer)/1000)):0;re
 
 const titles={home:'함께',cases:'상황별 보기',choose:'쌤 고르기',find:'빈자리 찾기',list:'내 공부방',inbox:'받은 초대장',plan:'공동 학습 계획',detail:'수강 조건 확인',full:'모집 종료',room:'우리 공부방',study:'오늘의 공부',manage:'모집 관리',bill:'수강료 정산',invite:'친구 초대',chat:'공부방 대화',friends:'친구들',schedule:'공동 일정',materials:'함께 보는 자료',focus:'집중 공부',safety:'안전 관리',mission:'용돈미션',vote:'목표와 일정',leave:'공부방 나가기',catchup:'진도 맞추기',diagnose:'실력 확인',exam:'확인 시험',result:'시험 결과',finish:'수료 기록',next:'다음 쌤'};
 function go(p){
+ if(p!=='study')pendingCheck=null;
  const hash='together'+(p==='home'?'':'/'+p);
  if(location.hash==='#'+hash)draw();else location.hash=hash;
 }
@@ -178,6 +183,14 @@ function restore(){demo='';r=list()[0]||room(first);note='';filter='전체'}
 function draw(){
  clearInterval(loop);
  if(currentMobileRoute()!=='together')return false;
+ if(/^#group-/.test(location.hash)){
+  page='legacy';document.body.classList.remove('myview','down','nav-away','store-view');document.body.classList.add('sectionview');
+  root.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
+  document.querySelectorAll('nav [aria-current]').forEach(el=>el.removeAttribute('aria-current'));
+  document.querySelector('nav [data-nav=together]').setAttribute('aria-current','page');
+  root.innerHTML='<div class="cat-head"><button data-nav="home">‹ 홈</button><h1>이전 공부방 링크</h1></div><div class="wm tg"><section class="wm-panel"><h2>상세 정보를 복원할 수 없어요</h2><p class="wm-note">이전 버전의 주소에는 현재 공부방을 복원할 정보가 없어요. 함께 홈에서 내 공부방을 확인하거나 새로 시작해 주세요.</p><button class="wm-btn solid" data-nav="together">함께 홈으로</button></section></div>';
+  return true;
+ }
  const [,route,token]=location.hash.split('/');
  page=Object.hasOwn(titles,route)?route:'home';
  if(route==='join'){
@@ -255,7 +268,9 @@ document.addEventListener('click',async e=>{
   else{await navigator.clipboard.writeText(shareURL());flash='초대 링크를 복사했어요.'}
  }catch{flash='아래 링크를 길게 눌러 복사해 주세요.'}break;
  case 'diagnose':case 'track':r.track=a==='track'?v:+v?'기초 보충':'심화';save();return go('study');
- case 'check':if(!done().includes(+v)){r.checks[stamp()]=[...done(),+v];if(dayDone()){r.log.unshift('오늘 공부를 완료했어요.');record();flash='오늘 공부를 마쳤어요!'}}break;
+ case 'check':if(done().includes(+v)){flash='이미 완료한 항목이에요.'}else{pendingCheck=+v;flash=''}break;
+ case 'check-cancel':pendingCheck=null;break;
+ case 'check-confirm':if(pendingCheck===+v&&!done().includes(+v)){markLearningActivity();r.checks[stamp()]=[...done(),+v];pendingCheck=null;if(dayDone()){r.log.unshift('오늘 공부를 완료했어요.');record();flash='오늘 공부를 마쳤어요!'}}break;
  case 'cheer':if(!r.cheers.includes(v)){r.cheers.push(v);r.log.unshift(v+'님에게 응원을 보냈어요.')}break;
  case 'nudge':flash='친구들에게 함께 공부하자고 알렸어요. · 예시';r.log.unshift('같이 집중할 친구를 찾고 있어요.');break;
  case 'timer':if(r.timer){r.seconds=(r.seconds||0)+Math.floor((now()-r.timer)/1000);r.timer=0;flash='집중 기록을 저장했어요.'}else r.timer=now();break;

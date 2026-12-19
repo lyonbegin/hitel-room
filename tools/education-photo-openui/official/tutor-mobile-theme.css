@@ -92,6 +92,24 @@ html.lesson5 .openui-shell-thread-message-user__content {
   color: #172b25 !important;
 }
 html.lesson5 .openui-shell-thread-message-assistant__content:before {color: #007561}
+@media (max-width: 520px) {
+  html.lesson5 .lesson-ui :is(header button,.row5 button,.source5,.status5 button,.hitel-photo-preview button,.veil5 .close5) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html.lesson5 .lesson-ui .steps5 button {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+  }
+  html.lesson5 .lesson-ui .foot5 [role=alert] button {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .hitel-tutor-shell .hitel-effort-labels button {min-height: 44px}
+}
 @media (prefers-reduced-motion: reduce) {
   html.lesson5 .lesson-ui * {scroll-behavior: auto !important}
 }

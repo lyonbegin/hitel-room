@@ -478,7 +478,7 @@
   function courseInfo(id){
     const c=lookup.get(id);if(!c)return null;
     const book=docs.find(d=>d[0]===mine[id]?.book);
-    return {id:c.id,title:title(c),subject:c.subject,focus:c.focus,book:book?.[1]||'',weeks:weekly(c),enrolled:!!mine[id]};
+    return {id:c.id,title:title(c),subject:c.subject,focus:c.focus,book:book?displayDocTitle(book):'',weeks:weekly(c),enrolled:!!mine[id]};
   }
   function myCourses(){return Object.keys(mine).reverse().map(courseInfo).filter(Boolean)}
   function ensureMine(id){
@@ -549,7 +549,15 @@
   const courseCover=c=>refs(c).map(k=>bookCover(doc(k))).find(Boolean);
   const row=c=>quick(courseThumb(c)+'<span class="kb-grow">'+badge(c)+'<b>'+esc(title(c))+'</b><small>'+(refs(c).length?'연결 자료 후보 '+num(c)+'건':'4주 학습 계획')+'</small></span><span class="kb-next">›</span>','open',c.id,'kb-row');
   const heading=(t,action)=>'<div class="kb-heading"><h2>'+esc(t)+'</h2>'+action+'</div>';
-  const publicTitle=d=>esc(d[1].normalize('NFC'));
+  function displayDocTitle(d){
+    let value=String(d?.[1]||'').normalize('NFC').replace(/\s+/g,' ').trim();
+    value=value.replace(/\s*(?:OK|최종|수정)?\s*\.(?:indd|pdf)\b.*$/i,'');
+    value=value.replace(/\s*\((?:\d{4}[-.]\d{1,2}[-.]\d{1,2}|\d{1,2}:\d{2}:\d{2})[^)]*\)\s*$/g,'');
+    value=value.replace(/\s+(?:제작|수정|저장)\s*[:：]?\s*\d{4}[-.]\d{1,2}[-.]\d{1,2}.*$/,'');
+    return value.trim()||'자료 '+String(d?.[0]||'');
+  }
+  const publicTitle=d=>esc(displayDocTitle(d));
+  const sourceMeta=d=>'<details class="kb-source"><summary>원본 자료 정보</summary><p>원본명 · '+esc(String(d[1]).normalize('NFC'))+'</p><p>문서 번호 · '+esc(d[0])+(d[4]?' · 제작 정보 · '+esc(d[4]):'')+'</p></details>';
   const browseBook=(i,detail=false)=>quick(thumb(bookCover(docs[i]))+'<span class="kb-grow"><b>'+publicTitle(docs[i])+'</b><small>'+esc(docs[i][2])+' · 연결 과정 '+inverse[i].length+'개</small></span><span class="kb-next">›</span>','doc',String(i),detail?'kb-result':'kb-result kb-compact');
   let homeGoal='맞춤';
   const interests=['맞춤','내신','선행','심화','수능','대회','논술'];
@@ -583,11 +591,11 @@
   function hub(){
     const items=Object.keys(mine).reverse().map(id=>lookup.get(id)).filter(Boolean);
     return '<section class="kb-hub">'+heading('나의 쌤 과정',quick('과정 찾기 ›','all'))+
-      (items.map(c=>{const s=mine[c.id],d=docs.find(d=>d[0]===s.book);return '<div class="kb-course">'+row(c)+'<div class="kb-progress"><i style="width:'+s.done.length*25+'%"></i></div><p>'+s.done.length+' / 4주 완료'+(d?' · '+publicTitle(d):'')+'</p></div>'}).join('')||'<p>과정 상세에서 내 수업에 담고 주차별로 공부해 보세요.</p>')+
-      (saved.size?'<details><summary>저장한 과정 '+saved.size+'개</summary>'+[...saved].map(id=>row(lookup.get(id))).join('')+'</details>':'')+'</section>';
+      (items.map(c=>{const s=mine[c.id],d=docs.find(d=>d[0]===s.book);return '<div class="kb-course">'+row(c)+'<div class="kb-progress"><i style="width:'+s.done.length*25+'%"></i></div><p>'+s.done.length+' / 4주 완료'+(d?' · '+publicTitle(d):'')+'</p></div>'}).join('')||'<p>과정 상세에서 학습에 추가하고 주차별로 공부해 보세요.</p>')+
+      (saved.size?'<details><summary>관심 과정 '+saved.size+'개</summary>'+[...saved].map(id=>row(lookup.get(id))).join('')+'</details>':'')+'</section>';
   }
-  function findDocs(q){
-    const key=clean(q.normalize('NFC'));
+  function findDocs(q=''){
+    const key=clean(String(q||'').normalize('NFC'));
     return docs.map((_,i)=>i).filter(i=>!key||names[i].includes(key)||docs[i][0]===key);
   }
   function searchBlock(q,type){
@@ -599,14 +607,14 @@
   function showDoc(i){
     const d=docs[i],ids=inverse[i];if(!d)return;
     const b=bookCover(d);
-    show('교재와 연결된 과정','<div class="kb-doc"><div class="kb-doc-lead">'+thumb(b)+'<div><h3>'+publicTitle(d)+'</h3><p>'+esc([d[2],d[3],d[4]].filter(Boolean).join(' · '))+'</p></div></div><a target="_blank" rel="noopener noreferrer" href="https://www.scribd.com/document/'+d[0]+'">Scribd 문서 정보 ↗</a><p>제목과 분류에 따른 연결 후보입니다. 원문과 판본을 확인해 주세요.</p><h3>관련 과정 '+ids.length+'개</h3>'+ids.map(id=>quick(esc(title(lookup.get(id)))+'<small>'+esc(library.s[refs(lookup.get(id)).find(k=>Math.floor(k/10)===i)%10])+' ›</small>','fromdoc',id+'|'+i,'kb-result')).join('')+'</div>');
+    show('교재와 연결된 과정','<div class="kb-doc"><div class="kb-doc-lead">'+thumb(b)+'<div><h3>'+publicTitle(d)+'</h3><p>'+esc([d[2],d[3]].filter(Boolean).join(' · '))+'</p></div></div><a target="_blank" rel="noopener noreferrer" href="https://www.scribd.com/document/'+d[0]+'">Scribd 문서 정보 ↗</a><p>제목과 분류에 따른 연결 후보입니다. 원문과 판본을 확인해 주세요.</p>'+sourceMeta(d)+'<h3>관련 과정 '+ids.length+'개</h3>'+ids.map(id=>quick(esc(title(lookup.get(id)))+'<small>'+esc(library.s[refs(lookup.get(id)).find(k=>Math.floor(k/10)===i)%10])+' ›</small>','fromdoc',id+'|'+i,'kb-result')).join('')+'</div>');
   }
   function chosen(c){const id=state.book||mine[c.id]?.book;return id&&refs(c).find(k=>doc(k)[0]===id)!==undefined?docs.find(d=>d[0]===id):null}
   function resources(c){
     const query=clean(state.docQuery||'');
     const result=refs(c).filter(k=>(!state.match||state.match==='전체'||library.s[k%10]===state.match)&&(!query||names[Math.floor(k/10)].includes(query))&&(!state.docType||state.docType==='전체'||doc(k)[2]===state.docType));
-    const selected=chosen(c);
-    return (selected?'<div class="kb-selected">'+(mine[c.id]?.book===selected[0]?'선택한 자료':'살펴보는 자료')+'<b>'+publicTitle(selected)+'</b>'+(mine[c.id]?.book===selected[0]?btn('선택 해제','unpick'):btn('이 교재로 공부하기','pick',String(docs.indexOf(selected))))+'</div>':'')+
+    const selected=chosen(c),isCurrent=!!mine[c.id]&&mine[c.id].book===selected?.[0];
+    return (selected?'<div class="kb-selected">'+(isCurrent?'학습에 사용 중인 교재':'살펴보는 자료')+'<b>'+publicTitle(selected)+'</b>'+(isCurrent?btn('선택 해제','unpick'):btn(mine[c.id]?'이 교재로 변경':'이 교재로 학습에 추가','enroll-book',String(docs.indexOf(selected)))+btn('선택 취소','clear-pick'))+'</div>':'')+
     '<small class="kb-meta">검색 결과 '+fmt(result.length)+'건</small>'+
     result.slice(0,state.docLimit||8).map(k=>{const d=doc(k),i=Math.floor(k/10);
       return '<div class="kb-entry"><div class="kb-doc-lead">'+thumb(bookCover(d))+'<div><b>'+publicTitle(d)+'</b><small>'+esc(d[2])+' · '+esc(d[3])+' · '+esc(library.s[k%10])+'</small></div></div><div class="sc-actions">'+btn(d===selected?'선택 중':'교재 선택','pick',String(i))+
@@ -622,7 +630,7 @@
     const d=chosen(c),s=progressOf(c);
     const assigned=window.SSAMMissionJourney?.linkedTasks(c.id);
     const linkedPlan=assigned?'<section class="sc-card kb-plan"><h2>이번 주 용돈미션</h2>'+assigned.map(t=>'<p>'+esc(t.date.slice(5)+' · '+t.topic+' · '+t.quantity+t.unit+(t.done?' ✓':''))+'</p>').join('')+btn('미션에서 공부하기','schedule',c.id,'solid')+'</section>':'';
-    return linkedPlan+'<section class="sc-card kb-plan"><h2>4주 학습 계획</h2><p>주차를 선택하면 내 수업에 진도가 저장돼요.</p><ol class="sc-weeks">'+weekly(c).map((w,i)=>'<li><button data-sc-action="week" data-sc-id="'+i+'" aria-pressed="'+s.done.includes(i)+'"><i>'+(s.done.includes(i)?'✓':i+1)+'</i><span><b>'+(i+1)+'주</b>'+esc(w)+'</span></button>'+ask(c,w+(d?' · '+d[1]:''),'질문')+'</li>').join('')+'</ol></section>';
+    return linkedPlan+'<section class="sc-card kb-plan"><h2>4주 학습 계획</h2><p>주차를 선택해 학습 내용을 확인하고, 학습을 마친 뒤 완료를 기록하세요.</p><ol class="sc-weeks">'+weekly(c).map((w,i)=>'<li><button data-sc-action="week" data-sc-id="'+i+'" aria-pressed="'+s.done.includes(i)+'"><i>'+(s.done.includes(i)?'✓':i+1)+'</i><span><b>'+(i+1)+'주</b>'+esc(w)+'</span></button>'+ask(c,w+(d?' · '+displayDocTitle(d):''),'질문')+'</li>').join('')+'</ol></section>';
   }
   function menuBar(){
     return '<div class="kb-chips">'+[['과정 전체','all'],['교재로 찾기','documents'],['신규 특강','new'],['교재 연결','linked']].map(([t,a])=>quick(t,a,'',(state.mode||'all')===a?'chosen':'')).join('')+'</div>';
@@ -648,23 +656,37 @@
     if(a==='open')return openById(id);
     
     if(a==='query'){enter({q:id});return true}
-    if(['all','documents','new','linked'].includes(a)){enter({mode:a,q:id});return true}
+    if(['all','documents','new','linked'].includes(a)){enter({mode:a,q:id||''});return true}
     if(a==='docmore'){state.docLimit=(state.docLimit||8)+8;persist();$('kb-resource').innerHTML=resources(c);return true}
-    if(['week','pick','enroll','unpick'].includes(a)){
-      const s=progressOf(c);
+    if(a==='week'){
+      const n=+id,s=progressOf(c),topic=weekly(c)[n],d=chosen(c);
+      show((n+1)+'주 학습','<p>'+esc(topic)+'</p><p>'+(s.done.includes(n)?'완료한 주차예요. 필요하면 완료를 취소할 수 있어요.':'1:1 쌤과 학습한 뒤 완료를 직접 확인해 주세요.')+'</p>'+ask(c,topic+(d?' · '+displayDocTitle(d):''),'1:1 쌤과 학습하기')+
+        (mine[c.id]?btn(s.done.includes(n)?'완료 취소':'학습 완료 확인','week-confirm',id,'solid'):btn('먼저 학습에 추가','enroll',c.id,'solid')));return true;
+    }
+    if(a==='week-confirm'){
+      if(!mine[c.id])return true;const s=mine[c.id],n=+id;
+      if(!s.done.includes(n))markLearningActivity();
+      s.done=s.done.includes(n)?s.done.filter(i=>i!==n):[...s.done,n];
+      if(Array.isArray(s.days))s.days.forEach(d=>{if(Math.floor((Number(d.id.slice(4))-1)/7)===n)d.done=s.done.includes(n)});
+      persistMine();if($('sheet').open)$('sheet').close();redraw();linkTutor();return true;
+    }
+    if(['pick','enroll','enroll-book','unpick','clear-pick'].includes(a)){
+      const s=progressOf(c),closeSheet=$('sheet').open;
       if(a==='enroll'&&mine[c.id]){
         if(window.SSAMMissionJourney?.linked(c.id)){
           show('용돈미션에 참여 중이에요','<p>미션 관리에서 과목을 변경하거나 미션을 종료한 뒤 빼주세요.</p><button data-nav="missions">용돈미션 보기</button>');return true
         }
-        show('내 수업에서 빼기','<p>'+esc(title(c))+' 과정의 교재 선택과 주차별 진도가 삭제됩니다.</p>'+btn('취소','cancel')+btn('빼기','drop',c.id));return true;
+        show('학습에서 빼기','<p>'+esc(title(c))+' 과정의 교재 선택과 주차별 진도가 삭제됩니다.</p>'+btn('취소','cancel')+btn('빼기','drop',c.id));return true;
       }
-      if(a==='week'){
-        s.done=s.done.includes(+id)?s.done.filter(i=>i!==+id):[...s.done,+id];
-        if(Array.isArray(s.days))s.days.forEach(d=>{if(Math.floor((Number(d.id.slice(4))-1)/7)===+id)d.done=s.done.includes(+id)});
+      if(a==='pick'){if(!docs[+id])return true;state.book=docs[+id][0]}
+      if(a==='clear-pick')state.book='';
+      if(a==='unpick'){state.book='';if(mine[c.id])mine[c.id].book=''}
+      if(a==='enroll-book'){
+        if(!docs[+id])return true;state.book=docs[+id][0];
+        if(mine[c.id])mine[c.id].book=state.book;else ensureMine(c.id);
       }
-      if(a==='pick')state.book=docs[+id][0];
-      if(a==='unpick')s.book=state.book='';
-      s.book=state.book||s.book;mine[c.id]=s;persistMine();persist();redraw();linkTutor();
+      if(a==='enroll'){s.book=state.book||s.book;mine[c.id]=s}
+      persistMine();persist();redraw();linkTutor();if(closeSheet)$('sheet').close();
       if(a==='pick')document.querySelector('.kb-selected')?.scrollIntoView({block:'center'});
       return true;
     }
@@ -689,7 +711,7 @@
     const link=document.querySelector('nav .tutor');
     const c=currentMobileRoute()==='academy-detail'&&lookup.get(state.selected);
     const d=c&&chosen(c);
-    if(link)link.href='../../intelligent-ui/?'+new URLSearchParams(c?{ssam:'1',course:c.title,unit:d?d[1]:c.focus}:{ssam:'1'});
+    if(link)link.href='../../intelligent-ui/?'+new URLSearchParams(c?{ssam:'1',course:c.title,unit:d?displayDocTitle(d):c.focus}:{ssam:'1'});
   }
   addEventListener('hashchange',linkTutor);
   document.addEventListener('DOMContentLoaded',linkTutor);
@@ -746,8 +768,8 @@
     return '<article class="sc-card kb-listing"><div class="kb-doc-lead">'+courseThumb(c)+
       '<div class="kb-grow">'+badge(c)+'<h2><button class="kb-title" data-sc-action="open" data-sc-id="'+esc(c.id)+'" aria-label="과정 보기 · '+esc(title(c))+'">'+esc(title(c))+'</button></h2>'+
       '<p>'+(first!==undefined?'연결 자료 후보 '+num(c)+'건':'4주 학습 계획')+'</p></div></div>'+
-      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):'')+
-      btn(saved.has(c.id)?'저장됨':'저장','save',c.id)+'</div></article>';
+      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 선택':'학습에 추가하고 선택','mission-pick',c.id,'solid'):'')+
+      btn(saved.has(c.id)?'관심 저장됨':'관심 저장','save',c.id)+'</div></article>';
   }
   function resultHtml(){
     if(state.mode==='documents'){
@@ -772,7 +794,7 @@
       select('학기','term',['전체','1','2','방학','0'],x=>x==='전체'?x:termLabel(x))+
       select('과목','subject',['전체',...subjects])+select('목표','goal',['전체',...goals],x=>x==='전체'?x:goalText[x])+
       select('과정 구분','kind',['전체','교과 과정','특별강좌'])+'</div>'+(state.mode==='new'?'</details>':''))+
-      '<div class="sc-actions">'+(state.mode==='documents'?'':btn(state.saved?'저장한 과정만 보는 중':'저장한 과정','saved'))+btn('필터 초기화','reset')+'</div></div>'+
+      '<div class="sc-actions">'+(state.mode==='documents'?'':btn(state.saved?'관심 과정만 보는 중':'관심 과정','saved'))+btn('필터 초기화','reset')+'</div></div>'+
       '<div id="sc-results">'+resultHtml()+'</div>';
   }
   function weekly(c){
@@ -800,8 +822,8 @@
       '<article class="sc-card kb-detail-lead"><div class="kb-doc-lead">'+courseThumb(c)+'<div class="kb-grow"><div class="sc-tags"><span>'+esc(c.level==='공통·미지정'?'학년 공통':targetLabel(c))+'</span><span>'+esc(c.subject)+'</span></div>'+
       '<h2 class="sc-title">'+esc(title(c))+'</h2><p>'+esc(c.kind+' · '+c.goals.map(g=>goalText[g]).join(' / '))+'</p><p>'+progressOf(c).done.length+'주 완료</p></div></div>'+
       (d?'<p>선택 교재 · '+publicTitle(d)+'</p>':'')+
-      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):
-        (mine[c.id]?btn('매일 일정 보기','schedule',c.id,'solid'):''))+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+(isPicking()?'':'<button data-tg="pick" data-v="'+esc(c.id)+'">함께 수강하기</button>')+'</div></article>'+
+      '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 선택':'학습에 추가하고 선택','mission-pick',c.id,'solid'):
+        (mine[c.id]?btn('매일 일정 보기','schedule',c.id,'solid'):''))+btn(saved.has(c.id)?'관심 저장 해제':'관심 과정 저장','save',c.id)+btn(mine[c.id]?'학습에서 빼기':'학습에 추가','enroll',c.id)+ask(c,d?displayDocTitle(d):c.focus)+(isPicking()?'':'<button data-tg="pick" data-v="'+esc(c.id)+'">함께 수강하기</button>')+'</div></article>'+
       plan(c)+sectionBooks(c)+related(c)+
       '<section class="sc-card"><h2>조사 참고 자료</h2>'+(refs||'<p>분류 범위의 빈 영역을 보완하기 위해 추가한 자체 과정입니다.</p>')+'</section>';
   }

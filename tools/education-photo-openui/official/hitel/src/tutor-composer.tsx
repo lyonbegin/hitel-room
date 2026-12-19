@@ -14,6 +14,24 @@ export function TutorUserMessage({message}:{message:Message}){
 
 type Photo = {name:string; url:string};
 const MAX_PHOTOS=3;
+const EFFORT_LABELS:Record<string,string>={
+  none:"바로 답변",low:"빠르게",medium:"차근차근",high:"자세히",xhigh:"깊이 있게",max:"최대한 자세히"
+};
+const EFFORT_GUIDE:Record<string,string>={
+  none:"짧고 바로 핵심만 답해요. 가장 빨라요.",
+  low:"기본 추천 · 필요한 설명을 빠르게 답해요.",
+  medium:"풀이 순서를 나눠 차근차근 설명해요.",
+  high:"예시와 자세한 풀이를 포함해 답변이 길어질 수 있어요.",
+  xhigh:"개념과 풀이를 깊이 있게 설명해 답변 시간이 더 걸려요.",
+  max:"가능한 한 자세히 설명해 답변 길이와 시간이 가장 길 수 있어요."
+};
+function effortLabel(level:string){return EFFORT_LABELS[level]||level}
+function failureMessage(error:unknown){
+  const message=String((error as {message?:unknown})?.message||error||"");
+  if(/network|fetch|connection failed|연결 실패|네트워크|timeout|시간 초과|5\d\d/i.test(message))return "네트워크 연결을 확인해 주세요. 일시적인 오류일 수도 있어요.";
+  if(/인증|설정|401|403|api[\s_-]?key|개인 API/i.test(message))return "AI 연결 설정을 확인해 주세요. 연결 정보가 없거나 올바르지 않을 수 있어요.";
+  return "AI 응답을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.";
+}
 async function preparePhoto(file:File):Promise<Photo>{
   if(!file.type.startsWith("image/")&&!/\.(heic|heif|jpg|jpeg|png|webp|gif)$/i.test(file.name))
     throw Error("이미지 파일을 선택해 주세요.");
@@ -94,10 +112,11 @@ function Original(){
   return <div className="openui-agent-thread-composer hitel-tutor-composer">
     <div className="hitel-tutor-input-frame">
       <div className="hitel-effort">
-        <label htmlFor="hitel-reasoning-effort">추론 수준 <strong>{effort.toUpperCase()}</strong></label>
-        <input id="hitel-reasoning-effort" aria-label="추론 수준" aria-valuetext={effort} type="range" min="0" max={EFFORTS.length-1} step="1" value={EFFORTS.indexOf(effort)}
+        <label htmlFor="hitel-reasoning-effort">설명 수준 <strong>{effortLabel(effort)}</strong></label>
+        <input id="hitel-reasoning-effort" aria-label="설명 수준" aria-valuetext={effortLabel(effort)} aria-describedby="hitel-effort-guide" type="range" min="0" max={EFFORTS.length-1} step="1" value={EFFORTS.indexOf(effort)}
           onChange={e=>{const level=EFFORTS[Number(e.target.value)];setEffort(level);setLevel(level);}}/>
-        <div className="hitel-effort-labels">{EFFORTS.map(l=><button key={l} type="button" className={l===effort?"active":""} onClick={()=>{setEffort(l);setLevel(l);}}>{l.toUpperCase()}</button>)}</div>
+        <div className="hitel-effort-labels">{EFFORTS.map(l=><button key={l} type="button" className={l===effort?"active":""} aria-pressed={l===effort} title={EFFORT_GUIDE[l]} onClick={()=>{setEffort(l);setLevel(l);}}>{effortLabel(l)}</button>)}</div>
+        <p id="hitel-effort-guide" className="hitel-attachment-status">{EFFORT_GUIDE[effort]}</p>
       </div>
       {photos.length>0&&<div className="hitel-photo-previews">{photos.map((p,i)=><div className="hitel-photo-preview" key={p.name+i}><img src={p.url} alt={p.name}/><button type="button" aria-label={p.name+" 삭제"} onClick={()=>setPhotos(old=>old.filter((_,k)=>k!==i))}><X size={15}/></button></div>)}</div>}
       {error&&<p role="alert" className="hitel-attachment-status">{error}</p>}
@@ -249,18 +268,18 @@ function Lesson(){
  <div className="foot5" ref={box}>
  {welcome&&!text&&!voice&&!photos.length&&<div className="ideas">{["공항에서 서울역까지","식당 전화 예약","주변 쿠폰"].map(t=><button key={t} onClick={()=>{setText(t);textarea.current?.focus()}}>{t}</button>)}</div>}
  <div className="status5" role="status">{status}{answer&&!running&&!hearing&&<button onClick={read}><Volume2 size={16}/>{speak?"중지":"읽어 주기"}</button>}</div>
- {failed&&<div role="alert">{failed.message.includes("API")?"AI 연결을 확인해 주세요.":"연결을 확인한 뒤 다시 보내 주세요."} <button onClick={submit}>재시도</button></div>}
+ {failed&&<div role="alert"><p>{failureMessage(failed)}</p><p>작성한 질문과 사진은 그대로 보관돼요.</p><button onClick={submit}>재시도</button></div>}
  {error&&<div role="alert">{error}</div>}
  <div className="entry5">
  {photos.length>0&&<div className="hitel-photo-previews">{photos.map((p,i)=><div className="hitel-photo-preview" key={i}><img src={p.url} alt={p.name}/><button aria-label={p.name+" 삭제"} onClick={()=>setPhotos(photos.filter((_,k)=>i!==k))}><X size={14}/></button></div>)}</div>}
  <textarea ref={textarea} rows={1} value={text} aria-label="AI 비서에게 질문" placeholder={welcome?"AI 비서에게 질문하세요…":"이어서 물어보세요…"} readOnly={hearing} onFocus={()=>F(true)} onBlur={()=>F(false)} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){e.preventDefault();submit()}}}/>
  <div className="row5">{hearing?<><button onClick={()=>rec.current?.undo()}>취소</button><button onClick={()=>rec.current?.stop()}>녹음 종료</button></>:<>
- <button className="level5" onClick={()=>{L(effort);P("effort")}}>추론　{effort.toUpperCase()}</button>
+ <button className="level5" aria-haspopup="dialog" onClick={()=>{L(effort);P("effort")}}>설명　{effortLabel(effort)}</button>
  <button aria-label="마이크" disabled={running} onClick={listen}><Mic size={21}/></button>
  <button aria-label="사진 첨부" disabled={running||pending} onClick={()=>P("photo")}><Plus size={24}/></button>
  <button className="send5" aria-label={running?"응답 중지":"보내기"} disabled={!running&&(loading||pending||(!text.trim()&&!photos.length))} onClick={running?()=>cancelMessage():submit}>{running?<Square size={14} fill="currentColor"/>:<ArrowUp size={20}/>}</button></>}</div></div></div>
  <input hidden type="file" ref={camera} accept="image/*" capture="environment" onChange={choose}/><input hidden ref={album} type="file" accept="image/*" multiple onChange={choose}/>
- {panel&&<div className="veil5" onClick={()=>P("")}><section role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><button className="close5" aria-label="닫기" onClick={()=>P("")}><X size={20}/></button>
- {panel==="effort"?<><h2>루나　/　추론 수준</h2><input aria-label="추론 수준" type="range" min="0" max="5" value={EFFORTS.indexOf(level)} onChange={e=>L(EFFORTS[+e.target.value])}/><div className="steps5">{EFFORTS.map(l=><button key={l} aria-pressed={level===l} onClick={()=>L(l)}>{l.toUpperCase()}</button>)}</div><button className="apply5" onClick={()=>{setEffort(level);setLevel(level);P("")}}>적용</button></>:panel==="photo"?<><h2>사진 첨부</h2><button onClick={()=>{camera.current?.click();P("")}}><Camera/>카메라 촬영</button><button onClick={()=>{album.current?.click();P("")}}><ImagePlus/>사진 앨범</button></>:panel==="book"?<><h2>선택한 장소</h2>{context}</>:<><h2>대화 목록</h2>{!threads.length&&<p>저장된 대화가 없습니다.</p>}{threads.map(t=><button key={t.id} onClick={()=>change(t.id)}>{t.title||"사진 질문"}{t.id===threadId&&<Check size={16}/>}</button>)}</>}
+ {panel&&<div className="veil5" onClick={()=>P("")}><section role="dialog" aria-modal="true" aria-labelledby="lesson-panel-title" onClick={e=>e.stopPropagation()}><button className="close5" aria-label="닫기" onClick={()=>P("")}><X size={20}/></button>
+ {panel==="effort"?<><h2 id="lesson-panel-title">설명 수준</h2><input aria-label="설명 수준" aria-valuetext={effortLabel(level)} aria-describedby="effort-guide" type="range" min="0" max={EFFORTS.length-1} value={EFFORTS.indexOf(level)} onChange={e=>L(EFFORTS[+e.target.value])}/><div className="steps5">{EFFORTS.map(l=><button key={l} aria-pressed={level===l} title={EFFORT_GUIDE[l]} onClick={()=>L(l)}>{effortLabel(l)}</button>)}</div><p id="effort-guide" role="status">{EFFORT_GUIDE[level]}</p><button className="apply5" onClick={()=>{setEffort(level);setLevel(level);P("")}}>적용</button></>:panel==="photo"?<><h2 id="lesson-panel-title">사진 첨부</h2><button onClick={()=>{camera.current?.click();P("")}}><Camera/>카메라 촬영</button><button onClick={()=>{album.current?.click();P("")}}><ImagePlus/>사진 앨범</button></>:panel==="book"?<><h2 id="lesson-panel-title">선택한 장소</h2>{context}</>:<><h2 id="lesson-panel-title">대화 목록</h2>{!threads.length&&<p>저장된 대화가 없습니다.</p>}{threads.map(t=><button key={t.id} onClick={()=>change(t.id)}>{t.title||"사진 질문"}{t.id===threadId&&<Check size={16}/>}</button>)}</>}
  </section></div>}</div>,document.body)
 }
