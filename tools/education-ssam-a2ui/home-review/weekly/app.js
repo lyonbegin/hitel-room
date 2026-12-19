@@ -50,12 +50,30 @@ function thumb(i){return i===1?'<span class="thumb english">Aa</span>':`<span cl
 function course(i,label=courses[i][2],sub='',after=''){
  const c=courses[i];return `<div class="start">${thumb(i)}<div class="grow"><small>${sub||c[0]+' · '+c[1]+' 쌤 · '+c[5]}</small><h3>${label}</h3></div>${after}</div>`
 }
+// Use the same icon geometry and mascot as the SSAM main bottom bar.
+const mainNavPaths={home:'M2 11 12 2l10 9M5 10v11h14V10',bag:'M3 7h18v14H3zM8 7V3h8v4',group:'M2 6a4 4 0 1 0 8 0 4 4 0 0 0-8 0M14 6a4 4 0 1 0 8 0 4 4 0 0 0-8 0M2 18a4 4 0 1 0 8 0 4 4 0 0 0-8 0M14 18a4 4 0 1 0 8 0 4 4 0 0 0-8 0',coin:'M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0M6 8l3 9 3-8 3 8 3-9M6 12h12'}
+const mainNavFace=`<svg aria-hidden="true" class="fallback" viewBox="0 0 60 60" style="stroke:none"><path fill="#5049a6" d="M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21"/><circle fill="#b6e95e" cx="46" cy="10" r="5"/><path stroke="white" stroke-width="3" d="M22 23v5m14-5v5m-11 6q4 5 9 0"/></svg><canvas aria-hidden="true" width="300" height="200"></canvas>`
+let navMascot
+function mainNavIcon(n){
+ return n==='tutor'?mainNavFace:`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${mainNavPaths[n]}"/></svg>`
+}
+function animateNavMascot(){
+ if(!window.rive||!window.matchMedia||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const canvas=$('#nav canvas'), fallback=$('#nav .fallback')
+ if(!canvas||!fallback)return
+ try{
+  rive.RuntimeLoader.setWasmUrl('../../ssam-assets/rive.wasm')
+  navMascot=new rive.Rive({src:'../../ssam-assets/ssam-v5.riv',canvas,autoplay:true,stateMachines:'SSAM Reaction',onLoad:()=>{fallback.style.display='none'}})
+ }catch{} // Main fallback remains visible when animation cannot load.
+}
 function drawNav(m){
  mission=m
- $('#nav').hidden=false;$('#nav').innerHTML=['홈','내 수업','1:1 쌤','함께','용돈미션'].map((s,i)=>button(icon(['home','book','face','people','wallet'][i])+s,'nav:'+i,i===(mission?4:3)?'active':'')).join('')
+ if(navMascot){navMascot.cleanup();navMascot=null}
+ $('#nav').hidden=false;$('#nav').innerHTML=['홈','내 수업','1:1 쌤','함께','용돈미션'].map((s,i)=>button(mainNavIcon(['home','bag','tutor','group','coin'][i])+s,'nav:'+i,i===(mission?4:3)?'active':'')).join('')
  const routes=['home','my-class','tutor','together','missions']
  $('#nav').querySelectorAll('button').forEach((el,i)=>{el.dataset.nav=routes[i]})
  $('#nav .active').setAttribute('aria-current','page')
+ animateNavMascot()
 }
 const actions=()=>'<div class="pair mt">'+button(icon('plus')+'공부방 만들기','create')+button(icon('key')+'초대 코드 입력','code','btn light')+'</div>'
 function room(i,r=null){

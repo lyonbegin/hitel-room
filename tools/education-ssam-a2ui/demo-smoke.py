@@ -287,7 +287,35 @@ with sync_playwright() as engine:
         # Exercise the local mobile screens from the real app menu, then check older saved links.
         page.locator('nav [data-nav=together]').click()
         page.locator('[data-a="create"]').wait_for()
+        # Weekly uses the same loaded fonts, palette, mobile width, and nav as the home app.
+        def assert_weekly_theme():
+            theme = page.evaluate("""async () => {
+              await document.fonts.ready;
+              const cs = e => getComputedStyle(e);
+              const nav = document.querySelector('#nav');
+              const btn = nav.querySelector('[aria-current=page]');
+              return {
+                font: cs(document.body).fontFamily,
+                fontSize: cs(document.body).fontSize,
+                accent: cs(document.body).getPropertyValue('--p').trim(),
+                titleWeight: cs(document.querySelector('main h1')).fontWeight,
+                width: document.querySelector('#app').getBoundingClientRect().width,
+                navHeight: nav.hidden ? 0 : nav.getBoundingClientRect().height,
+                navColor: btn ? cs(btn).color : null,
+                navVisible: !nav.hidden,
+                horizontalOverflow: document.querySelector('main').scrollWidth > document.querySelector('main').clientWidth + 1,
+                desktopDock: cs(document.querySelector('#desk')).display
+              };
+            }""")
+            assert 'Roboto Variable' in theme['font'] and 'Noto Sans KR Variable' in theme['font'], theme
+            assert theme['fontSize'] == '15px' and theme['accent'] == '#00836c', theme
+            assert theme['titleWeight'] == '700' and theme['width'] <= 520, theme
+            assert not theme['horizontalOverflow'] and theme['desktopDock'] == 'none', theme
+            if theme['navVisible']:
+                assert theme['navHeight'] >= 59 and theme['navColor'] == 'rgb(0, 131, 108)', theme
+        assert_weekly_theme()
         page.locator('[data-a="join:0"]').click()
+        assert page.locator('dialog[open]').evaluate("e => getComputedStyle(e).borderTopLeftRadius") == '16px'
         page.locator('[data-a="joinok"]').click()
         page.locator('#msg').fill('공부 시작')
         page.locator('[data-a="chat:0"]').click()
@@ -312,6 +340,7 @@ with sync_playwright() as engine:
             page.locator('[data-m="demo:1"]').wait_for(state='detached')
             page.locator('main h1').wait_for()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,scenario)
+            assert_weekly_theme()
         print('PASS_WEEKLY_MOBILE_AND_25_EXAMPLES',width,flush=True)
         page.goto(base+'ssam-demo/home-review/?browse=1#missions/home')
         page.get_by_role('heading',name='용돈미션',exact=True).wait_for()
