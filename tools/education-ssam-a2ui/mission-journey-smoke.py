@@ -79,6 +79,7 @@ with sync_playwright() as p:
         expect(page.get_by_text('직접 수정한 일차방정식 일정')).to_be_visible()
         page.locator('[data-mj-day]').first.check()
         action('choose-days').click()
+        page.locator('#mj-mission-form [name=guardian]').select_option('엄마')
         page.locator('#mj-mission-form button.mj-primary').click()
         expect(page.locator('#mj-form-error')).to_contain_text('같은 일정')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
