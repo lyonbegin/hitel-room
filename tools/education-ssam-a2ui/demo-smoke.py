@@ -168,6 +168,8 @@ with sync_playwright() as engine:
         page.locator('#section-view [data-cat-action=back]').click()
         page.locator('#section-view [data-cat-action=save-book]').click()
         print('PASS_MOBILE_CATALOG_SEARCH_UNIT',width,flush=True)
+        # Wait for the hashchange handler to render the saved course before counting samples.
+        page.locator('#myclass [data-home-course]').first.wait_for()
         if page.locator('#myclass [data-sample]').count():
             assert page.locator('#myclass [data-sample]').count()==9
             page.locator('#myclass [data-home-course]').wait_for()
@@ -306,7 +308,8 @@ with sync_playwright() as engine:
             page.locator('header [data-m="help"]').click()
             page.locator('dialog [data-m="go:lab"]').click()
             page.locator('[data-m="demo:'+str(scenario)+'"]').click()
-            page.wait_for_url('**/#demo'+str(scenario)+'/**')
+            page.wait_for_function('prefix => location.hash.startsWith(prefix)', arg='#demo'+str(scenario)+'/')
+            page.locator('[data-m="demo:1"]').wait_for(state='detached')
             page.locator('main h1').wait_for()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,scenario)
         print('PASS_WEEKLY_MOBILE_AND_25_EXAMPLES',width,flush=True)
