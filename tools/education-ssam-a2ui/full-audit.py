@@ -31,7 +31,7 @@ ALIASES={
  '@group':(HOME+'#together',[click('[data-group-action=detail]')]),
  '@grouppay':(HOME+'#together',[click('[data-group-action=list]'),click('[data-group-action=detail][data-group-id=g4]'),click('[data-group-action=pay]')]),
  '@grouplearn':(HOME+'#together',[click('[data-group-action=list]'),click('[data-group-action=detail][data-group-id=g4]'),click('[data-group-action=learn]')]),
- '@missionshare':(HOME+'#missions/cases',[click('[data-wm=example][data-val="4"]'),click('[data-val=share]')]),
+ '@missionshare':(HOME+'#missions/cases',[click('[data-wm=example][data-val="4"]'),click('[data-val=share]'),click('[data-wm=openShare]')]),
  '@missionapprove':(HOME+'#missions/cases',[click('[data-wm=example][data-val="4"]'),click('[data-val=invite]')]),
  '@missiondetail':(HOME+'#missions/cases',[click('[data-wm=example][data-val="8"]')]),
  '@missionpayout':(HOME+'#missions/cases',[click('[data-wm=example][data-val="17"]')]),

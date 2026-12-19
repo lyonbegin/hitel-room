@@ -9,7 +9,16 @@ const money=n=>Number(n).toLocaleString('ko-KR')+'원';
 const date=(offset=0)=>{let d=new Date();d.setDate(d.getDate()+offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const shift=(iso,n)=>{let d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const weekday=(new Date().getDay()+6)%7, monday=date(-weekday), fmt=d=>d.slice(5).replace('-','.');
-const info=id=>C.courseInfo(id), mine=()=>C.myCourses().map(x=>x.id);
+const homeIndex=id=>/^home-[0-9]+$/.test(id)?Number(id.slice(5)):-1;
+function info(id){
+ const i=homeIndex(id);
+ if(i<0)return C.courseInfo(id);
+ if(!data[i])return null;
+ const [subject,,title,focus]=data[i];
+ return {id,subject,title,focus,book:catalogue[subject]?.[0]?.title||'',weeks:[title,focus,'응용 연습','오답 점검']};
+}
+const mine=()=>[...C.myCourses().map(x=>x.id),...enrolled().map(i=>'home-'+i)];
+const imageFor=id=>homeIndex(id)<0?C.missionCover(id):'<span class="kb-thumb">'+cover(homeIndex(id))+'</span>';
 const sampleIds=['수학','영어','국어','과학'].map(sub=>window.SSAMLibrary.c.find(r=>r[5]===sub&&r[2]==='중등'&&r[3]===2&&info(r[0]))?.[0]||window.SSAMLibrary.c.find(r=>r[5]===sub&&info(r[0]))?.[0]).filter(Boolean);
 const fresh=()=>({ids:[],level:2,amount:10000,state:'new',week:monday,part:0,day:weekday,done:{},people:[],history:[],message:'매일 꾸준히 공부할게요. 이번 주 미션에 성공하면 용돈으로 응원해 주세요!',mode:'기본',moves:{},demo:0});
 let s=readStore(K,null)||fresh(), view='home', selected='',draft=null, notice='',payIndex=0,filter='전체',extra=false,external=false;
@@ -83,7 +92,7 @@ const tag=t=>'<small class="wm-tag">'+t+'</small>';
 const icon=(p)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+p+'"/></svg>';
 const art=()=>'<div class="wm-art" aria-hidden="true"><i>₩</i>'+document.querySelector('nav .fallback').outerHTML.replace(/style="[^"]*"/,'style="display:block;stroke:none"')+'<i>₩</i></div>';
 const hero=(l,t,sub='')=>'<div class="wm-hero"><div>'+l+'<strong>'+t+'</strong>'+sub+'</div>'+art()+'</div>';
-const book=id=>'<div class="wm-book">'+C.missionCover(id)+'<div><b>'+E(info(id).title)+'</b>'+note(E(info(id).book||info(id).focus))+'</div></div>';
+const book=id=>'<div class="wm-book">'+imageFor(id)+'<div><b>'+E(info(id).title)+'</b>'+note(E(info(id).book||info(id).focus))+'</div></div>';
 const pick=(label,a,v,on)=>b(label,a,'chip'+(on?' on':''),v);
 const group=t=>'<div class="wm-group">'+t+'</div>';
 const bar=n=>'<div class="wm-track"><i style="width:'+n+'%"></i></div>';
@@ -95,7 +104,7 @@ const records=()=>[...(s.state==='won'?[{week:s.week,state:'won',people:s.people
 const debts=()=>records().filter(r=>r.state==='won').flatMap(r=>r.people.map(p=>({p,week:r.week})));
 const sum=a=>a.reduce((n,x)=>n+x.p.amount,0);
 const roster=()=>s.people.map((p,i)=>row(E(p.name)+' '+tag(i?'추가 응원':'대표 승인'),money(p.amount)+' · '+(p.once?'이번 주':'매주'))).join('');
-const suggestions=()=>C.missionPicks().filter(id=>!mine().includes(id)).map(id=>b(book(id)+'<strong>내 수업에 담고 시작하기 ›</strong>','enroll','recommend',id)).join('');
+const suggestions=()=>C.missionPicks().filter(id=>s.demo||!mine().includes(id)).map(id=>b(book(id)+'<strong>내 수업에 담고 시작하기 ›</strong>','enroll','recommend',id)).join('');
 function home(){
  const active=s.state==='active',fresh=s.state==='new'||s.state==='ended',pending=['pending','counter','rejected'].includes(s.state);
  const paid=sum(debts().filter(x=>x.p.paid&&shift(x.week,6).slice(0,7)===date().slice(0,7)));
@@ -116,7 +125,7 @@ function dayRows(){
  (s.state==='active'?b(done(t)?'학습 기록 보기':'공부 시작하기','study','outline',t.key):''))).join('')||note('이날은 쉬는 날이에요.');
 }
 function choose(){
- const a=s.demo&&s.demo!==1?sampleIds:mine(),o=draft||s;
+ const a=s.demo===1?[]:s.demo?[...new Set([...sampleIds,...s.ids])]:mine(),o=draft||s;
  return h('어떤 쌤과 도전할까요?')+note('여러 과목을 한 미션에 담을 수 있어요.')+
  (a.length?b('모두 선택','all','plain')+a.map(id=>b(book(id)+'<b>'+(o.ids.includes(id)?'✓':'＋')+'</b>','toggle','select '+(o.ids.includes(id)?'chosen':''),id)).join(''):suggestions())+
  list('다른 쌤 찾아보기','find')+row(o.ids.length+'개 과목 선택','평일 '+planTime(o)+'분')+
@@ -139,7 +148,7 @@ const sendOptions=()=>panel(h('어떻게 보낼까요?')+note('카카오톡은 �
 function statusView(){
  switch(s.state){
  case 'new':case 'ended':return hero('나의 미션',status())+primary('쌤 고르기','pick');
- case 'pending':return hero('용돈 조르기','답장을 기다려요')+summary()+primary('상대방 화면 체험','invite')+list('다시 공유하기','share')+list('신청 내용 수정','letter')+b('요청 취소','cancel','plain');
+ case 'pending':return hero('용돈 조르기','답장을 기다려요')+summary()+primary('상대방 화면 체험','invite')+list('다시 공유하기','share')+list('신청 내용 수정','letter')+list('다른 분께 다시 공유','share')+b('요청 취소','cancel','plain');
  case 'counter':return comparison();
  case 'rejected':return hero('이번 신청','다음에 응원할게요')+panel(E(s.reason))+primary('조건 바꿔 다시 신청','level');
  case 'warm':return hero('이번 주는 적응 기간이에요','미리 공부해 볼까요?')+note('적응 기간에는 용돈이 지급되지 않아요.')+row('정식 시작',fmt(s.week)+' 월요일')+row('첫 정산',fmt(shift(s.week,6))+' 일요일')+list('미리 공부하기','week')+b('월요일 시작 체험','start','solid');
@@ -189,7 +198,7 @@ function screen(){
  case 'money':return hero('매주 성공할 때마다','얼마씩 받고 싶어요?')+amount(s)+note('일요일마다 약속한 학습량을 채우면 지급을 요청해요.')+b('신청서 확인','letter','solid');
  case 'letter':return hero('열심히 공부할게요!',money(s.amount)+'씩 매주')+summary()+list('희망 금액 수정','money')+message('함께 보낼 메시지',s.message)+b('쌤이 메시지 써주기','compose','plain')+b('용돈 조르기','request','solid');
  case 'extra':return h('한 분 더 응원받기')+roster()+note('학습 조건은 그대로 유지돼요. 추가 응원자는 자신의 금액과 횟수를 정해요.')+b('응원 초대장 만들기','add','solid');
- case 'share':return sendOptions()+primary('상대방 화면 체험','invite')+list('요청 관리','status');
+ case 'share':return hero('초대장을 준비했어요',money(s.amount)+' 응원 요청')+primary('상대방 화면 체험','invite')+list('요청 관리','status')+'<dialog id="wm-share"><div class="wm">'+sendOptions()+b('닫기','closeShare','plain')+'</div></dialog>'+b('카카오톡 · 문자 · 링크','openShare','solid');
  case 'status':case 'counter':return statusView();
  case 'invite':return (external?note('외부 기기의 독립된 예시입니다. 답장은 원래 기기로 전송되지 않아요.'):'')+hero('함께 응원해 주세요','매일 공부할게요!',note(s.ids.map(id=>E(info(id).subject)).join(' · ')))+summary()+note(E(s.message))+
  (s.duplicate?note('이미 응답한 초대장이에요.'):b('응원 조건 확인하기','respond','solid')+(extra?'':list('다음에 할게요','reject')));
@@ -204,7 +213,7 @@ function screen(){
  }
  case 'cert':return hero('이번 주 공부 기록',pct()+'% 완료')+weeks()+tasks().filter(done).map(t=>row(days[t.day]+' · '+E(info(t.id).subject),t.qty+t.unit+' ✓')).join('')+primary('계속 공부하기','week')+list('기록 오류 신고','issue');
  case 'makeup':return h('아직 기회가 있어요!')+tasks().filter(t=>!done(t)&&t.day<s.day).map(t=>row(days[t.day]+' · '+E(info(t.id).subject),t.qty+t.unit)).join('')+b('남은 날에 나눠서 보충하기','recover','solid')+list('다른 방법 찾기','exception');
- case 'exception':case 'issue':return h(view==='issue'?'누락된 공부를 알려주세요':'어떤 일이 있었나요?')+weeks()+message('확인할 내용',view==='issue'?'완료한 공부가 기록되지 않았어요.':'몸이 아파서 오늘 일정 제외를 요청해요.')+b('대표 승인자에게 확인 요청','issue','solid')+list('보충 학습으로 변경','makeup');
+ case 'exception':case 'issue':return h(view==='issue'?'누락된 공부를 알려주세요':'어떤 일이 있었나요?')+weeks()+(view==='issue'?'<label class="wm-label">공부한 항목<select id="wm-record">'+tasks().filter(t=>!done(t)).map(t=>'<option value="'+E(t.key)+'">'+days[t.day]+' · '+E(info(t.id).subject)+' · '+E(t.name)+'</option>').join('')+'</select></label>':'')+message('확인할 내용',view==='issue'?'완료한 공부가 기록되지 않았어요.':'몸이 아파서 오늘 일정 제외를 요청해요.')+b('대표 승인자에게 확인 요청','issue','solid')+list('보충 학습으로 변경','makeup');
  case 'review':return h('대표 승인자 확인')+panel(E(s.issue?.text||'학습 기록을 다시 확인해 주세요.'))+note('예시 검토 화면입니다. 결과를 적용하기 전에 학습 기록을 확인하세요.')+list('기록 확인','cert')+b('확인 후 반영','resolve','solid')+b('반려','deny','outline');
  case 'result':return result();
  case 'report':return report();
@@ -224,8 +233,21 @@ function screen(){
  default:return home();
  }
 }
-const linked=id=>!s.demo&&!external&&s.ids.includes(id)&&!['new','ended','rejected'].includes(s.state);
+function linkedTasks(id){
+ const current=s.demo||external?readStore(K,null):s;
+ if(!current||current.state!=='active'||!current.ids.includes(id))return null;
+ return days.map((day,d)=>{
+  const key=id+'-'+d,t=task(id,d,current),when=current.moves[key]??d;
+  return {date:shift(current.week,when),topic:t.topic+' · '+t.name,quantity:t.qty,unit:t.unit,done:!!current.done[key],excluded:when<0};
+ }).filter(t=>!t.excluded).sort((a,b)=>a.date.localeCompare(b.date));
+}
+const linked=id=>{
+ const current=s.demo||external?readStore(K,null):s;
+ return !!current&&current.ids.includes(id)&&!['new','ended','rejected'].includes(current.state);
+};
+let mascot,faceCanvas;
 function draw(){
+ if(mascot&&!faceCanvas.hidden&&faceCanvas.isConnected)mascot.pause();
  const route=currentMobileRoute();
  if(route!=='missions'&&!route.startsWith('mission-')&&route!=='legacy-missions')return false;
  const parts=location.hash.split('/');
@@ -241,6 +263,12 @@ function draw(){
  }
  if(view==='home'){draft=null;extra=false;prior=[];if(external){external=false;s=readStore(K,null)||fresh();ticket=''}}
  if(view==='parent'&&!draft)view='invite';
+ if(view==='letter'&&s.state==='pending')extra=false;
+ if(view==='share'&&!s.token&&s.demo)s.token=crypto.randomUUID();
+ if(s.state==='pending'&&view==='home')s.duplicate=false;
+ if(view==='pick'&&['active','pending','counter','warm','won','paused'].includes(s.state)&&!draft)view='status';
+ if(['active','paused','warm','ended','won','lost'].includes(s.state)&&['generate','level','plan','money','letter'].includes(view)&&!draft)view='status';
+ if(view==='approved'&&s.state==='pending')view='status';
  if(view==='counter'&&!s.offer)view='status';
  if(view==='invite'&&s.state==='active'&&!extra)s.duplicate=true;
  if(view==='share'&&s.state==='active')extra=true;
@@ -263,11 +291,23 @@ function draw(){
  (s.next?note('다음 주부터 '+s.next.level+'단계 · '+money(s.next.amount)):'')+
  (s.review?note('추가 학습 확인이 필요해요.')+list('확인 요청하기','issue'):'')+
  screen()+'<p class="wm-foot">AI 계획·응답·지급은 예시입니다. 이 브라우저에서만 기록돼요.</p></div>';
+ const artBox=root.querySelector('.wm-art');
+ if(artBox&&window.rive&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(faceCanvas){
+   artBox.append(faceCanvas);
+   if(!faceCanvas.hidden){artBox.querySelector('svg').style.display='none';mascot.play()}
+  }else{
+  const canvas=faceCanvas=document.createElement('canvas');
+  canvas.width=300;canvas.height=200;canvas.hidden=true;artBox.append(canvas);
+  mascot=new rive.Rive({src:'../ssam-assets/ssam-v5.riv',canvas,autoplay:true,stateMachines:'SSAM Reaction',
+   onLoad:()=>{canvas.hidden=false;if(canvas.isConnected)canvas.parentElement.querySelector('svg').style.display='none';else mascot.pause()}});
+  }
+ }
  notice='';return true;
 }
 function nav(page,back=false){
  if(!back&&page!==view)prior.push(view);
- if(page==='find'){if(s.demo)reset();C.startMissionPick();return}
+ if(page==='find'){if(s.demo){s=readStore(K,null)||fresh();draft=null}C.startMissionPick();return}
  if(page==='home')prior=[];
  save();
  const hash=page==='home'?'#missions':'#missions/'+page;
@@ -275,8 +315,10 @@ function nav(page,back=false){
  window.scrollTo(0,0);
 }
 function startCourse(id,source){
- if(source==='course'){selected=id;nav(linked(id)?'week':'daily');return}
- if(!s.demo)C.ensureMine(id);else if(s.demo===1)s.demo=2;
+ if(source==='course'){if(s.demo||external){s=readStore(K,null)||fresh();external=false}selected=id;nav(linked(id)?'week':'daily');return}
+ if(!draft&&!['new','rejected','ended'].includes(s.state))return nav('status');
+ if(s.state==='ended')s={...fresh(),history:s.history,demo:s.demo};
+ if(!s.demo&&homeIndex(id)<0)C.ensureMine(id);else if(s.demo===1)s.demo=2;
  const o=draft||s;
  if(!o.ids.includes(id))o.ids.push(id);
  nav('pick');
@@ -316,6 +358,8 @@ root.addEventListener('click',async e=>{
  case 'back':if(['approved','counter','thanks','result'].includes(view))return nav('home');if(view==='home'){goMobileRoute('home');return}return nav(prior.pop()||'home',true);
  case 'exit':return reset();
  case 'go':
+  if(v==='status'&&external){notice='외부 체험은 이 브라우저에서만 확인할 수 있어요.'}
+  if(v==='pick'&&s.state==='rejected')s.state='new';
   if(v==='pick'&&s.state==='active'){return nav('settings')}
   if(v==='week'&&view==='invite'){return nav('readplan')}
   if(v==='pick'&&s.state==='ended'){s={...fresh(),demo:s.demo,history:s.history}}
@@ -328,7 +372,7 @@ root.addEventListener('click',async e=>{
  case 'toggle':o.ids=o.ids.includes(v)?o.ids.filter(id=>id!==v):[...o.ids,v];break;
  case 'generate':if(planTime(o)>180){notice='하루 180분을 넘어요. 과목 수를 줄여 주세요.';break}return nav('generate');
  case 'level':if(planTime({...o,level:n})>180){notice='하루 180분 이내로 선택해 주세요.';break}o.level=n;break;
- case 'mode':s.mode=v;break;
+ case 'mode':s.mode=v;notice=v+' 학습 순서로 바꿨어요.';break;
  case 'move':case 'recover':return reschedule(a==='recover');
  case 'money':o.amount=n;break;
  case 'once':o.once=!!n;break;
@@ -339,10 +383,13 @@ root.addEventListener('click',async e=>{
   if(a==='request'&&s.state==='pending'&&s.token&&!s.demo)writeStore('wm-used-'+s.token,true);
   extra=a==='add';if(!extra){s.state='pending';s.message=txt}
   s.token=crypto.randomUUID();s.duplicate=false;draft=null;return nav('share');
+ case 'openShare':$('wm-share').showModal();return;
+ case 'closeShare':$('wm-share').close();return;
  case 'native':case 'copy':try{
   if(a==='native'&&navigator.share){await navigator.share({title:'쌤 용돈미션',text:s.message,url:link()});notice='공유 메뉴를 닫았어요.'}
   else {await navigator.clipboard.writeText(link());notice='링크를 복사했어요. 카카오톡이나 문자에 붙여 넣으세요.'}
- }catch{notice='공유를 마치지 못했어요. 초대 링크를 직접 복사할 수 있어요.'}break;
+ }catch{notice='공유를 마치지 못했어요. 초대 링크를 직접 복사할 수 있어요.'} 
+  if($('wm-share')?.open){$('wm-share').querySelector('h2').textContent=notice;notice='';return}break;
  case 'cancel':if(s.token&&!s.demo&&!external)writeStore('wm-used-'+s.token,true);s.state='new';draft=null;return nav('home');
  case 'respond':draft={...s,once:extra,reason:''};return nav('parent');
  case 'accept':
@@ -358,17 +405,17 @@ root.addEventListener('click',async e=>{
  case 'reject':if(s.token&&!s.demo)writeStore('wm-used-'+s.token,true);s.duplicate=true;s.reason=txt;s.state='rejected';draft=null;return nav('status');
  case 'start':s.state='active';s.day=0;return nav('week');
  case 'study':selected=v;return nav('study');
- case 'course':if(s.demo){notice='예시 과목입니다. 참여 과목 변경에서 다른 쌤을 고를 수 있어요.';break}return C.openById(v);
+ case 'course':if(s.demo){notice='예시 과목입니다. 참여 과목 변경에서 다른 쌤을 고를 수 있어요.';break}if(homeIndex(v)>=0){goMobileRoute('my-class');return}return C.openById(v);
  case 'complete':{
   const t=tasks().find(t=>t.key===v);if(!t||s.state!=='active')return;
-  s.done[v]=true;if(!s.demo&&!external)C.missionProgress(t.id,s.part%4,t.d,true);
+  s.done[v]=true;if(!s.demo&&!external&&homeIndex(t.id)<0)C.missionProgress(t.id,s.part%4,t.d,true);
   if(pct()===100&&s.day===6){finish();return nav('result')}
   return nav('cert');
  }
  case 'finish':if(s.state==='active'){finish();return nav('result')}return;
- case 'issue':s.issue={day:s.day,text:txt,record:view==='issue'};return nav('review');
+ case 'issue':s.issue={day:s.day,text:txt,record:view==='issue',key:$('wm-record')?.value};return nav('review');
  case 'deny':case 'resolve':
-  if(a==='resolve'&&s.issue){s.review=false;for(const t of tasks().filter(t=>t.day===s.issue.day&&!done(t))){if(s.issue.record)s.done[t.key]=true;else s.moves[t.key]=-1}
+  if(a==='resolve'&&s.issue){s.review=false;for(const t of tasks().filter(t=>(s.issue.record?t.key===s.issue.key:t.day===s.issue.day)&&!done(t))){if(s.issue.record){s.done[t.key]=true;if(!s.demo&&!external&&homeIndex(t.id)<0)C.missionProgress(t.id,s.part%4,t.d,true)}else s.moves[t.key]=-1}
    if(s.state==='lost'||s.day===6&&pct()===100)finish()}
   s.issue=null;notice=a==='deny'?'반려됐어요.':'확인 결과를 반영했어요.';return nav('home');
  case 'next':if(['won','lost'].includes(s.state)){advance();return nav('home')}return;
@@ -388,11 +435,11 @@ root.addEventListener('click',async e=>{
  case 'declineChange':s.change=null;break;
  case 'pause':s.pauseReason=txt;s.state='paused';return nav('status');
  case 'resume':s.state='warm';s.week=shift(monday,7);s.done={};s.moves={};return nav('status');
- case 'end':if(s.state==='won')advance();s.state='ended';s.people=[];return nav('home');
+ case 'end':if(['won','lost'].includes(s.state))advance();s.state='ended';s.people=[];return nav('home');
  }
  save();draw();
 });
-window.SSAMMissionJourney={openCourse:startCourse,linked};
+window.SSAMMissionJourney={openCourse:startCourse,linked,linkedTasks};
 window.drawMissionRoute=draw;
 document.addEventListener('DOMContentLoaded',()=>{roll();draw()});
 })();

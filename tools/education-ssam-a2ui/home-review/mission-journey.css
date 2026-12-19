@@ -11,7 +11,7 @@
 .wm-tag{display:inline-block;background:#edf6f2;color:#006650;font-size:12px;font-weight:600;border-radius:5px;padding:4px 8px}
 .wm-hero{padding:22px 18px;background:linear-gradient(110deg,#e4f6ed,#f1f6ff);border-radius:14px;display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:6px}
 .wm-hero strong{display:block;font-size:clamp(22px,6.7vw,30px);line-height:1.32;letter-spacing:-.045em;margin:6px 0}
-.wm-art{width:92px;flex:none;position:relative;transform:rotate(-9deg)}
+.wm-art{width:92px;height:92px;flex:none;position:relative;transform:rotate(-9deg)}
 .wm-art svg.fallback{position:static;width:100%;height:auto;transform:none}
 .wm-art i{position:absolute;right:-3px;bottom:5px;font:800 15px/25px sans-serif;color:#936000;background:#ffdf67;border:2px solid #ffbd31;border-radius:50%;width:29px;text-align:center;transform:rotate(24deg)}
 .wm-art i:first-child{top:-7px;left:3px;transform:rotate(-18deg) scale(.7)}
@@ -47,6 +47,18 @@
 .wm-track{height:8px;background:#e6eeeb;border-radius:10px;overflow:hidden;margin:12px 0}
 .wm-track i{display:block;background:var(--g);height:100%}
 .wm-label{display:block;font-weight:600;margin:16px 0}
-.wm :is(input,textarea){display:block;width:100%;padding:12px;border:1px solid #bdbdbd;border-radius:8px;background:white;font:inherit;font-size:16px;color:#171717;margin:8px 0}
+.wm :is(input,textarea,select){display:block;width:100%;padding:12px;border:1px solid #bdbdbd;border-radius:8px;background:white;font:inherit;font-size:16px;color:#171717;margin:8px 0}
 .wm #wm-money{text-align:right;font-size:26px;font-weight:700}
 .wm [role=status]{padding:12px;margin:10px 0;background:#fff4da;color:#684900;border-radius:8px}
+#wm-share{position:fixed;inset:auto 0 0;width:min(100%,520px);max-width:100%;max-height:85dvh;margin:auto auto 0;border:none;border-radius:22px 22px 0 0;overflow:auto;padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:white;color:#171717}
+#wm-share::backdrop{background:#17202672}
+#section-view #wm-share .wm{padding:0}
+#wm-share .wm-panel{border:none;padding:0}
+#wm-share .wm-panel:before{content:'';display:block;width:38px;height:4px;border-radius:3px;background:#ddd;margin:auto}
+#wm-share #wm-url{font-size:13px}
+#section-view .wm > .solid:nth-last-child(2){position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:2}
+
+.wm-art canvas{position:absolute;inset:0 auto 0 -16px;width:124px;height:90px;pointer-events:none}
+.wm-art i{z-index:1}
+.wm .wm-btn:focus-visible{outline:3px solid #196dbc;outline-offset:2px}
+.wm .wm-btn{scroll-margin-block:75px 160px}

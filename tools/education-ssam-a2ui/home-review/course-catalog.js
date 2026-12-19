@@ -620,7 +620,9 @@
   }
   function plan(c){
     const d=chosen(c),s=progressOf(c);
-    return '<section class="sc-card kb-plan"><h2>4주 학습 계획</h2><p>주차를 선택하면 내 수업에 진도가 저장돼요.</p><ol class="sc-weeks">'+weekly(c).map((w,i)=>'<li><button data-sc-action="week" data-sc-id="'+i+'" aria-pressed="'+s.done.includes(i)+'"><i>'+(s.done.includes(i)?'✓':i+1)+'</i><span><b>'+(i+1)+'주</b>'+esc(w)+'</span></button>'+ask(c,w+(d?' · '+d[1]:''),'질문')+'</li>').join('')+'</ol></section>';
+    const assigned=window.SSAMMissionJourney?.linkedTasks(c.id);
+    const linkedPlan=assigned?'<section class="sc-card kb-plan"><h2>이번 주 용돈미션</h2>'+assigned.map(t=>'<p>'+esc(t.date.slice(5)+' · '+t.topic+' · '+t.quantity+t.unit+(t.done?' ✓':''))+'</p>').join('')+btn('미션에서 공부하기','schedule',c.id,'solid')+'</section>':'';
+    return linkedPlan+'<section class="sc-card kb-plan"><h2>4주 학습 계획</h2><p>주차를 선택하면 내 수업에 진도가 저장돼요.</p><ol class="sc-weeks">'+weekly(c).map((w,i)=>'<li><button data-sc-action="week" data-sc-id="'+i+'" aria-pressed="'+s.done.includes(i)+'"><i>'+(s.done.includes(i)?'✓':i+1)+'</i><span><b>'+(i+1)+'주</b>'+esc(w)+'</span></button>'+ask(c,w+(d?' · '+d[1]:''),'질문')+'</li>').join('')+'</ol></section>';
   }
   function menuBar(){
     return '<div class="kb-chips">'+[['과정 전체','all'],['교재로 찾기','documents'],['신규 특강','new'],['교재 연결','linked']].map(([t,a])=>quick(t,a,'',(state.mode||'all')===a?'chosen':'')).join('')+'</div>';

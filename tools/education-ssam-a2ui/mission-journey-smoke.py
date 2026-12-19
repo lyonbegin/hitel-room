@@ -38,8 +38,11 @@ with sync_playwright() as pw:
         click('letter')
         click('request')
         title('초대장 공유')
+        click('openShare')
+        expect(page.locator('#wm-share')).to_be_visible()
         invite=page.locator('#wm-url').input_value()
         assert '#missions/invite/' in invite
+        click('closeShare')
         go('invite')
         click('respond')
         click('level',2)
