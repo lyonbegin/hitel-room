@@ -176,7 +176,7 @@ function clock(){let t=r.timer?Math.max(0,Math.floor((now()-r.timer)/1000)):0;re
 const titles={home:'함께',cases:'상황별 보기',choose:'쌤 고르기',find:'빈자리 찾기',list:'내 공부방',inbox:'받은 초대장',plan:'공동 학습 계획',detail:'수강 조건 확인',full:'모집 종료',room:'우리 공부방',study:'오늘의 공부',manage:'모집 관리',bill:'수강료 정산',invite:'친구 초대',chat:'공부방 대화',friends:'친구들',schedule:'공동 일정',materials:'함께 보는 자료',focus:'집중 공부',safety:'안전 관리',mission:'용돈미션',vote:'목표와 일정',leave:'공부방 나가기',catchup:'진도 맞추기',diagnose:'실력 확인',exam:'확인 시험',result:'시험 결과',finish:'수료 기록',next:'다음 쌤'};
 function go(p){
  if(p!=='study')pendingCheck=null;
- const hash='together'+(p==='home'?'':'/'+p);
+ const hash='together/'+p;
  if(location.hash==='#'+hash)draw();else location.hash=hash;
 }
 function restore(){demo='';r=list()[0]||room(first);note='';filter='전체'}

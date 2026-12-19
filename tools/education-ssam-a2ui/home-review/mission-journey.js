@@ -318,7 +318,7 @@ function nav(page,back=false){
  if(page==='find'){if(s.demo){s=readStore(K,null)||fresh();draft=null}C.startMissionPick();return}
  if(page==='home')prior=[];
  save();
- const hash=page==='home'?'#missions':'#missions/'+page;
+ const hash='#missions/'+page;
  if(location.hash===hash)draw();else location.hash=hash;
  window.scrollTo(0,0);
 }

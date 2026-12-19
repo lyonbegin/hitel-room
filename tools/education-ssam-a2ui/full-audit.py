@@ -81,6 +81,7 @@ with sync_playwright() as pw:
     page.goto('about:blank')
     page.goto(url,wait_until='domcontentloaded',timeout=20000)
     if route.startswith('@tutor'):page.locator('.lesson-ui').wait_for(timeout=15000)
+    elif route in ('together','missions'):page.locator('#section-view header h1').wait_for(timeout=10000)
     else:page.locator('#home-sections').wait_for(state='attached',timeout=10000)
     page.wait_for_timeout(120)
     for step in steps+row.get('steps',[]):run_step(page,step)

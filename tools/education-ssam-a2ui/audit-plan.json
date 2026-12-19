@@ -1460,10 +1460,10 @@
     "route": "together",
     "checks": [
       "?",
-      ".tg .wm-tiles",
+      "nav [data-nav=together]",
       "?",
       "?",
-      ".tg [data-v=find]"
+      "[data-a=\"filter:1\"]"
     ],
     "steps": []
   },
@@ -1630,9 +1630,9 @@
     "route": "together",
     "checks": [
       "nav [data-nav=together]",
-      "#section-view [data-group-action=list]",
+      "nav [data-nav=my-class]",
       "?",
-      "nav a.tutor",
+      "nav [data-nav=tutor]",
       "?"
     ],
     "steps": []
@@ -1650,10 +1650,10 @@
     "route": "missions",
     "checks": [
       "#section-view h1~용돈미션",
-      ".wm-tiles~미션 할래요",
-      "?",
-      ".wm-tiles~응원 요청",
-      "?"
+      ".levels",
+      ".summary .changeAmt",
+      "[data-m=toInvite]",
+      ".chips [data-m^=\"amount:\"]"
     ],
     "steps": []
   },
