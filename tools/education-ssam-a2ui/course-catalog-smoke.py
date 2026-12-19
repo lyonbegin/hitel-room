@@ -18,6 +18,9 @@ with sync_playwright() as p:
         assert page.evaluate('SSAMCourseCatalog.count') >= 152
         if page.locator('#profile-skip').is_visible():
             page.locator('#profile-skip').click()
+        load_samples=page.locator('#home-sections [data-home-action=load-samples]')
+        if load_samples.is_visible():
+            load_samples.click()
         page.evaluate('document.fonts.ready')
         page.wait_for_function("""() => {
           const images=[...document.querySelectorAll('#kb-home .kb-book img')];
@@ -52,13 +55,13 @@ with sync_playwright() as p:
         page.get_by_role('heading', name='쌤 과정 상세').wait_for()
         assert page.locator('.sc-weeks li').count() == 4
         assert page.locator('.sc-ref a').count() >= 1
-        page.get_by_role('button', name='과정 저장').click()
+        page.get_by_role('button', name='관심 과정 저장').click()
         page.get_by_role('button', name='‹ 목록').click()
-        page.get_by_role('button', name='저장한 과정', exact=True).click()
+        page.get_by_role('button', name='관심 과정', exact=True).click()
         assert page.locator('.sc-card').count() >= 1
         page.reload(wait_until='domcontentloaded')
         page.locator('.sc-card').first.wait_for()
-        assert page.get_by_role('button', name='저장한 과정만 보는 중').count() == 1
+        assert page.get_by_role('button', name='관심 과정만 보는 중').count() == 1
         page.get_by_role('button', name='필터 초기화').click()
         page.locator('#sc-query').fill('일차방정식')
         assert page.locator('.sc-card').count() >= 1
@@ -75,7 +78,9 @@ with sync_playwright() as p:
         page.locator('.sc-card [data-sc-action=open]').first.click()
         page.locator('#kb-resource [data-sc-action=pick]').first.click()
         page.locator('.kb-selected').wait_for()
+        page.locator('.kb-selected [data-sc-action=enroll-book]').click()
         page.locator('.kb-plan [data-sc-action=week]').first.click()
+        page.locator('#sheet [data-sc-action=week-confirm]').click()
         assert page.locator('.kb-plan [aria-pressed=true]').count()==1
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.evaluate('scrollTo(0,0)')

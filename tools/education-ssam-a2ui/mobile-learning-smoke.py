@@ -29,6 +29,12 @@ with sync_playwright() as pw:
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(home, wait_until='domcontentloaded')
+        if page.locator('#profile-skip').is_visible():
+            page.locator('#profile-skip').click()
+        load_samples=page.locator('#home-sections [data-home-action=load-samples]')
+        if load_samples.is_visible():
+            load_samples.click()
         for i, route in enumerate(routes):
             errors.clear()
             page.goto(home + '?browse=1&layout=' + str(i) + '#' + route, wait_until='domcontentloaded')
