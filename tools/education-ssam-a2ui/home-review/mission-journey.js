@@ -439,7 +439,16 @@ root.addEventListener('click',async e=>{
  }
  save();draw();
 });
-window.SSAMMissionJourney={openCourse:startCourse,linked,linkedTasks};
+function completeStudy(id){
+ const current=s.demo||external?readStore(K,null):s;
+ if(!current||current.state!=='active'||!current.ids.includes(id))return;
+ days.forEach((_,d)=>{
+  const k=id+'-'+d,when=current.moves[k]??d;
+  if(when>=0&&shift(current.week,when)===date())current.done[k]=true;
+ });
+ writeStore(K,current);
+}
+window.SSAMMissionJourney={openCourse:startCourse,linked,linkedTasks,completeStudy};
 window.drawMissionRoute=draw;
 document.addEventListener('DOMContentLoaded',()=>{roll();draw()});
 })();

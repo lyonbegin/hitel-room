@@ -1459,11 +1459,11 @@
     ],
     "route": "together",
     "checks": [
-      ".sectionview #section-view h1~함께",
-      "#section-view [data-group-action=filter]",
-      "#section-view .group-card~등촌고등학교",
       "?",
-      "#section-view [data-group-action=detail]"
+      ".tg .wm-tiles",
+      "?",
+      "?",
+      ".tg [data-v=find]"
     ],
     "steps": []
   },
@@ -1477,15 +1477,20 @@
       "교재·진도",
       "조건 비교"
     ],
-    "route": "@group",
+    "route": "together/cases",
     "checks": [
       "?",
-      "#section-view .group-card~수강료",
-      "#section-view .group-card~정원",
-      "?",
-      "#section-view [data-group-action=cost]"
+      ".tg~수강료",
+      ".tg~정원",
+      ".tg~공동 학습 계획",
+      ".tg~마감 인원별"
     ],
-    "steps": []
+    "steps": [
+      [
+        "click",
+        "[data-tg=example][data-v=A2]"
+      ]
+    ]
   },
   {
     "page": 71,
@@ -1497,15 +1502,20 @@
       "원 단위 합계 보존",
       "개인별 금액 고지"
     ],
-    "route": "group-new",
+    "route": "together/cases",
     "checks": [
-      "#group-create [name=total]",
-      "#group-create [name=capacity]",
       "?",
       "?",
-      "#group-create [name=total]"
+      ".tg~10,000원",
+      "?",
+      ".tg~예상 추가금"
     ],
-    "steps": []
+    "steps": [
+      [
+        "click",
+        "[data-tg=example][data-v=A2]"
+      ]
+    ]
   },
   {
     "page": 72,
@@ -1517,18 +1527,18 @@
       "마지막 자리 동시성",
       "대기·대안"
     ],
-    "route": "@group",
+    "route": "together/cases",
     "checks": [
-      "#content~명 · 1인",
-      "#content~나머지",
-      "?",
+      ".tg~지금 낼 금액",
+      ".tg~예상 추가금",
+      ".tg .wm-row",
       "?",
       "?"
     ],
     "steps": [
       [
         "click",
-        "#section-view [data-group-action=cost]"
+        "[data-tg=example][data-v=A2]"
       ]
     ]
   },
@@ -1542,18 +1552,18 @@
       "초대 링크",
       "만료·정원 확인"
     ],
-    "route": "together",
+    "route": "together/cases",
     "checks": [
-      "#group-code input",
       "?",
       "?",
       "?",
+      ".tg input[readonly]",
       "?"
     ],
     "steps": [
       [
         "click",
-        "#section-view [data-group-action=invite]"
+        "[data-tg=example][data-v=A4]"
       ]
     ]
   },
@@ -1567,15 +1577,20 @@
       "이탈 재동의",
       "실패·취소 상태"
     ],
-    "route": "@grouppay",
+    "route": "together/cases",
     "checks": [
-      "#section-view h1~공동 수강 결제",
-      "#section-view .group-card~모집 마감",
-      "#section-view .group-card~내 부담",
-      "#section-view [data-group-action=confirm-pay]",
+      ".tg~모집 종료",
+      ".tg~최종 부담금",
+      ".tg [data-tg=pay]",
+      "?",
       "?"
     ],
-    "steps": []
+    "steps": [
+      [
+        "click",
+        "[data-tg=example][data-v=A17]"
+      ]
+    ]
   },
   {
     "page": 75,
@@ -1587,15 +1602,20 @@
       "개별 진도",
       "내 수업 연결"
     ],
-    "route": "@grouplearn",
+    "route": "together/cases",
     "checks": [
-      "#section-view .group-card~공동 목표",
-      "#section-view .group-card~개인별 질문",
-      "#section-view a[href*=\"intelligent-ui\"]",
-      "#section-view [data-group-action=method]",
+      "?",
+      "?",
+      ".tg a[href*=\"intelligent-ui\"]",
+      ".tg [data-v=catchup]",
       "?"
     ],
-    "steps": []
+    "steps": [
+      [
+        "click",
+        "[data-tg=example][data-v=B1]"
+      ]
+    ]
   },
   {
     "page": 76,

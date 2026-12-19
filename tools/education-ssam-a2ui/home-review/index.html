@@ -239,19 +239,6 @@ nav a.tutor:not(:has(#face[data-ready=yes])) .fallback{view-transition-name:ssam
 #section-view .study-choice{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0}
 #section-view .study-choice[aria-pressed=true]{background:#eeedfb;border-color:var(--indigo)}
 #section-view .study-figure{width:100%;max-height:140px;background:#f5f6fa;border-radius:8px}
-</style><style id="ssam-group-mobile">
-#section-view .group-card{border:1px solid var(--line);border-radius:12px;padding:15px;margin:12px 0;box-shadow:var(--shadow-card)}
-#section-view .group-card h2,#section-view .group-card h3{margin:0 0 5px}
-#section-view .group-badge{display:inline-block;background:#eeedfb;color:var(--indigo);border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600}
-#section-view .group-meta{font-size:13px;line-height:20px;color:var(--dim)}
-#section-view .group-seats{display:flex;gap:5px;margin:10px 0}
-#section-view .group-seats i{height:12px;flex:1;background:#e5e8ef;border-radius:5px}
-#section-view .group-seats i.filled{background:var(--indigo)}
-#section-view .group-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-#section-view .group-actions button,#section-view .group-actions a{border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--indigo);font-weight:600}
-#section-view .group-actions .primary{width:auto;background:var(--indigo);color:white;margin:0}
-#section-view .group-form label{display:block;margin:12px 0;font-size:14px}
-#section-view .group-form input,#section-view .group-form select,#section-view .group-form textarea{display:block;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:5px;font:inherit}
 </style><style id="ssam-reminder-mobile">
 #section-view .rem-card{border:1px solid var(--line);border-radius:12px;padding:15px;margin:12px 0;box-shadow:var(--shadow-card)}
 #section-view .rem-card h2{margin:0 0 6px}
@@ -268,7 +255,7 @@ nav a.tutor:not(:has(#face[data-ready=yes])) .fallback{view-transition-name:ssam
  body:has(.rem-print) .rem-print,body:has(.rem-print) .rem-print *{visibility:visible!important}
  body:has(.rem-print) .rem-print{position:absolute;top:0;left:0;width:100%;border:0;background:white}
 }
-</style><link rel="stylesheet" href="./curriculum.css"><link rel="stylesheet" href="./mobile-store.css?v=2"><link rel="stylesheet" href="./mobile-learning.css?v=1"><link rel="stylesheet" href="./mission-journey.css?v=3.1"><main><section id="myclass" hidden></section><section id="section-view" hidden></section><h1 class="store-sr-only">쌤 홈</h1>
+</style><link rel="stylesheet" href="./curriculum.css"><link rel="stylesheet" href="./mobile-store.css?v=2"><link rel="stylesheet" href="./mobile-learning.css?v=1"><link rel="stylesheet" href="./mission-journey.css?v=3.1"><link rel="stylesheet" href="./together.css?v=1"><main><section id="myclass" hidden></section><section id="section-view" hidden></section><h1 class="store-sr-only">쌤 홈</h1>
 <div class="row tabs"><button class="brand" data-nav="home">쌤</button><button data-sc-action="all">쌤 과정</button><button data-nav="books">문제집</button><button data-nav="school">학교족보</button><button data-nav="notifications" aria-label="알림"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6"/></svg></button><button aria-label="전체 메뉴" data-nav-menu data-icon="menu"></button></div>
 <form class="row search" id="search"><label><input id="q" aria-label="통합 검색" placeholder="강좌명, 교재명, 단원 검색" type="search"><button data-icon="search" aria-label="검색"></button></label><a class="ai" href="../../intelligent-ui/?ssam=1" aria-label="AI 쌤">AI</a><a href="../../intelligent-ui/?ssam=1&photo=1" aria-label="사진 질문" data-icon="camera"></a></form>
 <div class="store-profile"><span>추천 기준</span><button id="profile"></button></div><div id="profile-context" hidden></div>
@@ -528,10 +515,9 @@ addEventListener('hashchange',()=>{scrollTo(0,0);renderClass()});renderClass();
 const mobileRoutes={
  books:{title:'문제집',lead:'교재를 살펴보고 공부할 단원을 선택하세요.',items:[['과목별 교재','과목별 문제집 목록 보기','catalog'],['내 교재','홈에서 추가한 수업과 교재 확인','my-class']]},
  school:{title:'학교족보',lead:'학교와 학년에 맞는 시험 자료를 찾으세요.',items:[['학교·학년 설정','추천 기준이 되는 학교와 학년 확인','profile'],['기출 자료 탐색','학교 시험 자료의 탐색 경로 확인','papers']]},
- together:{title:'함께',lead:'함께 공부할 수업을 찾고 참여 상태를 확인하세요.',items:[['빈자리 찾기','학교·학년·교재별 공동 수강 탐색','together-find'],['내 공동 수강','참여한 수업은 내 수업에서 확인','my-class']]},
  missions:{title:'용돈미션',lead:'매주 쌤과 공부하고 용돈을 받아요.',items:[]}
 };
-function currentMobileRoute(){if(location.hash.startsWith("#missions/"))return "missions";const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result','personal','personal-unit','personal-help','personal-map','my-study','my-dialogues','my-wrongs','review-item','material-fallback','study-summary','group-detail','group-pay','group-room','group-new','group-invite','group-list','group-learn','mission-new','mission-schedule','legacy-missions','mission-detail','mission-support','mission-approve','mission-payout','mission-share','notifications','weekly-plan','reminder-settings','print-search','print-lesson'].includes(r)?r:'home'}
+function currentMobileRoute(){if(/^#(?:together\/|group-)/.test(location.hash))return "together";if(location.hash.startsWith("#missions/"))return "missions";const r=location.hash.slice(1)||'home';return ['home','my-class','books','school','together','missions','discover','shelf','book-detail','rank','preview','results','academies','academy-detail','school-papers','exam-detail','exam-compose','scope','timed','timed-detail','timed-lesson','timed-result','personal','personal-unit','personal-help','personal-map','my-study','my-dialogues','my-wrongs','review-item','material-fallback','study-summary','mission-new','mission-schedule','legacy-missions','mission-detail','mission-support','mission-approve','mission-payout','mission-share','notifications','weekly-plan','reminder-settings','print-search','print-lesson'].includes(r)?r:'home'}
 function drawMobileRoute(){
  if(typeof drawReminderRoute==='function'&&drawReminderRoute())return;
  if(typeof drawMissionRoute==='function'&&drawMissionRoute())return;
@@ -551,7 +537,7 @@ function drawMobileRoute(){
 function goMobileRoute(r){
  if(r==='profile'){$('profile').click();return}
  if($('sheet').open)$('sheet').close();
- if(r==="missions"&&location.hash.startsWith("#missions/")){location.hash="missions";return}if(currentMobileRoute()===r){window.scrollTo({top:0,behavior:'smooth'});return}
+ if(r==="together"&&location.hash!=="#together"){location.hash="together";return}if(r==="missions"&&location.hash.startsWith("#missions/")){location.hash="missions";return}if(currentMobileRoute()===r){window.scrollTo({top:0,behavior:'smooth'});return}
  location.hash=r==='home'?'home':r;
 }
 document.addEventListener('click',e=>{
@@ -565,7 +551,6 @@ document.addEventListener('click',e=>{
  if(action==='catalog'){show('과목별 교재',data.map(([subject],n)=>catalogue[subject].map(b=>actionRow(b.title,n)).join('')).join(''));return}
  const info={
   papers:['기출 자료 탐색','학교와 학년을 설정하면 해당 학교의 자료를 찾을 수 있어요.','학교·학년 설정','profile'],
-  'together-find':['빈자리 찾기','공동 수강은 학교·학년·교재 조건으로 찾습니다.','내 수업 확인','my-class'],
  }[action];
  if(info)show(info[0],'<p>'+info[1]+'</p><button class="primary" data-nav="'+info[3]+'">'+info[2]+'</button>');
 });
@@ -1229,142 +1214,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  document.addEventListener('DOMContentLoaded',()=>window.drawMyStudyRoute());
 })();
 </script>
-<script id="ssam-groups">
-(()=>{
- const key='ssam-groups-v1',now=Date.now(),day=86400000;
- const seed=[
-  ['수학 지수·로그 내신반',0,'등촌고등학교',2,5,3,120000,'public','open',3],
-  ['영어 독해 집중반',1,'등촌고등학교',1,4,2,88000,'public','open',2],
-  ['국어 독서 기출반',2,'명지고등학교',2,4,4,96000,'public','closed',-1],
-  ['생명과학 개념반',3,'등촌고등학교',2,6,3,150000,'public','open',4],
-  ['수열 선행 스터디',0,'등촌고등학교',2,4,4,100000,'invite','closed',-2],
-  ['윤리 사례 토론반',4,'경복고등학교',1,5,2,110000,'invite','open',2],
-  ['영어 어휘 복습반',1,'명지고등학교',3,4,4,80000,'public','closed',-4],
-  ['과학 그림 풀이반',3,'등촌중학교',2,5,2,95000,'public','open',5],
-  ['수학 로그 오답반',0,'등촌고등학교',2,4,2,99000,'invite','open',3],
-  ['국어 문장 분석반',2,'등촌고등학교',1,3,1,60000,'public','open',1]
- ];
- let groups=readStore(key,null)||seed.map((a,i)=>({id:'g'+i,title:a[0],subject:data[a[1]][0],school:a[2],grade:a[3],capacity:a[4],
- members:Array.from({length:a[5]},(_,j)=>[3,4,8].includes(i)&&j===a[5]-1?'나':j===0?'쌤친구 '+(i+1):'학습자 '+(i+1)+'-'+j),total:a[6],visibility:a[7],status:a[8],deadline:now+a[9]*day,
- joined:[3,4,8].includes(i),paid:i===4,owner:i===8,code:'SSAM'+String(i+1).padStart(2,'0'),goal:data[a[1]][2]}));
- const save=()=>writeStore(key,groups);
- let selected='g0',filter='전체',visibility='전체',method='공동 수강',inviteCode='',draftInvite='';
- const g=()=>groups.find(x=>x.id===selected)||groups[0];
- const status=x=>x.status==='closed'||x.deadline<=Date.now()||x.members.length>=x.capacity?'모집 마감':'모집 중';
- const split=(total,n,index=0)=>Math.floor(total/n)+(index<total%n?1:0);
- const money=n=>n.toLocaleString('ko-KR')+'원';
- const fee=(x,n=x.members.length)=>split(x.total,Math.max(1,n),Math.max(0,x.members.indexOf('나')));
- const B=(t,a,id='',cl='')=>'<button class="'+cl+'" data-group-action="'+a+'" data-group-id="'+esc(id)+'">'+esc(t)+'</button>';
- const head=(t,b)=>'<div class="cat-head">'+B('‹ 뒤로','back',b,'cat-small')+'<h1>'+esc(t)+'</h1></div>';
- const note=t=>'<p class="group-meta">'+esc(t)+'</p>';
- const actions=s=>'<div class="group-actions">'+s+'</div>';
- const card=(t,s)=>'<section class="group-card"><h2>'+esc(t)+'</h2>'+s+'</section>';
- const badge=t=>'<span class="group-badge">'+esc(t)+'</span>';
- const seats=x=>'<div class="group-seats" aria-label="'+x.members.length+'/'+x.capacity+'명">'+Array.from({length:x.capacity},(_,i)=>'<i class="'+(i<x.members.length?'filled':'')+'"></i>').join('')+'</div>';
- const route=r=>{save();if(currentMobileRoute()===r){window.drawGroupRoute();window.scrollTo(0,0)}else goMobileRoute(r)};
- const row=x=>card(x.title,badge(status(x))+note(x.school+' '+x.grade+'학년 · '+x.subject+' · '+(x.visibility==='invite'?'초대 전용':'공개 모집'))+
- seats(x)+note(x.members.length+'/'+x.capacity+'명 · 총 '+money(x.total)+' · 현재 1인 약 '+money(fee(x)))+
- actions(B(x.joined?'내 방 보기':'방 상세','detail',x.id)));
- window.drawGroupRoute=()=>{
-  const r=currentMobileRoute();if(!['together','group-detail','group-pay','group-room','group-new','group-invite','group-list','group-learn'].includes(r))return false;
-  const el=$('section-view');document.body.classList.remove('myview','down','nav-away');document.body.classList.add('sectionview');el.hidden=false;$('myclass').hidden=true;document.querySelector('nav').inert=false;
-  document.querySelectorAll('nav [data-nav]').forEach(b=>{if(b.dataset.nav==='together')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  const x=g();let html='';
-  if(r==='together'){
-   const list=groups.filter(v=>(filter==='전체'||v.subject===filter)&&(visibility==='전체'||v.visibility===visibility)&&(v.visibility==='public'||v.joined||v.owner));
-   html=head('함께','home')+note('공동 수강 화면의 모집과 결제는 예시입니다.')+
-   actions(B('내 공동 수강','list')+B('방 만들기','new')+B('초대 코드 입력','invite'))+
-   '<div class="cat-tabs">'+['전체',...data.map(v=>v[0])].map(s=>'<button data-group-action="filter" data-group-id="'+esc(s)+'" aria-pressed="'+(s===filter)+'">'+esc(s)+'</button>').join('')+'</div>'+
-   '<div class="cat-tabs">'+[['전체','전체'],['public','공개 모집'],['invite','초대 전용']].map(([v,l])=>'<button data-group-action="visibility" data-group-id="'+v+'" aria-pressed="'+(visibility===v)+'">'+l+'</button>').join('')+'</div>'+
-   (list.map(row).join('')||note('조건에 맞는 방이 없어요.'));
-  }
-  if(r==='group-list')html=head('내 공동 수강','together')+(groups.filter(v=>v.joined||v.owner).map(row).join('')||note('참여 중인 방이 없어요.'));
-  if(r==='group-detail'||r==='group-room'||r==='group-learn'||r==='group-pay'){
-   const back=r==='group-detail'?'together':r==='group-pay'?'group-room':r==='group-learn'?'group-room':'group-list';
-   if(r==='group-detail'||r==='group-room'){
-    html=head(r==='group-room'?'공동 수강방':'공동 수강 상세',back)+card(x.title,badge(status(x))+note(x.school+' '+x.grade+'학년 · '+x.subject)+
-     seats(x)+note('참여 '+x.members.length+'명 / 정원 '+x.capacity+'명 · 마감 '+new Date(x.deadline).toLocaleDateString('ko-KR'))+
-     '<p>공동 목표 · '+esc(x.goal)+'</p>'+note('수강료 '+money(x.total)+' · 현재 1인 '+money(fee(x)))+
-     actions(B('인원별 비용 비교','cost')+(x.joined?B('공동 목표와 개인 과외','learn')+B(x.paid?'결제 내역':'결제 확인','pay')+B('방 관리','manage'):status(x)==='모집 중'?B('공동 수강 신청','join','','primary'):'') ));
-    if(r==='group-room')html+=card('참여자',x.members.map(m=>note(m)).join(''))+
-     (x.owner?actions(B('초대 코드 보기','code')+B('예시 참여자 추가','add-sample')+B('모집 마감','close')):status(x)==='모집 중'?actions(B('마감 시점 미리보기','demo-close')):'')+
-     (!x.owner&&!x.paid?actions(B('참여 취소','leave')):'');
-   }
-   if(r==='group-pay'){
-    html=head('공동 수강 결제',back)+card(x.title,note(status(x)==='모집 마감'?'모집 마감 후 결제':'모집 마감 후 금액이 확정돼요.')+
-     note('총 '+money(x.total)+' ÷ '+x.members.length+'명 · 내 부담 '+money(fee(x)))+
-     (x.paid?badge('예시 결제 완료'):status(x)==='모집 마감'?actions(B('예시 결제 확정','confirm-pay','','primary')):note('모집 중에는 결제를 진행할 수 없어요.')));
-   }
-   if(r==='group-learn')html=head('공동 목표와 개인 과외',back)+card(x.title,note('공동 목표 · '+x.goal+' · '+(x.method||'공동 수강'))+
-    actions(B('수강 방식 선택','method')+B('공부 미션 제안','mission'))+'<p>개인별 질문은 각자 1:1 쌤에서 이어갑니다.</p>'+
-    actions('<a href="../../intelligent-ui/?ssam=1&course='+encodeURIComponent(x.title)+'&unit='+encodeURIComponent(x.goal)+'">개인 과외 열기</a>'));
-  }
-  if(r==='group-new'){
-   html=head('공동 수강방 만들기','together')+note('방 생성과 금액은 브라우저 예시로 저장됩니다.')+
-   '<form id="group-create" class="group-form"><label>방 이름<input name="title" required maxlength="45" placeholder="예: 수학 내신반"></label>'+
-   '<label>과목<select name="subject">'+data.map(v=>'<option>'+v[0]+'</option>').join('')+'</select></label>'+
-   '<label>학교<input name="school" required value="'+esc(profile?.school||'')+'"></label>'+
-   '<label>학년<select name="grade">'+[1,2,3].map(n=>'<option '+(profile?.grade===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
-   '<label>정원<input name="capacity" type="number" min="2" max="10" value="4" required></label>'+
-   '<label>전체 수강료(원)<input name="total" type="number" min="1000" max="10000000" value="100000" required></label>'+
-   '<label>모집 방식<select name="visibility"><option value="public">공개 모집</option><option value="invite">초대 전용</option></select></label>'+
-   '<label>공동 목표<input name="goal" required maxlength="80"></label><button class="primary">방 만들기</button></form>';
-  }
-  if(r==='group-invite'){
-   html=head('초대 전용 방', 'together')+note('방장이 공유한 예시 초대 코드를 입력하세요.')+
-   '<form id="group-code" class="group-form"><label>초대 코드<input name="code" required value="'+esc(draftInvite)+'"></label><button class="primary">코드 확인</button></form>'+
-   (inviteCode?note(inviteCode):'');
-  }
-  el.innerHTML=html;return true;
- };
- function detailPanel(title,body){show(title,body)}
- document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-group-action]');if(!b)return;const a=b.dataset.groupAction,id=b.dataset.groupId,x=g();
-  if(a==='back'){route(id);return}
-  if(a==='filter'){filter=id;route('together');return}
-  if(a==='visibility'){visibility=id;route('together');return}
-  if(a==='detail'){selected=id;route(groups.find(v=>v.id===id)?.joined?'group-room':'group-detail');return}
-  if(a==='list'){route('group-list');return}
-  if(a==='new'){route('group-new');return}
-  if(a==='invite'){inviteCode='';route('group-invite');return}
-  if(a==='cost'){detailPanel('인원별 수강료 비교',Array.from({length:x.capacity-1},(_,i)=>i+2).map(n=>'<p>'+n+'명 · 1인 '+money(split(x.total,n))+'부터</p>').join('')+'<p>나머지 금액은 참여 순서에 따라 1원씩 배분됩니다.</p>');return}
-  if(a==='join'){
-   if(status(x)!=='모집 중'||x.joined)return;
-   if(x.visibility==='invite'&&!x.owner){route('group-invite');return}
-   x.members.push('나');x.joined=true;route('group-room');return;
-  }
-  if(a==='pay'){route('group-pay');return}
-  if(a==='confirm-pay'){if(x.joined&&status(x)==='모집 마감'){x.paid=true;route('group-pay')}return}
-  if(a==='learn'){route('group-learn');return}
-  if(a==='mission'){sessionStorage.setItem('ssam-mission-group',JSON.stringify({title:x.title,goal:x.goal,subject:x.subject}));goMobileRoute('mission-new');return}
-  if(a==='method'){detailPanel('수강 방법 선택','<p>공동 수강 · '+money(fee(x))+'</p><p>개인 수강 · '+money(x.total)+'</p>'+B('공동 수강 선택','select-method','공동 수강')+B('개인 수강 선택','select-method','개인 수강'));return}
-  if(a==='select-method'){x.method=id;save();$('sheet').close();route('group-learn');return}
-  if(a==='add-sample'){if(x.owner&&status(x)==='모집 중'){x.members.push('예시 참여자 '+(x.members.length+1));route('group-room')}return}
-  if(a==='demo-close'){x.status='closed';route('group-room');return}
-  if(a==='manage'){detailPanel('방 관리','<p>'+esc(x.title)+'</p>'+(x.owner?B('초대 코드 보기','code')+B('모집 마감','close'):!x.paid?B('참여 취소','leave'):'<p>결제 완료된 예시 방입니다.</p>'));return}
-  if(a==='code'){if(x.owner){if($('sheet').open)$('sheet').close();detailPanel('초대 코드','<p>'+esc(x.code)+'</p>')}return}
-  if(a==='close'){if(x.owner&&x.members.length>=2){x.status='closed';if($('sheet').open)$('sheet').close();route('group-room')}return}
-  if(a==='leave'){if(x.joined&&!x.paid&&!x.owner){x.members=x.members.filter(m=>m!=='나');x.joined=false;if($('sheet').open)$('sheet').close();route('together')}return}
- });
- document.addEventListener('submit',e=>{
-  if(e.target.id==='group-create'){
-   e.preventDefault();const f=new FormData(e.target),id='g'+Date.now(),title=String(f.get('title')).trim(),goal=String(f.get('goal')).trim();if(!title||!goal)return;
-   groups.unshift({id,title,goal,subject:f.get('subject'),school:f.get('school'),grade:+f.get('grade'),capacity:+f.get('capacity'),total:+f.get('total'),
-    visibility:f.get('visibility'),members:['나'],joined:true,owner:true,paid:false,status:'open',deadline:Date.now()+7*day,code:'SSAM'+String(Date.now()).slice(-6)});
-   selected=id;route('group-room');
-  }
-  if(e.target.id==='group-code'){
-   e.preventDefault();draftInvite=String(new FormData(e.target).get('code')).trim().toUpperCase();const x=groups.find(v=>v.code===draftInvite&&v.visibility==='invite');
-   if(!x){inviteCode='초대 코드를 찾을 수 없어요.';window.drawGroupRoute();return}
-   selected=x.id;if(!x.joined&&status(x)==='모집 중'){x.members.push('나');x.joined=true}
-   if(!x.joined){inviteCode='모집이 마감된 방입니다.';window.drawGroupRoute();return}
-   inviteCode='';route('group-room');
-  }
- });
- addEventListener('hashchange',()=>window.drawGroupRoute());
- document.addEventListener('DOMContentLoaded',()=>window.drawGroupRoute());
-})();
-</script>
+
 <script id="ssam-reminders">
 (()=>{
  const key='ssam-reminder-settings-v1',inboxKey='ssam-reminder-inbox-v1',planKey='ssam-weekly-plan-v1';
@@ -1471,7 +1321,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  setInterval(tick,30000);
 })();
 </script>
-<script src="./library.js"></script><script src="./course-catalog.js?v=4.1"></script><script src="./mission-journey.js?v=3.1"></script><script src="./mobile-learning.js?v=1"></script>
+<script src="./library.js"></script><script src="./course-catalog.js?v=4.2"></script><script src="./mission-journey.js?v=3.1.1"></script><script src="./together-qr.js"></script><script src="./together.js?v=1"></script><script src="./mobile-learning.js?v=1"></script>
 <script>
 // Keep the storefront presentation limited to the redesigned screens.
 function syncStoreView(){

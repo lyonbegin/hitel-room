@@ -801,7 +801,7 @@
       '<h2 class="sc-title">'+esc(title(c))+'</h2><p>'+esc(c.kind+' · '+c.goals.map(g=>goalText[g]).join(' / '))+'</p><p>'+progressOf(c).done.length+'주 완료</p></div></div>'+
       (d?'<p>선택 교재 · '+publicTitle(d)+'</p>':'')+
       '<div class="sc-actions">'+(isPicking()?btn(mine[c.id]?'이 쌤 선택':'내 수업에 담고 선택','mission-pick',c.id,'solid'):
-        (mine[c.id]?btn('매일 일정 보기','schedule',c.id,'solid'):''))+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+'</div></article>'+
+        (mine[c.id]?btn('매일 일정 보기','schedule',c.id,'solid'):''))+btn(saved.has(c.id)?'저장 해제':'과정 저장','save',c.id)+btn(mine[c.id]?'내 수업에서 빼기':'내 수업에 담기','enroll',c.id)+ask(c,d?d[1]:c.focus)+(isPicking()?'':'<button data-tg="pick" data-v="'+esc(c.id)+'">함께 수강하기</button>')+'</div></article>'+
       plan(c)+sectionBooks(c)+related(c)+
       '<section class="sc-card"><h2>조사 참고 자료</h2>'+(refs||'<p>분류 범위의 빈 영역을 보완하기 위해 추가한 자체 과정입니다.</p>')+'</section>';
   }
