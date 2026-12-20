@@ -43,7 +43,7 @@ function initial(){
  sessions:[{agent:0,channel:'카카오톡 예시',media:'채팅',mode:'AI 응대',pending:true,closed:false,msg:['제품 소개와 견적을 받고 싶습니다.','담당자 연결을 요청했습니다.']}],logs:[],permissions:{},declined:false}
 }
 const key='ssai.review.v1'
-let S=initial(),q='',draft='',topic=-1,slide=0,visit=null,filter='전체',selected=new Set(),timer
+let S=initial(),q='',topic=-1,slide=0,visit=null,filter='전체',selected=new Set(),timer
 try{S=JSON.parse(localStorage.getItem(key))||S}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(S))}catch{toast('저장할 수 없어 현재 화면에서만 적용됩니다.')}}
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2500)}
@@ -53,8 +53,16 @@ function show(t,s){
  sheet.scrollTop=0
 }
 const close=()=>{if(sheet.open)sheet.close()}
+// Same destination as SSAM home-review's 1:1 쌤. Never forward private text, files or account data.
+const tutorURL='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1'
+function openTutor(photo=false,replace=false){
+ close()
+ const url=tutorURL+(photo?'&photo=1':'')
+ if(replace)location.replace(url)
+ else location.assign(url)
+}
 const route=()=>location.hash.slice(1)||'home'
-function go(r){close();if(route()===r)render();else location.hash=r}
+function go(r){if(r==='chat'||r.startsWith('job/'))return openTutor();close();if(route()===r)render();else location.hash=r}
 const status=s=>'<span class="badge">'+E(s)+'</span>'
 const pending=()=>S.jobs.filter(j=>j.state==='승인 대기').length+S.sessions.filter(s=>s.pending).length
 const navItems=[['홈','home','home'],['SSAI','chat','buddy'],['나의 ARS','ars','phone'],['나의 AI 상담','consult','chat']]
@@ -75,14 +83,14 @@ const cats=[...new Set(TASKS.map(t=>t[0]))]
 const taskRow=i=>row(TASKS[i][2],TASKS[i][0],'task:'+i,TASKS[i][1])
 function home(){
  const j=S.jobs.findIndex(j=>j.state==='승인 대기'),active=j<0?S.jobs.length-1:j
- return `<div class="row tabs">${goto('SSAI','home','brand')}${goto('전체 업무','tasks')}${goto('맡긴 일','jobs')}
+ return `<div class="row tabs">${goto('SSAI','chat','brand')}${goto('전체 업무','tasks')}${goto('맡긴 일','jobs')}
  <button data-nav="notifications" data-a="go:notifications" aria-label="알림" class="${pending()?'dot':''}">${icon('bell')}</button>
  ${goto(icon('menu'),'settings','','설정')}</div>
  <form id="find" class="row search"><label><input name="q" type="search" placeholder="무엇을 맡겨 볼까요?" aria-label="업무 검색"><button aria-label="찾기">${icon('search')}</button></label>${goto('AI','chat','ai')}${B(icon('camera'),'photo','','사진 첨부')}</form>
  <div class="strip" id="subjects">${['추천',...cats].map((s,i)=>B(s,'cat:'+i,i===0?'on':'')).join('')}</div>
  <section class="hero"><div class="rail" id="slides">${TASKS.slice(0,3).map(([cat],i)=>B(`<em>${cat}　·　추천 업무</em><strong>${['근처 맛집 찾아\n저녁 예약하기','오늘 진료 가능한\n병원 알아보기','오전 3시간\n일자리 찾기'][i]}</strong><span>SSAI에 부탁하기　›</span>${scene(i)}`,'task:'+i,'slide')).join('')}</div>${B('1 / 3','next','counter')}</section>
  <div class="kb-fast">${[['맡긴 일','jobs','time'],['승인 요청','notifications','bell'],['수신 설정','ars','phone'],['내 상담사','agents','chat'],['나의 앱','apps','grid']].map(([s,r,k])=>goto(icon(k)+s,r)).join('')}</div>
- ${active<0?'':`<div id="learn-home"><a href="#job/${active}"><span class="round">${icon('time')}</span><span class="grow"><b>${E(S.jobs[active].title)}</b><small>${S.jobs[active].state} · 이어서 확인하기</small></span>${icon('next')}</a></div>`}
+ ${active<0?'':`<div id="learn-home"><a href="${tutorURL}"><span class="round">${icon('time')}</span><span class="grow"><b>${E(S.jobs[active].title)}</b><small>${S.jobs[active].state} · AI 대화 열기</small></span>${icon('next')}</a></div>`}
  <div id="kb-home">${title('지금 많이 맡기는 일',status('예시'))}<div class="kb-rail">${[3,4,6,7].map(i=>B('<small>'+TASKS[i][0]+'</small><b>'+TASKS[i][2]+'</b><span class="kb-next">›</span>','task:'+i,'kb-tile')).join('')}</div>
  ${title('이런 일도 맡겨보세요',goto('전체 보기 ›','tasks'))}${[0,2,5,8,9,11].map(taskRow).join('')}</div>
  <small class="foot">1차 체험판 · 외부 발신과 예약은 실행되지 않습니다.</small>`
@@ -94,17 +102,12 @@ function listTasks(){
 }
 
 const transcript=m=>'<div class="thread">'+m.map((t,i)=>'<div class="bubble '+(i%2?'':'me')+'">'+E(t)+'</div>').join('')+'</div>'
-const compose=(id,text='',label='보내기')=>`<form id="${id}" class="compose"><textarea aria-label="메시지" name="msg" maxlength="700" required placeholder="메시지 입력" rows="2">${E(text)}</textarea>${BSubmit(label)}</form>`
-const BSubmit=s=>'<button class="btn">'+s+'</button>'
-function chat(j){
- const job=S.jobs[j]
- return head('SSAI','home',goto('맡긴 일','jobs','link'))+wrap(
- '<small>대화 화면 예시 · 외부 AI와 전화는 연결 전입니다.</small>'+
- (job?transcript(job.messages)+status(job.state)+(job.state==='승인 대기'?pair(B('보류','hold:'+j,'btn gray'),B('승인 체험','approve:'+j,'btn')):''):
- '<div class="banner"><h2>어떤 일을 도와드릴까요?</h2><p>이동할 곳이나 원하는 시간처럼 꼭 필요한 조건을 말씀해 주세요.</p></div>'+[0,2,12].map(taskRow).join(''))+
- compose('request',job?'':draft))
-}
-const jobs=only=>S.jobs.map((j,i)=>only&&j.state!=='승인 대기'?'':row(j.title,j.state+' · '+j.messages.at(-1),'go:job/'+i,'time')).reverse().join('')
+// The list owns review decisions. All conversation entry points leave SSAI.
+const jobs=only=>S.jobs.map((j,i)=>{
+ if(only&&j.state!=='승인 대기')return ''
+ const review=j.state==='승인 대기'?pair(B('보류','hold:'+i,'btn gray'),B('승인 체험','approve:'+i,'btn')):''
+ return row(j.title,j.state+' · '+j.messages.at(-1),'go:job/'+i,'time')+review
+}).reverse().join('')
 const sessions=(test=()=>true)=>S.sessions.map((s,i)=>!test(s)?'':row(S.agents[s.agent].name,s.channel+' · '+(s.pending?'확인 요청':s.mode)+' · '+(s.msg.at(-2)||'문의 접수'),'go:session/'+i,'chat')).reverse().join('')
 function inbox(only){
  return head(only?'알림과 승인':'내가 맡긴 일','home')+wrap((only?title('내 확인 필요')+sessions(s=>s.pending):'')+jobs(only)+(only&&!pending()?empty('확인할 요청이 없습니다.'):'')+goto('새로 부탁하기','chat','btn light full'))
@@ -144,23 +147,26 @@ function trial(i){
 function transfer(t){
  if(['repeat','back'].includes(t))return trial(0)
  log(target(t))
- if(['message','voice','human'].includes(t))return show(target(t),empty({message:'메시지 접수 안내를 재생합니다.',voice:'전화에서 용건을 듣고 음성으로 안내합니다.',human:'본인 연결을 요청합니다. 부재 시 메시지를 남길 수 있습니다.'}[t])+B('안내 마치기','close','btn full'))
+ if(t==='voice')return openTutor()
+ if(['message','human'].includes(t))return show(target(t),empty({message:'메시지 접수 안내를 재생합니다.',human:'본인 연결을 요청합니다. 부재 시 메시지를 남길 수 있습니다.'}[t])+B('안내 마치기','close','btn full'))
  visit.target=t
  show(visit.from===0?'문자 미리보기':'상담 초대 미리보기',empty('화면에서 '+target(t)+' 상담을 이어가세요. 앱 설치 없이 열 수 있습니다.')+B('초대 링크 열기','openlink','btn full')+'<p class="muted">동일 기기에서 연결 흐름만 시험합니다.</p>')
 }
 function enterGuest(i){
  if(i!==undefined&&!S.agents[i]?.active)return show('현재 연결할 수 없습니다',empty('운영 중인 상담사를 선택해 주세요.')+B('상담사 목록','testmenu','btn full'))
- visit.agent=i;visit.started=false;visit.media='채팅';visit.msg=[]
+ visit.agent=i;visit.media='채팅';visit.msg=[]
  go('visitor')
 }
 function visitor(){
  const v=visit,a=S.agents[v.agent]
  const h=head('상담 미리보기','',goto('시험 종료',v.returnTo||'ars','link'))
  if(!a)return h+wrap(title('어떤 도움이 필요하세요?')+S.agents.map((x,i)=>x.visible&&x.active?row(x.name,x.work,'pick:'+i):'').join('')+(S.agents.some(x=>x.active&&x.visible)?'':empty('연결 가능한 상담사가 없습니다.')))
- if(!v.started)return h+wrap('<div class="banner"><h2>'+E(a.name)+' AI 상담사</h2><p>'+E(a.hello)+'</p>'+E(a.work)+'</div>'+(v.summary?empty('전달할 요약 · '+v.summary)+B('요약을 전달하고 이어가기','begin:pass','btn full')+'<br>':'')+B(v.summary?'전달 없이 새로 시작':'새 상담 시작','begin:new','btn light full'))
- return h+wrap(title(a.name,status(v.media))+'<div class="pills">'+a.media.map(m=>B(m,'media:'+m,m===v.media?'active':'')).join('')+'</div>'+
+ return h+wrap('<div class="banner"><h2>'+E(a.name)+' AI 상담사</h2><p>'+E(a.hello)+'</p>'+E(a.work)+'</div>'+
+ (v.summary?empty('기존 문의 · '+v.summary):'')+
+ '<div class="pills">'+a.media.map(m=>B(m,'media:'+m,m===v.media?'active':'')).join('')+'</div>'+
  (v.media==='자료'?empty('안내 자료 · '+a.docs):v.media==='채팅'?'':empty(v.media+' 연결 화면 예시입니다. 카메라·마이크를 사용하지 않습니다.'))+
- empty(a.hello)+transcript(v.msg)+compose('guestmsg')+pair(B('본인 연결 요청','handoff','btn light'),B('상담 마치기','finish','btn gray'))+'<small>예시 대화만 입력해 주세요. 실제 전송은 없습니다.</small>')
+ '<p class="muted">기존 1:1 쌤 대화창이 열립니다. 문의 내용은 자동 전달되지 않습니다.</p>'+
+ B('상담 시작','begin:new','btn full')+'<br>'+pair(B('본인 연결 요청','handoff','btn light'),B('상담 마치기','finish','btn gray')))
 }
 
 const consultTabs=[['현황','consult'],['AI 상담사','agents'],['대화 내역','history']]
@@ -206,7 +212,7 @@ function session(i){
  (s.pending?empty('방문자가 본인 연결을 요청했습니다.'):'')+transcript(s.msg)+
  (s.closed?empty('상담이 종료되었습니다.'):`<div class="pills">${['직접 응대','공동 참여','AI 응대'].map(m=>B(m,'join:'+m,s.mode===m?'active':'')).join('')}</div>
  <p class="muted">${s.mode==='직접 응대'?'AI 자동 응답이 중지되었습니다.':'방문자에게 참여 상태가 표시되는 화면 예시입니다.'}</p>${s.instruction?empty('내부 지시 · '+s.instruction):''}
- ${compose('instruction','','내부 지시')}${B('상담 종료','end','btn gray full')}`))
+ ${B('AI에게 지시','go:chat','btn light full')}<br>${B('상담 종료','end','btn gray full')}`))
 }
 const settingsIcons=['grid','home','phone','phone','chat','book','chat','book','star','mic','bell','bag','time']
 function settings(){
@@ -240,7 +246,7 @@ function render(){
  body=visit&&('agent' in visit)&&(visit.agent===undefined||S.agents[visit.agent]?.active)?visitor():wrap(empty('유효한 체험 링크가 아닙니다.'))
  }else if(r==='tasks')body=listTasks()
  else if(r==='jobs'||r==='notifications')body=inbox(r==='notifications')
- else if(r==='chat'||r==='job'){tab='chat';body=chat(r==='job'?i:-1)}
+ else if(r==='chat'||r==='job')return openTutor(false,true)
  else if(arsTabs.some(t=>t[1]===r)){tab='ars';body=ars(r)}
  else if(consultTabs.some(t=>t[1]===r)){tab='consult';body=consult(r)}
  else if(r==='edit'){tab='consult';body=editor(i)}
@@ -255,7 +261,7 @@ function render(){
  const rail=$('slides');slide=0
  rail.onscroll=()=>{slide=Math.round(rail.scrollLeft/(rail.clientWidth||1));screen.querySelector('.counter').textContent=(slide+1)+' / 3'}
  }
- if($('request')&&draft) $('request').elements.msg.focus({preventScroll:true})
+
 }
 
 document.addEventListener('change',e=>{
@@ -266,20 +272,11 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault()
  const f=e.target,data=new FormData(f),val=k=>String(data.get(k)||'').trim(),id=+f.dataset.index
- const text=val('msg'),idx=+route().split('/')[1]
- if(['instruction','request','guestmsg'].includes(f.id)&&!text)return
  switch(f.id){
- case 'find':q=val('q');topic=-1;return go('tasks')
- case 'request':{
- const j=route().startsWith('job/')&&S.jobs[idx]
- draft=''
- if(!j){
- const t=TASKS.find(t=>t[3]===text)
- S.jobs.push({title:t?t[2]:text.slice(0,36),messages:[text,t?t[4]:'희망 시간이나 필요한 조건을 더 알려 주세요.'],state:'조건 확인 중'})
- save();return go('job/'+(S.jobs.length-1))
- }
- j.messages.push(text,'조건을 추가했습니다. 문의 내용을 검토하고 승인해 주세요.');j.state='승인 대기';break
- }
+ case 'find':
+ q=val('q');topic=-1
+ if(q&&!TASKS.some(t=>t.join(' ').includes(q)))return openTutor()
+ return go('tasks')
  case 'channel':Object.assign(S.channels[id],{on:data.has('on'),target:val('target'),when:val('when')});break
  case 'key':if(val('target'))S.keys[f.dataset.index]=val('target');else delete S.keys[f.dataset.index];break
  case 'greet':S.greeting=val('greeting')||S.greeting;break
@@ -289,12 +286,6 @@ document.addEventListener('submit',e=>{
  const i=id<0?S.agents.length:id
  S.agents[i]=a;save();return go('agent/'+i)
  }
- case 'guestmsg':{
- const a=S.agents[visit.agent]
- visit.msg.push(text,a.allow==='안내만'?'안내 가능한 자료는 '+a.docs+'입니다.':a.allow==='직접 응대 요청'?'본인 연결을 요청해 주세요.':'말씀해 주신 내용을 확인했습니다. 확정이 필요한 사항은 담당자에게 전달합니다.')
- break
- }
- case 'instruction':S.sessions[idx].instruction=text;break
  default:return
  }
  save();render()
@@ -304,15 +295,13 @@ function act(action){
  switch(a){
  case 'close':return close()
  case 'go':
- if(x==='chat')draft=''
  if(x==='tasks'){topic=-1;q=''}
  if(x==='apps'){filter='전체';selected.clear()}
  return go(x)
  case 'cat':topic=i-1;q='';return go(i===0&&route()==='home'?'home':'tasks')
  case 'next':return $('slides').scrollTo({left:((slide+1)%3)*$('slides').clientWidth,behavior:'smooth'})
- case 'task':draft=TASKS[i][3];return go('chat')
- case 'custom':draft=q;return go('chat')
- case 'photo':return show('사진으로 부탁하기',empty('사진을 포함한 요청은 중앙 대화 API 연결 후 사용할 수 있습니다.')+goto('글로 요청하기','chat','btn full'))
+ case 'task':case 'custom':case 'begin':return openTutor()
+ case 'photo':return openTutor(true)
  case 'hold':case 'approve':S.jobs[i].state=a==='hold'?'보류':'승인 체험 완료 · 미발신';break
  case 'try':return trial(i)
  case 'channel':return channelForm(i)
@@ -322,12 +311,7 @@ function act(action){
  case 'openlink':return enterGuest(visit.target==='menu'?undefined:+visit.target.slice(1))
  case 'pick':return enterGuest(i)
  case 'direct':visit={channel:'전용 주소',returnTo:'agent/'+i};return enterGuest(i)
- case 'begin':
- visit.started=true
- if(x==='pass')visit.msg.push(visit.summary,'앞서 남기신 용건을 확인했습니다.')
- if(route().startsWith('preview/'))return go('visitor')
- break
- case 'media':visit.media=x;break
+ case 'media':if(x==='채팅'||x==='음성')return openTutor();visit.media=x;return go('visitor')
  case 'handoff':case 'finish':{
  const pending=a==='handoff'
  S.sessions.push({agent:visit.agent,msg:visit.msg,channel:visit.channel,media:visit.media,mode:pending?'AI 응대':'종료',pending,closed:!pending})
@@ -350,7 +334,7 @@ function act(action){
  return show(roles[S.role]+' · '+x,[...selected].map(id=>empty(apps[id][0]+' · '+apps[id][2])).join('')+B('선택한 앱에 적용','apply:'+x,'btn full'))
  case 'apply':selected.forEach(id=>S.permissions[S.role+'-'+id]=x);selected.clear();break
  case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 상담사와 대화가 지워집니다.')+B('초기화','reset','btn full'))
- case 'reset':S=initial();draft='';visit=null;selected.clear();save();return go('home')
+ case 'reset':S=initial();visit=null;selected.clear();save();return go('home')
  default:return
  }
  save();render()

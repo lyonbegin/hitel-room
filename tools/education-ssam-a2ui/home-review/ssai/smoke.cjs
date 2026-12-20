@@ -3,7 +3,8 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const read=p=>fs.readFileSync(require('node:path').join(__dirname,p),'utf8')
 const handlers={},storage={},elements={}
 function element(name){return elements[name]??={innerHTML:'',showModal(){this.open=true},close(){this.open=false},classList:{toggle(){}},elements:{msg:{focus(){}}}}}
-const location={protocol:'file:',href:'file:///ssai/index.html'}
+let dest=''
+const location={assign(url){dest=url},replace(url){dest=url},protocol:'file:',href:'file:///ssai/index.html'}
 let hash='',waiting=false
 Object.defineProperty(location,'hash',{get:()=>hash,set:s=>{hash='#'+s;waiting=true}})
 const listen=(kind,fn)=>{handlers[kind]=fn}
@@ -28,27 +29,55 @@ function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefa
 function path(r){location.hash=r;flush()}
 function saved(){return JSON.parse(storage['ssai.review.v1'])}
 check('나의 AI 상담');check('근처 맛집')
-click('cat:1','task:0');check('예약이 가능한')
-send('request',{msg:'근처 식당'});send('request',{msg:'금요일 오후'});click('approve:1');check('미발신')
-click('go:home');send('find',{q:'부산행'});check('부산행 기차')
-click('go:ars','try:0','route:menu','openlink','pick:0','begin:new','media:영상')
+const tutor='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1'
+function opens(fn,url=tutor){
+ dest=''
+ fn()
+ assert.equal(dest,url)
+ assert.doesNotMatch(view(),/id="(?:request|guestmsg)"/)
+}
+check('href="'+tutor+'"')
+for(const a of ['go:chat','photo'])opens(()=>click(a),a==='photo'?tutor+'&photo=1':tutor)
+const homeTasks=[...view().matchAll(/data-a="(task:[0-9]+)"/g)]
+assert.equal(homeTasks.length,13)
+for(const [,a] of homeTasks)opens(()=>click(a))
+click('go:tasks')
+for(let i=0;i<24;i++)opens(()=>click('task:'+i))
+for(let i=1;i<=12;i++){
+ click('cat:'+i)
+ opens(()=>click('task:'+(i-1)))
+ opens(()=>click('task:'+(i+11)))
+}
+path('home');opens(()=>send('find',{q:'가상의 직접 요청'}))
+send('find',{q:'부산행'});check('부산행 기차')
+opens(()=>click('custom'));opens(()=>click('task:3'))
+for(const r of ['chat','job/0'])opens(()=>path(r))
+for(const r of ['notifications','jobs']){
+ path(r);opens(()=>click('go:job/0'));opens(()=>click('go:chat'))
+}
+click('approve:0');check('미발신')
+click('go:ars','try:0');opens(()=>click('route:voice'))
+click('try:0','route:menu','openlink','pick:0')
+opens(()=>click('begin:new'));opens(()=>click('media:채팅'));opens(()=>click('media:음성'))
+click('media:영상')
 assert.ok(elements.nav.hidden);check('카메라')
-send('guestmsg',{msg:'제품 소개 요청'});click('handoff','go:consult','go:session/1','join:직접 응대')
-check('중지되었습니다');send('instruction',{msg:'접수만 진행'});click('join:AI 응대','end');check('종료되었습니다')
+click('handoff','go:consult','go:session/1','join:직접 응대')
+check('중지되었습니다');opens(()=>click('go:chat'));click('join:AI 응대','end');check('종료되었습니다')
 click('go:consult','go:agents','go:edit/new')
 send('agentform',{role:'0',name:'새 상담사',work:'제품 <b>상담',hello:'안녕하세요',docs:'공개 자료',media:['영상'],allow:'안내만'},-1)
 check('제품 &lt;b&gt;상담')
 click('share:3');check('class="qr"');click('close','go:visual','visible:3','testmenu','pick:3','begin:new','finish','go:consult')
 click('go:ars','go:rules','key:4')
 send('key',{target:'a3'},4);click('try:0','route:a3','openlink');check('새 상담사')
-click('go:ars','channel:1','try:1','route:a1','openlink','begin:pass');check('앞서 남기신')
+click('go:ars','channel:1','try:1','route:a1','openlink');opens(()=>click('begin:new'))
 click('finish','go:consult','go:settings','go:apps')
+click('app:3');opens(()=>click('task:3'))
 for(const i of [0,1])handlers.change({target:{dataset:{check:String(i)},checked:true}})
 click('bulk:차단','apply:차단','filter:차단');check('네이버 지도');check('Gmail')
 assert.deepEqual(saved().permissions,{'0-0':'차단','0-1':'차단'})
 path('settings');handlers.change({target:{id:'role',value:1,dataset:{}}});click('go:apps','filter:차단');check('해당하는 앱이 없습니다')
 for(let i=0;i<13;i++){path('setting/'+i);check('<details>')}
-path('preview/1');click('begin:new','media:자료');check('찾아오는 길')
+path('preview/1');opens(()=>click('begin:new'));click('media:자료');check('찾아오는 길')
 path('home');click('go:settings','clear','reset');check('나의 AI 상담')
 assert.equal(saved().agents.length,3)
 console.log('PASS',count,'events; 13 setting groups; state stored only in',Object.keys(storage))
