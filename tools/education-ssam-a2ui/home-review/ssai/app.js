@@ -162,7 +162,7 @@ function render(){
  else if(r==='apps')body=appView()
  else if(r==='setting'&&SETTINGS[i])body=setting(i)
  else body=home()
- screen.classList.toggle('guest',tab==='guest');screen.innerHTML=body;drawNav(tab);window.scrollTo(0,0)
+ screen.classList.toggle('guest',tab==='guest');screen.innerHTML=body;screen.setAttribute?.('data-screen-route',r);drawNav(tab);window.scrollTo(0,0)
  if($('slides')){
  const rail=$('slides');slide=0
  rail.onscroll=()=>{slide=Math.round(rail.scrollLeft/(rail.clientWidth||1));screen.querySelector('.counter').textContent=(slide+1)+' / 3'}

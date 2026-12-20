@@ -12,11 +12,14 @@ with sync_playwright() as p:
     page.on('pageerror',lambda e:errors.append(str(e)))
     def tap(action):
         page.locator('[data-a="d:'+action+'"]').first.click()
+        if action.startswith(('try:', 'visual:', 'direct:')):
+            page.locator('main.guest .d-guest').wait_for()
+            page.locator('nav').wait_for(state='hidden')
     def ready(text):
         page.get_by_text(text,exact=False).first.wait_for()
     def goto(path):
         page.goto(BASE+path)
-        page.locator('main .desk').wait_for()
+        page.locator('main[data-screen-route="'+path.split('/')[0]+'"] .desk').wait_for()
     def submit(name):
         page.locator('#'+name+' button.d-primary').click()
     def enter(name,value):
@@ -32,7 +35,7 @@ with sync_playwright() as p:
             page.set_viewport_size({'width':width,'height':860})
             for path in ['ars','consult','connections','edit/new','log','library','agent/gang','docs/gang']:
                 goto(path)
-                page.wait_for_timeout(75)
+                page.evaluate("document.fonts.ready")
                 assert page.evaluate("document.body.scrollWidth <= innerWidth"),(path,width)
         print('PASS desktop/mobile 6 widths × 8 routes',flush=True)
         page.set_viewport_size({'width':390,'height':844})
