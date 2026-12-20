@@ -1,8 +1,8 @@
 /* SSAM mobile design alignment — same typography, palette and dimensions
    as ../mobile-store.css and ../mobile-learning.css. Weekly routes only. */
 :root, body.family {
-  --p: #00836c;
-  --green: #00836c;
+  --p: #5055B1;
+  --green: #5055B1;
   --ink: #171717;
   --muted: #626262;
   --line: #e5e5e5;

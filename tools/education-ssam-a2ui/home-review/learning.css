@@ -7,21 +7,21 @@ body.store-view #myclass.learning-center{padding:0 18px 110px;line-height:1.5;ov
 #myclass.learning-center h3{font-size:16px;line-height:1.5;margin:14px 0 5px}
 .learning-center .lh-title{margin:20px 0 10px}
 #myclass.learning-center .lh-title h2{margin:0}
-.learning-center button,.learning-center a.lh-link,.lh-back{background:none;border:0;padding:0;color:#00705d;font-weight:650;font-size:14px;display:inline-flex;align-items:center;justify-content:center;min-height:42px;cursor:pointer}
+.learning-center button,.learning-center a.lh-link,.lh-back{background:none;border:0;padding:0;color:var(--indigo);font-weight:650;font-size:14px;display:inline-flex;align-items:center;justify-content:center;min-height:42px;cursor:pointer}
 .learning-center .lh-head button{width:42px;font-size:20px;color:#222}
 .learning-center .lh-head .back{font-size:30px;width:28px;color:#222}
 .learning-center .lh-tabs{gap:4px;border-bottom:1px solid #e8e9e9;margin-bottom:16px}
 .learning-center .lh-tabs a{flex:1;color:#606467;font-size:14px;border-bottom:3px solid transparent}
-.learning-center .lh-tabs .active{color:#00745f;border-color:#00836c}
-.lh-summary{background:#e8f6f0;border-radius:18px;padding:18px 16px 12px;color:#005d4e}
+.learning-center .lh-tabs .active{color:var(--indigo);border-color:var(--indigo)}
+.lh-summary{background:#ededfb;border-radius:18px;padding:18px 16px 12px;color:#353b83}
 #myclass.learning-center .lh-summary h2{margin:2px 0;font-size:21px}
 .lh-summary small{font-size:13px}
 .lh-track{height:6px;background:#cce7dd;border-radius:6px;margin:12px 0}
-.lh-track i{display:block;background:#00836c;height:100%;border-radius:6px}
+.lh-track i{display:block;background:var(--indigo);height:100%;border-radius:6px}
 .lh-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:5px 0}
 .lh-days a{display:grid;place-items:center;padding:6px 0 0;border-radius:12px;font-size:12px}
 .lh-days b{font-size:15px}.lh-days i{font-style:normal;height:15px;line-height:14px}
-.lh-days .on{background:#006f5e;color:white}
+.lh-days .on{background:var(--indigo);color:white}
 .lh-card{padding:16px;border:1px solid #e1e6e4;border-radius:16px;margin:10px 0 14px;background:white}
 .lh-who,#learn-home a{display:flex;align-items:center;gap:10px;min-width:0;font-size:14px}
 .lh-who small,#learn-home small{display:block;font-size:13px;color:#626866;margin-top:2px;line-height:1.5}
@@ -34,8 +34,8 @@ body.store-view #myclass.learning-center{padding:0 18px 110px;line-height:1.5;ov
 #myclass.learning-center .lh-speech{padding:12px;background:#f5f7f6;border-radius:3px 14px 14px;font-size:15px}
 #myclass.learning-center .lh-muted{color:#5e6764;font-size:13px}
 .lh-actions{justify-content:flex-start;flex-wrap:wrap;margin-top:10px}
-.learning-center .lh-link.solid,.learning-center .lh-link.pale{border-radius:9px;background:#00836c;color:white;padding:10px 14px;min-height:45px;flex:1}
-.learning-center .lh-link.pale{background:#e9f5ef;color:#006353;flex:none}
+.learning-center .lh-link.solid,.learning-center .lh-link.pale{border-radius:9px;background:var(--indigo);color:white;padding:10px 14px;min-height:45px;flex:1}
+.learning-center .lh-link.pale{background:#ededfb;color:#454a9e;flex:none}
 .lh-more{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:22px}
 .learning-center .lh-more a{background:#f4f6f6;color:#313737;border-radius:10px;min-height:50px}
 .lh-pick>.lh-line{border-bottom:1px solid #eee;padding:9px 0}
@@ -43,8 +43,9 @@ body.store-view #myclass.learning-center{padding:0 18px 110px;line-height:1.5;ov
 .learning-center textarea{min-height:95px}
 .lh-demo{background:#fff5df;padding:8px;font-size:13px;border-radius:8px}.lh-demo a{float:right}
 #lh-live:not(:empty){position:fixed;bottom:95px;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;z-index:55;background:#203934;color:white;border-radius:12px;padding:12px 18px}
-#learn-home:not([hidden]){margin:10px 16px;padding:10px 14px;background:#eff8f4;border-radius:13px}
-#learn-home a{justify-content:flex-start;padding:4px 0;color:#046350}#learn-home a span:nth-child(2){flex:1}
+#learn-home:not([hidden]){margin:10px 16px;padding:10px 14px;background:#f0effb;border-radius:13px}
+#learn-home a{justify-content:flex-start;padding:4px 0;color:var(--indigo)}#learn-home a span:nth-child(2){flex:1}
+#learn-home .lh-resume small+small{color:#454a9e}
 
 /* Keep the storefront typography and spacing on the course and material paths. */
 .live-home main>.resume,.live-home main>.short,.live-home #season-heading,.live-home #list{display:none!important}
@@ -55,5 +56,5 @@ body.store-view #myclass.learning-center{padding:0 18px 110px;line-height:1.5;ov
 #myclass.learning-center .lh-who>span:last-child,#learn-home a>span{min-width:0;overflow-wrap:anywhere}
 #myclass.learning-center .cat-tabs button{padding:8px 12px;white-space:nowrap}
 #myclass.learning-center .cat-tabs button[aria-pressed=true]{background:#edf6f2;border-radius:20px}
-#myclass.learning-center summary{cursor:pointer;color:#00705d;font-weight:600}
+#myclass.learning-center summary{cursor:pointer;color:var(--indigo);font-weight:600}
 @media(max-width:355px){#myclass.learning-center .lh-tabs a{font-size:12px}}

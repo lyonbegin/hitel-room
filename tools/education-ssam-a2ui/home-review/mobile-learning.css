@@ -4,14 +4,14 @@ body.sectionview:not(.store-view) {
   --learn-muted: #626262;
   --learn-line: #e3e3e3;
   --learn-soft: #f5f5f5;
-  --learn-green: #00836c;
+  --learn-green: #5055B1;
   --learn-tint: #edf6f2;
   --indigo: var(--learn-green);
   --ink: var(--learn-ink);
   --dim: var(--learn-muted);
   --line: var(--learn-line);
   --soft: var(--learn-soft);
-  --positive: var(--learn-green);
+  --positive: #4DAC27;
   --shadow-card: none;
   --shadow-overlay: 0 8px 24px #0002;
   background: #f4f4f4;
@@ -628,7 +628,7 @@ body.sectionview:not(.store-view) {
 /* Dialogs share the mobile sheet treatment on every page. */
 body:has(dialog[open]) {overflow: hidden}
 dialog:is(#sheet,#class-dialog) {
-  --indigo: #00836c;
+  --indigo: #5055B1;
   --line: #e3e3e3;
   --dim: #626262;
   --soft: #f5f5f5;
@@ -672,7 +672,7 @@ dialog:is(#sheet,#class-dialog) > .row button {
 }
 dialog :is(.primary,button.primary) {
   border-radius: 5px;
-  background: #00836c;
+  background: #5055B1;
   color: white;
   font-weight: 600;
 }

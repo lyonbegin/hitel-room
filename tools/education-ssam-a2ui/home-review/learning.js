@@ -183,7 +183,9 @@ function home(){
  L.report(0,state)
  const t=rows.find(t=>t.status==='waiting')||rows.find(t=>t.status!=='done')||rows[0]
  notice.hidden=false
- notice.innerHTML=t?'<a href="'+(t.status==='done'?L.route(0,'result',t.uid):L.route(0,'teacher',t.id))+'">'+avatar(t)+'<span><b>'+E(t.teacher)+'쌤 · 오늘 '+L.doneCount(rows)+'/'+rows.length+'</b><small>'+E(t.pending||t.feedback||t.request)+'</small></span>›</a>':''
+ const target=t&&(t.status==='done'?L.route(0,'result',t.uid):L.resume(0,t))
+ const checkpoint=t&&[t.book||t.material?.title,t.unitId||t.unit,t.questionId&&'문항 '+t.questionId,t.page&&t.page+'쪽',t.thread&&'마지막 질문 복원'].filter(Boolean).join(' · ')
+ notice.innerHTML=t?'<a class="lh-resume" href="'+E(target)+'">'+avatar(t)+'<span><b>'+E(t.teacher)+'쌤 · 오늘 '+L.doneCount(rows)+'/'+rows.length+'</b><small>'+E(t.pending||t.feedback||t.request)+'</small>'+(checkpoint?'<small>'+E(checkpoint)+'</small>':'')+'</span>›</a>':''
  if(!t)notice.innerHTML='<a href="'+(state.ids.length?'#learning/0/plan':'#academies')+'">'+avatar({subject:'수학'})+'<span><b>'+(state.ids.length?'다음 수업 확인하기':'첫 쌤을 선택해 보세요')+'</b><small>'+(state.ids.length?'학습 계획에서 다음 목표를 확인해요.':'과목과 공부 목표에 맞는 쌤을 찾아요.')+'</small></span>›</a>'
  if(t)notice.innerHTML+='<a href="#learning"><span>'+E(t.title)+'</span><b>나의 수업 ›</b></a>'
  if(m&&m.phase!=='new'){

@@ -53,7 +53,8 @@ with sync_playwright() as p:
         assert '중2 2학기 국어' in card.inner_text()
         card.get_by_role('button', name='과정 보기').click()
         page.get_by_role('heading', name='쌤 상세').wait_for()
-        assert page.locator('.sc-weeks li').count() == 4
+        assert page.locator('.sc-weeks li').count() == 3
+        assert '3주 학습 계획' in page.locator('.kb-plan').inner_text()
         assert page.locator('.sc-ref a').count() >= 1
         page.get_by_role('button', name='관심 과정 저장').click()
         page.get_by_role('button', name='‹ 목록').click()

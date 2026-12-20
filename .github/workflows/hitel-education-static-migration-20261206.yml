@@ -225,6 +225,7 @@ jobs:
           python solver-overlay/tools/education-ssam-a2ui/smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/demo-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/course-catalog-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
+          SSAM_REVIEW_EVIDENCE="$GITHUB_WORKSPACE/evidence" python solver-overlay/tools/education-ssam-a2ui/review-directives-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/mobile-learning-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
           python solver-overlay/tools/education-ssam-a2ui/mission-journey-smoke.py "http://127.0.0.1:8767/hitel-room/education/"
       - name: Audit SSAM v5 mobile criteria at three widths

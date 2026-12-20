@@ -142,7 +142,7 @@ function link(){
  const data={ids:s.ids,level:s.level,amount:s.amount,extra,token:s.token};
  url.hash='missions/invite/'+encodeURIComponent(JSON.stringify(data));return url.href;
 }
-const sendOptions=()=>panel(h('어떻게 보낼까요?','wm-share-title')+note('카카오톡은 휴대폰 공유 메뉴에서 선택해 주세요. 링크에는 과목, 단계, 금액이 담깁니다.')+
+const sendOptions=()=>panel(h('어떻게 보낼까요?','wm-share-title')+note('카카오톡은 휴대폰 공유 메뉴에서 선택해 주세요. 링크에는 과목, 단계, 금액만 담깁니다. 연락처와 학습 기록은 포함하지 않으며, 공유 앱을 열어도 발송 완료로 기록하지 않아요.')+
  b('카카오톡 · 다른 앱으로 공유','native','solid')+'<a class="wm-btn outline" href="sms:?body='+encodeURIComponent(s.message+' '+link())+'">문자로 보내기</a>'+b('초대 링크 복사','copy','outline')+
  '<input aria-label="초대 링크" readonly id="wm-url" value="'+E(link())+'">');
 function statusView(){

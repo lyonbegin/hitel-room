@@ -150,7 +150,7 @@ function start(g,row,optional=false,material=row.material,resume=''){
  const token=crypto.randomUUID()
  const again=optional||row.status==='done'
  const h=get(g),p=preferences(h,row.id)
- const v={token,g,courseId:row.id,material,uid:row.uid,optional:again,teacher:row.teacher,subject:row.subject,title:row.title,goal:again&&material?.unit||row.goal,book:material?.title||row.book,style:p.style||row.style,load:row.load,quantity:row.quantity,n:row.n,
+ const v={token,g,courseId:row.id,bookId:material?.bookId||row.bookId||'',unitId:material?.unitId||material?.scope||row.unit||'',questionId:material?.questionId||row.questionId||'',page:material?.page||row.page||null,threadId:resume||row.thread||'',lastAt:row.at||null,material,uid:row.uid,optional:again,teacher:row.teacher,subject:row.subject,title:row.title,goal:again&&material?.unit||row.goal,book:material?.title||row.book,style:p.style||row.style,load:row.load,quantity:row.quantity,n:row.n,
   request:again?(material?.unit||'부담 없이 더 연습해 볼까요?'):row.pending||row.request,summary:row.feedback||row.prior||'',thread:resume||(again?'':row.thread||''),back:!g&&/^#learning\/0\/(teacher|notes|result)\//.test(location.hash)?location.hash:route(g,'today')}
  if(!again&&h.tasks[row.uid]){
   if(h.tasks[row.uid].activeToken)sessionStorage.removeItem(ticket+h.tasks[row.uid].activeToken)
@@ -160,8 +160,23 @@ function start(g,row,optional=false,material=row.material,resume=''){
  sessionStorage.setItem(ticket+token,JSON.stringify(v))
  const q=new URLSearchParams({ssam:'1',course:row.title,unit:v.goal,lesson:token})
  if(material?.scope)q.set('scope',material.scope)
+ if(v.bookId)q.set('bookId',v.bookId)
+ if(v.unitId)q.set('unitId',v.unitId)
+ if(v.questionId)q.set('questionId',v.questionId)
+ if(v.page)q.set('page',v.page)
  if(v.thread)q.set('thread',v.thread)
  return '../../intelligent-ui/?'+q
+}
+function resume(g,row){
+ const token=row?.activeToken
+ let v=null;try{v=JSON.parse(sessionStorage.getItem(ticket+token)||'null')}catch{}
+ if(v&&v.token===token&&v.uid===row.uid&&v.courseId===row.id){
+  const q=new URLSearchParams({ssam:'1',course:row.title,unit:v.goal,lesson:token})
+  for(const key of ['scope','bookId','unitId','questionId','page'])if(v[key]||v.material?.[key])q.set(key,v[key]||v.material[key])
+  if(v.thread)q.set('thread',v.thread)
+  return '../../intelligent-ui/?'+q
+ }
+ return start(g,row,false,row.material,row.thread||'')
 }
 function context(){
  const id=new URLSearchParams(location.search).get('lesson')
@@ -193,6 +208,10 @@ function update(v,thread,message,result){
  const good=result?.status==='met'&&result.understood===true&&result.required===true&&typeof result.feedback==='string'&&result.feedback.trim()
  const clean=x=>typeof x==='string'?x.trim().slice(0,200):''
  r.thread=thread;r.last=message;r.at=Date.now()
+ if(typeof result?.bookId==='string')r.bookId=result.bookId
+ if(typeof result?.unitId==='string')r.unitId=result.unitId
+ if(typeof result?.questionId==='string')r.questionId=result.questionId
+ if(Number.isInteger(result?.page)&&result.page>0)r.page=result.page
  r.status=good?'done':'waiting'
  r.feedback=clean(result?.feedback)||r.feedback||'대화를 저장했어요.'
  r.pending=good?'':clean(result?.question)||'지난 대화에서 이어서 확인해 볼까요?'
@@ -209,8 +228,17 @@ function update(v,thread,message,result){
   if(!put(missionKey(g),m))return false
  }
  if(!save(g,h))return false
+ try{
+  const key=ticket+v.token,saved=JSON.parse(sessionStorage.getItem(key)||'null')
+  if(saved)sessionStorage.setItem(key,JSON.stringify({...saved,thread,threadId:thread,bookId:r.bookId||saved.bookId,unitId:r.unitId||r.unit||saved.unitId,questionId:r.questionId||saved.questionId,page:r.page||saved.page,lastAt:r.at}))
+ }catch{}
  if(typeof Week!=='undefined')report(g,prepare(g))
  return true
 }
-return {get,save,reserve,preferences,bindGoals,read,day,shift,weekDay,kind,rooms,linked,weekly,missionKey,roster,catalog,syncCatalog,courses:weeklyCourses,prepare,proposal,report,doneCount,daysDone,route,start,context,update,put}
+function checkpoint(g=0){
+ const rows=Object.values(get(g).tasks).filter(r=>r.at||r.thread||r.status==='waiting').sort((a,b)=>(b.at||0)-(a.at||0)||b.date.localeCompare(a.date));
+ const r=rows[0];if(!r)return null;
+ return {courseId:r.id,bookId:r.bookId||r.material?.bookId||'',unitId:r.unitId||r.unit||r.material?.scope||'',questionId:r.questionId||r.material?.questionId||'',threadId:r.thread||'',page:r.page||r.material?.page||null,lastAt:r.at||null,row:r};
+}
+return {get,save,reserve,preferences,bindGoals,read,day,shift,weekDay,kind,rooms,linked,weekly,missionKey,roster,catalog,syncCatalog,courses:weeklyCourses,prepare,proposal,report,doneCount,daysDone,route,start,resume,context,update,checkpoint,put}
 })()

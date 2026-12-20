@@ -12,14 +12,17 @@ function info(id){
 const samples=['c0743',...['영어','국어','과학','사회','역사'].map(sub=>SSAMLibrary.c.find(a=>a[5]===sub&&a[2]==='중등'&&a[3]===2)?.[0])].filter(id=>id&&info(id));
 const rows=readStore(key,{}), first=samples[0];
 function room(course,n=0,age=0,me=-1,id=crypto.randomUUID()){
- return {course,id,start:now()-age*DAY,me,n,total:50000,mode:0,log:[],chat:[],checks:{},answers:[],votes:[],muted:[],cheers:[]};
+ const c=info(course);
+ return {course,id,start:now()-age*DAY,me,n,total:50000,capacity:5,mode:0,bookId:c?.bookId||'',schoolId:'',schoolLevel:'',grade:0,paymentStatus:'not_connected',finalConsent:false,log:[],chat:[],checks:{},answers:[],votes:[],muted:[],cheers:[]};
 }
-const offers=samples.map((c,i)=>({...room(c,[4,3,2,4,1,2][i],i+1,-1,'public'+i),mode:1+i%3,total:[50000,40000,30000,0,50000,40000][i]}));
-let r=room(first),demo='',flash='',filter='전체',page='',loop,invited='',note='',last='',pendingCheck=null;
+const offers=samples.map((c,i)=>({...room(c,[4,3,2,4,1,2][i],i+1,-1,'public'+i),mode:1+i%3,total:[50000,40000,30000,0,50000,40000][i],schoolId:i===0?'s07':'',schoolLevel:i===0?'중':'',grade:i===0?2:0}));
+let r=room(first),demo='',flash='',filter='전체',page='',loop,invited='',note='',last='',pendingCheck=null,roomQuery='',roomDate='';
 const save=()=>{if(!demo&&r.me>=0){rows[r.id]=r;writeStore(key,rows)}};
-const closeAt=x=>x.start+14*DAY, left=x=>Math.max(0,Math.ceil((closeAt(x)-now())/DAY)),closed=x=>x.n===5||!left(x);
-const age=x=>Math.max(0,Math.floor((now()-x.start)/DAY)), price=x=>x.total/5;
+const capacity=x=>Math.max(1,Math.min(5,x.capacity||5));
+const closeAt=x=>x.start+14*DAY, left=x=>Math.max(0,Math.ceil((closeAt(x)-now())/DAY)),closed=x=>x.n===capacity(x)||!left(x);
+const age=x=>Math.max(0,Math.floor((now()-x.start)/DAY));
 const share=(x,count,index)=>Math.floor(x.total/count)+(index<x.total%count?1:0);
+const price=x=>share(x,capacity(x),0);
 const balance=x=>share(x,Math.max(x.n,1),Math.max(x.me,0))-price(x);
 const stamp=()=>new Date().toLocaleDateString('sv-SE'),who=i=>i===r.me?'나':names[i];
 const A='혼자 개설|기존 방 참여|친구 초대|참여자도 초대|다시 공유|비회원 초대장|동시 신청|마지막 자리 마감|공개로 전환|우리 학교|같은 교재|친구 탈퇴|정원 충족|마감 3일 전|마감 하루 전|혼자 마감|3명 정산|마지막 날 합류|중복 참여|방장 인계'.split('|');
@@ -74,24 +77,26 @@ const tiles=()=>'<div class="wm-tiles">'+[['빈자리 찾기','모집 중','find
 const list=()=>Object.values(rows).reverse();
 function card(x){
  const joined=x.me>=0;
- return btn(book(x.course,(joined?(x.finished?'수료':age(x)+1+'일째 공부 중'):modes[x.mode])+' · '+x.n+'/5명')+'<span class="tg-cost">'+tag(closed(x)?'모집 종료':(5-x.n)+'자리 · D-'+left(x))+'<b>'+(joined?closed(x)?balance(x)&&!x.paid?'차액 확인':'정산 완료':'초대하기 ›':x.total?'첫 납부 '+money(price(x)):'무료 스터디')+'</b></span>',joined?'open':'offer',x.id,'select');
+ return btn(book(x.course,(joined?(x.finished?'수료':age(x)+1+'일째 공부 중'):modes[x.mode])+' · '+x.n+'/'+capacity(x)+'명')+'<span class="tg-cost">'+tag(closed(x)?'모집 종료':(capacity(x)-x.n)+'자리 · D-'+left(x))+'<b>'+(joined?closed(x)?balance(x)&&!x.paid?'최종 금액 확인':'정산 체험 완료':'초대하기 ›':x.total?'첫 납부 예상 '+money(price(x)):'무료 스터디')+'</b></span>',joined?'open':'offer',x.id,'select');
 }
 function seats(){
- return '<div class="tg-seats">'+names.map((n,i)=>i<r.n?'<div><i>'+who(i)[0]+'</i>'+who(i)+(i===0?' · 방장':'')+'</div>':closed(r)?'<div><i>−</i>마감</div>':btn('<i>＋</i>초대','go','invite')).join('')+'</div>';
+ return '<div class="tg-seats">'+names.slice(0,capacity(r)).map((n,i)=>i<r.n?'<div><i>'+who(i)[0]+'</i>'+who(i)+(i===0?' · 방장':'')+'</div>':closed(r)?'<div><i>−</i>마감</div>':btn('<i>＋</i>초대','go','invite')).join('')+'</div>';
 }
-const feeTable=()=>h('마감 인원별 1인 수강료')+[5,4,3,2,1].map(n=>line(n+'명',n===3&&r.total?'약 '+money(Math.round(r.total/3)):money(share(r,n,0)))).join('')+small('1원 단위 차이는 신청 순서대로 나눠요. 최초 납부액을 뺀 차액만 정산해요.');
+const feeTable=()=>h('마감 인원별 1인 수강료')+Array.from({length:capacity(r)},(_,i)=>capacity(r)-i).map(n=>line(n+'명',money(share(r,n,0))+(r.total%n?' · 나머지 '+r.total%n+'원은 신청 순서대로 1원씩 배분':''))).join('')+small('모든 인원의 부담액 합계는 전체 수강료와 같아야 해요. 최초 납부 예상액을 뺀 차액만 정산해요.');
+const individualFees=()=>h('개인별 최종 금액')+Array.from({length:r.n},(_,i)=>line(who(i),money(share(r,r.n,i)))).join('')+line('합계',money(Array.from({length:r.n},(_,i)=>share(r,r.n,i)).reduce((a,b)=>a+b,0)));
 function summary(){
- const n=r.n+(r.me<0&&r.n<5?1:0),diff=share(r,n,r.me<0?n-1:r.me)-price(r);
- return line('전체 수강료 · 정원 5명',money(r.total))+line(r.me<0?'지금 낼 금액':'처음 낸 금액',money(price(r)))+line(closed(r)?'최종 부담금':'현재 인원 기준 · '+n+'명',money(diff+price(r)))+line(r.paid?'정산 완료':closed(r)?'추가 납부액':'예상 추가금',money(r.paid?0:diff))+
- small('개설 '+date(r.start)+' · 마감 '+date(closeAt(r))+' '+new Date(closeAt(r)).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+' 또는 5명 충족 시')+
- (!closed(r)&&r.total?small('개설 후 14일 동안 모집해요. 혼자 마감하면 최대 '+money(r.total-price(r))+'을 더 내요. 자동 결제는 없어요.'):'');
+ const cap=capacity(r),n=r.n+(r.me<0&&r.n<cap?1:0),diff=share(r,n,r.me<0?n-1:r.me)-price(r);
+ return line('전체 수강료 · 정원 '+cap+'명',money(r.total))+line(r.me<0?'지금 예상 금액':'처음 확인한 금액',money(price(r)))+line(closed(r)?'최종 부담금':'현재 인원 기준 · '+n+'명',money(diff+price(r)))+line(r.paid?'정산 체험 완료':closed(r)?(r.finalConsent?'최종 금액 동의 완료':'최종 금액 동의 필요'):'예상 추가금',money(r.paid?0:diff))+
+ small('개설 '+date(r.start)+' · 마감 '+date(closeAt(r))+' '+new Date(closeAt(r)).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+' 또는 '+cap+'명 충족 시')+
+ (!closed(r)&&r.total?small('개설 후 14일 동안 모집해요. 혼자 마감하면 최대 '+money(r.total-price(r))+'을 더 내요. 자동 결제는 없어요.'):'')+
+ (closed(r)&&!r.paid?small('실제 결제 서비스는 연결되지 않았어요. 최종 금액 동의와 결제 완료는 서로 다른 상태입니다.'):'');
 }
 function tabs(){
  return '<div class="tg-tabs">'+['공부방','일정','친구들','자료','대화'].map((t,i)=>{let v=['room','schedule','friends','materials','chat'][i];return btn(t,'go',v,page===v?'here':'plain')}).join('')+'</div>';
 }
 function shareURL(){
  const u=new URL(location.pathname,location.origin);u.search='?browse=1';
- u.hash='together/join/'+[r.id,r.course,r.start,r.n,r.total,r.mode].join('~');return u.href;
+ u.hash='together/join/'+[r.id,r.course,r.start,r.n,r.total,r.mode,capacity(r)].join('~');return u.href;
 }
 function qr(url){
  const q=new StudyQR(-1,1);q.addData(url);q.make();let path='';
@@ -102,7 +107,7 @@ const work=['개념 살펴보기','대표 문제 풀기','오답 다시 보기']
 function tutor(text){
  return '<a class="wm-btn outline" href="../../intelligent-ui/?ssam=1&amp;course='+encodeURIComponent(info(r.course).title)+'&amp;unit='+encodeURIComponent(topic())+'">'+text+'</a>';
 }
-const topic=()=>info(r.course).weeks[Math.min(3,Math.floor(age(r)/7))]||info(r.course).focus;
+const topic=()=>info(r.course).weeks[Math.min(info(r.course).weeks.length-1,Math.floor(age(r)/7))]||info(r.course).focus;
 const done=()=>r.checks[stamp()]||[];
 const dayDone=()=>done().length===3;
 function checkPanel(i){
@@ -111,9 +116,9 @@ function checkPanel(i){
 }
 const studyBlock=()=>h('오늘의 공부')+small(E(topic())+' · '+E(r.track||'기본')+' 과정')+'<progress max="3" value="'+done().length+'"></progress>'+solid(dayDone()?'오늘 공부 완료 · 기록 보기':done().length?'이어서 공부하기':'오늘 공부하기','go','study')+link('친구와 집중하기','focus');
 function recruiting(){
- return h('함께 공부하는 친구들 · '+r.n+'/5명')+seats()+(closed(r)?
- box(tag('모집 종료')+line(r.paid?'정산 완료':'추가 납부액',money(r.paid?0:balance(r)))+link('정산 내역','bill')):
- small('마감까지 '+left(r)+'일 · '+(5-r.n)+'명 더 모이면 추가금이 없어요.')+line('현재 예상 추가금',money(balance(r)))+outline('친구 초대하기','go','invite')+link('수강료와 모집 관리','manage'));
+ return h('함께 공부하는 친구들 · '+r.n+'/'+capacity(r)+'명')+seats()+(closed(r)?
+ box(tag('모집 종료')+line(r.paid?'정산 체험 완료':'최종 추가 납부 예상액',money(r.paid?0:balance(r)))+link('최종 금액과 정산 상태','bill')):
+ small('마감까지 '+left(r)+'일 · '+(capacity(r)-r.n)+'명 더 모이면 추가금이 없어요.')+line('현재 예상 추가금',money(balance(r)))+outline('친구 초대하기','go','invite')+link('수강료와 모집 관리','manage'));
 }
 
 const prompts=[['3x + 2 = 14일 때 x는?','4','6'],['x + y = 8, x = 3일 때 y는?','11','5'],['2(x + 3) = 10일 때 x는?','2','4']];
@@ -129,31 +134,38 @@ function screen(){
  const goRoom=solid('공부방으로','go','room');
  switch(page){
  case 'cases':return h('모집과 정산 · 20')+A.map((t,i)=>btn('A'+(i+1)+'　'+t+'  ›','example','A'+(i+1),'line')).join('')+h('함께 공부하기 · 35')+B.map((t,i)=>btn('B'+(i+1)+'　'+t+'  ›','example','B'+(i+1),'line')).join('');
- case 'home':return (active?hero('내 공부방 · '+active.n+'/5명',active.checks[stamp()]?.length===3?'오늘 공부 완료':'오늘도 같이 공부해요',E(info(active.course).title))+solid('공부방 들어가기','open',active.id):hero('함께 배우는 1:1 과외','친구와 바로 시작해요','먼저 공부하고 14일 동안 친구를 모아요.'))+tiles()+
+ case 'home':return (active?hero('내 공부방 · '+active.n+'/'+capacity(active)+'명',active.checks[stamp()]?.length===3?'오늘 공부 완료':'오늘도 같이 공부해요',E(info(active.course).title))+solid('공부방 들어가기','open',active.id):hero('함께 배우는 1:1 과외','친구와 바로 시작해요','먼저 공부하고 14일 동안 친구를 모아요.'))+tiles()+
  (all.length?h('내 공부방')+all.slice(0,2).map(card).join(''):'')+
  (mine().length?h('내가 고른 쌤과 함께')+mine().slice(0,2).map(courseRow).join(''):'')+
- h('한 자리 남았어요')+open.filter(x=>x.n===4).map(card).join('')+link('빈자리 전체 보기','find')+h('같은 교재로 공부해요')+open.filter(x=>x.mode===2).map(card).join('')+btn('우리 학교 모집 보기 ›','filter','우리 학교','line');
+ h('한 자리 남았어요')+open.filter(x=>x.n===capacity(x)-1).map(card).join('')+link('빈자리 전체 보기','find')+h('같은 교재로 공부해요')+open.filter(x=>x.mode===2).map(card).join('')+btn('우리 학교 모집 보기 ›','filter','우리 학교','line');
  case 'list':return all.map(card).join('')||small('아직 참여한 공부방이 없어요.')+link('빈자리 찾기','find')+link('친구와 시작하기','choose');
  case 'choose':return h('어떤 쌤과 공부할까요?')+(mine().length?mine().map(courseRow).join(''):small('먼저 함께 공부할 쌤을 골라주세요.'))+h('추천 쌤')+[...new Set([...samples,...C.missionPicks()])].slice(0,8).map(courseRow).join('')+outline('전체 과정에서 고르기','catalog');
  case 'find':{
- const found=open.filter(x=>filter==='전체'||modes[x.mode]===filter||filter==='한 자리'&&x.n===4||filter==='무료'&&!x.total);
- return h('함께할 친구를 찾아요')+'<div class="wm-group">'+['전체','우리 학교','같은 교재','한 자리','무료'].map(v=>btn(v,'filter',v,'chip'+(v===filter?' active':''))).join('')+'</div>'+small(filter==='우리 학교'?E(profile?.school||'우리 학교')+' · 학교 일치 예시':filter==='같은 교재'?'교재 이름과 학습 범위를 확인해 주세요.':'첫 납부액은 전체 수강료의 1/5이에요.')+(found.map(card).join('')||small('조건에 맞는 빈자리가 없어요.'))+link('새 공부방 시작하기','choose')}
+ const found=open.filter(x=>{
+  const c=info(x.course);
+  const matchesQuery=!roomQuery||[c.title,c.book,c.focus,c.subject].filter(Boolean).join(' ').toLocaleLowerCase().includes(roomQuery.toLocaleLowerCase());
+  const matchesDate=!roomDate||new Date(x.start).toLocaleDateString('sv-SE')===roomDate;
+  const matchesSchool=filter!=='우리 학교'||!!profile&&x.mode===1&&x.schoolId===profile.schoolId&&x.schoolLevel===profile.level&&x.grade===profile.grade;
+  const matchesBook=filter!=='같은 교재'||!!x.bookId&&C.myCourses().some(c=>c.bookId&&c.bookId===x.bookId);
+  return matchesQuery&&matchesDate&&matchesSchool&&matchesBook&&(filter==='전체'||['우리 학교','같은 교재'].includes(filter)||filter==='한 자리'&&x.n===capacity(x)-1||filter==='무료'&&!x.total);
+ });
+ return h('함께할 친구를 찾아요')+'<form id="tg-room-search" class="tg-room-search"><label>교재·과정 검색<input name="query" type="search" value="'+E(roomQuery)+'" placeholder="교재명, 단원, 과정명"></label><label>시작일<input name="date" type="date" value="'+E(roomDate)+'"></label><button class="wm-btn solid">검색</button></form>'+'<div class="wm-group">'+['전체','우리 학교','같은 교재','한 자리','무료'].map(v=>btn(v,'filter',v,'chip'+(v===filter?' active':''))).join('')+'</div>'+small(filter==='우리 학교'?E(profile?.school||'학교·학년을 먼저 설정해 주세요')+' · 학교 ID·학교급·학년 일치':filter==='같은 교재'?'내 수업과 교재 ID가 같은 방만 표시해요.':'첫 납부 예상액은 총액을 정원으로 나눈 금액이에요.')+(found.map(card).join('')||small('조건에 맞는 빈자리가 없어요.'))+link('새 공부방 시작하기','choose')}
  case 'inbox':return h('받은 초대장')+small('친구가 보낸 링크를 열면 수업과 참여 조건을 확인할 수 있어요.')+open.slice(0,2).map((x,i)=>tag(names[i]+'님의 예시 초대')+card(x)).join('')+link('이미 참여한 방','list');
- case 'plan':return book(r.course)+h('쌤이 준비한 4주 계획')+c.weeks.slice(0,4).map((w,i)=>line(i+1+'주차',E(w))).join('')+h('누구와 공부할까요?')+modes.map((m,i)=>btn((i===r.mode?'● ':'○ ')+m,'mode',i,'line')).join('')+solid('수강료 확인','go','detail')+open.filter(x=>x.course===r.course).map(x=>h('이 쌤의 빈자리')+card(x)).join('');
- case 'detail':return book(r.course)+(r.me>=0?small('이미 참여한 공부방이에요.')+goRoom:closed(r)?screenFull():tag(modes[r.mode]+' · '+n+'/5명')+small('지금 참여하면 바로 공부할 수 있어요. '+(n?'공부방 '+(age(r)+1)+'일 차':'오늘부터 모집 시작'))+summary()+solid(r.total?money(price(r))+' 납부하고 바로 시작 · 체험':'무료로 시작하기','join')+(n?btn('친구에게 다시 공유','go','invite'):'')+feeTable()+h('공동 학습 계획')+c.weeks.slice(0,4).map((w,i)=>line(i+1+'주차',E(w))).join(''));
+ case 'plan':return book(r.course)+h('쌤이 준비한 '+c.weeks.length+'주 계획')+c.weeks.map((w,i)=>line(i+1+'주차',E(w))).join('')+h('수강료와 모집 인원')+'<label class="wm-label">총 수강료<input id="tg-total" type="number" min="0" max="10000000" step="1" value="'+r.total+'" inputmode="numeric"></label><label class="wm-label">모집 정원<select id="tg-capacity">'+[2,3,4,5].map(n=>'<option value="'+n+'" '+(capacity(r)===n?'selected':'')+'>'+n+'명</option>').join('')+'</select></label>'+small('1원 단위 차이는 신청 순서대로 배분해 합계를 보존해요.')+h('누구와 공부할까요?')+modes.map((m,i)=>btn((i===r.mode?'● ':'○ ')+m,'mode',i,'line')).join('')+solid('수강료 확인','go','detail')+open.filter(x=>x.course===r.course).map(x=>h('이 쌤의 빈자리')+card(x)).join('');
+ case 'detail':return book(r.course)+(r.me>=0?small('이미 참여한 공부방이에요.')+goRoom:closed(r)?screenFull():tag(modes[r.mode]+' · '+n+'/'+capacity(r)+'명')+small('지금 참여하면 바로 공부할 수 있어요. '+(n?'공부방 '+(age(r)+1)+'일 차':'오늘부터 모집 시작'))+summary()+solid(r.total?money(price(r))+' 예상액 확인하고 시작 · 실제 결제 없음':'무료로 시작하기','join')+(n?btn('친구에게 다시 공유','go','invite'):'')+feeTable()+h('공동 학습 계획')+c.weeks.map((w,i)=>line(i+1+'주차',E(w))).join(''));
  case 'full':return screenFull();
  case 'invite':{
  if(closed(r))return screenFull();
  const u=shareURL();
- return hero('친구 초대장','나랑 같이 공부할래?',(5-n)+'자리 남음 · 마감까지 '+left(r)+'일')+book(r.course)+line('친구의 첫 납부액',money(price(r)))+small('방장과 참여자 모두 초대할 수 있어요. 링크에는 현재 인원과 과정 정보만 담겨요. 다른 기기와 실시간으로 연결되지는 않아요.')+solid('카카오톡 · 휴대폰으로 공유','share')+'<a class="wm-btn outline" href="sms:?body='+encodeURIComponent('같이 공부할래? '+u)+'">문자로 초대</a>'+outline('링크 복사','copy')+'<input readonly aria-label="초대 링크" value="'+E(u)+'">'+qr(u)+(r.me>=0?outline('친구가 참여한 상황 체험','add')+goRoom:link('참여 조건 확인','detail'))}
+ return hero('친구 초대장','나랑 같이 공부할래?',(capacity(r)-n)+'자리 남음 · 마감까지 '+left(r)+'일')+book(r.course)+line('친구의 첫 납부 예상액',money(price(r)))+small('방장과 참여자 모두 초대할 수 있어요. 링크에는 현재 인원과 과정 정보만 담겨요. 다른 기기와 실시간으로 연결되지는 않아요. 공유 앱을 열어도 발송 완료로 기록하지 않아요.')+solid('카카오톡 · 휴대폰으로 공유','share')+'<a class="wm-btn outline" href="sms:?body='+encodeURIComponent('같이 공부할래? '+u)+'">문자로 초대</a>'+outline('링크 복사','copy')+'<input readonly aria-label="초대 링크" value="'+E(u)+'">'+qr(u)+(r.me>=0?outline('친구가 참여한 상황 체험','add')+goRoom:link('참여 조건 확인','detail'))}
  case 'room':return tabs()+book(r.course,'공부방 '+(age(r)+1)+'일 차 · '+modes[r.mode])+(r.finished?link('수료 기록','finish'):studyBlock())+recruiting()+h('공부방 소식')+(r.log.slice(0,4).map(t=>small(E(t))).join('')||small('쌤이 이번 주 공부할 범위를 준비했어요.'))+link('함께 보는 시험','exam')+link('용돈미션 연결','mission')+link('공부방 관리','manage');
- case 'manage':return seats()+summary()+(!closed(r)?outline('친구 초대하기','go','invite')+(r.me===0&&r.mode!==3?outline('공개 모집으로 전환','public'):'')+(n>1?btn('한 명이 나간 상황 체험','drop'):'')+btn('14일 마감 체험','expire'):'')+link('정산 내역','bill')+link('알림 · 신고 · 차단','safety')+link('공부방 나가기','leave')+feeTable();
- case 'bill':return hero(closed(r)?'모집 종료 · '+n+'명':'모집 중 · '+n+'명',r.paid?'정산 완료':money(balance(r)),closed(r)?'남은 차액':'현재 예상 추가금')+summary()+(closed(r)&&balance(r)&&!r.paid?solid('차액 납부 체험','pay'):goRoom)+feeTable();
+ case 'manage':return seats()+summary()+(!closed(r)?outline('친구 초대하기','go','invite')+(r.me===0&&r.mode!==3?outline('공개 모집으로 전환','public'):'')+btn('14일 마감 체험','expire'):'')+(n>1?btn('한 명이 나간 상황 체험','drop'):'')+link('정산 내역','bill')+link('알림 · 신고 · 차단','safety')+link('공부방 나가기','leave')+feeTable();
+ case 'bill':return hero(closed(r)?'모집 종료 · '+n+'명':'모집 중 · '+n+'명',r.paid?'정산 체험 완료':money(balance(r)),closed(r)?'남은 차액 · 실제 결제 없음':'현재 예상 추가금')+summary()+(closed(r)&&!r.paid?(!r.finalConsent?solid('최종 금액에 동의','confirm-final'):demo&&balance(r)?solid('차액 납부 체험','pay'):demo?goRoom:outline('결제 연동 상태 확인','pay-status')):goRoom)+individualFees()+feeTable();
  case 'leave':return h('공부방을 나갈까요?')+small((r.me===0&&n>1?'서연님에게 방장 권한을 넘겨요. ':'')+'개인 학습 기록은 내 수업에 남아요. '+(closed(r)?'확정된 다른 참여자의 부담금은 바뀌지 않아요.':'모집 중인 빈자리는 다시 열려요.')+' 환불은 처리하지 않는 체험입니다.')+outline('계속 공부하기','go','room')+btn('나가기 확인','leave');
  case 'catchup':return hero('공부방 '+(age(r)+1)+'일 차','어디서 시작할까요?',E(topic()))+small('친구들 일정은 그대로 두고 내 진도만 정해요.')+outline('처음부터 차근차근','track','기초 보충')+outline('친구들 진도에 맞추기','track','함께 복습')+solid('쌤에게 진단받기','go','diagnose');
  case 'diagnose':return h('한 문제로 시작해요')+small(quiz()[0][0])+choices(quiz()[0].slice(1),'diagnose');
  case 'study':return book(r.course)+tag(E(r.track||'기본')+' · 나만의 진도')+h(E(topic()))+small(r.track==='심화'?'풀이 방법 두 가지를 비교하고 응용 문제까지 도전해요.':r.track==='기초 보충'?'예제를 먼저 읽고 놓친 개념을 하나씩 익혀요.':'공동 목표에 맞춰 내 속도로 풀어요.')+work.map((t,i)=>btn((done().includes(i)?'✓ ':'○ ')+t+' · '+['10분',r.track==='심화'?'10문제':'5문제','3문제'][i],'check',i,'line')+checkPanel(i)).join('')+small('항목을 눌러 학습 방법을 확인하고, 학습을 마친 뒤 완료를 기록하세요. 개인 점수와 오답은 공개되지 않아요.')+tutor('1:1 쌤에게 질문하기')+(dayDone()?box(tag('오늘 공부 완료')+link('친구들 활동 보기','friends')+link('용돈미션 확인','mission')):'')+link('진도 다시 맞추기','catchup')+link('함께 시험 보기','exam')+goRoom;
- case 'schedule':return tabs()+h('이번 주 공동 목표')+small(E(r.goal||topic()))+line('공동 시험',E(r.testTime||'일요일 오후 7시'))+c.weeks.slice(0,4).map((w,i)=>line((i+1)+'주차',E(w))).join('')+link('목표와 일정 제안','vote')+link('내 진도 조정','catchup')+link('함께 시험 보기','exam')+link('과정 수료 확인','finish');
+ case 'schedule':return tabs()+h('이번 주 공동 목표')+small(E(r.goal||topic()))+line('공동 시험',E(r.testTime||'일요일 오후 7시'))+c.weeks.map((w,i)=>line((i+1)+'주차',E(w))).join('')+link('목표와 일정 제안','vote')+link('내 진도 조정','catchup')+link('함께 시험 보기','exam')+link('과정 수료 확인','finish');
  case 'friends':return tabs()+h('오늘 함께한 친구들')+seats()+line('공부 완료',((r.everyone?n-1:Math.floor((n-1)/2))+(dayDone()?1:0))+'/'+n+'명')+line('전원 연속 완료',(r.streak||0)+'일')+members.map((m,i)=>i===r.me?line('나',dayDone()?'완료':'공부 중'):line(m+' · '+(r.everyone||members.filter(t=>t!=='나').indexOf(m)<Math.floor((n-1)/2)?'완료':'공부 중'),btn(r.cheers.includes(m)?'응원했어요':'응원하기','cheer',m))).join('')+solid('같이 집중하기','go','focus')+outline('공부 시작 권유하기','nudge')+(!closed(r)?link('친구 초대','invite'):'')+link('안전 관리','safety');
  case 'focus':return hero('함께 집중하기','<span id="tg-clock">'+clock()+'</span>',n>1?peer+'님과 각자의 문제를 풀어요.':'첫 집중 시간을 시작해 보세요.')+solid(r.timer?'집중 마치기':'집중 시작','timer')+line('누적 집중 시간',Math.floor((r.seconds||0)/60)+'분')+outline('친구에게 시작 알리기','nudge')+link('내 공부로 이동','study');
  case 'materials':return tabs()+h('쌤이 고른 교재')+materials()+link('공동 시험과 복습','exam');
@@ -197,9 +209,9 @@ function draw(){
   page='detail';
   if(invited!==token){
    invited=token;restore();
-   const [id,course,t,n,total,mode]=(token||'').split('~');
-   if(!/^[a-zA-Z0-9-]{1,50}$/.test(id)||!/^([cs]\d+|home-\d+)$/.test(course)||!info(course)||!/^\d{13}$/.test(t)||+t>now()+60000||!(/^[1-5]$/.test(n))||![0,30000,40000,50000].includes(+total)||!(/^[0-3]$/.test(mode)))page='full';
-   else r=Object.hasOwn(rows,id)?rows[id]:{...room(course,+n,0,-1,id),start:+t,total:+total,mode:+mode};
+   const [id,course,t,n,total,mode,cap='5']=(token||'').split('~');
+   if(!/^[a-zA-Z0-9-]{1,50}$/.test(id)||!/^([cs]\d+|home-\d+)$/.test(course)||!info(course)||!/^\d{13}$/.test(t)||+t>now()+60000||!(/^[1-5]$/.test(n))||!/^\d{1,8}$/.test(total)||+total>10000000||!(/^[0-3]$/.test(mode))||!(/^[2-5]$/.test(cap))||+n>+cap)page='full';
+   else r=Object.hasOwn(rows,id)?rows[id]:{...room(course,+n,0,-1,id),start:+t,total:+total,mode:+mode,capacity:+cap};
   }
  }else invited='';
  if(page==='home'){restore();last=''}
@@ -225,6 +237,16 @@ function record(){
  if(d)C.updateDay(r.course,d.id,{...d,done:true});
  window.SSAMMissionJourney?.completeStudy?.(r.course);
 }
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='tg-room-search')return;
+ e.preventDefault();const form=new FormData(e.target);roomQuery=String(form.get('query')||'').trim().slice(0,80);roomDate=String(form.get('date')||'');draw();
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='tg-total'){const value=Number(e.target.value);r.total=Number.isInteger(value)&&value>=0&&value<=10000000?value:r.total}
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='tg-capacity'){const value=+e.target.value;r.capacity=value>=Math.max(2,r.n)&&value<=5?value:capacity(r);r.finalConsent=false;draw()}
+});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-tg]');if(!b)return;
  const {tg:a,v}=b.dataset;
@@ -255,12 +277,15 @@ document.addEventListener('click',async e=>{
   if(!r.n)r.start=now();
   r.me=r.n++;r.log.unshift('내가 참여했어요. 첫 납부 '+money(price(r)));
   if(!demo){if(r.course.startsWith('home-'))saveCourses([...new Set([...enrolled(),+r.course.slice(5)])]);else {C.ensureMine(r.course);C.dailyPlan(r.course)}}
-  save();flash=money(price(r))+' 납부 체험 완료 · 바로 공부할 수 있어요.';return go(age(r)>1?'catchup':'room')}
+  if(closed(r))r.finalConsent=false;
+  save();flash=money(price(r))+' 예상액을 확인했어요. 실제 결제는 없어요.';return go(age(r)>1?'catchup':'room')}
  case 'add':if(!closed(r)){r.log.unshift(names[r.n]+'님이 초대에 응했어요.');r.n++}save();return go('room');
- case 'drop':if(r.n>1&&!closed(r)){r.n--;r.me=Math.min(r.me,r.n-1);flash='빈자리와 추가금을 갱신했어요.'}break;
+ case 'drop':if(r.n>1){r.n--;r.me=Math.min(r.me,r.n-1);r.finalConsent=false;r.paymentStatus='reconsent_required';flash='인원과 개인 부담액이 바뀌었어요. 최종 금액에 다시 동의해야 해요.'}break;
  case 'public':r.mode=3;flash='공개 모집으로 전환했어요.';break;
  case 'expire':r.start=now()-14*DAY;save();return go('bill');
- case 'pay':if(closed(r)&&!r.paid&&balance(r)>0){r.paid=true;flash='추가금 납부 체험을 마쳤어요.'}break;
+ case 'confirm-final':if(closed(r)&&!r.finalConsent){r.finalConsent=true;r.finalAmount=share(r,Math.max(r.n,1),Math.max(r.me,0));r.paymentStatus='payment_pending';r.log.unshift('최종 금액 '+money(r.finalAmount)+'에 동의했어요. 실제 결제는 아직 없어요.');flash='최종 금액 동의를 저장했어요. 실제 결제는 연결되지 않았어요.'}break;
+ case 'pay-status':r.paymentStatus='payment_pending';flash='결제 서비스가 연결되지 않아 결제할 수 없어요. 현재 상태는 결제 대기입니다.';break;
+ case 'pay':if(demo&&closed(r)&&r.finalConsent&&!r.paid&&balance(r)>0){r.paid=true;flash='추가금 납부 체험을 마쳤어요. 실제 결제가 아닙니다.'}break;
  case 'leave':if(!demo){delete rows[r.id];writeStore(key,rows)}
  flash=r.me===0&&r.n>1?'서연님에게 방장을 넘기고 나왔어요.':'공부방에서 나왔어요.';restore();return go('home');
  case 'share':case 'copy':try{
