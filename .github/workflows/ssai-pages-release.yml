@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 807448e on GitHub Pages
+name: Release reviewed SSAI 7aeb2c4 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 807448e2b9bd2aadd40e10324df847380e9177d1
+          ref: 7aeb2c4898726e54399fb95b2a37102b2e421b05
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -76,8 +76,8 @@ jobs:
           python3 -m pip install --quiet playwright
           python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/site.log 2>&1 &
           trap 'kill $!' EXIT
-          python3 tools/education-ssam-a2ui/home-review/ssai/home_browser.py
           python3 tools/education-ssam-a2ui/home-review/ssai/reaction_browser.py
+          python3 tools/education-ssam-a2ui/home-review/ssai/home_browser.py
           python3 tools/education-ssam-a2ui/home-review/ssai/browser.py
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -112,13 +112,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=807448e&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=7aeb2c4&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=807448e" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=807448e"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=7aeb2c4" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=7aeb2c4"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
