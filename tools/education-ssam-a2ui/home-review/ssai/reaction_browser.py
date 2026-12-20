@@ -75,7 +75,7 @@ with sync_playwright() as p:
     assert page.evaluate("window.lastRequest.messages.some(m=>m.role==='assistant') && window.lastRequest.messages.some(m=>m.content==='이전 답변을 이어서 설명해 줘')")
     page.get_by_text('연결 복구 확인 3',exact=False).first.wait_for()
     # Upload a tiny PNG through the real photo composer.
-    png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII=')
+    png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGNkYPjPQApgIkn1qIZRDUNKAwA+MAEfWiW9ygAAAABJRU5ErkJggg==')
     page.locator('.lesson-ui input[type=file][multiple]').set_input_files(dict(name='test.png',mimeType='image/png',buffer=png))
     expect(page.locator('.hitel-photo-preview')).to_have_count(1)
     field.fill('이 사진을 설명해 줘')
