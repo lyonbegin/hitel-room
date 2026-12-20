@@ -17,7 +17,7 @@ const context=vm.createContext(env)
 let count=0
 const built=process.argv[2]
 if(built)for(const [,s] of fs.readFileSync(built,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(s,context)
-else for(const p of ['../together-qr.js','catalog.js','switchboard.js','academy.js','studio.js','desk.js','app.js'])vm.runInContext(read(p),context,{filename:p})
+else for(const p of ['../together-qr.js','catalog.js','switchboard.js','academy.js','studio.js','desk.js','discover.js','home.js','app.js'])vm.runInContext(read(p),context,{filename:p})
 function flush(){if(waiting){waiting=false;handlers.hashchange()}count++}
 const view=()=>elements.sheet.open?elements.sheet.innerHTML:elements.screen.innerHTML+elements.nav.innerHTML
 function check(s){assert.ok(view().includes(s),hash+' missing '+s)}
@@ -28,7 +28,7 @@ function click(...actions){for(const a of actions){
 function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index,ref:index}}});flush()}
 function path(r){location.hash=r;flush()}
 function saved(){return JSON.parse(storage['ssai.review.v2'])}
-check('나의 AI 상담');check('근처 맛집')
+check('나의 AI 상담');check('무엇이든 물어보세요')
 const tutor='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1'
 function opens(fn,url=tutor){
  dest=''
@@ -36,26 +36,49 @@ function opens(fn,url=tutor){
  assert.equal(dest,url)
  assert.doesNotMatch(view(),/id="(?:request|guestmsg)"/)
 }
-check('href="'+tutor+'"')
 for(const a of ['go:chat','photo'])opens(()=>click(a),a==='photo'?tutor+'&photo=1':tutor)
-const homeTasks=[...view().matchAll(/data-a="(task:[0-9]+)"/g)]
-assert.equal(homeTasks.length,13)
-for(const [,a] of homeTasks)opens(()=>click(a))
-click('go:tasks')
-for(let i=0;i<24;i++)opens(()=>click('task:'+i))
-for(let i=1;i<=12;i++){
- click('cat:'+i)
- opens(()=>click('task:'+(i-1)))
- opens(()=>click('task:'+(i+11)))
+const catalog=vm.runInContext('TASKS',context)
+const discovery=vm.runInContext('Discovery',context)
+for(let i=0;i<24;i++){
+ path('tasks')
+ click('cat:'+(i%12+1))
+ click('task:'+i)
+ check('요청 내용')
+ check(catalog[i][3])
 }
-path('home');opens(()=>send('find',{q:'가상의 직접 요청'}))
-send('find',{q:'부산행'});check('부산행 기차')
-opens(()=>click('custom'));opens(()=>click('task:3'))
 for(const r of ['chat','job/0'])opens(()=>path(r))
-for(const r of ['notifications','jobs']){
- path(r);opens(()=>click('go:job/0'));opens(()=>click('go:chat'))
+dest=''
+path('home')
+send('find',{q:'강남점 예약 AI'});check('강남점 예약 AI')
+click('h:open:ai-gang','h:pin:ai-gang','h:connect:ai-gang')
+check('새 상담 시작')
+path('home');click('h:browse:ars','h:open:ars-store','h:connect:ars-store')
+check('강남점 예약')
+path('home');send('find',{q:'강서구청 대표전화'})
+click('h:open:gangseo','h:dial:gangseo');send('x-dial',{number:'02-2600-6114'});check('tel:0226006114');click('close')
+path('home');send('find',{q:'병원'});check('이대서울병원');check('오늘 진료 가능한 병원')
+send('find',{q:'<기타 내용>'});check('&lt;기타 내용&gt;');click('h:ask');check('&lt;기타 내용&gt;')
+path('home')
+send('find',{q:'강서구에서 오전에 3시간 일할 곳을 찾아줘'})
+check('최저 시급')
+send('x-prepare',{text:'구직 요청',first:'강서구',second:'12000',period:'오전',duration:'3',watch:'on',sources:discovery.recipes.work.sources})
+check('5건 일치');check('중복 1건');check('마감 1건')
+const req=saved().hub.tickets[0]
+assert.ok(req.watch)
+click('h:sort:'+req.id+':1','h:choose:'+req.id+':0');check('화곡 꽃집')
+path('notifications');click('h:go:request/'+req.id,'h:approve:'+req.id)
+check('미발신')
+assert.equal(dest,'')
+for(const key of ['table','taxi','meal']){
+ path('home');click('h:example:'+key)
+ const r=discovery.recipes[key]
+ send('x-prepare',{text:r.prompt,first:r.value,second:r.number,sources:r.sources})
+ const n=saved().hub.tickets[0]
+ check('비교 결과')
+ click('h:choose:'+n.id+':0','h:undo:'+n.id,'h:stop:'+n.id)
+ assert.equal(saved().hub.tickets[0].status,'중단')
 }
-click('approve:0');check('미발신')
+path('home')
 click('go:ars')
 const cfg=saved(),M=vm.runInContext('Switchboard',context)
 const current=()=>saved().lines.find(l=>l.id===saved().selectedLine)
@@ -126,7 +149,7 @@ send('d-scenario',{iso:'2026-12-22T01:00'})
 click('d:message');send('d-receive',{message:'부재중 메시지',ok:'on'})
 assert.equal(saved().records[0].message,'부재중 메시지')
 path('ars');click('go:settings','go:apps')
-click('app:3');opens(()=>click('task:3'))
+click('app:3','task:3');check('부산');path('apps')
 for(const i of [0,1])handlers.change({target:{dataset:{check:String(i)},checked:true}})
 click('bulk:차단','apply:차단','filter:차단');check('네이버 지도');check('Gmail')
 assert.deepEqual(saved().permissions,{'0-0':'차단','0-1':'차단'})

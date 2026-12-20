@@ -76,7 +76,8 @@ function ars(){
  row('응대 기록',mailbox.length?'확인할 연락 '+mailbox.length+'건':'이 경로에서 받은 연락 보기','logs:'+l.id,I('time'))
  const right=section('상대방이 선택할 메뉴',link('추가','item:'+l.id))+
  '<div class="d-card d-menu">'+(l.items.length?l.items.map(m=>menuRow(l,m)).join(''):blank('등록한 번호가 없습니다.','일상 응대와 메시지 접수는 계속 사용할 수 있습니다.'))+add('번호 또는 하위 메뉴 추가','item:'+l.id)+'</div>'+
- link(I('grid')+' 공개 메뉴 QR','shareLine:'+l.id)+section('연결한 AI '+active.length+'개',link('연결 관리','assign:'+l.id))+
+ link(I('grid')+' 공개 메뉴 QR','shareLine:'+l.id)+
+ secondary((l.listed??['store','finance'].includes(l.id))?'홈 검색에서 숨기기':'홈 검색에 공개','listing:'+l.id+':ars')+section('연결한 AI '+active.length+'개',link('연결 관리','assign:'+l.id))+
  (allAgents(l).map(a=>row(a.name,a.active?a.work:'일시정지','to:agent/'+a.id,mark(a,true))).join('')||info('상담사 없이도 용건을 받을 수 있습니다.'))+
  info('체험 모드에서는 현재 브라우저에만 저장됩니다. 실제 전화가 걸리거나 문자가 발송되지 않습니다.')
  return frame('나의 ARS',picker+columns(left,right),'','','ars','ars')
@@ -404,8 +405,8 @@ function guest(){
   v.step='outside';v.inactive=!l.on||l.outside==='skip'||!!v.agent
  }
  if(v.step==='outside')v.outside=true
- const infoRow=l&&v.step!=='talk'&&v.step!=='done'?'<div class="d-between">'+chip(v.visual?'보이는 ARS':l.type+' 수신 시험')+link('수신 조건 변경','scenario')+'</div>':''
- return frame(v.visual&&l?l.visualName:v.name,'<div class="d-guest">'+infoRow+guestBody(l)+'</div>','',v.external?chip('방문자'):goBtn('시험 종료',v.back))
+ const infoRow=l&&!v.external&&v.step!=='talk'&&v.step!=='done'?'<div class="d-between">'+chip(v.visual?'보이는 ARS':l.type+' 수신 시험')+link('수신 조건 변경','scenario')+'</div>':''
+ return frame(v.visual&&l?l.visualName:v.name,'<div class="d-guest">'+infoRow+guestBody(l)+'</div>','',v.external?(v.back?goBtn('나가기',v.back):chip('방문자')):goBtn('시험 종료',v.back))
 }
 function history(only){
  const data=S().records.filter(r=>(!only||r.agent)&&(!filterLine||filterLine===r.line)&&(!filterAgent||filterAgent===r.agent))
@@ -582,6 +583,14 @@ function act(action,x,y,z){
  switch(action){
  case 'to':docSearch='';if(['log','history'].includes(x))resetFilters();return go(x)
  case 'info':return popup('체험 모드',note('경로 설정, 번호 분기, 자료 검색과 요청 처리는 이 브라우저에서 동작합니다. 간단한 용건은 등록한 단어로 찾습니다.')+info('실제 통화와 SNS 자동 수신, 외부 전송, 모델 학습과 원격 통화는 연결되지 않았습니다. 예시 정보만 사용해 주세요.')+goBtn('설정 열기','settings'))
+ case 'listing':{
+  const obj=y==='ai'?a:l
+  if(obj.listed??(y==='ai'?Academy.sample(obj):['store','finance'].includes(obj.id))){
+   obj.listed=false;return persist(null,'홈 검색에서 숨겼습니다.')
+  }
+  return popup('홈 검색에 공개',note(y==='ai'?'운영 중인 이름, 소속, 업무가 표시되며 상담을 시작할 수 있습니다.':'공개 메뉴와 연결된 상담사를 확인하고 용건을 접수할 수 있습니다.')+info('이 브라우저에서만 동작하는 체험입니다. 개인 정보가 포함되어 있는지 확인하세요.')+primary('공개하기','listNow:'+x+':'+y))
+ }
+ case 'listNow':(y==='ai'?a:l).listed=true;return persist(null,'홈 검색에 추가했습니다.')
  case 'picker':return picker()
  case 'choose':S().selectedLine=x;return persist('ars')
  case 'line':return editLine(l)
@@ -589,7 +598,7 @@ function act(action,x,y,z){
  case 'power':l.on=!l.on;return persist()
  case 'cloneLine':{
   const copy=JSON.parse(JSON.stringify(l))
-  copy.id=M.uid();copy.name+=' 복사본';copy.on=false;copy.address=''
+  copy.id=M.uid();copy.name+=' 복사본';copy.on=false;copy.address='';copy.listed=false
   S().lines.push(copy);S().selectedLine=copy.id
   if(save()){render();editLine(copy)}return
  }
@@ -665,5 +674,18 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='*')speak()
  else toast('사용할 수 없는 번호입니다.')
 })
-return {draw,change,act,submit,incoming:()=>S().records.filter(x=>x.pending).map(recordRow).join(''),clear(){studio.reset();trial=null;resetFilters();docSearch=''}}
+function startVisitor(id,text=''){
+ const a=agent(id)
+ if(!Discovery.listed(a,'ai'))return toast('현재 연결할 수 없습니다.')
+ trial={external:true,agent:id,back:'place/ai-'+id,step:'agent',trail:[],text:'',visual:true,name:'상담 이어가기',seen:[]}
+ if(text)return studio.begin(a,trial,text)
+ go('visitor')
+}
+function openMenu(id){
+ const l=line(id)
+ if(!Discovery.listed(l,'ars'))return toast('현재 연결할 수 없습니다.')
+ start(l,true)
+ trial.external=true;trial.back='place/ars-'+id
+}
+return {draw,change,act,submit,startVisitor,openMenu,incoming:()=>S().records.filter(x=>x.pending).map(recordRow).join(''),clear(){studio.reset();trial=null;resetFilters();docSearch=''}}
 }

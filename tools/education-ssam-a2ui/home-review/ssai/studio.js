@@ -71,6 +71,7 @@ function manage(a){
  const right=section('운영과 연결')+(live?
  box(info(a.name+' · '+(a.owner||a.work))+primary('방문자 미리보기','direct:'+a.id)+
  pair(secondary('전용 주소','visitLink:'+a.id),secondary('안내 카드 QR','share:'+a.id))+
+ secondary((a.listed??A.sample(a))?'홈 검색에서 숨기기':'홈 검색에 공개','listing:'+a.id+':ai')+
  row('나의 ARS에 연결',routes(a),'connect:'+a.id,I('flow'))+
  row('상담 내역','미완료 '+pending(a).length+'건','agentLog:'+a.id,I('time'))+
  secondary(a.active?'일시정지':'다시 사용','toggle:'+a.id)+
@@ -516,5 +517,5 @@ function act(k,x,y){
   return persist()
  }
 }
-return {draw,act,submit,heading,entry,visit,talk,caseView,reset(){training=false;proposal=null;group='내 상담사';filter='전체'}}
+return {draw,act,submit,heading,entry,visit,talk,caseView,begin,reset(){training=false;proposal=null;group='내 상담사';filter='전체'}}
 }

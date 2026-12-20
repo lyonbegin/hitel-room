@@ -33,10 +33,10 @@ const empty=s=>'<p class="note">'+E(s)+'</p>'
 const modes=['채팅','음성','영상','자료'],roles=['개인','구직','GRB 연구소']
 const apps=[['네이버 지도','기존 설치','맛집 위치 확인'],['Gmail','기존 설치','면접 메일 작성'],['구직 앱','AI 요청 후 설치','채용 공고 조회'],['기차 예매 앱','설치 요청','부산행 열차 예매'],['매장 재고 앱','관리 기기 설치','매장 재고 조회']]
 function initial(){
- return {...Switchboard.seed(),role:0,jobs:[{title:'저녁 식당 예약 문의',messages:['오늘 저녁 2명 예약 가능한 곳을 찾아주세요.','후보 식당에 예약 가능 시간을 문의할까요?'],state:'승인 대기'}],permissions:{},declined:false}
+ return {...Switchboard.seed(),role:0,jobs:[],permissions:{},declined:false}
 }
 const key='ssai.review.v2'
-let S=initial(),q='',topic=-1,slide=0,filter='전체',selected=new Set(),timer
+let S=initial(),topic=-1,filter='전체',selected=new Set(),timer
 try{
  const saved=JSON.parse(localStorage.getItem(key))
  if(saved?.version===2)S=saved
@@ -80,53 +80,26 @@ function openTutor(photo=false,replace=false){
 const route=()=>location.hash.slice(1)||'home'
 function go(r){if(r==='chat'||r.startsWith('job/'))return openTutor();close();if(route()===r)render();else location.hash=r}
 const status=s=>'<span class="badge">'+E(s)+'</span>'
-const pending=()=>S.jobs.filter(j=>j.state==='승인 대기').length+S.records.filter(s=>s.pending).length
 const navItems=[['홈','home','home'],['SSAI','chat','buddy'],['나의 ARS','ars','phone'],['나의 AI 상담','consult','chat']]
 function drawNav(active){
  nav.hidden=active==='guest'
  nav.innerHTML=nav.hidden?'':navItems.map(([s,r,k])=>`<button data-a="go:${r}" data-nav="${r}" ${r===active?'aria-current="page"':''}>${k==='buddy'?buddy:icon(k)}${s}</button>`).join('')
 }
-// The SSAM subject strip, snap rail, recommendation cards and learning notice retain their original hooks.
-function scene(i){
- const art=[
- '<ellipse cx="81" cy="96" rx="54" ry="24" fill="#75b599" opacity=".35"/><path d="M29 67h104q-9 52-52 52T29 67" fill="#0d8870"/><ellipse cx="81" cy="67" rx="52" ry="22" fill="white"/><ellipse cx="81" cy="67" rx="44" ry="16" fill="#ffb559"/><path d="M52 69q8-18 19 0t19 0 18-3M55 75q8-17 17 0t17 0" stroke="#fff5c8" stroke-width="5"/><path d="M84 61l51-44M92 63l51-37" stroke="#693d36" stroke-width="5"/><circle cx="65" cy="59" r="9" fill="#f46b51"/><path d="M61 51q-2-12 12-7" stroke="#227c53" stroke-width="5"/>',
- '<g transform="rotate(9 80 77)"><rect x="29" y="33" width="100" height="84" rx="18" fill="#5968cf"/><rect x="29" y="27" width="100" height="84" rx="18" fill="#fff"/><rect x="29" y="27" width="100" height="25" rx="10" fill="#747ff5"/><path d="M51 19v17m54-17v17" stroke="#313c89" stroke-width="8"/><path d="M59 80l14 12 28-28" stroke="#009479" stroke-width="9"/></g>',
- '<rect x="52" y="30" width="56" height="39" rx="10" stroke="#88482e" stroke-width="8"/><rect x="23" y="47" width="116" height="71" rx="14" fill="#c36a36"/><rect x="23" y="43" width="116" height="44" rx="14" fill="#fa9956"/><rect x="70" y="75" width="19" height="22" rx="5" fill="#ffedbc"/>'
- ]
- return '<svg class="scene" viewBox="0 0 160 140" aria-hidden="true">'+art[i%3]+'<path d="M24 15v16m-8-8h16" stroke="#00836c" stroke-width="4"/></svg>'
-}
 const cats=[...new Set(TASKS.map(t=>t[0]))]
 const taskRow=i=>row(TASKS[i][2],TASKS[i][0],'task:'+i,TASKS[i][1])
-function home(){
- const j=S.jobs.findIndex(j=>j.state==='승인 대기'),active=j<0?S.jobs.length-1:j
- return `<div class="row tabs">${goto('SSAI','chat','brand')}${goto('전체 업무','tasks')}${goto('맡긴 일','jobs')}
- <button data-nav="notifications" data-a="go:notifications" aria-label="알림" class="${pending()?'dot':''}">${icon('bell')}</button>
- ${goto(icon('menu'),'settings','','설정')}</div>
- <form id="find" class="row search"><label><input name="q" type="search" placeholder="무엇을 맡겨 볼까요?" aria-label="업무 검색"><button aria-label="찾기">${icon('search')}</button></label>${goto('AI','chat','ai')}${B(icon('camera'),'photo','','사진 첨부')}</form>
- <div class="strip" id="subjects">${['추천',...cats].map((s,i)=>B(s,'cat:'+i,i===0?'on':'')).join('')}</div>
- <section class="hero"><div class="rail" id="slides">${TASKS.slice(0,3).map(([cat],i)=>B(`<em>${cat}　·　추천 업무</em><strong>${['근처 맛집 찾아\n저녁 예약하기','오늘 진료 가능한\n병원 알아보기','오전 3시간\n일자리 찾기'][i]}</strong><span>SSAI에 부탁하기　›</span>${scene(i)}`,'task:'+i,'slide')).join('')}</div>${B('1 / 3','next','counter')}</section>
- <div class="kb-fast">${[['맡긴 일','jobs','time'],['승인 요청','notifications','bell'],['수신 설정','ars','phone'],['내 상담사','agents','chat'],['나의 앱','apps','grid']].map(([s,r,k])=>goto(icon(k)+s,r)).join('')}</div>
- ${active<0?'':`<div id="learn-home"><a href="${tutorURL}"><span class="round">${icon('time')}</span><span class="grow"><b>${E(S.jobs[active].title)}</b><small>${S.jobs[active].state} · AI 대화 열기</small></span>${icon('next')}</a></div>`}
- <div id="kb-home">${title('지금 많이 맡기는 일',status('예시'))}<div class="kb-rail">${[3,4,6,7].map(i=>B('<small>'+TASKS[i][0]+'</small><b>'+TASKS[i][2]+'</b><span class="kb-next">›</span>','task:'+i,'kb-tile')).join('')}</div>
- ${title('이런 일도 맡겨보세요',goto('전체 보기 ›','tasks'))}${[0,2,5,8,9,11].map(taskRow).join('')}</div>
- <small class="foot">1차 체험판 · 외부 발신과 예약은 실행되지 않습니다.</small>`
-}
 function listTasks(){
- const rows=TASKS.map((t,i)=>[t,i]).filter(([t])=>(topic<0||t[0]===cats[topic])&&(!q||t.join(' ').includes(q)))
- return head('전체 업무','home')+wrap('<div class="pills">'+['전체',...cats].map((s,i)=>B(s,'cat:'+i,i-1===topic?'active':'')).join('')+title(q?'“'+q+'” 검색 결과':cats[topic]||'모든 분야',status(rows.length+'개'))+
- rows.map(([,i])=>taskRow(i)).join('')+(q?B('SSAI에 직접 부탁하기','custom','btn full'):''))
+ const rows=TASKS.map((t,i)=>[t,i]).filter(([t])=>(topic<0||t[0]===cats[topic]))
+ return head('전체 업무','home')+wrap('<div class="pills">'+['전체',...cats].map((s,i)=>B(s,'cat:'+i,i-1===topic?'active':'')).join('')+title(cats[topic]||'모든 분야',status(rows.length+'개'))+
+ rows.map(([,i])=>taskRow(i)).join(''))
 }
 
-// The list owns review decisions. All conversation entry points leave SSAI.
+// Retain earlier review records without mixing them into new requests.
 const jobs=only=>S.jobs.map((j,i)=>{
  if(only&&j.state!=='승인 대기')return ''
  const review=j.state==='승인 대기'?pair(B('보류','hold:'+i,'btn gray'),B('승인 체험','approve:'+i,'btn')):''
- return row(j.title,j.state+' · '+j.messages.at(-1),'go:job/'+i,'time')+review
+ return row("이전 체험 · "+j.title,j.state+' · '+j.messages.at(-1),'go:job/'+i,'time')+review
 }).reverse().join('')
 const desk=SSAIWorkspace({state:()=>S,save,go,show,close,toast,render,route,E,B,goto,icon,pair,option,empty,openTutor,$,sheet,screen})
-function inbox(only){
- return head(only?'알림과 승인':'내가 맡긴 일','home')+wrap((only?title('내 확인 필요')+desk.incoming():'')+jobs(only)+(only&&!pending()?empty('확인할 요청이 없습니다.'):'')+goto('새로 부탁하기','chat','btn light full'))
-}
 const settingsIcons=['grid','home','phone','phone','chat','book','chat','book','star','mic','bell','bag','time']
 function settings(){
  return head('설정','home','')+wrap('<label class="field">현재 역할<select id="role">'+roles.map((s,i)=>option(i,s,S.role)).join('')+'</select></label>'+
@@ -149,25 +122,22 @@ function appView(){
  }).join('')||empty('해당하는 앱이 없습니다.'))+'<p id="count">'+selected.size+'개 선택</p>'+pair(B('AI 사용 차단','bulk:차단','btn'),B('매번 확인','bulk:매번 확인','btn gray'))+
  '<p class="muted">가상 기기 목록입니다. 역할별 앱 권한을 바꿔도 별도 서버 계정은 유지됩니다.</p>'+goto('설치 및 권한 항목 보기 ›','setting/0','link'))
 }
+const hub=SSAIHome({state:()=>S,go,save,render,route,show,close,toast,E,B,icon,buddy,desk,permission,apps,$,option})
 function render(){
  close()
  const [r,id]=route().split('/'),i=/^\d+$/.test(id)?Number(id):-1
  let tab='home',body
- const board=desk.draw(route())
+ const board=desk.draw(route()),discovery=hub.draw(r,id)
  if(board){tab=board.tab;body=board.body}
+ else if(discovery)body=discovery
  else if(r==='tasks')body=listTasks()
- else if(r==='jobs'||r==='notifications')body=inbox(r==='notifications')
+ else if(r==='jobs'||r==='notifications')body=hub.inbox(r==='notifications',(r==='notifications'?desk.incoming():'')+jobs(r==='notifications'))
  else if(r==='chat'||r==='job')return openTutor(false,true)
  else if(r==='settings')body=settings()
  else if(r==='apps')body=appView()
  else if(r==='setting'&&SETTINGS[i])body=setting(i)
- else body=home()
+ else body=hub.home()
  screen.classList.toggle('guest',tab==='guest');screen.innerHTML=body;screen.setAttribute?.('data-screen-route',r);drawNav(tab);window.scrollTo(0,0)
- if($('slides')){
- const rail=$('slides');slide=0
- rail.onscroll=()=>{slide=Math.round(rail.scrollLeft/(rail.clientWidth||1));screen.querySelector('.counter').textContent=(slide+1)+' / 3'}
- }
-
 }
 
 document.addEventListener('change',e=>{
@@ -179,52 +149,46 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault()
  const f=e.target,data=new FormData(f),val=k=>String(data.get(k)||'').trim(),id=+f.dataset.index
- if(f.id!=='find')return desk.submit(f,data,val)
- switch(f.id){
- case 'find':
- q=val('q');topic=-1
- if(q&&!TASKS.some(t=>t.join(' ').includes(q)))return openTutor()
- return go('tasks')
- default:return
- }
- save();render()
+ if(f.id==='find'||f.id.startsWith('x-'))return hub.submit(f,data,val)
+ return desk.submit(f,data,val)
 })
 function act(action){
+ if(action.startsWith('h:'))return hub.act(...action.slice(2).split(':'))
  if(action.startsWith('d:'))return desk.act(...action.slice(2).split(':'))
  const [a,x]=action.split(':'),i=+x,j=+route().split('/')[1]
  switch(a){
  case 'close':return close()
  case 'go':
- if(x==='tasks'){topic=-1;q=''}
+ if(x==='tasks'){topic=-1}
  if(x==='apps'){filter='전체';selected.clear()}
  return go(x)
- case 'cat':topic=i-1;q='';return go(i===0&&route()==='home'?'home':'tasks')
- case 'next':return $('slides').scrollTo({left:((slide+1)%3)*$('slides').clientWidth,behavior:'smooth'})
- case 'task':case 'custom':case 'begin':return openTutor()
+ case 'cat':topic=i-1;return go(i===0&&route()==='home'?'home':'tasks')
+ case 'task':return hub.task(i)
  case 'photo':return openTutor(true)
  case 'hold':case 'approve':S.jobs[i].state=a==='hold'?'보류':'승인 체험 완료 · 미발신';break
  case 'filter':filter=x;selected.clear();break
  case 'app':
- return show(apps[i][0],empty(apps[i][2])+(i===3?pair(B('요청 거절','decline','btn gray'),B('웹으로 계속','task:3','btn')):empty('직접 실행 미리보기 · AI 권한은 '+permission(i)+'입니다.')))
+ return show(apps[i][0],empty(apps[i][2])+(i===3?pair(B('요청 거절','decline','btn gray'),B('기차 예매 요청 작성','task:3','btn')):empty('직접 실행 미리보기 · AI 권한은 '+permission(i)+'입니다.')))
  case 'decline':S.declined=true;break
  case 'bulk':
  if(!selected.size)return toast('먼저 앱을 선택해 주세요.')
  return show(roles[S.role]+' · '+x,[...selected].map(id=>empty(apps[id][0]+' · '+apps[id][2])).join('')+B('선택한 앱에 적용','apply:'+x,'btn full'))
  case 'apply':selected.forEach(id=>S.permissions[S.role+'-'+id]=x);selected.clear();break
  case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 상담사와 대화가 지워집니다.')+B('초기화','reset','btn full'))
- case 'reset':S=initial();desk.clear();selected.clear();save();return go('home')
+ case 'reset':S=initial();desk.clear();hub.reset();selected.clear();save();return go('home')
  default:return
  }
  save();render()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)})
-window.addEventListener('hashchange',render)
+window.addEventListener('hashchange',()=>{if(route()==='home')hub.revisit();render()})
 window.addEventListener('storage',event=>{
  if(event.key!==key||!event.newValue)return
  try{S=JSON.parse(event.newValue)}catch{return}
  if(sheet.open||document.activeElement?.closest('form'))return toast('다른 탭의 변경 사항을 저장 전에 확인해 주세요.')
  render()
 })
+if(route()==='home')hub.revisit()
 render()
 })()
 
