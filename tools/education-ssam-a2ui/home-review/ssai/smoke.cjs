@@ -9,7 +9,7 @@ let hash='',waiting=false
 Object.defineProperty(location,'hash',{get:()=>hash,set:s=>{hash='#'+s;waiting=true}})
 const listen=(kind,fn)=>{handlers[kind]=fn}
 const document={addEventListener:listen,getElementById:element,querySelector:element}
-const env={document,location,scrollTo(){},setTimeout(){},clearTimeout(){},addEventListener:listen,console,
+const env={document,location,scrollTo(){},setTimeout(){},clearTimeout(){},addEventListener:listen,console,btoa,atob,
  localStorage:{setItem(k,v){storage[k]=v},getItem(k){return storage[k]}},
  FormData:class{constructor(f){this.f=f.values}get(k){return this.f[k]}getAll(k){return this.f[k]||[]}has(k){return k in this.f}}}
 env.window=env
@@ -17,7 +17,7 @@ const context=vm.createContext(env)
 let count=0
 const built=process.argv[2]
 if(built)for(const [,s] of fs.readFileSync(built,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(s,context)
-else for(const p of ['../together-qr.js','catalog.js','app.js'])vm.runInContext(read(p),context,{filename:p})
+else for(const p of ['../together-qr.js','catalog.js','switchboard.js','desk.js','app.js'])vm.runInContext(read(p),context,{filename:p})
 function flush(){if(waiting){waiting=false;handlers.hashchange()}count++}
 const view=()=>elements.sheet.open?elements.sheet.innerHTML:elements.screen.innerHTML+elements.nav.innerHTML
 function check(s){assert.ok(view().includes(s),hash+' missing '+s)}
@@ -25,9 +25,9 @@ function click(...actions){for(const a of actions){
  check('data-a="'+a+'"')
  handlers.click({target:{closest:()=>({dataset:{a}})}});flush()
 }}
-function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index}}});flush()}
+function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index,ref:index}}});flush()}
 function path(r){location.hash=r;flush()}
-function saved(){return JSON.parse(storage['ssai.review.v1'])}
+function saved(){return JSON.parse(storage['ssai.review.v2'])}
 check('나의 AI 상담');check('근처 맛집')
 const tutor='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1'
 function opens(fn,url=tutor){
@@ -56,28 +56,57 @@ for(const r of ['notifications','jobs']){
  path(r);opens(()=>click('go:job/0'));opens(()=>click('go:chat'))
 }
 click('approve:0');check('미발신')
-click('go:ars','try:0');opens(()=>click('route:voice'))
-click('try:0','route:menu','openlink','pick:0')
-opens(()=>click('begin:new'));opens(()=>click('media:채팅'));opens(()=>click('media:음성'))
-click('media:영상')
-assert.ok(elements.nav.hidden);check('카메라')
-click('handoff','go:consult','go:session/1','join:직접 응대')
-check('중지되었습니다');opens(()=>click('go:chat'));click('join:AI 응대','end');check('종료되었습니다')
-click('go:consult','go:agents','go:edit/new')
-send('agentform',{role:'0',name:'새 상담사',work:'제품 <b>상담',hello:'안녕하세요',docs:'공개 자료',media:['영상'],allow:'안내만'},-1)
-check('제품 &lt;b&gt;상담')
-click('share:3');check('class="qr"');click('close','go:visual','visible:3','testmenu','pick:3','begin:new','finish','go:consult')
-click('go:ars','go:rules','key:4')
-send('key',{target:'a3'},4);click('try:0','route:a3','openlink');check('새 상담사')
-click('go:ars','channel:1','try:1','route:a1','openlink');opens(()=>click('begin:new'))
-click('finish','go:consult','go:settings','go:apps')
+click('go:ars')
+const cfg=saved(),M=vm.runInContext('Switchboard',context)
+const current=()=>saved().lines.find(l=>l.id===saved().selectedLine)
+const keys=()=>current().items
+const menu=k=>keys().find(i=>i.key===k)
+const select=m=>'d:select:'+m.id
+const fin=menu('2'),stores=menu('1')
+assert.equal(M.routes(cfg,cfg.agents[0]).length,3)
+assert.equal(M.resolve(cfg,cfg.lines[2],'강남 예약').matches.length,0)
+assert.equal(M.resolve(cfg,cfg.lines[0],'택배 기사입니다').rule.name,'택배 수령')
+assert.equal(M.resolve(cfg,cfg.lines[0],'주식 또는 보험').matches.length,2)
+const nightly={...current(),when:'지정 시간',start:'20:00',end:'05:00',days:[1]}
+for(const [iso,want] of [['2026-12-21T19:59',false],['2026-12-21T20:00',true],['2026-12-22T01:00',true],['2026-12-22T05:00',false]])assert.equal(M.allowed(nightly,iso,false),want)
+assert.equal(M.lookup(cfg.agents[0],'예약금',true).length,0)
+assert.equal(M.lookup(cfg.agents[0],'예약금').length,1)
+click('d:try:mobile',select(fin));check('주식 자료');click('d:back',select(stores),select(stores.children[0]))
+check('강남점 예약 AI')
+assert.ok(elements.nav.hidden)
+click('d:request')
+send('d-receive',{message:'방문 요청',ok:'on'},'')
+const id=saved().records[0].id
+click('d:to:case/'+id,'d:decision:승인');assert.equal(saved().records[0].closed,true)
+path('ars');click('d:try:mobile');send('d-say',{text:'택배입니다'})
+check('경비실');click('d:answered');assert.equal(saved().records[0].agent,'')
+path('ars');click('d:try:mobile',select(menu('9')),'d:openVisual',select(fin),select(fin.children[1]))
+check('보험 안내 AI')
+opens(()=>click('d:tutor'))
+path('consult');click('d:to:edit/new')
+send('d-agent',{name:'신규 AI',kind:'매장',work:'상품 <b>소개',keywords:'견적',hello:'안녕',policy:'안내만',style:'정중하고 간결하게',media:['자료']},'')
+check('상품 &lt;b&gt;소개')
+const aid=saved().agents.at(-1).id
+click('d:share:'+aid);check('class="qr"');click('close','d:connect:'+aid)
+send('d-assign',{ids:['mobile','store']},'a:'+aid)
+assert.equal(M.routes(saved(),saved().agents.at(-1)).length,2)
+click('d:toggle:'+aid);path('ars');click('d:try:mobile');assert.ok(!view().includes('신규 AI'))
+path('agent/'+aid);click('d:toggle:'+aid,'d:doc:'+aid)
+send('d-doc',{title:'안내파일',body:'견적서',format:'TXT',enabled:'on',visible:'on'},aid+':')
+path('ars');click('d:try:mobile');send('d-say',{text:'견적'})
+click(select(keys().find(m=>m.to==='@'+aid)));check('안내파일')
+path('ars');click('d:line:mobile')
+send('d-line',{name:'내 휴대전화',type:'전화',when:'부재중',day:['1'],mode:'menu',away:'전화 불가',outside:'stop',fallback:'message',showMessage:'on',showOwner:'on'},'mobile')
+click('d:try:mobile','d:scenario')
+send('d-scenario',{iso:'2026-12-22T01:00'})
+check('전화 불가')
+path('ars');click('go:settings','go:apps')
 click('app:3');opens(()=>click('task:3'))
 for(const i of [0,1])handlers.change({target:{dataset:{check:String(i)},checked:true}})
 click('bulk:차단','apply:차단','filter:차단');check('네이버 지도');check('Gmail')
 assert.deepEqual(saved().permissions,{'0-0':'차단','0-1':'차단'})
 path('settings');handlers.change({target:{id:'role',value:1,dataset:{}}});click('go:apps','filter:차단');check('해당하는 앱이 없습니다')
 for(let i=0;i<13;i++){path('setting/'+i);check('<details>')}
-path('preview/1');opens(()=>click('begin:new'));click('media:자료');check('찾아오는 길')
 path('home');click('go:settings','clear','reset');check('나의 AI 상담')
-assert.equal(saved().agents.length,3)
+assert.equal(saved().agents.length,4)
 console.log('PASS',count,'events; 13 setting groups; state stored only in',Object.keys(storage))

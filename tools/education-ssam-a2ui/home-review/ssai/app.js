@@ -32,20 +32,36 @@ const submit=s=>'<button class="btn full">'+s+'</button>'
 const empty=s=>'<p class="note">'+E(s)+'</p>'
 const modes=['채팅','음성','영상','자료'],roles=['개인','구직','GRB 연구소']
 const apps=[['네이버 지도','기존 설치','맛집 위치 확인'],['Gmail','기존 설치','면접 메일 작성'],['구직 앱','AI 요청 후 설치','채용 공고 조회'],['기차 예매 앱','설치 요청','부산행 열차 예매'],['매장 재고 앱','관리 기기 설치','매장 재고 조회']]
-const channels=['대표전화','카카오톡 채널','인스타그램 DM','이메일','문자']
-const ops={voice:'음성으로 계속',menu:'보이는 ARS',message:'메시지 남기기',human:'본인 연결',repeat:'다시 듣기',back:'이전 메뉴'}
-const agent=(name,work,docs,role=2)=>({name,work,docs,role,active:true,visible:role===2,hello:'안녕하세요. '+name+' AI 상담사입니다.',allow:'접수 후 본인 승인',media:modes.slice()})
 function initial(){
- return {role:0,agents:[agent('제품 안내','제품 비교와 견적 요청','제품 소개서'),agent('방문 예약','방문 시간 문의 및 신청','찾아오는 길'),agent('구직 연락','채용 문의 및 면접 제안','공개 경력 요약',1)],
- keys:{1:'voice',2:'menu',3:'a0',0:'human','*':'repeat','#':'back'},greeting:'안녕하세요. 원하시는 내용을 말씀하시거나 번호를 선택해 주세요.',
- channels:channels.map((name,i)=>({name,target:['menu','a1','a0','a2','message'][i],when:i?'항상':'부재중',on:true})),
- jobs:[{title:'저녁 식당 예약 문의',messages:['오늘 저녁 2명 예약 가능한 곳을 찾아주세요.','후보 식당에 예약 가능 시간을 문의할까요?'],state:'승인 대기'}],
- sessions:[{agent:0,channel:'카카오톡 예시',media:'채팅',mode:'AI 응대',pending:true,closed:false,msg:['제품 소개와 견적을 받고 싶습니다.','담당자 연결을 요청했습니다.']}],logs:[],permissions:{},declined:false}
+ return {...Switchboard.seed(),role:0,jobs:[{title:'저녁 식당 예약 문의',messages:['오늘 저녁 2명 예약 가능한 곳을 찾아주세요.','후보 식당에 예약 가능 시간을 문의할까요?'],state:'승인 대기'}],permissions:{},declined:false}
 }
-const key='ssai.review.v1'
-let S=initial(),q='',topic=-1,slide=0,visit=null,filter='전체',selected=new Set(),timer
-try{S=JSON.parse(localStorage.getItem(key))||S}catch{}
-function save(){try{localStorage.setItem(key,JSON.stringify(S))}catch{toast('저장할 수 없어 현재 화면에서만 적용됩니다.')}}
+const key='ssai.review.v2'
+let S=initial(),q='',topic=-1,slide=0,filter='전체',selected=new Set(),timer
+try{
+ const saved=JSON.parse(localStorage.getItem(key))
+ if(saved?.version===2)S=saved
+ else {
+  const old=JSON.parse(localStorage.getItem('ssai.review.v1'))
+  if(old){
+   for(const k of ['permissions','jobs','declined','role'])if(old[k]!=null)S[k]=old[k]
+   for(const a of old.agents?.slice(3)||[]){
+    const copy=Switchboard.advisor(Switchboard.uid(),a.name,'기타',a.work,'',a.hello,a.allow)
+    copy.active=false;copy.media=a.media;S.agents.push(copy)
+   }
+  }
+  localStorage.setItem(key,JSON.stringify(S))
+ }
+}catch{}
+function save(){
+ try{
+  localStorage.setItem(key,JSON.stringify(S))
+  return true
+ }catch{
+  try{const last=JSON.parse(localStorage.getItem(key));if(last)S=last}catch{}
+  toast('저장에 실패했습니다. 브라우저 저장 공간과 권한을 확인해 주세요.')
+  return false
+ }
+}
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2500)}
 function show(t,s){
  sheet.innerHTML='<div class="row between"><h2 id="sheetTitle">'+E(t)+'</h2>'+B('✕','close','','닫기')+'</div>'+s
@@ -64,7 +80,7 @@ function openTutor(photo=false,replace=false){
 const route=()=>location.hash.slice(1)||'home'
 function go(r){if(r==='chat'||r.startsWith('job/'))return openTutor();close();if(route()===r)render();else location.hash=r}
 const status=s=>'<span class="badge">'+E(s)+'</span>'
-const pending=()=>S.jobs.filter(j=>j.state==='승인 대기').length+S.sessions.filter(s=>s.pending).length
+const pending=()=>S.jobs.filter(j=>j.state==='승인 대기').length+S.records.filter(s=>s.pending).length
 const navItems=[['홈','home','home'],['SSAI','chat','buddy'],['나의 ARS','ars','phone'],['나의 AI 상담','consult','chat']]
 function drawNav(active){
  nav.hidden=active==='guest'
@@ -101,118 +117,15 @@ function listTasks(){
  rows.map(([,i])=>taskRow(i)).join('')+(q?B('SSAI에 직접 부탁하기','custom','btn full'):''))
 }
 
-const transcript=m=>'<div class="thread">'+m.map((t,i)=>'<div class="bubble '+(i%2?'':'me')+'">'+E(t)+'</div>').join('')+'</div>'
 // The list owns review decisions. All conversation entry points leave SSAI.
 const jobs=only=>S.jobs.map((j,i)=>{
  if(only&&j.state!=='승인 대기')return ''
  const review=j.state==='승인 대기'?pair(B('보류','hold:'+i,'btn gray'),B('승인 체험','approve:'+i,'btn')):''
  return row(j.title,j.state+' · '+j.messages.at(-1),'go:job/'+i,'time')+review
 }).reverse().join('')
-const sessions=(test=()=>true)=>S.sessions.map((s,i)=>!test(s)?'':row(S.agents[s.agent].name,s.channel+' · '+(s.pending?'확인 요청':s.mode)+' · '+(s.msg.at(-2)||'문의 접수'),'go:session/'+i,'chat')).reverse().join('')
+const desk=SSAIWorkspace({state:()=>S,save,go,show,close,toast,render,route,E,B,goto,icon,pair,option,empty,openTutor,$,sheet,screen})
 function inbox(only){
- return head(only?'알림과 승인':'내가 맡긴 일','home')+wrap((only?title('내 확인 필요')+sessions(s=>s.pending):'')+jobs(only)+(only&&!pending()?empty('확인할 요청이 없습니다.'):'')+goto('새로 부탁하기','chat','btn light full'))
-}
-const target=id=>ops[id]||S.agents[id.slice(1)]?.name||'미지정'
-const arsTabs=[['채널','ars'],['응대 설정','rules'],['보이는 ARS','visual'],['수신 내역','log']]
-const choices=(current,keys=false)=>Object.entries(ops).filter(([id])=>keys||!['repeat','back'].includes(id)).map(([id,n])=>option(id,n,current)).join('')+S.agents.map((a,i)=>option('a'+i,a.name+(a.active?'':' (중지)'),current)).join('')
-function ars(r){
- let content=''
- if(r==='ars')content=`<div class="banner"><b class="eyebrow">수신 채널　${S.channels.filter(c=>c.on).length}개 사용 중</b><h2>어디로 연락이 오셨나요?</h2><p>채널마다 첫 응답과 연결할 상담사를 선택하세요.</p>${B('전화 수신 시험','try:0','btn')}</div>`+
- title('내 채널',goto('계정 관리','setting/4','link'))+S.channels.map((c,i)=>row(c.name,c.on?c.when+' · '+target(c.target):'꺼짐','channel:'+i,i===0?'phone':'chat')).join('')
- if(r==='rules')content=`<form id="greet">${field('첫인사','greeting',S.greeting,'text')}${submit('안내 저장')}</form>`+
- title('전화번호 메뉴',B('수신 시험','try:0','link'))+'<small>키를 눌러 해당 동작을 바꿀 수 있습니다.</small><div class="keypad">'+[...'123456789*0#'].map(k=>B('<b>'+k+'</b><small>'+(S.keys[k]?E(target(S.keys[k])):'추가')+'</small>','key:'+k)).join('')+'</div>'
- if(r==='visual')content='<div class="banner"><h2>보이는 ARS</h2><p>대표 메뉴에 표시할 상담사를 고르세요. 표시한 상담사 중 운영 중인 상담사만 보입니다.</p>'+B('방문자 화면 시험','testmenu','btn')+'</div>'+title('상담사 연결',goto('추가','edit/new','link'))+S.agents.map((a,i)=>row(a.name,!a.active?'운영 중지':a.visible?'메뉴에 표시':'메뉴에서 숨김','visible:'+i,'chat',status(a.visible?'표시':'숨김'))).join('')
- if(r==='log')content=S.logs.map(l=>'<div class="box"><b>'+E(l)+'</b></div>').reverse().join('')||empty('수신 시험을 하시면 이곳에서 내역을 확인하실 수 있습니다.')
- return head('나의 ARS')+wrap(seg(arsTabs,r)+content+'<small class="foot">수신 시험은 실제 전화를 걸거나 문자를 보내지 않습니다.</small>')
-}
-function channelForm(i){
- const c=S.channels[i]
- show(c.name,`<form id="channel" data-index="${i}"><label class="check"><input name="on" type="checkbox" ${c.on?'checked':''}>AI 응대 켜기</label>
- <label class="field">응대 조건<select name="when">${['항상','부재중','근무 시간','영업 종료 후'].map(x=>option(x,x,c.when)).join('')}</select></label>
- <label class="field">연결할 곳<select name="target">${choices(c.target)}</select></label>
- ${submit('설정 저장')}</form><br>${B('저장한 설정으로 수신 시험','try:'+i,'btn light full')}`)
-}
-function keyForm(k){
- show(k+' 키의 동작',`<form id="key" data-index="${k}"><label class="field">연결할 기능<select name="target">${option('','사용 안 함',S.keys[k])}${choices(S.keys[k],true)}</select></label>${submit('적용하기')}</form>`)
-}
-function log(t){S.logs.push(visit.channel+' · '+t);save()}
-function trial(i){
- const c=S.channels[i]
- if(!c.on)return toast('응대가 꺼진 채널입니다.')
- visit={channel:c.name,from:i,summary:i===0?'':i===1?'방문 시간을 문의했습니다.':'상세 안내를 요청했습니다.'}
- log('수신 시험 · '+c.when)
- if(i===0)show('대표전화 · '+c.when+' 시험',empty(S.greeting)+B('기본 응대 · '+E(target(c.target)),'route:'+c.target,'btn full')+'<br><div class="keypad">'+[...'123456789*0#'].filter(k=>S.keys[k]).map(k=>B('<b>'+k+'</b><small>'+E(target(S.keys[k]))+'</small>','route:'+S.keys[k])).join('')+'</div>')
- else show(c.name,empty(visit.summary)+B('연결 · '+E(target(c.target)),'route:'+c.target,'btn full'))
-}
-function transfer(t){
- if(['repeat','back'].includes(t))return trial(0)
- log(target(t))
- if(t==='voice')return openTutor()
- if(['message','human'].includes(t))return show(target(t),empty({message:'메시지 접수 안내를 재생합니다.',human:'본인 연결을 요청합니다. 부재 시 메시지를 남길 수 있습니다.'}[t])+B('안내 마치기','close','btn full'))
- visit.target=t
- show(visit.from===0?'문자 미리보기':'상담 초대 미리보기',empty('화면에서 '+target(t)+' 상담을 이어가세요. 앱 설치 없이 열 수 있습니다.')+B('초대 링크 열기','openlink','btn full')+'<p class="muted">동일 기기에서 연결 흐름만 시험합니다.</p>')
-}
-function enterGuest(i){
- if(i!==undefined&&!S.agents[i]?.active)return show('현재 연결할 수 없습니다',empty('운영 중인 상담사를 선택해 주세요.')+B('상담사 목록','testmenu','btn full'))
- visit.agent=i;visit.media='채팅';visit.msg=[]
- go('visitor')
-}
-function visitor(){
- const v=visit,a=S.agents[v.agent]
- const h=head('상담 미리보기','',goto('시험 종료',v.returnTo||'ars','link'))
- if(!a)return h+wrap(title('어떤 도움이 필요하세요?')+S.agents.map((x,i)=>x.visible&&x.active?row(x.name,x.work,'pick:'+i):'').join('')+(S.agents.some(x=>x.active&&x.visible)?'':empty('연결 가능한 상담사가 없습니다.')))
- return h+wrap('<div class="banner"><h2>'+E(a.name)+' AI 상담사</h2><p>'+E(a.hello)+'</p>'+E(a.work)+'</div>'+
- (v.summary?empty('기존 문의 · '+v.summary):'')+
- '<div class="pills">'+a.media.map(m=>B(m,'media:'+m,m===v.media?'active':'')).join('')+'</div>'+
- (v.media==='자료'?empty('안내 자료 · '+a.docs):v.media==='채팅'?'':empty(v.media+' 연결 화면 예시입니다. 카메라·마이크를 사용하지 않습니다.'))+
- '<p class="muted">기존 1:1 쌤 대화창이 열립니다. 문의 내용은 자동 전달되지 않습니다.</p>'+
- B('상담 시작','begin:new','btn full')+'<br>'+pair(B('본인 연결 요청','handoff','btn light'),B('상담 마치기','finish','btn gray')))
-}
-
-const consultTabs=[['현황','consult'],['AI 상담사','agents'],['대화 내역','history']]
-function consult(r){
- const cards=S.agents.map((a,i)=>row(a.name,a.work+' · '+(a.active?'운영 중':'일시정지'),'go:agent/'+i,'chat')).join('')
- const make=goto('＋ AI 상담사 만들기','edit/new','btn full')
- let content=cards+'<br>'+make
- if(r==='consult')content=`<div class="banner"><span class="eyebrow">운영 중인 AI 상담사 ${S.agents.filter(a=>a.active).length}명</span><h2>내 확인이 필요한 상담 ${S.sessions.filter(s=>s.pending).length}건</h2>${sessions(s=>s.pending)||'<p>현재 대기 중인 요청이 없습니다.</p>'}</div>`+
- title('진행 중인 상담',goto('내역 보기','history','link'))+(sessions(s=>!s.closed&&!s.pending)||empty('진행 중인 상담이 없습니다.'))+
- title('내 상담사',goto('관리 ›','agents','link'))+cards+'<br>'+make
- if(r==='history')content=sessions()||empty('마친 상담과 진행 중인 대화를 이곳에서 확인합니다.')
- return head('나의 AI 상담')+wrap(seg(consultTabs,r)+content)
-}
-function editor(i){
- const a=S.agents[i]||{...agent('','','',S.role),hello:'안녕하세요. 무엇을 도와드릴까요?'}
- return head(S.agents[i]?'상담사 편집':'AI 상담사 만들기','agents')+wrap(`<form id="agentform" data-index="${i}">
- <label class="field">담당 역할<select name="role">${roles.map((r,j)=>option(j,r,a.role)).join('')}</select></label>
- ${field('상담사 이름','name',a.name)}${field('담당 업무','work',a.work)}${field('첫인사','hello',a.hello,'text')}
- ${field('공개 가능한 자료 이름','docs',a.docs)}
- <label class="field">실행 범위<select name="allow">${['안내만','접수 후 본인 승인','직접 응대 요청'].map(x=>option(x,x,a.allow)).join('')}</select></label>
- <b>대화 방식</b><div class="inline">${modes.map(m=>`<label class="check"><input type="checkbox" value="${m}" name="media" ${a.media.includes(m)?'checked':''} ${m==='채팅'?'disabled':''}>${m}</label>`).join('')}</div>
- <p class="muted">기본 채팅은 유지합니다. 음성과 영상은 1차 화면에서 전환만 시험합니다.</p>
- ${submit('상담사 저장')}</form>`)
-}
-function detail(i){
- const a=S.agents[i]
- return head(a.name,'agents')+wrap('<div class="banner">'+status(a.active?'운영 중':'일시정지')+'<h2>'+E(a.work)+'</h2><p>'+E(a.hello)+'</p>'+B('방문자 미리보기','direct:'+i,'btn')+'</div>'+title('사용 설정')+
- empty(roles[a.role]+' · '+a.allow+' · '+a.media.join(' / '))+empty('공개 자료 · '+a.docs)+
- row('전용 주소와 QR','체험용 주소 보기','share:'+i,'grid')+row('보이는 ARS','대표 메뉴에 '+(a.visible?'표시':'숨김'),'go:visual','phone')+'<br>'+pair(goto('편집','edit/'+i,'btn light'),B(a.active?'일시정지':'다시 운영','toggle:'+i,'btn gray')))
-}
-// Reuse the SSAM invitation QR renderer. No personal data goes into a review URL.
-function share(i){
- const sample=location.protocol==='file:'||!/^https?:/.test(location.protocol)
- const url=(sample?'https://ssai.example/demo/':location.href.split('#')[0])+'#preview/'+i
- const qr=new StudyQR(-1,1);qr.addData(url);qr.make();let d=''
- qr.modules.forEach((line,y)=>line.forEach((v,x)=>{if(v)d+='M'+x+' '+y+'h1v1h-1z'}))
- const n=qr.modules.length+8
- show('상담사 전용 주소',`<svg class="qr" viewBox="-4 -4 ${n} ${n}" shape-rendering="crispEdges"><path fill="black" d="${d}"/></svg><p>${E(url)}</p><p class="muted">${sample?'배포 전 예시 QR입니다.':'현재 기기의 체험용 주소입니다.'} 실제 공유에는 서버 등록이 필요합니다.</p>`+B('이 기기에서 미리보기','direct:'+i,'btn full'))
-}
-function session(i){
- const s=S.sessions[i]
- return head('상담 상세','consult')+wrap(title(S.agents[s.agent].name,status(s.mode))+empty(s.channel+' · '+s.media)+
- (s.pending?empty('방문자가 본인 연결을 요청했습니다.'):'')+transcript(s.msg)+
- (s.closed?empty('상담이 종료되었습니다.'):`<div class="pills">${['직접 응대','공동 참여','AI 응대'].map(m=>B(m,'join:'+m,s.mode===m?'active':'')).join('')}</div>
- <p class="muted">${s.mode==='직접 응대'?'AI 자동 응답이 중지되었습니다.':'방문자에게 참여 상태가 표시되는 화면 예시입니다.'}</p>${s.instruction?empty('내부 지시 · '+s.instruction):''}
- ${B('AI에게 지시','go:chat','btn light full')}<br>${B('상담 종료','end','btn gray full')}`))
+ return head(only?'알림과 승인':'내가 맡긴 일','home')+wrap((only?title('내 확인 필요')+desk.incoming():'')+jobs(only)+(only&&!pending()?empty('확인할 요청이 없습니다.'):'')+goto('새로 부탁하기','chat','btn light full'))
 }
 const settingsIcons=['grid','home','phone','phone','chat','book','chat','book','star','mic','bell','bag','time']
 function settings(){
@@ -240,18 +153,11 @@ function render(){
  close()
  const [r,id]=route().split('/'),i=/^\d+$/.test(id)?Number(id):-1
  let tab='home',body
- if(r==='preview')visit=S.agents[i]?.active?{agent:i,media:'채팅',msg:[],channel:'전용 주소',returnTo:'agents'}:null
- if(r==='visitor'||r==='preview'){
- tab='guest'
- body=visit&&('agent' in visit)&&(visit.agent===undefined||S.agents[visit.agent]?.active)?visitor():wrap(empty('유효한 체험 링크가 아닙니다.'))
- }else if(r==='tasks')body=listTasks()
+ const board=desk.draw(route())
+ if(board){tab=board.tab;body=board.body}
+ else if(r==='tasks')body=listTasks()
  else if(r==='jobs'||r==='notifications')body=inbox(r==='notifications')
  else if(r==='chat'||r==='job')return openTutor(false,true)
- else if(arsTabs.some(t=>t[1]===r)){tab='ars';body=ars(r)}
- else if(consultTabs.some(t=>t[1]===r)){tab='consult';body=consult(r)}
- else if(r==='edit'){tab='consult';body=editor(i)}
- else if(r==='agent'&&S.agents[i]){tab='consult';body=detail(i)}
- else if(r==='session'&&S.sessions[i]){tab='consult';body=session(i)}
  else if(r==='settings')body=settings()
  else if(r==='apps')body=appView()
  else if(r==='setting'&&SETTINGS[i])body=setting(i)
@@ -266,31 +172,25 @@ function render(){
 
 document.addEventListener('change',e=>{
  const el=e.target
+ if(desk.change(el))return
  if(el.id==='role'){S.role=+el.value;selected.clear();save();render()}
  if(el.dataset.check!=null){const i=+el.dataset.check;el.checked?selected.add(i):selected.delete(i);$('count').textContent=selected.size+'개 선택'}
 })
 document.addEventListener('submit',e=>{
  e.preventDefault()
  const f=e.target,data=new FormData(f),val=k=>String(data.get(k)||'').trim(),id=+f.dataset.index
+ if(f.id!=='find')return desk.submit(f,data,val)
  switch(f.id){
  case 'find':
  q=val('q');topic=-1
  if(q&&!TASKS.some(t=>t.join(' ').includes(q)))return openTutor()
  return go('tasks')
- case 'channel':Object.assign(S.channels[id],{on:data.has('on'),target:val('target'),when:val('when')});break
- case 'key':if(val('target'))S.keys[f.dataset.index]=val('target');else delete S.keys[f.dataset.index];break
- case 'greet':S.greeting=val('greeting')||S.greeting;break
- case 'agentform':{
- const a={active:true,visible:false,...S.agents[id],name:val('name'),work:val('work'),role:+val('role'),docs:val('docs'),hello:val('hello'),allow:val('allow'),media:['채팅',...data.getAll('media')]}
- if(!a.name||!a.work||!a.docs||!a.hello)return toast('빈칸을 채워 주세요.')
- const i=id<0?S.agents.length:id
- S.agents[i]=a;save();return go('agent/'+i)
- }
  default:return
  }
  save();render()
 })
 function act(action){
+ if(action.startsWith('d:'))return desk.act(...action.slice(2).split(':'))
  const [a,x]=action.split(':'),i=+x,j=+route().split('/')[1]
  switch(a){
  case 'close':return close()
@@ -303,28 +203,6 @@ function act(action){
  case 'task':case 'custom':case 'begin':return openTutor()
  case 'photo':return openTutor(true)
  case 'hold':case 'approve':S.jobs[i].state=a==='hold'?'보류':'승인 체험 완료 · 미발신';break
- case 'try':return trial(i)
- case 'channel':return channelForm(i)
- case 'key':return keyForm(x)
- case 'route':return transfer(x)
- case 'testmenu':visit={channel:'보이는 ARS',returnTo:'visual'};return enterGuest()
- case 'openlink':return enterGuest(visit.target==='menu'?undefined:+visit.target.slice(1))
- case 'pick':return enterGuest(i)
- case 'direct':visit={channel:'전용 주소',returnTo:'agent/'+i};return enterGuest(i)
- case 'media':if(x==='채팅'||x==='음성')return openTutor();visit.media=x;return go('visitor')
- case 'handoff':case 'finish':{
- const pending=a==='handoff'
- S.sessions.push({agent:visit.agent,msg:visit.msg,channel:visit.channel,media:visit.media,mode:pending?'AI 응대':'종료',pending,closed:!pending})
- if(visit.from!=null)log(pending?'본인 연결 요청':'상담 종료')
- visit=null;save()
- screen.innerHTML=wrap(empty(pending?'본인 연결을 요청했습니다.':'상담을 마쳤습니다.')+goto('시험 종료 · 운영자 화면으로','consult','btn full'))
- return
- }
- case 'share':return share(i)
- case 'visible':S.agents[i].visible=!S.agents[i].visible;break
- case 'toggle':S.agents[i].active=!S.agents[i].active;break
- case 'join':case 'end':
- Object.assign(S.sessions[j],{mode:a==='end'?'종료':x,pending:false,closed:a==='end'});break
  case 'filter':filter=x;selected.clear();break
  case 'app':
  return show(apps[i][0],empty(apps[i][2])+(i===3?pair(B('요청 거절','decline','btn gray'),B('웹으로 계속','task:3','btn')):empty('직접 실행 미리보기 · AI 권한은 '+permission(i)+'입니다.')))
@@ -334,13 +212,19 @@ function act(action){
  return show(roles[S.role]+' · '+x,[...selected].map(id=>empty(apps[id][0]+' · '+apps[id][2])).join('')+B('선택한 앱에 적용','apply:'+x,'btn full'))
  case 'apply':selected.forEach(id=>S.permissions[S.role+'-'+id]=x);selected.clear();break
  case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 상담사와 대화가 지워집니다.')+B('초기화','reset','btn full'))
- case 'reset':S=initial();visit=null;selected.clear();save();return go('home')
+ case 'reset':S=initial();desk.clear();selected.clear();save();return go('home')
  default:return
  }
  save();render()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)})
 window.addEventListener('hashchange',render)
+window.addEventListener('storage',event=>{
+ if(event.key!==key||!event.newValue)return
+ try{S=JSON.parse(event.newValue)}catch{return}
+ if(sheet.open||document.activeElement?.closest('form'))return toast('다른 탭의 변경 사항을 저장 전에 확인해 주세요.')
+ render()
+})
 render()
 })()
 
