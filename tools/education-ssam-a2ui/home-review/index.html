@@ -3,6 +3,10 @@
 <script>
 // Route only the two mobile entry points. Existing invitation URLs stay valid.
 function openWeeklySection(){
+ if(new URLSearchParams(location.search).get("ssai")==="1"){
+  location.replace("./ssai/index.html"+location.hash);
+  return;
+ }
  if(location.hash==='#together'||location.hash==='#missions')
   location.replace('./weekly/'+location.hash);
 }
