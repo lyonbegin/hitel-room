@@ -467,7 +467,7 @@ with sync_playwright() as engine:
         tg('go','choose')
         tg('pick','c0743')
         tg('go','detail')
-        page.locator('.tg').get_by_text('10,000원 납부하고 바로 시작',exact=False).wait_for(timeout=5000)
+        page.locator('.tg').get_by_text('10,000원 예상액 확인하고 시작',exact=False).wait_for(timeout=5000)
         tg('join')
         tg('go','study')
         for j in range(3):
@@ -479,10 +479,11 @@ with sync_playwright() as engine:
         tg('add')
         tg('go','manage')
         tg('expire')
-        page.locator('.tg [data-tg=pay]').wait_for(timeout=5000)
+        page.locator('.tg [data-tg=confirm-final]').wait_for(timeout=5000)
         assert '15,000원' in page.locator('.tg').inner_text()
-        tg('pay')
-        assert '정산 완료' in page.locator('.tg').inner_text()
+        tg('confirm-final')
+        tg('pay-status')
+        assert '결제 대기' in page.locator('.tg').inner_text() and not page.locator('.tg [data-tg=pay]').count()
         tg('go','cases')
         for prefix,count in [('A',20),('B',35)]:
             for j in range(1,count+1):
@@ -493,8 +494,11 @@ with sync_playwright() as engine:
                 if code in ('A3','B2','B18','B23'):page.screenshot(path=f'evidence/together-{code}-{width}.png')
                 tg('go','cases')
         tg('example','A17')
-        page.locator('.tg [data-tg=pay]').wait_for(timeout=5000)
+        page.locator('.tg [data-tg=confirm-final]').wait_for(timeout=5000)
         assert '6,667원' in page.locator('.tg').inner_text()
+        tg('confirm-final')
+        tg('pay')
+        assert '정산 체험 완료' in page.locator('.tg').inner_text()
         tg('go','cases')
         tg('example','A13')
         assert page.locator('.tg [data-tg=pay]').count()==0
