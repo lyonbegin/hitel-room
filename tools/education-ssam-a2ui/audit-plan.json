@@ -1650,7 +1650,7 @@
     "route": "missions",
     "checks": [
       "#section-view h1~용돈미션",
-      ".levels",
+      ".classpick",
       ".summary .changeAmt",
       "[data-m=toInvite]",
       ".chips [data-m^=\"amount:\"]"

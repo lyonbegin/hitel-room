@@ -1,5 +1,6 @@
 // Weekly contracts and their local, same-browser simulation. No transfers or messages leave this app.
 const Week=(()=>{
+ const days=[...'월화수목금토일']
  const labels=['첫 방문','수학 한 과목','네 과목 함께','답장 대기','조건 변경 제안','거절 후 다시 요청','시작 전 연습','오늘 이어서 공부','오늘 목표 완료','밀린 과제 보충','질병으로 일정 제외','시험 대비','주간 성공','목표 미달','지급 대기','수령 완료','세 명의 후원','한 번만 후원','4주 과정 마무리','학습 기록 누락','여행 중 잠시 쉬기','다음 주 조건 변경','반복 약속 종료','이미 답한 요청','학습 기록 재확인']
  const date=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
  const add=(t,n)=>new Date(Date.parse(t)+n*86400000).toISOString().slice(0,10)
@@ -12,7 +13,7 @@ const Week=(()=>{
  const initial=()=>({phase:'new',plan:{ids:[1],level:2,mode:0},people:[pledge()],note:'매일 쌤과 공부할게요. 약속한 과제를 다 마치면 용돈으로 응원해 주세요!',week:monday(),day:dow(date()),part:0,progress:{},moves:{},history:[],issues:[],free:{},clock:date()})
  const roll=(m)=>m.plan.ids.flatMap(id=>days.map((_,d)=>lessons.spec(m.plan,id,d))).map(t=>{
   const p=m.progress[t.key]||{n:0}
-  return {...t,due:m.moves[t.key]??t.day,n:p.n,done:p.n>=t.qty,miss:p.miss||[],wrong:p.wrong||0}
+  return {...t,due:m.moves[t.key]??t.day,n:p.n,done:p.goalMet===true||(p.goalMet==null&&p.n>=t.qty),miss:p.miss||[],wrong:p.wrong||0}
  }).filter(t=>t.due>=0)
  const today=m=>roll(m).filter(t=>t.due===m.day)
  const percent=a=>a.length?Math.round(a.filter(t=>t.done).length/a.length*100):0

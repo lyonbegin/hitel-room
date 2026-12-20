@@ -1,0 +1,47 @@
+body.store-view #myclass.learning-center{padding:0 18px 110px;line-height:1.5;overflow-wrap:anywhere}
+.learning-center a,.lh-back,#learn-home a{color:inherit;text-decoration:none}
+.learning-center .lh-head,.learning-center .lh-line,.learning-center .lh-title,.learning-center .lh-tabs,.lh-actions,#learn-home a{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.learning-center .lh-head{padding:16px 0 10px}
+#myclass.learning-center h1{flex:1;margin:0;font-size:23px;letter-spacing:-.045em}
+#myclass.learning-center h2{font-size:18px;margin:20px 0 10px;letter-spacing:-.04em}
+#myclass.learning-center h3{font-size:16px;line-height:1.5;margin:14px 0 5px}
+.learning-center .lh-title{margin:20px 0 10px}
+#myclass.learning-center .lh-title h2{margin:0}
+.learning-center button,.learning-center a.lh-link,.lh-back{background:none;border:0;padding:0;color:#00705d;font-weight:650;font-size:14px;display:inline-flex;align-items:center;justify-content:center;min-height:42px;cursor:pointer}
+.learning-center .lh-head button{width:42px;font-size:20px;color:#222}
+.learning-center .lh-head .back{font-size:30px;width:28px;color:#222}
+.learning-center .lh-tabs{gap:4px;border-bottom:1px solid #e8e9e9;margin-bottom:16px}
+.learning-center .lh-tabs a{flex:1;color:#606467;font-size:14px;border-bottom:3px solid transparent}
+.learning-center .lh-tabs .active{color:#00745f;border-color:#00836c}
+.lh-summary{background:#e8f6f0;border-radius:18px;padding:18px 16px 12px;color:#005d4e}
+#myclass.learning-center .lh-summary h2{margin:2px 0;font-size:21px}
+.lh-summary small{font-size:13px}
+.lh-track{height:6px;background:#cce7dd;border-radius:6px;margin:12px 0}
+.lh-track i{display:block;background:#00836c;height:100%;border-radius:6px}
+.lh-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:5px 0}
+.lh-days a{display:grid;place-items:center;padding:6px 0 0;border-radius:12px;font-size:12px}
+.lh-days b{font-size:15px}.lh-days i{font-style:normal;height:15px;line-height:14px}
+.lh-days .on{background:#006f5e;color:white}
+.lh-card{padding:16px;border:1px solid #e1e6e4;border-radius:16px;margin:10px 0 14px;background:white}
+.lh-who,#learn-home a{display:flex;align-items:center;gap:10px;min-width:0;font-size:14px}
+.lh-who small,#learn-home small{display:block;font-size:13px;color:#626866;margin-top:2px;line-height:1.5}
+.lh-who b{font-size:16px}.lh-icon{width:42px;height:42px;flex:none;background:#f2efff;color:#6154ad;padding:2px;border-radius:15px;display:grid}
+.lh-icon svg{width:100%}.tone1{background:#fff2dd;color:#c77728}.tone2{background:#ffeff4;color:#b74774}.tone3{background:#def4f3;color:#197f82}.tone4,.tone5{background:#e5f0ff;color:#3c6ab7}
+.lh-line{margin:7px 0;font-size:14px}.lh-line>span{text-align:right;color:#565e5e}
+.lh-line .lh-badge{flex:none;padding:5px 9px;border-radius:20px;font-size:12px;color:#5d4e9b;background:#f1effb;font-weight:600}
+.lh-line .ok{color:#006554;background:#e2f6ed}.lh-line .review{color:#954d0b;background:#fff0dd}
+#myclass.learning-center p{font-size:14px;line-height:1.6;margin:9px 0;white-space:pre-wrap}
+#myclass.learning-center .lh-speech{padding:12px;background:#f5f7f6;border-radius:3px 14px 14px;font-size:15px}
+#myclass.learning-center .lh-muted{color:#5e6764;font-size:13px}
+.lh-actions{justify-content:flex-start;flex-wrap:wrap;margin-top:10px}
+.learning-center .lh-link.solid,.learning-center .lh-link.pale{border-radius:9px;background:#00836c;color:white;padding:10px 14px;min-height:45px;flex:1}
+.learning-center .lh-link.pale{background:#e9f5ef;color:#006353;flex:none}
+.lh-more{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:22px}
+.learning-center .lh-more a{background:#f4f6f6;color:#313737;border-radius:10px;min-height:50px}
+.lh-pick>.lh-line{border-bottom:1px solid #eee;padding:9px 0}
+.learning-center :is(input,select,textarea){width:100%;border:1px solid #cbd6d3;border-radius:8px;padding:10px;font:inherit;margin:6px 0;min-height:44px;color:#242827;background:white}
+.learning-center textarea{min-height:95px}
+.lh-demo{background:#fff5df;padding:8px;font-size:13px;border-radius:8px}.lh-demo a{float:right}
+#lh-live:not(:empty){position:fixed;bottom:95px;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;z-index:55;background:#203934;color:white;border-radius:12px;padding:12px 18px}
+#learn-home:not([hidden]){margin:10px 16px;padding:10px 14px;background:#eff8f4;border-radius:13px}
+#learn-home a{justify-content:flex-start;padding:4px 0;color:#046350}#learn-home a span:nth-child(2){flex:1}

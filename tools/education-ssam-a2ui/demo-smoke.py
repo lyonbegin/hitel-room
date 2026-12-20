@@ -89,7 +89,7 @@ with sync_playwright() as engine:
         print('PASS_MOBILE_HOME_CONTENT',width,flush=True)
         print('HOME_STYLE',width,page.evaluate("""[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).filter((x,i,a)=>a.indexOf(x)===i)"""),page.locator('.slide img').count())
         page.screenshot(path=f'evidence/home-{width}.png')
-        for route,title in [('my-class','내 수업'),('together','함께'),('missions','용돈미션')]:
+        for route,title in [('my-class','나의 학습'),('together','함께'),('missions','용돈미션')]:
             page.locator('nav [data-nav='+route+']').click()
             page.get_by_role('heading',name=title,exact=True).wait_for()
             assert page.locator('nav [data-nav='+route+']').get_attribute('aria-current')=='page'
@@ -321,9 +321,8 @@ with sync_playwright() as engine:
         page.locator('[data-a="chat:0"]').click()
         page.get_by_text('나 · 공부 시작',exact=True).wait_for()
         page.locator('[data-a="private:0"]').click()
-        page.locator('[data-m="answer:0"]').wait_for()
-        page.locator('header [data-m="leaveLesson"]').click()
-        page.locator('dialog[open] [data-a="close"]').click()
+        page.locator('#myclass [data-lh="start"]').first.wait_for()
+        assert '#learning/0/teacher/' in page.url and not page.locator('[data-m^="answer:"]').count()
         page.locator('nav [data-nav=missions]').click()
         # The visible temporary parent link is a real, same-origin approval page.
         page.locator('[data-parent-link]').wait_for()
@@ -361,6 +360,21 @@ with sync_playwright() as engine:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,scenario)
             assert_weekly_theme()
         print('PASS_WEEKLY_MOBILE_AND_25_EXAMPLES',width,flush=True)
+        page.goto(base+'ssam-demo/home-review/weekly/#demo8/missions')
+        page.locator('[data-m="hub:today"]').first.click()
+        page.locator('#myclass .lh-speech').first.wait_for()
+        assert '#learning/8/today' in page.url and not page.locator('[data-m^="answer:"]').count()
+        assert page.evaluate("""() => {
+            const L=SSAMLearning, row=L.prepare(8).rows[0], v={g:8,uid:row.uid};
+            const done={status:'met',understood:true,required:true,feedback:'private feedback'};
+            if(!L.update(v,'fixture','a',{...done,understood:false}) || L.get(8).tasks[row.uid].status!=='waiting')return false;
+            if(L.update({...v,optional:true},'fixture','b',done))return false;
+            if(!L.update(v,'fixture','c',done)||L.update(v,'fixture','c',done))return false;
+            const h=L.get(8);
+            return h.tasks[row.uid].status==='done' && L.weekly(8).progress[row.task].goalMet
+                && Object.keys(h.reports).length===1 && !JSON.stringify(h.reports).includes('private feedback');
+        }""")
+        print('PASS_LEARNING_HUB_RESULT_AND_PRIVACY',width,flush=True)
         page.goto(base+'ssam-demo/home-review/?browse=1#missions/home')
         page.get_by_role('heading',name='용돈미션',exact=True).wait_for()
         page.locator('.wm-demo [data-val=cases]').click()

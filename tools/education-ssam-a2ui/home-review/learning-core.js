@@ -1,0 +1,165 @@
+// Shared by the home, learning hub, weekly agreement and tutor.
+window.SSAMLearning=(()=>{
+'use strict'
+const courses=[
+ ['대수','수리','수열 기출 집중 분석',4,50000,'등촌고','기출문제집'],
+ ['영어','리듬','빈칸 추론과 문장 삽입',3,40000,'전국','수능특강'],
+ ['문학','글빛','현대시 표현법과 감상',2,30000,'등촌고','교과서'],
+ ['대수','수리','삼각함수의 그래프와 주기',3,50000,'등촌고','교과서'],
+ ['물리학','탐구','행성의 운동',4,35000,'전국','기출문제집'],
+ ['정보','코딩','파이썬 알고리즘',2,45000,'전국','교과서']
+]
+const key=g=>'ssam-hub-v1-'+g, missionKey=g=>'ssam-mission-v4-'+g
+const read=(k,def)=>{try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
+function put(k,v){
+ try{localStorage.setItem(k,JSON.stringify(v));return true}
+ catch{window.dispatchEvent(new Event('ssam:storage-error'));return false}
+}
+const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+const shift=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10)
+const weekDay=d=>(new Date(d).getUTCDay()+6)%7
+const names=['수리','리듬','글빛','수리','탐구','코딩']
+const subjects=['수학','영어','국어','수학','과학','정보']
+const goals=['수열의 규칙을 찾고 근거 설명하기','문장 사이의 연결 단서로 빈칸 추론하기','시의 표현법과 그 효과 설명하기','그래프에서 기본 주기 찾기','행성의 공전 주기와 궤도의 관계 설명하기','반복문의 실행 순서 설명하기']
+const questions=['등차수열과 등비수열은 어떤 점이 다를까요?','빈칸 앞뒤 문장은 어떤 관계일까요?','가장 눈에 띄는 시어는 무엇인가요?','그래프가 같은 모양으로 반복되는 간격을 찾아볼까요?','궤도가 더 큰 행성은 공전 주기가 어떻게 달라질까요?','반복문은 어떤 순서로 실행될까요?']
+const registry='ssam-linked-courses-v1'
+const linked=()=>read(registry,[])
+function catalog(){
+ return [...courses.map((c,id)=>({id,subject:subjects[id],teacher:names[id],title:c[2],book:c[6],goal:goals[id],question:questions[id]})),...linked()]
+}
+function syncCatalog(list){
+ const r=linked()
+ r.forEach(x=>x.enrolled=false)
+ for(const x of list){
+  let c=r.find(v=>v.ref===x.ref)
+  if(!c){c={id:6+r.length};r.push(c)}
+  const i=subjects.indexOf(x.subject)
+  Object.assign(c,x,{enrolled:true,teacher:i<0?x.subject:names[i],question:x.goal+'에서 기억나는 내용을 먼저 이야기해 볼까요?'})
+ }
+ if(JSON.stringify(r)!==JSON.stringify(linked()))put(registry,r)
+}
+const safe=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+function weeklyCourses(){return [...courses,...linked().map(c=>[safe(c.subject),safe(c.teacher),safe(c.title),0,0,'',safe(c.book)])]}
+const kind=id=>[1,2].includes(id)?id:id<6?0:({영어:1,국어:2}[linked()[id-6]?.subject]||0)
+const rooms=()=>read('ssam-week-2',{rooms:[]}).rooms.map(r=>r.i)
+function get(g=0){
+ return {chosen:[],plans:{},tasks:{},notes:[],teachers:{},reports:{},paused:[],...read(key(g),{})}
+}
+const save=(g,h)=>put(key(g),h)
+function weekly(g){
+ let m=read(missionKey(g),null)
+ if(g&&!m){m=Week.sample(g);put(missionKey(g),m)}
+ if(m&&!g&&m.clock!==day()){
+  Week.sync(m);put(missionKey(g),m)
+ }
+ return m
+}
+const dateFor=(g,m)=>g&&m?shift(m.week,m.day):day()
+const contracted=m=>m&&['active','warm','paused','won','lost'].includes(m.phase)
+const roster=(g,h,m)=>[...new Set([...h.chosen,...(g?[]:[...rooms(),...linked().filter(c=>c.enrolled).map(c=>c.id)]),...(contracted(m)?m.plan.ids:[])])]
+function proposal(h,c,d){
+ const previous=Object.values(h.tasks).filter(t=>t.id===c.id&&t.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0]
+ const plan=h.plans[d+'_'+c.id]||{}
+ const pref=h.teachers[c.teacher]||{}
+ const topic=plan.goal||previous?.next||c.units?.find(u=>u.date===d)?.topic||c.goal
+ return {goal:topic,request:plan.goal?'오늘 정한 목표를 함께 시작해 볼까요?':previous?.pending|| (previous?.next?'지난 수업에 이어 '+previous.next+'부터 살펴볼까요?':c.question),style:pref.style||'한 번에 한 질문',load:plan.load||pref.load||'기본',rest:!!plan.rest}
+}
+// The first visit freezes today's required goals. Extra practice never creates a required slot.
+function prepare(g){
+ const h=get(g),m=weekly(g),date=dateFor(g,m),bank=catalog(),ids=roster(g,h,m)
+ const inWeek=m&&['active','won','lost'].includes(m.phase)&&date===shift(m.week,m.day)
+ const assigned=inWeek?Week.today(m):[]
+ const rows=[]
+ for(const id of ids){
+  const c=bank[id];if(!c)continue
+  const matched=assigned.filter(t=>t.id===id)
+  const promised=inWeek&&m.plan.ids.includes(id)
+  if(!matched.length&&(promised||h.paused.includes(id)))continue
+  for(const task of matched.length?matched:[null]){
+   const uid=task?m.week+'_'+task.key:date+'_'+id
+   const p=proposal(h,c,date)
+   if(!task&&(p.rest||c.units?.length&&!c.units.some(u=>u.date===date)&&!h.plans[uid]))continue
+   let row=h.tasks[uid]
+   if(!row){
+    const unit=c.units?.find(v=>v.date===date)
+    row=h.tasks[uid]={...p,uid,id,date,teacher:c.teacher,subject:c.subject,title:c.title,book:c.book,unit:unit?.id,
+     status:task?.done||(!task&&unit?.done)?'done':task?.n?'waiting':'new',week:task?m.week:null,task:task?.key,
+     quantity:task?task.qty+task.unit:unit?unit.quantity+'개':'',n:task?.n||0}
+    if(g&&task?.n&&!task.done&&id===0){row.goal='등비수열의 공비 확인과 응용';row.request='어제 어려웠던 공비를 다시 살펴볼까요? 마지막 응용 문제 하나가 남았어요.'}
+   }
+   if(task){row.date=date;row.n=task.n;if(task.done)row.status='done';else if(row.status==='done')row.status='waiting'}
+   rows.push(row)
+  }
+ }
+ save(g,h)
+ return {h,m,date,bank,ids,rows}
+}
+const doneCount=a=>a.filter(t=>t.status==='done').length
+function daysDone(m){
+ if(!m)return 0
+ const a=Week.roll(m)
+ return Array.from({length:7},(_,i)=>a.filter(t=>t.due===i)).filter(set=>set.length&&set.every(t=>t.done)).length
+}
+function report(g,ctx){
+ const {date,rows,h,m}=ctx
+ if(!rows.length)return
+ // Only an allowlist of learning indicators goes to the guardian view.
+ const grouped=[...new Set(rows.map(x=>x.subject))].map(subject=>{
+  const list=rows.filter(t=>t.subject===subject),n=doneCount(list)
+  return {subject,count:list.length,completed:n,remark:n===list.length?(list.some(t=>t.wasReview)?'어려웠던 개념을 다시 확인하고 마쳤어요.':'학습 목표를 마쳤어요.'):list.some(t=>t.review)?'핵심 개념을 다시 확인할 예정이에요.':list.some(t=>t.status==='waiting')?'마지막 응답을 기다리고 있어요.':'오늘 공부를 준비했어요.'}
+ })
+ const prior=h.reports[shift(date,-1)],pending=grouped.filter(s=>s.count>s.completed)
+ const yesterday=prior?prior.completed===prior.count?'달성':prior.completed+' / '+prior.count+' 완료':'기록 없음'
+ const nextStudy=pending.length?pending.map(s=>s.subject).join(' · ')+' 남은 목표 확인':'다음 목표 준비'
+ const entry={date,yesterday,nextStudy,grouped,count:rows.length,completed:doneCount(rows),days:daysDone(m),amount:m?Week.total(Week.approved(m)):0}
+ h.reports[date]=entry;save(g,h)
+ return entry
+}
+const route=(g,v='today',id='')=>'#learning/'+g+'/'+v+(id!==''?'/'+encodeURIComponent(id):'')
+const ticket='ssam-lesson-ticket:'
+function start(g,row,optional=false){
+ const token=crypto.randomUUID()
+ const again=optional||row.status==='done'
+ const h=get(g),p=h.teachers[row.teacher]||{}
+ const v={token,g,uid:row.uid,optional:again,teacher:row.teacher,subject:row.subject,title:row.title,goal:row.goal,book:row.book,style:p.style||row.style,load:row.load,quantity:row.quantity,n:row.n,
+  request:again?'부담 없이 더 연습해 볼까요?':row.pending||row.request,summary:row.feedback||'',thread:again?'':row.thread||'',back:route(g,'today')}
+ sessionStorage.setItem(ticket+token,JSON.stringify(v))
+ const q=new URLSearchParams({ssam:'1',course:row.title,unit:row.goal,lesson:token})
+ if(v.thread)q.set('thread',v.thread)
+ return '../../intelligent-ui/?'+q
+}
+function context(){
+ const id=new URLSearchParams(location.search).get('lesson')
+ if(!id)return null
+ try{const v=JSON.parse(sessionStorage.getItem(ticket+id));return v?.token===id?v:null}catch{return null}
+}
+function update(v,thread,message,result){
+ if(!v||v.optional||!thread||!message)return false
+ const {g,uid}=v,h=get(g),r=h.tasks[uid]
+ if(!r||r.status==='done'||r.last===message||r.id==null)return false
+ const m=weekly(g)
+ if(r.date!==dateFor(g,m))return false
+ const t=r.task&&m?.phase==='active'&&m.week===r.week&&Week.today(m).find(x=>x.key===r.task)
+ if(r.task&&(!t||t.done))return false
+ const good=result?.status==='met'&&result.understood===true&&result.required===true&&typeof result.feedback==='string'&&result.feedback.trim()
+ const clean=x=>typeof x==='string'?x.trim().slice(0,200):''
+ r.thread=thread;r.last=message;r.at=Date.now()
+ r.status=good?'done':'waiting'
+ r.feedback=clean(result?.feedback)||r.feedback||'대화를 저장했어요.'
+ r.pending=good?'':clean(result?.question)||'지난 대화에서 이어서 확인해 볼까요?'
+ r.review=!good&&result?.status==='review'
+ if(r.review)r.wasReview=true
+ r.next=clean(result?.next)||r.next
+ if(t){
+  const p=m.progress[t.key]||={n:0}
+  p.n=good?t.qty:Math.max(t.n,Math.min(t.qty-1,Math.max(0,Number.isInteger(result?.progress)?result.progress:0)))
+  r.n=p.n;p.goalMet=!!good
+  if(good&&m.day===6&&Week.percent(Week.roll(m))===100)Week.settle(m)
+  if(!put(missionKey(g),m))return false
+ }
+ if(!save(g,h))return false
+ if(typeof Week!=='undefined')report(g,prepare(g))
+ return true
+}
+return {get,save,read,day,shift,weekDay,kind,rooms,linked,weekly,missionKey,roster,catalog,syncCatalog,courses:weeklyCourses,prepare,proposal,report,doneCount,daysDone,route,start,context,update,put}
+})()

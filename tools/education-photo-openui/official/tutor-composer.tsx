@@ -166,6 +166,9 @@ function Buddy({state,small}:{state:number,small:boolean}){
  return <div className="buddy5" data-state={state}><canvas ref={canvas} width="600" height="400" style={{visibility:ready?"visible":"hidden"}} data-loaded={String(ready)}/>{!ready&&<svg viewBox="0 0 60 60"><path fill="#5049a6" d="M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21"/><circle fill="#b6e95e" cx="46" cy="10" r="5"/><path stroke="white" fill="none" strokeWidth="3" d="M22 23v5m14-5v5m-11 6q4 5 9 0"/></svg>}</div>
 }
 function Lesson(){
+  const hub=(window as any).SSAMLearning;
+  const [lesson,setLesson]=useState(()=>hub?.context());
+  const sent=useRef(false);
   const processMessage=useThread(s=>s.processMessage);
   const cancelMessage=useThread(s=>s.cancelMessage);
   const running=useThread(s=>s.isRunning);
@@ -213,12 +216,12 @@ function Lesson(){
  const box=useRef<HTMLDivElement>(null),rec=useRef<any>(null),audio=useRef<any>(null),last=useRef<any>(null),meter=useRef<any>(null);
 
  const key="ssam:draft:"+ (threadId||context||"free");
- const welcome=!messages.length&&!context&&!loading, speak=voice==="read",hearing=voice==="mic";
+ const welcome=!messages.length&&(!context||!!lesson)&&!loading, speak=voice==="read",hearing=voice==="mic";
  const latest=messages.at(-1),answer=latest?.role==="assistant";
  useEffect(()=>{
    const requested=params.get("thread");
    if(requested){
-     try{const saved=JSON.parse(sessionStorage.getItem(sourceKey+requested)||"{}");C(saved.context||"");Scope(saved.scope||"")}catch{}
+     try{const saved=JSON.parse(sessionStorage.getItem(sourceKey+requested)||"{}");C(saved.context||incoming);Scope(saved.scope||"")}catch{}
      select(requested);
    }
  },[]);
@@ -229,12 +232,20 @@ function Lesson(){
    const textOf=(content:any):string=>typeof content==="string"?content:Array.isArray(content)?content.filter(x=>x.type==="text").map(x=>x.text||"").join("\\n"):"";
    const question=textOf(user.content),answerText=textOf(latest.content);
    if(!answerText)return;
+   if(lesson&&sent.current){
+     const receipt=(window as any).__ssamOutcome;
+     sent.current=false;
+     if(receipt?.token===lesson.token){
+       hub.update(lesson,threadId,latest.id,receipt.result);
+       delete (window as any).__ssamOutcome;
+     }
+   }
    try{
      const storageKey="ssam-learning-events-v1";
      const old=JSON.parse(localStorage.getItem(storageKey)||"[]");
      const id=threadId+":"+latest.id;
      if(old.some((x:any)=>x.id===id))return;
-     const event={id,type:"dialogue",at:Date.now(),threadId,title:context||"자유 질문",subject:"1:1 쌤",source:"1:1 쌤 대화",question,answer:answerText,scope};
+     const event={...(lesson?{teacher:lesson.teacher,uid:lesson.uid,lessonGroup:lesson.g}:{}),id,type:"dialogue",at:Date.now(),threadId,title:context||"자유 질문",subject:"1:1 쌤",source:"1:1 쌤 대화",question,answer:answerText,scope};
      localStorage.setItem(storageKey,JSON.stringify([event,...old].slice(0,60)));
    }catch{}
  },[threadId,latest?.id,running,failed,context,scope]);
@@ -273,6 +284,7 @@ function Lesson(){
  useEffect(()=>{if(!failed||!last.current)return;setText(last.current.text);setPhotos(last.current.photos)},[failed]);
  useEffect(()=>{if(text||photos.length)try{sessionStorage.setItem(key,JSON.stringify({text,photos}))}catch{try{sessionStorage.setItem(key,JSON.stringify({text}))}catch{}}else try{sessionStorage.removeItem(key)}catch{}},[text,photos,key]);
  function change(id?:string){
+ if(lesson){sent.current=false;setLesson(null);history.replaceState(null,"",location.pathname+"?ssam=1")}
  silence();generation.current++;H(false);last.current=null;P("");C("");Scope("");
  if(id){
    try{const saved=JSON.parse(sessionStorage.getItem(sourceKey+id)||"{}");C(saved.context||"");Scope(saved.scope||"")}catch{}
@@ -325,15 +337,16 @@ function Lesson(){
     if(failed&&latest?.role==="user")replace(messages.slice(0,-1));
     const prefix=context&&!messages.length?"[학습 자료: "+context+(scope?"; 문항 범위 "+scope:"")+"] ":"";
     if(prefix&&Array.isArray(content))content[0].text=prefix+content[0].text;
+    if(lesson){sent.current=true;delete (window as any).__ssamOutcome}
     void processMessage({role:"user",content:typeof content==="string"?prefix+content:content});
     setText("");setPhotos([]);setError("");
  }
  const status=hearing?"듣는 중":speak?"설명을 읽고 있어요":pending?"사진 준비 중…":running?(answer?"답변을 작성하고 있어요":"생각 중…"):"";
  return createPortal(<div className="lesson-ui" data-thread={threadId} data-message={latest?.id}>
- <header><button aria-label="뒤로" onClick={()=>{silence();cancelMessage();if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.href=root+"home-review/"}}><ChevronLeft/></button><b>1:1 쌤</b><button aria-label="새 대화" onClick={()=>change()}><Plus size={21}/></button><button aria-label="대화 목록" onClick={()=>P("list")}>목록</button></header>
+ <header><button aria-label="뒤로" onClick={()=>{silence();sent.current=false;cancelMessage();if(lesson){location.href=root+"home-review/?browse=1"+lesson.back;return}if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.href=root+"home-review/"}}><ChevronLeft/></button><b>1:1 쌤</b><button aria-label="새 대화" onClick={()=>change()}><Plus size={21}/></button><button aria-label="대화 목록" onClick={()=>P("list")}>목록</button></header>
  {context&&<button className="source5" onClick={()=>P("book")}>{context}　›</button>}
  <div className={"actor5 "+(voice?"sound":welcome?"hello":past?"tiny":"mini")}><Buddy small={past&&!voice&&!welcome} state={hearing?2:speak?3:running?answer?3:2:feedback|| (panel==="photo"||photos.length?4:typing?2:focus?2:welcome?1:0)}/>
- {welcome&&!voice&&<h1>무엇이든 물어보세요</h1>}
+ {welcome&&!voice&&<h1 style={lesson?{fontSize:18,maxWidth:"85vw",whiteSpace:"normal",lineHeight:1.5,textAlign:"center",wordBreak:"keep-all"}:undefined}>{lesson?lesson.teacher+"쌤 · "+lesson.request:"무엇이든 물어보세요"}</h1>}
  {voice&&<div className="wave5" ref={meter}>{Array.from({length:32},(_,i)=><i key={i}/>)}</div>}</div>
  <div className="foot5" ref={box}>
  <div className="status5" role="status">{status}{answer&&!running&&!hearing&&<button onClick={read}><Volume2 size={16}/>{speak?"중지":"읽어 주기"}</button>}</div>
@@ -346,7 +359,7 @@ function Lesson(){
  <button className="level5" aria-haspopup="dialog" onClick={()=>{L(effort);P("effort")}}>설명　{effortLabel(effort)}</button>
  <button aria-label="마이크" disabled={running} onClick={listen}><Mic size={21}/></button>
  <button aria-label="사진 첨부" disabled={running||pending} onClick={()=>P("photo")}><Plus size={24}/></button>
- <button className="send5" aria-label={running?"응답 중지":"보내기"} disabled={!running&&(loading||pending||(!text.trim()&&!photos.length))} onClick={running?()=>cancelMessage():submit}>{running?<Square size={14} fill="currentColor"/>:<ArrowUp size={20}/>}</button></>}</div></div></div>
+ <button className="send5" aria-label={running?"응답 중지":"보내기"} disabled={!running&&(loading||pending||(!text.trim()&&!photos.length))} onClick={running?()=>{sent.current=false;cancelMessage()}:submit}>{running?<Square size={14} fill="currentColor"/>:<ArrowUp size={20}/>}</button></>}</div></div></div>
  <input hidden type="file" ref={camera} accept="image/*" capture="environment" onChange={choose}/><input hidden ref={album} type="file" accept="image/*" multiple onChange={choose}/>
  {panel&&<div className="veil5" onClick={()=>P("")}><section role="dialog" aria-modal="true" aria-labelledby="lesson-panel-title" onClick={e=>e.stopPropagation()}><button className="close5" aria-label="닫기" onClick={()=>P("")}><X size={20}/></button>
  {panel==="effort"?<><h2 id="lesson-panel-title">설명 수준</h2><input aria-label="설명 수준" aria-valuetext={effortLabel(level)} aria-describedby="effort-guide" type="range" min="0" max={EFFORTS.length-1} value={EFFORTS.indexOf(level)} onChange={e=>L(EFFORTS[+e.target.value])}/><div className="steps5">{EFFORTS.map(l=><button key={l} aria-pressed={level===l} title={EFFORT_GUIDE[l]} onClick={()=>L(l)}>{effortLabel(l)}</button>)}</div><p id="effort-guide" role="status">{EFFORT_GUIDE[level]}</p><button className="apply5" onClick={()=>{setEffort(level);setLevel(level);P("")}}>적용</button></>:panel==="photo"?<><h2 id="lesson-panel-title">사진 첨부</h2><button onClick={()=>{camera.current?.click();P("")}}><Camera/>카메라 촬영</button><button onClick={()=>{album.current?.click();P("")}}><ImagePlus/>사진 앨범</button></>:panel==="book"?<><h2 id="lesson-panel-title">수업 자료</h2><p>{context}</p>{scope&&<p>선택 문항 · {scopedQuestions.length}개</p>}

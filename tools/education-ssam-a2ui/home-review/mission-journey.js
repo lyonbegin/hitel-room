@@ -208,8 +208,7 @@ function screen(){
  case 'study':{
   const t=tasks().find(t=>t.key===selected);if(!t)return dayRows();
   return book(t.id)+h(E(t.topic))+panel(row(E(t.name),t.qty+t.unit)+note('예상 '+t.minutes+'분'))+
-  '<a class="wm-btn solid" href="../../intelligent-ui/?'+E(new URLSearchParams({ssam:1,course:info(t.id).title,unit:t.topic+' '+t.name}).toString())+'">1:1 쌤과 공부하기</a>'+
-  (done(t)?note('완료 기록이 있어요.'):b('예시 학습 완료 기록','complete','outline',t.key))+list('기록 오류 신고','issue');
+  '<a class="wm-btn solid" href="'+SSAMLearning.route(s.demo||0)+'">나의 학습에서 확인하기</a>'+list('기록 오류 신고','issue');
  }
  case 'cert':return hero('이번 주 공부 기록',pct()+'% 완료')+weeks()+tasks().filter(done).map(t=>row(days[t.day]+' · '+E(info(t.id).subject),t.qty+t.unit+' ✓')).join('')+primary('계속 공부하기','week')+list('기록 오류 신고','issue');
  case 'makeup':return h('아직 기회가 있어요!')+tasks().filter(t=>!done(t)&&t.day<s.day).map(t=>row(days[t.day]+' · '+E(info(t.id).subject),t.qty+t.unit)).join('')+b('남은 날에 나눠서 보충하기','recover','solid')+list('다른 방법 찾기','exception');
@@ -414,12 +413,6 @@ root.addEventListener('click',async e=>{
  case 'start':s.state='active';s.day=0;return nav('week');
  case 'study':selected=v;return nav('study');
  case 'course':if(s.demo){notice='예시 과목입니다. 참여 과목 변경에서 다른 쌤을 고를 수 있어요.';break}if(homeIndex(v)>=0){goMobileRoute('my-class');return}return C.openById(v);
- case 'complete':{
-  const t=tasks().find(t=>t.key===v);if(!t||s.state!=='active')return;
-  s.done[v]=true;if(!s.demo&&!external&&homeIndex(t.id)<0)C.missionProgress(t.id,s.part%4,t.d,true);
-  if(pct()===100&&s.day===6){finish();return nav('result')}
-  return nav('cert');
- }
  case 'finish':if(s.state==='active'){finish();return nav('result')}return;
  case 'issue':s.issue={day:s.day,text:txt,record:view==='issue',key:$('wm-record')?.value};return nav('review');
  case 'deny':case 'resolve':
