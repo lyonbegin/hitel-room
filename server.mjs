@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {SSAI_CHAT_PATH,ssaiChat} from './ssai-chat-server.mjs';
 import {timingSafeEqual} from 'node:crypto';
 import {readFileSync,existsSync} from 'node:fs';
 import {brotliDecompressSync} from 'node:zlib';
@@ -324,6 +325,7 @@ function safePhotoCode(a,b){
 
 createServer(async (req,res)=>{
  const url=new URL(req.url,'http://localhost');
+ if(url.pathname===SSAI_CHAT_PATH){await ssaiChat(req,res);return}
  if(url.pathname==='/api/education/photo-solve/v1/chat/completions'){await photoSolve(req,res);return}
  function send(status,type,content){res.writeHead(status,{...headers,'Content-Type':type});res.end(content)}
  if(url.pathname==='/api/education/ask'&&req.method==='POST'){await eduAsk(req,send);return}
