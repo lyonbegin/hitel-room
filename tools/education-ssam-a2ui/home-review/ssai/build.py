@@ -13,5 +13,5 @@ def inline(tag,m):
 html=(root/'index.html').read_text()
 html,n=re.subn(r'<link rel="stylesheet" href="(.*?)">',lambda m:inline('style',m),html)
 html,k=re.subn(r'<script src="(.*?)"></script>',lambda m:inline('script',m),html)
-assert (n,k)==(6,9)
+assert (n,k)==(6,10)
 (out/'index.html').write_text(html)

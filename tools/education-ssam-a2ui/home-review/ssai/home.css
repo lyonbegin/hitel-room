@@ -147,3 +147,61 @@
  .x-pager{right:8px}
 }
 .x-match{display:flex;align-items:center;gap:9px;background:#ebf7f1;color:#145849;padding:13px 15px;font-size:14px;border-radius:13px;font-weight:550}.x-match svg{width:20px;height:20px}
+
+/* Home has one composer and a carousel of things to say, followed by real conversations. */
+.x-intro{margin:8px var(--g) 20px}
+.x-intro h1{font-size:clamp(24px,6.7cqw,34px);letter-spacing:-.055em;font-weight:750;line-height:1.3;margin:4px 0 17px}
+.x-intro .x-search{border:1px solid #dce5e2;box-shadow:0 3px 6px #163d2e04,0 10px 24px #1c413710;padding-block:7px;border-radius:23px}
+.x-intro .x-search:focus-within{border-color:#00836c;box-shadow:0 0 0 3px #00795812}
+.x-intro .x-send{border-radius:50%}
+.x-intro .x-search input{font-size:16px}
+.x-banner{background:radial-gradient(ellipse at 90% 40%,#ccf2ec 0,transparent 56%),linear-gradient(118deg,#ebf9f8,#eae9ff);color:#172b3b;border-radius:24px}
+.x-banner.meal,.x-banner.taxi{background:linear-gradient(115deg,#fff2e8,#fff2cf);color:#482a10}
+.x-banner.business,.x-banner.photo{background:linear-gradient(115deg,#f0edff,#e7efff);color:#252450}
+.x-banner:before,.x-banner:after{display:none}
+.x-cover{min-height:180px;gap:9px}
+.x-cover small{font-size:12px;opacity:.78}
+.x-cover strong{font-weight:730;max-width:74%}
+.x-cover>span:first-of-type{font-size:12px;font-weight:550}
+.x-cover .x-art{right:3%;width:26%;filter:drop-shadow(0 9px 7px #3e2d6f1f)}
+.x-cover .x-orbit{right:6%;width:21%;border-radius:28%}
+.x-cover .x-orbit svg{width:56%;height:56%}
+.x-pager{bottom:10px;right:10px;gap:0}
+.x-pager button{width:32px;height:32px}
+.x-quick{padding:18px var(--g);border:0}
+.x-quick button{font-weight:600}
+.x-quick span{width:44px;height:44px;border-radius:50%}
+.x-body .topics{border:0;padding:0 0 2px;gap:7px;margin:7px 0 2px}
+.x-body .topics button{background:#f3f5f6;border-radius:16px;font-size:13px;min-height:36px;padding:0 13px;color:#293a39}
+.x-body .topics button:hover{background:#e4f5ef}
+.x-body .x-section{margin:16px 0 8px}
+.x-body .x-section h2{letter-spacing:-.048em;font-size:19px}
+.x-body .x-block{border-color:#e8ecec;border-radius:21px}
+.x-body .x-block+.topics{margin-top:23px}
+.x-body .x-line b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.x-body .x-line .x-text{overflow:hidden}
+.x-body .x-demo{border-radius:21px}
+body:has(#screen[data-screen-route="home"]){background:white}
+@media(min-width:780px){
+ .x-intro{margin:10px var(--g) 24px}
+ .x-intro h1{margin-bottom:20px}
+ .x-intro .x-search{padding:9px 12px 9px 21px;border-radius:28px}
+ .x-intro .x-search input{font-size:18px}
+ .x-banner .x-cover{min-height:215px;padding-left:36px}
+ .x-banner .x-cover strong{font-size:32px}
+ .x-banner .x-cover small,.x-cover>span:first-of-type{font-size:14px}
+ .x-banner .x-art,.x-banner .x-orbit{right:10%;top:49%}
+ .x-banner .x-pager{right:20px;bottom:18px}
+ .x-quick{padding-inline:2%}
+ .x-body .topics{justify-content:flex-start}
+}
+@media(max-width:400px){
+ .x-intro .x-search label svg{display:none}
+ .x-intro .x-search input{font-size:15px}
+ .x-intro .x-search{padding-left:14px}
+ .x-cover strong{font-size:clamp(17px,5cqw,20px)}
+ .x-cover>span:first-of-type{font-size:11px}
+ .x-banner .x-pager{font-size:10px}
+ .x-quick button{font-size:12px}
+}
+

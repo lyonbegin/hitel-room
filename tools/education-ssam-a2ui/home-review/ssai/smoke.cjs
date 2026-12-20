@@ -10,14 +10,14 @@ Object.defineProperty(location,'hash',{get:()=>hash,set:s=>{hash='#'+s;waiting=t
 const listen=(kind,fn)=>{handlers[kind]=fn}
 const document={addEventListener:listen,getElementById:element,querySelector:element}
 const env={document,location,scrollTo(){},setTimeout(){},clearTimeout(){},addEventListener:listen,console,btoa,atob,
- localStorage:{setItem(k,v){storage[k]=v},getItem(k){return storage[k]}},
+ localStorage:{removeItem(k){delete storage[k]},setItem(k,v){storage[k]=v},getItem(k){return storage[k]}},
  FormData:class{constructor(f){this.f=f.values}get(k){return this.f[k]}getAll(k){return this.f[k]||[]}has(k){return k in this.f}}}
 env.window=env
 const context=vm.createContext(env)
 let count=0
 const built=process.argv[2]
 if(built)for(const [,s] of fs.readFileSync(built,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(s,context)
-else for(const p of ['../together-qr.js','catalog.js','switchboard.js','academy.js','studio.js','desk.js','discover.js','home.js','app.js'])vm.runInContext(read(p),context,{filename:p})
+else for(const p of ['../together-qr.js','catalog.js','switchboard.js','academy.js','studio.js','desk.js','discover.js','dialogue.js','home.js','app.js'])vm.runInContext(read(p),context,{filename:p})
 function flush(){if(waiting){waiting=false;handlers.hashchange()}count++}
 const view=()=>elements.sheet.open?elements.sheet.innerHTML:elements.screen.innerHTML+elements.nav.innerHTML
 function check(s){assert.ok(view().includes(s),hash+' missing '+s)}
@@ -28,61 +28,73 @@ function click(...actions){for(const a of actions){
 function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index,ref:index}}});flush()}
 function path(r){location.hash=r;flush()}
 function saved(){return JSON.parse(storage['ssai.review.v2'])}
-check('나의 AI 상담');check('무엇이든 물어보세요')
-const tutor='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1'
-function opens(fn,url=tutor){
- dest=''
- fn()
- assert.equal(dest,url)
- assert.doesNotMatch(view(),/id="(?:request|guestmsg)"/)
-}
-for(const a of ['go:chat','photo'])opens(()=>click(a),a==='photo'?tutor+'&photo=1':tutor)
+check('나의 AI 상담');check('무엇을 도와드릴까요?')
+const tutor='./chat/?ssam=1'
+const C=vm.runInContext('SSAIChat',context)
 const catalog=vm.runInContext('TASKS',context)
 const discovery=vm.runInContext('Discovery',context)
+function opens(fn,expected=tutor){
+ dest=''
+ fn()
+ assert.equal(dest,expected)
+}
+function arrival(fn,include=''){
+ dest=''
+ fn()
+ assert.ok(dest.startsWith(tutor+'&thread='),dest)
+ const id=dest.split('&thread=')[1]
+ assert.ok(C.valid(id))
+ C.begin(id)
+ const messages=()=>JSON.parse(storage['ssai-chat:v2:messages:'+id])
+ const first=messages()
+ assert.equal(first[0].role,'user')
+ assert.ok(first[0].content.includes(include),include+' / '+first[0].content)
+ assert.equal(first[1].role,'assistant')
+ C.begin(id)
+ assert.deepEqual(first,messages())
+ return {id,messages,turn:(q,a,v)=>C.turn(id,messages(),q,a,v)}
+}
+opens(()=>click('go:chat'))
+opens(()=>click('photo'),tutor+'&photo=1')
+opens(()=>click('h:voice'),tutor+'&voice=1')
+for(const r of ['chat','job/0'])opens(()=>path(r))
 for(let i=1;i<=12;i++){
- path('home');click('h:topic:'+i)
- check('찾기와 연결')
+ path('home');arrival(()=>click('h:topic:'+i))
 }
 for(let i=0;i<24;i++){
- path('tasks')
- click('cat:'+(i%12+1))
- click('task:'+i)
- check('요청 내용')
- check(catalog[i][3])
+ path('tasks');click('cat:'+(i%12+1))
+ arrival(()=>click('task:'+i),catalog[i][3])
 }
-for(const r of ['chat','job/0'])opens(()=>path(r))
-dest=''
 path('home')
-send('find',{q:'강남점 예약 AI'});check('강남점 예약 AI')
-click('h:open:ai-gang','h:pin:ai-gang','h:connect:ai-gang')
-check('새 상담 시작')
-path('home');click('h:browse:ars','h:open:ars-store','h:connect:ars-store')
-check('강남점 예약')
-path('home');send('find',{q:'강서구청 대표전화'})
-click('h:open:gangseo','h:dial:gangseo');send('x-dial',{number:'02-2600-6114'});check('tel:0226006114');click('close')
-path('home');send('find',{q:'병원'});check('이대서울병원');check('오늘 진료 가능한 병원')
-send('find',{q:'<기타 내용>'});check('&lt;기타 내용&gt;');click('h:ask');check('&lt;기타 내용&gt;')
-path('home')
-send('find',{q:'강서구에서 오전에 3시간 일할 곳을 찾아줘'})
-check('최저 시급')
-send('x-prepare',{text:'구직 요청',first:'강서구',second:'12000',period:'오전',duration:'3',watch:'on',sources:discovery.recipes.work.sources})
-check('5건 일치');check('중복 1건');check('마감 1건')
-const req=saved().hub.tickets[0]
-assert.ok(req.watch)
-click('h:sort:'+req.id+':1','h:choose:'+req.id+':0');check('화곡 꽃집')
-path('notifications');click('h:go:request/'+req.id,'h:approve:'+req.id)
-check('미발신')
-assert.equal(dest,'')
+const chat=arrival(()=>send('find',{q:'강남점 예약 AI'}),'강남점 예약 AI')
+chat.turn('금요일 17시 6명 예약')
+chat.turn('동의하고 접수 요청','consent')
+assert.equal(saved().records[0].intent,'금요일 17시 6명 예약')
+const ar=arrival(()=>click('h:browse:ars'),'ARS')
+ar.turn('강남점 전화','open','ars-store')
+ar.turn('2번')
+assert.ok(ar.messages().at(-1).content.includes('오전 11시'))
+const contact=arrival(()=>send('find',{q:'강서구청 대표전화'}),'강서구청')
+assert.ok(contact.messages().at(-1).content.includes('02-2600-6114'))
+arrival(()=>send('find',{q:'<기타 내용>'}),'<기타 내용>')
+const req=arrival(()=>send('find',{q:'강서구에서 오전에 3시간 일할 곳을 찾아줘'}),'3시간')
+assert.ok(req.messages()[1].content.includes('5건 일치'))
+req.turn('계속 확인','watch')
+req.turn('가까운 순','sort','other')
+req.turn('세 번째 업체에 전화해서 아직 구하는지 물어봐')
+assert.match(req.messages().at(-1).content,/마곡 문구점/)
+req.turn('문의','choose','0')
+assert.match(saved().hub.tickets[0].choice,/화곡 꽃집/)
+req.turn('승인 체험','approve')
+assert.equal(saved().hub.tickets[0].status,'체험 완료')
 for(const key of ['table','taxi','meal']){
- path('home');click('h:example:'+key)
- const r=discovery.recipes[key]
- send('x-prepare',{text:r.prompt,first:r.value,second:r.number,sources:r.sources})
- const n=saved().hub.tickets[0]
- check('비교 결과')
- click('h:choose:'+n.id+':0','h:undo:'+n.id,'h:stop:'+n.id)
+ path('home')
+ const sample=arrival(()=>click('h:example:'+key),discovery.recipes[key].prompt)
+ sample.turn('선택','choose','0');sample.turn('취소','undo');sample.turn('중단','stop')
  assert.equal(saved().hub.tickets[0].status,'중단')
 }
 path('home')
+
 click('go:ars')
 const cfg=saved(),M=vm.runInContext('Switchboard',context)
 const current=()=>saved().lines.find(l=>l.id===saved().selectedLine)
@@ -161,7 +173,7 @@ path('settings');handlers.change({target:{id:'role',value:1,dataset:{}}});click(
 for(let i=0;i<13;i++){path('setting/'+i);check('<details>')}
 path('home');click('go:settings','clear','reset');check('나의 AI 상담')
 assert.equal(saved().agents.length,4)
-console.log('PASS',count,'events; 13 setting groups; state stored only in',Object.keys(storage))
+console.log('PASS',count,'events; 13 setting groups; isolated SSAI history')
 const A=vm.runInContext('Academy',context)
 path('teach/gang')
 click('d:demo:gang')

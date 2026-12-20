@@ -69,16 +69,28 @@ function show(t,s){
  sheet.scrollTop=0
 }
 const close=()=>{if(sheet.open)sheet.close()}
-// Same destination as SSAM home-review's 1:1 쌤. Never forward private text, files or account data.
-const tutorURL='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1'
-function openTutor(photo=false,replace=false){
+// Every personal entry point uses the same SSAM OpenUI composer, built with SSAI history.
+function openTutor(id='',mode='',replace=false,prompt=''){
  close()
- const url=tutorURL+(photo?'&photo=1':'')
+ let url='./chat/?ssam=1'
+ if(SSAIChat.valid(id))url+='&thread='+encodeURIComponent(id)
+ if(mode){
+  url+='&'+mode+'=1'
+  const text=$('find')?.elements?.q?.value||prompt
+  try{
+   if(text)sessionStorage.setItem('ssai:draft:free',JSON.stringify({text}))
+  }catch{toast('입력한 문장을 저장하지 못했어요.');return}
+ }
  if(replace)location.replace(url)
  else location.assign(url)
 }
 const route=()=>location.hash.slice(1)||'home'
-function go(r){if(r==='chat'||r.startsWith('job/'))return openTutor();close();if(route()===r)render();else location.hash=r}
+function go(r){
+ if(r==='chat')return openTutor()
+ if(r.startsWith('job/'))return hub.legacy(+r.slice(4))
+ close()
+ if(route()===r)render();else location.hash=r
+}
 const status=s=>'<span class="badge">'+E(s)+'</span>'
 const navItems=[['홈','home','home'],['SSAI','chat','buddy'],['나의 ARS','ars','phone'],['나의 AI 상담','consult','chat']]
 function drawNav(active){
@@ -122,7 +134,7 @@ function appView(){
  }).join('')||empty('해당하는 앱이 없습니다.'))+'<p id="count">'+selected.size+'개 선택</p>'+pair(B('AI 사용 차단','bulk:차단','btn'),B('매번 확인','bulk:매번 확인','btn gray'))+
  '<p class="muted">가상 기기 목록입니다. 역할별 앱 권한을 바꿔도 별도 서버 계정은 유지됩니다.</p>'+goto('설치 및 권한 항목 보기 ›','setting/0','link'))
 }
-const hub=SSAIHome({state:()=>S,go,save,render,route,show,close,toast,E,B,icon,buddy,desk,permission,apps,$,option})
+const hub=SSAIHome({state:()=>S,go,save,render,route,show,close,toast,E,B,icon,buddy,desk,openTutor,$})
 function render(){
  close()
  const [r,id]=route().split('/'),i=/^\d+$/.test(id)?Number(id):-1
@@ -132,7 +144,9 @@ function render(){
  else if(discovery)body=discovery
  else if(r==='tasks')body=listTasks()
  else if(r==='jobs'||r==='notifications')body=hub.inbox(r==='notifications',(r==='notifications'?desk.incoming():'')+jobs(r==='notifications'))
- else if(r==='chat'||r==='job')return openTutor(false,true)
+ else if(r==='chat')return openTutor('','',true)
+ else if(r==='job')return hub.legacy(i,true)
+ else if(['place','request','prepare'].includes(r))return hub.restore(r,id)
  else if(r==='settings')body=settings()
  else if(r==='apps')body=appView()
  else if(r==='setting'&&SETTINGS[i])body=setting(i)
@@ -164,7 +178,7 @@ function act(action){
  return go(x)
  case 'cat':topic=i-1;return go(i===0&&route()==='home'?'home':'tasks')
  case 'task':return hub.task(i)
- case 'photo':return openTutor(true)
+ case 'photo':return openTutor('','photo')
  case 'hold':case 'approve':S.jobs[i].state=a==='hold'?'보류':'승인 체험 완료 · 미발신';break
  case 'filter':filter=x;selected.clear();break
  case 'app':
@@ -175,13 +189,18 @@ function act(action){
  return show(roles[S.role]+' · '+x,[...selected].map(id=>empty(apps[id][0]+' · '+apps[id][2])).join('')+B('선택한 앱에 적용','apply:'+x,'btn full'))
  case 'apply':selected.forEach(id=>S.permissions[S.role+'-'+id]=x);selected.clear();break
  case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 상담사와 대화가 지워집니다.')+B('초기화','reset','btn full'))
- case 'reset':S=initial();desk.clear();hub.reset();selected.clear();save();return go('home')
+ case 'reset':SSAIChat.reset();S=initial();desk.clear();hub.reset();selected.clear();save();return go('home')
  default:return
  }
  save();render()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)})
 window.addEventListener('hashchange',()=>{if(route()==='home')hub.revisit();render()})
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return
+ const latest=SSAIChat.fromStorage()
+ if(latest?.version===2){S=latest;if(route()==='home')hub.revisit();render()}
+})
 window.addEventListener('storage',event=>{
  if(event.key!==key||!event.newValue)return
  try{S=JSON.parse(event.newValue)}catch{return}

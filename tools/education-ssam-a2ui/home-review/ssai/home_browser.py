@@ -1,164 +1,158 @@
-"""Exercise actual home actions on a bundled local preview with fresh storage."""
+"""Exercise the actual shared OpenUI chat. Never send a live message or call."""
 from playwright.sync_api import sync_playwright, expect
 
-BASE = 'http://127.0.0.1:8765/hitel-room/ssai/?preview=home#'
+BASE='http://127.0.0.1:8765/hitel-room/ssai/'
+CHAT=BASE+'chat/?ssam=1'
 
 def exercise(page):
-    errors = []
-    page.on('pageerror', lambda e: errors.append(str(e)))
-    page.set_default_timeout(5500)
-    page.route('https://lyonbegin.github.io/**', lambda r:r.fulfill(body='Destination probe'))
-    def go(route='home'):
-        page.goto(BASE+route)
-        page.locator('main[data-screen-route="'+route.split('/')[0]+'"]').wait_for()
-
-    def tap(key):
-        page.locator('[data-a="'+key+'"]').first.click()
-
-    def ready(value):
-        page.get_by_text(value, exact=False).first.wait_for()
-
-    def enter(name, value):
-        page.locator('[name="'+name+'"]:visible').last.fill(value)
-
-    def search(value):
-        enter('q', value)
+    errors=[]
+    external=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('console',lambda msg:print('console error',msg.text[:280],flush=True) if msg.type=='error' else None)
+    page.set_default_timeout(9000)
+    def offline(r):
+        if r.request.url.startswith('http://127.0.0.1:8765/') or r.request.url.startswith('blob:'):
+            return r.continue_()
+        if r.request.method=='POST':
+            external.append(r.request.url)
+        r.abort()
+    page.route('**/*',offline)
+    def home(r='home'):
+        page.goto(BASE+'?preview=1#'+r)
+        page.locator('main[data-screen-route="'+r+'"]').wait_for()
+    def tap(a):
+        page.locator('[data-a="'+a+'"]').first.click()
+    def button(name):
+        page.get_by_role('button',name=name,exact=True).first.click()
+    def ready(text):
+        page.get_by_text(text,exact=False).first.wait_for()
+    def thread(expect_card=True):
+        page.locator('.lesson-ui header').wait_for()
+        assert page.url.startswith(CHAT),page.url
+        page.locator('textarea[aria-label="SSAI에게 질문"]').wait_for()
+        if expect_card:
+            page.locator('.ssai-services').wait_for(state='attached')
+            assert '&thread=' in page.url and len(page.url)<130,page.url
+            assert not page.locator('#x-prepare').count()
+        assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
+    def ask(text):
+        page.locator('#find input').fill(text)
         page.locator('#find input').press('Enter')
-
-    def stored():
-        return page.evaluate("JSON.parse(localStorage.getItem('ssai.review.v2'))")
-
+        thread()
+        ready(text)
+    def reply(text):
+        page.locator('.lesson-ui textarea').fill(text)
+        page.locator('.lesson-ui textarea').press('Enter')
+        ready(text)
     def latest():
-        return stored()['hub']['tickets'][0]
-
-    def send(ref):
-        page.locator('#x-'+ref+' button.x-primary').click()
-
-    def width_ok():
-        assert page.evaluate("document.body.scrollWidth<=innerWidth"),page.url
-
-    for w in (320,360,390,768,980,1280):
-        page.set_viewport_size(dict(width=w,height=844))
-        for path in ('home','discover','jobs','place/ai-gang','place/gangseo','notifications'):
-            go(path)
-            width_ok()
-        go()
-        assert page.locator('.x-quick button').count()==5
-        assert page.locator('.topics button').count()==13
+        return page.evaluate("JSON.parse(localStorage.getItem('ssai.review.v2')).hub.tickets[0]")
+    for width in (320,360,390,768,980,1280):
+        page.set_viewport_size(dict(width=width,height=844))
+        home()
+        assert page.locator('.topics button').count()==12
         for i in range(7):
             expect(page.locator('.x-pager span')).to_have_text(str(i+1)+' / 7')
-            width_ok()
+            assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
             tap('h:slide:1')
-        tap('h:example:work')
-        page.locator('#x-prepare').wait_for()
-        width_ok()
-        send('prepare')
-        ready('5건 일치')
-        width_ok()
-    print('PASS home 6 widths, 7 banners, directory, preparation, results and inbox',flush=True)
+    print('PASS home layout at six widths',flush=True)
     page.set_viewport_size(dict(width=390,height=844))
-    for i in range(1,13):
-        go()
-        tap('h:topic:'+str(i))
-        page.locator('main[data-screen-route="discover"]').wait_for()
-        assert page.locator('#find input').input_value()
-    for i in range(24):
-        go('tasks')
-        tap('task:'+str(i))
-        page.locator('#x-prepare').wait_for()
-        assert page.locator('[name="text"]').input_value()
-    print('PASS all category and 24 task destinations retain a prompt',flush=True)
-    go()
-    search('강서구청 대표전화')
-    tap('h:open:gangseo')
-    tap('h:dial:gangseo')
-    send('dial')
-    expect(page.locator('a[href^="tel:"]')).to_have_attribute('href','tel:0226006114')
-    tap('close')
-    go()
-    tap('h:browse:phone')
-    tap('h:contact')
-    enter('name','연락처 테스트')
-    enter('number','010-0000-0000')
-    send('contact')
-    ready('연락처 테스트')
-    tap('h:pin:'+stored()['hub']['contacts'][0]['id'])
-    go()
-    tap('h:browse:saved')
-    ready('연락처 테스트')
-    search('병원')
-    ready('이대서울병원')
-    ready('오늘 진료 가능한 병원')
-    search('강남점 예약 AI')
-    tap('h:open:ai-gang')
-    tap('h:handoff:ai-gang')
-    enter('intent','금요일 17시 6명 예약')
-    send('handoff')
-    ready('동의하고 접수 요청')
-    assert stored()['records'][0]['intent']=='금요일 17시 6명 예약'
-    go()
-    tap('h:browse:ars')
-    tap('h:open:ars-store')
-    tap('h:connect:ars-store')
-    page.locator('.d-guest').wait_for()
-    ready('강남점 예약')
-    assert not page.locator('nav').is_visible()
-    go('agent/gang')
-    tap('d:listing:gang:ai')
-    go()
-    tap('h:browse:ai')
-    page.locator('[data-screen-route="discover"]').wait_for()
-    assert not page.locator('[data-a="h:open:ai-gang"]').count()
-    go('agent/gang')
-    tap('d:listing:gang:ai')
-    tap('d:listNow:gang:ai')
-    assert stored()['agents'][0]['listed']
-    print('PASS contact, favorites, official number, visitor consent, public ARS and opt-in listing',flush=True)
-    go()
-    search('강서구에서 오전 3시간 일할 곳 찾아줘')
-    expect(page.locator('[name=duration]')).to_have_value('3')
-    page.locator('[name=watch]').check()
-    send('prepare')
-    ready('중복 1건')
+    tap('go:chat')
+    thread(False)
+    ready('무엇이든 물어보세요')
+    print('PASS bottom SSAI opens original Lesson',flush=True)
+    button('뒤로')
+    page.locator('#x-hero').wait_for()
+    for i,name in enumerate(('강서구에서 오전','마곡역에서 김포공항','치킨 한 마리','이대서울병원','강남점 예약 AI','마곡역 근처 꽃집','카메라 촬영')):
+        home()
+        for step in range(i):
+            tap('h:slide:1')
+        page.locator('.x-cover').click()
+        thread(i!=6)
+        ready(name)
+        if i==6:
+            assert '사진 속 내용' in page.locator('.lesson-ui textarea').input_value()
+        print('PASS banner',i+1,name,flush=True)
+    home()
+    ask('강서구에서 오전 3시간 일할 곳 찾아줘')
+    ready('5건 일치')
+    ready('마곡 문구점')
+    original=page.url
     item=latest()['id']
-    tap('h:sort:'+item+':1')
-    tap('h:choose:'+item+':0')
-    ready('선택한 요청')
-    assert latest()['choice'].startswith('화곡 꽃집')
-    go('notifications')
-    tap('h:go:request/'+item)
-    tap('h:approve:'+item)
-    ready('체험 완료')
+    assert '강서구' not in original
+    button('가까운 순')
+    ready('가장 가까운 곳')
+    reply('세 번째 업체에 전화해서 아직 구하는지 물어봐')
+    ready('마곡 문구점에 문의할 내용')
+    button('이 조건 계속 확인')
+    ready('홈을 열 때마다')
+    assert latest()['watch']
+    button('뒤로')
+    tap('h:resume:'+item)
+    thread()
+    assert page.url==original
+    ready('마곡 문구점에 문의할 내용')
     page.reload()
-    assert not latest()['watch']
-    for key in ['taxi','meal','table']:
-        go()
-        tap('h:example:'+key)
-        send('prepare')
-        ready('비교 결과')
-        item=latest()['id']
-        tap('h:choose:'+item+':0')
-        tap('h:undo:'+item)
-        tap('h:stop:'+item)
+    thread()
+    expect(page.get_by_text('강서구에서 오전 3시간 일할 곳 찾아줘',exact=True)).to_have_count(1)
+    page.locator('.sa-list button').first.click()
+    button('승인 체험')
+    ready('승인 체험을 마쳤어요')
+    assert latest()['status']=='체험 완료' and not latest()['watch']
+    print('PASS original question, local turns, selection, history, refresh without duplicate and approval',flush=True)
+    home()
+    ask('강서구청 대표전화')
+    expect(page.locator('a[href^="tel:"]')).to_have_attribute('href','tel:0226006114')
+    button('즐겨찾기')
+    ready('즐겨찾기에 저장')
+    home()
+    tap('h:open:ai-gang')
+    thread()
+    reply('금요일 17시 6명 예약')
+    button('동의하고 접수 요청')
+    ready('이 기기의 상담 기록')
+    assert page.evaluate("JSON.parse(localStorage.getItem('ssai.review.v2')).records[0].intent")=='금요일 17시 6명 예약'
+    home()
+    tap('h:browse:ars')
+    thread()
+    page.locator('.sa-list button').first.click()
+    button('2번 영업시간')
+    ready('오전 11시')
+    print('PASS phone, favorites, AI consultation with consent and ARS inside one chat',flush=True)
+    for k in ('meal','table','taxi'):
+        home()
+        tap('h:example:'+k)
+        thread()
+        page.locator('.sa-list button').first.click()
+        button('선택 취소')
+        button('요청 중단')
         assert latest()['status']=='중단'
-    go()
-    search('모르는 업무 문구')
-    tap('h:ask')
-    expect(page.locator('[name=text]')).to_have_value('모르는 업무 문구')
-    send('prepare')
-    ready('요청 저장')
-    assert latest()['text']=='모르는 업무 문구'
-    assert not errors, errors
-    print('PASS comparison, approval, cancel, pause, persistence and unmatched query handling',flush=True)
+    home('tasks')
+    tap('task:3')
+    thread()
+    ready('서울에서 부산까지')
+    ready('떠나실 날짜')
+    home()
+    ask('모르는 업무 문구')
+    ready('웹에서 보기')
+    home()
+    page.locator('#find input').fill('첨부 사진 설명해 줘')
+    tap('photo')
+    thread(False)
+    ready('사진 앨범')
+    expect(page.locator('.lesson-ui textarea')).to_have_value('첨부 사진 설명해 줘')
+    assert not external,external
+    assert not errors,errors
+    print('PASS no external submission, no page errors, task catalog, unmatched query and photo prompt',flush=True)
 
 if __name__=='__main__':
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='chrome')
-        page=browser.new_page()
+        b=p.chromium.launch(channel='chrome')
+        page=b.new_page()
         try:
             exercise(page)
         except Exception:
-            print(page.url, page.locator('body').inner_text()[:850],flush=True)
+            print(page.url,page.locator('body').inner_text()[:1400],flush=True)
+            print(page.locator('#root').inner_html()[:1500] if page.locator('#root').count() else 'home',flush=True)
             raise
         finally:
-            browser.close()
+            b.close()
