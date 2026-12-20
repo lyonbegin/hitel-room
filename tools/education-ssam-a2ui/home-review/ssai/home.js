@@ -117,7 +117,7 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
  function matches(){
   const data=entries()
   const matches=data.map(e=>[e,D.score([e.name,e.detail,e.phone,e.keywords,label[e.type],['ai-stock','ai-cover'].includes(e.id)?'금융':'',e.id==='ai-gang'?'식당 맛집 회식':''].join(' '),q)]).filter(([,s])=>s).sort((a,b)=>b[1]-a[1]).map(([e])=>e)
-  const old=TASKS.map((t,i)=>[t,i]).filter(([t])=>D.score(t.join(' '),q)||q==='공공기관'&&t[0]==='법률·행정'||q==='금융'&&i===10)
+  const old=TASKS.map((t,i)=>[t,i]).filter(([t])=>D.score(t.join(' '),q)||q==='공공기관'&&t[0]==='법률·행정')
   const suggested=Object.keys(R).filter(k=>k!=='general'&&(!q||R[k].match.test(q)||D.score(R[k].name,q)||q==='교통'&&k==='taxi'||q==='맛집'&&k==='meal'))
   const seen=[...new Set([...hub().pinned,...hub().recent])].map(id=>matches.find(e=>e.id===id)).filter(Boolean)
   const list=category==='saved'?seen:category==='all'?matches:matches.filter(e=>e.type===category)

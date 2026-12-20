@@ -39,6 +39,10 @@ function opens(fn,url=tutor){
 for(const a of ['go:chat','photo'])opens(()=>click(a),a==='photo'?tutor+'&photo=1':tutor)
 const catalog=vm.runInContext('TASKS',context)
 const discovery=vm.runInContext('Discovery',context)
+for(let i=1;i<=12;i++){
+ path('home');click('h:topic:'+i)
+ check('찾기와 연결')
+}
 for(let i=0;i<24;i++){
  path('tasks')
  click('cat:'+(i%12+1))
