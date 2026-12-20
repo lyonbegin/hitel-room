@@ -1,0 +1,79 @@
+name: Release reviewed SSAI 6f7def5 on GitHub Pages
+on:
+  push:
+    branches: [deploy/education-static-pages-20261206]
+    paths: ['.github/workflows/ssai-pages-release.yml']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: github-pages-hitel-room
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 50586368231
+          github-token: ${{ github.token }}
+          path: original
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 50605768299
+          github-token: ${{ github.token }}
+          path: reviewed
+      - name: Add the exact Chrome-tested SSAI page only
+        run: |
+          set -euo pipefail
+          mkdir site
+          tar -xf original/artifact.tar -C site
+          test -s site/index.html
+          test -s site/education/ssam-demo/home-review/index.html
+          test ! -e site/ssai
+          find site -type f -print0 | sort -z | xargs -0 sha256sum > originals.sha256
+          mkdir site/ssai
+          tar -xOf reviewed/artifact.tar ./ssai/index.html >site/ssai/index.html
+          echo 'dca1235e9610831613073e9dafbc609cdf91974cb6da62d8789f3018e88c680c  site/ssai/index.html' | sha256sum -c -
+          sha256sum --quiet -c originals.sha256
+          echo "Unchanged files: $(wc -l < originals.sha256)"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publish:
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}ssai/
+    steps:
+      - name: Verify current live baseline
+        run: |
+          curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" | grep -F '6bfd677d5e8ffdbde6e69936e84e4f5148182d5a'
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Verify anonymous SSAI, home and SSAM requests
+        run: |
+          set -euo pipefail
+          base=https://lyonbegin.github.io/hitel-room
+          for i in $(seq 1 20); do
+            if curl -fsSL --max-time 12 "$base/ssai/?v=6f7def5&check=$i" -o /tmp/ssai && grep -Fq 'ssai.review.v1' /tmp/ssai; then
+              curl -fsSL --retry 3 "$base/" -o /tmp/home
+              curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
+              grep -Fq 'mobile-learning.css' /tmp/ssam
+              test -s /tmp/home
+              echo "SSAI online at $base/ssai/?v=6f7def5"
+              echo 'dca1235e9610831613073e9dafbc609cdf91974cb6da62d8789f3018e88c680c  /tmp/ssai' | sha256sum -c -
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
