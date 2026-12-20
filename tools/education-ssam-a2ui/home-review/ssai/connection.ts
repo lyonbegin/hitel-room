@@ -1,5 +1,1 @@
-// Reuse the existing SSAM transport configuration. SSAI has no credential UI.
-function configuredKey(){
- try{return localStorage.getItem(keyName)?.trim()||""}catch{return ""}
-}
-export function canSend(){return !!configuredKey()}
+// SSAI has moved to the server transport in build_chat.py. No client credential lookup.
