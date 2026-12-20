@@ -32,6 +32,12 @@ def exercise(page):
         page.locator('.lesson-ui header').wait_for()
         assert page.url.startswith(CHAT),page.url
         page.locator('textarea[aria-label="SSAI에게 질문"]').wait_for()
+        chat_nav=page.locator('.ssai-chat-nav')
+        expect(chat_nav).to_be_visible()
+        assert chat_nav.locator('a').count()==4
+        nav_box=chat_nav.bounding_box()
+        foot_box=page.locator('.lesson-ui .foot5').bounding_box()
+        assert nav_box and foot_box and foot_box['y']+foot_box['height']<=nav_box['y']+1,(foot_box,nav_box)
         if expect_card:
             page.locator('.ssai-services').wait_for(state='attached')
             assert '&thread=' in page.url and len(page.url)<130,page.url
@@ -58,7 +64,27 @@ def exercise(page):
         assert page.evaluate('[...document.images].every(i=>i.complete&&i.naturalWidth>0)')
         assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
     print('PASS supplied photo home at six widths',flush=True)
+    for width in (390,1280):
+        page.set_viewport_size(dict(width=width,height=844))
+        for route in ('home','ars','consult','settings'):
+            page.goto(BASE+'?preview=1#'+route)
+            page.locator('main[data-screen-route="'+route+'"]').wait_for()
+            page.evaluate('window.scrollTo(0,0)')
+            owner_nav=page.locator('nav')
+            expect(owner_nav).to_be_visible()
+            assert owner_nav.locator('button').count()==4
+            before=owner_nav.bounding_box()
+            assert before and abs(before['y']+before['height']-844)<2,(width,route,before)
+            if page.evaluate('document.documentElement.scrollHeight>innerHeight'):
+                page.mouse.move(width//2,300)
+                page.mouse.wheel(0,560)
+                page.wait_for_timeout(180)
+                assert page.evaluate('scrollY')>0,(width,route,'mousewheel did not scroll')
+                after=owner_nav.bounding_box()
+                assert after and abs(after['y']-before['y'])<1,(width,route,before,after)
+    print('PASS mousewheel scrolling and persistent owner navigation',flush=True)
     page.set_viewport_size(dict(width=390,height=844))
+    home()
     tap('go:chat')
     thread(False)
     ready('무엇이든 물어보세요')
@@ -164,6 +190,17 @@ def exercise(page):
     ready('5건 일치')
     thread()
     assert latest()['text']=='강서구에서 오전 3시간 일자리 찾아줘'
+    page.locator('.ssai-chat-nav a[href="../#consult"]').click()
+    page.locator('main[data-screen-route="consult"]').wait_for()
+    expect(page.locator('nav')).to_be_visible()
+    page.locator('nav [data-nav="home"]').click()
+    page.locator('main[data-screen-route="home"]').wait_for()
+    page.locator('nav [data-nav="chat"]').click()
+    page.locator('.ssai-chat-nav').wait_for()
+    page.locator('.ssai-chat-nav a[href="../#home"]').click()
+    page.locator('main[data-screen-route="home"]').wait_for()
+    expect(page.locator('nav')).to_be_visible()
+    print('PASS persistent navigation between home, chat, ARS and consultation',flush=True)
     assert not external,external
     assert not errors,errors
     assert not console_errors,console_errors

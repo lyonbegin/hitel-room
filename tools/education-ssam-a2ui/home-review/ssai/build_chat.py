@@ -53,6 +53,8 @@ app = replace(app, '<SaveMessages />', '''<AgentInterface.Composer><TutorCompose
 
 comp = (teacher / 'tutor-composer.tsx').read_text()
 comp = 'import {Services, useServices} from "./services";\n' + comp
+comp = replace(comp, 'function size(){el.style.setProperty("--vh5",(v?.height||innerHeight)+"px");',
+               'function size(){el.style.setProperty("--vh5",`calc(${v?.height||innerHeight}px - 72px - env(safe-area-inset-bottom,0px))`);')
 comp = replace(comp, 'const root="../ssam-demo/"', 'const root="/hitel-room/education/ssam-demo/"')
 comp = replace(comp, 'const hub=(window as any).SSAMLearning;', 'const hub:any=null;')
 comp = between(comp, ' const incoming=', ' const [panel,P]', ' const incoming="";\n')
@@ -147,7 +149,14 @@ rev=hashlib.sha256(b''.join((target/name).read_bytes() for name in ('context.js'
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230064e6'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h14' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./app.css?v={rev}">
 <link rel="stylesheet" href="/hitel-room/education/ssam-demo/home-review/noto-sans-kr/index.css">
-<style>@font-face{{font-family:Pretendard;src:url('../media/pretendard.woff2') format('woff2');font-display:swap;font-weight:100 950}}body{{font-family:Pretendard,system-ui,sans-serif;background:#edf0f4}}#root{{width:100%;height:100%}}</style>
-</head><body><div id="root"></div><script src="./context.js?v={rev}"></script>
-<script type="module" src="./app.js?v={rev}"></script></body></html>''')
+<style>@font-face{{font-family:Pretendard;src:url('../media/pretendard.woff2') format('woff2');font-display:swap;font-weight:100 950}}body{{margin:0;font-family:Pretendard,system-ui,sans-serif;background:#edf0f4}}#root{{width:100%;height:100%}}
+.ssai-chat-nav{{box-sizing:border-box;position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,520px);min-height:72px;padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:.8fr .85fr 1.06fr 1.29fr;align-items:center;background:#fff;border-top:1px solid #e7ebf1;z-index:9}}
+.ssai-chat-nav>a{{min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;color:#647087;font-size:.85rem;font-weight:550;white-space:nowrap;border-radius:15px;text-decoration:none;letter-spacing:-.025em}}
+.ssai-chat-nav>a:focus-visible{{outline:3px solid #2680ff;outline-offset:-2px}}.ssai-chat-nav .nav-icon{{height:29px;display:flex;align-items:center;justify-content:center}}
+.ssai-chat-nav svg{{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}}
+.ssai-chat-nav .selected{{color:#314ee9;font-weight:770}}.ssai-chat-nav .glyph{{display:inline-flex;align-items:center;justify-content:center;gap:2.7px;height:31px;transform:skewX(-12deg);padding-inline:1px}}
+.ssai-chat-nav .glyph i{{display:block;flex:none;width:5.6px;border-radius:5px;height:15px;background:#3560ff}}.ssai-chat-nav .glyph i:nth-child(1){{height:14px;background:#18bad4}}.ssai-chat-nav .glyph i:nth-child(2){{height:26px;background:#177cff}}.ssai-chat-nav .glyph i:nth-child(3){{height:20px;background:#4050f7}}.ssai-chat-nav .glyph i:nth-child(4){{height:11px;background:#7354f6}}
+</style></head><body><div id="root"></div>
+<nav class="ssai-chat-nav" aria-label="하단 메뉴"><a href="../#home"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 2l9 8v11h-6v-8H9v8H3Z"/></svg></span><span>홈</span></a><a class="selected" aria-current="page"><span class="nav-icon"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><span>SSAI</span></a><a href="../#ars"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3H4c-3 1 0 9 4 13s12 7 13 4v-4l-5-2-2 2q-4-2-6-6l2-2Z M14 3q7 0 7 7m-7-3q3 0 3 3"/></svg></span><span>나의 ARS</span></a><a href="../#consult"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V5Z M8 11h.1m4 0h.1m4 0h.1"/></svg></span><span>나의 AI 상담</span></a></nav>
+<script src="./context.js?v={rev}"></script><script type="module" src="./app.js?v={rev}"></script></body></html>''')
 print('SSAI OpenUI chat', rev)

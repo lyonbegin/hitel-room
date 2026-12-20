@@ -40,7 +40,7 @@ main>.hero .slide:nth-child(3n){background:#fff1db}
 #learn-home .grow{flex:1}
 header{display:flex;position:sticky;top:0;min-height:56px}
 header h1{flex:1}header button{min-height:38px}
-nav:not([hidden]){position:fixed;bottom:0;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:.8fr .85fr 1.06fr 1.29fr;max-width:520px;z-index:8}
+nav:not([hidden]){position:fixed;bottom:0;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:.8fr .85fr 1.06fr 1.29fr;width:min(100%,520px);max-width:520px;z-index:8}
 nav button{white-space:nowrap}nav svg.buddy{width:34px;height:23px;stroke:none}
 nav button[aria-current=page]{font-weight:700;color:var(--p)}
 .wrap{padding:16px}

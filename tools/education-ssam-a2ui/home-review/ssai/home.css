@@ -11,7 +11,7 @@ button:disabled{opacity:.6;cursor:default}
 svg{display:block;flex-shrink:0;stroke-width:1.95}
 #app{width:100%;max-width:480px;margin:auto;background:white;height:100vh;height:100dvh;display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden}
 @media(min-width:540px){body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 38% 15%,#fafcff,#e6ecf4 93%)}#app{height:min(915px,calc(100dvh - 28px));width:418px;flex-shrink:0;border-radius:32px;box-shadow:0 26px 75px #233e6317,0 3px 12px #233e630a;outline:1px solid #1729490a}}
-#screen{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;flex:1;overscroll-behavior:contain;min-height:0}
+#screen{overflow:visible;overscroll-behavior:auto;min-height:100vh;min-height:100dvh}
 #screen::-webkit-scrollbar,.track::-webkit-scrollbar{display:none}
 #dock{position:relative;background:#fff;flex:none;border-top:1px solid var(--line);padding-bottom:var(--safe);z-index:3}
 .flex,header,.brand,.orb,.tiny,.action,.compose,nav,nav button,.nav-icon,.compose-tools,.outbound,.source,.section,.note,.right,.choice,.bubbleMark,.speak{display:flex;align-items:center}
