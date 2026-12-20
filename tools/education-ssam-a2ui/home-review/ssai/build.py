@@ -1,5 +1,5 @@
 """Generate the portable SSAI page with the same relative assets as home-review."""
-import re, shutil, sys
+import re, shutil, sys, subprocess
 from pathlib import Path
 root=Path(__file__).resolve().parent
 out=Path(sys.argv[1])
@@ -13,6 +13,7 @@ def inline(tag,m):
 html=(root/'index.html').read_text()
 html,n=re.subn(r'<link rel="stylesheet" href="(.*?)">',lambda m:inline('style',m),html)
 html,k=re.subn(r'<script src="(.*?)"></script>',lambda m:inline('script',m),html)
-assert (n,k)==(6,11)
+assert (n,k)==(6,12)
 (out/'index.html').write_text(html)
 shutil.copytree(root/'media',out/'media',dirs_exist_ok=True)
+subprocess.run([sys.executable,str(root/"photos.py"),str(out)],check=True)

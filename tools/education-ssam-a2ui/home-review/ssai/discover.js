@@ -7,6 +7,8 @@ const contacts=[
  {id:'ewha',name:'이대서울병원',detail:'강서구 · 진료 예약 해피콜센터',phone:'1522-7000',url:'https://seoul.eumc.ac.kr/guide/reservationInfo.do',keywords:'병원 이화여대 의료 건강 예약 전화 강서구',icon:'plus'}
 ]
 const recipes={
+ shop:{name:'헤드폰 비교',icon:'bag',match:/무선 헤드폰.*최저가/,sources:['쿠팡','네이버쇼핑','11번가'],action:'구매 검토',value:'무선 헤드폰',number:'배송비 포함'},
+ rent:{name:'원룸 비교',icon:'home',match:/마곡역 원룸.*관리비/,sources:['직방','다방','네이버 부동산'],action:'매물 문의',value:'마곡역 원룸',number:'관리비 포함 월세'},
  work:{name:'일자리 비교',icon:'bag',prompt:'강서구에서 오전에 3시간 일할 곳을 찾아줘',hint:'시급과 거리 비교',match:/일할|구직|일자리|알바|채용|잡코리아|사람인|근무|취업|아르바이트|공고/,sources:['잡코리아','사람인','알바몬','알바천국','당근','고용24'],action:'채용 문의',field:'지역',label:'최저 시급',value:'강서구',number:'12000',app:2},
  meal:{name:'배달 주문',icon:'food',prompt:'치킨 한 마리 배달비까지 비교해서 주문해 줘',hint:'할인과 배달비 포함',match:/배달|배민|주문|치킨|피자|요기요|쿠팡이츠/,sources:['배달의민족','요기요','쿠팡이츠'],action:'주문',field:'배달 지역',label:'메뉴',value:'강서구',number:'치킨 한 마리'},
  taxi:{name:'택시 호출',icon:'car',prompt:'마곡역에서 김포공항까지 택시 잡아줘',hint:'도착 시간과 요금',match:/택시|카카오\s*티|카카오\s*t|배차|공항까지/i,sources:['카카오 T','일반 콜택시','택시 승강장'],action:'호출',field:'출발지',label:'도착지',value:'마곡역',number:'김포공항',app:0},
@@ -66,6 +68,10 @@ function results(t){
    if(old){old.from.push(sources[i]);removed++;continue}
    rows.push({...item(n,area+' · '+start+'~'+end+'시 · '+km+'km',wage,km,[sources[i]]),shift:start})
   }
+ }else if(t.key==='shop'){
+  rows=[[92000,0,1],[87000,3000,3],[89500,0,2]].map(([price,fee,days],i)=>item(sources[i],money(price)+' + 배송비 '+money(fee)+' · '+days+'일 후 도착',price+fee,days,[sources[i]]))
+ }else if(t.key==='rent'){
+  rows=[[620000,80000,5],[580000,90000,8],[700000,50000,3]].map(([rent,fee,walk],i)=>item(sources[i],'보증금 1천만 원 · 도보 '+walk+'분 · 월세 '+money(rent)+' + 관리비 '+money(fee),rent+fee,walk,[sources[i]]))
  }else if(t.key==='meal'){
   rows=[[18500,2000,1500,30],[18900,0,1000,42],[17700,2500,0,26]].map(([cost,fee,off,min],i)=>
     item(sources[i],money(cost)+' + 배달비 '+money(fee)+' − 할인 '+money(off)+' · '+min+'분',cost+fee-off,min,[sources[i]])).filter((_,i)=>selected(i))

@@ -61,7 +61,9 @@ def exercise(page):
         assert page.locator('.gallery>.hero').count()==3
         assert page.locator('.tile').count()==4
         assert page.locator('svg.lucide').count()>10
-        assert page.evaluate('[...document.images].every(i=>i.complete&&i.naturalWidth>0)')
+        page.wait_for_function('[...document.images].every(i=>i.complete&&i.naturalWidth>0)')
+        assert page.locator('.ev-slides button').count()==12
+        assert page.locator('#ev-directory button').count()==17
         assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
     print('PASS supplied photo home at six widths',flush=True)
     for width in (390,1280):
@@ -85,6 +87,35 @@ def exercise(page):
     print('PASS mousewheel scrolling and persistent owner navigation',flush=True)
     page.set_viewport_size(dict(width=390,height=844))
     home()
+    for i in range(17):
+        tap('h:group:'+str(i))
+        assert page.locator('.ev-topic button').count()==6
+        assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
+    tap('h:group:-1')
+    tap('h:next')
+    page.wait_for_function("document.querySelector('.ev-slides').scrollLeft>document.querySelector('.ev-slides').clientWidth")
+    tap('h:prev')
+    page.wait_for_function("document.querySelector('.ev-slides').scrollLeft<2")
+    tap('h:sample:0-0')
+    thread()
+    ready('5건 일치')
+    home()
+    tap('h:group:4')
+    tap('h:sample:4-0')
+    thread()
+    ready('관리비')
+    ready('직방')
+    home()
+    tap('h:sample:3-0')
+    thread()
+    ready('89,500원')
+    home()
+    tap('h:sample:13-1')
+    thread(False)
+    ready('사진 앨범')
+    expect(page.locator('.lesson-ui textarea')).to_have_value('사진과 같은 상품을 어디서 살 수 있는지 찾아줘')
+    home()
+    print('PASS expanded feed, carousel, 17 topics, rent and shopping comparisons, job and photo handoff',flush=True)
     tap('go:chat')
     thread(False)
     ready('무엇이든 물어보세요')

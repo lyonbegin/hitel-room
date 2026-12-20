@@ -35,15 +35,109 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
  function tile(id,photo,txt,ico,pos){return '<button class="tile '+id+'" data-go="'+id+'" aria-label="'+content()[id][0]+'">'+img(photo,pos)+'<span class="bubbleMark">'+glyph(ico,19)+'</span><b>'+txt+'</b></button>'}
  const sceneAction=(id,i,label,second=false)=>'<button class="action '+(second?'secondary':'')+'" data-go="'+id+'" aria-label="'+content()[id][0]+'">'+glyph(i,20)+label+'</button>'
  function hero(id,src,photo,eyebrow,ico,title,actions){return '<article class="hero '+id+'">'+img(photo)+'<button class="head" data-go="'+src+'" aria-label="'+E(eyebrow+' · '+title.replace('<br>',' ')+' · '+content()[src][0])+'"><span class="source">'+glyph(ico,17)+eyebrow+'</span><b>'+title+'</b></button><div class="choices">'+actions+'</div></article>'}
+ const topics=SSAIExamples
+ const features=[
+  [0,'오전 세 시간,\n나에게 맞는 일자리','구직 앱 6곳 비교'],
+  [3,'같은 헤드폰,\n어디가 제일 쌀까?','배송비까지 비교'],
+  [4,'마곡역 근처,\n한 달에 얼마 들까?','관리비까지 비교'],
+  [2,'치킨 한 마리,\n배달비까지 얼마지?','배달 앱 비교'],
+  [1,'마곡역에서\n김포공항까지','택시 요금 비교'],
+  [5,'병원 예약,\n어디로 전화하지?','예약 문의'],
+  [6,'주말에 제주로\n떠나 볼까?','항공권 알아보기'],
+  [10,'이사 가기 전,\n청소부터 알아볼까?','견적 비교'],
+  [8,'우리 동네 영어 학원,\n수강료가 궁금해','수업 알아보기'],
+  [11,'목적지 근처,\n주차는 어디에?','주차 요금 비교'],
+  [15,'단체석이 있는지\n대신 물어봐 줘','전화 문의'],
+  [16,'새 일자리가 뜨면\n다시 확인해 줘','관심 조건 저장']
+ ]
+ let category=-1
+ const more=(label,act)=>B(E(label)+icon('next'),'h:'+act,'ev-more')
+ const heading=(name,link='')=>'<div class="ev-heading"><h2>'+E(name)+'</h2>'+link+'</div>'
+ const pick=(i,j,html,cls='ev-row')=>B(html,'h:sample:'+i+'-'+j,cls,topics[i][3][j])
+ const request=(i,j)=>pick(i,j,'<span>'+E(topics[i][3][j])+'</span>'+icon('next'))
+ const rail=(body,cls='')=>'<div class="ev-rail '+cls+'">'+body+'</div>'
+ function runExample(code){
+  const [i,j]=code.split('-').map(Number),text=topics[i][3][j]
+  if(i===13)return openTutor('','photo',false,text)
+  if(i===14||i===7&&[0,3].includes(j)||i===5&&!j||i===9&&!j)return start(text)
+  if(i===15)return start(text,{key:'call',first:['식당','병원','매장','고객센터','부동산','호텔'][j],second:text.split('전화해서 ')[1]})
+  if(i===16&&j>=3)return start(text,{key:'general',track:true,question:'확인할 조건을 저장했어요. 이 체험판에서는 실시간 알림을 보내지 않아요. 아래에서 직접 확인할 수 있어요.'})
+  const key=i===0&&j<3||i===16?'work':i===1&&!j?'taxi':i===2&&j<2?'meal':i===10&&j===3?'table':i===3&&!j?'shop':i===4&&!j?'rent':'general'
+  const follow=['희망하는 직무나 현재 상황을 알려 주세요.','출발지와 목적지를 알려 주세요.','어느 동네로 배달할까요?','찾으시는 상품 이름이나 모델이 있나요?','어느 동네에서 찾을까요?','어느 지역에서 찾을까요?','여행 날짜와 출발지를 알려 주세요.','어느 금융기관을 이용하세요?','어느 지역에서 수업을 찾을까요?','어느 지역을 기준으로 확인할까요?','지역과 희망 날짜를 알려 주세요.','어느 지역에서 찾을까요?','지금 계신 곳이나 필요한 상황을 조금 더 알려 주세요.']
+  start(text,{key,...(key==='general'?{question:follow[i]}:{}),...(i===16?{watch:true}:{})})
+ }
+ function tabs(){
+  return rail(['추천',...topics.map(t=>t[0])].map((v,i)=>B(v,'h:group:'+(i-1),category===i-1?'chosen':'')).join(''),'ev-tabs')
+ }
+ function showcase(){
+  const deck=features.map(([i,title,action],n)=>pick(i,0,img(topics[i][1])+'<small>'+topics[i][0]+'</small><b>'+E(title)+'</b><span>'+action+icon('next')+'</span><em>'+(n+1)+' / 12</em>','ev-banner')).join('')
+  const quick=[['phone','대신 전화','browseCall'],['star','AI 상담','browse:ai'],['train','택시','sample:1-0'],['food','배달','sample:2-0'],['grid','전체','allTopics']].map(([ic,name,k])=>B('<span>'+icon(ic)+'</span>'+name,'h:'+k)).join('')
+  return '<div class="ev-deck">'+rail(deck,'ev-slides')+'<div>'+B(icon('back'),'h:prev','','이전 추천')+B(icon('next'),'h:next','','다음 추천')+'</div></div><div class="ev-shortcuts">'+quick+'</div>'
+ }
+ function topicView(){
+  if(category<0)return showcase()
+  const [name,photo,ic,items]=topics[category]
+  return '<section class="ev-topic">'+pick(category,0,img(photo)+'<small>'+name+'</small><b>'+E(items[0])+'</b><span>SSAI로 시작'+icon('next')+'</span>','ev-banner')+
+    items.slice(1).map((_,j)=>request(category,j+1)).join('')+'</section>'
+ }
+ function recent(){
+  const rows=recentRows().slice(0,5)
+  return rows.length?heading('이어서 대화하기',more('전체 보기','go:jobs'))+rail(rows.map(row=>'<button class="ev-recent" data-chat="'+E(row.id)+'"><small>'+E(row.status)+'</small><b>'+E(row.title||row.text)+'</b><time>'+minute(row.updated)+'</time></button>').join('')):''
+ }
+ function daily(){
+  const hour=Number(M.koreaNow().slice(11,13))
+  const items=hour<6||hour>=18?[[1,0,'집에 가는 택시'],[2,1,'오늘의 야식'],[5,1,'문 연 약국'],[10,3,'모임 예약','cafe']]:
+   [[0,0,'동네 일자리'],[5,0,'병원 예약'],[3,0,'최저가 비교'],[1,0,'택시 부르기']]
+  return heading(hour>=18||hour<6?'이 시간에 필요할 때':'오늘, 이런 일은 어때요?')+'<div class="ev-grid">'+items.map(([i,j,label,photo])=>pick(i,j,img(photo||topics[i][1])+'<b>'+label+'</b>','ev-mini')).join('')+'</div>'
+ }
+ function compare(){
+  return heading('여러 앱을 한 번에','<small>비교 예시</small>')+rail([[3,'무선 헤드폰 최저가','shop'],[4,'마곡역 원룸 월세','rent'],[0,'오전 세 시간 일자리','work'],[2,'배달비 포함 주문 금액','meal']].map(([i,label,k])=>pick(i,0,'<b>'+label+'</b><span>'+R[k].sources.slice(0,3).map(x=>'<i>'+x+'</i>').join('')+(R[k].sources.length>3?' +3':'')+'</span><small>비교해 줘 '+icon('next')+'</small>','ev-compare')).join(''))
+ }
+ function people(){
+  const list=entries().filter(e=>e.type==='ai')
+  const people=list.map((e,i)=>B('<i>'+E(e.name.slice(0,1))+'</i><b>'+E(e.name)+'</b><small>'+E(e.offline?'오프라인':e.detail)+'</small>','h:open:'+e.id,'ev-person')).join('')
+  return heading('AI 상담사 만나기',more('전체 보기','browse:ai'))+(people?rail(people):'<p>공개된 상담사가 없어요.</p>')+
+   '<div class="ev-pair">'+B('보이는 ARS','h:browse:ars')+B('저장한 연락처','h:browse:saved')+'</div>'
+ }
+ function nearby(){
+  const area=hub().area||'강서구'
+  const local=entries().filter(e=>e.type==='phone'&&!e.local&&D.score(e.name+' '+e.detail+' '+e.keywords,area))
+  return heading('주변 업체와 기관',more(area,'area'))+
+   B('<span>'+glyph('map-pin',25)+E(area)+' 지도에서 찾기</span>','h:near:주변','ev-map')+
+   rail(['병원','약국','맛집','관공서','수리점'].map(x=>B(x,'h:near:'+x)).join(''),'ev-tabs')+
+   local.map(e=>B('<span>'+E(e.name)+'<small>'+E(e.phone)+'</small></span>'+icon('phone'),'h:open:'+e.id,'ev-row')).join('')
+ }
+ function snapshots(){
+  return heading('사진 한 장으로 물어보세요')+rail(['메뉴판 번역','같은 상품 찾기','수리점 찾기','고지서 읽기','표지판 읽기','영수증 정리'].map((label,j)=>pick(13,j,img(['market','product','repair','papers','seoul','cafe'][j])+'<b>'+label+'</b>','ev-mini')).join(''))
+ }
+ function watches(){
+  const rows=hub().tickets.filter(r=>(r.watch||r.track)&&!r.stopped)
+  return heading('계속 확인할 조건',more('조건 추가','group:16'))+
+   rows.slice(0,4).map(r=>'<button data-chat="'+E(r.id)+'" class="ev-row"><span>'+E(r.text)+'<small>'+E(r.watch?r.summary||r.status:'저장한 조건')+'</small></span>'+icon('next')+'</button>').join('')+
+   (rows.length?'':[0,3,4].map(j=>request(16,j)).join(''))+
+   '<p class="ev-hint">홈을 열면 예시 공고를 다시 확인해요. 다른 조건은 대화에 저장해요.</p>'+
+   heading('나를 대신하는 AI')+'<div class="ev-pair">'+B(icon('phone')+'나의 ARS','go:ars')+B(icon('chat')+'나의 AI 상담','go:consult')+'</div>'
+ }
+ function directory(){
+  return heading('전체 분야','<small>17개 분야 · 102가지 요청</small>')+'<div id="ev-directory">'+topics.map(([name,,k],i)=>B(icon(k)+name,'h:group:'+i)).join('')+'</div>'
+ }
+ function feed(){
+  return tabs()+'<div id="ev-content">'+topicView()+'</div>'+recent()+daily()+compare()+
+   heading('대신 전화로 물어볼게요')
+ }
+
  function home(){
   if(document.documentElement)document.documentElement.lang=codes[lang]
   const last=recentRows()[0]
-  const html='<div class="mock-home">'+header()+composer()+'<div class="gallery">'+(last?'<button class="resume" data-chat="'+E(last.id)+'">'+glyph('history',19)+'<span>'+t('이어서','Resume','Tiếp tục')+'</span><span>'+E(last.title||last.text)+'</span></button>':'')+
+  const html='<div class="mock-home">'+header()+composer()+'<div class="gallery">'+(lang===0?feed():last?'<button class="resume" data-chat="'+E(last.id)+'">'+glyph('history',19)+'<span>'+t('이어서','Resume','Tiếp tục')+'</span><span>'+E(last.title||last.text)+'</span></button>':'')+
+  hero('language','translate','phone',t('전화 통역','Phone calls','Gọi điện'),'languages',t('말이 잘<br>안 통할 때','Across<br>languages','Bất đồng<br>ngôn ngữ'),sceneAction('translate','languages',t('통역해 줘','Interpret','Phiên dịch'))+sceneAction('proxy','phone',t('대신 걸어줘','Call for me','Gọi giúp tôi'),true))+
+  (lang===0?'<div class="ev-links">'+[0,1,2,3,4].map(j=>request(15,j)).join('')+'</div>'+people()+nearby()+snapshots():'')+
+  (lang===0?heading('여행과 한국 생활'):'')+
   hero('air','route','man',t('인천공항','Incheon Airport','Sân bay Incheon'),'plane-landing',t('숙소까지<br>어떻게 가지?','How to get<br>to my hotel?','Đường về<br>khách sạn'),sceneAction('route','map',t('길 찾아줘','Directions','Chỉ đường'))+sceneAction('ride','car-front',t('택시 불러줘','Get a taxi','Gọi taxi'),true))+
   '<div class="tileGrid">'+tile('home','home',t('집에 가는 길','Take me<br>home','Đường về nhà'),'house')+tile('night','night',t('숙소에서 야식','Late-night<br>delivery','Ăn khuya ở<br>khách sạn'),'utensils')+'</div>'+
-  hero('language','translate','phone',t('전화 통역','Phone calls','Gọi điện'),'languages',t('말이 잘<br>안 통할 때','Across<br>languages','Bất đồng<br>ngôn ngữ'),sceneAction('translate','languages',t('통역해 줘','Interpret','Phiên dịch'))+sceneAction('proxy','phone',t('대신 걸어줘','Call for me','Gọi giúp tôi'),true))+
   '<div class="tileGrid">'+tile('market','market',t('낯선 메뉴판','Read the<br>menu','Đọc giúp tôi<br>thực đơn'),'scan-line','63% 45%')+tile('bus','bus',t('막차가 끊겼나?','Last bus<br>home?','Còn chuyến<br>cuối không?'),'bus-front','75% center')+'</div>'+
   hero('korea','apps','seoul',t('한국 생활','Life in Korea','Sống ở Hàn Quốc'),'map-pin',t('한국이<br>처음이라면','New to<br>Korea?','Mới đến<br>Hàn Quốc?'),sceneAction('apps','smartphone',t('앱 준비해 줘','Set up apps','Ứng dụng'))+sceneAction('trip','footprints',t('동네 둘러보기','Explore','Đi dạo'),true))+
+  (lang===0?watches()+directory():'')+
   '<div class="flex"><button class="read flex" data-action="setup">'+glyph('settings-2',19)+t('기기 연결 상태','Device status','Thiết bị')+'</button><button class="tiny" data-action="about">'+glyph('info',18)+t('시안 정보','About','Giới thiệu')+'</button></div></div></div>'
   setTimeout(()=>{paint();renderOrb()},0)
   return html
@@ -100,7 +194,7 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
  function directoryRow(e){const sub=e.local?'내 연락처':e.sample?'체험':e.type==='phone'?'공식 안내':'이 기기';return line(e.name,[label[e.type],e.phone||e.detail].join(' · '),'open:'+e.id,e.icon,badge(e.offline?'오프라인':sub)+I('next'))}
  function ticketRow(item){return line(item.title||item.text,(item.watch?'계속 확인 · ':'')+item.status+' · '+minute(item.updated),'resume:'+item.id,R[item.key]?.icon||'chat')}
  function inbox(only,legacy){
-  const rows=recentRows().filter(item=>only?item.status==='승인 대기':jobFilter==='전체'||(jobFilter==='계속 확인'?item.watch:item.status===jobFilter))
+  const rows=recentRows().filter(item=>only?item.status==='승인 대기':jobFilter==='전체'||(jobFilter==='계속 확인'?(item.watch||item.track):item.status===jobFilter))
   const tabs=only?'':'<div class="x-tabs">'+['전체','계속 확인','승인 대기','체험 완료','중단'].map(s=>b(s,'filter:'+s,s===jobFilter?'on':'')).join('')+'</div>'
   return page(only?'알림과 승인':'맡긴 일과 대화',tabs+(rows.length?block(rows.map(ticketRow).join('')):small(only?'승인을 기다리는 요청이 없습니다.':'아직 대화가 없어요.'))+legacy+to('새 대화','chat','x-primary'))
  }
@@ -125,6 +219,32 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
   const h=hub()
   switch(k){
    case 'go':return go(x)
+   case 'sample':return runExample(x)
+   case 'browseCall':return openScene('proxy')
+   case 'near':return start((h.area||'강서구')+' '+x+' 위치와 연락처를 지도에서 찾아줘',{key:'general',question:'지도에서 위치를 확인하거나 찾는 업체 이름을 알려 주세요.'})
+   case 'group':{
+    category=Number(x)
+    const bar=document.querySelector('.ev-tabs'),section=$('ev-content')
+    if(bar&&section){
+     bar.querySelectorAll('button').forEach((btn,i)=>{
+      btn.classList.toggle('chosen',i===category+1)
+      btn.setAttribute('aria-pressed',String(i===category+1))
+     })
+     section.innerHTML=topicView()
+     const cur=bar.children[category+1]
+     bar.scrollLeft=cur.offsetLeft-bar.offsetLeft-12
+     if(bar.getBoundingClientRect().top<70||bar.getBoundingClientRect().top>180)bar.scrollIntoView({block:'start'})
+    }
+    return
+   }
+   case 'next':case 'prev':{
+    const rail=document.querySelector('.ev-slides')
+    const stride=rail.children[1].offsetLeft-rail.children[0].offsetLeft
+    const n=features.length
+    rail.scrollTo({left:((Math.round(rail.scrollLeft/stride)+(k==='next'?1:-1)+n)%n)*stride,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    return
+   }
+   case 'allTopics':return $('ev-directory').scrollIntoView({block:'center'})
    case 'topic':{
     const names=[null,'주변','맛집','쇼핑','교통','여행','구직','부동산','의료','금융','교육','생활','공공기관'],area=h.area||'강서구'
     const prompt=[null,area+' 주변 업체와 기관을 찾아줘',area+' 맛집을 찾아줘','쇼핑할 상품의 가격을 비교해 줘','교통편을 알아봐 줘','여행 일정을 같이 짜줘',area+' 일자리를 찾아줘','부동산 매물을 찾아줘','가까운 병원을 찾아줘','금융 상담사를 찾아줘','근처 교육 서비스를 찾아줘','동네 생활 서비스를 찾아줘',area+' 공공기관을 찾아줘'][x]
@@ -151,13 +271,13 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
  }
  function task(i){const item=TASKS[i];if(item)start(item[3],{key:mapping[i]||'general',question:item[4],task:i,...(i===1?{directory:'phone'}:{})})}
  function draw(r){if(r==='home')return home();if(r==='discover')return savedList()}
- function reset(){lang=0;jobFilter='전체';if(speech){speech.abort();speech=null}}
+ function reset(){category=-1;lang=0;jobFilter='전체';if(speech){speech.abort();speech=null}}
 
  function readScreen(){
   const synth=window.speechSynthesis
   if(!synth)return say(t('이 브라우저에서는 읽어 주기를 지원하지 않아요.','Read aloud is unavailable.','Trình duyệt không hỗ trợ đọc.'))
   if(synth.speaking||synth.pending){synth.cancel();return}
-  const what=route()==='home'?t('무엇을 해 드릴까요?','How can I help?','Tôi có thể giúp gì?')+' '+Object.values(content()).map(a=>a[0]).join(' '):document.getElementById('screen').innerText
+  const what=route()==='home'&&lang===0?(category<0?'무엇을 해 드릴까요? '+topics.map(x=>x[0]).join(', '):topics[category][3].join('. ')):route()==='home'?t('무엇을 해 드릴까요?','How can I help?','Tôi có thể giúp gì?')+' '+Object.values(content()).map(a=>a[0]).join(' '):document.getElementById('screen').innerText
   const u=new SpeechSynthesisUtterance(what)
   u.lang=locales[lang];u.rate=.92;u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))say(t('음성을 재생할 수 없어요.','Audio unavailable.','Không thể phát âm thanh.'))}
   synth.speak(u)
@@ -188,7 +308,7 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
    return show(historyText(),(rows.length?rows.map(item=>'<button class="choice" data-chat="'+E(item.id)+'">'+E(item.title||item.text)+glyph('message-circle',20)+'</button>').join(''):'<p class="note">'+t('아직 대화가 없어요. 사진을 누르거나 직접 말해 보세요.','No chats yet. Pick a scene or ask a question.','Chưa có trò chuyện. Chọn tình huống hoặc đặt câu hỏi.')+'</p>')+B(t('즐겨찾기와 연락처','Saved contacts','Liên hệ'),'h:browse:saved','read flex'))
   }
   if(action==='setup')return show(t('기기 연결 상태','Device status','Thiết bị'),'<p class="note">'+t('사진 첨부는 이 창에서만 작동해요. 음성 입력과 읽어 주기는 브라우저 지원과 권한이 필요해요.','Attachments stay in this tab. Speech features depend on browser support and permissions.','Ảnh chỉ ở trong thẻ này. Âm thanh cần quyền và hỗ trợ của trình duyệt.')+'</p><p class="note">'+t('앱 설치, 계정, 결제, 통화는 연결되지 않았어요.','App installation, accounts, payments and calling are disconnected.','Chưa kết nối cài đặt ứng dụng, tài khoản, thanh toán hoặc gọi điện.')+'</p>'+B(t('전체 업무','All tasks','Tất cả'),'go:tasks','read flex')+B(t('설정 열기','Settings','Cài đặt'),'go:settings','read flex'))
-  if(action==='about')return show(t('SSAI 홈 시안','SSAI home preview','Bản xem thử SSAI'),'<p class="note">'+t('장면을 선택하면 해당 요청으로 대화가 시작돼요. 실제 AI나 외부 서비스와 연결되지 않은 체험 화면입니다.','Tap a scene to start a chat. This preview is not connected to live external services.','Chọn một tình huống để bắt đầu trò chuyện. Bản xem thử chưa kết nối dịch vụ bên ngoài.')+'</p><a href="media/photos.txt" target="_blank" rel="noopener">Unsplash · '+t('사진 출처','Photo credits','Nguồn ảnh')+'</a><a href="media/Font-License.txt" target="_blank" rel="noopener">Pretendard</a><a href="media/Icon-License.txt" target="_blank" rel="noopener">Lucide</a>')
+  if(action==='about')return show(t('SSAI 홈 시안','SSAI home preview','Bản xem thử SSAI'),'<p class="note">'+t('장면을 선택하면 해당 요청으로 대화가 시작돼요. 실제 AI나 외부 서비스와 연결되지 않은 체험 화면입니다.','Tap a scene to start a chat. This preview is not connected to live external services.','Chọn một tình huống để bắt đầu trò chuyện. Bản xem thử chưa kết nối dịch vụ bên ngoài.')+'</p><a href="media/photos.txt" target="_blank" rel="noopener">Unsplash · '+t('사진 출처','Photo credits','Nguồn ảnh')+'</a><a href="media/home-sources.txt" target="_blank" rel="noopener">Unsplash · 추가 사진</a><a href="media/Font-License.txt" target="_blank" rel="noopener">Pretendard</a><a href="media/Icon-License.txt" target="_blank" rel="noopener">Lucide</a>')
  })
  document.getElementById('sheet').addEventListener?.('click',e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
  return {draw,act,submit,task,inbox,reset,revisit,home,legacy,restore}

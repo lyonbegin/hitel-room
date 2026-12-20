@@ -185,3 +185,75 @@ nav .ask .glyph{scale:.94}
 .x-error{color:#b33b32;font-size:13px}
 #sheet .choice{width:100%;text-align:left}
 @media(min-width:540px){.mock-home{border-radius:32px;box-shadow:0 26px 75px #233e6317,0 3px 12px #233e630a;outline:1px solid #1729490a}}
+
+/* Korean discovery feed. All scrollers fit the original 480px shell. */
+.mock-home .gallery{min-width:0}
+.ev-rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;max-width:100%}
+.ev-rail::-webkit-scrollbar{display:none}
+.ev-rail>*{scroll-snap-align:start;flex:none}
+.ev-rail.ev-tabs{gap:7px;scroll-margin-top:90px;position:relative;scroll-snap-type:x proximity}
+.ev-tabs button{min-height:38px;padding:0 15px;background:#f2f5fa;border-radius:25px;font-size:14px;font-weight:630;white-space:nowrap;color:#485269}
+.ev-tabs .chosen{color:white;background:#182339}
+.ev-deck{position:relative}
+.ev-slides{border-radius:24px}
+.ev-banner,.ev-mini{position:relative;display:flex;isolation:isolate;border-radius:23px;color:white;overflow:hidden;align-items:flex-start;text-align:left;flex-direction:column;justify-content:flex-end;background:#172132}
+.ev-banner:after,.ev-mini:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#08152ab0,#1023381c),linear-gradient(0deg,#060f2175,transparent 88%)}
+.ev-banner{padding:24px 21px;min-height:clamp(225px,61vw,268px);width:100%;gap:10px}
+.ev-banner b{font-weight:755;letter-spacing:-.046em;font-size:clamp(25px,7vw,32px);line-height:1.22;white-space:pre-line;word-break:keep-all}
+.ev-banner small{margin-bottom:auto;font-size:14px;font-weight:650}
+.ev-banner span{background:white;padding:0 14px;gap:4px;min-height:40px;display:flex;align-items:center;color:#132340;border-radius:14px;font-size:14px;font-weight:710;margin-top:6px}
+.ev-banner em{position:absolute;right:19px;top:20px;font:600 12px/1.6 Pretendard,sans-serif;border-radius:14px;background:#10172e7d;padding:3px 10px}
+.ev-deck>div:last-child{position:absolute;bottom:23px;right:16px;display:flex;gap:4px}
+.ev-deck>div:last-child button{display:grid;place-items:center;width:38px;height:40px;border-radius:50%;color:#fff;background:#0b0f2761;border:1px solid #ffffff80;backdrop-filter:blur(8px)}
+.ev-deck>div:last-child svg{width:17px}
+.ev-shortcuts{display:grid;grid-template-columns:repeat(5,1fr);margin:17px 0 0}
+.ev-shortcuts button{display:grid;justify-items:center;gap:8px;font-size:13px;font-weight:650;white-space:nowrap}
+.ev-shortcuts span{display:grid;place-items:center;width:46px;height:46px;background:#eaf2ff;border-radius:17px;color:#265eed}
+.ev-shortcuts button:nth-child(2) span{background:#f1edff;color:#7151eb}
+.ev-shortcuts button:nth-child(3) span{background:#fff4d9;color:#ac6400}
+.ev-shortcuts button:nth-child(4) span{background:#ffede7;color:#cd5221}
+.ev-shortcuts button:last-child span{background:#f2f4f7;color:#394560}
+.ev-heading,.ev-row,.ev-more,.ev-map span,.ev-pair button,#ev-directory button{display:flex;align-items:center}
+.ev-heading{justify-content:space-between;gap:6px;margin:18px 0 0}
+.ev-heading h2{font-size:clamp(19px,5vw,22px);letter-spacing:-.043em;font-weight:750}
+.ev-more,.ev-heading small{font-size:13px;color:#465b88;font-weight:600}
+.ev-more{min-height:36px;gap:3px}
+.ev-row svg,.ev-more svg,.ev-banner span svg,.ev-compare svg{width:16px;height:16px}
+.ev-row{width:100%;justify-content:space-between;min-height:53px;padding:11px 2px;border-bottom:1px solid #eef0f6;text-align:left;gap:12px;font-size:16px;font-weight:580;line-height:1.45}
+.ev-row small,.ev-recent small,.ev-hint,.ev-person small{display:block;font-size:13px;color:#5f6e89;line-height:1.45}
+.ev-row svg{color:#657695}
+.ev-topic .ev-banner{min-height:190px;margin-bottom:8px}
+.ev-topic .ev-banner b{font-size:24px}
+.ev-grid,#ev-directory,.ev-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.ev-mini{height:164px;padding:14px;font-size:18px;font-weight:700}
+.ev-mini:after{background:linear-gradient(0deg,#091124da,transparent 77%)}
+.ev-rail .ev-mini{width:43%;height:171px}
+.ev-recent,.ev-compare,.ev-person{text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:10px;border-radius:19px;min-width:0;padding:17px;background:#f2f5fc}
+.ev-recent{width:68%}
+.ev-recent small,.ev-compare small{color:#204fce;font-weight:650}
+.ev-recent b,.ev-person small,.ev-person b{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.ev-recent time{margin-top:auto;font-size:12px;color:#586580}
+.ev-compare{width:84%;background:linear-gradient(120deg,#e9efff,#eef8ff);gap:16px;font-size:18px}
+.ev-compare:nth-child(even){background:linear-gradient(120deg,#efecff,#f8f4ff)}
+.ev-compare span,.ev-compare small{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:13px}
+.ev-compare i{font-style:normal;background:white;border-radius:10px;font-weight:700;padding:9px 8px}
+.ev-compare small{margin-top:auto}
+.ev-person{width:143px;gap:7px;background:#fff;border:1px solid #e1e7f3;padding:14px}
+.ev-person i{font:700 19px Pretendard,sans-serif;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;color:#3258e5;background:#e6efff;margin-bottom:7px}
+.ev-person:nth-child(even) i{color:#08796e;background:#ddf7eb}
+.ev-map{background:repeating-linear-gradient(25deg,transparent 0 38px,#fff 38px 44px),repeating-linear-gradient(120deg,#edf2e670 0 54px,#fff 54px 62px),linear-gradient(155deg,#e3edfa 45%,#aadcf9 45% 53%,#dcefe6 53%);min-height:124px;display:grid;place-items:center;border-radius:20px}
+.ev-map span{font-weight:700;gap:6px;padding:12px 17px;border-radius:27px;background:white;box-shadow:0 3px 19px #23395522;color:#214ecb}
+.ev-pair button,#ev-directory button{background:#f3f6fb;min-height:54px;justify-content:center;border-radius:16px;gap:7px;font-size:15px;font-weight:640}
+.ev-pair svg,#ev-directory svg{width:19px;color:var(--blue)}
+#ev-directory{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#ev-directory button{font-size:14px;min-height:53px}
+.mock-home .ev-rail button:hover,.ev-row:hover,#ev-directory button:hover,.ev-pair button:hover{filter:brightness(.96)}
+@media(max-width:365px){
+ .ev-banner{padding:18px 14px}
+ .ev-banner span{font-size:13px;padding:0 10px}
+ .ev-deck>div:last-child{bottom:18px;right:10px}
+ #ev-directory button{font-size:12px;gap:4px}
+ .ev-shortcuts button{font-size:12px}
+ .ev-mini{font-size:16px;height:146px}
+}
+

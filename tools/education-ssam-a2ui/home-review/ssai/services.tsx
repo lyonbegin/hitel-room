@@ -105,7 +105,7 @@ export function Services({send}:{send:ReturnType<typeof useServices>}){
     <div className="sa-sources"><b>비교 예시</b> {t.sources.join(' · ')}</div>
     {t.key!=='table'&&<div className="sa-options">
      {button(work?'시급 높은 순':'낮은 금액순','sort','price',t.sort==='other'?'':'sa-on')}
-     {button(work?'가까운 순':'빠른 순','sort','other',t.sort==='other'?'sa-on':'')}
+     {button(work||t.key==='rent'?'가까운 순':'빠른 순','sort','other',t.sort==='other'?'sa-on':'')}
     </div>}
     <div className="sa-list">{D.results(t).rows.map((x:any,i:number)=>
      <button type="button" key={x.name} onClick={()=>send(x.name+' '+r.action,'choose',String(i))}>

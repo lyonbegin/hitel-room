@@ -18,7 +18,7 @@ const context=vm.createContext(env)
 let count=0
 const built=process.argv[2]
 if(built)for(const [,s] of fs.readFileSync(built,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(s,context)
-else for(const p of ['../together-qr.js','catalog.js','switchboard.js','academy.js','studio.js','desk.js','discover.js','dialogue.js','home.js','app.js'])vm.runInContext(read(p),context,{filename:p})
+else for(const p of ['../together-qr.js','catalog.js','switchboard.js','academy.js','studio.js','desk.js','discover.js','dialogue.js','examples.js','home.js','app.js'])vm.runInContext(read(p),context,{filename:p})
 function flush(){if(waiting){waiting=false;handlers.hashchange()}count++}
 const view=()=>elements.sheet.open?elements.sheet.innerHTML:elements.screen.innerHTML+elements.nav.innerHTML
 function check(s){assert.ok(view().includes(s),hash+' missing '+s)}
@@ -64,6 +64,18 @@ opens(()=>click('go:chat'))
 opens(()=>mock('action','photo'),tutor+'&photo=1')
 opens(()=>send('find',{q:''}),tutor+'&voice=1')
 for(const r of ['chat','job/0'])opens(()=>path(r))
+const examples=vm.runInContext('SSAIExamples',context)
+assert.equal(examples.length,17)
+assert.equal(new Set(examples.flatMap(row=>row[3])).size,102)
+for(const i of examples.keys()){
+ for(const [j,text] of examples[i][3].entries()){
+  path('home')
+  const invoke=()=>handlers.click({target:{closest:s=>s==='[data-a]'?{dataset:{a:'h:sample:'+i+'-'+j}}:null}})
+  if(i===13)opens(invoke,tutor+'&photo=1')
+  else arrival(invoke,text)
+ }
+}
+console.log('PASS 102 unique home prompts')
 const scenes={route:'인천공항',ride:'택시',home:'집에',night:'야식',translate:'통역',proxy:'대신 전화',bus:'막차',trip:'산책',apps:'필요한 앱'}
 for(const [id,include] of Object.entries(scenes)){
  path('home');arrival(()=>mock('go',id),include)

@@ -89,7 +89,7 @@ function describe(s,t){
  const intro=conditions(t)+'\n'+(t.key==='work'?t.sources.length+'곳의 예시 공고 중 '+t.summary:rows.length+'개 예시를 비교했어요.')
  if(!rows.length)return intro+'\n조건에 맞는 결과가 없어요. 지역이나 조건을 바꿔 볼까요?'
  const top=rows[0]
- return intro+'\n'+(t.sort==='other'?(t.key==='work'?'가장 가까운 곳':'가장 빠른 곳'):t.key==='work'?'최고 시급':'최저 금액')+'은 '+top.name+'('+D.money(top.price)+')입니다.'
+ return intro+'\n'+(t.sort==='other'?(t.key==='work'||t.key==='rent'?'가장 가까운 곳':'가장 빠른 곳'):t.key==='work'?'최고 시급':'최저 금액')+'은 '+top.name+'('+D.money(top.price)+')입니다.'
 }
 // Text is serialized only as a string argument to the existing OpenUI Text component.
 const pair=(question,reply)=>[
@@ -246,4 +246,3 @@ function reset(){
 const persist=s=>localStorage.setItem(storageKey,JSON.stringify(s))
 return {persist,begin,threads,create,refresh,fromStorage,find,byId,contacts,conditions,turn,ars,missing,phone,reset,valid}
 })()
-
