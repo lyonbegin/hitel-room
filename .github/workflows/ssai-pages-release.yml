@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 232c94a on GitHub Pages
+name: Release reviewed SSAI ebed412 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,13 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 232c94a4365aafa04cbca06339966a16178fd269
+          ref: ebed4121879669f065f4fec88d550fe765a7026f
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 50606949619
+          run-id: 50609915094
           github-token: ${{ github.token }}
           path: original
       - name: Build ARS and AI consultation workspace and verify unrelated pages
@@ -34,7 +34,7 @@ jobs:
           mkdir -p dist/hitel-room
           tar -xf original/artifact.tar -C dist/hitel-room
           cd dist/hitel-room
-          echo 'b779a8d8b25d4143160ae594697ff78e8eb0409bb862c5092af8bc3b2bff93d6  ssai/index.html' | sha256sum -c -
+          echo '053c63773455d1f446042c98490c7d228ade0418b87c0da1dfa07a84bcb47d2a  ssai/index.html' | sha256sum -c -
           find . -type f ! -path './ssai/index.html' -print0 | sort -z | xargs -0 sha256sum >../../unchanged.sha256
           app=../../tools/education-ssam-a2ui/home-review/ssai
           python3 "$app/build.py" ssai
@@ -114,7 +114,7 @@ jobs:
       - name: Verify current live baseline
         run: |
           curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/ssai/?baseline=$GITHUB_RUN_ID" -o /tmp/baseline
-          echo 'b779a8d8b25d4143160ae594697ff78e8eb0409bb862c5092af8bc3b2bff93d6  /tmp/baseline' | sha256sum -c -
+          echo '053c63773455d1f446042c98490c7d228ade0418b87c0da1dfa07a84bcb47d2a  /tmp/baseline' | sha256sum -c -
           curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" | grep -F '6bfd677d5e8ffdbde6e69936e84e4f5148182d5a'
       - id: deploy
         uses: actions/deploy-pages@v4
@@ -123,12 +123,12 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=232c94a&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=ebed412&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              echo "SSAI online at $base/ssai/?v=232c94a"
+              echo "SSAI online at $base/ssai/?v=ebed412"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
