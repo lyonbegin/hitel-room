@@ -30,3 +30,8 @@ html.lesson5 .lesson-ui .entry5 textarea{border:none}
 html.lesson5 .lesson-ui .row5 .level5{font-size:12px}
 html.lesson5 .lesson-ui .status5{font-size:12px}
 
+
+.ssai-tail{min-height:0!important;flex:none;order:100}
+.ssai-tail:empty{display:none}
+.lesson5 .openui-agent-sidebar-container,.lesson5 .openui-agent-sidebar-container__overlay{display:none!important}
+.lesson5 .openui-agent-thread-messages>*{min-height:0!important}

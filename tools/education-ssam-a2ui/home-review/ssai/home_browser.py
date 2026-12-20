@@ -25,7 +25,7 @@ def exercise(page):
     def button(name):
         page.get_by_role('button',name=name,exact=True).first.click()
     def ready(text):
-        page.get_by_text(text,exact=False).first.wait_for()
+        page.get_by_text(text,exact=False).filter(visible=True).first.wait_for()
     def thread(expect_card=True):
         page.locator('.lesson-ui header').wait_for()
         assert page.url.startswith(CHAT),page.url
@@ -81,6 +81,7 @@ def exercise(page):
     assert '강서구' not in original
     button('가까운 순')
     ready('가장 가까운 곳')
+    assert page.locator('.ssai-tail').evaluate('n=>n.parentElement.lastElementChild===n')
     reply('세 번째 업체에 전화해서 아직 구하는지 물어봐')
     ready('마곡 문구점에 문의할 내용')
     button('이 조건 계속 확인')
@@ -93,7 +94,7 @@ def exercise(page):
     ready('마곡 문구점에 문의할 내용')
     page.reload()
     thread()
-    expect(page.get_by_text('강서구에서 오전 3시간 일할 곳 찾아줘',exact=True)).to_have_count(1)
+    expect(page.get_by_text('강서구에서 오전 3시간 일할 곳 찾아줘',exact=True).filter(visible=True)).to_have_count(1)
     page.locator('.sa-list button').first.click()
     button('승인 체험')
     ready('승인 체험을 마쳤어요')

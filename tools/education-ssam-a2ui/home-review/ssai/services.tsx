@@ -43,29 +43,35 @@ export function Services({send}:{send:ReturnType<typeof useServices>}){
   if(!threadId||!messages.length||busy)return
   history.replaceState(null,'','?ssam=1&thread='+encodeURIComponent(threadId))
   const root=document.getElementById('root')!
+  // A portal to a stable tail keeps service controls below newly appended turns.
+  const tail=document.createElement('div')
+  tail.className='ssai-tail'
   function locate(){
    const list=root.querySelector('.openui-agent-thread-messages')||root.querySelector('.openui-agent-thread-scroll-area')
-   if(list)setHost(list)
+   if(list&&list.lastElementChild!==tail)list.append(tail)
+   if(list)setHost(tail)
   }
   locate()
   const observer=new MutationObserver(locate)
   observer.observe(root,{subtree:true,childList:true})
-  return ()=>observer.disconnect()
+  return ()=>{observer.disconnect();tail.remove()}
  },[threadId,id,busy])
  useLayoutEffect(()=>{
   if(!host||busy)return
   // Keep the current question and the start of a long result together on mobile.
   let raf=requestAnimationFrame(()=>{
    const scroll=host.closest('.openui-agent-thread-scroll-area')
-   const question=host.querySelectorAll('.openui-agent-thread-message-user,.openui-shell-thread-message-user')
-   const last=question[question.length-1]
+   const question=scroll?.querySelectorAll('.openui-agent-thread-message-user,.openui-shell-thread-message-user')
+   const last=question?.[question.length-1]
    if(scroll&&last&&host.querySelector('.ssai-services')){
-    scroll.scrollTop+=last.getBoundingClientRect().top-scroll.getBoundingClientRect().top-12
+    const reveal=()=>{if(last.isConnected)scroll.scrollTop+=last.getBoundingClientRect().top-scroll.getBoundingClientRect().top-12}
+    reveal()
+    raf=requestAnimationFrame(reveal)
    }
   })
   return ()=>cancelAnimationFrame(raf)
  },[host,id,busy])
- if(!threadId||busy||!host||!messages.length)return null
+ if(!threadId||busy||!host?.isConnected||!messages.length)return null
  const s=C.fromStorage(), t=C.find(s,threadId)
  if(!t)return null
  const target=C.byId(s,t.target),r=D.recipes[t.key],work=t.key==='work'
@@ -107,6 +113,6 @@ export function Services({send}:{send:ReturnType<typeof useServices>}){
     {external('지도에서 보기','https://map.naver.com/p/search/'+query)}
    </>}
   </div>
-  {t.log.length>0&&<details><summary>처리 기록</summary>{t.log.map((line:string,i:number)=><p key={i}>{line}</p>)}</details>}
+
  </section>,host)
 }
