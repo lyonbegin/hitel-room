@@ -1,0 +1,130 @@
+name: Publish SSAI 6f7def5 to Pages
+on:
+  push:
+    branches: [feature/ssai-from-ssam-20261220]
+    paths: ['.github/workflows/ssai-pages-preview.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: github-pages-hitel-room
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed SSAI sources only
+        uses: actions/checkout@v4
+        with:
+          ref: 6f7def51e2b28e0cb6b5a54b299089bffaddc36a
+          persist-credentials: false
+          sparse-checkout: tools/education-ssam-a2ui/home-review
+      - name: Fetch previous successful Pages site from 6bfd677
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 50586368231
+          github-token: ${{ github.token }}
+          path: snapshot
+      - name: Add only the isolated SSAI HTML to the published tree
+        run: |
+          set -euo pipefail
+          mkdir -p dist/hitel-room
+          tar -xf snapshot/artifact.tar -C dist/hitel-room
+          test -s dist/hitel-room/index.html
+          test -s dist/hitel-room/education/ssam-demo/home-review/index.html
+          test -s dist/hitel-room/education/intelligent-ui/index.html
+          test ! -e dist/hitel-room/ssai
+          find dist/hitel-room -type f -print0 | sort -z | xargs -0 sha256sum > previous.sha256
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          root=Path("tools/education-ssam-a2ui/home-review/ssai")
+          out=Path("dist/hitel-room/ssai")
+          out.mkdir()
+          html=(root/'index.html').read_text()
+          def inline(tag,m):
+              p=(root/m[1]).resolve()
+              assert p.is_relative_to(root.parent.resolve())
+              return f'<{tag}>\n{p.read_text()}\n</{tag}>'
+          html,n=re.subn(r'<link rel="stylesheet" href="(.*?)">',lambda m:inline('style',m),html)
+          html,k=re.subn(r'<script src="(.*?)"></script>',lambda m:inline('script',m),html)
+          assert (n,k)==(4,3)
+          (out/'index.html').write_text(html)
+          PY
+          node tools/education-ssam-a2ui/home-review/ssai/smoke.cjs dist/hitel-room/ssai/index.html
+          sha256sum --quiet -c previous.sha256
+          echo "Unchanged files: $(wc -l < previous.sha256)"
+          sha256sum dist/hitel-room/ssai/index.html
+      - name: Test mobile and desktop browser interactions
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet playwright
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist &
+          trap 'kill $!' EXIT
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser=p.chromium.launch(channel='chrome')
+              for width in (360,390,1280):
+                  page=browser.new_page(viewport={"width":width,"height":844},locale='ko-KR')
+                  errors=[]
+                  page.on('pageerror', lambda error: errors.append(str(error)))
+                  page.set_default_timeout(6000)
+                  page.goto('http://127.0.0.1:8765/hitel-room/ssai/')
+                  assert page.locator('nav button').all_text_contents()==['홈','SSAI','나의 ARS','나의 AI 상담']
+                  def tap(k):
+                      page.locator('[data-a="'+k+'"]').first.click()
+                  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                  tap('task:0')
+                  assert '식당' in page.locator('#request textarea').input_value()
+                  for k in ['go:ars','try:0','route:menu','openlink','pick:0','begin:new','media:영상']:
+                      tap(k)
+                  assert page.locator('nav').is_hidden()
+                  for k in ['handoff','go:consult','go:session/1','join:직접 응대','join:AI 응대','end','go:settings','go:apps']:
+                      tap(k)
+                  assert page.locator('[data-check]').count()>=2
+                  assert not errors, errors
+                  print('CHROME PASS',width)
+                  page.close()
+              browser.close()
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/hitel-room
+  publish:
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}ssai/
+    steps:
+      - name: Verify current live baseline
+        run: |
+          curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" | grep -F '6bfd677d5e8ffdbde6e69936e84e4f5148182d5a'
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Verify anonymous SSAI, home and SSAM requests
+        run: |
+          set -euo pipefail
+          base=https://lyonbegin.github.io/hitel-room
+          for i in $(seq 1 20); do
+            if curl -fsSL --max-time 12 "$base/ssai/?v=6f7def5&check=$i" -o /tmp/ssai && grep -Fq 'ssai.review.v1' /tmp/ssai; then
+              curl -fsSL --retry 3 "$base/" -o /tmp/home
+              curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
+              grep -Fq 'mobile-learning.css' /tmp/ssam
+              test -s /tmp/home
+              echo "SSAI online at $base/ssai/?v=6f7def5"
+              sha256sum /tmp/ssai
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
