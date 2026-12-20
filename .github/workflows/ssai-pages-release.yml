@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 4706217 on GitHub Pages
+name: Release reviewed SSAI 86dec6b on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4706217c2ae913682657799bbe7af7506f6ac5cb
+          ref: 86dec6b0409d56a6e348e7513d7aaec295705b9d
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 50621577308
+          run-id: 50626660357
           github-token: ${{ github.token }}
           path: original
       - name: Build the SSAI home and consultation workspace and verify unrelated pages
@@ -54,7 +54,7 @@ jobs:
           cd dist/hitel-room
           grep -Fq 'b8ef95d12ed84d449698a9ade843adabf89a468b' education/migration-version.json
           if test -f ssai/index.html; then
-            echo '826965579866ef458ae9d4717c760c7cae48eada67112d372aeebb94f53e6b25  ssai/index.html' | sha256sum -c -
+            echo '90a93c1b9933744a4f2f34006ece6eacf400b51931edaf6058deeca391050580  ssai/index.html' | sha256sum -c -
           fi
           find . -type f ! -path './ssai/chat/*' ! -path './ssai/index.html' -print0 | sort -z | xargs -0 sha256sum >../../unchanged.sha256
           app=../../tools/education-ssam-a2ui/home-review/ssai
@@ -98,7 +98,7 @@ jobs:
           code=$(curl -sSL --retry 3 "https://lyonbegin.github.io/hitel-room/ssai/?baseline=$GITHUB_RUN_ID" -w '%{http_code}' -o /tmp/baseline)
           case "$code" in
             404) echo 'SSAI absent from education release' ;;
-            200) echo '826965579866ef458ae9d4717c760c7cae48eada67112d372aeebb94f53e6b25  /tmp/baseline' | sha256sum -c - ;;
+            200) echo '90a93c1b9933744a4f2f34006ece6eacf400b51931edaf6058deeca391050580  /tmp/baseline' | sha256sum -c - ;;
             *) exit 1 ;;
           esac
           curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" -o /tmp/education
@@ -110,13 +110,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=4706217&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=86dec6b&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=4706217" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=4706217"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=86dec6b" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=86dec6b"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
