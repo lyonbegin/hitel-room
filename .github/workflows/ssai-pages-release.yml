@@ -1,4 +1,4 @@
-name: Release reviewed SSAI e1df125 on GitHub Pages
+name: Release reviewed SSAI 807448e on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e1df1259cfb40152022ddffccf1402d40d9c7bf4
+          ref: 807448e2b9bd2aadd40e10324df847380e9177d1
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 50644005893
+          run-id: 50646077205
           github-token: ${{ github.token }}
           path: original
       - name: Build the SSAI home and consultation workspace and verify unrelated pages
@@ -54,13 +54,14 @@ jobs:
           cd dist/hitel-room
           grep -Fq 'b8ef95d12ed84d449698a9ade843adabf89a468b' education/migration-version.json
           if test -f ssai/index.html; then
-            echo '0b7adde380dd37c55d9d88734cba8f8d4e3d43f16467fbe9aae30a1d2e1240c6  ssai/index.html' | sha256sum -c -
+            echo '7171fc574ec4041952f9e2ef1599b9f4d8f5c1adbfa28b55c984c9ea27ed1d0b  ssai/index.html' | sha256sum -c -
           fi
           find . -type f ! -path './ssai/chat/*' ! -path './ssai/index.html' -print0 | sort -z | xargs -0 sha256sum >../../unchanged.sha256
           app=../../tools/education-ssam-a2ui/home-review/ssai
           python3 "$app/build.py" ssai
           python3 "$app/build_chat.py" ../../upstream ../../composer/tools/education-photo-openui/official ssai/chat
           node --check ssai/chat/context.js
+          for asset in home-review/rive.js ssam-assets/rive.wasm ssam-assets/ssam-v5.riv; do test -s "education/ssam-demo/$asset"; done
           mkdir -p ssai/pdfjs
           npm pack --ignore-scripts --silent pdfjs-dist@5.6.205 --pack-destination /tmp
           tar -xzf /tmp/pdfjs-dist-5.6.205.tgz --strip-components=2 -C ssai/pdfjs package/build/pdf.min.mjs package/build/pdf.worker.min.mjs
@@ -76,6 +77,7 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/site.log 2>&1 &
           trap 'kill $!' EXIT
           python3 tools/education-ssam-a2ui/home-review/ssai/home_browser.py
+          python3 tools/education-ssam-a2ui/home-review/ssai/reaction_browser.py
           python3 tools/education-ssam-a2ui/home-review/ssai/browser.py
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -98,7 +100,7 @@ jobs:
           code=$(curl -sSL --retry 3 "https://lyonbegin.github.io/hitel-room/ssai/?baseline=$GITHUB_RUN_ID" -w '%{http_code}' -o /tmp/baseline)
           case "$code" in
             404) echo 'SSAI absent from education release' ;;
-            200) echo '0b7adde380dd37c55d9d88734cba8f8d4e3d43f16467fbe9aae30a1d2e1240c6  /tmp/baseline' | sha256sum -c - ;;
+            200) echo '7171fc574ec4041952f9e2ef1599b9f4d8f5c1adbfa28b55c984c9ea27ed1d0b  /tmp/baseline' | sha256sum -c - ;;
             *) exit 1 ;;
           esac
           curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" -o /tmp/education
@@ -110,13 +112,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=e1df125&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=807448e&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=e1df125" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=e1df125"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=807448e" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=807448e"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
