@@ -42,9 +42,7 @@ with sync_playwright() as p:
 # Test the built 1:1 surface without network access, an API key or payments.
 def check_teacher_roundtrip(browser,base,width):
     import json
-    # Verify the lesson receipt independently of cross-document navigation animations.
-    # Standard motion and character rendering remain enabled in the mobile UI checks below.
-    p=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True,reduced_motion='reduce')
+    p=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True)
     p.set_default_timeout(15000)
     errors=[]; requests=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
