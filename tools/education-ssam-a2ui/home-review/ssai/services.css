@@ -89,3 +89,19 @@ html.lesson5 .lesson-ui .entry5:focus-within{border-color:#294feb;box-shadow:0 3
 html.lesson5 .lesson-ui .send5{background:linear-gradient(136deg,#378dec,#324bff 54%,#6642ed)}
 html.lesson5 .lesson-ui .level5{color:#183fb8;font-weight:650}
 @media(min-width:540px){html.lesson5 #root,html.lesson5 .lesson-ui{width:min(100%,480px)!important}}
+
+/* Keep the original star beside the input even on a long comparison. */
+html.lesson5 .lesson-ui .actor5.tiny{width:40px;bottom:calc(var(--foot5) - 46px)}
+html.lesson5 .lesson-ui .actor5{pointer-events:none}
+html.lesson5 .lesson-ui .status5{gap:5px;line-height:1.25}
+html.lesson5 .lesson-ui .status5 .sa-connect{font-size:12px;color:#2256a3;padding:3px;white-space:nowrap}
+html.lesson5 .lesson-ui .status5 .sa-connect+button{margin-left:0}
+html.lesson5 .lesson-ui .sa-settings{margin:auto;width:min(350px,92vw);max-height:85dvh;border:none;border-radius:22px;padding:22px;color:#1c2c43;background:white;font:14px/1.55 Pretendard,system-ui,sans-serif;box-shadow:0 8px 50px #17233822}
+.sa-settings::backdrop{background:#17233866}
+.sa-settings strong{font-size:19px}
+.sa-settings p,.sa-settings small{display:block;margin:12px 0;white-space:normal;word-break:keep-all}
+.sa-settings input{box-sizing:border-box;width:100%;background:white;color:#132135;border:1px solid #a7b7cc;border-radius:12px;padding:12px;font-size:16px;margin-top:6px}
+.sa-settings form>div{display:flex;justify-content:flex-end;gap:10px}
+html.lesson5 .lesson-ui .status5 .sa-settings button{margin:0;font-size:14px;padding:9px 12px;border-radius:12px}
+html.lesson5 .lesson-ui .sa-settings button[type=submit]{background:#245bed;color:white}
+@media(max-width:360px){html.lesson5 .lesson-ui .status5{padding-left:50px;font-size:11px;gap:2px}}

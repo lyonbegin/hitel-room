@@ -29,7 +29,7 @@ def between(text, start, end, replacement):
 
 for name in ['tutor-questions.json', 'tutor-composer.css']:
     shutil.copy2(teacher / name, dest / name)
-for name in ['services.tsx', 'services.css']:
+for name in ['services.tsx', 'services.css','reactions.tsx']:
     shutil.copy2(here / name, dest / name)
 # This independent page navigates directly. Don't wait for the cross-document
 # transition used by the teacher's original learning environment.
@@ -91,7 +91,7 @@ comp = replace(comp, 'if(rec.current===r)setText(old+Array.from(e.results,(x:any
                '''if(rec.current!==r)return;
  const value=(old+" "+Array.from(e.results,(x:any)=>x[0].transcript).join("")).trim();
  if(once&&value&&e.results[e.resultIndex||0].isFinal){
-   silence();if(!service(value))void processMessage({role:"user",content:value});setText("")
+   silence();last.current={text:value,photos:[]};if(!service(value))void processMessage({role:"user",content:value});setText("")
  }else setText(value)''')
 comp = replace(comp, 'function listen(once=false){', '''useEffect(()=>{
    if(params.has("voice")&&!params.has("thread")&&sessionStorage.getItem("ssai:voice")==="requested"){
@@ -101,6 +101,22 @@ comp = replace(comp, 'function listen(once=false){', '''useEffect(()=>{
   },[]);
   function listen(once=false){''')
 comp = replace(comp, 'running?(answer?"답변을 작성하고 있어요":"생각 중…"):"";', 'running?(answer?"답변을 작성하고 있어요":"생각 중…"):"SSAI 체험판";')
+# Keep the SSAM star art and audio meter. Bind both original event contracts
+# without writing SSAI conversations into school progress records.
+comp = 'import {useReaction,usePlayer,Connection} from "./reactions";import {connectionInfo} from "./pages-transport";\n' + comp
+comp = between(comp,'function Buddy(', ' return <div className="buddy5"', """
+function Buddy({state,x,y}:{state:number,x:number,y:number}){
+ const canvas=useRef<HTMLCanvasElement>(null)
+ const ready=usePlayer(canvas,state,root,x,y)
+""")
+comp = replace(comp,' const service=useServices(setError);',""" const service=useServices(setError);
+ const reaction=useReaction({threadId,latest,running,failed,loading,voice,panel,pending,photos,feedback,error,focus,text,typing,welcome});""")
+comp = between(comp,'<Buddy small=', '/>', '<Buddy state={reaction} x={panel||photos.length?1:0} y={focus||text?1:0}')
+comp = replace(comp,'welcome?"hello":past?"tiny":"mini"', 'welcome&&!focus&&!text&&!photos.length&&!panel&&!failed?"hello":past&&reaction===0?"tiny":"mini"')
+comp = replace(comp,'{welcome&&!voice&&<h1','{welcome&&!voice&&!focus&&!text&&!photos.length&&!panel&&!failed&&<h1')
+comp = replace(comp,'{status}{answer&&!running', '{status}<Connection/>{answer&&!running')
+comp = replace(comp,'{failureMessage(failed)}','{connectionInfo().problem?connectionInfo().detail:failureMessage(failed)}')
+comp = replace(comp,'if(!photos.length && service(prompt))','if(!failed&&!photos.length && service(prompt))')
 (dest / 'tutor-composer.tsx').write_text(comp)
 
 transport = (teacher / 'pages-transport.ts').read_text()
@@ -112,6 +128,15 @@ transport = between(transport, 'const tutorPrompt=', 'const jsonError=', '''cons
 \x60;
 ''')
 transport = between(transport, '  const managed=', '  let response:Response;', '  const managed=false, guidance="";\n')
+transport = between(transport,'  let key="";','  const managed=',"""
+  const key=configuredKey()
+  if(!key){reportConnection(0);return jsonError(connectionInfo().detail,401)}
+  reportConnection(0)
+""")
+transport = replace(transport, 'async function chat(req:Request)', (here/'connection.ts').read_text()+'\nasync function chat(req:Request)')
+transport = replace(transport,'if(!response.ok)return jsonError', 'if(!response.ok)reportConnection(response.status);if(!response.ok)return jsonError')
+transport = replace(transport,'catch(e){return jsonError(req.signal.aborted','catch(e){if(!req.signal.aborted)reportConnection(502);return jsonError(req.signal.aborted')
+transport = replace(transport,'emit({type:"response.completed"})','reportConnection(200);emit({type:"response.completed"})')
 (dest / 'pages-transport.ts').write_text(transport)
 for name in ('wiki', 'image-search', 'street-route'):
     route = dest / f'app/api/{name}/route.ts'
