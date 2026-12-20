@@ -128,6 +128,19 @@ with sync_playwright() as p:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.locator('.kb-materials').evaluate('el=>el.scrollIntoView()')
         page.screenshot(path=f'evidence/ssam-v2-books-{width}.png')
+        # Start from a different catalog course, this time by joining through a room.
+        page.locator('#section-view [data-sc-action=together]').click()
+        page.locator('dialog[open] [data-a=preview]').click()
+        page.locator('dialog[open] [data-a=joinok]').click()
+        page.locator('dialog[open] [data-a^="private:"]').click()
+        page.locator('#myclass [data-lh=start]').first.wait_for()
+        assert '함께 수강' in page.locator('#myclass').inner_text()
+        assert '0 / 28일' in page.locator('#myclass').inner_text()
+        assert page.evaluate("SSAMCourseCatalog.myCourses().some(c=>c.id==='c0031')")
+        page.locator('nav [data-nav=missions]').click()
+        page.locator('main .classpick').first.wait_for()
+        assert page.locator('main .classpick').count()==2
+        print('PASS_ROOM_COURSE_IDENTITY_AND_ALLOWANCE_ROSTER',width,flush=True)
         print('PASS_CURRICULUM_REVERSE_LOOKUP_PROGRESS',width,flush=True)
         assert not errors, errors
         context.close()

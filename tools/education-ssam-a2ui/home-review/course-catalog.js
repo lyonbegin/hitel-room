@@ -456,6 +456,9 @@
   if(!mine||typeof mine!=='object'||Array.isArray(mine))mine={};
   const progressOf=c=>mine[c.id]||{done:[],book:''};
   function persistMine(){writeStore(shelfKey,mine)}
+  function reloadMine(){mine=readStore(shelfKey,{})}
+  addEventListener('pageshow',e=>{if(e.persisted)reloadMine()})
+  addEventListener('storage',e=>{if(e.key===shelfKey){reloadMine();window.SSAMHub?.sync()}})
   function route(r){if($('sheet').open)$('sheet').close();if(currentMobileRoute()===r){redraw();scrollTo(0,0)}else goMobileRoute(r)}
   const open=(c,book='',materials=false)=>{
     if(!materials&&!book&&!isPicking()&&window.SSAMFlow?.openMine(c.id))return;
@@ -485,9 +488,9 @@
     return {id:c.id,title:title(c),subject:c.subject,focus:c.focus,book:book?displayDocTitle(book):'',weeks:weekly(c),enrolled:!!mine[id]};
   }
   function myCourses(){return Object.keys(mine).reverse().map(courseInfo).filter(Boolean)}
-  function ensureMine(id){
+  function ensureMine(id,bookId){
     if(!lookup.has(id))return false;
-    if(!mine[id]){mine[id]={done:[],book:state.selected===id?(state.book||''):''};persistMine()}
+    if(!mine[id]){mine[id]={done:[],book:bookId||(state.selected===id?(state.book||''):'')};persistMine()}
     return true;
   }
   function localDate(d){
@@ -568,8 +571,9 @@
   function picksFor(p){
     const level={초:'초등',중:'중등',고:'고등'}[p?.level],sub=profileSubject(p?.academy)?.subject,grade=Number(p?.grade);
     const priorities=['c0031','c1261','c1273','c0078','c1243','s0029','c0034','c0032'];
-    const score=c=>(c.subject===sub?20:0)+(c.level===level?18:0)+(c.grade===grade&&c.level===level?25:0)+(refs(c).length?14:0)+(c.sources.length?3:0)+(priorities.includes(c.id)?12-priorities.indexOf(c.id):0);
-    const all=courses.filter(c=>homeGoal==='맞춤'||c.goals.includes(homeGoal)).sort((a,b)=>score(b)-score(a));
+    const recent=Object.values(window.SSAMLearning?.get()?.tasks||{}).filter(t=>t.review&&t.at).sort((a,b)=>b.at-a.at)[0]
+    const score=c=>(recent?.subject===c.subject?15:0)+(c.subject===sub?20:0)+(c.level===level?18:0)+(c.grade===grade&&c.level===level?25:0)+(refs(c).length?14:0)+(c.sources.length?3:0)+(priorities.includes(c.id)?12-priorities.indexOf(c.id):0);
+    const all=courses.filter(c=>!mine[c.id]&&(homeGoal==='맞춤'||c.goals.includes(homeGoal))).sort((a,b)=>score(b)-score(a));
     const pick=[];
     for(const c of all)if(!pick.some(x=>x.subject===c.subject&&x.focus===c.focus)&&pick.length<4)pick.push(c);
     return pick;
@@ -641,7 +645,7 @@
   }
   function handle(b){
     const a=b.dataset.scAction,id=b.dataset.scId,c=lookup.get(state.selected)||courses[0];
-    if(a==='together'){window.SSAMFlow.join(courseInfo(id));return true}
+    if(a==='together'){window.SSAMFlow.join({...courseInfo(id),bookId:chosen(c)?.[0],book:chosen(c)?displayDocTitle(chosen(c)):''});return true}
     if(a==='schedule'&&!isPicking()){goMobileRoute('learning/0/plan');return true}
     if(a==='mission-cancel'){clearPick();route('missions');return true}
     if(a==='mission-pick'||a==='mission-open'||a==='schedule'){

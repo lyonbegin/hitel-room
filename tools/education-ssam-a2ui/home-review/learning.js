@@ -23,6 +23,12 @@ const records=h=>Object.values(h.tasks).sort((a,b)=>b.date.localeCompare(a.date)
 function sync(){
  const cat=window.SSAMCourseCatalog
  if(!cat)return
+ // A room may be the first place the student joins a catalog course.
+ const bank=L.catalog()
+ for(const i of L.rooms()){
+  const c=bank[i]
+  if(c?.ref?.startsWith('cat-'))cat.ensureMine(c.ref.slice(4),c.bookId)
+ }
  const mine=cat.myCourses().map(c=>({ref:'cat-'+c.id,title:c.title,book:c.book,subject:c.subject,goal:c.focus||c.title,units:cat.dailyPlan(c.id)}))
  for(const t of records(L.get(0)).filter(t=>t.status==='done'&&t.unit)){
   const c=L.catalog()[t.id],v=mine.find(x=>x.ref===c?.ref),u=v?.units.find(x=>x.id===t.unit)
@@ -162,10 +168,10 @@ function render(){
  document.querySelector('nav').inert=false
  document.querySelectorAll('nav [data-nav]').forEach(b=>b.dataset.nav==='my-class'?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))
  const pages={today,teachers,teacher,plan,records:historyList,notes,result,review:()=>historyList(true),reports}
- const back=view==='teacher'?'teachers':['result','review','reports','notes'].includes(view)?'records':view==='result'?'today':'today'
+ const back=view==='teacher'?'teachers':['result','review','reports','notes'].includes(view)?'records':'today'
  const current=view==='teacher'?'teachers':['result','review','reports','notes'].includes(view)?'records':view
  root.innerHTML='<div class="lh-head">'+(view==='today'?'<h1>나의 수업</h1>':link(back,'‹','','back')+'<h1>'+E(labels[view]||({teacher:'쌤 상세',result:'수업 기록'})[view]||'나의 수업')+'</h1>')+'<button data-nav-menu aria-label="전체 메뉴">☰</button></div>'+
- (g?'<div class="lh-demo">체험 예시 '+g+' · 실제 기록과 분리됨 '+'<a href="#learning">내 학습으로</a></div>':'')+
+ (g?'<div class="lh-demo">체험 예시 '+g+' · 실제 기록과 분리됨 '+'<a href="#learning">나의 수업으로</a></div>':'')+
  '<div class="lh-tabs">'+Object.entries(labels).slice(0,4).map(([k,s])=>link(k,s,'',k===current?'active':'')).join('')+'</div>'+
  (Object.hasOwn(pages,view)?pages[view]:today)()+
  '<div class="lh-more">'+Object.entries(labels).slice(4).map(([k,s])=>link(k,s+' ›')).join('')+'</div><div id="lh-live" role="status"></div>'
@@ -177,10 +183,13 @@ function home(){
  L.report(0,state)
  const t=rows.find(t=>t.status==='waiting')||rows.find(t=>t.status!=='done')||rows[0]
  notice.hidden=false
- notice.innerHTML=t?'<a href="'+L.route(0,'result',t.uid)+'">'+avatar(t)+'<span><b>'+E(t.teacher)+'쌤 · 오늘 '+L.doneCount(rows)+'/'+rows.length+'</b><small>'+E(t.pending||t.feedback||t.request)+'</small></span>›</a>':''
+ notice.innerHTML=t?'<a href="'+(t.status==='done'?L.route(0,'result',t.uid):L.route(0,'teacher',t.id))+'">'+avatar(t)+'<span><b>'+E(t.teacher)+'쌤 · 오늘 '+L.doneCount(rows)+'/'+rows.length+'</b><small>'+E(t.pending||t.feedback||t.request)+'</small></span>›</a>':''
  if(!t)notice.innerHTML='<a href="'+(state.ids.length?'#learning/0/plan':'#academies')+'">'+avatar({subject:'수학'})+'<span><b>'+(state.ids.length?'다음 수업 확인하기':'첫 쌤을 선택해 보세요')+'</b><small>'+(state.ids.length?'학습 계획에서 다음 목표를 확인해요.':'과목과 공부 목표에 맞는 쌤을 찾아요.')+'</small></span>›</a>'
  if(t)notice.innerHTML+='<a href="#learning"><span>'+E(t.title)+'</span><b>나의 수업 ›</b></a>'
- if(m&&m.phase!=='new')notice.innerHTML+='<a href="./weekly/#missions">이번 주 용돈 약속 · '+Week.total(Week.approved(m)).toLocaleString()+'원　›</a>'
+ if(m&&m.phase!=='new'){
+  const pending=m.phase==='pending',amount=Week.total(pending?m.people:Week.approved(m))
+  notice.innerHTML+='<a href="./weekly/#missions">'+(pending?'승인 대기 중인 용돈':'이번 주 용돈 약속')+' · '+amount.toLocaleString()+'원　›</a>'
+ }
 }
 function showNote(s){const el=$('lh-live');if(el){el.innerText=s;setTimeout(()=>el.innerText='',2500)}}
 function interact(e){
@@ -243,6 +252,14 @@ function interact(e){
  else{render();showNote(feedback)}
 }
 root.addEventListener('click',interact)
+// A direct tap in a selected class resumes that lesson. Elsewhere the tutor stays open for free questions.
+document.querySelector('nav a.tutor').addEventListener('click',e=>{
+ if(currentMobileRoute()!=='learning'||view!=='teacher'||e.ctrlKey||e.metaKey||e.shiftKey)return
+ const row=L.prepare(g).rows.find(r=>r.id===+id&&r.status!=='done')
+ if(!row)return
+ e.preventDefault()
+ location.assign(L.start(g,row))
+})
 function refresh(){if(currentMobileRoute()==='learning')render();else home()}
 let lastDay=L.day()
 function rollover(){

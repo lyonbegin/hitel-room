@@ -18,7 +18,7 @@ window.SSAMFlow=(()=>{
   return true
  }
  function join(c){
-  const i=L.reserve({ref:'cat-'+c.id,title:c.title,subject:c.subject,book:c.book,goal:c.focus||c.title})
+  const i=L.reserve({ref:'cat-'+c.id,title:c.title,subject:c.subject,book:c.book,bookId:c.bookId,goal:c.focus||c.title})
   if(i!==null)location.assign('./weekly/?join='+i+'#together')
  }
  const button=(a,i,s)=>'<button class="nav-menu-item" data-flow="'+a+'" data-id="'+i+'">'+esc(s)+'</button>'
@@ -61,6 +61,8 @@ window.SSAMFlow=(()=>{
    location.assign(L.start(0,r,true,m))
   }
  })
+ $('sheet').addEventListener('cancel',()=>{selected=null})
+ $('close').addEventListener('click',()=>{selected=null})
  addEventListener('hashchange',()=>{
   if(!['academies','academy-detail','learning'].includes(currentMobileRoute()))selected=null
  })

@@ -204,6 +204,7 @@ const dateStrip=()=>'<div class="datebar">'+days.map((d,i)=>{
  return b('schedule:'+i,d+'<b>'+(complete?icon('ok'):!a.length?'–':Number(add(m.week,i).slice(-2)))+'</b>',(i===m.day?'current ':'')+(complete?'complete':i<m.day?'behind':''))
 }).join('')+'</div>'
 function courseWrap(finished){
+ if(!group)return ''
  if(m.part%4!==3)return ''
  const results=m.history.filter(r=>r.week<m.week).slice(0,3)
  const count=results.filter(r=>r.ok).length+(finished&&m.phase==='won'?1:0)
@@ -317,7 +318,7 @@ function progressRows(tasks){
 }
 function report(r){
  display(heading('주간 기록','go:records'),hero(span(r.week),r.percent+'% 달성',r.ok?'약속한 용돈 '+won(total(r.pay)):'목표 미달 · 지급 요청 없음')+
-  desc('학습 결과','')+progressRows(r.tasks)+line('마친 목표',r.tasks.filter(t=>t.done).length+' / '+r.tasks.length+'개')+sub(r.ok?'주간 학습을 모두 마쳤어요. 다음 주에도 같은 리듬으로 이어 가요.':'어려웠던 과제는 다음 계획에서 분량을 조정해 보세요.')+
+  desc('약속 달성 현황',link('hub:records','나의 수업에서 결과 보기'))+(group?progressRows(r.tasks):'')+line('마친 목표',r.tasks.filter(t=>t.done).length+' / '+r.tasks.length+'개')+sub(r.ok?'주간 학습을 모두 마쳤어요. 다음 주에도 같은 리듬으로 이어 가요.':'어려웠던 과제는 다음 계획에서 분량을 조정해 보세요.')+
   (r.ok?desc('후원자별 내역','')+payments(r,+arg):''))
 }
 function family(){
@@ -529,7 +530,14 @@ document.addEventListener('click',e=>{
  const item=e.target.closest('[data-m]');if(!item)return
  control(...item.dataset.m.split(':'))
 })
-window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){m=JSON.parse(e.newValue);render()}})
+window.addEventListener('storage',e=>{
+ if(e.key===key&&e.newValue){m=JSON.parse(e.newValue);render();return}
+ if(!group&&['ssam-hub-v1-0','ssam-linked-courses-v1','ssam-week-2'].includes(e.key)){
+  courses.splice(0,courses.length,...L.courses())
+  if(e.key==='ssam-week-2')state=L.read(e.key,{rooms:[]})
+  if(['missions','support','family'].includes(page)&&!dlg.open)render()
+ }
+})
 window.addEventListener('pageshow',e=>{if(e.persisted){group=-1;route()}})
 window.addEventListener('hashchange',route)
 function navigate(n){
