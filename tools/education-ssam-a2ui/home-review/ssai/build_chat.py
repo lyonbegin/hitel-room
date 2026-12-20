@@ -103,7 +103,7 @@ comp = replace(comp, 'function listen(once=false){', '''useEffect(()=>{
 comp = replace(comp, 'running?(answer?"답변을 작성하고 있어요":"생각 중…"):"";', 'running?(answer?"답변을 작성하고 있어요":"생각 중…"):"SSAI 체험판";')
 # Keep the SSAM star art and audio meter. Bind both original event contracts
 # without writing SSAI conversations into school progress records.
-comp = 'import {useReaction,usePlayer,Connection} from "./reactions";import {connectionInfo} from "./pages-transport";\n' + comp
+comp = 'import {useReaction,usePlayer} from "./reactions";import {canSend} from "./pages-transport";\n' + comp
 comp = between(comp,'function Buddy(', ' return <div className="buddy5"', """
 function Buddy({state,x,y}:{state:number,x:number,y:number}){
  const canvas=useRef<HTMLCanvasElement>(null)
@@ -114,9 +114,20 @@ comp = replace(comp,' const service=useServices(setError);',""" const service=us
 comp = between(comp,'<Buddy small=', '/>', '<Buddy state={reaction} x={panel||photos.length?1:0} y={focus||text?1:0}')
 comp = replace(comp,'welcome?"hello":past?"tiny":"mini"', 'welcome&&!failed?"hello":past&&reaction===0?"tiny":"mini"')
 comp = replace(comp,'{welcome&&!voice&&<h1','{welcome&&!voice&&!failed&&<h1')
-comp = replace(comp,'{status}{answer&&!running', '{status}<Connection/>{answer&&!running')
-comp = replace(comp,'{failureMessage(failed)}','{connectionInfo().problem?connectionInfo().detail:failureMessage(failed)}')
-comp = replace(comp,'if(!photos.length && service(prompt))','if(!failed&&!photos.length && service(prompt))')
+comp = between(comp,'function failureMessage(', 'async function preparePhoto(', '')
+comp = between(comp,' {failed&&<div role="alert">',' {error&&<div role="alert">','')
+comp = replace(comp,' const service=useServices(setError);',''' const service=useServices(setError);
+ const [unsent,markUnsent]=useState(false);
+ useEffect(()=>{markUnsent(false)},[key,text,photos,latest?.id]);''')
+comp = replace(comp,'if(failed&&latest?.role==="user")','''if(!canSend()){markUnsent(true);return}
+    markUnsent(false);
+    if(failed&&latest?.role==="user")''')
+comp = replace(comp,'if(!service(value))void processMessage({role:"user",content:value});setText("")',
+               '''if(!service(value)){
+     if(!canSend()){setText(value);return}
+     void processMessage({role:"user",content:value})
+   }setText("")''')
+comp = replace(comp,'{status}{answer&&!running','{(unsent||failed)&&!running&&!voice?"전송 안 됨":status}{answer&&!running')
 (dest / 'tutor-composer.tsx').write_text(comp)
 
 transport = (teacher / 'pages-transport.ts').read_text()
@@ -130,13 +141,9 @@ transport = between(transport, 'const tutorPrompt=', 'const jsonError=', '''cons
 transport = between(transport, '  const managed=', '  let response:Response;', '  const managed=false, guidance="";\n')
 transport = between(transport,'  let key="";','  const managed=',"""
   const key=configuredKey()
-  if(!key){reportConnection(0);return jsonError(connectionInfo().detail,401)}
-  reportConnection(0)
+  if(!key)return jsonError("Unavailable",401)
 """)
 transport = replace(transport, 'async function chat(req:Request)', (here/'connection.ts').read_text()+'\nasync function chat(req:Request)')
-transport = replace(transport,'if(!response.ok)return jsonError', 'if(!response.ok)reportConnection(response.status);if(!response.ok)return jsonError')
-transport = replace(transport,'catch(e){return jsonError(req.signal.aborted','catch(e){if(!req.signal.aborted)reportConnection(502);return jsonError(req.signal.aborted')
-transport = replace(transport,'emit({type:"response.completed"})','reportConnection(200);emit({type:"response.completed"})')
 (dest / 'pages-transport.ts').write_text(transport)
 for name in ('wiki', 'image-search', 'street-route'):
     route = dest / f'app/api/{name}/route.ts'

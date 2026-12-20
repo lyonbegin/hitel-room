@@ -52,19 +52,23 @@ with sync_playwright() as p:
     field=page.locator('.lesson-ui textarea')
     field.fill('왜 하늘은 푸른색인가요')
     button('보내기')
-    alert=page.locator('.foot5 [role=alert]').first
-    expect(alert).to_contain_text('연결 정보가 없어요')
+    def clean():
+        assert not page.locator('.sa-connect,.sa-settings,input[type=password],.foot5 [role=alert]').count()
+        for item in ('개인 API 키','AI 연결 설정','재시도','그대로 보관돼요'):
+            expect(page.locator('body')).not_to_contain_text(item)
+    expect(page.locator('.status5')).to_contain_text('전송 안 됨')
     expect(field).to_have_value('왜 하늘은 푸른색인가요')
     assert not page.evaluate('window.attempts')
+    clean()
     for value in ('offline-reject','offline-test'):
-        button('AI 연결 설정')
-        page.locator('.sa-settings input').fill(value)
-        button('이번 대화에 적용')
-        button('재시도')
+        page.evaluate("v=>localStorage.setItem('hitel-photo-dev-api-key-v1',v)",value)
+        button('보내기')
         if value=='offline-reject':
-            expect(alert).to_contain_text('인증이 거부')
-    expect(page.locator('.sa-connect')).to_have_text('AI 연결됨')
+            page.wait_for_function('window.attempts===1')
+            expect(field).to_have_value('왜 하늘은 푸른색인가요')
+            clean()
     page.get_by_text('연결 복구 확인',exact=False).first.wait_for()
-    assert page.evaluate("window.attempts===2 && !JSON.stringify(localStorage).includes('offline-test') && !JSON.stringify(sessionStorage).includes('offline-test')")
-    print('PASS original star animation, service feedback, speech and offline AI retry',flush=True)
+    clean()
+    assert page.evaluate('window.attempts===2')
+    print('PASS original star, no credential prompts or retry banner, intact drafts and existing transport',flush=True)
     b.close()

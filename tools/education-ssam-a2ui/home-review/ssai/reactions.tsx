@@ -1,5 +1,4 @@
 import React,{useEffect,useRef,useState} from "react"
-import {connectionInfo,setTemporaryKey} from "./pages-transport"
 
 // SSAM Reaction inputs, in the order compiled into ssam-v5.riv.
 const poses=["idle","welcome","explore","explain","select","celebrate","encourage","ready"]
@@ -97,32 +96,4 @@ export function usePlayer(canvas:React.RefObject<HTMLCanvasElement|null>,state:n
    }
  },[ready,state,lookX,lookY])
  return ready
-}
-
-export function Connection(){
- const dialog=useRef<HTMLDialogElement>(null)
- const [info,update]=useState(connectionInfo)
- useEffect(()=>{
-   const sync=()=>update(connectionInfo())
-   window.addEventListener("ssai:connection",sync)
-   window.addEventListener("storage",sync)
-   return ()=>{window.removeEventListener("ssai:connection",sync);window.removeEventListener("storage",sync)}
- },[])
- return <><button type="button" className="sa-connect" aria-label="AI 연결 설정" onClick={()=>{update(connectionInfo());dialog.current?.showModal()}}>{info.label}</button>
- <dialog ref={dialog} className="sa-settings" aria-label="AI 연결 설정" onClose={()=>dialog.current?.querySelector("form")?.reset()}>
-  <form onSubmit={e=>{
-    e.preventDefault()
-    const field=e.currentTarget.querySelector("input")!
-    if(!field.value.trim())return
-    setTemporaryKey(field.value.trim());field.value="";dialog.current?.close()
-  }}>
-   <strong>AI 연결 설정</strong>
-   <p>{info.detail}</p>
-   <p>자유 대화와 사진 분석은 OpenAI API를 사용하며 비용이 발생할 수 있어요. 질문과 대화 내용, 첨부 사진은 전송할 때 OpenAI로 전달돼요.</p>
-   <label>개인 API 키<input type="password" autoComplete="off" spellCheck={false} required placeholder="이 화면에서만 사용" /></label>
-   <small>입력한 키는 저장하지 않아요. 새로고침하거나 채팅을 나가면 사라져요. 기존 연결 정보는 변경되지 않아요.</small>
-   {info.temporary&&<button type="button" onClick={()=>setTemporaryKey("")}>임시 키 해제</button>}
-   <div><button type="button" onClick={()=>dialog.current?.close()}>닫기</button><button type="submit">이번 대화에 적용</button></div>
-  </form>
- </dialog></>
 }
