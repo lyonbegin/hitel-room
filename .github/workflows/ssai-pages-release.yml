@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 6f7def5 on GitHub Pages
+name: Release reviewed SSAI bbb4a78 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -13,36 +13,104 @@ jobs:
   preview:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bbb4a78dc5f7e7698d271bd3ce5a1980a3734009
+          persist-credentials: false
+          sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 50586368231
+          run-id: 50606035057
           github-token: ${{ github.token }}
           path: original
-      - uses: actions/download-artifact@v4
-        with:
-          name: github-pages
-          run-id: 50605768299
-          github-token: ${{ github.token }}
-          path: reviewed
-      - name: Add the exact Chrome-tested SSAI page only
+      - name: Bundle the SSAI route change and verify all other paths
+        id: build
         run: |
           set -euo pipefail
-          mkdir site
-          tar -xf original/artifact.tar -C site
-          test -s site/index.html
-          test -s site/education/ssam-demo/home-review/index.html
-          test ! -e site/ssai
-          find site -type f -print0 | sort -z | xargs -0 sha256sum > originals.sha256
-          mkdir site/ssai
-          tar -xOf reviewed/artifact.tar ./ssai/index.html >site/ssai/index.html
-          echo 'dca1235e9610831613073e9dafbc609cdf91974cb6da62d8789f3018e88c680c  site/ssai/index.html' | sha256sum -c -
-          sha256sum --quiet -c originals.sha256
-          echo "Unchanged files: $(wc -l < originals.sha256)"
+          mkdir -p dist/hitel-room
+          tar -xf original/artifact.tar -C dist/hitel-room
+          cd dist/hitel-room
+          echo 'dca1235e9610831613073e9dafbc609cdf91974cb6da62d8789f3018e88c680c  ssai/index.html' | sha256sum -c -
+          find . -type f ! -path './ssai/index.html' -print0 | sort -z | xargs -0 sha256sum >../../unchanged.sha256
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path('../../tools/education-ssam-a2ui/home-review/ssai')
+          out=Path('ssai/index.html')
+          assert 'href="../../intelligent-ui/?ssam=1"' in Path('education/ssam-demo/home-review/index.html').read_text()
+          source=out.read_text()
+          marker='/* SSAM home-review adaptation.'
+          assert source.count(marker)==1
+          before,rest=source.split(marker)
+          _,after=rest.split('</script>',1)
+          js=(root/'app.js').read_text()
+          assert js.startswith(marker) and '</script>' not in js
+          out.write_text(before+js+'\n</script>'+after)
+          PY
+          node ../../tools/education-ssam-a2ui/home-review/ssai/smoke.cjs ssai/index.html
+          sha256sum --quiet -c ../../unchanged.sha256
+          echo "Unchanged files: $(wc -l <../../unchanged.sha256)"
+          echo "digest=$(sha256sum ssai/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Check every task destination with Chrome without sending a prompt
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet playwright
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/site.log 2>&1 &
+          trap 'kill $!' EXIT
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          base='http://127.0.0.1:8765/hitel-room/'
+          with sync_playwright() as p:
+              browser=p.chromium.launch(channel='chrome')
+              page=browser.new_page(viewport={'width':390,'height':844})
+              page.set_default_timeout(7000)
+              page.goto(base+'education/ssam-demo/home-review/?browse=1',wait_until='domcontentloaded')
+              ssam=page.locator('nav a.tutor').first.evaluate('a=>a.href').replace(base,'https://lyonbegin.github.io/hitel-room/')
+              assert ssam=='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1',ssam
+              print('SSAM reference',ssam)
+              page.route('https://lyonbegin.github.io/**',lambda route:route.fulfill(status=200,content_type='text/html',body='Destination probe'))
+              errors=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              def open_page(r='home'):
+                  page.goto(base+'ssai/?test=1#'+r)
+              def tap(action):
+                  page.locator('[data-a="'+action+'"]').first.click()
+              def check(locator,expected=ssam):
+                  locator.click()
+                  page.wait_for_url(expected)
+                  assert page.url==expected,page.url
+              for r,total in [('home',13),('tasks',24)]:
+                  for i in range(total):
+                      open_page(r)
+                      cards=page.locator('[data-a^="task:"]')
+                      assert cards.count()==total
+                      check(cards.nth(i))
+                  print('CHROME PASS',r,total)
+              for sel in ['.brand','.search .ai','nav [data-nav="chat"]','#learn-home a','[data-a="photo"]']:
+                  open_page()
+                  check(page.locator(sel),ssam+('&photo=1' if 'photo' in sel else ''))
+              for r in ['chat','job/0']:
+                  open_page(r)
+                  page.wait_for_url(ssam)
+              open_page('ars')
+              for a in ['try:0','route:menu','openlink','pick:0']:
+                  tap(a)
+              check(page.locator('[data-a="begin:new"]'))
+              open_page('home')
+              page.locator('#find input').fill('부산행')
+              page.locator('#find input').press('Enter')
+              check(page.locator('[data-a="custom"]'))
+              assert not errors, errors
+              print('CHROME PASS menu, photo, previous links, ARS and search')
+              browser.close()
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: dist/hitel-room
   publish:
     needs: preview
     runs-on: ubuntu-latest
@@ -65,13 +133,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=6f7def5&check=$i" -o /tmp/ssai && grep -Fq 'ssai.review.v1' /tmp/ssai; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=bbb4a78&check=$i" -o /tmp/ssai && grep -Fq 'function openTutor(' /tmp/ssai; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              echo "SSAI online at $base/ssai/?v=6f7def5"
-              echo 'dca1235e9610831613073e9dafbc609cdf91974cb6da62d8789f3018e88c680c  /tmp/ssai' | sha256sum -c -
+              echo "SSAI online at $base/ssai/?v=bbb4a78"
+              echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
             sleep 5
