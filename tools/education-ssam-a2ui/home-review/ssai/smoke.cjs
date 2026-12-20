@@ -9,7 +9,7 @@ let hash='',waiting=false
 Object.defineProperty(location,'hash',{get:()=>hash,set:s=>{hash='#'+s;waiting=true}})
 const listen=(kind,fn)=>{handlers[kind]=fn}
 const document={addEventListener:listen,getElementById:element,querySelector:element}
-const env={document,location,scrollTo(){},setTimeout(){},clearTimeout(){},addEventListener:listen,console,btoa,atob,
+const env={document,location,sessionStorage:{setItem(){}},scrollTo(){},setTimeout(){},clearTimeout(){},addEventListener:listen,console,btoa,atob,
  localStorage:{removeItem(k){delete storage[k]},setItem(k,v){storage[k]=v},getItem(k){return storage[k]}},
  FormData:class{constructor(f){this.f=f.values}get(k){return this.f[k]}getAll(k){return this.f[k]||[]}has(k){return k in this.f}}}
 env.window=env

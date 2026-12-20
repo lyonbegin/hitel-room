@@ -2,6 +2,7 @@
 voice, image composer and transport as the SSAM menu. Work in a disposable checkout.
 Only the ssai/chat/ output is published. No change to the teaching app or its data.
 """
+import hashlib
 import json
 import shutil
 import subprocess
@@ -30,7 +31,11 @@ for name in ['tutor-questions.json', 'tutor-composer.css']:
     shutil.copy2(teacher / name, dest / name)
 for name in ['services.tsx', 'services.css']:
     shutil.copy2(here / name, dest / name)
-with (dest / 'tutor-composer.css').open('a') as css:
+# This independent page navigates directly. Don't wait for the cross-document
+# transition used by the teacher's original learning environment.
+theme = dest / 'tutor-composer.css'
+theme.write_text(theme.read_text().replace('@view-transition { navigation: auto; }',''))
+with theme.open('a') as css:
     css.write('\n' + (teacher / 'tutor-mobile-theme.css').read_text())
 
 # The SSAI thread has separate drafts, history, prompt and back navigation.
@@ -62,7 +67,7 @@ comp = between(comp, ' useEffect(()=>{\n   if(!threadId||running||failed||latest
                ' const service=useServices(setError);\n')
 comp = replace(comp, 'if(requested){', 'if(requested&&(window as any).SSAIChat.threads().some((t:any)=>t.id===requested)){')
 comp = between(comp, 'if(lesson){location.href=root+', '}}><ChevronLeft/>',
-               'if(document.referrer.startsWith(location.origin+"/hitel-room/ssai/")&&history.length>1)history.back();else location.href="../#home"')
+               'if(document.referrer.startsWith(location.origin+"/hitel-room/ssai/")&&history.length>1)history.back();else location.replace("../#home")')
 comp = replace(comp, 'silence();P("");last.current={text,photos};', '''silence();P("");last.current={text,photos};
     if(!photos.length && service(prompt)){setText("");return;}''')
 comp = replace(comp, '<header><button aria-label="뒤로"', '<Services send={service}/><header><button aria-label="뒤로"')
@@ -76,7 +81,8 @@ comp = replace(comp, 'if(rec.current===r)setText(old+Array.from(e.results,(x:any
    silence();if(!service(value))void processMessage({role:"user",content:value});setText("")
  }else setText(value)''')
 comp = replace(comp, 'function listen(once=false){', '''useEffect(()=>{
-   if(params.has("voice")&&!params.has("thread")){
+   if(params.has("voice")&&!params.has("thread")&&sessionStorage.getItem("ssai:voice")==="requested"){
+    sessionStorage.removeItem("ssai:voice");
     history.replaceState(null,"","?ssam=1");listen(true)
    }
   },[]);
@@ -123,7 +129,6 @@ if worker.exists():
 modules=['catalog.js','switchboard.js','academy.js','discover.js','dialogue.js']
 (target/'context.js').write_text('(()=>{\n'+'\n'.join((here/name).read_text() for name in modules)
                                 +'\nObject.assign(window,{SSAIChat,Discovery})\n})()')
-import hashlib
 rev=hashlib.sha256(b''.join((target/name).read_bytes() for name in ('context.js','app.js','app.css'))).hexdigest()[:12]
 (target/'index.html').write_text(f'''<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

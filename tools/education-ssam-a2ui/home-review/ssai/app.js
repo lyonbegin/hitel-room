@@ -78,6 +78,7 @@ function openTutor(id='',mode='',replace=false,prompt=''){
   url+='&'+mode+'=1'
   const text=$('find')?.elements?.q?.value||prompt
   try{
+   if(mode==='voice')sessionStorage.setItem('ssai:voice','requested')
    if(text)sessionStorage.setItem('ssai:draft:free',JSON.stringify({text}))
   }catch{toast('입력한 문장을 저장하지 못했어요.');return}
  }

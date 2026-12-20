@@ -23,7 +23,7 @@ const intent=q=>/상담사/.test(q)?'ai':/ars/i.test(q)?'ars':/전화번호|연�
 function setTarget(t,e){
  t.target=e.id;t.first=e.name;t.phone=e.phone||'';t.key=e.type==='phone'?'call':'general'
  t.status=e.type==='ai'?'AI 상담':e.type==='ars'?'보이는 ARS':'전화 문의'
- delete t.directory;delete t.context;delete t.advisorRequest;delete t.submenu
+ delete t.directory;delete t.context;delete t.advisorRequest;delete t.submenu;delete t.version
 }
 function refresh(t){
  const {rows,removed,closed}=D.results(t)
@@ -37,14 +37,16 @@ function refresh(t){
 function create(s,text,options={}){
  const h=s.hub??={tickets:[],recent:[],pinned:[],contacts:[]}
  const target=options.target?byId(s,options.target):!options.key&&!options.directory&&nameMatch(s,text)
- const key=options.key||((target||options.directory)?'general':phone(text)?'call':D.pathFor(text))
+ const lookup=!target&&!options.directory&&/전화번호|연락처|영업시간|병원|업체/.test(text)
+ const key=options.key||((target||options.directory||lookup)?'general':phone(text)?'call':D.pathFor(text))
  const t={id:M.uid(),updated:Date.now(),text,key,log:[],sources:[...R[key].sources],...D.defaults(key,text),
   watch:key==='work'&&/계속|매일|새로/.test(text),status:'대화 중',...options}
  if(target){
   setTarget(t,target)
   h.recent=[target.id,...h.recent.filter(x=>x!==target.id)].slice(0,16)
  }else if(phone(text)){t.phone=phone(text);t.first=text}
- else if(!options.key&&!options.directory&&intent(text))t.directory=intent(text)
+ else if(!options.key&&!options.directory&&intent(text)&&(!lookup||/^(내 )?(전화번호|연락처)( 목록)?$/.test(text)))t.directory=intent(text)
+ if(!target&&!options.key&&!options.directory&&/^(병원|의료|가까운 병원|주변 병원)$/.test(text))t.directory='phone'
  if(key==='work'){
   if(!/구(?:에서|에|\s|$)/.test(text))t.first=h.area||'강서구'
   if(!/원/.test(text))t.second=''
@@ -52,7 +54,7 @@ function create(s,text,options={}){
  if(key==='meal')t.first=text.match(/([가-힣]+구)(?=에서|에|\s)/)?.[1]||h.area||'강서구'
  if(key==='call'&&!t.first)t.first=text.match(/^(.+?)(?:에|로)\s*(?:전화|연락)/)?.[1]||''
  if(key==='call'&&t.first)t.phone=phone(t.first)
- if(!['general','call'].includes(t.key)){refresh(t);t.status='비교 중'}
+ if(!['general','call'].includes(t.key))t.status=missing(t)?'대화 중':'비교 중'
  if(options.task!=null)t.title=TASKS[options.task]?.[2]
  h.tickets.unshift(t)
  return t
@@ -108,7 +110,10 @@ function begin(id){
  if(!t)return
  const previous=read(messagesKey(id),[])
  if(previous.length)return
- const intro=describe(s,t)
+ const e=byId(s,t.target)
+ const detail=e?.type==='ai'&&t.text.replace(e.name,'').trim()
+ const intro=detail&&/예약|시간|[0-9]명|[0-9]시|알려|문의|언제|가능/.test(detail)
+  ?advisor(s,t,e,detail):describe(s,t)
  const details=t.legacy?.length?t.legacy.join('\n'):t.log.length?[conditions(t),...t.log.slice(0,5)].filter(Boolean).join('\n'):''
  save(s,t,pair(t.text,[intro,details].filter(Boolean).join('\n')))
 }
@@ -214,14 +219,14 @@ function respond(s,t,q,action='',value=''){
   if(p.second)t.second=p.second
   if(p.first)t.first=p.first
   if(!p.second&&!p.first)return null
- }else if(t.key==='work'&&/구|시간|오전|오후|원|계속/.test(q)){
+ }else if(t.key==='work'&&(/구|시간|오전|오후|원|계속/.test(q)||R.work.sources.some(src=>q.includes(src)))){
   const opts=D.defaults('work',q)
-  if(q.includes('구'))t.first=opts.first
+  if(/[가-힣]+구(?=에서|에|의|\s|$)/.test(q))t.first=opts.first
   if(q.includes('시간'))t.duration=opts.duration
   if(q.includes('원'))t.second=opts.second
   if(/오전|오후|전체/.test(q))t.period=opts.period
   if(q.includes('계속'))t.watch=true
-  if(q.includes('만')&&t.sources.some(src=>q.includes(src)))t.sources=R.work.sources.filter(src=>q.includes(src))
+  if(q.includes('만')&&R.work.sources.some(src=>q.includes(src)))t.sources=R.work.sources.filter(src=>q.includes(src))
  }else return null
  return describe(s,t)
 }

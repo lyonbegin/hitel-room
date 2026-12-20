@@ -141,6 +141,17 @@ def exercise(page):
     thread(False)
     ready('사진 앨범')
     expect(page.locator('.lesson-ui textarea')).to_have_value('첨부 사진 설명해 줘')
+    home()
+    # A browser speech stub exercises redirect, automatic input and routing without a microphone.
+    page.add_init_script('''window.SpeechRecognition=class{
+      abort(){}
+      start(){const result=[{transcript:'강서구에서 오전 3시간 일자리 찾아줘'}]
+        result.isFinal=true;this.onresult({resultIndex:0,results:[result]})}
+    }''')
+    tap('h:voice')
+    ready('5건 일치')
+    thread()
+    assert latest()['text']=='강서구에서 오전 3시간 일자리 찾아줘'
     assert not external,external
     assert not errors,errors
     print('PASS no external submission, no page errors, task catalog, unmatched query and photo prompt',flush=True)

@@ -1,5 +1,4 @@
 /* Extend home-review's mobile storefront, learning notice and weekly theme. */
-@view-transition{navigation:auto}
 *{box-sizing:border-box}
 body.store-view{display:block;margin:0;background:#f1f4f4;color:var(--ink);font-family:"Roboto Variable","Noto Sans KR Variable","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;--pad:16px}
 main{margin:auto;min-height:100vh;min-height:100dvh;padding:env(safe-area-inset-top) 0 calc(88px + env(safe-area-inset-bottom));container-type:inline-size}
@@ -77,7 +76,6 @@ summary{cursor:pointer;font-weight:bold}.muted{color:var(--muted);font-size:13px
 label,select{cursor:pointer}
 .foot{gap:10px;justify-content:center;margin-top:20px}
 @media(max-width:365px){.tabs{gap:10px!important}.tabs .brand{font-size:21px!important}.kb-fast button{font-size:11px!important}.hero .slide strong{font-size:17px!important}.seg button{font-size:13px}}
-@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 
 .hero .slide{min-width:100%;max-width:100%}
 .seg button,.pills button{white-space:nowrap;flex-shrink:0}
