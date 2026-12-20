@@ -8,7 +8,17 @@ const personNames=['엄마','아빠','할머니','할아버지','이모','삼촌
 const term={wait:'답장 대기',ok:'약속 완료',no:'거절',offer:'변경 제안',sent:'수령 확인 필요',due:'지급 대기',paid:'수령 완료'}
 const phase={new:'시작 전',pending:'약속 조율 중',warm:'시작 대기',active:'진행 중',paused:'잠시 쉬는 중',won:'목표 달성',lost:'목표 미달',ended:'약속 종료'}
 Object.assign(paths,{back:'M15 5l-7 7 7 7',clock:'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M12 6v6l4 2',calendar:'M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 15h2m4 0h2',heart:'M12 21S2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-10 13-10 13Z',edit:'M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4',check:'M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0M8 12l3 3 5-6',menu:'M4 6h16M4 12h16M4 18h16',list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1'})
-const courseIds=()=>[...new Set([...(group?[]:L.roster(0,L.get(),m)),...m.plan.ids,1,0,2,4])].filter(i=>courses[i])
+const courseIds=()=>{
+ if(group)return [...new Set([...m.plan.ids,1,0,2,4])].filter(i=>courses[i])
+ const h=L.get(),bank=L.catalog()
+ return L.roster(0,h,null).filter(i=>courses[i]&&!h.paused.includes(i)&&!bank[i].units?.every(u=>u.done))
+}
+function refreshDraft(){
+ if(group||m.phase!=='new')return
+ const available=courseIds()
+ m.plan.source='learning'
+ m.plan.ids=m.picked?m.plan.ids.filter(i=>available.includes(i)):available.slice(0,3)
+}
 const hub=(view='today',id='')=>location.assign('../?browse=1'+L.route(group,view,id))
 function reportRows(){
  const a=Object.values(L.get(group).reports).reverse()
@@ -90,11 +100,8 @@ function route(){
   try{m=JSON.parse(localStorage.getItem(key))}catch{}
   if(!m){
    m=sample(group)
-   if(!group){
-    const preferred=L.roster(0,L.get(),m).filter(i=>courses[i])
-    if(preferred.length)m.plan.ids=preferred.slice(0,3)
-   }
   }
+  refreshDraft()
   if(page!=='add'&&hash[0]!=='add')m.people=m.people.filter(p=>!p.inviting)
   sync(m);saveM()
  }
@@ -111,8 +118,8 @@ function guideButtons(){
  menu('go:lab','상황별 보기','25')+menu('go:guide','설계 안내')+(group?link('exitDemo','내 목업으로 돌아가기'):'')
 }
 function help(){
- popup('용돈미션 안내','<div class="mini">'+guideButtons()+'</div><h3>이렇게 진행돼요</h3>'+sub('나의 학습에서 정한 목표에 용돈을 약속할 수 있어요. 대표 후원자가 승인하면 월요일에 시작해요. 일요일까지 조정된 주간 과제를 모두 완료하면 용돈을 요청해요.')+
- msg('학습은 나의 학습에서 이어 가세요. 후원 메시지와 지급 기록은 이 브라우저에만 저장돼요. 후원자 탭에서 답장을 체험할 수 있어요.')+
+ popup('용돈미션 안내','<div class="mini">'+guideButtons()+'</div><h3>이렇게 진행돼요</h3>'+sub('나의 수업에서 정한 목표에 용돈을 약속할 수 있어요. 대표 후원자가 승인하면 월요일에 시작해요. 일요일까지 조정된 주간 과제를 모두 완료하면 용돈을 요청해요.')+
+ msg('학습은 나의 수업에서 이어 가세요. 후원 메시지와 지급 기록은 이 브라우저에만 저장돼요. 후원자 탭에서 답장을 체험할 수 있어요.')+
  link('reset','내 미션 기록 초기화'))
 }
 function render(){
@@ -138,13 +145,14 @@ function render(){
 }
 const planFor=edit=>edit?(levelDraft||=JSON.parse(JSON.stringify({...m.plan,amount:m.people[0]?.amount||10000}))):m.plan
 function planning(edit){
+ refreshDraft()
  const p=planFor(edit),amt=edit?p.amount:m.people[0].amount
  const options=courseIds().map(id=>toggle('pick:'+id,course(id,courses[id][2],courses[id][1]+'쌤 · '+courses[id][0],''),p.ids.includes(id),'classpick')).join('')
  display(heading(edit?'다음 주 용돈 약속':'용돈미션',edit?'go:promise':'',edit?'':steps(1)),
-  (edit?msg('대표 후원자가 승인하면 다음 주부터 적용돼요.'):hero('우리 가족의 주간 약속','공부한 만큼 쌓이는<br>이번 주 용돈','나의 학습에서 마친 목표를 여기에 반영해요.')+parentAccess())+
-  desc('약속에 포함할 수업',link('hub:teachers','내 쌤들 ›'))+'<div class="courses">'+options+'</div>'+
+  (edit?msg('대표 후원자가 승인하면 다음 주부터 적용돼요.'):hero('우리 가족의 주간 약속','공부한 만큼 쌓이는<br>이번 주 용돈','나의 수업에서 마친 목표를 여기에 반영해요.')+parentAccess())+
+  desc('약속에 포함할 수업',link('hub:teachers','내 쌤들 ›'))+'<div class="courses">'+(options||b('hub:teachers','먼저 공부할 쌤 선택하기'))+'</div>'+
   sub('동의한 수업의 하루 목표를 월요일부터 일요일까지 마치면 지급을 요청해요. 추가 질문과 자유 복습은 제외해요.')+
-  link('hub:plan','나의 학습에서 계획 보기')+
+  link('hub:plan','나의 수업에서 계획 보기')+
   desc('주간 약속 금액',link('custom','직접 입력'))+amountButtons(amt,'amount')+
   (m.history.length?menu('go:records','지난 기록'):''),
   '<div class="summary"><span>'+p.ids.length+'개 수업</span>'+b('custom','주 '+won(amt)+' '+icon('edit'),'changeAmt')+'</div>'+b(edit?'updatePlan':'toInvite',edit?'변경 요청하기':'후원자 고르기'),!edit)
@@ -228,7 +236,7 @@ function dashboard(){
   act=all.some(x=>x.status==='offer')?b('personView:'+all.findIndex(x=>x.status==='offer'),'변경 조건 확인하기'):p.status==='no'?b('revise','신청 내용 수정하기'):b('go:promise','요청 내용 보기','btn light')
  }else if(m.phase==='warm'){
   body=hero('승인 완료 · '+won(total(approved(m))),fmt(m.week)+' 월요일에 시작해요','시작 전 연습은 지급 조건에 포함되지 않아요.',true)+panel(planSummary())+line('첫 지급 요청일',fmt(add(m.week,6))+' 일요일')
-  act=b('hub:today','나의 학습 보기')
+  act=b('hub:today','나의 수업 보기')
 
  }else if(m.phase==='paused'){
   body=hero('약속 일시정지','쉬어 가는 중이에요',esc(m.reason||'이번 주에는 지급 요청을 쉬어요.'))+planSummary()
@@ -247,7 +255,7 @@ function dashboard(){
   act=b('next',approved(m).some(p=>!p.once)?'다음 주 시작하기':'새 약속 만들기')
  }else{
   body=rewardSummary()+(issues(m).length?msg('후원자가 확인 중인 요청이 있어요.'):'')+courseWrap(false)
-  act=b('hub:today','나의 학습에서 남은 목표 확인하기')+(m.day===6?link('finish','주간 결과 확인하기'):'')
+  act=b('hub:today','나의 수업에서 남은 목표 확인하기')+(m.day===6?link('finish','주간 결과 확인하기'):'')
 
  }
  display(top(),body+(m.phase==='pending'?'':parentAccess()),act)
@@ -262,7 +270,7 @@ function promises(){
  (m.change?msg('다음 주 변경 요청에 대한 답장을 기다리고 있어요.'):'')+
  (m.next?msg('다음 주부터 '+'대표 후원 금액 '+won(m.next.amount)):'')+
  (m.changeReply?msg(esc(m.changeReply)):'')+
-  (['active','warm'].includes(m.phase)?menu('hub:plan','나의 학습에서 일정 보기','','calendar'):'')+
+  (['active','warm'].includes(m.phase)?menu('hub:plan','나의 수업에서 일정 보기','','calendar'):'')+
   (live&&!m.people[0]?.once?menu('go:edit','다음 주 약속 변경','','edit'):'')+
 
  (m.phase==='active'?menu('issue:record','학습 기록 확인 요청'):'')+
@@ -350,13 +358,14 @@ function lab(){
  labels.map((v,i)=>([0,3,7,12,16,19].includes(i)?desc(({0:'신청 준비',3:'가족과 약속',7:'매일 학습',12:'주간 결과',16:'후원과 과정',19:'변경과 예외'})[i],''):'')+menu('demo:'+(i+1),v,[20,24,25].includes(i+1)?'후원자':'학생')).join(''),b('exitDemo','내 목업으로 돌아가기'),false)
 }
 function design(){
- display(heading('용돈 약속 안내','go:missions'),hero('나의 학습과 연결','하루 목표를 모아<br>주간 약속으로','쌤마다 오늘의 목표를 정하고, 수업 결과를 바탕으로 확인해요.')+
- panel('<h3>달성 기준</h3>'+sub('그날 약속한 목표를 모두 확인한 날만 달성으로 표시해요. 나의 학습에서 일정을 조정하거나 보충할 수 있어요.'))+
- panel('<h3>수령 확인</h3>'+sub('이 기기에서 후원자의 지급 기록을 확인한 뒤 받았다고 표시할 수 있어요. 실제 송금은 발생하지 않아요.')),b('hub:today','나의 학습 보기'),false)
+ display(heading('용돈 약속 안내','go:missions'),hero('나의 수업과 연결','하루 목표를 모아<br>주간 약속으로','쌤마다 오늘의 목표를 정하고, 수업 결과를 바탕으로 확인해요.')+
+ panel('<h3>달성 기준</h3>'+sub('그날 약속한 목표를 모두 확인한 날만 달성으로 표시해요. 나의 수업에서 일정을 조정하거나 보충할 수 있어요.'))+
+ panel('<h3>수령 확인</h3>'+sub('이 기기에서 후원자의 지급 기록을 확인한 뒤 받았다고 표시할 수 있어요. 실제 송금은 발생하지 않아요.')),b('hub:today','나의 수업 보기'),false)
 }
 
 function saveChanges(){
  const p=planFor(page==='edit')
+ if(!group&&p.ids.some(i=>!courseIds().includes(i)))return error('진행 중인 수업을 다시 선택해 주세요.')
  if(!p.ids.length)return error('수업을 하나 이상 선택해 주세요.')
 
  if(page==='edit'){
@@ -420,7 +429,7 @@ function control(a,x,y,z){
   if(page==='add'&&!m.people.some(v=>v.inviting))return error('후원자를 추가해 주세요.')
   m.people.forEach(p=>{if(p.inviting||page==='invite')p.note=m.note;delete p.inviting})
   if(m.phase==='new'){if(!group)m.plan.source='learning';m.phase='pending'}
-  go(page==='add'?'promise':'missions');toast('목업의 가족 후원함에 도착했어요.');return
+  go(page==='add'?'promise':'missions');toast('이 기기의 가족 후원함에 저장했어요.');return
  case 'personView':return personDetails(i)
  case 'resend':p.status='wait';delete p.msg;delete p.offer;refresh();return toast('다시 요청했어요.')
  case 'drop':m.people.splice(i,1);return refresh()
@@ -461,8 +470,13 @@ function control(a,x,y,z){
     const affected=tasks.filter(t=>t.due===z.day&&!t.done)
     if(affected.length===tasks.length){delete z.answer;return toast('최소 한 과제는 남겨야 해요.')}
     affected.forEach(t=>m.moves[t.key]=-1)
-   }else if(task(z.key))m.progress[z.key]={n:task(z.key).qty}
-  }else if(z.type==='review')m.progress[z.key]={n:0}
+   }else if(task(z.key)){
+    if(!group&&m.plan.source==='learning'){
+     if(tasks.length<2){delete z.answer;return toast('최소 한 목표는 남겨야 해요.')}
+     m.moves[z.key]=-1
+    }else m.progress[z.key]={n:task(z.key).qty}
+   }
+  }else if((group||m.plan.source!=='learning')&&z.type==='review')m.progress[z.key]={n:0}
   if(m.phase==='lost'&&j&&percent(roll(m))===100)m.phase='active'
   if(m.day===6&&(percent(roll(m))===100||m.history[0]?.week===m.week))settle(m)
   return refresh()}

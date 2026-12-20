@@ -162,7 +162,7 @@ with sync_playwright() as engine:
         print('PASS_MOBILE_HOME_CONTENT',width,flush=True)
         print('HOME_STYLE',width,page.evaluate("""[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).filter((x,i,a)=>a.indexOf(x)===i)"""),page.locator('.slide img').count())
         page.screenshot(path=f'evidence/home-{width}.png')
-        for route,title in [('my-class','나의 학습'),('together','함께'),('missions','용돈미션')]:
+        for route,title in [('my-class','나의 수업'),('together','함께'),('missions','용돈미션')]:
             page.locator('nav [data-nav='+route+']').click()
             page.get_by_role('heading',name=title,exact=True).wait_for()
             assert page.locator('nav [data-nav='+route+']').get_attribute('aria-current')=='page'

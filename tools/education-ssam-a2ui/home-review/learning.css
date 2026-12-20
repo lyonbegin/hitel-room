@@ -45,3 +45,15 @@ body.store-view #myclass.learning-center{padding:0 18px 110px;line-height:1.5;ov
 #lh-live:not(:empty){position:fixed;bottom:95px;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;z-index:55;background:#203934;color:white;border-radius:12px;padding:12px 18px}
 #learn-home:not([hidden]){margin:10px 16px;padding:10px 14px;background:#eff8f4;border-radius:13px}
 #learn-home a{justify-content:flex-start;padding:4px 0;color:#046350}#learn-home a span:nth-child(2){flex:1}
+
+/* Keep the storefront typography and spacing on the course and material paths. */
+.live-home main>.resume,.live-home main>.short,.live-home #season-heading,.live-home #list{display:none!important}
+.live-home main>.heading:has(#season-heading){display:none!important}
+.live-home #home-sections>[data-home-action]{margin:14px 18px 28px;color:#626262;font-size:14px}
+#myclass.learning-center .lh-actions{flex-wrap:wrap;justify-content:flex-start}
+#myclass.learning-center .lh-tabs a{padding:10px 0;text-align:center;white-space:nowrap;letter-spacing:-.04em}
+#myclass.learning-center .lh-who>span:last-child,#learn-home a>span{min-width:0;overflow-wrap:anywhere}
+#myclass.learning-center .cat-tabs button{padding:8px 12px;white-space:nowrap}
+#myclass.learning-center .cat-tabs button[aria-pressed=true]{background:#edf6f2;border-radius:20px}
+#myclass.learning-center summary{cursor:pointer;color:#00705d;font-weight:600}
+@media(max-width:355px){#myclass.learning-center .lh-tabs a{font-size:12px}}

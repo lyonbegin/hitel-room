@@ -27,6 +27,18 @@ const linked=()=>read(registry,[])
 function catalog(){
  return [...courses.map((c,id)=>({id,subject:subjects[id],teacher:names[id],title:c[2],book:c[6],goal:goals[id],question:questions[id]})),...linked()]
 }
+// IDs are append-only. Reserving a course for room creation does not enroll the student.
+function reserve(x){
+ const r=linked(),found=r.find(v=>v.ref===x.ref)
+ if(found)return found.id
+ const i=subjects.indexOf(x.subject),id=6+r.length
+ r.push({...x,id,enrolled:false,teacher:i<0?x.subject:names[i],question:x.goal+'부터 함께 살펴볼까요?'})
+ return put(registry,r)?id:null
+}
+function preferences(h,id){
+ const c=catalog()[id]
+ return h.teachers[id]||h.teachers[c?.teacher]||{}
+}
 function syncCatalog(list){
  const r=linked()
  r.forEach(x=>x.enrolled=false)
@@ -56,15 +68,11 @@ function weekly(g){
 }
 const dateFor=(g,m)=>g&&m?shift(m.week,m.day):day()
 const contracted=m=>m&&['active','warm','paused','won','lost'].includes(m.phase)
-const roster=(g,h,m)=>[...new Set([...h.chosen,...(g?[]:[...rooms(),...linked().filter(c=>c.enrolled).map(c=>c.id)]),...(contracted(m)?m.plan.ids:[])])]
+const roster=(g,h,m)=>[...new Set([...h.chosen,...(g?[]:[...rooms(),...linked().filter(c=>c.enrolled).map(c=>c.id)]),...((g||m?.plan.source!=='learning')&&contracted(m)?m.plan.ids:[])])]
 function bindGoals(g,m){
  if(g||m.plan.source!=='learning'||m.boundWeek===m.week)return
  const h=get(g)
  m.boundWeek=m.week
- for(const id of m.plan.ids){
-  if(!h.chosen.includes(id))h.chosen.push(id)
-  h.paused=h.paused.filter(i=>i!==id)
- }
  for(const t of Week.roll(m)){
   const uid=shift(m.week,t.day)+'_'+t.id
   if(h.tasks[uid]?.status==='done')m.progress[t.key]={goalMet:true,n:1}
@@ -75,9 +83,9 @@ function bindGoals(g,m){
 function proposal(h,c,d){
  const previous=Object.values(h.tasks).filter(t=>t.id===c.id&&t.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0]
  const plan=h.plans[d+'_'+c.id]||{}
- const pref=h.teachers[c.teacher]||{}
- const topic=plan.goal||previous?.next||c.units?.find(u=>u.date===d)?.topic||c.goal
- return {goal:topic,prior:previous?.feedback||previous?.prior||'',request:plan.goal?'오늘 정한 목표를 함께 시작해 볼까요?':previous?.pending|| (previous?.next?'지난 수업에 이어 '+previous.next+'부터 살펴볼까요?':c.question),style:pref.style||'한 번에 한 질문',load:plan.load||pref.load||'기본',rest:!!plan.rest}
+ const pref=preferences(h,c.id)
+ const topic=plan.goal||c.units?.find(u=>u.date===d)?.topic||previous?.next||c.goal
+ return {goal:topic,material:plan.material,prior:previous?.feedback||previous?.prior||'',request:plan.goal?'오늘 정한 목표를 함께 시작해 볼까요?':previous?.pending|| (previous?.next&&topic===previous.next?'지난 수업에 이어 '+previous.next+'부터 살펴볼까요?':c.units?.length?topic+'에서 아는 것부터 이야기해 볼까요?':c.question),style:pref.style||'한 번에 한 질문',load:plan.load||pref.load||'기본',rest:!!plan.rest}
 }
 // The first visit freezes today's required goals. Extra practice never creates a required slot.
 function prepare(g){
@@ -88,8 +96,8 @@ function prepare(g){
  for(const id of ids){
   const c=bank[id];if(!c)continue
   const matched=assigned.filter(t=>t.id===id)
-  const promised=inWeek&&m.plan.ids.includes(id)
-  if(!matched.length&&(promised||h.paused.includes(id)))continue
+  const promised=inWeek&&m.plan.ids.includes(id)&&(!m.plan.source||Week.roll(m).some(t=>t.id===id&&(t.day===m.day||t.due===m.day)))
+  if(h.paused.includes(id)||(!matched.length&&promised))continue
   for(const task of matched.length?matched:[null]){
    const linkedGoal=task&&m.plan.source==='learning'
    const uid=linkedGoal?shift(m.week,task.day)+'_'+id:task?m.week+'_'+task.key:date+'_'+id
@@ -98,12 +106,14 @@ function prepare(g){
    let row=h.tasks[uid]
    if(!row){
     const unit=c.units?.find(v=>v.date===(linkedGoal?shift(m.week,task.day):date))
-    row=h.tasks[uid]={...p,uid,id,date,teacher:c.teacher,subject:c.subject,title:c.title,book:c.book,unit:unit?.id,
+    row=h.tasks[uid]={...p,uid,id,date,teacher:c.teacher,subject:c.subject,title:c.title,book:p.material?.title||c.book,unit:unit?.id,
      status:task?.done||(!task&&unit?.done)?'done':task?.n?'waiting':'new',week:task?m.week:null,task:task?.key,
      quantity:task&&!linkedGoal?task.qty+task.unit:unit?unit.quantity+'개':'',n:task?.n||0}
     if(g&&task?.n&&!task.done&&id===0){row.goal='등비수열의 공비 확인과 응용';row.request='어제 어려웠던 공비를 다시 살펴볼까요? 마지막 응용 문제 하나가 남았어요.'}
    }
-   if(task){row.date=date;row.task=task.key;row.week=m.week;row.n=task.n;if(task.done)row.status='done';else if(row.status==='done')row.status='waiting'}
+   if(row.status==='new'&&!row.material)row.book=c.book
+   if(!task&&row.task){delete row.task;delete row.week}
+   if(task){row.date=date;row.task=task.key;row.week=m.week;row.n=task.n;if(task.done)row.status='done';else if(row.status==='done'&&!linkedGoal)row.status='waiting'}
    rows.push(row)
   }
  }
@@ -118,7 +128,7 @@ function daysDone(m){
 }
 function report(g,ctx){
  const {date,rows,h,m}=ctx
- if(!rows.length){if(h.reports[date]){delete h.reports[date];save(g,h)}return}
+ if(!rows.length)return
  // Only an allowlist of learning indicators goes to the guardian view.
  const grouped=[...new Set(rows.map(x=>x.subject))].map(subject=>{
   const list=rows.filter(t=>t.subject===subject),n=doneCount(list)
@@ -136,19 +146,20 @@ function report(g,ctx){
 }
 const route=(g,v='today',id='')=>'#learning/'+g+'/'+v+(id!==''?'/'+encodeURIComponent(id):'')
 const ticket='ssam-lesson-ticket:'
-function start(g,row,optional=false){
+function start(g,row,optional=false,material=row.material,resume=''){
  const token=crypto.randomUUID()
  const again=optional||row.status==='done'
- const h=get(g),p=h.teachers[row.teacher]||{}
- const v={token,g,uid:row.uid,optional:again,teacher:row.teacher,subject:row.subject,title:row.title,goal:row.goal,book:row.book,style:p.style||row.style,load:row.load,quantity:row.quantity,n:row.n,
-  request:again?'부담 없이 더 연습해 볼까요?':row.pending||row.request,summary:row.feedback||row.prior||'',thread:again?'':row.thread||'',back:route(g,'today')}
+ const h=get(g),p=preferences(h,row.id)
+ const v={token,g,courseId:row.id,material,uid:row.uid,optional:again,teacher:row.teacher,subject:row.subject,title:row.title,goal:again&&material?.unit||row.goal,book:material?.title||row.book,style:p.style||row.style,load:row.load,quantity:row.quantity,n:row.n,
+  request:again?(material?.unit||'부담 없이 더 연습해 볼까요?'):row.pending||row.request,summary:row.feedback||row.prior||'',thread:resume||(again?'':row.thread||''),back:!g&&/^#learning\/0\/(teacher|notes|result)\//.test(location.hash)?location.hash:route(g,'today')}
  if(!again&&h.tasks[row.uid]){
   if(h.tasks[row.uid].activeToken)sessionStorage.removeItem(ticket+h.tasks[row.uid].activeToken)
   h.tasks[row.uid].activeToken=token
   if(!save(g,h))return location.href
  }
  sessionStorage.setItem(ticket+token,JSON.stringify(v))
- const q=new URLSearchParams({ssam:'1',course:row.title,unit:row.goal,lesson:token})
+ const q=new URLSearchParams({ssam:'1',course:row.title,unit:v.goal,lesson:token})
+ if(material?.scope)q.set('scope',material.scope)
  if(v.thread)q.set('thread',v.thread)
  return '../../intelligent-ui/?'+q
 }
@@ -159,7 +170,7 @@ function context(){
   const v=JSON.parse(sessionStorage.getItem(ticket+id))
   if(v?.token!==id)return null
   const row=get(v.g).tasks[v.uid]
-  if(!row)return null
+  if(!row&&!v.optional)return null
   if(!v.optional){
    if(row.activeToken!==id)return null
    v.summary=row.feedback||v.summary
@@ -176,7 +187,7 @@ function update(v,thread,message,result){
  if(!r||r.status==='done'||r.last===message||r.id==null)return false
  if(v.token&&r.activeToken&&v.token!==r.activeToken)return false
  const m=weekly(g)
- if(r.date!==dateFor(g,m))return false
+ if(r.date!==dateFor(g,m)||h.paused.includes(r.id)||!roster(g,h,m).includes(r.id))return false
  const t=r.task&&m?.phase==='active'&&m.week===r.week&&Week.today(m).find(x=>x.key===r.task)
  if(r.task&&(!t||t.done))return false
  const good=result?.status==='met'&&result.understood===true&&result.required===true&&typeof result.feedback==='string'&&result.feedback.trim()
@@ -201,5 +212,5 @@ function update(v,thread,message,result){
  if(typeof Week!=='undefined')report(g,prepare(g))
  return true
 }
-return {get,save,bindGoals,read,day,shift,weekDay,kind,rooms,linked,weekly,missionKey,roster,catalog,syncCatalog,courses:weeklyCourses,prepare,proposal,report,doneCount,daysDone,route,start,context,update,put}
+return {get,save,reserve,preferences,bindGoals,read,day,shift,weekDay,kind,rooms,linked,weekly,missionKey,roster,catalog,syncCatalog,courses:weeklyCourses,prepare,proposal,report,doneCount,daysDone,route,start,context,update,put}
 })()

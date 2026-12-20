@@ -245,7 +245,7 @@ function Lesson(){
      const old=JSON.parse(localStorage.getItem(storageKey)||"[]");
      const id=threadId+":"+latest.id;
      if(old.some((x:any)=>x.id===id))return;
-     const event={...(lesson?{teacher:lesson.teacher,uid:lesson.uid,lessonGroup:lesson.g}:{}),id,type:"dialogue",at:Date.now(),threadId,title:context||"자유 질문",subject:"1:1 쌤",source:"1:1 쌤 대화",question,answer:answerText,scope};
+     const event={...(lesson?{teacher:lesson.teacher,courseId:lesson.courseId,optional:lesson.optional,uid:lesson.uid,lessonGroup:lesson.g}:{}),id,type:"dialogue",at:Date.now(),threadId,title:context||"자유 질문",subject:"1:1 쌤",source:"1:1 쌤 대화",question,answer:answerText,scope};
      localStorage.setItem(storageKey,JSON.stringify([event,...old].slice(0,60)));
    }catch{}
  },[threadId,latest?.id,running,failed,context,scope]);

@@ -62,7 +62,7 @@ function animateNavMascot(){
 function drawNav(m){
  mission=m
  if(navMascot){navMascot.cleanup();navMascot=null}
- $('#nav').hidden=false;$('#nav').innerHTML=['홈','나의 학습','1:1 쌤','함께','용돈미션'].map((s,i)=>button(mainNavIcon(['home','bag','tutor','group','coin'][i])+s,'nav:'+i,i===(mission?4:3)?'active':'')).join('')
+ $('#nav').hidden=false;$('#nav').innerHTML=['홈','나의 수업','1:1 쌤','함께','용돈미션'].map((s,i)=>button(mainNavIcon(['home','bag','tutor','group','coin'][i])+s,'nav:'+i,i===(mission?4:3)?'active':'')).join('')
  const routes=['home','my-class','tutor','together','missions']
  $('#nav').querySelectorAll('button').forEach((el,i)=>{el.dataset.nav=routes[i]})
  $('#nav .active').setAttribute('aria-current','page')
@@ -72,8 +72,8 @@ const actions=()=>'<div class="pair mt">'+button(icon('plus')+'공부방 만들�
 function room(i,r=null){
  let c=courses[i], n=r?r.n:c[3], amount=c[4]
  return button(course(i,c[2],'',icon('chev'))+
- '<div class="row"><div class="start"><span class="bars">'+Array.from({length:5},(_,j)=>'<i class="'+(j<n?'on':'')+'"></i>').join('')+'</span><small>'+n+'/5명</small></div><div><small>5명일 때　</small><span class="price">'+won(amount/5)+'</span></div></div>'+
- '<div class="row"><small><span class="badge '+(n===4?'warm':'')+'">'+(n===5?'모집 완료':(5-n)+'자리 남음')+'</span>　'+(r?r.mode:i===0?'내일 마감':(i+1)+'일 뒤 마감')+'</small><small>혼자 '+won(amount)+'</small></div>',r?'inside:'+i:'join:'+i,'course')
+ '<div class="row"><div class="start"><span class="bars">'+Array.from({length:5},(_,j)=>'<i class="'+(j<n?'on':'')+'"></i>').join('')+'</span><small>'+n+'/5명</small></div><div><small>5명일 때　</small><span class="price">'+(amount?won(amount/5):'확인 전')+'</span></div></div>'+
+ '<div class="row"><small><span class="badge '+(n===4?'warm':'')+'">'+(n===5?'모집 완료':(5-n)+'자리 남음')+'</span>　'+(r?r.mode:i===0?'내일 마감':(i+1)+'일 뒤 마감')+'</small><small>혼자 '+(amount?won(amount):'수강료 미정')+'</small></div>',r?'inside:'+i:'join:'+i,'course')
 }
 function together(){
  if(tab)return (!state.rooms.length?'<div class="empty"><span class="thumb">'+icon('people')+'</span><h2>아직 참여한 공부방이 없어요</h2><p class="sub">듣고 싶은 강좌를 골라 친구와 수강료를 나눠 보세요.</p>'+button('모집 중인 공부방 찾기','tab:0')+'</div>':title('내 공부방')+state.rooms.map(r=>room(r.i,r)).join(''))+actions()
@@ -84,22 +84,34 @@ function together(){
  '<div class="pills">'+['전체','한 자리 남음','우리 학교','교재별'].map((t,i)=>button(i===3?(['전체','한 자리 남음','우리 학교'].includes(filter)?'교재별':filter)+' ﹀':t,'filter:'+i,filter===t||i===3&&!['전체','한 자리 남음','우리 학교'].includes(filter)?'active':'')).join('')+'</div>'+
  (query?button(esc(query)+' 검색 해제','clear','link mt'):'')+(list.map(i=>room(i)).join('')||'<p class="empty sub">조건에 맞는 모집 중인 공부방이 없어요.</p>')
 }
+const schoolProfile=SSAMLearning.read('ssam-home-profile-v2',null)
+let requestedRoom=new URLSearchParams(location.search).get('join')
 function showTogether(reset=true){
  drawNav(false);dlg.close();save()
- screenEl.innerHTML='<header><h1>함께</h1><small>등촌고등학교 2학년</small><div class="right"></div>'+ib('search','공부방 검색')+ib('help','공동 수강 안내')+'</header><div class="tabs">'+['방 찾기','내 공부방'].map((s,i)=>button(s,'tab:'+i,i===tab?'active':'')).join('')+'</div><div class="content">'+together()+'<footer>체험용 목업 · 예시 강좌와 금액 '+button('처음부터','reset','muted')+'<br><a href="../?browse=1#together/home" target="_blank" rel="noopener">기존 함께 공부방 목업 열기</a></footer></div>'
+ screenEl.innerHTML='<header><h1>함께</h1><small>'+esc(schoolProfile?schoolProfile.school+' '+schoolProfile.grade+'학년':'공동 수강')+'</small><div class="right"></div>'+ib('search','공부방 검색')+ib('help','공동 수강 안내')+'</header><div class="tabs">'+['방 찾기','내 공부방'].map((s,i)=>button(s,'tab:'+i,i===tab?'active':'')).join('')+'</div><div class="content">'+together()+'<footer>이 기기에서만 저장돼요. 실제 결제는 없어요. '+button('공부방 초기화','reset','muted')+'</footer></div>'
  if(reset)screenEl.scrollTop=0
+ if(requestedRoom!==null){
+  const i=Number(requestedRoom)
+  requestedRoom=null
+  history.replaceState(null,'',location.pathname+'#together')
+  if(!Number.isInteger(i)||!courses[i])return
+  if(state.rooms.some(r=>r.i===i))return inside(i)
+  draft={i,n:1,private:0,length:1}
+  setup()
+ }
 }
 function setup(){
  sheet('모집 방식 정하기',course(draft.i)+'<h3 class="space">참여 방법</h3>'+seg(['공개 모집','초대 전용'],draft.private,'mode')+'<p class="sub">'+(draft.private?'초대 코드로만 참여할 수 있어요.':'방 찾기에 표시돼요. 초대 코드로도 참여할 수 있어요.')+'</p><h3 class="space">모집 기간</h3>'+seg(['1일','3일','7일'],draft.length,'period')+line('방장인 나 포함','1/5명'),'내 수강료 확인','preview')
 }
 function preview(){
  const c=courses[draft.i],amt=c[4],now=Math.ceil(amt/draft.n)
+ if(!amt)return sheet('공부방 만들기',course(draft.i)+'<p class="sub mt">수강료가 등록되지 않은 수업이에요. 결제 없이 공부방만 만들어요.</p>','공부방 만들기','joinok')
  sheet('내 수강료 확인',course(draft.i)+'<div class="task space">'+line('나를 포함한 인원',draft.n+'/5명')+line('현재 인원으로 마감하면',won(now))+line('5명이 모이면',won(amt/5))+line('5명 기준 최대 추가 부담',won(now-amt/5))+'</div><p class="sub mt">모집 마감 인원에 따라 수강료가 달라져요. 실제 결제는 없어요.</p>',draft.n===1?'공부방 만들기':'참여하기','joinok')
 }
 function inside(i){
  let r=state.rooms.find(r=>r.i===i)
  if(!r)return
- sheet('내 공부방',course(i)+line('참여 인원',r.n+'/5명')+line('모집 방식',r.mode)+line('공동 목표','오늘의 과목별 학습 마치기')+button('친구 초대','invite:'+i,'btn light')+'<h3 class="space">공부방 대화</h3><p class="hint">오늘은 개념부터 같이 정리해요.</p>'+r.msg.map(s=>'<p class="mt message">나 · '+esc(s)+'</p>').join('')+'<input id="msg" maxlength="150" placeholder="연습 메시지 입력" aria-label="연습 메시지">'+button('대화 남기기','chat:'+i,'btn gray')+'<p class="sub mt">대화는 이 기기에만 남아요.</p>','나의 학습에서 이어가기','private:'+i)
+ sheet('내 공부방',course(i)+line('참여 인원',r.n+'/5명')+line('모집 방식',r.mode)+line('공동 목표','오늘의 과목별 학습 마치기')+button('친구 초대','invite:'+i,'btn light')+'<h3 class="space">공부방 대화</h3><p class="hint">오늘은 개념부터 같이 정리해요.</p>'+r.msg.map(s=>'<p class="mt message">나 · '+esc(s)+'</p>').join('')+'<input id="msg" maxlength="150" placeholder="연습 메시지 입력" aria-label="연습 메시지">'+button('대화 남기기','chat:'+i,'btn gray')+'<p class="sub mt">대화는 이 기기에만 남아요.</p>','나의 수업에서 이어가기','private:'+i)
 }
 document.addEventListener('change',e=>{if(e.target.id==='sort'){sort=e.target.selectedIndex;showTogether(false)}})
 document.addEventListener('click',e=>{
@@ -127,19 +139,19 @@ document.addEventListener('click',e=>{
  if(code!=='SSAM25'){$('#err').textContent='초대 코드를 확인해 주세요.';return}
  if(state.rooms.some(r=>r.i===3))return inside(3)
  draft={i:3,n:4,mode:'초대 전용',code};return preview()}
- case 'create':return sheet('공부방 만들기','<h3>어떤 강좌를 함께 들을까요?</h3>'+courses.slice(0,6).map((c,i)=>button(course(i),'choose:'+i,'choice')).join(''))
+ case 'create':return sheet('공부방 만들기','<h3>어떤 강좌를 함께 들을까요?</h3>'+courses.map((c,i)=>i<6||SSAMLearning.linked()[i-6]?.enrolled?button(course(i),'choose:'+i,'choice'):'').join(''))
  case 'choose':if(state.rooms.some(r=>r.i===n))return inside(n)
  draft={i:n,n:1,private:0,length:1};return setup()
  case 'period':draft.length=n;return setup()
  case 'mode':draft.private=n;return setup()
  case 'preview':draft.mode=(draft.private?'초대 전용':'공개 모집')+' · '+[1,3,7][draft.length]+'일';return preview()
  case 'join':draft={i:n,n:courses[n][3]+1,mode:'공개 모집'};return preview()
- case 'joinok':state.rooms.push({code:'SSAM'+(31+draft.i),...draft,msg:[]});tab=1;showTogether();return inside(draft.i)
+ case 'joinok':if(state.rooms.some(r=>r.i===draft.i))return inside(draft.i);state.rooms.push({code:'SSAM'+(31+draft.i),...draft,msg:[]});tab=1;showTogether();return inside(draft.i)
  case 'inside':return inside(n)
  case 'chat':{let v=$('#msg').value.trim();if(v)state.rooms.find(r=>r.i===n).msg.push(v);save();return inside(n)}
  case 'invite':return sheet('친구 초대','<p>체험용 코드</p><h2 class="task mt">'+state.rooms.find(r=>r.i===n).code+'</h2><p class="sub mt">이 기기에서만 사용할 수 있어요.</p>','공부방으로','inside:'+n)
  case 'private':dlg.close();return weeklyApp.course(n)
- case 'reset':return sheet('공부방 초기화','이 목업에서 만든 공부방과 대화만 초기화해요.','초기화','resetok')
+ case 'reset':return sheet('공부방 초기화','이 기기에서 만든 공부방과 대화만 초기화해요.','초기화','resetok')
  case 'resetok':state.rooms=[];tab=sort=0;query='';filter='전체';return showTogether()
  }
 })

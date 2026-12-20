@@ -18,9 +18,9 @@ with sync_playwright() as p:
         assert page.evaluate('SSAMCourseCatalog.count') >= 152
         if page.locator('#profile-skip').is_visible():
             page.locator('#profile-skip').click()
-        load_samples=page.locator('#home-sections [data-home-action=load-samples]')
-        if load_samples.is_visible():
-            load_samples.click()
+        assert page.locator('main > .tabs button').all_text_contents()[:3] == ['쌤','자료탐색','학교정보']
+        assert page.locator('#learn-home').is_visible()
+        assert page.locator('#myclass [data-sample]').count()==0
         page.evaluate('document.fonts.ready')
         page.wait_for_function("""() => {
           const images=[...document.querySelectorAll('#kb-home .kb-book img')];
@@ -43,7 +43,7 @@ with sync_playwright() as p:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         os.makedirs('evidence',exist_ok=True)
         page.screenshot(path=f'evidence/ssam-store-home-{width}.png')
-        page.get_by_role('button', name='전체 쌤 과정 보기').click()
+        page.locator('main > .tabs .brand').click()
         page.locator('[data-sc-field=level]').select_option('중등')
         page.locator('[data-sc-field=grade]').select_option('2')
         page.locator('[data-sc-field=term]').select_option('2')
@@ -52,7 +52,7 @@ with sync_playwright() as p:
         card = page.locator('.sc-card').first
         assert '중2 2학기 국어' in card.inner_text()
         card.get_by_role('button', name='과정 보기').click()
-        page.get_by_role('heading', name='쌤 과정 상세').wait_for()
+        page.get_by_role('heading', name='쌤 상세').wait_for()
         assert page.locator('.sc-weeks li').count() == 4
         assert page.locator('.sc-ref a').count() >= 1
         page.get_by_role('button', name='관심 과정 저장').click()
@@ -79,17 +79,26 @@ with sync_playwright() as p:
         page.locator('#kb-resource [data-sc-action=pick]').first.click()
         page.locator('.kb-selected').wait_for()
         page.locator('.kb-selected [data-sc-action=enroll-book]').click()
+        page.locator('#myclass [data-lh=start]').first.wait_for()
+        teacher_url = page.url
+        assert '#learning/0/teacher/' in teacher_url
+        assert '0 / 28일' in page.locator('#myclass').inner_text()
+        page.locator('#myclass [data-lh=detail]').click()
         page.locator('.kb-plan [data-sc-action=week]').first.click()
-        page.locator('#sheet [data-sc-action=week-confirm]').click()
-        assert page.locator('.kb-plan [aria-pressed=true]').count()==1
+        page.locator('#sheet [data-sc-action=schedule]').wait_for()
+        assert page.locator('[data-sc-action=week-confirm]').count()==0
+        page.locator('#close').click()
+        assert page.locator('.kb-plan [aria-pressed=true]').count()==0
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.evaluate('scrollTo(0,0)')
         page.screenshot(path=f'evidence/ssam-v2-detail-{width}.png')
         page.goto(base+'#my-class')
-        page.locator('.kb-hub .kb-course').wait_for()
+        page.locator('#myclass [href*="/teacher/"]').first.wait_for()
         page.reload(wait_until='domcontentloaded')
-        page.locator('.kb-hub .kb-course').wait_for()
-        assert '1 / 4주' in page.locator('.kb-hub .kb-course').inner_text()
+        page.locator('#myclass [href*="/teacher/"]').first.click()
+        page.locator('#myclass [data-lh=start]').first.wait_for()
+        assert page.url.split('#')[1]==teacher_url.split('#')[1]
+        assert '0 / 28일' in page.locator('#myclass').inner_text()
         page.screenshot(path=f'evidence/ssam-v2-mine-{width}.png')
         page.goto(base+'#academies')
         page.locator('#section-view [data-sc-action=documents]').click()
