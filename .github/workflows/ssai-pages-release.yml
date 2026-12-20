@@ -1,4 +1,4 @@
-name: Release reviewed SSAI bbb4a78 on GitHub Pages
+name: Release reviewed SSAI 727ad13 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,39 +18,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: bbb4a78dc5f7e7698d271bd3ce5a1980a3734009
+          ref: 727ad13ba4491d0fa79b8d43938607dca9ddf8fc
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 50606035057
+          run-id: 50606949619
           github-token: ${{ github.token }}
           path: original
-      - name: Bundle the SSAI route change and verify all other paths
+      - name: Build ARS and AI consultation workspace and verify unrelated pages
         id: build
         run: |
           set -euo pipefail
           mkdir -p dist/hitel-room
           tar -xf original/artifact.tar -C dist/hitel-room
           cd dist/hitel-room
-          echo 'dca1235e9610831613073e9dafbc609cdf91974cb6da62d8789f3018e88c680c  ssai/index.html' | sha256sum -c -
+          echo 'b779a8d8b25d4143160ae594697ff78e8eb0409bb862c5092af8bc3b2bff93d6  ssai/index.html' | sha256sum -c -
           find . -type f ! -path './ssai/index.html' -print0 | sort -z | xargs -0 sha256sum >../../unchanged.sha256
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          root=Path('../../tools/education-ssam-a2ui/home-review/ssai')
-          out=Path('ssai/index.html')
-          assert 'href="../../intelligent-ui/?ssam=1"' in Path('education/ssam-demo/home-review/index.html').read_text()
-          source=out.read_text()
-          marker='/* SSAM home-review adaptation.'
-          assert source.count(marker)==1
-          before,rest=source.split(marker)
-          _,after=rest.split('</script>',1)
-          js=(root/'app.js').read_text()
-          assert js.startswith(marker) and '</script>' not in js
-          out.write_text(before+js+'\n</script>'+after)
-          PY
+          app=../../tools/education-ssam-a2ui/home-review/ssai
+          python3 "$app/build.py" ssai
+          mkdir -p ssai/pdfjs
+          npm pack --ignore-scripts --silent pdfjs-dist@5.6.205 --pack-destination /tmp
+          tar -xzf /tmp/pdfjs-dist-5.6.205.tgz --strip-components=2 -C ssai/pdfjs package/build/pdf.min.mjs package/build/pdf.worker.min.mjs
+          tar -xzf /tmp/pdfjs-dist-5.6.205.tgz --strip-components=1 -C ssai/pdfjs package/LICENSE
           node ../../tools/education-ssam-a2ui/home-review/ssai/smoke.cjs ssai/index.html
           sha256sum --quiet -c ../../unchanged.sha256
           echo "Unchanged files: $(wc -l <../../unchanged.sha256)"
@@ -96,18 +87,15 @@ jobs:
               for r in ['chat','job/0']:
                   open_page(r)
                   page.wait_for_url(ssam)
-              open_page('ars')
-              for a in ['try:0','route:menu','openlink','pick:0']:
-                  tap(a)
-              check(page.locator('[data-a="begin:new"]'))
               open_page('home')
               page.locator('#find input').fill('부산행')
               page.locator('#find input').press('Enter')
               check(page.locator('[data-a="custom"]'))
               assert not errors, errors
-              print('CHROME PASS menu, photo, previous links, ARS and search')
+              print('CHROME PASS menu, photo, previous links and search')
               browser.close()
           PY
+          python3 tools/education-ssam-a2ui/home-review/ssai/browser.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/hitel-room
@@ -125,6 +113,8 @@ jobs:
     steps:
       - name: Verify current live baseline
         run: |
+          curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/ssai/?baseline=$GITHUB_RUN_ID" -o /tmp/baseline
+          echo 'b779a8d8b25d4143160ae594697ff78e8eb0409bb862c5092af8bc3b2bff93d6  /tmp/baseline' | sha256sum -c -
           curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" | grep -F '6bfd677d5e8ffdbde6e69936e84e4f5148182d5a'
       - id: deploy
         uses: actions/deploy-pages@v4
@@ -133,12 +123,12 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=bbb4a78&check=$i" -o /tmp/ssai && grep -Fq 'function openTutor(' /tmp/ssai; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=727ad13&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              echo "SSAI online at $base/ssai/?v=bbb4a78"
+              echo "SSAI online at $base/ssai/?v=727ad13"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
