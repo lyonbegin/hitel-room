@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 7aeb2c4 on GitHub Pages
+name: Release reviewed SSAI 9000dd5 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7aeb2c4898726e54399fb95b2a37102b2e421b05
+          ref: 9000dd57058626d4982c1037c32e4e941096d63c
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 50646077205
+          run-id: 50647719702
           github-token: ${{ github.token }}
           path: original
       - name: Build the SSAI home and consultation workspace and verify unrelated pages
@@ -112,13 +112,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=7aeb2c4&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=9000dd5&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=7aeb2c4" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=7aeb2c4"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=9000dd5" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=9000dd5"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
