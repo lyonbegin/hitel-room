@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 981c438 on GitHub Pages
+name: Release reviewed SSAI 3dd5e50 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 981c4381aa5a555a85e5b2ca953e78dcd031d7a4
+          ref: 3dd5e50e7a47f1a4d15c005f8b778c178a18d5f7
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -47,6 +47,15 @@ jobs:
             /server.mjs
             /Dockerfile
           sparse-checkout-cone-mode: false
+      - name: Inspect server availability and configured deployment credentials (names only)
+        env:
+          HAS_GITHUB_PHOTO_SECRET: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' }}
+          HAS_RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN != '' }}
+        run: |
+          echo "GitHub Actions photo secret configured: $HAS_GITHUB_PHOTO_SECRET"
+          echo "GitHub Actions Railway token configured: $HAS_RAILWAY_TOKEN"
+          code=$(curl -sS --max-time 8 -o /tmp/ssai-health-check -w '%{http_code}' https://hitel-education-zocbo-unified-production.up.railway.app/api/ssai/chat || true)
+          echo "Existing Railway SSAI route HTTP: $code"
       - name: Verify server-side secret use and streaming
         run: |
           node --check ssai-server/server.mjs
@@ -150,13 +159,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=981c438&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=3dd5e50&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=981c438" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=981c438"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=3dd5e50" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=3dd5e50"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
