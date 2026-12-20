@@ -42,7 +42,9 @@ with sync_playwright() as p:
 # Test the built 1:1 surface without network access, an API key or payments.
 def check_teacher_roundtrip(browser,base,width):
     import json
-    p=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True)
+    # Verify the lesson receipt independently of cross-document navigation animations.
+    # Standard motion and character rendering remain enabled in the mobile UI checks below.
+    p=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True,reduced_motion='reduce')
     p.set_default_timeout(15000)
     errors=[]; requests=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
@@ -108,7 +110,7 @@ def check_teacher_roundtrip(browser,base,width):
      p.locator('main h1').wait_for()
      s=p.locator('main').inner_text()
      assert '1 / 3 완료' in s and 'private' not in s and '공비가 2' not in s,s[:700]
-    assert not errors
+    assert not errors,errors
     print('PASS_TUTOR_ROUNDTRIP',width,flush=True)
     p.close()
 
