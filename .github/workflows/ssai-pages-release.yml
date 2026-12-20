@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 7e4a9c0 on GitHub Pages
+name: Release reviewed SSAI 6ff33f4 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7e4a9c0bd9192ebd3baee2323a4672f1e9b2f8ae
+          ref: 6ff33f4405b3cd528ea9fc35d2dbf5ddfbaac289
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -110,13 +110,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=7e4a9c0&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=6ff33f4&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=7e4a9c0" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=7e4a9c0"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=6ff33f4" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=6ff33f4"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
