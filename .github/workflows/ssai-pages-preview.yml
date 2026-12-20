@@ -85,6 +85,7 @@ jobs:
                   assert page.locator('nav').is_hidden()
                   for k in ['handoff','go:consult','go:session/1','join:직접 응대','join:AI 응대','end','go:settings','go:apps']:
                       tap(k)
+                  page.locator('[data-check]').nth(1).wait_for(state='visible')
                   assert page.locator('[data-check]').count()>=2
                   assert not errors, errors
                   print('CHROME PASS',width)
