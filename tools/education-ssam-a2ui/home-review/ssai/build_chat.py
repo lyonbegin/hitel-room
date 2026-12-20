@@ -147,7 +147,7 @@ rev=hashlib.sha256(b''.join((target/name).read_bytes() for name in ('context.js'
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230064e6'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h14' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./app.css?v={rev}">
 <link rel="stylesheet" href="/hitel-room/education/ssam-demo/home-review/noto-sans-kr/index.css">
-<style>body{{font-family:'Noto Sans KR Variable',system-ui,sans-serif}}#root{{width:100%;height:100%}}</style>
+<style>@font-face{{font-family:Pretendard;src:url('../media/pretendard.woff2') format('woff2');font-display:swap;font-weight:100 950}}body{{font-family:Pretendard,system-ui,sans-serif;background:#edf0f4}}#root{{width:100%;height:100%}}</style>
 </head><body><div id="root"></div><script src="./context.js?v={rev}"></script>
 <script type="module" src="./app.js?v={rev}"></script></body></html>''')
 print('SSAI OpenUI chat', rev)

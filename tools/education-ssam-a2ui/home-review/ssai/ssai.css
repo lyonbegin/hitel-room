@@ -87,3 +87,24 @@ input[type=checkbox]{padding:0}
 #screen .kb-fast button{white-space:nowrap}
 #screen .kb-fast svg{flex-shrink:0}
 @media(max-width:340px){main>.tabs button:not(.brand){font-size:12px}.tabs button.brand{font-size:19px}nav button{letter-spacing:-.6px}}
+
+
+/* Supplied SSAI mockup theme for existing tasks and settings. */
+body.store-view{--p:#294feb;--ink:#131b2d;--muted:#586477;--line:#e7ebf1;--soft:#f1f4fa;font-family:Pretendard,system-ui,sans-serif;color:var(--ink);background:#edf0f4}
+main{background:#fff}
+header{background:#fff;border-bottom:1px solid var(--line);padding:10px var(--pad)}
+header h1{font-size:22px;font-weight:780}
+.wrap{padding:18px var(--pad)}
+.kb-row{border-bottom:1px solid var(--line);min-height:64px;padding:13px 0}
+.kb-row .thumb{width:40px;height:40px;border-radius:14px;background:#eef2ff;color:#294feb}
+.btn,.btn.light,.btn.gray{border-radius:16px;min-height:46px;padding:12px 15px;font-weight:650}
+.btn{background:#294feb;color:#fff}
+.btn.light{background:#f1f5ff;color:#294feb}
+.btn.gray{background:#f1f4fa;color:#3f4c61}
+.pills button,.seg button{border-radius:18px;min-height:44px;padding:9px 14px;background:#f1f5ff;color:#53617a}
+.pills button.active,.seg button.active{background:#294feb;color:#fff}
+.field input:not([type=checkbox]),.field textarea,.field select{border:1px solid #ccd6e5;border-radius:14px;padding:12px;font-size:16px}
+.badge{border-radius:8px;background:#eef2ff;color:#294feb;padding:4px 8px}
+.note,.muted{color:#586477}
+dialog#sheet{border-radius:27px 27px 0 0;color:#131b2d;font-family:Pretendard,system-ui,sans-serif}
+#toast:not(:empty){border-radius:15px;background:#14213cf2}

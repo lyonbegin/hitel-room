@@ -94,9 +94,10 @@ function go(r){
 }
 const status=s=>'<span class="badge">'+E(s)+'</span>'
 const navItems=[['홈','home','home'],['SSAI','chat','buddy'],['나의 ARS','ars','phone'],['나의 AI 상담','consult','chat']]
+const navMark='<span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
 function drawNav(active){
  nav.hidden=active==='guest'
- nav.innerHTML=nav.hidden?'':navItems.map(([s,r,k])=>`<button data-a="go:${r}" data-nav="${r}" ${r===active?'aria-current="page"':''}>${k==='buddy'?buddy:icon(k)}${s}</button>`).join('')
+ nav.innerHTML=nav.hidden?'':navItems.map(([s,r,k])=>`<button class="${r==='chat'?'ask':r} ${r===active?'selected':''}" data-a="go:${r}" data-nav="${r}" ${r===active?'aria-current="page"':''}><span class="nav-icon">${k==='buddy'?navMark:icon(k)}</span>${s}</button>`).join('')
 }
 const cats=[...new Set(TASKS.map(t=>t[0]))]
 const taskRow=i=>row(TASKS[i][2],TASKS[i][0],'task:'+i,TASKS[i][1])

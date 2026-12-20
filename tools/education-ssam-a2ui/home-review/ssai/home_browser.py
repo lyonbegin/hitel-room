@@ -51,30 +51,36 @@ def exercise(page):
     for width in (320,360,390,768,980,1280):
         page.set_viewport_size(dict(width=width,height=844))
         home()
-        assert page.locator('.topics button').count()==12
-        ready('찾기·비교·전화·예약을 한 대화에서 시작해요')
-        for i in range(7):
-            expect(page.locator('.x-pager span')).to_have_text(str(i+1)+' / 7')
-            assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
-            tap('h:slide:1')
-    print('PASS home layout at six widths',flush=True)
+        expect(page.locator('.gallery')).to_be_visible()
+        assert page.locator('.gallery>.hero').count()==3
+        assert page.locator('.tile').count()==4
+        assert page.locator('svg.lucide').count()>10
+        assert page.evaluate('[...document.images].every(i=>i.complete&&i.naturalWidth>0)')
+        assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
+    print('PASS supplied photo home at six widths',flush=True)
     page.set_viewport_size(dict(width=390,height=844))
     tap('go:chat')
     thread(False)
     ready('무엇이든 물어보세요')
     print('PASS bottom SSAI opens original Lesson',flush=True)
     button('뒤로')
-    page.locator('#x-hero').wait_for()
-    for i,name in enumerate(('강서구에서 오전','마곡역에서 김포공항','치킨 한 마리','이대서울병원','강남점 예약 AI','마곡역 근처 꽃집','카메라 촬영')):
+    page.locator('.gallery').wait_for()
+    scenes=[('route','인천공항에서 숙소'),('ride','인천공항에서 숙소'),('home','집에 가고 싶어'),('night','숙소에서 먹을 야식'),('translate','서로 말하는 내용을 통역'),('proxy','나 대신 전화'),('market','메뉴판'),('bus','막차'),('trip','산책'),('apps','한국 생활에 필요한 앱')]
+    for scene,name in scenes:
         home()
-        for step in range(i):
-            tap('h:slide:1')
-        page.locator('.x-cover').click()
-        thread(i!=6)
+        page.locator('[data-go="'+scene+'"]').first.click()
+        thread(scene!='market')
         ready(name)
-        if i==6:
-            assert '사진 속 내용' in page.locator('.lesson-ui textarea').input_value()
-        print('PASS banner',i+1,name,flush=True)
+        if scene=='market':
+            assert name in page.locator('.lesson-ui textarea').input_value()
+        print('PASS supplied scene',scene,name,flush=True)
+    home()
+    page.locator('[data-action="lang"]').click()
+    button('English')
+    ready('Incheon Airport')
+    page.locator('[data-action="lang"]').click()
+    button('한국어')
+    ready('인천공항')
     home()
     ask('강서구에서 오전 3시간 일할 곳 찾아줘')
     ready('5건 일치')
@@ -96,7 +102,7 @@ def exercise(page):
     ready('홈을 열 때마다')
     assert latest()['watch']
     button('뒤로')
-    tap('h:resume:'+item)
+    page.locator('[data-chat="'+item+'"]').first.click()
     thread()
     assert page.url==original
     ready('마곡 문구점에 문의할 내용')
@@ -115,23 +121,20 @@ def exercise(page):
     button('즐겨찾기')
     ready('즐겨찾기에 저장')
     home()
-    tap('h:open:ai-gang')
-    thread()
+    ask('강남점 예약 AI')
     reply('금요일 17시 6명 예약')
     button('동의하고 접수 요청')
     ready('이 기기의 상담 기록')
     assert page.evaluate("JSON.parse(localStorage.getItem('ssai.review.v2')).records[0].intent")=='금요일 17시 6명 예약'
     home()
-    tap('h:browse:ars')
-    thread()
+    ask('ARS 목록을 보여줘')
     page.locator('.sa-list button').first.click()
     button('2번 영업시간')
     ready('오전 11시')
     print('PASS phone, favorites, AI consultation with consent and ARS inside one chat',flush=True)
-    for k in ('meal','table','taxi'):
+    for text in ('치킨 한 마리 배달비까지 비교해서 주문해 줘','금요일 저녁 6명 단체석이 있는 식당을 알아봐 줘','마곡역에서 김포공항까지 택시 잡아줘'):
         home()
-        tap('h:example:'+k)
-        thread()
+        ask(text)
         page.locator('.sa-list button').first.click()
         button('선택 취소')
         button('요청 중단')
@@ -146,7 +149,7 @@ def exercise(page):
     ready('웹에서 보기')
     home()
     page.locator('#find input').fill('첨부 사진 설명해 줘')
-    tap('photo')
+    page.locator('[data-action="photo"]').click()
     thread(False)
     ready('사진 앨범')
     expect(page.locator('.lesson-ui textarea')).to_have_value('첨부 사진 설명해 줘')
@@ -157,7 +160,7 @@ def exercise(page):
       start(){const result=[{transcript:'강서구에서 오전 3시간 일자리 찾아줘'}]
         result.isFinal=true;this.onresult({resultIndex:0,results:[result]})}
     }''')
-    tap('h:voice')
+    page.locator('#find input').press('Enter')
     ready('5건 일치')
     thread()
     assert latest()['text']=='강서구에서 오전 3시간 일자리 찾아줘'

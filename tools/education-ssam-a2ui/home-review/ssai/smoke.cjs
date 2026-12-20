@@ -7,7 +7,8 @@ let dest=''
 const location={assign(url){dest=url},replace(url){dest=url},protocol:'file:',href:'file:///ssai/index.html'}
 let hash='',waiting=false
 Object.defineProperty(location,'hash',{get:()=>hash,set:s=>{hash='#'+s;waiting=true}})
-const listen=(kind,fn)=>{handlers[kind]=fn}
+const listeners={}
+const listen=(kind,fn)=>{(listeners[kind]??=[]).push(fn);handlers[kind]=e=>listeners[kind].forEach(f=>f(e))}
 const document={addEventListener:listen,getElementById:element,querySelector:element}
 const env={document,location,sessionStorage:{setItem(){}},scrollTo(){},setTimeout(){},clearTimeout(){},addEventListener:listen,console,btoa,atob,
  localStorage:{removeItem(k){delete storage[k]},setItem(k,v){storage[k]=v},getItem(k){return storage[k]}},
@@ -25,10 +26,15 @@ function click(...actions){for(const a of actions){
  check('data-a="'+a+'"')
  handlers.click({target:{closest:()=>({dataset:{a}})}});flush()
 }}
+function mock(kind,value){
+ const selector='[data-go],[data-chat],[data-lang],[data-action]'
+ const dataset={[kind]:value}
+ handlers.click({preventDefault(){},target:{closest:s=>s===selector?{dataset}:null}});flush()
+}
 function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index,ref:index}}});flush()}
 function path(r){location.hash=r;flush()}
 function saved(){return JSON.parse(storage['ssai.review.v2'])}
-check('나의 AI 상담');check('무엇을 도와드릴까요?');check('찾기·비교·전화·예약을 한 대화에서 시작해요')
+check('나의 AI 상담');check('무엇을 해 드릴까요?');check('인천공항');check('전화 통역');check('media/man.jpg')
 const tutor='./chat/?ssam=1'
 const C=vm.runInContext('SSAIChat',context)
 const catalog=vm.runInContext('TASKS',context)
@@ -55,12 +61,14 @@ function arrival(fn,include=''){
  return {id,messages,turn:(q,a,v)=>C.turn(id,messages(),q,a,v)}
 }
 opens(()=>click('go:chat'))
-opens(()=>click('photo'),tutor+'&photo=1')
-opens(()=>click('h:voice'),tutor+'&voice=1')
+opens(()=>mock('action','photo'),tutor+'&photo=1')
+opens(()=>send('find',{q:''}),tutor+'&voice=1')
 for(const r of ['chat','job/0'])opens(()=>path(r))
-for(let i=1;i<=12;i++){
- path('home');arrival(()=>click('h:topic:'+i))
+const scenes={route:'인천공항',ride:'택시',home:'집에',night:'야식',translate:'통역',proxy:'대신 전화',bus:'막차',trip:'산책',apps:'필요한 앱'}
+for(const [id,include] of Object.entries(scenes)){
+ path('home');arrival(()=>mock('go',id),include)
 }
+path('home');mock('action','lang');mock('lang','1');check('Incheon Airport');mock('action','lang');mock('lang','0')
 for(let i=0;i<24;i++){
  path('tasks');click('cat:'+(i%12+1))
  arrival(()=>click('task:'+i),catalog[i][3])
@@ -70,7 +78,7 @@ const chat=arrival(()=>send('find',{q:'강남점 예약 AI'}),'강남점 예약 
 chat.turn('금요일 17시 6명 예약')
 chat.turn('동의하고 접수 요청','consent')
 assert.equal(saved().records[0].intent,'금요일 17시 6명 예약')
-const ar=arrival(()=>click('h:browse:ars'),'ARS')
+const ar=arrival(()=>send('find',{q:'ARS 목록을 보여줘'}),'ARS')
 ar.turn('강남점 전화','open','ars-store')
 ar.turn('2번')
 assert.ok(ar.messages().at(-1).content.includes('오전 11시'))
@@ -87,9 +95,10 @@ req.turn('문의','choose','0')
 assert.match(saved().hub.tickets[0].choice,/화곡 꽃집/)
 req.turn('승인 체험','approve')
 assert.equal(saved().hub.tickets[0].status,'체험 완료')
+path('home');mock('action','history');mock('chat',req.id);assert.ok(dest.endsWith('&thread='+req.id))
 for(const key of ['table','taxi','meal']){
  path('home')
- const sample=arrival(()=>click('h:example:'+key),discovery.recipes[key].prompt)
+ const sample=arrival(()=>send('find',{q:discovery.recipes[key].prompt}),discovery.recipes[key].prompt)
  sample.turn('선택','choose','0');sample.turn('취소','undo');sample.turn('중단','stop')
  assert.equal(saved().hub.tickets[0].status,'중단')
 }
@@ -171,7 +180,7 @@ click('bulk:차단','apply:차단','filter:차단');check('네이버 지도');ch
 assert.deepEqual(saved().permissions,{'0-0':'차단','0-1':'차단'})
 path('settings');handlers.change({target:{id:'role',value:1,dataset:{}}});click('go:apps','filter:차단');check('해당하는 앱이 없습니다')
 for(let i=0;i<13;i++){path('setting/'+i);check('<details>')}
-path('home');click('go:settings','clear','reset');check('나의 AI 상담')
+path('home');mock('action','setup');click('go:settings','clear','reset');check('나의 AI 상담')
 assert.equal(saved().agents.length,4)
 console.log('PASS',count,'events; 13 setting groups; isolated SSAI history')
 const A=vm.runInContext('Academy',context)

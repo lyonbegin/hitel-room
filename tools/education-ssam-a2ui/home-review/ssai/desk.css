@@ -223,3 +223,29 @@ body:has(dialog[open]){overflow:hidden}
  .st-rights select,.d-dialog input[type=date]{padding-inline:5px}
 }
 
+
+
+/* Supplied SSAI mockup theme for the existing ARS and advisor workspaces. */
+.desk,.d-dialog{--dark:#131b2d;--quiet:#586477;--seam:#e7ebf1;--leaf:#294feb;--wash:#f1f5ff;font-family:Pretendard,system-ui,sans-serif;color:var(--dark)}
+.d-head{background:#fff;border-bottom:1px solid var(--seam)}
+.d-primary,.st-create{background:#294feb;color:#fff;border-radius:16px}
+.d-secondary{border:1px solid #dce4f0;border-radius:16px;color:#26364e}
+.d-add{background:#f1f5ff;color:#294feb;border-radius:16px}
+.d-card{border:1px solid var(--seam);border-radius:20px}
+.d-signal,.st-summary{background:#131b2d;border-radius:22px}
+.d-signal .d-primary{background:#fff;color:#294feb;border-radius:16px}
+.d-signal .d-secondary{background:#26364e;border-color:#52617a;border-radius:16px}
+.d-avatar,.d-num,.d-avatar.mini{background:#eef2ff;color:#294feb}
+.d-num.folder{background:#dce7ff;color:#294feb}
+.d-chip{background:#eef2ff;color:#294feb}
+.d-chip.gray{background:#f1f4fa;color:#586477}
+.d-filters button{background:#f1f5ff;color:#53617a;border-radius:18px;min-height:44px}
+.d-filters .active{background:#294feb;color:#fff}
+.d-note,.d-zero{background:#f1f4fa;border-radius:16px}
+.d-say{border:1px solid #ccd6e5;border-radius:20px}
+.d-say button:last-child{background:#294feb;border-radius:50%}
+.d-field :is(input,textarea,select),.d-dialog textarea{border:1px solid #ccd6e5;border-radius:14px}
+.d-check input{accent-color:#294feb}
+.st-start{background:#f1f5ff;border-radius:20px}
+.st-start>svg{color:#294feb}
+#sheet::backdrop{background:#111b345c;backdrop-filter:blur(3px)}

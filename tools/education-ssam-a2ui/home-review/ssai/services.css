@@ -68,3 +68,24 @@ html.lesson5 .lesson-ui .entry5{border-color:#dce4ee;box-shadow:0 8px 28px #1b35
 html.lesson5 .lesson-ui .level5{min-height:44px}
 @media(max-width:360px){.sa-progress{padding:12px}.sa-progress li{font-size:10px}.sa-progress-head strong{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.ssai-services button,.ssai-services a{transition:none}}
+
+
+/* Supplied mockup theme inside the existing OpenUI conversation. */
+.ssai-services{font-family:Pretendard,system-ui,sans-serif;color:#131b2d;letter-spacing:-.025em}
+html.lesson5 .openui-shell-thread-message-assistant__content:before,html.lesson5 .openui-agent-thread-message-assistant__content:before{color:#294feb}
+.lesson5 .openui-agent-thread-message-user__content,.lesson5 .openui-shell-thread-message-user__content{background:#ebf1ff;color:#15336b;border-radius:23px 23px 6px 23px;font-family:Pretendard,system-ui,sans-serif}
+.ssai-services button:focus-visible,.ssai-services a:focus-visible{outline-color:#2680ff}
+.sa-options button,.sa-options a{border:0;border-radius:18px;background:#f1f5ff;color:#183fb8;font-weight:630}
+.sa-options .sa-primary{background:#294feb;color:#fff}
+.sa-options .sa-on,.sa-options button:hover{color:#183fb8;background:#e7edff}
+.sa-list{border:1px solid #e7ebf1;border-radius:22px;box-shadow:0 2px 9px #1320440b}
+.sa-list button>span+span{color:#294feb}
+.sa-progress{border:1px solid #e7ebf1;border-radius:22px;background:#f1f4fa}
+.sa-progress-head>span,.sa-progress li.sa-current{color:#294feb}
+.sa-progress li.sa-done i{border-color:#294feb;background:#294feb}
+.sa-sources b,.sa-context strong{color:#294feb}
+html.lesson5 .lesson-ui .entry5{border:1.5px solid #aebff3;border-radius:28px;box-shadow:0 5px 19px #465ddb14}
+html.lesson5 .lesson-ui .entry5:focus-within{border-color:#294feb;box-shadow:0 3px 16px #405ae61a}
+html.lesson5 .lesson-ui .send5{background:linear-gradient(136deg,#378dec,#324bff 54%,#6642ed)}
+html.lesson5 .lesson-ui .level5{color:#183fb8;font-weight:650}
+@media(min-width:540px){html.lesson5 #root,html.lesson5 .lesson-ui{width:min(100%,480px)!important}}
