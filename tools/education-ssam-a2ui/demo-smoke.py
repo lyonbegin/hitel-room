@@ -381,11 +381,11 @@ with sync_playwright() as engine:
               };
             }""")
             assert 'Roboto Variable' in theme['font'] and 'Noto Sans KR Variable' in theme['font'], theme
-            assert theme['fontSize'] == '15px' and theme['accent'] == '#00836c', theme
+            assert theme['fontSize'] == '15px' and theme['accent'] == '#5055B1', theme
             assert theme['titleWeight'] == '700' and theme['width'] <= 520, theme
             assert not theme['horizontalOverflow'] and theme['desktopDock'] == 'none', theme
             if theme['navVisible']:
-                assert theme['navHeight'] >= 59 and theme['navColor'] == 'rgb(0, 131, 108)', theme
+                assert theme['navHeight'] >= 59 and theme['navColor'] == 'rgb(80, 85, 177)', theme
         assert_weekly_theme()
         page.locator('[data-a="join:0"]').click()
         assert page.locator('dialog[open]').evaluate("e => getComputedStyle(e).borderTopLeftRadius") == '16px'
