@@ -1,4 +1,4 @@
-name: Release reviewed SSAI 9000dd5 on GitHub Pages
+name: Release reviewed SSAI 981c438 on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9000dd57058626d4982c1037c32e4e941096d63c
+          ref: 981c4381aa5a555a85e5b2ca953e78dcd031d7a4
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -36,13 +36,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: actions/checkout@v4
+        with:
+          ref: 749e783200ca64ca32d73d7955d2aaff3baec2e3
+          path: ssai-server
+          persist-credentials: false
+          sparse-checkout: |
+            /ssai-chat-server.mjs
+            /ssai-chat-server.test.mjs
+            /server.mjs
+            /Dockerfile
+          sparse-checkout-cone-mode: false
+      - name: Verify server-side secret use and streaming
+        run: |
+          node --check ssai-server/server.mjs
+          node ssai-server/ssai-chat-server.test.mjs
       - name: Install the pinned OpenUI package tree
         working-directory: upstream
         run: npm ci --no-audit --no-fund --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 50647719702
+          run-id: 50648464068
           github-token: ${{ github.token }}
           path: original
       - name: Build the SSAI home and consultation workspace and verify unrelated pages
@@ -61,6 +76,7 @@ jobs:
           python3 "$app/build.py" ssai
           python3 "$app/build_chat.py" ../../upstream ../../composer/tools/education-photo-openui/official ssai/chat
           node --check ssai/chat/context.js
+          if grep -Fq 'hitel-photo-dev-api-key-v1' ssai/chat/app.js; then echo 'Legacy browser credential lookup in SSAI'; exit 1; fi
           for asset in home-review/rive.js ssam-assets/rive.wasm ssam-assets/ssam-v5.riv; do test -s "education/ssam-demo/$asset"; done
           mkdir -p ssai/pdfjs
           npm pack --ignore-scripts --silent pdfjs-dist@5.6.205 --pack-destination /tmp
@@ -105,6 +121,28 @@ jobs:
           esac
           curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" -o /tmp/education
           grep -Fq 'b8ef95d12ed84d449698a9ade843adabf89a468b' /tmp/education
+      - name: Verify deployed SSAI server before switching the public chat
+        env:
+          HAS_GITHUB_PHOTO_SECRET: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' }}
+          HAS_RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          echo "GitHub Actions photo secret configured: $HAS_GITHUB_PHOTO_SECRET"
+          echo "GitHub Actions Railway token configured: $HAS_RAILWAY_TOKEN"
+          api=https://hitel-education-zocbo-unified-production.up.railway.app/api/ssai/chat
+          for i in $(seq 1 8); do
+            code=$(curl -sS --max-time 10 -o /tmp/ssai-health -w '%{http_code}' "$api" || true)
+            echo "SSAI server health HTTP: $code"
+            if [ "$code" = 200 ] && jq -e '.service=="ssai-chat" and .version==1 and .ready==true' /tmp/ssai-health >/dev/null 2>&1; then
+              curl -fsS --max-time 88 "$api" -H 'Origin: https://lyonbegin.github.io' -H 'Content-Type: application/json' --data '{"model":"gpt-6-luna","stream":true,"reasoning_effort":"low","messages":[{"role":"system","content":"Reply with OK."},{"role":"user","content":"Connection test."}]}' -o /tmp/stream
+              grep -q 'data: \[DONE\]' /tmp/stream
+              echo "PASS live server streaming"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Server deployment or its secret is not ready. Public Pages remains unchanged.'
+          exit 1
       - id: deploy
         uses: actions/deploy-pages@v4
       - name: Verify anonymous SSAI, home and SSAM requests
@@ -112,13 +150,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=9000dd5&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=981c438&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=9000dd5" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=9000dd5"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=981c438" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=981c438"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
