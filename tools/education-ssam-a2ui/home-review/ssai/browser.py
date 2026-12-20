@@ -1,10 +1,12 @@
 """Exercise owner and visitor workflows against the actual Pages bundle."""
+import os
 from playwright.sync_api import sync_playwright
 
 BASE='http://127.0.0.1:8765/hitel-room/ssai/?desk=2#'
 SSAM='https://lyonbegin.github.io/hitel-room/education/intelligent-ui/?ssam=1'
 with sync_playwright() as p:
-    b=p.chromium.launch(channel='chrome')
+    launch={'executable_path':os.environ['CHROME_BIN']} if os.environ.get('CHROME_BIN') else {'channel':'chrome'}
+    b=p.chromium.launch(**launch)
     page=b.new_page(viewport={'width':390,'height':844})
     page.set_default_timeout(5500)
     page.route('https://lyonbegin.github.io/**',lambda r:r.fulfill(body='SSAM destination'))

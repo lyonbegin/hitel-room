@@ -113,7 +113,7 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
   const attention=approvals.length+review.length+state().jobs.filter(j=>j.state==='승인 대기').length
   const top='<div class="x-top">'+to(buddy+'SSAI','home','x-logo')+badge('체험판')+'<span></span>'+to('전체 업무','tasks','x-short')+
    to(I('bell')+(attention?'<i></i>':''),'notifications','x-icon','알림')+to(I('menu'),'settings','x-icon','설정')+'</div>'
-  const intro='<div class="x-intro"><h1>무엇을 도와드릴까요?</h1>'+searchBar()+'</div>'+
+  const intro='<div class="x-intro"><h1>무엇을 도와드릴까요?</h1><p class="x-intro-copy">찾기·비교·전화·예약을 한 대화에서 시작해요.</p>'+searchBar()+'</div>'+
    '<section id="x-hero" aria-label="SSAI 활용 사례" aria-live="polite">'+hero()+'</section>'
   const topicsBar='<div class="x-tabs topics">'+topics.slice(1).map(([name],i)=>b(name,'topic:'+(i+1))).join('')+'</div>'
   const quick='<div class="x-quick">'+[['dial','phone','전화'],['browse:phone','office','연락처'],['browse:ai','spark','AI 상담사'],['browse:ars','dial','ARS'],['go:jobs','stack','맡긴 일']].map(([a,i,t])=>b('<span>'+I(i)+'</span>'+t,a)).join('')+'</div>'

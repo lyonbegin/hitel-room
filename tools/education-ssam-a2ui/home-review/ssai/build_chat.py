@@ -63,6 +63,17 @@ comp = replace(comp, '1:1 쌤', 'SSAI')
 comp = replace(comp, '쌤에게 질문', 'SSAI에게 질문')
 comp = replace(comp, '제가 생각한 방법은…', '이어서 말씀하세요')
 comp = replace(comp, '사진 속 문제를 함께 풀어 주세요.', '사진 속 내용을 보고 무엇인지 알려 주세요.')
+comp = replace(comp, '>설명　{effortLabel(effort)}</button>', '>답변　{effortLabel(effort)}</button>')
+comp = comp.replace('설명 수준', '답변 방식')
+comp = replace(comp, '설명을 읽고 있어요', '답변을 읽고 있어요')
+for before, after in {
+    '기본 추천 · 필요한 설명을 빠르게 답해요.':'필요한 답변을 빠르게 제공해요.',
+    '풀이 순서를 나눠 차근차근 설명해요.':'업무 단계를 나눠 차근차근 안내해요.',
+    '예시와 자세한 풀이를 포함해 답변이 길어질 수 있어요.':'예시와 자세한 설명을 포함해 답변이 길어질 수 있어요.',
+    '개념과 풀이를 깊이 있게 설명해 답변 시간이 더 걸려요.':'배경과 근거를 자세히 살펴 답변 시간이 더 걸려요.',
+    '가능한 한 자세히 설명해 답변 길이와 시간이 가장 길 수 있어요.':'가능한 한 자세히 안내해 답변 길이와 시간이 가장 길 수 있어요.'
+}.items():
+    comp = replace(comp, before, after)
 comp = between(comp, ' useEffect(()=>{\n   if(!threadId||running||failed||latest', ' useEffect(()=>{function esc',
                ' const service=useServices(setError);\n')
 comp = replace(comp, 'if(requested){', 'if(requested&&(window as any).SSAIChat.threads().some((t:any)=>t.id===requested)){')
@@ -132,10 +143,11 @@ modules=['catalog.js','switchboard.js','academy.js','discover.js','dialogue.js']
 rev=hashlib.sha256(b''.join((target/name).read_bytes() for name in ('context.js','app.js','app.css'))).hexdigest()[:12]
 (target/'index.html').write_text(f'''<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="referrer" content="same-origin"><title>SSAI</title>
+<meta name="referrer" content="same-origin"><meta name="theme-color" content="#fbfcfe"><title>SSAI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230064e6'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h14' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./app.css?v={rev}">
 <link rel="stylesheet" href="/hitel-room/education/ssam-demo/home-review/noto-sans-kr/index.css">
-<style>body{{font-family:system-ui,sans-serif}}#root{{width:100%;height:100%}}</style>
+<style>body{{font-family:'Noto Sans KR Variable',system-ui,sans-serif}}#root{{width:100%;height:100%}}</style>
 </head><body><div id="root"></div><script src="./context.js?v={rev}"></script>
 <script type="module" src="./app.js?v={rev}"></script></body></html>''')
 print('SSAI OpenUI chat', rev)

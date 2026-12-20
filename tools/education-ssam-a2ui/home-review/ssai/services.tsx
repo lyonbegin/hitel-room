@@ -83,7 +83,23 @@ export function Services({send}:{send:ReturnType<typeof useServices>}){
  const record=s.records.find((r:any)=>r.id===t.record)
  const number=C.phone(t.phone||'')
  const query=encodeURIComponent(t.text)
+ const task=!['call','general'].includes(t.key)
+ const progressLabel=t.stopped?'중단됨':finished?'체험 완료':t.choice?'승인 확인':results?'결과 준비됨':'조건 확인 중'
+ const progressSteps=[
+  {label:'요청 이해',done:true},
+  {label:results?'비교·연결 완료':'조건 확인',done:results},
+  {label:t.stopped?'요청 중단':finished?'후속 처리 완료':'선택·후속 질문',done:finished}
+ ]
  return createPortal(<section className="ssai-services" aria-label="대화 속 서비스">
+  {task&&<div className="sa-progress" aria-label="업무 진행 상태">
+   <div className="sa-progress-head"><strong>한 대화에서 진행</strong><span>{progressLabel}</span></div>
+   <ol>{progressSteps.map((step,i)=>{
+    const current=!step.done&&(i===1||i===2&&results)
+    return <li key={step.label} className={step.done?'sa-done':current?'sa-current':''}>
+     <i aria-hidden="true">{step.done?'✓':i+1}</i><span>{step.label}</span>
+    </li>})}</ol>
+   <small>기기 안 예시 데이터 · 실제 외부 조회와 실행은 하지 않아요</small>
+  </div>}
   {t.status==='승인 대기'?<div className="sa-options">{button('선택 취소','undo')}{button('승인 체험','approve','','sa-primary')}</div>:
    !finished&&results?<div>
     <div className="sa-sources"><b>비교 예시</b> {t.sources.join(' · ')}</div>
@@ -96,7 +112,7 @@ export function Services({send}:{send:ReturnType<typeof useServices>}){
       <span><b>{x.name}</b><small>{x.desc}</small>{work&&<small>{x.from.join(' · ')}</small>}</span>
       <span><b>{D.money(x.price)}</b><small>{r.action} ›</small></span>
      </button>)}</div>
-    <div className="sa-options">{work&&button(t.watch?'계속 확인 해제':'이 조건 계속 확인','watch')}{button('요청 중단','stop')}</div>
+    <div className="sa-options">{work&&button(t.watch?'계속 확인 해제':'이 조건 계속 확인','watch')}{work&&button('3번 업체 문의 문구')}{button('요청 중단','stop')}</div>
    </div>:null}
   {t.directory&&<div className="sa-list">{C.contacts(s,t.directory).map((x:any)=>
    <button key={x.id} onClick={()=>send(x.name,'open',x.id)}><span><b>{x.name}</b><small>{x.phone||x.detail}</small></span><span>›</span></button>)}</div>}

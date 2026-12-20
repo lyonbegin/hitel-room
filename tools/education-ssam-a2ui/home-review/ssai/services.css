@@ -35,3 +35,36 @@ html.lesson5 .lesson-ui .status5{font-size:12px}
 .ssai-tail:empty{display:none}
 .lesson5 .openui-agent-sidebar-container,.lesson5 .openui-agent-sidebar-container__overlay{display:none!important}
 .lesson5 .openui-agent-thread-messages>*{min-height:0!important}
+
+
+/* SSAI task identity and live conversation progress, not a separate request form. */
+html.lesson5 .openui-shell-thread-message-assistant__content:before,
+html.lesson5 .openui-agent-thread-message-assistant__content:before{content:"SSAI"!important;display:block;color:#0064e6;font-size:14px;font-weight:750;margin-bottom:10px}
+.ssai-services{color:#192231}
+.ssai-services button:focus-visible,.ssai-services a:focus-visible{outline:3px solid #0064e6;outline-offset:2px}
+.ssai-services small,.sa-sources,.ssai-services details,.sa-context{color:#5b697a}
+.sa-sources b,.sa-context strong{color:#0064e6}
+.sa-options button,.sa-options a{min-height:44px;border-color:#dce4ee;background:#fff;transition:background-color .18s ease-out,color .18s ease-out}
+.sa-options .sa-primary{background:#0064e6;color:#fff;border-color:#0064e6}
+.sa-options .sa-on,.sa-options button:hover{color:#0055c4;background:#edf4ff}
+.sa-list{margin:14px 0;border:1px solid #dfe7f0;border-radius:20px;background:#fff;box-shadow:0 5px 20px #203b6008}
+.sa-list button{min-height:64px;padding:15px;background:#fff}
+.sa-list button+button{border-top-color:#e8edf3}
+.sa-list button:hover{background:#f5f8fc}
+.sa-list button>span+span{color:#0064e6}
+.sa-progress{margin:12px 0 16px;padding:15px;border:1px solid #dfe7f0;border-radius:20px;background:#f7f9fc}
+.sa-progress-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.sa-progress-head strong{font-size:14px;font-weight:750}
+.sa-progress-head>span{color:#0064e6;font-size:12px;font-weight:700;white-space:nowrap}
+.sa-progress ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;list-style:none;margin:0 0 11px;padding:0}
+.sa-progress li{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:6px;color:#7a8695;font-size:11px;line-height:1.4}
+.sa-progress li i{display:grid;place-items:center;width:23px;height:23px;border:1px solid #cfd8e4;border-radius:50%;background:#fff;color:#69788b;font-size:11px;font-style:normal;font-weight:700}
+.sa-progress li.sa-done{color:#26374c}
+.sa-progress li.sa-done i{border-color:#0064e6;background:#0064e6;color:#fff}
+.sa-progress li.sa-current{color:#0064e6;font-weight:700}
+.sa-progress li.sa-current i{border-color:#0064e6;color:#0064e6}
+.sa-progress>small{font-size:11px;line-height:1.55}
+html.lesson5 .lesson-ui .entry5{border-color:#dce4ee;box-shadow:0 8px 28px #1b35510d}
+html.lesson5 .lesson-ui .level5{min-height:44px}
+@media(max-width:360px){.sa-progress{padding:12px}.sa-progress li{font-size:10px}.sa-progress-head strong{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.ssai-services button,.ssai-services a{transition:none}}

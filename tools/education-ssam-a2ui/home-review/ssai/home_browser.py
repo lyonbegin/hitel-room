@@ -1,4 +1,5 @@
 """Exercise the actual shared OpenUI chat. Never send a live message or call."""
+import os
 from playwright.sync_api import sync_playwright, expect
 
 BASE='http://127.0.0.1:8765/hitel-room/ssai/'
@@ -6,9 +7,10 @@ CHAT=BASE+'chat/?ssam=1'
 
 def exercise(page):
     errors=[]
+    console_errors=[]
     external=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.on('console',lambda msg:print('console error',msg.text[:280],flush=True) if msg.type=='error' else None)
+    page.on('console',lambda msg:console_errors.append(msg.text[:500]) if msg.type=='error' else None)
     page.set_default_timeout(9000)
     def offline(r):
         if r.request.url.startswith('http://127.0.0.1:8765/') or r.request.url.startswith('blob:'):
@@ -50,6 +52,7 @@ def exercise(page):
         page.set_viewport_size(dict(width=width,height=844))
         home()
         assert page.locator('.topics button').count()==12
+        ready('찾기·비교·전화·예약을 한 대화에서 시작해요')
         for i in range(7):
             expect(page.locator('.x-pager span')).to_have_text(str(i+1)+' / 7')
             assert page.evaluate('document.body.scrollWidth<=innerWidth+1')
@@ -76,13 +79,18 @@ def exercise(page):
     ask('강서구에서 오전 3시간 일할 곳 찾아줘')
     ready('5건 일치')
     ready('마곡 문구점')
+    expect(page.locator('.sa-progress')).to_contain_text('결과 준비됨')
+    expect(page.locator('.sa-progress')).to_contain_text('비교·연결 완료')
+    assistant=page.locator('.openui-shell-thread-message-assistant__content').first
+    assert assistant.evaluate("el=>getComputedStyle(el,'::before').content")=='"SSAI"'
+    expect(page.locator('.level5')).to_contain_text('답변')
     original=page.url
     item=latest()['id']
     assert '강서구' not in original
     button('가까운 순')
     ready('가장 가까운 곳')
     assert page.locator('.ssai-tail').evaluate('n=>n.parentElement.lastElementChild===n')
-    reply('세 번째 업체에 전화해서 아직 구하는지 물어봐')
+    button('3번 업체 문의 문구')
     ready('마곡 문구점에 문의할 내용')
     button('이 조건 계속 확인')
     ready('홈을 열 때마다')
@@ -98,6 +106,7 @@ def exercise(page):
     page.locator('.sa-list button').first.click()
     button('승인 체험')
     ready('승인 체험을 마쳤어요')
+    expect(page.locator('.sa-progress')).to_contain_text('후속 처리 완료')
     assert latest()['status']=='체험 완료' and not latest()['watch']
     print('PASS original question, local turns, selection, history, refresh without duplicate and approval',flush=True)
     home()
@@ -154,11 +163,13 @@ def exercise(page):
     assert latest()['text']=='강서구에서 오전 3시간 일자리 찾아줘'
     assert not external,external
     assert not errors,errors
-    print('PASS no external submission, no page errors, task catalog, unmatched query and photo prompt',flush=True)
+    assert not console_errors,console_errors
+    print('PASS no external submission, no page or console errors, task catalog, unmatched query and photo prompt',flush=True)
 
 if __name__=='__main__':
     with sync_playwright() as p:
-        b=p.chromium.launch(channel='chrome')
+        launch={'executable_path':os.environ['CHROME_BIN']} if os.environ.get('CHROME_BIN') else {'channel':'chrome'}
+        b=p.chromium.launch(**launch)
         page=b.new_page()
         try:
             exercise(page)

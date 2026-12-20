@@ -28,7 +28,7 @@ function click(...actions){for(const a of actions){
 function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index,ref:index}}});flush()}
 function path(r){location.hash=r;flush()}
 function saved(){return JSON.parse(storage['ssai.review.v2'])}
-check('나의 AI 상담');check('무엇을 도와드릴까요?')
+check('나의 AI 상담');check('무엇을 도와드릴까요?');check('찾기·비교·전화·예약을 한 대화에서 시작해요')
 const tutor='./chat/?ssam=1'
 const C=vm.runInContext('SSAIChat',context)
 const catalog=vm.runInContext('TASKS',context)
@@ -81,7 +81,7 @@ const req=arrival(()=>send('find',{q:'강서구에서 오전에 3시간 일할 �
 assert.ok(req.messages()[1].content.includes('5건 일치'))
 req.turn('계속 확인','watch')
 req.turn('가까운 순','sort','other')
-req.turn('세 번째 업체에 전화해서 아직 구하는지 물어봐')
+req.turn('3번 업체 문의 문구')
 assert.match(req.messages().at(-1).content,/마곡 문구점/)
 req.turn('문의','choose','0')
 assert.match(saved().hub.tickets[0].choice,/화곡 꽃집/)

@@ -205,3 +205,71 @@ body:has(#screen[data-screen-route="home"]){background:white}
  .x-quick button{font-size:12px}
 }
 
+
+
+/* Conversation-first home: one clear prompt, quiet navigation and actionable cards. */
+body:has(#screen[data-screen-route="home"]){background:#fbfcfe}
+#screen[data-screen-route="home"] .explore{--forest:#0064e6;--deep:#121417;--quiet:#5d6a7b;--edge:#e2e8f0;--mist:#f2f6fb;color:var(--deep)}
+#screen[data-screen-route="home"] button:focus-visible,#screen[data-screen-route="home"] a:focus-visible{outline:3px solid #0064e6;outline-offset:3px}
+#screen[data-screen-route="home"] .x-top{background:#fbfcfe;border-bottom:1px solid #edf1f5}
+#screen[data-screen-route="home"] .x-top .x-logo{color:#121417}
+#screen[data-screen-route="home"] .x-tag{color:#0053bd;background:#eaf2ff}
+#screen[data-screen-route="home"] .x-intro{margin:22px var(--g) 18px}
+#screen[data-screen-route="home"] .x-intro h1{max-width:340px;margin:0 0 8px;font-size:clamp(30px,8cqw,42px);line-height:1.2;letter-spacing:-.06em;font-weight:780}
+#screen[data-screen-route="home"] .x-intro-copy{margin:0 0 20px;color:var(--quiet);font-size:15px;line-height:1.65;letter-spacing:-.02em}
+#screen[data-screen-route="home"] .x-intro .x-search{position:relative;padding:6px 7px 6px 16px;border:1px solid #d8e1ec;border-radius:21px;background:#fff;box-shadow:0 8px 26px #213d630d}
+#screen[data-screen-route="home"] .x-intro .x-search:focus-within{border-color:#0064e6;box-shadow:0 0 0 4px #0064e612}
+#screen[data-screen-route="home"] .x-intro .x-search input{font-size:16px;min-height:44px}
+#screen[data-screen-route="home"] .x-intro .x-search .x-icon{width:44px;height:44px}
+#screen[data-screen-route="home"] .x-intro .x-send{width:44px;height:44px;background:#0064e6;border-radius:15px}
+#screen[data-screen-route="home"] .x-intro .x-search label svg{color:#0064e6}
+#screen[data-screen-route="home"] .x-banner{margin-top:8px;border:1px solid #e1eafb;border-radius:23px;background:#edf4ff;color:#172235}
+#screen[data-screen-route="home"] .x-banner.taxi,#screen[data-screen-route="home"] .x-banner.meal,#screen[data-screen-route="home"] .x-banner.business,#screen[data-screen-route="home"] .x-banner.photo{background:#f2f5fa;color:#172235;border-color:#e4e9f1}
+#screen[data-screen-route="home"] .x-cover{min-height:178px;padding:23px;gap:10px}
+#screen[data-screen-route="home"] .x-cover small{color:#0064e6;font-size:12px;font-weight:750;opacity:1}
+#screen[data-screen-route="home"] .x-cover strong{max-width:72%;font-size:clamp(21px,5.8cqw,30px);font-weight:760;line-height:1.3}
+#screen[data-screen-route="home"] .x-cover>span:first-of-type{color:#34445a;font-size:13px;font-weight:650}
+#screen[data-screen-route="home"] .x-cover .x-art{filter:none}
+#screen[data-screen-route="home"] .x-pager{background:#ffffffe8;border:1px solid #e1e8f0}
+#screen[data-screen-route="home"] .x-quick{gap:4px;padding:11px var(--g) 15px;border-bottom:1px solid #edf1f5}
+#screen[data-screen-route="home"] .x-quick button{min-height:58px;gap:6px;color:#26374c;font-size:12px;font-weight:650;transition:color .18s ease-out}
+#screen[data-screen-route="home"] .x-quick span,#screen[data-screen-route="home"] .x-quick button:nth-child(n) span{width:24px;height:24px;background:transparent;color:#53657a;border-radius:0}
+#screen[data-screen-route="home"] .x-quick span svg{width:22px;height:22px}
+#screen[data-screen-route="home"] .x-quick button:hover{color:#0064e6}
+#screen[data-screen-route="home"] .x-body{padding-bottom:28px}
+#screen[data-screen-route="home"] .x-body .topics{gap:21px;margin:15px 0 3px;padding:0;border-bottom:1px solid var(--edge)}
+#screen[data-screen-route="home"] .x-body .topics button{min-height:44px;padding:0 0 9px;border-radius:0;background:transparent;color:#5d6a7b;font-size:14px;font-weight:600}
+#screen[data-screen-route="home"] .x-body .topics button:hover{background:transparent;color:#0064e6}
+#screen[data-screen-route="home"] .x-body .x-section{margin:25px 0 10px}
+#screen[data-screen-route="home"] .x-body .x-section h2{font-size:20px;font-weight:760}
+#screen[data-screen-route="home"] .x-body .x-block{border:1px solid var(--edge);border-radius:18px;background:#fff;box-shadow:0 2px 8px #1c335205}
+#screen[data-screen-route="home"] .x-body .x-glyph{background:#eef4ff;color:#0064e6}
+#screen[data-screen-route="home"] .x-cards{gap:12px}
+#screen[data-screen-route="home"] .x-body .x-demo{min-height:148px;padding:17px;border:1px solid #e2e8f0;border-radius:18px;background:#fff;box-shadow:0 3px 12px #1c335206;transition:transform .18s ease-out,border-color .18s ease-out}
+#screen[data-screen-route="home"] .x-body .x-demo:hover{border-color:#a9c8f5;transform:translateY(-4px)}
+#screen[data-screen-route="home"] .x-demo b{font-size:17px;font-weight:730}
+#screen[data-screen-route="home"] .x-demo small{color:#5d6a7b;font-size:13px}
+#screen[data-screen-route="home"] .x-link{color:#0064e6;min-height:44px}
+#screen[data-screen-route="home"] .x-line{min-height:68px}
+#screen[data-screen-route="home"] .x-line:hover{background:#f5f8fc}
+#screen[data-screen-route="home"] .x-note{font-size:13px;line-height:1.7}
+@media(min-width:780px){
+ #screen[data-screen-route="home"] .x-intro{margin-top:28px}
+ #screen[data-screen-route="home"] .x-intro h1{max-width:760px}
+ #screen[data-screen-route="home"] .x-intro .x-search{padding:8px 10px 8px 20px}
+ #screen[data-screen-route="home"] .x-banner .x-cover{min-height:210px}
+ #screen[data-screen-route="home"] .x-quick{padding-inline:4%}
+}
+@media(max-width:400px){
+ #screen[data-screen-route="home"] .x-intro{margin-top:19px}
+ #screen[data-screen-route="home"] .x-intro h1{font-size:30px}
+ #screen[data-screen-route="home"] .x-intro-copy{font-size:14px}
+ #screen[data-screen-route="home"] .x-intro .x-search{padding-left:12px}
+ #screen[data-screen-route="home"] .x-intro .x-search input{font-size:14px}
+ #screen[data-screen-route="home"] .x-cover strong{font-size:20px}
+ #screen[data-screen-route="home"] .x-quick button{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ #screen[data-screen-route="home"] .x-demo,#screen[data-screen-route="home"] .x-quick button{transition:none}
+ #screen[data-screen-route="home"] .x-body .x-demo:hover{transform:none}
+}
