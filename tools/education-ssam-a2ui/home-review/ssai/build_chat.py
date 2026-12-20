@@ -112,8 +112,8 @@ function Buddy({state,x,y}:{state:number,x:number,y:number}){
 comp = replace(comp,' const service=useServices(setError);',""" const service=useServices(setError);
  const reaction=useReaction({threadId,latest,running,failed,loading,voice,panel,pending,photos,feedback,error,focus,text,typing,welcome});""")
 comp = between(comp,'<Buddy small=', '/>', '<Buddy state={reaction} x={panel||photos.length?1:0} y={focus||text?1:0}')
-comp = replace(comp,'welcome?"hello":past?"tiny":"mini"', 'welcome&&!focus&&!text&&!photos.length&&!panel&&!failed?"hello":past&&reaction===0?"tiny":"mini"')
-comp = replace(comp,'{welcome&&!voice&&<h1','{welcome&&!voice&&!focus&&!text&&!photos.length&&!panel&&!failed&&<h1')
+comp = replace(comp,'welcome?"hello":past?"tiny":"mini"', 'welcome&&!failed?"hello":past&&reaction===0?"tiny":"mini"')
+comp = replace(comp,'{welcome&&!voice&&<h1','{welcome&&!voice&&!failed&&<h1')
 comp = replace(comp,'{status}{answer&&!running', '{status}<Connection/>{answer&&!running')
 comp = replace(comp,'{failureMessage(failed)}','{connectionInfo().problem?connectionInfo().detail:failureMessage(failed)}')
 comp = replace(comp,'if(!photos.length && service(prompt))','if(!failed&&!photos.length && service(prompt))')
