@@ -53,7 +53,7 @@ function fail(msg){
 const ask=(t,msg,b,a)=>popup(t,note(msg)+btn(b,a,'d-primary warn'))
 const arsTabs=[['ars','수신 경로'],['connections','내 AI 연결'],['log','응대 기록']]
 const aiTabs=[['consult','내 상담사'],['library','지식 자료'],['history','상담 내역']]
-const tabs=(arr,tab)=>'<div class="d-tabs">'+arr.map(([r,t])=>goBtn(t,r,r===tab?'active':'')).join('')+'</div>'
+const tabs=(arr,tab)=>'<div class="d-tabs">'+arr.map(([r,t])=>btn(t,'to:'+r,r===tab?'active':'')).join('')+'</div>'
 const columns=(left,right)=>'<div class="d-cols"><div>'+left+'</div><div>'+right+'</div></div>'
 function frame(name,body,back='',right='',group='',tab=''){
  return '<div class="desk"><header class="d-head">'+(back?goto(I('back'),back,'d-icon','돌아가기'):'')+'<h1>'+E(name)+'</h1>'+(right||btn('<i></i> 체험 모드','info','d-test')+goto(I('menu'),'settings','d-icon','설정'))+'</header>'+
@@ -395,14 +395,14 @@ function menuScreen(l){
  const v=trial
  const group=l.items.find(t=>t.id===v.group),visual=v.visual
  const items=list(l,v.group)||l.items
- const shown=items.filter(t=>live(t.to)&&(!visual||!['repeat','back','visual'].includes(t.to))&&(!visual||t.to!=='human'||l.showOwner)&&(!visual||t.to!=='message'||l.showMessage))
+ const shown=items.filter(t=>(t.to!=='group'||t.children.some(c=>live(c.to)))&&live(t.to)&&(!visual||!['repeat','back','visual'].includes(t.to))&&(!visual||t.to!=='human'||l.showOwner)&&(!visual||t.to!=='message'||l.showMessage))
  const controls=shown.filter(m=>['repeat','back'].includes(m.to))
  const personal=v.step==='personal'
  const header=group?group.title:personal?'어떤 용건으로 연락하셨나요?':l.greeting
  const visible=v.step==='menu'
  const rows=shown.filter(t=>!controls.includes(t)).map(m=>{
   const a=ref(m.to)
-  return row(m.title,a?a.name:(m.to==='group'?m.children.filter(c=>live(c.to)).map(x=>x.title).join(' · '):''),'select:'+m.id,visual&&a?mark(a,true):'<span class="d-num">'+E(m.key)+'</span>')
+  return row(m.title,a?(a.name===m.title?a.work:a.name):(m.to==='group'?m.children.filter(c=>live(c.to)).map(x=>x.title).join(' · '):''),'select:'+m.id,visual&&a?mark(a,true):'<span class="d-num">'+E(m.key)+'</span>')
  }).join('')
  return '<div id="d-spoken"><div class="d-welcome">'+I(visual?'grid':'voice')+'<h2>'+E(header)+'</h2>'+(visual&&l.note?info(l.note):'')+'</div>'+
  (visible?'<div class="d-card d-menu">'+(rows||info('현재 선택할 수 있는 번호가 없습니다.'))+'</div>':'')+'</div>'+
@@ -416,7 +416,7 @@ function menuScreen(l){
 }
 function agentScreen(a){
  const v=trial
- if(!a?.active)return blank('현재 상담사를 이용할 수 없습니다.')
+ if(!a?.active)return blank('현재 상담사를 이용할 수 없습니다.')+goBtn('돌아가기',v.back)
  const docs=M.lookup(a,'',true)
  return '<div class="d-intro">'+mark(a)+section(a.name)+info(a.work)+'</div><div id="d-spoken">'+note(a.hello)+'</div>'+
  (v.text?info('선택한 용건 · '+v.text):'')+
@@ -459,7 +459,8 @@ function guestBody(l){
 function guest(){
  const v=trial,l=v&&v.line?line(v.line):null
  if(!v||v.line&&!l)return frame('테스트 종료',blank('수신 테스트를 다시 시작해 주세요.')+goBtn('나의 ARS로','ars'),'',chip('체험'))
- if(v.step!=='done'&&v.line&&(v.agent&&(!agent(v.agent)?.active||!allAgents(l).includes(agent(v.agent)))||!l.on||!M.allowed(l,v.iso,v.missed))){
+ const takingMessage=v.outside&&v.step==='message'&&l?.on&&l.outside==='message'
+ if(!takingMessage&&v.step!=='done'&&v.line&&(v.agent&&(!agent(v.agent)?.active||!allAgents(l).includes(agent(v.agent)))||!l.on||!M.allowed(l,v.iso,v.missed))){
   v.step='outside';v.inactive=!l.on||l.outside==='skip'||!!v.agent
  }
  if(v.step==='outside')v.outside=true
@@ -683,7 +684,7 @@ function act(action,x,y,z){
  case 'filter':agentFilter=x;return render()
  case 'share':return share(a)
  case 'shareLine':return share(null,l)
- case 'copy':return navigator.clipboard.writeText(lastURL).then(()=>{close();toast('주소를 복사했습니다.')}).catch(()=>sheet.querySelector('textarea').select())
+ case 'copy':if(!navigator.clipboard)return sheet.querySelector('textarea').select();return navigator.clipboard.writeText(lastURL).then(()=>{close();toast('주소를 복사했습니다.')}).catch(()=>sheet.querySelector('textarea').select())
  case 'doc':return docDialog(a,a.docs.find(d=>d.id===y))
  case 'docClear':docSearch='';return render()
  case 'dropDoc':return ask('자료 삭제','검색과 공개 안내에서 이 자료를 제거합니다.','삭제','deleteDoc:'+x+':'+y)
