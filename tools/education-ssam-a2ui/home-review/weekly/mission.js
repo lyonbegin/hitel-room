@@ -111,8 +111,8 @@ function guideButtons(){
  menu('go:lab','상황별 보기','25')+menu('go:guide','설계 안내')+(group?link('exitDemo','내 목업으로 돌아가기'):'')
 }
 function help(){
- popup('용돈미션 안내','<div class="mini">'+guideButtons()+'</div><h3>이렇게 진행돼요</h3>'+sub('강좌와 공부량을 정해 가족에게 요청해요. 첫 후원자가 승인하면 월요일에 시작해요. 일요일까지 조정된 주간 과제를 모두 완료하면 용돈을 요청해요.')+
- msg('검토용 목업이에요. AI 수업과 메시지, 지급은 예시이며 브라우저 안에서만 기록돼요. 후원자 탭에서 답장을 체험할 수 있어요.')+
+ popup('용돈미션 안내','<div class="mini">'+guideButtons()+'</div><h3>이렇게 진행돼요</h3>'+sub('나의 학습에서 정한 목표에 용돈을 약속할 수 있어요. 대표 후원자가 승인하면 월요일에 시작해요. 일요일까지 조정된 주간 과제를 모두 완료하면 용돈을 요청해요.')+
+ msg('학습은 나의 학습에서 이어 가세요. 후원 메시지와 지급 기록은 이 브라우저에만 저장돼요. 후원자 탭에서 답장을 체험할 수 있어요.')+
  link('reset','내 미션 기록 초기화'))
 }
 function render(){
@@ -224,7 +224,7 @@ function dashboard(){
  if(m.phase==='pending'){
   body=hero('주간 약속 · '+won(total(all)),all.some(x=>x.status==='offer')?'새 조건이 왔어요':p.status==='no'?'다시 정해 볼까요?':'답장을 기다려요',p.status==='no'?'조건을 바꿔 다시 요청할 수 있어요.':'대표 후원자가 승인하면 시작해요.')+
    parentAccess()+desc('후원자 답장',link('go:add','후원자 추가'))+all.map((x,i)=>personRow(x,i)).join('')+
-   panel(planSummary(m.plan,true)+link('calendar','요일별 계획 보기'))+msg(esc(m.note))
+   panel(planSummary(m.plan,true)+link('calendar','달성 조건 확인'))+msg(esc(m.note))
   act=all.some(x=>x.status==='offer')?b('personView:'+all.findIndex(x=>x.status==='offer'),'변경 조건 확인하기'):p.status==='no'?b('revise','신청 내용 수정하기'):b('go:promise','요청 내용 보기','btn light')
  }else if(m.phase==='warm'){
   body=hero('승인 완료 · '+won(total(approved(m))),fmt(m.week)+' 월요일에 시작해요','시작 전 연습은 지급 조건에 포함되지 않아요.',true)+panel(planSummary())+line('첫 지급 요청일',fmt(add(m.week,6))+' 일요일')
@@ -309,7 +309,7 @@ function progressRows(tasks){
 }
 function report(r){
  display(heading('주간 기록','go:records'),hero(span(r.week),r.percent+'% 달성',r.ok?'약속한 용돈 '+won(total(r.pay)):'목표 미달 · 지급 요청 없음')+
-  desc('학습 결과','')+progressRows(r.tasks)+line('완료한 분량의 예상 시간',r.tasks.reduce((n,t)=>n+(t.done?t.min:0),0)+'분')+sub(r.ok?'주간 학습을 모두 마쳤어요. 다음 주에도 같은 리듬으로 이어 가요.':'어려웠던 과제는 다음 계획에서 분량을 조정해 보세요.')+
+  desc('학습 결과','')+progressRows(r.tasks)+line('마친 목표',r.tasks.filter(t=>t.done).length+' / '+r.tasks.length+'개')+sub(r.ok?'주간 학습을 모두 마쳤어요. 다음 주에도 같은 리듬으로 이어 가요.':'어려웠던 과제는 다음 계획에서 분량을 조정해 보세요.')+
   (r.ok?desc('후원자별 내역','')+payments(r,+arg):''))
 }
 function family(){
@@ -364,6 +364,10 @@ function saveChanges(){
   m.change={amount,plan};m.changeReply='';levelDraft=null;go('promise')
  }else go('invite')
 }
+function approveAgreement(){
+ activate(m)
+ if(m.phase==='warm'||m.phase==='active')L.bindGoals(group,m)
+}
 function startOver(){
  expanded=false;levelDraft=null;filterMoney=0;const past=m.history
  m=initial();m.history=past;go('missions',true)
@@ -415,7 +419,7 @@ function control(a,x,y,z){
  case 'send':
   if(page==='add'&&!m.people.some(v=>v.inviting))return error('후원자를 추가해 주세요.')
   m.people.forEach(p=>{if(p.inviting||page==='invite')p.note=m.note;delete p.inviting})
-  if(m.phase==='new')m.phase='pending'
+  if(m.phase==='new'){if(!group)m.plan.source='learning';m.phase='pending'}
   go(page==='add'?'promise':'missions');toast('목업의 가족 후원함에 도착했어요.');return
  case 'personView':return personDetails(i)
  case 'resend':p.status='wait';delete p.msg;delete p.offer;refresh();return toast('다시 요청했어요.')
@@ -431,11 +435,11 @@ function control(a,x,y,z){
   if(p.status!=='wait')return refresh()
   p.offer={amount:value('#cash'),once:chosen.once,level:chosen.level,msg:$('#condition').value};p.status='offer';return refresh()}
  case 'approve':if(p.status!=='wait')return
-  p.msg=$('#reply').value;p.status='ok';activate(m);refresh();return toast('후원 약속을 승인했어요.')
+  p.msg=$('#reply').value;p.status='ok';approveAgreement();refresh();return toast('후원 약속을 승인했어요.')
  case 'agree':
   if(!p.offer||p.status!=='offer')return refresh()
-  if(!i)m.plan.level=p.offer.level
-  p.once=p.offer.once;p.amount=p.offer.amount;p.msg=p.offer.msg;p.status='ok';delete p.offer;activate(m);return go('missions')
+  if(!i&&m.plan.source!=='learning')m.plan.level=p.offer.level
+  p.once=p.offer.once;p.amount=p.offer.amount;p.msg=p.offer.msg;p.status='ok';delete p.offer;approveAgreement();return go('missions')
  case 'decline':p.status='no';delete p.offer;return refresh()
  case 'reject':return popup('거절 사유',memo('reason','학생에게 전할 말','공부량을 조금 줄여 볼까?'),'rejectOk:'+i,'답장하기')
  case 'rejectOk':if(p.status!=='wait')return refresh()
@@ -466,7 +470,7 @@ function control(a,x,y,z){
   m.changeReply=i?'다음 주 변경을 승인했어요.':'변경 요청이 거절되어 기존 조건을 유지해요.';m.change=null;return refresh()
  case 'pause':return popup('잠시 쉬기',sub('이번 주에는 용돈을 요청하지 않아요. 다시 시작하면 다음 월요일부터 새로 공부해요.')+field('reason','쉬는 이유','가족 여행',45),'pauseOk','이번 주 쉬기')
  case 'pauseOk':m.reason=$('#reason').value;m.phase='paused';return go('missions')
- case 'resume':m.phase='warm';m.week=add(m.week,7);if(m.week<=date())m.week=add(monday(),7);m.day=0;m.progress={};m.free={};m.moves={};m.issues=[];return go('missions')
+ case 'resume':m.phase='warm';m.week=add(m.week,7);if(m.week<=date())m.week=add(monday(),7);m.day=0;m.progress={};m.free={};m.moves={};m.issues=[];L.bindGoals(group,m);return go('missions')
  case 'stop':return popup('반복 약속 종료',sub('진행 중인 미션이 종료됩니다. 이미 마감한 주의 지급 내역은 남아요.'),'stopOk','종료하기')
  case 'stopOk':m.phase='ended';return go('missions')
  case 'revise':return popup('신청 내용 수정','기존 요청을 거두고 수업과 금액을 다시 정해요. 후원자와 작성한 문구는 그대로 남아요.','reviseOk','수정하기')
@@ -488,7 +492,7 @@ function control(a,x,y,z){
  case 'next':if(issues(m).length)return toast('대표 후원자의 확인을 기다리고 있어요.')
   if(m.change)return popup('변경 요청 답장 대기',sub('아직 후원자가 답하지 않았어요. 지금 시작하면 변경 요청을 취소하고 원래 조건을 이어 가요.'),'nextConfirmed','원래 조건으로 시작')
  case 'nextConfirmed':
-  next(m);if(m.phase==='ended')return startOver();return go('missions')
+  next(m);if(m.phase==='ended')return startOver();L.bindGoals(group,m);return go('missions')
  case 'remind':pay.reminded=true;return refresh()
  case 'receive':return popup('용돈을 받았나요?',line(esc(pay.name),won(pay.amount))+sub('받았다고 확인하면 수령 내역에 반영돼요.'),'receiveOk:'+i+':'+j,'받았어요')
  case 'receiveOk':if(pay.status!=='sent')return refresh()

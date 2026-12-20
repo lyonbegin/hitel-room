@@ -1330,6 +1330,10 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  }
  function tick(){
   const d=new Date(),day=localDay(d),time=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),c=active();
+  if(cfg.daily&&time>=cfg.time&&window.SSAMLearning){
+   const {rows,date}=SSAMLearning.prepare(0),left=rows.filter(t=>t.status!=='done')
+   if(left.length)add('teacher',date,'담당 쌤의 학습 안내',left.length+'개 목표가 남아 있어요. 나의 학습에서 확인해 주세요.','learning')
+  }
   if(cfg.daily&&hasUserLearningActivity()&&time>=cfg.time&&c)add('daily',day,'오늘의 수업 알림',c.title+' · 남은 '+(c.units.length-demoState[c.id].answers.length)+'문항','my-study');
   if(cfg.weekly&&hasUserLearningActivity()&&((d.getDay()+6)%7+1)>=+cfg.weekday)add('weekly',weekKey(),'주간 계획 안내','이번 주 미완료 '+plan().filter(x=>!x.checked).length+'개','weekly-plan');
   const w=sampleDb.find(v=>wrongIndexes(v).length);
@@ -1408,6 +1412,7 @@ document.addEventListener('DOMContentLoaded',renderHomeContent);
  addEventListener('hashchange',()=>window.drawReminderRoute());
  document.addEventListener('DOMContentLoaded',()=>{tick();window.drawReminderRoute()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+ addEventListener('ssam:goals-changed',tick);
  setInterval(tick,30000);
 })();
 </script>

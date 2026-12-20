@@ -49,7 +49,7 @@ function today(){
  const {h,rows,date,m,ids}=ctx,done=L.doneCount(rows)
  const ordered=[...rows].sort((a,b)=>['waiting','new','done'].indexOf(a.status)-['waiting','new','done'].indexOf(b.status))
  const late=m?.phase==='active'?Week.roll(m).filter(t=>t.due<m.day&&!t.done):[]
- return '<section class="lh-summary"><div class="lh-line"><div><small>'+dateText(date)+' · '+ '월화수목금토일'[L.weekDay(date)]+'요일</small><h2>오늘의 학습</h2></div><strong>'+done+' / '+rows.length+' 완료</strong></div>'+
+ return '<section class="lh-summary"><div class="lh-line"><div><small>'+dateText(date)+' · '+ '월화수목금토일'[L.weekDay(date)]+'요일</small><h2>오늘의 학습</h2></div><strong>'+(rows.length?done+' / '+rows.length+' 완료':'목표 없음')+'</strong></div>'+
  '<div class="lh-track"><i style="width:'+100*done/(rows.length||1)+'%"></i></div>'+days(ctx)+'</section>'+
  (late.length?card(line('보충할 목표',late.length+'개')+link('plan','보충 일정 정하기')):'')+
  (rows.length?'<div class="lh-title"><h2>쌤의 메시지</h2>'+link('teachers','내 쌤들 ›')+'</div>'+ordered.map(taskCard).join(''):ids.length?empty('오늘 예정된 목표가 없어요','쉬는 날이거나 수업이 일시정지된 상태예요.')+link('plan','학습 계획 보기'):empty('어떤 쌤과 시작할까요?','쌤을 선택하면 오늘의 목표와 수업을 한곳에서 볼 수 있어요.')+picker())+
@@ -73,6 +73,8 @@ function teacher(){
  return card(who(c,c.subject+' 담당 · '+(pref.style||'한 번에 한 질문'))+
   sub('학습한 내용을 이어서 설명하고 어려웠던 부분을 다시 확인해요.')+
   (!ids.includes(c.id)?action('add','이 수업 선택하기',c.id,'solid'):'')+
+  '<h3>쌤이 파악한 실력</h3>'+sub(last?.level||'답변을 바탕으로 확인 중이에요.')+
+  (last?.weakness?line('보완할 부분',last.weakness):'')+
   '<h3>쌤이 기억하는 내용</h3>'+sub(last?.feedback||'첫 수업을 마치면 확인한 내용을 여기에 남겨요.')+
   line('복습이 필요한 목표',ts.filter(t=>t.review).length+'개')+line('최근 수업 완료',L.doneCount(ts)+'건')+
   '<h3>다음 계획</h3>'+sub(last?.next||'오늘의 학습 결과에 따라 정해져요.')+
@@ -211,7 +213,10 @@ function interact(e){
   if(a==='move'||a==='catchup'){
    const old=Week.roll(m),msg=Week.move(m,day,a==='catchup')
    if(msg)return showNote(msg)
-   for(const t of old)if(m.moves[t.key]!=null&&h.tasks[m.week+'_'+t.key])h.tasks[m.week+'_'+t.key].date=L.shift(m.week,m.moves[t.key])
+   for(const t of old){
+    const row=Object.values(h.tasks).find(x=>x.week===m.week&&x.task===t.key)
+    if(row&&m.moves[t.key]!=null)row.date=L.shift(m.week,m.moves[t.key])
+   }
    feedback='보충 일정을 반영했어요.'
   }else{
    if(a==='missing'){location.assign(mission('promise'));return}
@@ -221,16 +226,23 @@ function interact(e){
   if(!L.put(L.missionKey(g),m))return
  }
  if(!L.save(g,h))return
+ if(!g)window.dispatchEvent(new Event('ssam:goals-changed'))
  if(next&&location.hash!==next)location.hash=next
  else{render();showNote(feedback)}
 }
 root.addEventListener('click',interact)
 function refresh(){if(currentMobileRoute()==='learning')render();else home()}
+let lastDay=L.day()
+function rollover(){
+ const current=L.day()
+ if(current!==lastDay&&!document.hidden){lastDay=current;refresh()}
+}
+setInterval(rollover,60000)
 addEventListener('hashchange',()=>{if(currentMobileRoute()==='home')home()})
 addEventListener('pageshow',refresh)
 addEventListener('storage',e=>{if(/^ssam-(mission-v4|hub-v1|week-2|learning-events)/.test(e.key))refresh()})
 addEventListener('ssam:storage-error',()=>showNote('저장 공간을 확인해 주세요.'))
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.date!==L.day()&&!g)refresh()})
+document.addEventListener('visibilitychange',rollover)
 refresh()
 return {render,home}
 })()

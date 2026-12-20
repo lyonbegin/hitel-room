@@ -39,6 +39,79 @@ with sync_playwright() as p:
     print('PASS_OFFICIAL_A2UI_RIVE_REACTIONS_COVERS_NO_AI')
     b.close()
 
+# Test the built 1:1 surface without network access, an API key or payments.
+def check_teacher_roundtrip(browser,base,width):
+    import json
+    p=browser.new_page(viewport=dict(width=width,height=844),is_mobile=True,has_touch=True)
+    p.set_default_timeout(15000)
+    errors=[]; requests=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    def route(r):
+     if r.request.url.startswith(base): return r.continue_()
+     if r.request.url!='https://api.openai.com/v1/chat/completions': return r.abort()
+     headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization,content-type'}
+     if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=headers)
+     requests.append(r.request.post_data_json)
+     n=len(requests)
+     result={'status':'review' if n==1 else 'met','understood':n>1,'required':n>1,'progress':19 if n==1 else 20,'feedback':'private feedback','question':'공비를 구하는 방법은 무엇일까요?','next':'수열의 합'}
+     txt='한번 더 살펴볼까요?' if n==1 else 'root = Col([reply])\nreply = Text("복습을 마쳤습니다.")'
+     content=txt+'\nSSAM_RESULT '+json.dumps(result,ensure_ascii=False)
+     chunks=[content[:6],content[6:len(txt)+5],content[len(txt)+5:]]
+     body=''.join('data: '+json.dumps(dict(choices=[dict(delta=dict(content=x))]))+'\n\n' for x in chunks)+'data: [DONE]\n\n'
+     return r.fulfill(status=200,headers=headers,content_type='text/event-stream',body=body)
+    p.route('**/*',route)
+    def go(s):p.goto(base+'ssam-demo/home-review/?browse=1#learning/8/'+s,wait_until='domcontentloaded')
+    def send(msg):
+     p.locator('.lesson-ui textarea').fill(msg)
+     p.locator('.lesson-ui .send5').click()
+     p.locator('.status5 button').wait_for()
+     p.wait_for_timeout(600)
+     assert 'SSAM_RESULT' not in p.locator('body').inner_text()
+     assert not errors,errors
+    def back():
+     p.locator('.lesson-ui [aria-label="뒤로"]').click()
+     p.wait_for_url('**#learning/8/today')
+    def task():return p.evaluate("Object.values(JSON.parse(localStorage.getItem('ssam-hub-v1-8')).tasks).find(t=>t.id===0)")
+    go('notes/0')
+    p.locator('#lh-note').fill('private memo');p.locator('[data-lh=note]').click()
+    go('today')
+    p.evaluate("localStorage.setItem('hitel-photo-dev-api-key-v1','fixture-only')")
+    p.locator('[data-lh=start]').first.click()
+    p.locator('.lesson-ui textarea').wait_for()
+    p.wait_for_timeout(650)
+    p.screenshot(path=f'evidence/teacher-goal-{width}.png')
+    assert '수리쌤' in p.locator('.actor5').inner_text()
+    send('공비가 2인가요?')
+    assert '수리' in requests[0]['messages'][0]['content'] and 'private memo' not in str(requests[0])
+    p.wait_for_function("Object.values(SSAMLearning.get(8).tasks).some(t=>t.review)")
+    assert task()['review'] and task()['status']=='waiting'
+    tid=task()['thread'];back()
+    assert '공비를 구하는 방법' in p.locator('.lh-speech').first.inner_text()
+    p.locator('[data-lh=start]').first.click()
+    p.locator('.lesson-ui textarea').wait_for()
+    p.wait_for_timeout(650)
+    p.locator('.lesson-ui[data-thread="'+tid+'"]').wait_for()
+    p.get_by_text('한번 더 살펴볼까요?',exact=True).first.wait_for()
+    send('다음 항을 바로 앞 항으로 나누면 2입니다.')
+    assert 'private feedback' in requests[1]['messages'][0]['content']
+    p.wait_for_function("Object.values(SSAMLearning.get(8).tasks).some(t=>t.status==='done')")
+    assert len(requests[-1]['messages'])>=4
+    assert p.evaluate("JSON.parse(localStorage.getItem('ssam-mission-v4-8')).progress['0-3'].goalMet")
+    back()
+    assert '1 / 3 완료' in p.locator('.lh-summary').inner_text()
+    go('notes/0')
+    assert 'private memo' in p.locator('#myclass').inner_text() and '대화 열기' in p.locator('#myclass').inner_text()
+    go('reports')
+    assert 'private' not in p.locator('#myclass').inner_text()
+    for path in ['missions','support/0']:
+     p.goto(base+'ssam-demo/home-review/weekly/#demo8/'+path)
+     p.locator('main h1').wait_for()
+     s=p.locator('main').inner_text()
+     assert '1 / 3 완료' in s and 'private' not in s and '공비가 2' not in s,s[:700]
+    assert not errors
+    print('PASS_TUTOR_ROUNDTRIP',width,flush=True)
+    p.close()
+
 with sync_playwright() as engine:
     browser=engine.chromium.launch()
     for width in (360,390,414):
@@ -450,4 +523,5 @@ with sync_playwright() as engine:
         print('PASS_MOBILE_TUTOR_CONTEXT_AND_CHARACTER',width,flush=True)
         print('LESSON5_PASS',width,flush=True)
         page.close()
+    check_teacher_roundtrip(browser,base,390)
     browser.close()
