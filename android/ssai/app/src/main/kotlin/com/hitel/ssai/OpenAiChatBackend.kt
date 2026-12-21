@@ -63,7 +63,7 @@ internal object ActionProtocol {
 internal class OpenAiChatBackend(context: Context) {
     private val assets = context.assets
     fun reply(turns: List<Turn>, photo: String?, effort: String): Flow<String> = flow {
-        val key=assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}
+        val key="SSAI_PRIVATE_TEST_KEY_NOT_CONFIGURED_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
         if(key.isBlank())throw IOException("AI 서비스를 시작하지 못했어요.")
         val prompt=assets.open("action-prompt.txt").bufferedReader().use{it.readText()}
         val body=ActionProtocol.payload(prompt,turns,photo,effort).toByteArray(Charsets.UTF_8)
