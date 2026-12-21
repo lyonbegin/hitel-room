@@ -188,7 +188,7 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         }
     }
 }
-@Composable fun HomeScreen(state:AppState,catalog:Catalog,nav:Navigation,openChat:(String)->Unit,startPhoto:(Chat)->Unit){
+@Composable fun HomeScreen(state:AppState,catalog:Catalog,nav:Navigation,openChat:(String)->Unit,startAction:(Chat)->Unit){
     var q by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableIntStateOf(-1)}
     val context=LocalContext.current
@@ -202,8 +202,11 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}
     }){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            IconButton(onClick={val c=Chat(title=q.ifBlank{"사진 질문"},draft=q,photoPanel=true);startPhoto(c);q=""}){Icon(Icons.Default.PhotoCamera,"사진")}
-            OutlinedTextField(q,{q=it},Modifier.weight(1f).testTag("home-input"),placeholder={Text(labels[0])},singleLine=true,shape=RoundedCornerShape(32.dp),trailingIcon={IconButton(onClick={openChat(q);q=""}){Icon(Icons.Default.ArrowUpward,"액션 보내기",tint=Blue)}})
+            IconButton(onClick={val c=Chat(title=q.ifBlank{"사진 질문"},draft=q,photoPanel=true);startAction(c);q=""}){Icon(Icons.Default.PhotoCamera,"사진")}
+            OutlinedTextField(q,{q=it},Modifier.weight(1f).testTag("home-input"),placeholder={Text(labels[0])},singleLine=true,shape=RoundedCornerShape(32.dp),trailingIcon={IconButton(onClick={
+                if(q.isBlank())startAction(Chat(title="음성 질문",voiceStart=true))else openChat(q)
+                q=""
+            }){if(q.isBlank())Icon(Icons.Default.GraphicEq,"음성으로 액션 시작",tint=Blue)else Icon(Icons.Default.ArrowUpward,"액션 보내기",tint=Blue)}})
         }
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             FilterChip(category==-1,{category=-1},{Text(labels[1])});catalog.topics.forEachIndexed{i,t->FilterChip(category==i,{category=i},{Text(t.name)})}
@@ -214,11 +217,23 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
                 banners.forEach{(i,title)->val topic=catalog.topics[i];PhotoCard(topic.photo,title,topic.name,Modifier.width(300.dp)){openChat(topic.prompts.first())}}
             }
         }else{
-            val t=catalog.topics[category];PhotoCard(t.photo,t.prompts.first(),"액션으로 시작",Modifier.fillMaxWidth()){openChat(t.prompts.first())}
-            t.prompts.drop(1).forEach{p->RowItem(p){openChat(p)}}
+            val t=catalog.topics[category]
+            fun launchPrompt(prompt:String){
+                if(category==13)startAction(Chat(title=prompt,draft=prompt,photoPanel=true))else openChat(prompt)
+            }
+            PhotoCard(t.photo,t.prompts.first(),"액션으로 시작",Modifier.fillMaxWidth()){launchPrompt(t.prompts.first())}
+            t.prompts.drop(1).forEach{p->RowItem(p){launchPrompt(p)}}
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
             listOf("대신 전화" to 15,"AI 상담" to 14,"택시" to 1,"배달" to 2,"전체" to -1).forEach{(s,i)->TextButton(onClick={if(i==-1)nav.go("topics") else if(i==14)nav.go("directory","ai") else category=i}){Text(s,fontSize=13.sp)}}
+        }
+        if(!state.pinned.isNullOrEmpty()){
+            Section("즐겨찾기")
+            state.pinned.forEach{id->
+                SsaiDialogue.contacts(state).find{it.id==id}?.let{v->RowItem(v.name,v.number,Icons.Default.Phone){openChat(v.name+"에 문의하고 싶어")}}
+                SsaiDialogue.advisors(state).find{it.first==id}?.second?.let{v->RowItem(v.name,v.work,Icons.Default.Person){openChat(v.name+"와 상담할래")}}
+                state.lines.find{it.id==id}?.let{l->RowItem(l.name,"보이는 ARS"){openChat(l.name+" 보이는 ARS")}}
+            }
         }
         if(state.chats.any{it.turns.isNotEmpty()}){Section(labels[3],"전체 보기"){nav.tab("chatList")}
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)){state.chats.filter{it.turns.isNotEmpty()}.sortedByDescending{it.updated}.take(5).forEach{c->
@@ -239,7 +254,7 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         Section("주변 업체와 기관","연락처"){nav.go("directory","phone")}
         publicContacts.forEach{c->RowItem(c.name,c.number,Icons.Default.Phone){openChat(c.name+"에 문의하고 싶어")}}
         Section("사진 한 장으로 물어보세요")
-        catalog.topics[13].prompts.forEach{RowItem(it,icon=Icons.Default.PhotoCamera){startPhoto(Chat(title=it,draft=it,photoPanel=true))}}
+        catalog.topics[13].prompts.forEach{RowItem(it,icon=Icons.Default.PhotoCamera){startAction(Chat(title=it,draft=it,photoPanel=true))}}
         Section(labels[2])
         PhotoCard("man","숙소까지 어떻게 가지?","인천공항 · 길 찾기",Modifier.fillMaxWidth()){openChat("인천공항에서 숙소까지 가는 길 알려줘.")}
         listOf("home" to "집에 가는 길","night" to "숙소에서 야식","market" to "낯선 메뉴판","bus" to "막차가 끊겼나?").chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){pair.forEach{(img,t)->PhotoCard(img,t,"액션",Modifier.weight(1f)){openChat(t)}}}}

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 class NativeUiTest {
+    @org.junit.After fun isolatePreview(){compose.activity.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
     @Test fun openUiAndCrewCatalog(){
         compose.onNodeWithContentDescription("설정").performClick()
@@ -68,6 +69,7 @@ class NativeUiTest {
         compose.onNodeWithText("무엇이든 물어보세요").assertExists()
         compose.onNodeWithTag("buddy-1").assertExists()
         capture("action-welcome")
+        capture("action-reaction")
         compose.onNodeWithContentDescription("사진 첨부").performClick()
         compose.onNodeWithText("사진 앨범").assertExists()
         compose.onNodeWithContentDescription("닫기").performClick()
@@ -80,6 +82,7 @@ class NativeUiTest {
             val imm=compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
             imm.hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)
         }
+        capture("action-jobs")
         compose.onNodeWithText("가까운 순").performScrollTo().performClick()
         compose.onNodeWithText("화곡 꽃집").performScrollTo()
         capture("action-work")
@@ -87,10 +90,22 @@ class NativeUiTest {
         compose.onNodeWithText("선택 취소").performScrollTo().performClick()
         compose.onNodeWithText("화곡 꽃집").performScrollTo().performClick()
         compose.onNodeWithText("승인 체험").performScrollTo().performClick()
-        compose.onNodeWithText("체험 완료").assertExists()
+        compose.onNodeWithText("체험 완료").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("새 대화").performClick()
         compose.onNodeWithTag("thread-list").performClick()
         compose.onNodeWithText("강서구에서 오전 3시간 일할 곳 찾아줘").performClick()
-        compose.onNodeWithText("체험 완료").assertExists()
+        compose.onNodeWithText("체험 완료").performScrollTo().assertExists()
+    }
+
+    @Test fun createFromReceive(){
+        compose.onNodeWithTag("nav-receive").performClick()
+        compose.onNodeWithText("내 크루 만들기").performScrollTo().performClick()
+        compose.onNodeWithText("수학 과외 크루 만들기").performScrollTo().performClick()
+        compose.onNodeWithTag("chat-input").assertExists()
+        compose.onNodeWithText("수학 과외 크루 설정 확인").performScrollTo().performClick()
+        compose.onNodeWithText("크루 만들고 번호 설정").performScrollTo().performClick()
+        compose.onNodeWithText("ARS 번호에 크루 연결").assertExists()
+        compose.onNodeWithText("수학 과외 크루").assertExists()
+        capture("crew-assignment")
     }
 }

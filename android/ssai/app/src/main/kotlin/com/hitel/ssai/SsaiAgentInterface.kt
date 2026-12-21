@@ -41,6 +41,7 @@ private fun responseTurn(output:String):Turn {
 }
 @Composable fun ChatScreen(store:SsaiStore,chat:Chat,nav:Navigation,notify:(String)->Unit) {
     val ctx=LocalContext.current
+    val focusManager=androidx.compose.ui.platform.LocalFocusManager.current
     val scope=rememberCoroutineScope()
     val backend=remember{OpenAiChatBackend(ctx.applicationContext)}
     val state=remember{ComposerState(ctx,chat)}
@@ -57,7 +58,14 @@ private fun responseTurn(output:String):Turn {
         val c=store.state.chats.find{it.id==chat.id}?:return
         if(c.draft.orEmpty()!=state.text||c.draftPhotos.orEmpty()!=state.photos)update{it.copy(draft=state.text,draftPhotos=state.photos)}
     }
-    DisposableEffect(chat.id){onDispose{saveDraft()}}
+    DisposableEffect(chat.id){onDispose{
+        saveDraft()
+        val last=store.state.chats.find{it.id==chat.id}
+        if(last!=null&&last.turns.isEmpty()&&last.draft.isNullOrBlank()&&last.draftPhotos.isNullOrEmpty()&&
+            !(nav.current.page=="chat"&&nav.current.id==chat.id)){
+            store.update{it.copy(chats=it.chats.filterNot{t->t.id==chat.id})}
+        }
+    }}
     LaunchedEffect(state.text,state.photos){delay(500);saveDraft()}
     LaunchedEffect(chat.turns.size,chat.awaitingReply){
         pulse=if(chat.turns.lastOrNull()?.role!="assistant")0 else when{chat.stopped->6;chat.choiceStatus=="체험 완료"->5;else->4}
@@ -98,7 +106,7 @@ private fun responseTurn(output:String):Turn {
         val text=raw.trim().ifBlank{if(photos.isEmpty())return else "사진 속 내용을 보고 무엇인지 알려 주세요."}
         val c=current()
         if(c.plan?.created?.isNotEmpty()==true)return
-        state.silence();state.fault="";error=""
+        state.silence();state.fault="";error="";focusManager.clearFocus()
         val request=c.copy(title=if(c.turns.isEmpty())text else c.title,turns=c.turns+Turn("user",text,photos=photos.takeIf{it.isNotEmpty()}),
             awaitingReply=true,queued=false,pendingEffort=state.effort,pendingPhoto=null,updated=System.currentTimeMillis(),
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)

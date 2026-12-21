@@ -70,7 +70,17 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
         if(ok)accept(listOf(Uri.fromFile(f)),f)else if(f.isFile)f.delete()
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        if(granted)s.listen()else s.fault="음성 입력에는 마이크 권한이 필요해요."
+        if(granted)s.listen()else {s.autoVoice=false;s.fault="음성 입력에는 마이크 권한이 필요해요."}
+    }
+    LaunchedEffect(chatId){
+        if(s.autoVoice){
+            store.update{old->old.putChat(old.chats.first{it.id==chatId}.copy(voiceStart=false))}
+            if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)s.listen()
+            else permission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    LaunchedEffect(s.sendRecognized){
+        if(s.sendRecognized){s.sendRecognized=false;onSend()}
     }
     val hearing=s.voice=="mic"
     val speak=s.voice=="read"

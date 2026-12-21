@@ -75,13 +75,17 @@ internal class ComposerState(val ctx:Context,c:Chat){
     var tts:TextToSpeech?=null
     var rec:SpeechRecognizer?=null
     var previous=""
+    var autoVoice=c.voiceStart
+    var sendRecognized by mutableStateOf(false)
     private var session=0
     fun silence(){
         session++
+        autoVoice=false
         tts?.stop();rec?.destroy();rec=null
         voice="";level=0f
     }
     fun listen(){
+        val submitOnce=autoVoice
         silence();fault=""
         if(!SpeechRecognizer.isRecognitionAvailable(ctx)){fault="이 기기에서 음성 인식을 사용할 수 없어요.";return}
         previous=text
@@ -95,7 +99,7 @@ internal class ComposerState(val ctx:Context,c:Chat){
                     data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let{text=(previous+" "+it).trim()}
                 }
                 override fun onPartialResults(partialResults:Bundle?)=apply(partialResults)
-                override fun onResults(results:Bundle?){if(id==session){apply(results);voice=""}}
+                override fun onResults(results:Bundle?){if(id==session){apply(results);voice="";if(submitOnce&&text.isNotBlank())sendRecognized=true}}
                 override fun onRmsChanged(rmsdB:Float){if(id==session)level=(rmsdB+2)/12f}
                 override fun onError(error:Int){if(id==session){voice="";fault="음성을 인식하지 못했어요. 다시 말씀해 주세요."}}
                 override fun onBeginningOfSpeech(){}

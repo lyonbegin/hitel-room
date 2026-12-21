@@ -112,7 +112,7 @@ jobs:
             adb shell wm density 440
             adb install -r apk/SSAI_Native_Debug.apk
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
-            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
+            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity,com.hitel.ssai.NativeUiTest#createFromReceive' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
             adb logcat -d -s AndroidRuntime:E > crash.txt
             adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence || true
             grep -F 'OK (' instrumentation.txt
