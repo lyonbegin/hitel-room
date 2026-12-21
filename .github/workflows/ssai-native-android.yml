@@ -10,6 +10,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      configured: ${{ steps.credential.outputs.configured }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,16 +33,20 @@ jobs:
         run: |
           python3 verify_port.py
       - name: Check automatic AI credential and compile native app
+        id: credential
         working-directory: android/ssai
         env:
           HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
         run: |
           set -euo pipefail
           if [ -z "${HITEL_PHOTO_OPENAI_API_KEY:-}" ]; then
-            echo "::error::The existing OpenAI credential is missing from GitHub Actions secrets."
-            exit 1
+            echo "::warning::OpenAI Actions secret is missing. Compile-only APK will not be published."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            export HITEL_PHOTO_OPENAI_API_KEY=ssai-compile-only-placeholder
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Automatic AI credential is available."
           fi
-          echo "Automatic AI credential is available."
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Check APK and signer
         working-directory: android/ssai
@@ -53,8 +59,24 @@ jobs:
           (cd dist && sha256sum SSAI_Native_Debug.apk > SHA256.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: SSAI-native-debug
+          name: ${{ steps.credential.outputs.configured == 'true' && 'SSAI-native-debug' || 'SSAI-native-compile-only' }}
           path: android/ssai/dist/
+      - name: Prepare official Android signing tools for owner-only APK packaging
+        if: steps.credential.outputs.configured == 'false'
+        working-directory: android/ssai
+        run: |
+          set -euo pipefail
+          mkdir -p packaging-tools/lib64
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" packaging-tools/
+          cp "$ANDROID_HOME/build-tools/36.0.0/zipalign" packaging-tools/
+          if [ -d "$ANDROID_HOME/build-tools/36.0.0/lib64" ]; then
+            cp -a "$ANDROID_HOME/build-tools/36.0.0/lib64/." packaging-tools/lib64/
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.credential.outputs.configured == 'false'
+        with:
+          name: SSAI-private-packaging-tools
+          path: android/ssai/packaging-tools/
       - name: Upload instrumented test APK
         uses: actions/upload-artifact@v4
         with:
@@ -74,7 +96,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: SSAI-native-debug
+          name: ${{ needs.build.outputs.configured == 'true' && 'SSAI-native-debug' || 'SSAI-native-compile-only' }}
           path: apk
       - uses: actions/download-artifact@v4
         with:
@@ -95,7 +117,11 @@ jobs:
           script: |
             adb install -r apk/SSAI_Native_Debug.apk
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
-            adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then
+              adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+            else
+              adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+            fi
             grep -F 'OK (' instrumentation.txt
             adb shell am start -n com.hitel.ssai/.MainActivity
             sleep 2
@@ -110,6 +136,7 @@ jobs:
             ssai-home.png
   publish:
     needs: [build, emulator]
+    if: needs.build.outputs.configured == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

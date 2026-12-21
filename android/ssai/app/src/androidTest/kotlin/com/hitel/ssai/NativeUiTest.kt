@@ -10,6 +10,8 @@ class NativeUiTest {
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
     @Test fun openUiAndCrewCatalog(){
         compose.onNodeWithContentDescription("설정").performClick()
+        compose.onNodeWithText("AI 서버 HTTPS SSE 주소").assertDoesNotExist()
+        compose.onNodeWithText("서버 연결 설정 저장").assertDoesNotExist()
         compose.onNodeWithText("OpenUI 화면 시험").performScrollTo().performClick()
         compose.waitUntil(10000){compose.onAllNodesWithText("SSAI OpenUI 네이티브 렌더러").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithText("SSAI OpenUI 네이티브 렌더러").assertExists()
