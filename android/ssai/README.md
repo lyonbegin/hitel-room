@@ -4,7 +4,7 @@ Independent Kotlin / Jetpack Compose application, based on the SSAI Pages source
 The existing Pages source and deployment are not modified. No WebView or JavaScript runtime.
 
 ## Run
-Open android/ssai in Android Studio or run JDK 21 + Gradle 9.8.2 with Android SDK 37:
+Open android/ssai in Android Studio or run JDK 21 + Gradle 9.8.2 with Android SDK 37.0:
 `gradle :app:testDebugUnitTest :app:assembleDebug`.
 The GitHub workflow builds a debug-signed prerelease APK and runs an Android emulator navigation test.
 Not production-signed or Play-distributed. Native minSdk 26, targetSdk 36, compileSdk 37.

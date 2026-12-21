@@ -5,7 +5,7 @@ plugins {
 }
 android {
     namespace = "com.hitel.ssai"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 0 } }
     defaultConfig {
         applicationId = "com.hitel.ssai"
         minSdk = 26
