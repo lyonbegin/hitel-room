@@ -1,0 +1,109 @@
+name: SSAI Native Android
+on:
+  push:
+    branches: [feature/ssai-native-compose-20261221]
+    paths: ['android/ssai/**', '.github/workflows/ssai-native-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37' 'build-tools;36.0.0'
+      - name: Verify data catalog and native-only source
+        working-directory: android/ssai
+        run: |
+          python3 verify_port.py
+      - name: Compile and unit test native app
+        working-directory: android/ssai
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Check APK and signer
+        working-directory: android/ssai
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SSAI_Native_Debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs dist/SSAI_Native_Debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging dist/SSAI_Native_Debug.apk
+          (cd dist && sha256sum SSAI_Native_Debug.apk > SHA256.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SSAI-native-debug
+          path: android/ssai/dist/
+      - name: Upload instrumented test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SSAI-native-instrumentation
+          path: android/ssai/app/build/outputs/apk/androidTest/debug/*.apk
+      - name: Publish debug preview APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: android/ssai
+        run: |
+          tag="ssai-native-preview-${GITHUB_SHA:0:7}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "SSAI Native Android preview" --notes "Debug-signed standalone Compose port. Unit tests/build passed. Device UI tests run separately. No real PSTN, SMS, remote ARS or Gallery connection."
+          gh release upload "$tag" dist/SSAI_Native_Debug.apk dist/SHA256.txt --clobber
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SSAI-native-unit-reports
+          path: android/ssai/app/build/reports/tests/
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SSAI-native-debug
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: SSAI-native-instrumentation
+          path: test-apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify native flows on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r apk/SSAI_Native_Debug.apk
+            adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
+            adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+            grep -F 'OK (' instrumentation.txt
+            adb shell am start -n com.hitel.ssai/.MainActivity
+            sleep 2
+            adb exec-out screencap -p > ssai-home.png
+      - name: Preserve emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SSAI-native-emulator
+          path: |
+            instrumentation.txt
+            ssai-home.png
