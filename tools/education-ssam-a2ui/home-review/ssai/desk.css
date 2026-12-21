@@ -353,3 +353,15 @@ body:has(main.ars-mobile) #sheet{width:min(100%,520px);max-height:85dvh;margin:a
 #route-crew .d-row{padding-inline:0}
 #route-crew .d-grow{overflow-wrap:anywhere}
 .crew-home .st-fold{margin-top:24px}
+
+/* My crew: only the primary creation action is needed until the first save. */
+.crew-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(54px,14dvh,120px) 12px 36px;word-break:keep-all}
+.crew-empty>span{display:grid;place-items:center;color:#294feb;background:#edf3ff;width:84px;height:84px;border-radius:30px;margin-bottom:22px}
+.crew-empty>span svg{width:43px;height:43px;stroke-width:1.55}
+.crew-empty h2{margin:0;font-size:21px;letter-spacing:-.04em;line-height:1.4}
+.crew-empty .d-info{font-size:15px;line-height:1.6;max-width:236px;margin:9px auto 22px}
+.crew-empty .d-primary{max-width:240px;min-height:50px;margin:0;font-size:16px}
+.crew-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:18px 0}
+.crew-status button{border-radius:16px;background:#f3f6fb;color:#52617a;font-size:13px;padding:13px 3px}
+.crew-status b{display:block;font-size:21px}
+.crew-status .active{color:#294feb;background:#e9f0ff;box-shadow:inset 0 0 0 1px #c8d9ff}

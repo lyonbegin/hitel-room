@@ -8,7 +8,7 @@ const messagesKey=id=>prefix+'messages:'+id
 const read=(key,otherwise)=>{try{return JSON.parse(localStorage.getItem(key))??otherwise}catch{return otherwise}}
 const threads=()=>read(listKey,[])
 const valid=id=>/^[a-zA-Z0-9_-]{1,80}$/.test(id||'')
-const fromStorage=()=>read(storageKey,null)
+const fromStorage=()=>M.ownerState(read(storageKey,null))
 const find=(state,id)=>state?.hub?.tickets.find(t=>t.id===id)
 const contacts=(s,type)=>D.index(s).filter(e=>!type||e.type===type)
 const byId=(s,id)=>contacts(s).find(e=>e.id===id)
@@ -151,7 +151,7 @@ function describe(s,t){
  if(t.choice)return t.choice+'\n'+t.status+' · 실제로 실행되지는 않아요.'
  if(t.target&&!e)return '지금은 이 연락처나 상담사를 이용할 수 없어요. 다른 이름을 알려 주세요.'
  if(e?.type==='ai'){
-  const a=s.agents.find(a=>a.id===e.id.slice(3))
+  const a=M.directoryAgents(s).find(a=>a.id===e.id.slice(3))
   return e.name+' · '+(a.offline?'지금은 오프라인입니다.':a.hello)
  }
  if(e?.type==='ars')return s.lines.find(l=>l.id===e.id.slice(4)).greeting
@@ -200,7 +200,7 @@ function ars(s,t){
  return (l?.items.find(i=>i.id===t.submenu)?.children||l?.items||[]).filter(i=>M.enabled(s,i.to))
 }
 function advisor(s,t,e,q){
- const a=s.agents.find(a=>'ai-'+a.id===e.id)
+ const a=M.directoryAgents(s).find(a=>'ai-'+a.id===e.id)
  if(!a||a.offline)return '지금은 상담할 수 없어요.'
  const d=t.version?A.pinned(a,t.version):a
  if(!d)return '상담 정보가 변경되었어요. 새 대화를 시작해 주세요.'

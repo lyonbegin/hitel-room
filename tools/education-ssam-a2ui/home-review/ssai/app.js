@@ -34,13 +34,17 @@ const empty=s=>'<p class="note">'+E(s)+'</p>'
 const modes=['채팅','음성','영상','자료'],roles=['개인','구직','GRB 연구소']
 const apps=[['네이버 지도','기존 설치','맛집 위치 확인'],['Gmail','기존 설치','면접 메일 작성'],['구직 앱','AI 요청 후 설치','채용 공고 조회'],['기차 예매 앱','설치 요청','부산행 열차 예매'],['매장 재고 앱','관리 기기 설치','매장 재고 조회']]
 function initial(){
- return {...Switchboard.seed(),role:0,jobs:[],permissions:{},declined:false}
+ return {...Switchboard.ownerState(Switchboard.seed()),role:0,jobs:[],permissions:{},declined:false}
 }
 const key='ssai.review.v2'
 let S=initial(),topic=-1,filter='전체',selected=new Set(),timer
 try{
  const saved=JSON.parse(localStorage.getItem(key))
- if(saved?.version===2)S=saved
+ if(saved?.version===2){
+  const migrate=!saved.publicAdvisors||saved.agents.some(Academy.sample)
+  S=Switchboard.ownerState(saved)
+  if(migrate)localStorage.setItem(key,JSON.stringify(S))
+ }
  else {
   const old=JSON.parse(localStorage.getItem('ssai.review.v1'))
   if(old){
@@ -58,7 +62,7 @@ function save(){
   localStorage.setItem(key,JSON.stringify(S))
   return true
  }catch{
-  try{const last=JSON.parse(localStorage.getItem(key));if(last)S=last}catch{}
+  try{const last=JSON.parse(localStorage.getItem(key));if(last)S=Switchboard.ownerState(last)}catch{}
   toast('저장에 실패했습니다. 브라우저 저장 공간과 권한을 확인해 주세요.')
   return false
  }
@@ -211,7 +215,7 @@ window.addEventListener('pageshow',event=>{
 })
 window.addEventListener('storage',event=>{
  if(event.key!==key||!event.newValue)return
- try{S=JSON.parse(event.newValue)}catch{return}
+ try{S=Switchboard.ownerState(JSON.parse(event.newValue))}catch{return}
  if(sheet.open||document.activeElement?.closest('form'))return toast('다른 탭의 변경 사항을 저장 전에 확인해 주세요.')
  render()
 })

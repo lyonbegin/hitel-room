@@ -88,7 +88,7 @@ function listed(obj,kind){
  return !!obj?.on&&(obj.listed??['store','finance'].includes(obj.id))
 }
 function index(s){
- const all=[...s.agents.filter(a=>listed(a,'ai')).map(a=>({id:'ai-'+a.id,type:'ai',name:a.name,detail:[a.owner||a.kind,a.work].join(' · '),keywords:a.keywords+' 상담사 AI '+a.kind,icon:'spark',sample:Academy.sample(a),offline:a.offline})),
+ const all=[...Switchboard.directoryAgents(s).filter(a=>listed(a,'ai')).map(a=>({id:'ai-'+a.id,type:'ai',name:a.name,detail:[a.owner||a.kind,a.work].join(' · '),keywords:a.keywords+' 상담사 AI '+a.kind,icon:'spark',sample:Academy.sample(a),offline:a.offline})),
  ...s.lines.filter(l=>listed(l,'ars')).map(l=>({id:'ars-'+l.id,type:'ars',name:l.visualName||l.name,detail:l.type+' · 보이는 ARS',keywords:'ARS 메뉴 '+l.items.map(m=>m.title).join(' '),icon:'dial',sample:['store','finance'].includes(l.id)})),
  ...contacts.map(c=>({...c,type:'phone'})),...(s.hub?.contacts||[]).map(c=>({...c,type:'phone',icon:'phone',detail:'저장한 연락처',local:true}))]
  return all

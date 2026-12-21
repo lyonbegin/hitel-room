@@ -73,6 +73,33 @@ function attach(s,a,ids){
  plan.forEach(apply=>apply())
  return ''
 }
+// Public directory contacts never belong to the owner's staff or receive calls.
+// Separate legacy v2 entries by reserved ID, never by display name.
+function ownerState(s){
+ if(s?.version!==2)return s
+ const examples=s.agents.filter(Academy.sample)
+ if(!examples.length&&s.publicAdvisors)return s
+ s.publicAdvisors=examples.length?examples:(s.publicAdvisors||[])
+ s.agents=s.agents.filter(a=>!Academy.sample(a))
+ const sampleTarget=t=>t?.startsWith('@')&&Academy.sample({id:t.slice(1)})
+ for(const l of s.lines){
+  l.items=l.items.filter(m=>{
+   if(sampleTarget(m.to))return false
+   if(m.to!=='group')return true
+   const count=m.children.length
+   m.children=m.children.filter(x=>!sampleTarget(x.to))
+   // Remove the two empty preinstalled folders, retaining custom groups and children.
+   return !(count&&!m.children.length&&l.id==='mobile'&&
+    ((m.key==='1'&&m.title==='매장 문의')||(m.key==='2'&&m.title==='금융 문의')))
+  })
+  if(sampleTarget(l.direct)){
+   l.direct=''
+   if(l.mode==='direct')l.mode='menu'
+  }
+ }
+ return s
+}
+const directoryAgents=s=>[...(s.publicAdvisors||[]),...s.agents]
 const koreaNow=()=>new Date(Date.now()+32400000).toISOString().slice(0,16)
 function allowed(l,iso,missed){
  if(!l.on)return false
@@ -105,5 +132,5 @@ function lookup(a,term,visitor=false){
   return {d,line:best.line,score:best.n+score(d.title)}
  }).filter(x=>x.score||!parts.length).sort((a,b)=>b.score-a.score)
 }
-return {types,digits,kinds,ops,uid,normalize,words,advisor,channel,item,rule,defaults,seed,flatten,routes,agentFor,enabled,keyOrder,removeAI,attach,koreaNow,allowed,resolve,lookup}
+return {ownerState,directoryAgents,types,digits,kinds,ops,uid,normalize,words,advisor,channel,item,rule,defaults,seed,flatten,routes,agentFor,enabled,keyOrder,removeAI,attach,koreaNow,allowed,resolve,lookup}
 })()
