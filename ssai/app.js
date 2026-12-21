@@ -1,0 +1,236 @@
+/* SSAM home-review adaptation. Local review mode, no live calls, messages or uploads. */
+(() => {
+'use strict'
+const $=id=>document.getElementById(id),screen=$('screen'),nav=document.querySelector('nav'),sheet=$('sheet')
+const E=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
+const paths={
+ home:'M3 10 12 2l9 8v11h-6v-8H9v8H3Z',chat:'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V5Z M8 11h.1m4 0h.1m4 0h.1',
+ phone:'M7 3H4c-3 1 0 9 4 13s12 7 13 4v-4l-5-2-2 2q-4-2-6-6l2-2Z M14 3q7 0 7 7m-7-3q3 0 3 3',
+ receive:'M4 3h3.5L10 9l-2.5 2Q10 16 15 18l2-2.5 4 2.5v2.5q0 2.5-5 0.5Q5 17 2.5 6Q2 3 4 3Z M13 9l2.2-6 2.2 6M14 7h2.5M20.5 3v6',agent:'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2M20 3l.75 2.25L23 6l-2.25.75L20 9l-.75-2.25L17 6l2.25-.75Z',
+ bell:'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6',menu:'M3 5h18M3 12h18M3 19h18',
+ search:'M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0m-2 6 6 6', back:'M15 4 7 12l8 8',next:'M9 4l8 8-8 8',
+ bag:'M3 7h18v14H3zM8 7V3h8v4M3 13h18M11 13v2h2v-2',book:'M3 5q4-2 9 0 5-2 9 0v15q-4-2-9 0-5-2-9 0ZM12 5v15',
+ food:'M4 2v6q3 4 6 0V2M7 2v19M19 21V2q-6 5-4 11h4',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+ train:'M5 4q7-3 14 0v13H5ZM5 11h14M8 17l-3 5m11-5 3 5M8 14h.1m8 0h.1',
+ tool:'M14 3a6 6 0 0 0-5 8l-7 7 4 4 7-7a6 6 0 0 0 8-6l-4 3-5-5Z',
+ star:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z', grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4',
+ time:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ camera:'M3 6h5l2-3h4l2 3h5v14H3zm13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0'
+}
+const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]||paths.chat}"/></svg>`
+const buddy='<svg class="buddy" viewBox="0 0 60 60" style="stroke:none"><path fill="#5049a6" d="M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21"/><circle fill="#b6e95e" cx="46" cy="10" r="5"/><path stroke="white" stroke-width="3" d="M22 23v5m14-5v5m-11 6q4 5 9 0"/></svg>'
+const B=(s,a,c='',alt='')=>`<button type="button" class="${c}" data-a="${E(a)}" ${alt?'aria-label="'+E(alt)+'"':''}>${s}</button>`
+const goto=(s,path,c='',alt='')=>B(s,'go:'+path,c,alt)
+const row=(t,sub,a,k='chat',tail=icon('next'))=>B(`<span class="thumb">${icon(k)}</span><span class="kb-grow"><b>${E(t)}</b><small>${E(sub)}</small></span>${tail}`,a,'kb-row')
+const title=(s,action='')=>`<div class="kb-heading"><h2>${E(s)}</h2>${action}</div>`
+const seg=(items,active)=>'<div class="seg">'+items.map(([s,r])=>goto(s,r,r===active?'active':'')).join('')+'</div>'
+const head=(s,back='',right=goto(icon('menu'),'settings','','설정'))=>'<header>'+(back?goto(icon('back'),back,'','돌아가기'):'')+'<h1>'+E(s)+'</h1>'+right+'</header>'
+const wrap=s=>'<div class="wrap">'+s+'</div>',pair=(...s)=>'<div class="pair">'+s.join('')+'</div>'
+const field=(label,name,value='',kind='input')=>`<label class="field">${E(label)}${kind==='input'?`<input required maxlength="60" name="${name}" value="${E(value)}">`:`<textarea required maxlength="500" name="${name}" rows="3">${E(value)}</textarea>`}</label>`
+const option=(v,label,current)=>`<option value="${E(v)}" ${String(current)===String(v)?'selected':''}>${E(label)}</option>`
+const submit=s=>'<button class="btn full">'+s+'</button>'
+const empty=s=>'<p class="note">'+E(s)+'</p>'
+const modes=['채팅','음성','영상','자료'],roles=['개인','구직','GRB 연구소']
+const apps=[['네이버 지도','기존 설치','맛집 위치 확인'],['Gmail','기존 설치','면접 메일 작성'],['구직 앱','AI 요청 후 설치','채용 공고 조회'],['기차 예매 앱','설치 요청','부산행 열차 예매'],['매장 재고 앱','관리 기기 설치','매장 재고 조회']]
+function initial(){
+ return {...Switchboard.ownerState(Switchboard.seed()),role:0,jobs:[],permissions:{},declined:false}
+}
+const key='ssai.review.v2'
+let S=initial(),topic=-1,filter='전체',selected=new Set(),timer
+try{
+ const saved=JSON.parse(localStorage.getItem(key))
+ if(saved?.version===2){
+  const migrate=!saved.phoneArsVersion||!saved.publicAdvisors||saved.agents.some(Academy.sample)
+  S=Switchboard.ownerState(saved)
+  if(migrate)localStorage.setItem(key,JSON.stringify(S))
+ }
+ else {
+  const old=JSON.parse(localStorage.getItem('ssai.review.v1'))
+  if(old){
+   for(const k of ['permissions','jobs','declined','role'])if(old[k]!=null)S[k]=old[k]
+   for(const a of old.agents?.slice(3)||[]){
+    const copy=Switchboard.advisor(Switchboard.uid(),a.name,'기타',a.work,'',a.hello,a.allow)
+    copy.active=false;copy.media=a.media;S.agents.push(copy)
+   }
+  }
+  localStorage.setItem(key,JSON.stringify(S))
+ }
+}catch{}
+function save(){
+ try{
+  localStorage.setItem(key,JSON.stringify(S))
+  return true
+ }catch{
+  try{const last=JSON.parse(localStorage.getItem(key));if(last)S=Switchboard.ownerState(last)}catch{}
+  toast('저장에 실패했습니다. 브라우저 저장 공간과 권한을 확인해 주세요.')
+  return false
+ }
+}
+function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2500)}
+function show(t,s){
+ sheet.innerHTML='<div class="row between"><h2 id="sheetTitle">'+E(t)+'</h2>'+B('✕','close','','닫기')+'</div>'+s
+ if(!sheet.open)sheet.showModal()
+ sheet.scrollTop=0
+}
+const close=()=>{if(sheet.open)sheet.close()}
+// Every personal entry point uses the same SSAM OpenUI composer, built with SSAI history.
+function openTutor(id='',mode='',replace=false,prompt=''){
+ close()
+ let url='./chat/?ssam=1'
+ if(SSAIChat.valid(id))url+='&thread='+encodeURIComponent(id)
+ if(mode)url+='&'+mode+'=1'
+ if(mode||prompt){
+  const text=mode?($('find')?.elements?.q?.value||prompt):prompt
+  try{
+   if(mode==='voice')sessionStorage.setItem('ssai:voice','requested')
+   if(text){
+    if(!mode&&prompt){
+     const previous=JSON.parse(sessionStorage.getItem('ssai:draft:free')||'{}')
+     sessionStorage.setItem('ssai:draft:free',JSON.stringify({...previous,text:[previous.text,text].filter(Boolean).join('\n\n')}))
+    }else sessionStorage.setItem('ssai:draft:free',JSON.stringify({text}))
+   }
+  }catch{toast('입력한 문장을 저장하지 못했어요.');return}
+ }
+ if(replace)location.replace(url)
+ else location.assign(url)
+}
+const route=()=>location.hash.slice(1)||'home'
+function go(r){
+ if(r==='chat')return openTutor()
+ if(r.startsWith('job/'))return hub.legacy(+r.slice(4))
+ close()
+ if(route()===r)render();else location.hash=r
+}
+const status=s=>'<span class="badge">'+E(s)+'</span>'
+const navItems=[['홈','home','home'],['액션','chat','buddy'],['받기','ars','receive'],['AI 크루','consult','agent']]
+const navMark='<span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+function drawNav(active){
+ nav.hidden=active==='guest'
+ nav.innerHTML=nav.hidden?'':navItems.map(([s,r,k])=>`<button class="${r==='chat'?'ask':r} ${r===active?'selected':''}" data-a="go:${r==='consult'&&S.agents.length?'agents':r}" data-nav="${r}" ${r===active?'aria-current="page"':''}><span class="nav-icon">${k==='buddy'?navMark:icon(k)}</span>${s}</button>`).join('')
+}
+const cats=[...new Set(TASKS.map(t=>t[0]))]
+const taskRow=i=>row(TASKS[i][2],TASKS[i][0],'task:'+i,TASKS[i][1])
+function listTasks(){
+ const rows=TASKS.map((t,i)=>[t,i]).filter(([t])=>(topic<0||t[0]===cats[topic]))
+ return head('전체 업무','home')+wrap('<div class="pills">'+['전체',...cats].map((s,i)=>B(s,'cat:'+i,i-1===topic?'active':'')).join('')+title(cats[topic]||'모든 분야',status(rows.length+'개'))+
+ rows.map(([,i])=>taskRow(i)).join(''))
+}
+
+// Retain earlier review records without mixing them into new requests.
+const jobs=only=>S.jobs.map((j,i)=>{
+ if(only&&j.state!=='승인 대기')return ''
+ const review=j.state==='승인 대기'?pair(B('보류','hold:'+i,'btn gray'),B('승인 체험','approve:'+i,'btn')):''
+ return row("이전 체험 · "+j.title,j.state+' · '+j.messages.at(-1),'go:job/'+i,'time')+review
+}).reverse().join('')
+const desk=SSAIWorkspace({state:()=>S,save,go,show,close,toast,render,route,E,B,goto,icon,pair,option,empty,openTutor,$,sheet,screen})
+const settingsIcons=['grid','home','phone','phone','chat','book','chat','book','star','mic','bell','bag','time']
+function settings(){
+ return head('설정','home','')+wrap('<label class="field">현재 역할<select id="role">'+roles.map((s,i)=>option(i,s,S.role)).join('')+'</select></label>'+
+ SETTINGS.map(([n,d],i)=>row(n,d,'go:'+(i===0?'apps':'setting/'+i),settingsIcons[i])).join('')+
+ '<br>'+B('체험 데이터 초기화','clear','btn gray full'))
+}
+function setting(i){
+ const [name,desc,list]=SETTINGS[i]
+ return head(name,'settings','')+wrap(empty(desc)+(i===6?pair(goto('받기','ars','btn light'),goto('크루 관리','agents','btn light')):'')+
+ '<small>세부 설정 항목 미리보기</small>'+list.map(([n,items,desc])=>'<details><summary>'+E(n)+'</summary><p>'+E(items.join(' · '))+'</p><small>'+E(desc)+'</small></details>').join(''))
+}
+const permission=i=>S.permissions[S.role+'-'+i]||'매번 확인'
+function appView(){
+ const filters=['전체','기존 설치','AI 요청 후 설치','설치 요청','관리 기기 설치','차단']
+ return head('나의 앱','settings','')+wrap(title(roles[S.role]+' · 앱 관리')+
+ '<div class="pills">'+filters.map(x=>B(x,'filter:'+x,x===filter?'active':'')).join('')+'</div>'+
+ (apps.map(([n,s,w],i)=>{
+ if((filter!=='전체'&&filter!==s&&!(filter==='차단'&&permission(i)==='차단'))||(i===3&&S.declined))return ''
+ return `<div class="kb-row">${i!==3?`<input type="checkbox" aria-label="${n} 선택" data-check="${i}" ${selected.has(i)?'checked':''}>`:''}<div class="kb-grow"><b>${n}</b><small>${s} · ${w}</small>${i===3?'':status(permission(i))}</div>${B(i===3?'검토':'열기','app:'+i,'link')}</div>`
+ }).join('')||empty('해당하는 앱이 없습니다.'))+'<p id="count">'+selected.size+'개 선택</p>'+pair(B('AI 사용 차단','bulk:차단','btn'),B('매번 확인','bulk:매번 확인','btn gray'))+
+ '<p class="muted">가상 기기 목록입니다. 역할별 앱 권한을 바꿔도 별도 서버 계정은 유지됩니다.</p>'+goto('설치 및 권한 항목 보기 ›','setting/0','link'))
+}
+const hub=SSAIHome({state:()=>S,go,save,render,route,show,close,toast,E,B,icon,buddy,desk,openTutor,$})
+function render(){
+ close()
+ const [r,id]=route().split('/'),i=/^\d+$/.test(id)?Number(id):-1
+ let tab='home',body
+ const board=desk.draw(route()),discovery=hub.draw(r,id)
+ if(board){tab=board.tab;body=board.body}
+ else if(discovery)body=discovery
+ else if(r==='tasks')body=listTasks()
+ else if(r==='jobs'||r==='notifications')body=hub.inbox(r==='notifications',(r==='notifications'?desk.incoming():'')+jobs(r==='notifications'))
+ else if(r==='chat')return openTutor('','',true)
+ else if(r==='job')return hub.legacy(i,true)
+ else if(['place','request','prepare'].includes(r))return hub.restore(r,id)
+ else if(r==='settings')body=settings()
+ else if(r==='apps')body=appView()
+ else if(r==='setting'&&SETTINGS[i])body=setting(i)
+ else body=hub.home()
+ screen.classList.toggle('guest',tab==='guest');screen.classList.toggle('ars-mobile',tab==='ars'||tab==='consult'||(r==='case'&&!!S.records.find(x=>x.id===id)?.line));screen.innerHTML=body;screen.setAttribute?.('data-screen-route',r);drawNav(tab);window.scrollTo(0,0)
+}
+
+document.addEventListener('change',e=>{
+ const el=e.target
+ if(desk.change(el))return
+ if(el.id==='role'){S.role=+el.value;selected.clear();save();render()}
+ if(el.dataset.check!=null){const i=+el.dataset.check;el.checked?selected.add(i):selected.delete(i);$('count').textContent=selected.size+'개 선택'}
+})
+document.addEventListener('submit',e=>{
+ e.preventDefault()
+ const f=e.target,data=new FormData(f),val=k=>String(data.get(k)||'').trim(),id=+f.dataset.index
+ if(f.id==='find'||f.id.startsWith('x-'))return hub.submit(f,data,val)
+ return desk.submit(f,data,val)
+})
+function act(action){
+ if(action.startsWith('h:'))return hub.act(...action.slice(2).split(':'))
+ if(action.startsWith('d:'))return desk.act(...action.slice(2).split(':'))
+ const [a,x]=action.split(':'),i=+x,j=+route().split('/')[1]
+ switch(a){
+ case 'close':return close()
+ case 'go':
+ if(x==='consult'&&S.agents.length)return go('agents')
+ if(x==='tasks'){topic=-1}
+ if(x==='apps'){filter='전체';selected.clear()}
+ return go(x)
+ case 'cat':topic=i-1;return go(i===0&&route()==='home'?'home':'tasks')
+ case 'task':return hub.task(i)
+ case 'photo':return openTutor('','photo')
+ case 'hold':case 'approve':S.jobs[i].state=a==='hold'?'보류':'승인 체험 완료 · 미발신';break
+ case 'filter':filter=x;selected.clear();break
+ case 'app':
+ return show(apps[i][0],empty(apps[i][2])+(i===3?pair(B('요청 거절','decline','btn gray'),B('기차 예매 요청 작성','task:3','btn')):empty('직접 실행 미리보기 · AI 권한은 '+permission(i)+'입니다.')))
+ case 'decline':S.declined=true;break
+ case 'bulk':
+ if(!selected.size)return toast('먼저 앱을 선택해 주세요.')
+ return show(roles[S.role]+' · '+x,[...selected].map(id=>empty(apps[id][0]+' · '+apps[id][2])).join('')+B('선택한 앱에 적용','apply:'+x,'btn full'))
+ case 'apply':selected.forEach(id=>S.permissions[S.role+'-'+id]=x);selected.clear();break
+ case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 크루와 대화가 지워집니다.')+B('초기화','reset','btn full'))
+ case 'reset':SSAIChat.reset();S=initial();desk.clear();hub.reset();selected.clear();save();return go('home')
+ default:return
+ }
+ save();render()
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)})
+window.addEventListener('hashchange',()=>{if(route()==='home')hub.revisit();render()})
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return
+ const latest=SSAIChat.fromStorage()
+ if(latest?.version===2){S=latest;if(route()==='home')hub.revisit();render()}
+})
+window.addEventListener('storage',event=>{
+ if(event.key!==key||!event.newValue)return
+ try{S=Switchboard.ownerState(JSON.parse(event.newValue))}catch{return}
+ if(sheet.open||document.activeElement?.closest('form'))return toast('다른 탭의 변경 사항을 저장 전에 확인해 주세요.')
+ render()
+})
+if(route()==='home')hub.revisit()
+render()
+if(route()==='ars'){
+ const id=new URLSearchParams(location.search).get('crew')
+ const created=id&&S.agents.find(a=>a.id===id)
+ if(created){
+  const url=new URL(location.href);url.searchParams.delete('crew');history.replaceState(null,'',url.href)
+  requestAnimationFrame(()=>{$('route-crew')?.scrollIntoView({block:'center'});desk.act('assignCrew',S.selectedLine,created.id)})
+ }
+}
+})()
+
+
+
