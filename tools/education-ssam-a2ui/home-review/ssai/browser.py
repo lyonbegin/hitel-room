@@ -142,7 +142,7 @@ with sync_playwright() as p:
         goto('consult')
         page.locator('.crew-home summary').click()
         tap('to:edit/new')
-        enter('work','옷 수선')
+        page.locator('#d-agent [name=work]').fill('옷 수선')
         tap('suggest')
         assert '기기' in page.locator('[name=ask]').input_value()
         enter('name','성수점 수선 AI')
