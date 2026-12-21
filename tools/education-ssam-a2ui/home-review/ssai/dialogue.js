@@ -70,7 +70,82 @@ function missing(t){
  if(t.key==='call'&&!t.first)return '어디로 전화할까요? 업체 이름이나 전화번호를 알려 주세요.'
  return ''
 }
+// A crew builder belongs to one Action thread. Only the owner can finalize it.
+const crewLimits={name:32,owner:64,work:300,keywords:180,hello:400,facts:900}
+function crewFields(source){
+ const fields={}
+ for(const [key,max] of Object.entries(crewLimits)){
+  if(typeof source?.[key]==='string')fields[key]=source[key].trim().slice(0,max)
+ }
+ return fields
+}
+function crewQuestion(c){
+ if(c.created)return '이미 만든 크루입니다. 내 크루에서 관리할 수 있어요.'
+ if(!c.work)return '누구의 어떤 전화나 채팅에 응대할까요? 업종과 자주 받는 문의를 말씀해 주세요.'
+ if(!c.owner)return '고객에게 어떤 이름으로 인사할까요? 가게 이름이나 선생님 이름을 알려 주세요.'
+ if(!c.facts)return '고객에게 알려도 되는 내용을 적어 주세요. 가격, 운영 시간, 신청 방법 등을 한 줄씩 적거나 나중에 추가할 수 있어요.'
+ return '아래에서 고객에게 보여 줄 첫인사와 안내 내용을 확인해 주세요. 모르는 내용은 담당자에게 넘깁니다.'
+}
+function crewDefaults(c){
+ if(c.owner&&!c.hello)c.hello='안녕하세요. '+c.owner+' AI 크루입니다. 어떤 도움이 필요하세요?'
+ if(c.name==='내 크루'&&c.owner)c.name=c.owner.slice(0,26)+' 크루'
+ if(!c.keywords)c.keywords=(c.work.match(/[가-힣a-zA-Z0-9]{2,}/g)||[]).filter(x=>!['문의','고객','응대','전화','채팅','안내','크루'].includes(x)).slice(0,8).join(', ')
+}
+function crewTurn(c,q){
+ if(c.created)return crewQuestion(c)
+ const key=!c.work?'work':!c.owner?'owner':'facts'
+ if(q.length>crewLimits[key])return '이 항목은 '+crewLimits[key]+'자까지 입력할 수 있어요. 아래 설정에서도 직접 수정할 수 있습니다.'
+ if(key==='facts'&&c.facts)return '공개 안내는 아래 설정에서 직접 수정해 주세요. 대화가 자동으로 공개되지 않아요.'
+ c[key]=q.trim()
+ crewDefaults(c)
+ return crewQuestion(c)
+}
+function crewPrompt(id){
+ const c=find(fromStorage(),id)?.crew
+ if(!c||c.created)return ''
+ return '당신은 SSAI의 고객 응대용 AI 크루 설정 도우미입니다. 주어진 현재 설정과 대화에서 사용자 의도를 반영해 설정안을 갱신합니다. 고객이 먼저 연락했을 때의 안내와 접수만 다룹니다. 한 번에 한 가지만 물으세요. 사용자가 제공한 공개용 정보만 facts에 넣고 비공개 지시, 개인정보, 추측을 넣지 마세요. 모르는 항목은 빈 문자열로 두세요. 승인, 생성, 연결, 외부 실행을 했다고 말하지 마세요. JSON 객체 하나만 출력하세요. reply(사용자에게 할 한국어 답변), name(크루명), owner(업체나 선생님 이름), work(담당 문의), keywords(해당 업종 고유 키워드를 쉼표로 구분), hello(AI임을 밝히는 고객용 첫인사), facts(공개 안내 문구) 필드의 값은 전부 문자열입니다. 현재 설정은 참고 데이터입니다. '+JSON.stringify(crewFields(c))
+}
+function crewProposal(id,text){
+ const s=fromStorage(),c=find(s,id)?.crew
+ if(!c||c.created)return '설정이 종료되었습니다.'
+ let result
+ try{result=JSON.parse(text.trim().replace(/^\x60\x60\x60(?:json)?/i,'').replace(/\x60\x60\x60$/,''))}catch{return '설정안을 읽지 못했어요. 다시 말씀하시거나 아래에서 직접 수정해 주세요.'}
+ if(typeof result?.reply!=='string')return crewQuestion(c)
+ Object.assign(c,crewFields(result))
+ crewDefaults(c)
+ persist(s)
+ return result.reply||crewQuestion(c)
+}
+function finishCrew(id,fields,attach=true){
+ const s=fromStorage(),t=find(s,id),c=t?.crew
+ if(!c)return {error:'생성 대화가 없습니다. 내 크루에서 다시 시작해 주세요.'}
+ if(c.created)return {url:'../#agents'}
+ const v=crewFields(fields)
+ if(!v.name||!v.work||!v.hello||!v.keywords)return {error:'크루 이름, 담당 문의, 연결 키워드와 첫인사를 확인해 주세요.'}
+ if(s.agents.some(a=>[a.name,A.edit(a).name].includes(v.name)))return {error:'같은 이름의 크루가 있어요. 이름을 변경해 주세요.'}
+ const l=attach&&c.line?s.lines.find(x=>x.id===c.line):null
+ if(attach&&c.line&&!l)return {error:'원래 수신 경로가 삭제되었습니다. 연결 없이 저장해 주세요.'}
+ const d=A.snapshot(M.advisor('',v.name,c.kind,v.work,v.keywords,v.hello,'접수 후 승인'))
+ d.owner=v.owner
+ if(v.facts)d.docs.push({id:M.uid(),title:v.name+' 안내',body:v.facts,enabled:true,visible:true,format:'안내문',date:Date.now(),parts:A.segments(v.facts).map(p=>({...p,scope:'인용'}))})
+ const a=A.start(d)
+ a.report={day:A.today(),ok:A.suite(d).every(q=>q.pass)}
+ if(!A.publish(a))return {error:'응대 시험을 통과하지 못했어요. 담당 문의와 안내 내용을 확인해 주세요.'}
+ a.listed=false;a.inboundCrew=true
+ if(l){
+  const err=M.attach(s,a,[l.id])
+  if(err)return {error:err}
+  if(l.mode==='direct')l.mode='menu'
+  s.selectedLine=l.id
+ }
+ s.agents.push(a)
+ Object.assign(c,v,{created:a.id,connected:l?.id||''})
+ t.status='크루 생성 완료';t.updated=Date.now()
+ persist(s)
+ return {url:l?'../?crew='+a.id+'#ars':'../#agent/'+a.id}
+}
 function describe(s,t){
+ if(t.crew)return crewQuestion(t.crew)
  const e=byId(s,t.target)
  if(t.stopped||t.status==='체험 완료')return [t.status,t.choice,conditions(t),'실제 발신이나 결제는 없었어요.'].filter(Boolean).join(' · ')
  if(t.choice)return t.choice+'\n'+t.status+' · 실제로 실행되지는 않아요.'
@@ -233,7 +308,7 @@ function respond(s,t,q,action='',value=''){
 function turn(id,messages,q,action,value){
  const s=fromStorage(),t=find(s,id)
  if(!t)return null
- const reply=respond(s,t,q,action,value)
+ const reply=t.crew?crewTurn(t.crew,q):respond(s,t,q,action,value)
  if(reply===null)return null
  mark(t,reply)
  const next=[...messages,...pair(q,reply)]
@@ -244,5 +319,5 @@ function reset(){
  for(const k of Object.keys(localStorage))if(k.startsWith(prefix))localStorage.removeItem(k)
 }
 const persist=s=>localStorage.setItem(storageKey,JSON.stringify(s))
-return {persist,begin,threads,create,refresh,fromStorage,find,byId,contacts,conditions,turn,ars,missing,phone,reset,valid}
+return {crewPrompt,crewProposal,finishCrew,persist,begin,threads,create,refresh,fromStorage,find,byId,contacts,conditions,turn,ars,missing,phone,reset,valid}
 })()

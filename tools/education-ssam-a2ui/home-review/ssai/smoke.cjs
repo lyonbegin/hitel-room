@@ -34,7 +34,7 @@ function mock(kind,value){
 function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index,ref:index}}});flush()}
 function path(r){location.hash=r;flush()}
 function saved(){return JSON.parse(storage['ssai.review.v2'])}
-check('부캐 에이전트');check('무엇을 해 드릴까요?');check('인천공항');check('전화 통역');check('media/man.jpg')
+check('AI 크루');check('무엇을 해 드릴까요?');check('인천공항');check('전화 통역');check('media/man.jpg')
 const tutor='./chat/?ssam=1'
 const C=vm.runInContext('SSAIChat',context)
 const catalog=vm.runInContext('TASKS',context)
@@ -192,7 +192,7 @@ click('bulk:차단','apply:차단','filter:차단');check('네이버 지도');ch
 assert.deepEqual(saved().permissions,{'0-0':'차단','0-1':'차단'})
 path('settings');handlers.change({target:{id:'role',value:1,dataset:{}}});click('go:apps','filter:차단');check('해당하는 앱이 없습니다')
 for(let i=0;i<13;i++){path('setting/'+i);check('<details>')}
-path('home');mock('action','setup');click('go:settings','clear','reset');check('부캐 에이전트')
+path('home');mock('action','setup');click('go:settings','clear','reset');check('AI 크루')
 assert.equal(saved().agents.length,4)
 console.log('PASS',count,'events; 13 setting groups; isolated SSAI history')
 const A=vm.runInContext('Academy',context)
@@ -234,3 +234,42 @@ click('d:restore:gang:1','d:restoreNow:gang:1')
 assert.equal(gang().versionNo,2)
 assert.equal(gang().draft.rules.length,0)
 console.log('PASS consultation education, permissions, isolated versions, handoff and recovery',count,'events')
+
+// Receive -> category -> original Action thread -> exact originating channel.
+path('ars')
+click('d:newCrew:mobile')
+check('내 휴대전화')
+check('수학 과외 크루 만들기')
+click('d:crewStart:mobile:0-0')
+const ct=saved().hub.tickets[0]
+assert.equal(dest,tutor+'&thread='+ct.id)
+C.begin(ct.id)
+const beforeCrew=saved()
+assert.equal(beforeCrew.agents.length,4)
+assert.ok(C.crewPrompt(ct.id).includes('수학 과외'))
+let cm=C.turn(ct.id,[],'한빛 수학')
+cm=C.turn(ct.id,cm,'수업료는 월 30만 원입니다.')
+const fields=saved().hub.tickets[0].crew
+assert.equal(fields.owner,'한빛 수학')
+assert.ok(C.finishCrew(ct.id,{...fields,name:''}).error)
+assert.equal(saved().agents.length,4)
+const made=C.finishCrew(ct.id,fields)
+const doneCrew=saved(),newCrew=doneCrew.agents.at(-1)
+assert.equal(made.url,'../?crew='+newCrew.id+'#ars')
+assert.equal(newCrew.active,true)
+assert.equal(newCrew.listed,false)
+assert.equal(M.routes(doneCrew,newCrew).map(l=>l.id).join(','),'mobile')
+assert.equal(M.resolve(doneCrew,doneCrew.lines[0],'수학 과외 문의').matches[0].to,'@'+newCrew.id)
+assert.equal(M.resolve(doneCrew,doneCrew.lines[0],'택배입니다').rule.to,'answer')
+assert.deepEqual(doneCrew.lines.slice(1),beforeCrew.lines.slice(1))
+assert.equal(C.finishCrew(ct.id,fields).url,'../#agents')
+assert.equal(saved().agents.length,5)
+const fresh=C.create(doneCrew,'맞춤 크루',{key:'general',crew:{line:'',kind:'교육'}})
+C.persist(doneCrew)
+assert.equal(C.crewProposal(fresh.id,JSON.stringify({...fields,name:'한빛 영어',line:'store',created:'fake',reply:'첫인사를 확인하세요.'})),'첫인사를 확인하세요.')
+const edited=C.fromStorage().hub.tickets[0].crew
+assert.equal(edited.line,'')
+assert.equal(edited.created,undefined)
+assert.ok(C.finishCrew(fresh.id,edited).url.startsWith('../#agent/'))
+assert.equal(M.routes(saved(),saved().agents.at(-1)).length,0)
+console.log('PASS crew chat, explicit approval, no duplicate, isolated routing, preserved personal rules and standalone crew')

@@ -51,7 +51,7 @@ with sync_playwright() as p:
                     assert page.locator('.ars-metric strong').all_text_contents()==['0','0','0']
                     assert page.locator('.d-tabs button').all_inner_texts()==['수신 관리','응대 기록']
                 if path=='consult':
-                    assert page.locator('.st-start').count()==1
+                    assert page.locator('.crew-example').count()>=24
                     assert page.locator('.st-summary').count()==0
                 if path=='edit/new':
                     assert not page.locator('.d-form details').evaluate('(el)=>el.open')
@@ -140,6 +140,7 @@ with sync_playwright() as p:
         assert not visible('강남점')
         print('PASS visual handoff, visitor isolation and restricted channels',flush=True)
         goto('consult')
+        page.locator('.crew-home summary').click()
         tap('to:edit/new')
         enter('work','옷 수선')
         tap('suggest')

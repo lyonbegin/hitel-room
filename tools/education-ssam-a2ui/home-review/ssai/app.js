@@ -99,7 +99,7 @@ function go(r){
  if(route()===r)render();else location.hash=r
 }
 const status=s=>'<span class="badge">'+E(s)+'</span>'
-const navItems=[['홈','home','home'],['액션','chat','buddy'],['받기','ars','receive'],['부캐','consult','agent']]
+const navItems=[['홈','home','home'],['액션','chat','buddy'],['받기','ars','receive'],['AI 크루','consult','agent']]
 const navMark='<span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
 function drawNav(active){
  nav.hidden=active==='guest'
@@ -128,7 +128,7 @@ function settings(){
 }
 function setting(i){
  const [name,desc,list]=SETTINGS[i]
- return head(name,'settings','')+wrap(empty(desc)+(i===6?pair(goto('받기','ars','btn light'),goto('부캐 관리','agents','btn light')):'')+
+ return head(name,'settings','')+wrap(empty(desc)+(i===6?pair(goto('받기','ars','btn light'),goto('크루 관리','agents','btn light')):'')+
  '<small>세부 설정 항목 미리보기</small>'+list.map(([n,items,desc])=>'<details><summary>'+E(n)+'</summary><p>'+E(items.join(' · '))+'</p><small>'+E(desc)+'</small></details>').join(''))
 }
 const permission=i=>S.permissions[S.role+'-'+i]||'매번 확인'
@@ -196,7 +196,7 @@ function act(action){
  if(!selected.size)return toast('먼저 앱을 선택해 주세요.')
  return show(roles[S.role]+' · '+x,[...selected].map(id=>empty(apps[id][0]+' · '+apps[id][2])).join('')+B('선택한 앱에 적용','apply:'+x,'btn full'))
  case 'apply':selected.forEach(id=>S.permissions[S.role+'-'+id]=x);selected.clear();break
- case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 부캐와 대화가 지워집니다.')+B('초기화','reset','btn full'))
+ case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 크루와 대화가 지워집니다.')+B('초기화','reset','btn full'))
  case 'reset':SSAIChat.reset();S=initial();desk.clear();hub.reset();selected.clear();save();return go('home')
  default:return
  }
@@ -217,6 +217,14 @@ window.addEventListener('storage',event=>{
 })
 if(route()==='home')hub.revisit()
 render()
+if(route()==='ars'){
+ const id=new URLSearchParams(location.search).get('crew')
+ const created=id&&S.agents.find(a=>a.id===id)
+ if(created){
+  const url=new URL(location.href);url.searchParams.delete('crew');history.replaceState(null,'',url.href)
+  requestAnimationFrame(()=>{$('route-crew')?.scrollIntoView({block:'center'});toast(created.name+' 연결 완료 · 수신 테스트로 확인하세요.')})
+ }
+}
 })()
 
 

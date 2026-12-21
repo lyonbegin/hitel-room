@@ -34,7 +34,7 @@ def exercise(page):
         page.locator('textarea[aria-label="SSAI에게 질문"]').wait_for()
         chat_nav=page.locator('.ssai-chat-nav')
         expect(chat_nav).to_be_visible()
-        assert chat_nav.locator('a').all_inner_texts()==['홈','액션','받기','부캐']
+        assert chat_nav.locator('a').all_inner_texts()==['홈','액션','받기','AI 크루']
         nav_box=chat_nav.bounding_box()
         foot_box=page.locator('.lesson-ui .foot5').bounding_box()
         assert nav_box and foot_box and foot_box['y']+foot_box['height']<=nav_box['y']+1,(foot_box,nav_box)
@@ -74,7 +74,7 @@ def exercise(page):
             page.evaluate('window.scrollTo(0,0)')
             owner_nav=page.locator('nav')
             expect(owner_nav).to_be_visible()
-            assert owner_nav.locator('button').all_inner_texts()==['홈','액션','받기','부캐']
+            assert owner_nav.locator('button').all_inner_texts()==['홈','액션','받기','AI 크루']
             before=owner_nav.bounding_box()
             assert before and abs(before['y']+before['height']-844)<2,(width,route,before)
             if page.evaluate('document.documentElement.scrollHeight>innerHeight'):
@@ -232,6 +232,54 @@ def exercise(page):
     page.locator('main[data-screen-route="home"]').wait_for()
     expect(page.locator('nav')).to_be_visible()
     print('PASS persistent navigation between home, chat, ARS and consultation',flush=True)
+    home('ars')
+    tap('d:newCrew:mobile')
+    page.locator('.crew-origin').wait_for()
+    tap('d:crewFilter:mobile:0')
+    page.wait_for_url('**#consult/mobile/0')
+    assert page.locator('.crew-example').count()==3
+    tap('d:crewStart:mobile:0-0')
+    thread()
+    assert latest()['crew']['line']=='mobile'
+    ready('어떤 이름으로')
+    reply('한빛 수학')
+    ready('고객에게 알려도 되는')
+    reply('수업료는 월 30만 원입니다.')
+    page.locator('.crew-plan[open]').wait_for()
+    assert page.locator('.crew-plan input[name=owner]').input_value()=='한빛 수학'
+    button('크루 만들고 받기에 연결')
+    page.wait_for_url('**#ars')
+    expect(page.locator('#route-crew')).to_contain_text('수학 과외 크루')
+    tap('d:try:mobile')
+    page.locator('#utterance').fill('수학 과외 문의입니다')
+    page.locator('#utterance').press('Enter')
+    ready('한빛 수학 AI 크루')
+    home('consult')
+    page.locator('#st-crew input').fill('전시회 관람객 입장 문의')
+    page.locator('#st-crew input').press('Enter')
+    thread()
+    assert latest()['crew']['work']=='전시회 관람객 입장 문의'
+    assert latest()['crew']['line']==''
+    # Exercise the actual OpenUI transport without sending credentials or prompts off-device.
+    def proposal(r):
+        import json
+        packet=r.request.post_data_json
+        assert '고객 응대용 AI 크루' in packet['messages'][0]['content']
+        answer=json.dumps(dict(reply='공개할 첫인사를 확인해 주세요.',owner='아트홀',name='관람 안내 크루',
+            keywords='전시,관람',hello='아트홀 AI 크루입니다.',work='관람 안내',facts='오후 6시 마감'),ensure_ascii=False)
+        data=json.dumps(dict(choices=[dict(delta=dict(content=answer))]),ensure_ascii=False)
+        r.fulfill(content_type='text/event-stream',body='data: '+data+'\n\ndata: [DONE]\n\n')
+    page.route('https://api.openai.com/v1/chat/completions',proposal)
+    page.evaluate("localStorage.setItem('hitel-photo-dev-api-key-v1','browser-test-placeholder')")
+    reply('아트홀입니다. 오후 여섯 시에 마감합니다.')
+    ready('공개할 첫인사를 확인해 주세요.')
+    page.evaluate("localStorage.removeItem('hitel-photo-dev-api-key-v1')")
+    assert latest()['crew']['owner']=='아트홀'
+    button('내 크루 만들기')
+    page.locator('main[data-screen-route="agent"]').wait_for()
+    ready('관람 안내 크루')
+    print('PASS simulated model response maps to editable profile and standalone creation',flush=True)
+    print('PASS receive -> crew discovery -> Action -> consent -> assigned crew -> inbound test and custom entry',flush=True)
     assert not external,external
     assert not errors,errors
     assert not console_errors,console_errors

@@ -4,7 +4,7 @@ const M=Switchboard, S=state
 const line=(id=S().selectedLine)=>S().lines.find(l=>l.id===id)
 const agent=id=>S().agents.find(a=>a.id===id)
 const record=id=>S().records.find(r=>r.id===id)
-const labels={natural:'용건 먼저 듣기',menu:'번호 선택과 용건 듣기',visual:'보이는 ARS 먼저',direct:'상담사 바로 안내'}
+const labels={natural:'용건 먼저 듣기',menu:'번호 선택과 용건 듣기',visual:'보이는 ARS 먼저',direct:'크루 바로 안내'}
 const whenText=l=>['항상','부재중'].includes(l.when)?l.when:l.when+' '+l.start+'–'+l.end
 const ref=t=>M.agentFor(S(),t)
 const live=t=>M.enabled(S(),t)
@@ -52,7 +52,7 @@ function fail(msg){
 }
 const ask=(t,msg,b,a)=>popup(t,note(msg)+btn(b,a,'d-primary warn'))
 const arsTabs=[['ars','수신 관리'],['log','응대 기록']]
-const aiTabs=[['consult','홈'],['agents','내 부캐'],['history','업무 기록']]
+const aiTabs=[['consult','크루 만들기'],['agents','내 크루'],['history','응대 기록']]
 const tabs=(arr,tab)=>'<div class="d-tabs">'+arr.map(([r,t])=>btn(t,'to:'+r,r===tab?'active':'')).join('')+'</div>'
 const columns=(left,right)=>'<div class="d-cols"><div>'+left+'</div><div>'+right+'</div></div>'
 function frame(name,body,back='',right='',group='',tab=''){
@@ -67,9 +67,8 @@ function ars(){
  const records=S().records.filter(r=>r.line)
  const ordered=[...records].sort((a,b)=>b.time-a.time)
  const pending=ordered.filter(r=>r.pending),closed=records.filter(r=>r.closed)
- const active=allAgents(l).filter(a=>a.active)
- const own=active.filter(a=>!Academy.sample(a)),demo=active.filter(Academy.sample)
- const assigned=own.length+'개 내 부캐'+(demo.length?' · 예시 '+demo.length+'개':'')
+ const own=allAgents(l).filter(a=>!Academy.sample(a))
+ const assigned=own.map(a=>a.name).join(' · ')||'일반 연락은 기본 응대가 받아요'
  const mailbox=records.filter(r=>r.line===l.id&&r.pending)
  const enabled=lines.filter(x=>x.on).length
  const metric=(label,n,action)=>btn('<strong>'+n+'</strong><span>'+E(label)+'</span>',action,'ars-metric')
@@ -93,18 +92,20 @@ function ars(){
  '<div class="d-card ars-settings">'+
  row('응대 시간 및 첫인사',whenText(l)+' · '+labels[l.mode],'line:'+l.id,I('time'))+
  row('일상 응대 규칙',l.rules.filter(r=>r.on).length+'개 사용 중','rules:'+l.id,I('shield'))+
- row('부캐에게 맡길 연락',assigned,'assign:'+l.id,I('flow'))+
- row('이 경로의 응대 기록',mailbox.length?'확인할 연락 '+mailbox.length+'건':'전체 기록 보기','logs:'+l.id,I('chat'))+row('수신 경로별 부캐','모든 경로의 배정을 한눈에 보기','to:connections',I('flow'))+'</div>'
+ row('이 경로의 응대 기록',mailbox.length?'확인할 연락 '+mailbox.length+'건':'전체 기록 보기','logs:'+l.id,I('chat'))+row('수신 경로별 크루','모든 경로의 배정을 한눈에 보기','to:connections',I('flow'))+'</div>'
  const menu=section('번호 메뉴',link('추가','item:'+l.id))+
  '<details class="ars-fold"><summary>'+I('menu2')+'<span><b>상대방이 선택할 메뉴</b><small>'+l.items.length+'개 번호 · 하위 메뉴 편집</small></span>'+I('down')+'</summary>'+
  '<div class="d-card d-menu">'+(l.items.length?l.items.map(m=>menuRow(l,m)).join(''):blank('등록한 번호가 없습니다.','일상 응대와 메시지 접수는 계속 사용할 수 있습니다.'))+add('번호 또는 하위 메뉴 추가','item:'+l.id)+'</div></details>'+
  '<details class="ars-fold"><summary>'+I('shield')+'<span><b>등록된 응대 규칙</b><small>'+l.rules.length+'개 상황별 규칙</small></span>'+I('down')+'</summary>'+
- '<div class="d-card">'+(l.rules.length?l.rules.map(r=>row(r.name,M.ops[r.to],'rule:'+l.id+':'+r.id,'<span class="d-dot '+(r.on?'':'off')+'"></span>',r.on?I('next'):chip('꺼짐','gray'))).join(''):row('일상 응대 추가','상담사 없이 안내하거나 용건을 접수합니다.','rule:'+l.id,I('add')))+'</div></details>'+
- '<details class="ars-fold"><summary>'+I('flow')+'<span><b>배정된 부캐</b><small>'+E(assigned)+'</small></span>'+I('down')+'</summary><div class="d-card">'+
- (allAgents(l).map(a=>row(a.name,(Academy.sample(a)?'예시 · ':'')+(a.active?a.work:'일시정지'),'to:agent/'+a.id,mark(a,true))).join('')||info('상담사 없이도 용건을 받을 수 있습니다.'))+'</div></details>'+
+ '<div class="d-card">'+(l.rules.length?l.rules.map(r=>row(r.name,M.ops[r.to],'rule:'+l.id+':'+r.id,'<span class="d-dot '+(r.on?'':'off')+'"></span>',r.on?I('next'):chip('꺼짐','gray'))).join(''):row('일상 응대 추가','크루 없이 안내하거나 용건을 접수합니다.','rule:'+l.id,I('add')))+'</div></details>'+
+ '<details class="ars-fold"><summary>'+I('flow')+'<span><b>배정된 크루</b><small>'+E(assigned)+'</small></span>'+I('down')+'</summary><div class="d-card">'+
+ (allAgents(l).map(a=>row(a.name,(Academy.sample(a)?'예시 · ':'')+(a.active?a.work:'일시정지'),'to:agent/'+a.id,mark(a,true))).join('')||info('크루 없이도 용건을 받을 수 있습니다.'))+'</div></details>'+
  '<div class="d-card ars-settings">'+row('공개 메뉴 QR','방문자에게 메뉴 공유','shareLine:'+l.id,I('grid'))+
  row((l.listed??['store','finance'].includes(l.id))?'홈 검색에서 숨기기':'홈 검색에 공개','이 경로의 공개 설정','listing:'+l.id+':ars',I('search'))+'</div>'
- return frame('받기',hero+inbox+channels+picker+signal+assistant+settings+menu+
+ const crewBox='<section id="route-crew">'+section('AI 크루 연결',link('관리','assign:'+l.id))+
+ '<div class="d-card">'+(own.length?own.map(a=>row(a.name,a.active?a.work:'일시정지','to:agent/'+a.id,mark(a,true))).join(''):info('고객 문의만 크루에게 맡기고 일반 연락은 기본 응대로 받으세요.'))+
+ (S().agents.some(a=>!Academy.sample(a)&&Academy.version(a))?secondary(I('flow')+'응대할 크루 선택','assign:'+l.id):primary(I('add')+'내 크루 만들기','newCrew:'+l.id))+'</div></section>'
+ return frame('받기',hero+inbox+channels+picker+crewBox+signal+assistant+settings+menu+
  info('연습 기록과 설정은 현재 브라우저에만 저장됩니다. 실제 수신·발신 및 외부 업무 실행은 연결되지 않았습니다.'),'','','ars','ars')
 }
 function allAgents(l){return S().agents.filter(a=>M.routes(S(),a).includes(l))}
@@ -175,26 +176,31 @@ function editRule(l,id){
  area('먼저 안내할 내용','text',r.text,'상대방이 들을 내용을 입력해 주세요.',true)+check('이 규칙 사용','on',r.on),'규칙 저장',l.id+':'+(id||''))+(id?danger('규칙 삭제','dropRule:'+l.id+':'+id):''))
 }
 function connections(){
- return frame('수신 경로별 부캐',info('연락이 들어온 경로마다 응대할 부캐를 선택합니다. 예시는 연습용입니다.')+
+ return frame('수신 경로별 크루',info('연락이 들어온 경로마다 응대할 크루를 선택합니다. 예시는 연습용입니다.')+
  '<div class="d-grid">'+S().lines.map(l=>{
  const own=allAgents(l).filter(a=>!Academy.sample(a)),demo=allAgents(l).filter(Academy.sample)
  return '<section class="d-card d-unit">'+row(l.name,l.type+' · '+(l.on?'설정 켜짐':'꺼짐'),'choose:'+l.id,I(lineIcon(l)))+
- info(own.length?own.map(a=>a.name).join(' · '):'배정한 내 부캐 없음')+(demo.length?info('예시 · '+demo.map(a=>a.name).join(' · ')):'')+
- secondary(I('flow')+'응대할 부캐 선택','assign:'+l.id)+'</section>'
- }).join('')+'</div>'+goBtn('부캐 만들기','edit/new'),'ars')
+ info(own.length?own.map(a=>a.name).join(' · '):'배정한 내 크루 없음')+(demo.length?info('예시 · '+demo.map(a=>a.name).join(' · ')):'')+
+ secondary(I('flow')+'응대할 크루 선택','assign:'+l.id)+'</section>'
+ }).join('')+'</div>'+btn('내 크루 만들기','newCrew:'+S().selectedLine,'d-link'),'ars')
 }
 function assignment(l,a){
  const choices=l?S().agents.filter(Academy.version):S().lines
- popup(l?l.name+'의 응대 부캐':a.name+'의 수신 경로',form('d-assign',choices.map(x=>{
- const ai=l?x:a,route=l||x,yes=M.routes(S(),ai).includes(route)
- return check(x.name+(l&&Academy.sample(x)?' · 예시':'')+((l?!x.active:!x.on)?' · 중지':''),'ids',yes,x.id)
- }).join('')+info('추가하면 첫 단계의 빈 번호에 배치됩니다. 체크를 해제하면 해당 경로의 하위 메뉴와 바로 연결에서도 제거됩니다.'),'연결 저장',(l?'l:'+l.id:'a:'+a.id))+(l?goBtn('부캐 만들기','edit/new'):''))
+ const renderChoice=x=>{
+  const ai=l?x:a,route=l||x,yes=M.routes(S(),ai).includes(route)
+  return check(x.name+((l?!x.active:!x.on)?' · 중지':''),'ids',yes,x.id)
+ }
+ const mine=choices.filter(x=>!l||!Academy.sample(x))
+ const options=l?(mine.length?mine.map(renderChoice).join(''):info('아직 연결할 내 크루가 없어요.'))+
+  secondary(I('add')+'내 크루 만들기','newCrew:'+l.id)+
+  '<details class="st-fold"><summary>연습용 예시 크루</summary>'+choices.filter(Academy.sample).map(renderChoice).join('')+'</details>':choices.map(renderChoice).join('')
+ popup(l?l.name+' · AI 크루 연결':a.name+'의 수신 경로',form('d-assign',options+info('선택한 크루를 빈 번호에 배정합니다. 해제하면 이 경로의 하위 메뉴와 바로 연결에서도 빠집니다.'),'연결 저장',l?'l:'+l.id:'a:'+a.id))
 }
-const studio=ConsultationStudio({S,M,agent,record,line,route,persist,go,render,toast,popup,fail,ask,frame,columns,section,info,note,blank,row,mark,I,E,chip,btn,link,primary,secondary,danger,input,sel,area,check,form,recordRow,date:n=>date(n),trial:()=>trial,step,close,$})
+const studio=ConsultationStudio({S,M,agent,record,line,route,persist,go,render,toast,popup,fail,ask,frame,columns,section,info,note,blank,row,mark,I,E,chip,btn,link,primary,secondary,danger,input,sel,area,check,form,recordRow,date:n=>date(n),trial:()=>trial,step,close,$,openTutor,save})
 function library(){
- return frame('부캐 에이전트',section('부캐별 자료 관리')+S().agents.map(a=>
+ return frame('AI 크루',section('크루별 자료 관리')+S().agents.map(a=>
  row(Academy.edit(a).name,'전체 '+Academy.edit(a).docs.length+'개 · 전체 공개 '+Academy.edit(a).docs.filter(d=>d.visible&&d.enabled).length+'개','to:docs/'+a.id,mark(a,true))).join('')+
- info('자료는 부캐별로 따로 검색됩니다. 공개 설정한 내용만 방문자 미리보기에서 열립니다.'),'','','consult','agents')
+ info('자료는 크루별로 따로 검색됩니다. 공개 설정한 내용만 방문자 미리보기에서 열립니다.'),'','','consult','agents')
 }
 async function importFile(el){
  const f=el.files[0],form=el.form,status=$('d-uploadNote')
@@ -280,14 +286,14 @@ function start(l,visual=false,iso=M.koreaNow(),missed=true){
  }else if(!visual&&l.mode==='direct'){
   const a=ref(l.direct)
   if(a?.active&&allAgents(l).includes(a)){trial.agent=a.id;trial.step='agent'}
-  else{trial.step='miss';trial.notice='연결할 상담사가 응대를 중지했습니다.'}
+  else{trial.step='miss';trial.notice='연결할 크루가 응대를 중지했습니다.'}
  }else if(!visual&&l.mode==='visual')trial.step=l.type==='전화'?'invite':'menu',trial.visual=l.type!=='전화'
  else if(!visual&&l.mode==='natural')trial.step='listen'
  go('visitor')
 }
 function direct(a){
- if(!a?.active)return toast('일시정지 중인 상담사입니다.')
- trial={agent:a.id,step:'agent',trail:[],text:'',visual:true,back:'agent/'+a.id,name:'상담사 전용 입구',seen:[]}
+ if(!a?.active)return toast('일시정지 중인 크루입니다.')
+ trial={agent:a.id,step:'agent',trail:[],text:'',visual:true,back:'agent/'+a.id,name:'크루 전용 입구',seen:[]}
  go('visitor')
 }
 function step(s,text){
@@ -322,7 +328,7 @@ function choose(m){
  if(m.to==='message'||m.to==='human')return step(m.to)
  const a=ref(m.to)
  if(!a?.active||!allAgents(l).includes(a)){
-  v.notice='현재 이 상담사에게 연결할 수 없습니다.'
+  v.notice='현재 이 크루에게 연결할 수 없습니다.'
   return step('miss')
  }
  v.agent=a.id
@@ -343,6 +349,7 @@ function listen(text){
   v.notice='딱 맞는 안내를 찾지 못했습니다. 아래에서 원하시는 방법을 선택해 주세요.'
   return step('miss','일치하는 용건 없음')
  }
+ if(matches.length===1&&ref(matches[0].to)?.inboundCrew)return choose(matches[0])
  v.matches=matches.map(m=>m.id)
  step('recommend','용건으로 찾기')
 }
@@ -394,7 +401,7 @@ function menuScreen(l){
 }
 function guestBody(l){
  const v=trial,a=agent(v.agent)
- const again=v.line?link('메뉴로 돌아가기','back'):link('상담사로 돌아가기','agentBack')
+ const again=v.line?link('메뉴로 돌아가기','back'):link('크루로 돌아가기','agentBack')
  const items=l?M.flatten(l.items):[]
  switch(v.step){
  case 'outside':return blank(v.inactive?'대신 받지 않는 조건입니다.':'응대 시간 밖입니다.',v.inactive?'경로를 켜거나 수신 조건을 변경해 보세요.':l.away)+
@@ -412,7 +419,7 @@ function guestBody(l){
   area('남길 용건','message',v.agent?'':v.text,'원하시는 내용을 적어 주세요.',true,1000)+
   '<label class="d-check"><input type="checkbox" name="ok" required>입력한 내용을 이 기기의 응대 기록에 저장합니다.</label>'+
   info('실제 통화나 발송은 이루어지지 않습니다. 시험 정보만 입력해 주세요.'),req?'승인 요청 남기기':human?'연결 요청 남기기':'메시지 접수')+
-  (v.outside?link('부재 안내로 돌아가기','outside'):a?link('상담사로 돌아가기','agentBack'):again)
+  (v.outside?link('부재 안내로 돌아가기','outside'):a?link('크루로 돌아가기','agentBack'):again)
  }
  case 'answer':return section('일상 응대')+'<div id="d-spoken">'+note(v.notice)+'</div>'+secondary('안내 듣기','speak')+primary('안내 완료','answered')+again
  case 'done':{
@@ -436,8 +443,8 @@ function guest(){
 function history(only){
  const data=S().records.filter(r=>(only?r.agent:r.line)&&(!filterLine||filterLine===r.line)&&(!filterAgent||filterAgent===r.agent))
  const rows=data.filter(r=>(historyFilter==='전체'||(historyFilter==='확인 필요'?r.pending:r.closed))&&(!search||[r.intent,r.channel,r.sender,r.message,r.ai,r.contact,...r.trail].some(x=>M.normalize(x).includes(M.normalize(search)))))
- const filters=only?sel('상담사','agent',{'':'모든 상담사',...Object.fromEntries(S().agents.map(a=>[a.id,a.name]))},filterAgent):sel('경로','line',{'':'모든 경로',...Object.fromEntries(S().lines.map(l=>[l.id,l.name]))},filterLine)
- return frame(only?'부캐 에이전트':'받기',
+ const filters=only?sel('크루','agent',{'':'모든 크루',...Object.fromEntries(S().agents.map(a=>[a.id,a.name]))},filterAgent):sel('경로','line',{'':'모든 경로',...Object.fromEntries(S().lines.map(l=>[l.id,l.name]))},filterLine)
+ return frame(only?'AI 크루':'받기',
  info('연습 기록 · 운영 통계에서 제외됩니다.')+section('확인할 연락 '+data.filter(r=>r.pending).length+'건',link('필터 초기화','resetFilters'))+
  form('d-recordSearch',pair(filters,input('검색','q',search,'용건, 이름')),'기록 찾기')+
  '<div class="d-filters">'+['전체','확인 필요','처리 완료'].map(t=>btn(t,'status:'+t,historyFilter===t?'active':'')).join('')+'</div>'+
@@ -489,7 +496,7 @@ function draw(path){
  case 'library':return ai(library())
  case 'docs':return ai(a?docs(a):library())
  case 'visitor':return visitor(guest())
- case 'preview':return visitor(frame('이전 버전 링크',info('새 부캐 관리에서 미리보기를 다시 열어 주세요.')+goBtn('부캐 관리','consult'),'',chip('체험')))
+ case 'preview':return visitor(frame('이전 버전 링크',info('새 크루 관리에서 미리보기를 다시 열어 주세요.')+goBtn('크루 관리','consult'),'',chip('체험')))
  case 'card':return visitor(publicCard(id||''))
  }
 }
@@ -582,7 +589,7 @@ function submit(f,data,val){
  case 'd-receive':{
   if(!val('message')||!has('ok'))return fail('용건과 저장 동의를 확인해 주세요.')
   const k=trial.step
-  if(trial.agent&&!agent(trial.agent)?.active)return fail('상담사가 중지되었습니다. 시험을 다시 시작해 주세요.')
+  if(trial.agent&&!agent(trial.agent)?.active)return fail('크루가 중지되었습니다. 시험을 다시 시작해 주세요.')
   if(trial.line&&!line(trial.line)?.on)return fail('수신 경로가 꺼졌습니다.')
   if(trial.agent)trial.text=''
   return finish(k==='request'?'승인 대기':k==='human'?'연결 요청':'메시지 접수',true,{kind:k,...fields('sender','contact','message')})
@@ -617,11 +624,17 @@ function act(action,x,y,z){
   if(obj.listed??(y==='ai'?Academy.sample(obj):['store','finance'].includes(obj.id))){
    obj.listed=false;return persist(null,'홈 검색에서 숨겼습니다.')
   }
-  return popup('홈 검색에 공개',note(y==='ai'?'운영 중인 이름, 소속, 업무가 표시되며 상담을 시작할 수 있습니다.':'공개 메뉴와 연결된 상담사를 확인하고 용건을 접수할 수 있습니다.')+info('이 브라우저에서만 동작하는 체험입니다. 개인 정보가 포함되어 있는지 확인하세요.')+primary('공개하기','listNow:'+x+':'+y))
+  return popup('홈 검색에 공개',note(y==='ai'?'운영 중인 이름, 소속, 업무가 표시되며 상담을 시작할 수 있습니다.':'공개 메뉴와 연결된 크루를 확인하고 용건을 접수할 수 있습니다.')+info('이 브라우저에서만 동작하는 체험입니다. 개인 정보가 포함되어 있는지 확인하세요.')+primary('공개하기','listNow:'+x+':'+y))
  }
  case 'listNow':(y==='ai'?a:l).listed=true;return persist(null,'홈 검색에 추가했습니다.')
  case 'picker':return picker()
- case 'selectRoute':case 'choose':S().selectedLine=x;return persist('ars')
+ case 'newCrew':
+  if(!l)return toast('수신 경로를 다시 선택하세요.')
+  S().selectedLine=l.id;return persist('consult/'+l.id)
+ case 'selectRoute':case 'choose':
+  S().selectedLine=x;persist('ars')
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>$('route-crew')?.scrollIntoView({block:'center'}))
+  return
  case 'line':return editLine(l)
  case 'newLine':return editLine()
  case 'power':l.on=!l.on;return persist()
@@ -648,14 +661,13 @@ function act(action,x,y,z){
  }
  case 'connect':return assignment(null,a)
  case 'assign':return assignment(l)
- 
  case 'share':return share(a)
  case 'shareLine':return share(null,l)
  case 'copy':if(!navigator.clipboard)return sheet.querySelector('textarea').select();return navigator.clipboard.writeText(lastURL).then(()=>{close();toast('주소를 복사했습니다.')}).catch(()=>sheet.querySelector('textarea').select())
 
  case 'docClear':docSearch='';return render()
  case 'dropDoc':return ask('자료 삭제','검색과 공개 안내에서 이 자료를 제거합니다.','삭제','deleteDoc:'+x+':'+y)
- case 'dropAgent':return ask('상담사 삭제',a.name+'의 자료와 '+M.routes(S(),a).length+'개 연결 경로에서 이 AI로 가는 번호를 삭제합니다. 이전 기록은 유지합니다.','상담사 삭제','deleteAgent:'+x)
+ case 'dropAgent':return ask('크루 삭제',a.name+'의 자료와 '+M.routes(S(),a).length+'개 연결 경로에서 이 AI로 가는 번호를 삭제합니다. 이전 기록은 유지합니다.','크루 삭제','deleteAgent:'+x)
  case 'deleteAgent':S().lines.forEach(l=>M.removeAI(l,x));S().agents=S().agents.filter(t=>t!==a);return persist('consult')
  case 'try':return start(l)
  case 'visual':return start(l,true)

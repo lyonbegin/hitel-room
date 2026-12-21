@@ -144,6 +144,19 @@ transport = between(transport,'  let key="";','  const managed=',"""
   if(!key)return jsonError("Unavailable",401)
 """)
 transport = replace(transport, 'async function chat(req:Request)', (here/'connection.ts').read_text()+'\nasync function chat(req:Request)')
+# Keep the standard Action transport. Crew threads consume only a proposed profile,
+# never a model-supplied action, destination or permission.
+transport = replace(transport, '  let response:Response;', """  const crewId=new URLSearchParams(location.search).get("thread");
+  const crew=crewId&&(window as any).SSAIChat.crewPrompt(crewId);
+  let response:Response;""")
+transport = replace(transport, 'content:sample?instructions:', 'content:crew|| (sample?instructions:')
+transport = replace(transport, 'tutorPrompt+guidance}', 'tutorPrompt+guidance)}')
+transport = replace(transport, 'text+=delta;', 'text+=delta;if(crew)return;')
+transport = replace(transport, 'if(!text.trim())throw', """if(crew&&!req.signal.aborted){
+          text=(window as any).SSAIChat.crewProposal(crewId,text);
+          streamingProgram=false;
+        }
+        if(!text.trim())throw""")
 (dest / 'pages-transport.ts').write_text(transport)
 for name in ('wiki', 'image-search', 'street-route'):
     route = dest / f'app/api/{name}/route.ts'
@@ -189,6 +202,6 @@ rev=hashlib.sha256(b''.join((target/name).read_bytes() for name in ('context.js'
 .ssai-chat-nav .selected{{color:#314ee9;font-weight:770}}.ssai-chat-nav .glyph{{display:inline-flex;align-items:center;justify-content:center;gap:2.7px;height:31px;transform:skewX(-12deg);padding-inline:1px}}
 .ssai-chat-nav .glyph i{{display:block;flex:none;width:5.6px;border-radius:5px;height:15px;background:#3560ff}}.ssai-chat-nav .glyph i:nth-child(1){{height:14px;background:#18bad4}}.ssai-chat-nav .glyph i:nth-child(2){{height:26px;background:#177cff}}.ssai-chat-nav .glyph i:nth-child(3){{height:20px;background:#4050f7}}.ssai-chat-nav .glyph i:nth-child(4){{height:11px;background:#7354f6}}
 </style></head><body><div id="root"></div>
-<nav class="ssai-chat-nav" aria-label="하단 메뉴"><a href="../#home"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 2l9 8v11h-6v-8H9v8H3Z"/></svg></span><span>홈</span></a><a class="selected" aria-current="page"><span class="nav-icon"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><span>액션</span></a><a href="../#ars"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h3.5L10 9l-2.5 2Q10 16 15 18l2-2.5 4 2.5v2.5q0 2.5-5 0.5Q5 17 2.5 6Q2 3 4 3Z M13 9l2.2-6 2.2 6M14 7h2.5M20.5 3v6"/></svg></span><span>받기</span></a><a href="../#consult"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2M20 3l.75 2.25L23 6l-2.25.75L20 9l-.75-2.25L17 6l2.25-.75Z"/></svg></span><span>부캐</span></a></nav>
+<nav class="ssai-chat-nav" aria-label="하단 메뉴"><a href="../#home"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 2l9 8v11h-6v-8H9v8H3Z"/></svg></span><span>홈</span></a><a class="selected" aria-current="page"><span class="nav-icon"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><span>액션</span></a><a href="../#ars"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h3.5L10 9l-2.5 2Q10 16 15 18l2-2.5 4 2.5v2.5q0 2.5-5 0.5Q5 17 2.5 6Q2 3 4 3Z M13 9l2.2-6 2.2 6M14 7h2.5M20.5 3v6"/></svg></span><span>받기</span></a><a href="../#consult"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2M20 3l.75 2.25L23 6l-2.25.75L20 9l-.75-2.25L17 6l2.25-.75Z"/></svg></span><span>AI 크루</span></a></nav>
 <script src="./context.js?v={rev}"></script><script type="module" src="./app.js?v={rev}"></script></body></html>''')
 print('SSAI OpenUI chat', rev)

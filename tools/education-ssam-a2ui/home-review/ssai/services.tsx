@@ -3,6 +3,7 @@ import React, {useLayoutEffect, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {useThread, useThreadList} from '@openuidev/react-ui'
 import './services.css'
+import {canSend} from './pages-transport'
 
 const {SSAIChat:C, Discovery:D} = window as any
 const requested=new URLSearchParams(location.search).get('thread')
@@ -25,6 +26,7 @@ export function useServices(showError:(msg:string)=>void){
     }
    }
    if(!id)return false
+   if(canSend()&&C.find(C.fromStorage(),id)?.crew)return false
    const next=C.turn(id,messages,text,action,value)
    if(!next)return false
    replace(next)
@@ -32,6 +34,51 @@ export function useServices(showError:(msg:string)=>void){
   }catch{showError('기기 저장 공간을 확인해 주세요. 대화를 저장하지 못했어요.');return true}
  }
  return send
+}
+
+function CrewPlan({t,s}:{t:any,s:any}){
+ const c=t.crew, line=s.lines.find((l:any)=>l.id===c.line)
+ const [error,setError]=useState('')
+ const [progress,setProgress]=useState(false)
+ if(c.created)return <section className="ssai-services"><div className="sa-options">
+  <a href={'../#agent/'+c.created}>내 크루 관리</a><a href="../#ars">받기</a>
+ </div></section>
+ function finish(e:React.FormEvent<HTMLFormElement>){
+  e.preventDefault()
+  if(progress)return
+  const fields=Object.fromEntries(new FormData(e.currentTarget))
+  setProgress(true)
+  try{
+   const result=C.finishCrew(t.id,fields,(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')!=='alone')
+   if(result.url){location.replace(result.url);return}
+   setError(result.error)
+  }catch{setError('기기 저장 공간을 확인하고 다시 시도해 주세요.')}
+  setProgress(false)
+ }
+ return <section className="ssai-services" aria-label="크루 설정">
+  <div className="sa-context"><strong>내 크루 만들기</strong>{line?' · '+line.name+'에 연결':''}
+   <small>{canSend()?'액션 대화로 설정을 조정하세요.':'기기 내 단계별 입력 · 아래에서 직접 수정할 수 있어요.'}</small>
+  </div>
+  <details className="crew-plan" open={!!c.facts}>
+   <summary>{c.name} 설정 확인</summary>
+   <form onSubmit={finish}>
+    <label>크루 이름<input name="name" required maxLength={32} defaultValue={c.name}/></label>
+    <label>가게 또는 담당자<input name="owner" maxLength={64} defaultValue={c.owner}/></label>
+    <label>담당 문의<textarea name="work" required maxLength={300} defaultValue={c.work}/></label>
+    <label>연결 키워드 · 쉼표로 구분<input name="keywords" required maxLength={180} defaultValue={c.keywords}/></label>
+    <label>고객에게 할 첫인사<textarea name="hello" required maxLength={400} defaultValue={c.hello}/></label>
+    <label>고객에게 공개할 안내 내용<textarea name="facts" maxLength={900} defaultValue={c.facts}/></label>
+    <small>이 기기에서 수신을 시험합니다. 접수는 담당자 승인 후 처리하고, 홈에는 공개하지 않아요.</small>
+    {line?.mode==='direct'&&<small>연결하면 바로 연결 대신 용건과 번호로 크루를 선택합니다. 기존 크루도 유지됩니다.</small>}
+    {error&&<span role="alert">{error}</span>}
+    <div className="sa-options">
+     {(!c.line||line)&&<button className="sa-primary" disabled={progress} type="submit">{line?'크루 만들고 받기에 연결':'내 크루 만들기'}</button>}
+     {c.line&&<button type="submit" disabled={progress} value="alone">연결 없이 만들기</button>}
+    </div>
+   </form>
+  </details>
+  <div className="sa-options"><a href={c.line?'../#ars':'../#consult'}>{c.line?'연결하지 않고 받기로':'크루 목록으로'}</a></div>
+ </section>
 }
 
 export function Services({send}:{send:ReturnType<typeof useServices>}){
@@ -74,6 +121,7 @@ export function Services({send}:{send:ReturnType<typeof useServices>}){
  if(!threadId||busy||!host?.isConnected||!messages.length)return null
  const s=C.fromStorage(), t=C.find(s,threadId)
  if(!t)return null
+ if(t.crew)return createPortal(<CrewPlan key={threadId+id} t={t} s={s}/>,host)
  const target=C.byId(s,t.target),r=D.recipes[t.key],work=t.key==='work'
  const finished=t.stopped||t.status==='체험 완료'
  const results=!['call','general'].includes(t.key)&&!C.missing(t)
