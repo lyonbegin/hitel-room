@@ -142,7 +142,7 @@ private val Detail=Color(0xff5b697a)
                 val label=if(t.target in s.pinned.orEmpty())"즐겨찾기 해제" else "즐겨찾기"
                 Option(label){send(label,"pin","")}
             }
-            if(t.key in listOf("","hospital","contacts","call")&&q.isNotBlank()&&number==null&&c.turns.lastOrNull()?.photos.isNullOrEmpty()){
+            if(t.key in listOf("","hospital","contacts","call")&&q.isNotBlank()&&number==null&&c.turns.lastOrNull{it.role=="user"}?.photos.isNullOrEmpty()&&"Form state:" !in q&&"Context:" !in q){
                 val search=Uri.encode((if(t.key=="call")t.first else t.first.ifBlank{q}).take(250))
                 Option("웹에서 보기 ↗"){external("https://search.naver.com/search.naver?query="+search)}
                 Option("지도에서 보기 ↗"){external("https://map.naver.com/p/search/"+search)}

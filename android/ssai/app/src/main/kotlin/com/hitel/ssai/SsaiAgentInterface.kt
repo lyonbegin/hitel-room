@@ -7,7 +7,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,9 +19,6 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.lazy.*
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import com.google.gson.Gson
 import com.openui.compose.OpenUIActionEvent
 import com.openui.compose.OpenUILibrary
@@ -102,7 +98,7 @@ private fun responseTurn(output:String):Turn {
         val text=raw.trim().ifBlank{if(photos.isEmpty())return else "사진 속 내용을 보고 무엇인지 알려 주세요."}
         val c=current()
         if(c.plan?.created?.isNotEmpty()==true)return
-        state.silence();error=""
+        state.silence();state.fault="";error=""
         val request=c.copy(title=if(c.turns.isEmpty())text else c.title,turns=c.turns+Turn("user",text,photos=photos.takeIf{it.isNotEmpty()}),
             awaitingReply=true,queued=false,pendingEffort=state.effort,pendingPhoto=null,updated=System.currentTimeMillis(),
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)
@@ -157,9 +153,9 @@ private fun responseTurn(output:String):Turn {
             }
             HorizontalDivider(color=Color(0xffe3e3e3))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
-                val small=maxHeight<290.dp
+                val availableHeight=maxHeight;val small=availableHeight<290.dp
                 if(!welcome){
-                    LazyColumn(Modifier.fillMaxSize().testTag("transcript"),state=list,contentPadding=PaddingValues(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+                    LazyColumn(Modifier.fillMaxSize().testTag("transcript"),state=list,contentPadding=PaddingValues(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(26.dp)){
                         itemsIndexed(turns,key={i,_->i}){i,t->
                             Message(t,i>=chat.turns.size,notify,{submit(it,"continue")}){json->
                                 if(i<current().turns.size&&current().turns[i].state!=json)update{old->old.copy(turns=old.turns.mapIndexed{j,x->if(i==j)x.copy(state=json)else x})}
@@ -180,7 +176,7 @@ private fun responseTurn(output:String):Turn {
                     Column(Modifier.align(if(activeVoice)Alignment.BottomCenter else Alignment.Center).background(Color.White,RoundedCornerShape(20.dp)),horizontalAlignment=Alignment.CenterHorizontally){
                         SsaiBuddy(pose,state.panel.isNotBlank()||state.photos.isNotEmpty(),state.focus||state.text.isNotBlank(),
                             when{small->64.dp;activeVoice->90.dp;else->138.dp})
-                        if(activeVoice)VoiceMeter(state.level)else if(maxHeight>102.dp){
+                        if(activeVoice)VoiceMeter(state.level)else if(availableHeight>102.dp){
                             Spacer(Modifier.height(if(small)5.dp else 16.dp))
                             Text("무엇이든 물어보세요",fontSize=if(small)17.sp else 22.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.6).sp,color=Color(0xff171717))
                         }
@@ -198,16 +194,16 @@ private fun responseTurn(output:String):Turn {
 @Composable private fun Message(t:Turn,streaming:Boolean,notify:(String)->Unit,follow:(String)->Unit,persist:(String)->Unit){
     if(t.role=="user"){
         Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd){
-            Column(Modifier.widthIn(max=340.dp).background(Color(0xffedf6f2),RoundedCornerShape(23.dp,23.dp,6.dp,23.dp)).padding(horizontal=16.dp,vertical=12.dp)){
+            Column(Modifier.widthIn(max=340.dp).background(Color(0xffedf6f2),RoundedCornerShape(20.dp,20.dp,6.dp,20.dp)).padding(horizontal=16.dp,vertical=8.dp)){
                 if(!t.photos.isNullOrEmpty())Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){t.photos.forEach{PhotoThumb(it)}}
-                Text(t.text,fontSize=16.sp,lineHeight=24.sp,color=Color(0xff172b25))
+                Text(t.text,fontSize=14.sp,lineHeight=21.sp,color=Color(0xff172b25))
             }
         }
         return
     }
     val uri=LocalUriHandler.current
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text("SSAI",fontSize=14.sp,color=Blue,fontWeight=FontWeight.Bold)
+    Column(Modifier.fillMaxWidth().padding(top=6.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Text("SSAI",fontSize=14.sp,color=Color(0xff007561),fontWeight=FontWeight.Bold)
         if(t.openUi){
             val renderState=rememberOpenUIState(t.state)
             IntelligentUITheme {
