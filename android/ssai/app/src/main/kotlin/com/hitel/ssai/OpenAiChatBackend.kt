@@ -64,11 +64,13 @@ internal object ActionProtocol {
 /** The installed preview uses the release build's fixed OpenAI connection. */
 internal class OpenAiChatBackend(context: Context) {
     private val assets = context.assets
+    private val app = context.applicationContext
     fun reply(turns: List<Turn>, photo: String?, effort: String, plan:CrewPlan?=null): Flow<String> = flow {
         val key=assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}
         if(key.isBlank())throw IOException("AI 서비스를 시작하지 못했어요.")
         val prompt=plan?.prompt()?:assets.open("action-prompt.txt").bufferedReader().use{it.readText()}
-        val body=ActionProtocol.payload(prompt,turns,photo,effort).toByteArray(Charsets.UTF_8)
+        val withImages=turns.mapIndexed{i,t->if(i==turns.lastIndex&&!t.photos.isNullOrEmpty())t.copy(photos=t.photos.map{photoData(app,it)})else t}
+        val body=ActionProtocol.payload(prompt,withImages,photo,effort).toByteArray(Charsets.UTF_8)
         val connection=URL(ActionProtocol.endpoint).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects=false
         try {

@@ -66,6 +66,7 @@ class Navigation {
     val current get()=stack.last()
     fun go(page:String,id:String=""){val d=Destination(page,id);if(current!=d)stack=stack+d}
     fun tab(page:String){stack=listOf(Destination(page))}
+    fun replaceChat(id:String){stack=stack.dropLast(1)+Destination("chat",id)}
     fun back(){if(stack.size>1)stack=stack.dropLast(1)else tab("home")}
 }
 @Composable fun SsaiApp(store:SsaiStore,catalog:Catalog) {

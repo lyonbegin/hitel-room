@@ -7,6 +7,9 @@
     </queries>
     <application android:label="SSAI" android:theme="@style/Theme.SSAI"
         android:allowBackup="false" android:usesCleartextTraffic="false">
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="com.hitel.ssai.photo" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ssai_photos"/>
+        </provider>
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

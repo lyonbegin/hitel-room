@@ -54,4 +54,43 @@ class NativeUiTest {
         compose.onNodeWithText("요청 기록 접수").performScrollTo().performClick()
         compose.onNodeWithText("시험 기록 저장 완료").assertExists()
     }
+
+    private fun capture(name:String){
+        compose.waitForIdle()
+        Thread.sleep(850)
+        val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+        val shot=automation.takeScreenshot()?:return
+        val dir=compose.activity.getExternalFilesDir(null)
+        java.io.File(dir,name+".png").outputStream().use{shot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+    }
+    @Test fun actionParity(){
+        compose.onNodeWithTag("nav-chatList").performClick()
+        compose.onNodeWithText("무엇이든 물어보세요").assertExists()
+        compose.onNodeWithTag("buddy-1").assertExists()
+        capture("action-welcome")
+        compose.onNodeWithContentDescription("사진 첨부").performClick()
+        compose.onNodeWithText("사진 앨범").assertExists()
+        compose.onNodeWithContentDescription("닫기").performClick()
+        compose.onNodeWithTag("effort").performClick()
+        compose.onNodeWithText("자세히").performClick()
+        compose.onNodeWithText("적용").performClick()
+        compose.onNodeWithTag("chat-input").performTextInput("강서구에서 오전 3시간 일할 곳 찾아줘")
+        compose.onNodeWithContentDescription("전송").performClick()
+        compose.activity.runOnUiThread {
+            val imm=compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)
+        }
+        compose.onNodeWithText("가까운 순").performScrollTo().performClick()
+        compose.onNodeWithText("화곡 꽃집").performScrollTo()
+        capture("action-work")
+        compose.onNodeWithText("화곡 꽃집").performClick()
+        compose.onNodeWithText("선택 취소").performScrollTo().performClick()
+        compose.onNodeWithText("화곡 꽃집").performScrollTo().performClick()
+        compose.onNodeWithText("승인 체험").performScrollTo().performClick()
+        compose.onNodeWithText("체험 완료").assertExists()
+        compose.onNodeWithContentDescription("새 대화").performClick()
+        compose.onNodeWithTag("thread-list").performClick()
+        compose.onNodeWithText("강서구에서 오전 3시간 일할 곳 찾아줘").performClick()
+        compose.onNodeWithText("체험 완료").assertExists()
+    }
 }
