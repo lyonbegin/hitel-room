@@ -1,0 +1,109 @@
+name: Publish SSAM study conversations e251573
+on:
+  push:
+    branches: [deploy/education-static-pages-20261206]
+    paths: ['.github/workflows/ssam-home-release.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: github-pages-hitel-room
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.digest.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e251573e9eed590c339779223250f6878b2c718f
+          persist-credentials: false
+          sparse-checkout: |
+            tools/education-ssam-a2ui/home-review
+            tools/education-photo-openui/official
+      - uses: actions/checkout@v4
+        with:
+          repository: thesysdev/open-intelligent-ui
+          ref: 068982d3135664386641faab7f2c31feebb1969f
+          persist-credentials: false
+          path: upstream
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 50801543702
+          github-token: ${{ github.token }}
+          path: original
+      - name: Build only SSAM home and existing teacher, retain the live SSAI release
+        run: |
+          set -euo pipefail
+          mkdir -p dist/hitel-room
+          tar -xf original/artifact.tar -C dist/hitel-room
+          base=dist/hitel-room/education
+          target=$base/ssam-demo/home-review
+          src=tools/education-ssam-a2ui/home-review
+          grep -Fq 'b8ef95d12ed84d449698a9ade843adabf89a468b' "$base/migration-version.json"
+          echo '2b436e07516451dbcb6b0a01d45ffba99fa03f887033f9f8463fc6e8a4231966  dist/hitel-room/ssai/index.html' | sha256sum -c -
+          find dist/hitel-room -type f ! -path "$base/intelligent-ui/*" ! -path "$target/index.html" -print0 | sort -z | xargs -0 sha256sum > unchanged.sha256
+          node --check "$src/study-home.js"
+          cp -a "$src"/{index.html,study.css,study-home.css,study-home.js,study-photos} "$target/"
+          test "$(find "$target/study-photos" -name '*.webp' | wc -l)" = 24
+          (cd upstream && npm ci --no-audit --no-fund --ignore-scripts)
+          python3 tools/education-photo-openui/official/build-upstream-pages.py upstream "$base/intelligent-ui"
+          sed -i 's/study3/e251573/g' "$base/intelligent-ui/index.html"
+          sed -i 's/study-home.js?v=3"/study-home.js?v=e251573"/g;s/study-home.css?v=3"/study-home.css?v=e251573"/' "$target/index.html"
+          sha256sum --quiet -c unchanged.sha256
+          wc -l unchanged.sha256
+      - name: Verify mobile study selection and enrollment in Chrome
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet playwright
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/ssam.log 2>&1 &
+          trap 'kill $!' EXIT
+          python3 tools/education-ssam-a2ui/home-review/test-study-home.py
+      - id: digest
+        run: echo "sha=$(sha256sum dist/hitel-room/education/ssam-demo/home-review/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/hitel-room
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}education/ssam-demo/home-review/?browse=1
+    steps:
+      - name: Confirm live baseline before deploying
+        run: |
+          set -euo pipefail
+          base=https://lyonbegin.github.io/hitel-room
+          curl --retry 3 -fsSL "$base/ssai/?check=$GITHUB_RUN_ID" -o /tmp/ssai
+          echo '2b436e07516451dbcb6b0a01d45ffba99fa03f887033f9f8463fc6e8a4231966  /tmp/ssai' | sha256sum -c -
+          curl --retry 3 -fsSL "$base/education/migration-version.json?check=$GITHUB_RUN_ID" -o /tmp/edu
+          grep -Fq 'b8ef95d12ed84d449698a9ade843adabf89a468b' /tmp/edu
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Check the published home, teacher, and SSAI
+        run: |
+          set -euo pipefail
+          base=https://lyonbegin.github.io/hitel-room
+          for i in $(seq 1 18); do
+            if curl -fsSL "$base/education/ssam-demo/home-review/?browse=1&v=e251573&check=$i" -o /tmp/home && echo '${{ needs.build.outputs.sha }}  /tmp/home' | sha256sum --quiet -c -; then
+              curl -fsSL "$base/education/intelligent-ui/?ssam=1&v=e251573" -o /tmp/teacher
+              grep -Fq 'app.js?v=e251573' /tmp/teacher
+              curl -fsSL "$base/ssai/?check=$GITHUB_RUN_ID" -o /tmp/ssai
+              echo '2b436e07516451dbcb6b0a01d45ffba99fa03f887033f9f8463fc6e8a4231966  /tmp/ssai' | sha256sum -c -
+              echo "Verified SSAM e251573e9eed590c339779223250f6878b2c718f"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
