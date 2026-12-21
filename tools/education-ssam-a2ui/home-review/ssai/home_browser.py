@@ -237,7 +237,7 @@ def exercise(page):
     page.locator('.crew-origin').wait_for()
     tap('d:crewFilter:mobile:0')
     page.wait_for_url('**#consult/mobile/0')
-    assert page.locator('.crew-example').count()==3
+    expect(page.locator('.crew-example')).to_have_count(3)
     tap('d:crewStart:mobile:0-0')
     thread()
     assert latest()['crew']['line']=='mobile'
