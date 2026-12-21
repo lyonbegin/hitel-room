@@ -20,5 +20,5 @@ main=(root/'app/src/main/kotlin/com/hitel/ssai/MainActivity.kt').read_text()
 backend=(root/'app/src/main/kotlin/com/hitel/ssai/OpenAiChatBackend.kt').read_text()
 assert 'AI 서버 HTTPS SSE 주소' not in chat and 'store.state.endpoint' not in chat
 assert 'Discovery.localReply' not in main and 'queued=hasPrompt' in main
-assert 'https://api.openai.com/v1/chat/completions' in backend and 'ssai-api-key.txt' in backend
-assert not list((root/'app/src/main').rglob('ssai-api-key.txt')), 'Never commit the generated credential asset'
+assert 'https://api.openai.com/v1/chat/completions' in backend and 'val key="SSAI_PRIVATE_TEST_KEY_NOT_CONFIGURED_' in backend and 'ssai-api-key.txt' not in backend
+assert not list((root/'app/src/main').rglob('ssai-api-key.txt')), 'No runtime credential asset is needed'
