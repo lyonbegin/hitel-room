@@ -5,7 +5,7 @@ on:
     paths: ['android/ssai/**', '.github/workflows/ssai-native-android.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,21 +32,19 @@ jobs:
         working-directory: android/ssai
         run: |
           python3 verify_port.py
-      - name: Check automatic AI credential and compile native app
+      - name: Locate and validate the SSAM character
+        run: |
+          git ls-files | grep -Ei '\.riv$|ssam.*rive|rive.*ssam' | head -80 || true
+          git grep -l 'ssam-v5.riv' -- '*.py' '*.yml' '*.sh' | head -50 || true
+          curl -fsSL --max-time 20 https://lyonbegin.github.io/hitel-room/education/ssam-demo/ssam-assets/ssam-v5.riv -o /tmp/ssam.riv && sha256sum /tmp/ssam.riv || true
+      - name: Compile without user credentials
         id: credential
         working-directory: android/ssai
         env:
-          HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
+          HITEL_PHOTO_OPENAI_API_KEY: ssai-compile-only-placeholder
         run: |
           set -euo pipefail
-          if [ -z "${HITEL_PHOTO_OPENAI_API_KEY:-}" ]; then
-            echo "::warning::OpenAI Actions secret is missing. Compile-only APK will not be published."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            export HITEL_PHOTO_OPENAI_API_KEY=ssai-compile-only-placeholder
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "Automatic AI credential is available."
-          fi
+          echo "configured=false" >> "$GITHUB_OUTPUT"
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Check APK and signer
         working-directory: android/ssai
@@ -130,22 +128,3 @@ jobs:
           path: |
             instrumentation.txt
             ssai-home.png
-  publish:
-    needs: [build, emulator]
-    if: needs.build.outputs.configured == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: SSAI-native-debug
-          path: dist
-      - name: Publish verified debug preview APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          (cd dist && sha256sum -c SHA256.txt)
-          tag="ssai-native-preview-${GITHUB_SHA:0:7}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "SSAI Native Android 0.1.2" --notes "Developer preview. Direct AI chat, native OpenUI, unit tests and actual emulator chat passed. No real PSTN, SMS, remote ARS or Gallery connection."
-          gh release upload "$tag" dist/SSAI_Native_Debug.apk dist/SHA256.txt --clobber
