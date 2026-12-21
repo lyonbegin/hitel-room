@@ -129,8 +129,20 @@ import java.io.ByteArrayOutputStream
             if(store.state.endpoint.isBlank()&&rows.isNotEmpty())item{
                 CardBlock{Section("비교 예시 · ${rows.size}건");Hint("실시간 검색 결과가 아닙니다.")
                     Row{TextButton(onClick={sorter=false}){Text("금액순")};TextButton(onClick={sorter=true}){Text("거리·시간순")}}
-                    (if(sorter)rows.sortedBy{it.other}else rows).forEach{r->RowItem(r.name,"${r.detail} · ${r.price}원"){input=r.name+"에 문의할 내용을 정리해 줘"}}
+                    (if(sorter)rows.sortedBy{it.other}else rows).forEach{r->RowItem(r.name,"${r.detail} · ${r.price}원"){update{it.copy(choice=r.name+" · "+r.price+"원",choiceStatus="승인 대기")}}}
                     Secondary("후속 문의 문구 작성"){input="선택한 조건으로 문의 문구를 작성해 줘."}
+                }
+            }
+            if(chat.choice.isNotBlank())item{
+                CardBlock{
+                    Badge(chat.choiceStatus);Text(chat.choice)
+                    if(chat.choiceStatus=="승인 대기"){
+                        Primary("승인 체험"){update{it.copy(choiceStatus="체험 완료 · 실제 미실행")}}
+                        Secondary("보류"){update{it.copy(choiceStatus="보류")}}
+                    }
+                    if(chat.choiceStatus=="보류")Secondary("다시 검토"){update{it.copy(choiceStatus="승인 대기")}}
+                    Secondary("선택 취소"){update{it.copy(choice="",choiceStatus="")}}
+                    Hint("실제 주문·호출·예약·발신은 수행되지 않습니다.")
                 }
             }
             if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth())}

@@ -68,7 +68,8 @@ data class Record(val id: String = uid(), val lineId: String = "", val crewId: S
                   val lastAction: String = "", val consent: Boolean = false, val notes: List<String> = emptyList(),
                   val context: String = "", val handler: String = "AI")
 data class Chat(val id: String = uid(), val title: String, val turns: List<Turn> = emptyList(),
-                val updated: Long = System.currentTimeMillis(), val watched: Boolean = false, val stopped: Boolean = false)
+                val updated: Long = System.currentTimeMillis(), val watched: Boolean = false, val stopped: Boolean = false,
+                val choice: String = "", val choiceStatus: String = "")
 data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "")
 data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(PhoneLine(id = "mobile")),
                     val selectedLineId: String = "mobile", val crews: List<Crew> = emptyList(),

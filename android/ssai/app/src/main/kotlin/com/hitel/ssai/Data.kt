@@ -24,7 +24,16 @@ class SsaiStore(context: Context) {
     private val prefs=context.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE)
     private val gson=Gson()
     var state by mutableStateOf(load()); private set
-    private fun load()= runCatching { gson.fromJson(prefs.getString("state",null),AppState::class.java) }
+    private fun load()= runCatching {
+        val raw=prefs.getString("state",null) ?: return@runCatching null
+        val tree=JsonParser.parseString(raw).asJsonObject
+        tree.getAsJsonArray("chats")?.forEach { item->
+            val chat=item.asJsonObject
+            if(!chat.has("choice"))chat.addProperty("choice","")
+            if(!chat.has("choiceStatus"))chat.addProperty("choiceStatus","")
+        }
+        gson.fromJson(tree,AppState::class.java)
+    }
         .getOrNull()?.takeIf{it.schema==1&&it.lines.isNotEmpty()}?:AppState()
     fun update(block:(AppState)->AppState) {
         val next=block(state)
@@ -36,10 +45,14 @@ class SsaiStore(context: Context) {
 data class Topic(val name:String,val photo:String,val icon:String,val prompts:List<String>)
 data class Task(val topic:String,val icon:String,val name:String,val prompt:String,val follow:String)
 data class SettingSection(val name:String,val description:String,val details:List<SettingDetail>)
+data class CrewTemplate(val name:String,val work:String,val keywords:String,val kind:String,val photo:String)
+data class Sector(val name:String,val templates:List<CrewTemplate>)
 data class SettingDetail(val name:String,val items:List<String>,val description:String)
 class Catalog(context: Context) {
     private val data=JsonParser.parseString(context.assets.open("catalog.json").bufferedReader().use{it.readText()}).asJsonObject
     val topics=data.getAsJsonArray("examples").map{ e->val a=e.asJsonArray;Topic(a[0].asString,a[1].asString,a[2].asString,a[3].asJsonArray.map{it.asString})}
+    val sectors=data.getAsJsonArray("sectors").map{ e->val a=e.asJsonArray
+        Sector(a[0].asString,a[3].asJsonArray.map{row->val t=row.asJsonArray;CrewTemplate(t[0].asString,t[1].asString,t[2].asString,a[2].asString,a[1].asString)})}
     val tasks=data.getAsJsonArray("tasks").map{ e->val a=e.asJsonArray;Task(a[0].asString,a[1].asString,a[2].asString,a[3].asString,a[4].asString)}
     val settings=data.getAsJsonArray("settings").map{ e->val a=e.asJsonArray;SettingSection(a[0].asString,a[1].asString,a[2].asJsonArray.map{r->val b=r.asJsonArray;SettingDetail(b[0].asString,b[1].asJsonArray.map{it.asString},b[2].asString)})}
 }
@@ -72,6 +85,10 @@ object Discovery {
             q.contains("원룸")->listOf(Quote("직방","보증금 1천만 원 · 도보 5분",700000,5.0),Quote("다방","보증금 1천만 원 · 도보 8분",670000,8.0),Quote("네이버 부동산","보증금 1천만 원 · 도보 3분",750000,3.0)).sortedBy{it.price}
             Regex("택시|공항까지").containsMatchIn(q)->listOf(Quote("카카오 T","4분 후 예상",17300,4.0),Quote("일반 콜택시","8분 후 예상",16500,8.0),Quote("택시 승강장","6분 후 예상",17000,6.0)).sortedBy{it.price}
             Regex("치킨|배달|피자").containsMatchIn(q)->listOf(Quote("배달의민족","배달비 및 할인 포함 · 30분",19000,30.0),Quote("요기요","배달비 및 할인 포함 · 42분",17900,42.0),Quote("쿠팡이츠","배달비 포함 · 26분",20200,26.0)).sortedBy{it.price}
+            Regex("식당|단체석|맛집|회식|저녁 예약|식사|레스토랑").containsMatchIn(q)->{
+                val count=Academy.parse(q).count
+                listOf(Quote("강남점 · 한식","8인석 · 룸",24000,8.0),Quote("푸른정원 · 양식","4인석 · 일반석",19000,4.0),Quote("가온채 · 한정식","12인석 · 단체석",28000,12.0)).filter{it.other>=count}.sortedBy{it.price}
+            }
             else->emptyList()
         }
     }

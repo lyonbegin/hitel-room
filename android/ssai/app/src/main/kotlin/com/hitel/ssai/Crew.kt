@@ -79,7 +79,7 @@ import kotlinx.coroutines.withContext
             Primary("방문자 미리보기"){nav.go("visitor",crew.id)}
             Secondary(if(crew.listed)"홈 검색에서 숨기기" else "홈 검색에 공개"){save(crew.copy(listed=!crew.listed))}
             Hint("전용 주소 · QR · 원격 접속은 서버 연동 단계에서 활성화합니다.")
-            RowItem("받기에서 응대 맡기기",s.lines.flatMap{l->l.assignments.filter{it.crewId==crew.id}.map{a->"${l.name} ${a.digit}번"}}.joinToString().ifBlank{"미연결"}){nav.tab("receive")}
+            RowItem("받기에서 응대 맡기기",s.lines.flatMap{l->l.assignments.filter{it.crewId==crew.id}.map{a->"${l.name} ${a.digit}번"}}.joinToString().ifBlank{"미연결"}){nav.go("assignment","crew:"+crew.id)}
             RowItem("상담 내역","미완료 ${s.records.count{it.crewId==crew.id&&it.pending}}건"){nav.go("records",crew.id)}
             Secondary(if(crew.active)"일시정지" else "다시 사용"){save(crew.copy(active=!crew.active))}
             Secondary(if(crew.offline)"기기 연결 복구 시험" else "오프라인 상황 시험"){save(crew.copy(offline=!crew.offline))}
@@ -246,4 +246,65 @@ import kotlinx.coroutines.withContext
         Hint("실제 승인·예약 등록·통지와 통화는 수행하지 않습니다.")
     }
     if(delete)Confirm("기록 삭제","이 상담과 메모를 삭제합니다.",{delete=false}){store.update{it.copy(records=it.records.filterNot{r->r.id==record.id})};nav.back()}
+}
+
+/** Native guided setup. Template requests and questions stay on the device until explicit save. */
+@Composable fun CrewBuilderScreen(store:SsaiStore,catalog:Catalog,nav:Navigation,notify:(String)->Unit){
+    var work by rememberSaveable{mutableStateOf("")}
+    var owner by rememberSaveable{mutableStateOf("")}
+    var facts by rememberSaveable{mutableStateOf("")}
+    var name by rememberSaveable{mutableStateOf("")}
+    var hello by rememberSaveable{mutableStateOf("")}
+    var keywords by rememberSaveable{mutableStateOf("")}
+    var kind by rememberSaveable{mutableStateOf("기타")}
+    var phase by rememberSaveable{mutableIntStateOf(0)}
+    var sector by rememberSaveable{mutableStateOf("전체")}
+    val origin=nav.stack.any{it.page=="receive"}
+    fun begin(p:Profile){work=p.work;name=p.name;hello=p.hello;keywords=p.keywords;kind=p.kind;owner=p.owner;phase=1}
+    fun save(publish:Boolean){
+        if(name.isBlank()||work.isBlank()||hello.isBlank()||keywords.isBlank()){notify("크루 이름, 담당 문의, 첫인사와 연결 키워드를 확인해 주세요.");return}
+        if(store.state.crews.any{it.shown.name==name||it.live?.profile?.name==name}){notify("같은 이름의 크루가 있습니다.");return}
+        val docs=if(facts.isBlank())emptyList()else listOf(Document(title=name+" 안내",parts=facts.lines().filter{it.isNotBlank()}.map{Part(it,scope=Scope.QUOTE)}))
+        val p=Academy.suggest(work).copy(name=name,owner=owner,kind=kind,keywords=keywords,hello=hello,docs=docs)
+        var crew=Crew(draft=p)
+        if(publish){crew=crew.tested();if(!crew.ready()){notify("시험을 통과하지 못했습니다. 초안으로 저장해 주세요.");return};crew=crew.publish()}
+        store.update{it.putCrew(crew)}
+        if(publish&&origin)nav.go("assignment","crew:"+crew.id)else nav.go("crew",crew.id)
+    }
+    Page("AI 크루 만들기",nav){
+        if(origin)Badge("받기 · "+store.state.line().name)
+        if(phase==0){
+            Section("어떤 문의를 대신 받을까요?")
+            Input("크루에게 맡길 고객 문의",work,{work=it},true)
+            Primary("액션에서 내 크루 만들기",work.isNotBlank()){begin(Academy.suggest(work))}
+            Section("업종별 응대 예시")
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                (listOf("전체")+catalog.sectors.map{it.name}).forEach{v->FilterChip(sector==v,{sector=v},{Text(v)})}
+            }
+            catalog.sectors.filter{sector=="전체"||it.name==sector}.forEach{s->
+                Section(s.name)
+                s.templates.forEach{t->CardBlock{RowItem(t.name+" 크루 만들기",t.work,Icons.Default.Person){begin(Academy.suggest(t.work).copy(name=t.name+" 크루",kind=t.kind,keywords=t.keywords))}}}
+            }
+            Secondary("직접 입력해 초안 만들기"){nav.go("createForm")}
+        }else{
+            Bubble(Turn("user","이런 문의를 받을 크루를 만들어 줘. $work"))
+            Bubble(Turn("assistant","고객에게 어떤 이름으로 인사할까요? 가게 이름이나 선생님 이름을 알려 주세요."))
+            Input("누구를 대신하나요?",owner,{owner=it})
+            if(phase==1)Primary("다음"){if(owner.isNotBlank()){name=owner+" 크루";hello="안녕하세요. $owner AI 크루입니다. 무엇을 도와드릴까요?"};phase=2}
+            if(phase>=2){
+                Bubble(Turn("assistant","고객에게 알려도 되는 내용만 입력해 주세요. 가격, 운영 시간, 신청 방법 등을 한 줄씩 적거나 나중에 추가할 수 있어요."))
+                Input("고객에게 공개할 안내 (선택)",facts,{facts=it},true)
+                if(phase==2)Primary("설정안 검토"){phase=3}
+            }
+            if(phase==3){
+                Section("크루 설정 확인")
+                Input("크루 이름",name,{name=it});Input("담당 문의",work,{work=it},true);Input("연결 키워드",keywords,{keywords=it});Input("첫인사",hello,{hello=it},true)
+                Select("분야",kinds,kind,{it}){kind=it}
+                Hint("직접 확인한 안내 문단만 고객용으로 저장합니다. 전화번호 분류에는 키워드를 사용하지 않습니다.")
+                Primary("초안 저장"){save(false)}
+                Secondary("검증 후 운영 적용"){save(true)}
+            }
+            Secondary("처음부터 다시 작성"){phase=0}
+        }
+    }
 }

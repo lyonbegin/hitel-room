@@ -85,7 +85,7 @@ import java.time.LocalTime
 @Composable fun AssignmentEditor(store:SsaiStore,nav:Navigation,id:String,notify:(String)->Unit){
     val s=store.state;val l=s.line();val old=l.assignments.firstOrNull{it.id==id}
     var digit by rememberSaveable{mutableIntStateOf(old?.digit?:0)}
-    var crewId by rememberSaveable{mutableStateOf(old?.crewId.orEmpty())}
+    var crewId by rememberSaveable{mutableStateOf(old?.crewId?:id.removePrefix("crew:").takeIf{id.startsWith("crew:")}.orEmpty())}
     var method by rememberSaveable{mutableStateOf(old?.method)}
     var title by rememberSaveable{mutableStateOf(old?.title.orEmpty())}
     var confirm by remember{mutableStateOf(false)}
