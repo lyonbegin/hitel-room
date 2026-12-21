@@ -117,11 +117,7 @@ jobs:
           script: |
             adb install -r apk/SSAI_Native_Debug.apk
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
-            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then
-              adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
-            else
-              adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
-            fi
+            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
             grep -F 'OK (' instrumentation.txt
             adb shell am start -n com.hitel.ssai/.MainActivity
             sleep 2
