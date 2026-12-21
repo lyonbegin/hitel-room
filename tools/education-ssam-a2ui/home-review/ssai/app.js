@@ -74,12 +74,17 @@ function openTutor(id='',mode='',replace=false,prompt=''){
  close()
  let url='./chat/?ssam=1'
  if(SSAIChat.valid(id))url+='&thread='+encodeURIComponent(id)
- if(mode){
-  url+='&'+mode+'=1'
-  const text=$('find')?.elements?.q?.value||prompt
+ if(mode)url+='&'+mode+'=1'
+ if(mode||prompt){
+  const text=mode?($('find')?.elements?.q?.value||prompt):prompt
   try{
    if(mode==='voice')sessionStorage.setItem('ssai:voice','requested')
-   if(text)sessionStorage.setItem('ssai:draft:free',JSON.stringify({text}))
+   if(text){
+    if(!mode&&prompt){
+     const previous=JSON.parse(sessionStorage.getItem('ssai:draft:free')||'{}')
+     sessionStorage.setItem('ssai:draft:free',JSON.stringify({...previous,text:[previous.text,text].filter(Boolean).join('\n\n')}))
+    }else sessionStorage.setItem('ssai:draft:free',JSON.stringify({text}))
+   }
   }catch{toast('입력한 문장을 저장하지 못했어요.');return}
  }
  if(replace)location.replace(url)
@@ -153,7 +158,7 @@ function render(){
  else if(r==='apps')body=appView()
  else if(r==='setting'&&SETTINGS[i])body=setting(i)
  else body=hub.home()
- screen.classList.toggle('guest',tab==='guest');screen.innerHTML=body;screen.setAttribute?.('data-screen-route',r);drawNav(tab);window.scrollTo(0,0)
+ screen.classList.toggle('guest',tab==='guest');screen.classList.toggle('ars-mobile',tab==='ars'||(r==='case'&&!!S.records.find(x=>x.id===id)?.line));screen.innerHTML=body;screen.setAttribute?.('data-screen-route',r);drawNav(tab);window.scrollTo(0,0)
 }
 
 document.addEventListener('change',e=>{
@@ -212,4 +217,5 @@ window.addEventListener('storage',event=>{
 if(route()==='home')hub.revisit()
 render()
 })()
+
 

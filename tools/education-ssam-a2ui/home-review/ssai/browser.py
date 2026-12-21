@@ -39,7 +39,26 @@ with sync_playwright() as p:
                 goto(path)
                 page.evaluate("document.fonts.ready")
                 assert page.evaluate("document.body.scrollWidth <= innerWidth"),(path,width)
-        print('PASS desktop/mobile 6 widths × 14 routes',flush=True)
+                if path in ('ars','connections','log'):
+                    assert page.locator('main').bounding_box()['width'] <= min(width,520)+1,(path,width)
+                    assert page.locator('nav').bounding_box()['width'] <= min(width,520)+1,(path,width)
+                    assert page.locator('main').evaluate("(el)=>el.classList.contains('ars-mobile')")
+                    for el in page.locator('main .d-grid, main .d-cols').all():
+                        assert el.evaluate("(el)=>getComputedStyle(el).gridTemplateColumns.split(' ').length === 1")
+                if path=='ars':
+                    assert page.locator('.ars-overview').bounding_box()['y'] < page.locator('.ars-channels').bounding_box()['y']
+                    assert page.locator('.ars-channels .d-row').count()==4
+                    assert page.locator('.ars-metric strong').all_text_contents()==['0','0','0']
+        print('PASS desktop/mobile 6 widths × 14 routes; ARS always mobile single column',flush=True)
+        goto('ars')
+        page.route('**/ssai/chat/?ssam=1',lambda r:r.fulfill(body='SSAI draft destination'))
+        page.locator('#d-arsAsk input').fill('택배는 문 앞에 두라고 해 줘')
+        page.locator('#d-arsAsk button').click()
+        page.wait_for_url('**/ssai/chat/?ssam=1')
+        assert '택배는 문 앞에 두라고 해 줘' in page.evaluate("JSON.parse(sessionStorage.getItem('ssai:draft:free')).text")
+        page.evaluate("sessionStorage.removeItem('ssai:draft:free')")
+        page.unroute('**/ssai/chat/?ssam=1')
+        print('PASS ARS setting request uses existing SSAI composer draft, no auto transmission',flush=True)
         page.set_viewport_size({'width':390,'height':844})
         goto('ars')
         tap('try:mobile')
@@ -56,6 +75,12 @@ with sync_playwright() as p:
         submit('d-receive')
         page.get_by_text('운영자 기록 확인').click()
         ready('승인 기록')
+        req_id=stored()['records'][0]['id']
+        goto('ars')
+        assert page.locator('.ars-metric strong').all_text_contents()==['1','0','1']
+        tap('arsRecords:pending')
+        ready('토요일 4명 예약 문의')
+        tap('to:case/'+req_id)
         tap('decision:승인')
         assert stored()['records'][0]['mode']=='승인'
         req=stored()['records'][0]['id']
@@ -67,7 +92,9 @@ with sync_playwright() as p:
         finished=stored()['records'][0]
         assert finished['closed'] and finished['booking']==booking and finished['notified']
         assert sum('예약 등록 ·' in t for t in finished['trail'])==1
-        print('PASS two-level routing, private boundaries, request, approval',flush=True)
+        goto('ars')
+        assert page.locator('.ars-metric strong').all_text_contents()==['1','1','0']
+        print('PASS two-level routing, private boundaries, request, approval and live ARS dashboard counts',flush=True)
         goto('ars')
         tap('try:mobile')
         enter('text','택배입니다')
@@ -178,6 +205,7 @@ with sync_playwright() as p:
         goto('ars')
         tap('newLine')
         enter('name','개인 연락')
+        assert page.locator('select[name=mode]').input_value()=='natural'
         page.locator('select[name=mode]').select_option('natural')
         submit('d-line')
         lid=stored()['selectedLine']

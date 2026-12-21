@@ -249,3 +249,71 @@ body:has(dialog[open]){overflow:hidden}
 .st-start{background:#f1f5ff;border-radius:20px}
 .st-start>svg{color:#294feb}
 #sheet::backdrop{background:#111b345c;backdrop-filter:blur(3px)}
+
+/* ARS uses the same mobile shell at every viewport width. Other workspaces
+   retain their layout; compact metric buttons are not a page-level column. */
+body:has(main.ars-mobile) main.ars-mobile,
+body:has(main.ars-mobile) nav:not([hidden]){
+ width:min(100%,520px);max-width:520px;
+}
+main.ars-mobile .d-head{padding:12px 18px;min-height:60px}
+main.ars-mobile .d-head h1{font-size:22px}
+main.ars-mobile .d-tabs{padding:0 18px;gap:22px}
+main.ars-mobile .d-body{padding:0 16px 24px}
+main.ars-mobile .d-cols,main.ars-mobile .d-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+main.ars-mobile .d-cols>div{display:block;order:0}
+main.ars-mobile .d-cols:has(.d-signal) .d-signal{order:0}
+main.ars-mobile .d-cols>div:nth-child(2)>.d-heading:first-child{margin-top:20px}
+main.ars-mobile .d-routebar{min-height:64px}
+main.ars-mobile .d-signal{padding:17px}
+main.ars-mobile .d-greet p{font-size:16px}
+body:has(main.ars-mobile) #sheet{width:min(100%,520px);max-height:85dvh;margin:auto auto 0;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
+.ars-overview{margin:18px 0 6px;border:1px solid #dce6ff;background:linear-gradient(135deg,#f1f5ff,#e6eeff);border-radius:23px;padding:19px 16px 15px;color:#17376c}
+.ars-hero-top{display:flex;gap:12px;align-items:center}
+.ars-hero-top>div{flex:1;min-width:0}
+.ars-hero-top h2{font-size:21px;line-height:1.35;font-weight:780;letter-spacing:-.045em;margin-top:4px}
+.ars-hero-top small{font-weight:650;color:#536c9c}
+.ars-orb{width:48px;height:48px;border-radius:17px;flex:none;display:grid;place-items:center;background:#294feb;color:white;box-shadow:0 5px 12px #294feb28}
+.ars-orb svg{width:27px;height:27px}
+.ars-overview>p{font-size:12px;font-weight:550;color:#52668b;margin:13px 0}
+.ars-metrics{display:flex;background:#fff;border-radius:16px;padding:4px;gap:2px}
+.ars-metric{flex:1;min-width:0;min-height:73px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px}
+.ars-metric strong{font-size:24px;font-weight:800;line-height:1.1;color:#294feb}
+.ars-metric span{font-size:12px;font-weight:600;color:#566784}
+.ars-metric:last-child strong{color:#a15a19}
+.ars-metric:hover{background:#f5f7ff}
+.ars-inbox .d-row,.ars-channels .d-row,.ars-settings .d-row{min-height:68px}
+.ars-inbox .d-chip{flex-shrink:0;max-width:40%;text-align:center}
+.ars-empty{display:flex;gap:12px;align-items:center;padding:18px 0}
+.ars-empty b{font-size:15px}
+.ars-empty-icon,.ars-channel-icon{display:grid;place-items:center;height:38px;width:38px;flex:none;background:#eef2ff;border-radius:12px;color:#294feb}
+.ars-empty-icon{background:#eaf7ef;color:#168557}
+.ars-channels .d-chip{font-size:11px;padding:4px 7px;white-space:nowrap}
+.ars-channels .d-row>svg:last-child{flex:none}
+.ars-routebar{margin-top:8px}
+.ars-assistant{background:#f1f5ff;padding:15px;border-radius:19px;margin-top:14px;border:1px solid #e4eaff}
+.ars-assistant-title{display:flex;gap:8px;align-items:center;color:#294feb}
+.ars-ask{margin:10px 0 5px;display:flex;gap:6px;background:white;border:1px solid #dae3f5;border-radius:26px;padding:5px 5px 5px 12px;align-items:center}
+.ars-ask input{min-width:0;flex:1;border:0;background:transparent;font-size:14px;min-height:36px;outline:none}
+.ars-ask:focus-within{outline:2px solid #a9baff}
+.ars-ask button{display:grid;place-items:center;width:36px;height:36px;flex:none;background:#294feb;color:white;border-radius:50%}
+.ars-assistant small{font-size:12px}
+.ars-settings .d-row>svg:first-child,.ars-fold>summary>svg:first-child{color:#294feb}
+.ars-fold{border:1px solid var(--seam);border-radius:17px;background:#fff;padding:0 14px;margin:8px 0;overflow:hidden}
+.ars-fold summary{display:flex;align-items:center;gap:10px;min-height:64px;list-style:none}
+.ars-fold summary::-webkit-details-marker{display:none}
+.ars-fold summary span{flex:1;min-width:0}
+.ars-fold summary b{font-size:15px;font-weight:650}
+.ars-fold summary svg:last-child{color:#7b879c}
+.ars-fold[open] summary svg:last-child{transform:rotate(180deg)}
+.ars-fold>.d-card{border:0;border-top:1px solid var(--seam);border-radius:0;padding:0}
+.ars-fold+.ars-settings{margin-top:12px}
+@media(max-width:380px){
+ main.ars-mobile .d-body{padding-inline:12px}
+ main.ars-mobile .d-head,main.ars-mobile .d-tabs{padding-inline:14px}
+ main.ars-mobile .d-tabs{gap:16px}
+ .ars-overview{padding:16px 12px 12px}
+ .ars-hero-top h2{font-size:19px}
+ .ars-channels .d-row{gap:7px}
+ .ars-channels .d-chip{padding:4px 5px}
+}
