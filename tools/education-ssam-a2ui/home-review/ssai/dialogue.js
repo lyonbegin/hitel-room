@@ -132,14 +132,9 @@ function finishCrew(id,fields,attach=true){
  a.report={day:A.today(),ok:A.suite(d).every(q=>q.pass)}
  if(!A.publish(a))return {error:'응대 시험을 통과하지 못했어요. 담당 문의와 안내 내용을 확인해 주세요.'}
  a.listed=false;a.inboundCrew=true
- if(l){
-  const err=M.attach(s,a,[l.id])
-  if(err)return {error:err}
-  if(l.mode==='direct')l.mode='menu'
-  s.selectedLine=l.id
- }
+ if(l)s.selectedLine=l.id
  s.agents.push(a)
- Object.assign(c,v,{created:a.id,connected:l?.id||''})
+ Object.assign(c,v,{created:a.id,connected:''})
  t.status='크루 생성 완료';t.updated=Date.now()
  persist(s)
  return {url:l?'../?crew='+a.id+'#ars':'../#agent/'+a.id}
@@ -321,3 +316,4 @@ function reset(){
 const persist=s=>localStorage.setItem(storageKey,JSON.stringify(s))
 return {crewPrompt,crewProposal,finishCrew,persist,begin,threads,create,refresh,fromStorage,find,byId,contacts,conditions,turn,ars,missing,phone,reset,valid}
 })()
+

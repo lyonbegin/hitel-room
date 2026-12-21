@@ -1,7 +1,12 @@
 // A route owns a menu. An agent owns knowledge. Only stable IDs cross this boundary.
 const Switchboard=(()=>{
 'use strict'
-const types=['전화','카카오톡','인스타그램','문자','이메일','웹사이트','기타 SNS']
+const types=['전화']
+const methods={phone:'전화로 계속 응대하기',visual:'보이는 ARS로 연결하기'}
+const phoneLines=s=>s.lines.filter(l=>l.type==='전화'&&!l.archived)
+const operational=a=>!!a&&a.active&&Academy.version(a)>0&&!a.offline&&!Academy.sample(a)
+const number=s=>{const n=String(s||'').trim().replace(/[ ()-]/g,'');return /^\+?\d{7,15}$/.test(n)?n.replace(/^\+82(?=1|2|[3-6])/, '0'):''}
+const exceptionFor=(l,n)=>number(n)?(l.exceptions||[]).find(x=>x.on&&number(x.number)===number(n)):null
 const digits='1234567890*#'.split('')
 const ops={group:'하위 메뉴',answer:'안내 문구 읽기',message:'메시지 접수',human:'본인 연결 요청',personal:'일상 응대',visual:'보이는 ARS',repeat:'다시 듣기',back:'이전 메뉴',stop:'안내 후 종료'}
 const kinds=['매장','주식','보험','부동산','교육','기술','개인','기타']
@@ -51,34 +56,37 @@ function seed(){
  return {agents,lines:[phone,shop,kakao,insta],selectedLine:'mobile',records:[],version:2}
 }
 const flatten=items=>items.flatMap(t=>t.to==='group'?[t,...t.children]:[t])
-const routes=(s,a)=>s.lines.filter(l=>flatten(l.items).some(t=>t.to==='@'+a.id))
+const routes=(s,a)=>phoneLines(s).filter(l=>l.items.some(t=>t.to==='@'+a.id)||(l.exceptions||[]).some(t=>t.to==='@'+a.id&&t.on))
 const agentFor=(s,t)=>t?.startsWith('@')?s.agents.find(a=>a.id===t.slice(1)):null
-const enabled=(s,t)=>t?.startsWith('@')?!!agentFor(s,t)?.active:true
+const enabled=(s,t)=>t?.startsWith('@')?operational(agentFor(s,t)):true
 const keyOrder=arr=>arr.sort((a,b)=>digits.indexOf(a.key)-digits.indexOf(b.key))
 function removeAI(l,id){
  const to='@'+id
  for(const m of [l.items,...l.items.map(e=>e.children)])for(let i=m.length-1;i>=0;i--)if(m[i].to===to)m.splice(i,1)
+ if(l.exceptions)l.exceptions=l.exceptions.filter(e=>e.to!==to)
  if(l.direct===to){l.direct='';l.mode='menu'}
 }
 function attach(s,a,ids){
- const plan=[]
- for(const l of s.lines){
-  const had=routes(s,a).includes(l),want=ids.includes(l.id)
-  if(had===want)continue
-  if(!want){plan.push(()=>removeAI(l,a.id));continue}
-  const key=digits.slice(0,10).find(k=>!l.items.some(i=>i.key===k))
-  if(!key)return l.name+'의 첫 단계 번호가 모두 사용 중입니다. 하위 메뉴에서 추가해 주세요.'
-  plan.push(()=>{l.items.push(item(key,a.name,'@'+a.id));keyOrder(l.items)})
- }
- plan.forEach(apply=>apply())
- return ''
+ // Legacy API is intentionally non-mutating: assignment requires an explicit digit and method.
+ return '받기에서 번호와 연결 방식을 직접 선택해 주세요.'
+}
+function assign(s,l,a,key,method,id='',title=''){
+ if(!phoneLines(s).includes(l)||!operational(a))return '운영 중인 내 크루를 선택해 주세요.'
+ if(!/^[1-9]$/.test(key)||!Object.hasOwn(methods,method))return '번호와 연결 방식을 선택해 주세요.'
+ const old=l.items.find(m=>m.id===id)
+ if(id&&!old)return '번호가 변경되었습니다. 다시 열어 주세요.'
+ if(l.items.some(m=>m!==old&&m.key===key))return '이미 사용 중인 번호입니다.'
+ const m=old||item(key,a.name,'@'+a.id)
+ Object.assign(m,{key,title:title||a.name,to:'@'+a.id,method,kw:'',text:'',children:[]})
+ if(!old)l.items.push(m)
+ keyOrder(l.items);return ''
 }
 // Public directory contacts never belong to the owner's staff or receive calls.
 // Separate legacy v2 entries by reserved ID, never by display name.
 function ownerState(s){
  if(s?.version!==2)return s
  const examples=s.agents.filter(Academy.sample)
- if(!examples.length&&s.publicAdvisors)return s
+ if(!s.publicAdvisors||examples.length){
  s.publicAdvisors=examples.length?examples:(s.publicAdvisors||[])
  s.agents=s.agents.filter(a=>!Academy.sample(a))
  const sampleTarget=t=>t?.startsWith('@')&&Academy.sample({id:t.slice(1)})
@@ -97,6 +105,32 @@ function ownerState(s){
    if(l.mode==='direct')l.mode='menu'
   }
  }
+ }
+ if(!s.phoneArsVersion){
+  for(const l of s.lines){
+   l.archived=l.type!=='전화'||(l.id==='store'&&l.address==='02 •••• 8200'&&!flatten(l.items).some(m=>m.to?.startsWith('@')&&agentFor(s,m.to)))
+   if(l.archived)continue
+   l.legacyArs={items:JSON.parse(JSON.stringify(l.items)),rules:JSON.parse(JSON.stringify(l.rules||[])),mode:l.mode,direct:l.direct,greeting:l.greeting}
+   const kept=[],used=new Set()
+   for(const m of flatten(l.items)){
+    if(!m.to?.startsWith('@')||!agentFor(s,m.to))continue
+    const k=/^[1-9]$/.test(m.key)&&!used.has(m.key)?m.key:'123456789'.split('').find(n=>!used.has(n))
+    if(!k)continue
+    // Existing connections are retained but require explicit confirmation of their new mode.
+    kept.push({...m,key:k,children:[],kw:'',method:''});used.add(k)
+   }
+   l.items=[...kept,item('0','본인 연결 요청','human'),item('*','다시 듣기','repeat')]
+   l.rules=[];l.exceptions=l.exceptions||[];l.mode='menu';l.direct=''
+   l.outside='skip';l.fallback='message';l.showMessage=true;l.showOwner=true
+   if(l.id==='mobile'&&l.address==='010 •••• 1024')l.address=''
+   if(l.id==='mobile'&&l.greeting===l.legacyArs.greeting&&/용건을 말씀하시거나 번호/.test(l.greeting))l.greeting='안녕하세요. AI가 대신 전화를 받고 있습니다. 원하시는 번호를 선택해 주세요.'
+  }
+  if(!phoneLines(s).length){
+   const l=channel(uid(),'내 휴대전화','전화','',[item('0','본인 연결 요청','human'),item('*','다시 듣기','repeat')]);l.when='부재중';l.outside='skip';l.exceptions=[];s.lines.push(l)
+  }
+  s.phoneArsVersion=1
+ }
+ if(!phoneLines(s).some(l=>l.id===s.selectedLine))s.selectedLine=phoneLines(s)[0]?.id
  return s
 }
 const directoryAgents=s=>[...(s.publicAdvisors||[]),...s.agents]
@@ -112,16 +146,7 @@ function allowed(l,iso,missed){
 }
 // Personal rules are ordered. Group choices stay within the current public route.
 function resolve(s,l,text,items=l.items,personal=false){
- const rule=l.rules.find(r=>r.on&&match(text,r.kw))
- if(rule)return {rule}
- if(personal)return {matches:[]}
- const found=flatten(items).filter(t=>{
-  if(!enabled(s,t.to)||['repeat','back'].includes(t.to))return false
-  const a=agentFor(s,t.to)
-  return match(text,[t.title,t.kw,a?.name,a?.keywords].filter(Boolean).join(','))
- })
- const leaves=found.filter(t=>t.to!=='group')
- return {matches:leaves.length?leaves:found}
+ return {matches:[]}
 }
 function lookup(a,term,visitor=false){
  const parts=words(term.replace(/\s+/g,',')).map(normalize).filter(Boolean)
@@ -132,5 +157,6 @@ function lookup(a,term,visitor=false){
   return {d,line:best.line,score:best.n+score(d.title)}
  }).filter(x=>x.score||!parts.length).sort((a,b)=>b.score-a.score)
 }
-return {ownerState,directoryAgents,types,digits,kinds,ops,uid,normalize,words,advisor,channel,item,rule,defaults,seed,flatten,routes,agentFor,enabled,keyOrder,removeAI,attach,koreaNow,allowed,resolve,lookup}
+return {methods,phoneLines,operational,number,exceptionFor,assign,ownerState,directoryAgents,types,digits,kinds,ops,uid,normalize,words,advisor,channel,item,rule,defaults,seed,flatten,routes,agentFor,enabled,keyOrder,removeAI,attach,koreaNow,allowed,resolve,lookup}
 })()
+

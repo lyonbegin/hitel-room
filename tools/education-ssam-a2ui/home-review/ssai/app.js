@@ -41,7 +41,7 @@ let S=initial(),topic=-1,filter='전체',selected=new Set(),timer
 try{
  const saved=JSON.parse(localStorage.getItem(key))
  if(saved?.version===2){
-  const migrate=!saved.publicAdvisors||saved.agents.some(Academy.sample)
+  const migrate=!saved.phoneArsVersion||!saved.publicAdvisors||saved.agents.some(Academy.sample)
   S=Switchboard.ownerState(saved)
   if(migrate)localStorage.setItem(key,JSON.stringify(S))
  }
@@ -107,7 +107,7 @@ const navItems=[['홈','home','home'],['액션','chat','buddy'],['받기','ars',
 const navMark='<span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
 function drawNav(active){
  nav.hidden=active==='guest'
- nav.innerHTML=nav.hidden?'':navItems.map(([s,r,k])=>`<button class="${r==='chat'?'ask':r} ${r===active?'selected':''}" data-a="go:${r}" data-nav="${r}" ${r===active?'aria-current="page"':''}><span class="nav-icon">${k==='buddy'?navMark:icon(k)}</span>${s}</button>`).join('')
+ nav.innerHTML=nav.hidden?'':navItems.map(([s,r,k])=>`<button class="${r==='chat'?'ask':r} ${r===active?'selected':''}" data-a="go:${r==='consult'&&S.agents.length?'agents':r}" data-nav="${r}" ${r===active?'aria-current="page"':''}><span class="nav-icon">${k==='buddy'?navMark:icon(k)}</span>${s}</button>`).join('')
 }
 const cats=[...new Set(TASKS.map(t=>t[0]))]
 const taskRow=i=>row(TASKS[i][2],TASKS[i][0],'task:'+i,TASKS[i][1])
@@ -185,6 +185,7 @@ function act(action){
  switch(a){
  case 'close':return close()
  case 'go':
+ if(x==='consult'&&S.agents.length)return go('agents')
  if(x==='tasks'){topic=-1}
  if(x==='apps'){filter='전체';selected.clear()}
  return go(x)
@@ -226,9 +227,10 @@ if(route()==='ars'){
  const created=id&&S.agents.find(a=>a.id===id)
  if(created){
   const url=new URL(location.href);url.searchParams.delete('crew');history.replaceState(null,'',url.href)
-  requestAnimationFrame(()=>{$('route-crew')?.scrollIntoView({block:'center'});toast(created.name+' 연결 완료 · 수신 테스트로 확인하세요.')})
+  requestAnimationFrame(()=>{$('route-crew')?.scrollIntoView({block:'center'});desk.act('assignCrew',S.selectedLine,created.id)})
  }
 }
 })()
+
 
 

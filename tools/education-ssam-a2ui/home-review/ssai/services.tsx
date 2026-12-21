@@ -56,7 +56,7 @@ function CrewPlan({t,s}:{t:any,s:any}){
   setProgress(false)
  }
  return <section className="ssai-services" aria-label="크루 설정">
-  <div className="sa-context"><strong>내 크루 만들기</strong>{line?' · '+line.name+'에 연결':''}
+  <div className="sa-context"><strong>내 크루 만들기</strong>{line?' · '+line.name+' 번호 설정':''}
    <small>{canSend()?'액션 대화로 설정을 조정하세요.':'기기 내 단계별 입력 · 아래에서 직접 수정할 수 있어요.'}</small>
   </div>
   <details className="crew-plan" open={!!c.facts}>
@@ -65,14 +65,14 @@ function CrewPlan({t,s}:{t:any,s:any}){
     <label>크루 이름<input name="name" required maxLength={32} defaultValue={c.name}/></label>
     <label>가게 또는 담당자<input name="owner" maxLength={64} defaultValue={c.owner}/></label>
     <label>담당 문의<textarea name="work" required maxLength={300} defaultValue={c.work}/></label>
-    <label>연결 키워드 · 쉼표로 구분<input name="keywords" required maxLength={180} defaultValue={c.keywords}/></label>
+    <label>크루 담당 문의 키워드 · 쉼표로 구분<input name="keywords" required maxLength={180} defaultValue={c.keywords}/></label>
     <label>고객에게 할 첫인사<textarea name="hello" required maxLength={400} defaultValue={c.hello}/></label>
     <label>고객에게 공개할 안내 내용<textarea name="facts" maxLength={900} defaultValue={c.facts}/></label>
     <small>이 기기에서 수신을 시험합니다. 접수는 담당자 승인 후 처리하고, 홈에는 공개하지 않아요.</small>
-    {line?.mode==='direct'&&<small>연결하면 바로 연결 대신 용건과 번호로 크루를 선택합니다. 기존 크루도 유지됩니다.</small>}
+    {line&&<small>생성 후 받기에서 ARS 번호와 연결 방식을 직접 선택합니다.</small>}
     {error&&<span role="alert">{error}</span>}
     <div className="sa-options">
-     {(!c.line||line)&&<button className="sa-primary" disabled={progress} type="submit">{line?'크루 만들고 받기에 연결':'내 크루 만들기'}</button>}
+     {(!c.line||line)&&<button className="sa-primary" disabled={progress} type="submit">{line?'크루 만들고 번호 설정':'내 크루 만들기'}</button>}
      {c.line&&<button type="submit" disabled={progress} value="alone">연결 없이 만들기</button>}
     </div>
    </form>
@@ -180,3 +180,4 @@ export function Services({send}:{send:ReturnType<typeof useServices>}){
 
  </section>,host)
 }
+

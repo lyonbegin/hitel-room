@@ -292,12 +292,12 @@ function entry(a,v){
  if(a.offline)return blank('크루 기기가 오프라인입니다.','기존 채널을 유지하거나 회신을 요청해 주세요.')+secondary('회신 요청 남기기','human')
  const docs=A.publicDocs(a)
  return '<div class="d-intro">'+mark(a)+section(a.name)+info([a.owner,a.work].filter(Boolean).join(' · '))+chip('AI가 응대합니다')+'</div>'+note(a.hello)+
- (v.line?section('전화에서 확인한 용건')+note(v.text||'전달된 용건이 없습니다.')+
+ (v.line?section(v.visual?'웹 상담 전달 정보':'전화 응대 전달 정보')+note(v.text||'전달된 용건이 없습니다.')+
  form('st-transfer',(v.text?check('위 용건 전달','intent',false):'')+input('회신받을 연락처 · 시험용','contact','','선택 입력')+
  check('회신받을 연락처 전달','share',false)+info('선택한 내용만 전달합니다. 연결이 확인되기 전까지 기존 응대는 유지됩니다.'),'선택한 내용으로 상담 시작',a.id):'')+
  primary(v.line?'전달하지 않고 새로 시작':'새 상담 시작','beginAI:'+a.id)+
  info('이 기기에서 상담을 연습합니다. 시험용 정보만 입력해 주세요.')+
- (v.line?link('다른 메뉴 선택','back'):'')+
+ (v.line&&!v.phoneEnded?link('다른 메뉴 선택','back'):'')+
  (a.media.includes('자료')&&docs.length?section('공개 안내')+docs.map(d=>fold(d.title,note(d.body))).join(''):'')+
  (a.rights?.[2]!=='금지'&&a.policy==='접수 후 승인'?secondary('문의 접수하기','request'):'')+
  secondary('본인 연결 요청','human')+
@@ -310,7 +310,7 @@ function visit(id){
 function begin(a,v,intent='',contact=''){
  if(!available(a,v)||a.offline)return toast('연결 상태를 다시 확인해 주세요.')
  const r={id:M.uid(),agent:a.id,ai:a.name,line:v.line||'',channel:v.line?v.name:'전용 주소',time:Date.now(),practice:true,
- intent,contact,notes:[],trail:[v.line?'방문자 접속 확인 · ARS 응대 중지':'전용 주소에서 새 상담'],turns:[],mode:'AI 응대',pending:false,closed:false,version:V(a)}
+ intent,contact,notes:[],trail:[...(v.trail||[]),v.line?(v.visual?'보이는 ARS 웹 상담 시작 · 전화 종료 시험':'전화 통화 유지 · 크루 응대 시험'):'전용 주소에서 새 상담'],turns:[],mode:'AI 응대',pending:false,closed:false,version:V(a)}
  v.record=r.id;v.text='';v.step='talk'
  S().records.unshift(r)
  if(intent)answer(r,a,intent)
@@ -590,3 +590,4 @@ function act(k,x,y){
 }
 return {draw,act,submit,heading,entry,visit,talk,caseView,begin,reset(){proposal=null;filter='전체'}}
 }
+

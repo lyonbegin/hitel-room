@@ -185,9 +185,7 @@ def exercise(page):
     assert page.evaluate("JSON.parse(localStorage.getItem('ssai.review.v2')).records[0].intent")=='금요일 17시 6명 예약'
     home()
     ask('ARS 목록을 보여줘')
-    page.locator('.sa-list button').first.click()
-    button('2번 영업시간')
-    ready('오전 11시')
+    assert not page.locator('.sa-list').get_by_text('강남점 전화').count()
     print('PASS phone, favorites, AI consultation with consent and ARS inside one chat',flush=True)
     for text in ('치킨 한 마리 배달비까지 비교해서 주문해 줘','금요일 저녁 6명 단체석이 있는 식당을 알아봐 줘','마곡역에서 김포공항까지 택시 잡아줘'):
         home()
@@ -247,12 +245,15 @@ def exercise(page):
     reply('수업료는 월 30만 원입니다.')
     page.locator('.crew-plan[open]').wait_for()
     assert page.locator('.crew-plan input[name=owner]').input_value()=='한빛 수학'
-    button('크루 만들고 받기에 연결')
+    button('크루 만들고 번호 설정')
     page.wait_for_url('**#ars')
-    expect(page.locator('#route-crew')).to_contain_text('수학 과외 크루')
+    page.locator('#d-assign [name=key]').select_option('1')
+    page.locator('#d-assign [name=method]').select_option('phone')
+    page.locator('#d-assign button.d-primary').click()
+    expect(page.locator('#route-crew')).to_contain_text('1번')
     tap('d:try:mobile')
-    page.locator('#utterance').fill('수학 과외 문의입니다')
-    page.locator('#utterance').press('Enter')
+    page.locator('#d-scenario button.d-primary').click()
+    page.keyboard.press('1')
     ready('한빛 수학 AI 크루')
     home('consult')
     page.locator('#st-crew input').fill('전시회 관람객 입장 문의')
@@ -298,3 +299,4 @@ if __name__=='__main__':
             raise
         finally:
             b.close()
+
