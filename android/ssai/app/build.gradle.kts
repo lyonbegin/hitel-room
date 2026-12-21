@@ -19,7 +19,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/ssai-media").get().asFile)
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/ssai-connection").get().asFile)
+
 }
 val copyMedia by tasks.registering(Sync::class) {
     from(rootProject.file("../../tools/education-ssam-a2ui/home-review/ssai/media")) {
@@ -34,25 +34,7 @@ val preparePhotos by tasks.registering(Exec::class) {
     onlyIf { script.exists() }
     commandLine("python3", script.absolutePath, output.get().asFile.absolutePath)
 }
-// Developer preview: the owner authorized a bundled credential for direct API use.
-val apiCredential = providers.environmentVariable("HITEL_PHOTO_OPENAI_API_KEY")
-val generateConnection by tasks.registering {
-    val destination = layout.buildDirectory.dir("generated/ssai-connection")
-    outputs.dir(destination)
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
-    doLast {
-        val key = apiCredential.orNull?.trim().orEmpty()
-        check(key.isNotBlank() && key.none { it.isWhitespace() }) {
-            "HITEL_PHOTO_OPENAI_API_KEY is unavailable in the build environment"
-        }
-        destination.get().file("ssai-api-key.txt").asFile.apply {
-            parentFile.mkdirs()
-            writeText(key)
-        }
-    }
-}
-tasks.named("preBuild").configure { dependsOn(preparePhotos, generateConnection) }
+tasks.named("preBuild").configure { dependsOn(preparePhotos) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
