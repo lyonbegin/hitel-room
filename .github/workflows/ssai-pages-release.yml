@@ -1,4 +1,4 @@
-name: Release reviewed SSAI ecd4920 on GitHub Pages
+name: Release reviewed SSAI 5bfa09f on GitHub Pages
 on:
   push:
     branches: [deploy/education-static-pages-20261206]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ecd4920e1a25cee317be40e542c892d45af7f122
+          ref: 5bfa09fe504c0b598bfdb72fd5fed3962c6b0ae1
           persist-credentials: false
           sparse-checkout: tools/education-ssam-a2ui/home-review
       - uses: actions/checkout@v4
@@ -100,7 +100,7 @@ jobs:
           code=$(curl -sSL --retry 3 "https://lyonbegin.github.io/hitel-room/ssai/?baseline=$GITHUB_RUN_ID" -w '%{http_code}' -o /tmp/baseline)
           case "$code" in
             404) echo 'SSAI absent from education release' ;;
-            200) echo '7171fc574ec4041952f9e2ef1599b9f4d8f5c1adbfa28b55c984c9ea27ed1d0b  /tmp/baseline' | sha256sum -c - ;;
+            200) echo 'f9928b1d6d92dea8980cf77308adda93cd12575fdd947e3ff65fd0fe9eb5a7e7  /tmp/baseline' | sha256sum -c - ;;
             *) exit 1 ;;
           esac
           curl -fsSL --retry 3 "https://lyonbegin.github.io/hitel-room/education/migration-version.json?v=$GITHUB_RUN_ID" -o /tmp/education
@@ -112,13 +112,13 @@ jobs:
           set -euo pipefail
           base=https://lyonbegin.github.io/hitel-room
           for i in $(seq 1 20); do
-            if curl -fsSL --max-time 12 "$base/ssai/?v=ecd4920&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
+            if curl -fsSL --max-time 12 "$base/ssai/?v=5bfa09f&check=$i" -o /tmp/ssai && echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum --quiet -c -; then
               curl -fsSL --retry 3 "$base/" -o /tmp/home
               curl -fsSL --retry 3 "$base/education/ssam-demo/home-review/?browse=1" -o /tmp/ssam
               grep -Fq 'mobile-learning.css' /tmp/ssam
               test -s /tmp/home
-              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=ecd4920" | grep -Fq 'context.js?v='
-              echo "SSAI online at $base/ssai/?v=ecd4920"
+              curl -fsSL --retry 3 "$base/ssai/chat/?ssam=1&v=5bfa09f" | grep -Fq 'context.js?v='
+              echo "SSAI online at $base/ssai/?v=5bfa09f"
               echo '${{ needs.preview.outputs.digest }}  /tmp/ssai' | sha256sum -c -
               exit 0
             fi
