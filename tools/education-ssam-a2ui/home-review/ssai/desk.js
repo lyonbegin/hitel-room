@@ -78,7 +78,7 @@ function ars(){
  '<div class="d-card ars-inbox">'+(pending.length?pending.slice(0,3).map(recordRow).join(''):'<div class="ars-empty"><span class="ars-empty-icon">'+I('check')+'</span><div><b>확인할 연락이 없어요</b><small>새로운 접수와 연결 요청이 여기에 표시됩니다.</small></div></div>')+
  (pending.length>3?link('확인할 연락 모두 보기','arsRecords:pending'):'')+'</div>'
  const channels=section('나의 연락 수단',link(I('add')+'경로 추가','newLine'))+
- '<div class="d-card ars-channels">'+lines.map(x=>row(x.name,x.type+' · '+(x.on?whenText(x):'응대 꺼짐'),'choose:'+x.id,'<span class="ars-channel-icon">'+I(lineIcon(x))+'</span>',chip(x.on?'설정 켜짐':'꺼짐',x.on?'':'gray')+(x.id===l.id?I('check'):I('next')))).join('')+'</div>'
+ '<div class="d-card ars-channels">'+lines.map(x=>row(x.name,x.type+' · '+(x.on?whenText(x):'응대 꺼짐'),'selectRoute:'+x.id,'<span class="ars-channel-icon">'+I(lineIcon(x))+'</span>',chip(x.on?'설정 켜짐':'꺼짐',x.on?'':'gray')+(x.id===l.id?I('check'):I('next')))).join('')+'</div>'
  const picker='<div class="d-routebar ars-routebar">'+btn(I(lineIcon(l))+'<span>'+E(l.name)+'</span>'+I('down'),'picker','d-pick')+link('경로 설정','line:'+l.id)+'</div>'
  const signal='<section class="d-signal"><div class="d-between"><span>'+E(l.type)+'　'+E(l.address||'주소 미지정')+'</span>'+btn('<i></i>'+(l.on?'응대 켜짐':'응대 꺼짐'),'power:'+l.id,'d-switch '+(l.on?'':'off'))+'</div>'+
  '<div class="d-greet">'+I('voice')+'<p>'+E(l.greeting)+'</p></div>'+
@@ -619,7 +619,7 @@ function act(action,x,y,z){
  }
  case 'listNow':(y==='ai'?a:l).listed=true;return persist(null,'홈 검색에 추가했습니다.')
  case 'picker':return picker()
- case 'choose':S().selectedLine=x;return persist('ars')
+ case 'selectRoute':case 'choose':S().selectedLine=x;return persist('ars')
  case 'line':return editLine(l)
  case 'newLine':return editLine()
  case 'power':l.on=!l.on;return persist()
