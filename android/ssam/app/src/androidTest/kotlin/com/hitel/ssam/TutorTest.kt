@@ -1,0 +1,64 @@
+package com.hitel.ssam
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import android.graphics.Bitmap
+import org.junit.*
+import org.junit.Assert.*
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+
+class TutorTest {
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    private fun capture(name:String){
+        ui.waitForIdle()
+        Thread.sleep(650)
+        val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        File(ui.activity.getExternalFilesDir(null),"$name.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+    }
+    @Test fun journey(){
+        val vm=ui.activity.model
+        val count=AtomicInteger()
+        ui.runOnIdle{
+            vm.injected=object:TutorBackend{
+                override fun respond(query:Request,emit:(String)->Unit):Output {
+                    val no=count.incrementAndGet()
+                    val body="root = Col([Text(\"함수 연습\"), Button(\"힌트\")])\nSSAM_RESULT "+json.toJson(Receipt("met",3,true,true,"설명 확인"))
+                    val sse=body.chunked(7).joinToString(""){"data: "+json.toJson(mapOf("choices" to listOf(mapOf("delta" to mapOf("content" to it)))))+"\n\n"}
+                    return TutorStream.read((sse+if(no==2)"" else "data: [DONE]\n\n").reader().buffered(),emit)
+                }
+            }
+            assertEquals(1476,vm.data.catalog.size)
+            assertEquals(21,vm.data.subjects.size)
+        }
+        capture("home")
+        ui.onNodeWithText("1:1 쌤").performClick()
+        ui.onNodeWithText("무엇이든 물어보세요").assertExists()
+        capture("free")
+        ui.onNodeWithContentDescription("뒤로").performClick()
+        ui.onNodeWithText("수학").performClick()
+        ui.onNodeWithTag("example0").performScrollTo().performClick()
+        ui.waitUntil(10000){!vm.busy}
+        capture("plan")
+        ui.onNodeWithTag("course0").performScrollTo().performClick()
+        ui.runOnIdle{assertTrue(vm.book.classes.isEmpty())}
+        ui.onNodeWithTag("confirm").performScrollTo().performClick()
+        capture("class")
+        ui.onNodeWithTag("lesson").performClick()
+        ui.onNodeWithTag("draft").performTextInput("풀이 확인")
+        ui.onNodeWithTag("send").performClick()
+        ui.waitUntil(10000){!vm.busy}
+        ui.runOnIdle{assertFalse(vm.book.classes.single().day().done);assertEquals("풀이 확인",vm.session.draft)}
+        capture("retry")
+        ui.onNodeWithTag("retry").performClick()
+        ui.waitUntil(10000){!vm.busy}
+        ui.runOnIdle{assertTrue(vm.book.classes.single().day().done);assertEquals(2,vm.session.turns.size)}
+        capture("lesson")
+        ui.onNodeWithText("힌트").performClick()
+        ui.waitUntil(10000){count.get()==4&&!vm.busy}
+        ui.runOnIdle{assertEquals(4,vm.session.turns.size)}
+        ui.onNodeWithContentDescription("뒤로").performClick()
+        capture("done")
+    }
+}

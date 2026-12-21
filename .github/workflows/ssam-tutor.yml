@@ -67,6 +67,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.2'
+          cache-read-only: false
       - name: Compile native SSAM with offline tests
         working-directory: android/ssam
         run: |
@@ -91,3 +92,45 @@ jobs:
         with:
           name: ssam-tests
           path: android/ssam/app/build/test-results/
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ssam-android-compile-only
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p screenshots
+      - name: Run isolated education UI test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            adb install -r apk/ssam.apk
+            adb install -r -t apk/tests.apk
+            adb shell am instrument -w -r com.hitel.ssam.test/androidx.test.runner.AndroidJUnitRunner | tee test.txt
+            adb shell logcat -d -s AndroidRuntime:E Rive:E TestRunner:E | tail -200 > runtime.txt
+            adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true
+            adb shell am start -W -n com.hitel.ssam/.MainActivity
+            sleep 3
+            adb exec-out screencap -p > screenshots/restart.png
+            grep -F 'OK (' test.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-emulator
+          path: |
+            test.txt
+            runtime.txt
+            screenshots

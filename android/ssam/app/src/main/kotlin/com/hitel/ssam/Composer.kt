@@ -1,0 +1,99 @@
+package com.hitel.ssam
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.*
+import kotlin.math.*
+import kotlinx.coroutines.delay
+
+@Composable fun Composer(vm:TutorModel,empty:Boolean,panel:String,show:(String)->Unit){
+    val ctx=LocalContext.current
+    val s=vm.session
+    val voice=remember{Voice(ctx,vm)}
+    DisposableEffect(voice){voice.initialize();onDispose{voice.release()}}
+    var loading by remember{mutableStateOf(false)}
+    MediaActions(vm,voice,panel,show){loading=it}
+    var typing by remember{mutableStateOf(false)}
+    var focus by remember{mutableStateOf(false)}
+    var value by remember{mutableStateOf(TextFieldValue(s.draft,TextRange(s.draft.length)))}
+    LaunchedEffect(s.draft){
+        if(s.draft!=value.text)value=TextFieldValue(s.draft,TextRange(s.draft.length))
+        typing=s.draft.isNotEmpty();delay(700);typing=false
+    }
+    LaunchedEffect(vm.busy){if(vm.busy){voice.cancel();if(voice.speaking){voice.tts?.stop();voice.speaking=false}}}
+    val pose=when {
+        voice.listening->7
+        voice.speaking->3
+        vm.busy->if(s.partial.isNotEmpty())3 else 2
+        s.issue.isNotEmpty()->6
+        loading||panel!=""||s.photos.isNotEmpty()->2
+        vm.pulse!=0->vm.pulse
+        typing||focus->4
+        else->0
+    }
+    val last=s.turns.lastOrNull{it.role=="assistant"}
+    val ready=(s.draft.isNotBlank()||s.photos.isNotEmpty())&&!loading&&!voice.listening
+    if(!empty||voice.listening||loading){
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).height(if(voice.listening)98.dp else 58.dp),verticalAlignment=Alignment.CenterVertically){
+            Buddy(pose,if(voice.listening)90 else 52,if(typing)(s.draft.length%25)/12f-1f else 0f)
+            if(voice.listening){
+                Canvas(Modifier.weight(1f).height(44.dp)){
+                    val w=size.width/32
+                    for(i in 0..31){
+                        val h=(voice.rms+5).coerceIn(1f,15f)/15f*size.height*(.3f+.7f*abs(sin(i+voice.rms)))
+                        drawRect(green,androidx.compose.ui.geometry.Offset(w*i,(size.height-h)/2),androidx.compose.ui.geometry.Size(w*.6f,h))
+                    }
+                }
+                TextButton({voice.cancel()}){Text("취소")}
+                TextButton({voice.engine?.stopListening()}){Text("완료")}
+            }else{
+                Small(when{loading->"사진 준비 중…";vm.busy&&s.partial.isNotEmpty()->"답변을 작성하고 있어요";vm.busy->"생각 중…";voice.speaking->"설명을 읽고 있어요";else->""})
+                Spacer(Modifier.weight(1f))
+                if(!vm.busy&&last!=null)TextButton({voice.read(last.text)}){
+                    Icon(Icons.Outlined.VolumeUp,null,Modifier.size(17.dp),tint=green)
+                    Small(if(voice.speaking)" 중지" else " 읽어 주기",green)
+                }
+            }
+        }
+    }
+    Column(Modifier.padding(start=16.dp,end=16.dp,bottom=16.dp,top=4.dp).fillMaxWidth().border(1.dp,Color(0xFFBDBDBD),RoundedCornerShape(18.dp)).padding(start=15.dp,end=10.dp,top=14.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        if(s.photos.isNotEmpty()&&!vm.busy)Thumbnails(vm,s.photos,true)
+        BasicTextField(value,{next->value=next;vm.edit(next.text)},Modifier.fillMaxWidth().heightIn(min=25.dp).testTag("draft").onFocusChanged{focus=it.isFocused}.onPreviewKeyEvent{e->
+            if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter&&!e.isShiftPressed&&value.composition==null&&ready&&!vm.busy){vm.send();true}else false
+        },readOnly=vm.busy||voice.listening,maxLines=5,textStyle=TextStyle(fontSize=16.sp,lineHeight=24.sp,color=ink),
+            decorationBox={inner->if(value.text.isEmpty())Text(if(s.courseId.isBlank())"쌤에게 질문하세요…" else "제가 생각한 방법은…",fontSize=16.sp,color=gray);inner()})
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Text("설명   "+effortNames[vm.book.effort],Modifier.weight(1f).clickable(enabled=!vm.busy){show("설명")}.padding(vertical=12.dp),color=green,fontWeight=FontWeight.Bold,fontSize=12.sp)
+            IconButton({show("음성")},Modifier.size(42.dp),enabled=!vm.busy&&!voice.listening&&!loading){Icon(Icons.Outlined.MicNone,"음성 입력")}
+            IconButton({show("첨부")},Modifier.size(42.dp),enabled=!vm.busy&&!voice.listening&&!loading){Icon(Icons.Outlined.Add,"첨부")}
+            IconButton({if(vm.busy)vm.stop() else vm.send()},Modifier.size(44.dp).background(if(vm.busy||ready)green else Color(0xFFD6DAD9),CircleShape).testTag("send"),enabled=ready||vm.busy){
+                Icon(if(vm.busy)Icons.Outlined.Stop else Icons.Outlined.ArrowUpward,if(vm.busy)"중지" else "보내기",tint=Color.White)
+            }
+        }
+    }
+    if(panel=="설명"){
+        var n by remember{mutableIntStateOf(vm.book.effort)}
+        AlertDialog(onDismissRequest={show("")},title={Heading("설명 수준")},text={
+            Column{
+                Text(effortNames[n],color=green,fontWeight=FontWeight.Bold)
+                Slider(n.toFloat(),{n=it.roundToInt()},valueRange=0f..5f,steps=4)
+                Small("Luna  ·  "+efforts[n]+"  ·  "+(n+1)+" / 6")
+                Small("깊이 생각할수록 답변 시간이 길어질 수 있어요.")
+            }
+        },confirmButton={TextButton({vm.setEffort(n);show("")}){Text("적용")}})
+    }
+}

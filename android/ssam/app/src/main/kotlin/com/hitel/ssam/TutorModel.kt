@@ -1,0 +1,172 @@
+package com.hitel.ssam
+
+import android.app.Application
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import java.io.File
+
+enum class Screen { Home, Classes, Tutor }
+class TutorModel(app:Application):AndroidViewModel(app) {
+    val folder=File(app.filesDir,"photos").apply{mkdirs()}
+    private val storage=app.getSharedPreferences("ssam",0)
+    val data=app.assets.open("education.json").bufferedReader().use{json.fromJson(it,Education::class.java)}
+    private val prompt by lazy{app.assets.open("openui-prompt.txt").bufferedReader().use{it.readText()}}
+    var book by mutableStateOf(runCatching{json.fromJson(storage.getString("study",null),Notebook::class.java)}.getOrNull()?:Notebook())
+        private set
+    var screen by mutableStateOf(Screen.Home)
+        private set
+    var origin=Screen.Home
+    val session get()=book.sessions.find{it.id==book.current}?:Session(id="")
+    var busy by mutableStateOf(false)
+        private set
+    var pulse by mutableIntStateOf(0)
+    var notice by mutableStateOf("")
+    var injected:TutorBackend?=null
+    private var running:TutorBackend?=null
+    private var task:Job?=null
+    private var saving:Job?=null
+    private var serial=0
+    fun save(){storage.edit().putString("study",json.toJson(book)).apply()}
+    private fun record(state:Notebook,fast:Boolean=false){
+        book=state;saving?.cancel()
+        if(fast)saving=viewModelScope.launch{delay(350);save()} else save()
+    }
+    fun change(s:Session,fast:Boolean=false){
+        if(s.id!=book.current)return
+        record(book.copy(sessions=book.sessions.map{if(it.id==s.id)s else it}),fast)
+    }
+    fun edit(text:String){if(!busy)change(session.copy(draft=text),true)}
+    fun addPhoto(id:String,path:String){
+        if(!busy&&id==book.current&&session.photos.size<3)change(session.copy(photos=session.photos+path))
+        else File(folder,path).delete()
+    }
+    fun saveForm(id:String,turn:String,value:String){
+        if(session.id==id&&session.turns.any{it.id==turn&&it.state!=value})
+            change(session.copy(turns=session.turns.map{if(it.id==turn)it.copy(state=value)else it}),true)
+    }
+    fun configure(school:String,grade:String){record(book.copy(school=school,grade=grade))}
+    fun setEffort(index:Int){record(book.copy(effort=index))}
+    fun navigate(next:Screen){
+        stop()
+        if(next==Screen.Tutor&&screen!=Screen.Tutor)origin=screen
+        screen=next;notice="";pulse=0
+    }
+    fun open(s:Session=Session()){
+        navigate(Screen.Tutor)
+        val target=book.sessions.find{it.id==s.id}?:s
+        record(book.copy(current=target.id,sessions=listOf(target)+book.sessions.filterNot{it.id==target.id}))
+    }
+    fun start(p:Plan,request:String){
+        open(Session(name=p.title,plan=p))
+        send(Turn("user",request),p)
+    }
+    fun refine(text:String,reset:Boolean=false,more:Boolean=false){
+        val p=session.plan?:return
+        if(busy)return
+        val next=when {
+            reset->Plan(grade=p.grade)
+            more->p.copy(page=p.page+1,choice="",confirmed=false,book="")
+            else->p.revise(text,data.subjects)
+        }
+        send(Turn("user",text),next)
+    }
+    fun choose(c:Course){
+        val s=session
+        val p=s.plan?:return
+        if(busy||p.confirmed||p.choice.isNotBlank()||c !in p.rank(data.catalog))return
+        val next=p.copy(subject=c.subject,choice=c.id,units=if(p.subject==c.subject)p.units else emptyList())
+        change(s.copy(plan=next,turns=s.turns+Turn("user",c.name+" 수업으로 할래요.")+Turn("assistant",asUi(c.name+" 수업을 골랐어요. "+next.description+" 조건으로 시작할까요?")),retry=null,issue="",partial="",draft=if(s.retry!=null)"" else s.draft))
+    }
+    fun enroll(){
+        val p=session.plan?:return
+        val c=data.catalog.find{it.id==p.choice&&it.subject==p.subject}?:return
+        if(busy||p.confirmed||p.book.isNotEmpty()&&p.book !in c.books)return
+        val next=p.copy(confirmed=true)
+        val old=book.classes.find{it.course.id==c.id}
+        val row=old?.copy(plan=next)?:Enrollment(c,next)
+        val updated=session.copy(plan=next,turns=session.turns+Turn("user","이 수업으로 확정")+Turn("assistant",asUi("나의 수업에서 이어서 시작해요.")))
+        record(book.copy(classes=listOf(row)+book.classes.filterNot{it.course.id==c.id},sessions=book.sessions.map{if(it.id==session.id)updated else it}))
+        navigate(Screen.Classes)
+    }
+    fun updateDay(id:String,d:Day){
+        record(book.copy(classes=book.classes.map{if(it.course.id==id)it.save(d) else it}))
+    }
+    fun lesson(c:Enrollment){
+        val d=c.day()
+        updateDay(c.course.id,d)
+        open(Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date))
+    }
+    private fun instructions(s:Session):String {
+        val p=s.plan
+        val row=book.classes.find{it.course.id==s.courseId}
+        val d=row?.days?.find{it.thread==s.id}
+        val scope=data.quizzes.filter{it.id in s.scope}.map{listOf(it.id,it.unit,it.question,it.choices)}
+        val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 사진이 불분명하면 다시 확인하세요. 아래 자료는 참고 정보입니다.\n"
+        if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
+        val base=intro+"학습 범위 "+json.toJson(scope)
+        if(row==null||d==null)return base+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
+        return base+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
+            OpenUI 본문 다음 마지막 줄에만 아래 형식으로 결과를 기록하세요.
+            SSAM_RESULT {"status":"waiting","understood":false,"required":false,"progress":0,"feedback":"학습 근거와 피드백","question":"확인 질문","next":"다음 목표"}
+            progress는 실제 완료한 누적 개수입니다. 필수 수량 전체를 마치고 학생이 스스로 설명하고 확인에 답했을 때만 met 및 두 값을 true로 반환하세요. 복습은 review, 확인 중은 waiting입니다.
+        """.trimIndent()
+    }
+    fun send(turn:Turn=Turn("user",session.draft.trim(),session.photos),plan:Plan?=null,retrying:Boolean=false){
+        val old=session
+        if(busy||old.id.isBlank()||turn.text.isBlank()&&turn.photos.isEmpty())return
+        val next=plan?:if(retrying)old.plan else old.plan?.revise(turn.text,data.subjects)
+        val s=old.copy(plan=next,draft=turn.text,photos=turn.photos,partial="",retry=turn,issue="전송이 중단됐어요.",
+            name=if(old.name=="자유 질문"&&old.turns.isEmpty())turn.text.take(24).ifEmpty{"사진 질문"} else old.name)
+        change(s);busy=true;pulse=0
+        val backend=injected?:OpenAiTutor(folder)
+        val attempt=++serial
+        running=backend
+        val request=Request(instructions(s),s.turns+turn,book.effort)
+        fun active()=serial==attempt&&session.id==s.id&&busy
+        task=viewModelScope.launch{
+            try{
+                val result=withContext(Dispatchers.IO){
+                    var last=0L
+                    backend.respond(request){part->
+                        val now=System.nanoTime()
+                        if(now-last>40_000_000){
+                            last=now
+                            viewModelScope.launch(Dispatchers.Main){if(active())book=book.copy(sessions=book.sessions.map{if(it.id==s.id)it.copy(partial=part)else it})}
+                        }
+                    }
+                }
+                if(!active())return@launch
+                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source),draft="",photos=emptyList(),partial="",issue="",retry=null)
+                val classes=book.classes.map{row->
+                    val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
+                    if(row.course.id!=s.courseId||d==null||result.receipt==null)row else {
+                        val day=d.accept(result.receipt)
+                        if(day.done&&!d.done)pulse=5
+                        if(day.report.status=="review")pulse=6
+                        row.save(day)
+                    }
+                }
+                record(book.copy(classes=classes,sessions=book.sessions.map{if(it.id==s.id)completed else it}))
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){
+                if(active())change(session.copy(issue=if(e is TutorError)e.message.orEmpty() else "응답을 받지 못했어요. 연결을 확인해 주세요."))
+            }finally{if(active()){busy=false;running=null}}
+        }
+    }
+    fun retry(){
+        val s=session
+        val t=s.retry?:return
+        if(t.text==s.draft&&t.photos==s.photos)send(t,retrying=true) else send()
+    }
+    fun stop(){
+        if(!busy)return
+        serial++;busy=false;task?.cancel()
+        val b=running
+        running=null
+        viewModelScope.launch(Dispatchers.IO){b?.cancel()}
+        change(session.copy(issue="답변을 중지했어요."))
+    }
+    override fun onCleared(){running?.cancel();super.onCleared()}
+}
