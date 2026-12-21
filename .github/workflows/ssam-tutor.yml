@@ -1,0 +1,93 @@
+name: SSAM tutor parity
+on:
+  push:
+    branches: [feature/ssam-tutor-openui-20261222]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ssam-tutor-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: thesysdev/open-intelligent-ui
+          ref: 068982d3135664386641faab7f2c31feebb1969f
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build pinned OpenUI with education sources
+        run: |
+          set -euo pipefail
+          npm ci --prefix upstream --ignore-scripts --no-audit --no-fund
+          npm install --prefix support --ignore-scripts --no-audit --no-fund @rive-app/canvas@2.43.1 @fontsource-variable/noto-sans-kr@5 @fontsource-variable/roboto@5
+          python3 -m pip install -q playwright
+          root=site/hitel-room/education
+          demo=$root/ssam-demo
+          mkdir -p "$demo/ssam-assets" evidence
+          cp -r tools/education-ssam-a2ui/home-review "$demo/"
+          gzip -dc "$demo/home-review/library.js.gz" > "$demo/home-review/library.js"
+          cp android/ssam/app/src/main/res/raw/ssam_v5.riv "$demo/ssam-assets/ssam-v5.riv"
+          cp support/node_modules/@rive-app/canvas/rive.wasm "$demo/ssam-assets/"
+          cp support/node_modules/@rive-app/canvas/rive.js "$demo/home-review/"
+          cp -r support/node_modules/@fontsource-variable/{roboto,noto-sans-kr} "$demo/home-review/"
+          curl --retry 2 -fsSL https://lyonbegin.github.io/hitel-room/education/ssam-demo/home-review/books.js -o "$demo/home-review/books.js"
+          python3 tools/education-photo-openui/official/build-upstream-pages.py upstream "$root/intelligent-ui"
+      - name: Exercise course design, enrollment, free questions and interrupted streams without inference
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory site >/tmp/ssam.log 2>&1 &
+          trap 'kill $!' EXIT
+          python3 tools/education-ssam-a2ui/home-review/test-study-home.py
+          python3 android/ssam/web-check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-web-evidence
+          path: evidence/
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+      - name: Compile native SSAM with offline tests
+        working-directory: android/ssam
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
+          gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+          mkdir -p dist/tools/lib64
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ssam.apk
+          cp app/build/outputs/apk/androidTest/debug/*.apk dist/tests.apk
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          "$sdk/apksigner" verify --verbose dist/ssam.apk
+          "$sdk/aapt" dump badging dist/ssam.apk | head -n 5 || true
+          cp "$sdk/lib/apksigner.jar" "$sdk/zipalign" "$sdk/aapt" dist/tools/
+          cp -a "$sdk/lib64/." dist/tools/lib64/
+          (cd dist && sha256sum *.apk > SHA256.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ssam-android-compile-only
+          path: android/ssam/dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-tests
+          path: android/ssam/app/build/test-results/

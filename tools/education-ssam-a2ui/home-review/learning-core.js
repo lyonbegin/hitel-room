@@ -200,18 +200,21 @@ function update(v,thread,message,result){
  if(!v||v.optional||!thread||!message)return false
  const {g,uid}=v,h=get(g),r=h.tasks[uid]
  if(!r||r.status==='done'||r.last===message||r.id==null)return false
- if(v.token&&r.activeToken&&v.token!==r.activeToken)return false
+ if(!v.token||v.token!==r.activeToken||v.courseId!==r.id||v.thread&&v.thread!==thread)return false
+ if(!result||!['waiting','review','met'].includes(result.status)||!Number.isInteger(result.progress)||result.progress<0)return false
  const m=weekly(g)
  if(r.date!==dateFor(g,m)||h.paused.includes(r.id)||!roster(g,h,m).includes(r.id))return false
  const t=r.task&&m?.phase==='active'&&m.week===r.week&&Week.today(m).find(x=>x.key===r.task)
  if(r.task&&(!t||t.done))return false
- const good=result?.status==='met'&&result.understood===true&&result.required===true&&typeof result.feedback==='string'&&result.feedback.trim()
+ const required=parseInt(r.quantity,10)||t?.qty||1
+ const good=result.progress>=required&&result?.status==='met'&&result.understood===true&&result.required===true&&typeof result.feedback==='string'&&result.feedback.trim()
  const clean=x=>typeof x==='string'?x.trim().slice(0,200):''
  r.thread=thread;r.last=message;r.at=Date.now()
- if(typeof result?.bookId==='string')r.bookId=result.bookId
- if(typeof result?.unitId==='string')r.unitId=result.unitId
- if(typeof result?.questionId==='string')r.questionId=result.questionId
- if(Number.isInteger(result?.page)&&result.page>0)r.page=result.page
+ if(v.bookId)r.bookId=v.bookId
+ if(v.unitId)r.unitId=v.unitId
+ if(v.questionId)r.questionId=v.questionId
+ if(Number.isInteger(v.page)&&v.page>0)r.page=v.page
+ r.n=Math.max(r.n||0,Math.min(result.progress,good?required:Math.max(0,required-1)))
  r.status=good?'done':'waiting'
  r.feedback=clean(result?.feedback)||r.feedback||'대화를 저장했어요.'
  r.pending=good?'':clean(result?.question)||'지난 대화에서 이어서 확인해 볼까요?'

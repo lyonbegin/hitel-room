@@ -40,7 +40,7 @@ function revise(p:any,text:string,rows:any[]){
  const g=text.match(/(초|중|고)(?:등학교|학교|등)?\s*([1-6])/);
  const goal=['내신','수능','선행','심화','기초','복습','문제집','개념'].find(x=>text.includes(x));
  if(subject&&subject!==p.subject){p.subject=subject;p.title=subject+' 수업';p.units=[];p.topic=''}
- if(g)p.grade=g[1]+g[2];
+ if(g&&(g[1]==="초"||+g[2]<=3)){if(g[1]+g[2]!==p.grade){p.units=[];p.topic=""}p.grade=g[1]+g[2]}
  if(goal)p.goal=goal==='기초'?'개념':goal;
  if(minutes>0&&minutes<=180)p.minutes=minutes;
  if(quantity>0&&quantity<=100)p.quantity=quantity;
@@ -58,7 +58,7 @@ export function usePlan(error:(s:string)=>void){
  const messages=useThread(s=>s.messages),setMessages=useThread(s=>s.setMessages),process=useThread(s=>s.processMessage);
  const busy=useThread(s=>s.isLoadingMessages||s.isRunning);
  const [rows,setRows]=useState<any[]>([]),[host,setHost]=useState<HTMLElement|null>(null);
- const plan=id&&read(id),last=messages.at(-1)?.id;
+ const stored=id&&read(id),plan=stored&&stored.id===id?stored:null,last=messages.at(-1)?.id;
  useEffect(()=>{
   if(!plan)return;
   let alive=true;
@@ -66,17 +66,18 @@ export function usePlan(error:(s:string)=>void){
   return ()=>{alive=false}
  },[id]);
  function send(text:string,action='',value=''){
-  if(!id||!plan)return false;
+  if(!id||!plan||plan.id!==id)return false;
   if(!rows.length||busy){error('수업을 준비하고 있어요. 잠시 후 다시 시도해 주세요.');return false}
   let p={...plan},answer='';
   if(action==='choose'){
+   if(p.stage!=='explore')return false;
    const picked=rank(p,rows).find(c=>c.id===value);
    if(!picked)return false;
    if(p.subject!==picked.subject){p.subject=picked.subject;p.units=[]}
    p.choice=value;p.stage='review';p.name=picked.name;
    answer=p.name+' 수업을 골랐어요. '+context(p)+' 조건으로 시작할까요?'
   }else if(action==='confirm'){
-   if(!p.choice||p.stage!=='review'||!rows.some(r=>r[0]===p.choice))return false;
+   if(!p.choice||p.stage!=='review'||!p.options?.some((c:any)=>c.id===p.choice)||!rows.some(r=>r[0]===p.choice&&r[5]===p.subject))return false;
    p.stage='confirmed';answer='선택한 수업을 나의 수업에 연결할게요.'
   }else{
    if(action!=='first')revise(p,text,rows);
@@ -90,6 +91,7 @@ export function usePlan(error:(s:string)=>void){
     '아래에서 강좌를 고르거나 원하는 단원과 하루 공부 시간을 알려 주세요.';
   }
   try{
+   p.lastRequest=text;
    localStorage.setItem('ssam:plan:'+id,JSON.stringify(p));
    history.replaceState(null,'','?ssam=1&thread='+encodeURIComponent(id));
    if(action==='confirm')sessionStorage.setItem('ssam:enroll:'+id,p.choice)
@@ -129,7 +131,7 @@ export function usePlan(error:(s:string)=>void){
   });
   return ()=>cancelAnimationFrame(frame)
  },[host,busy,last]);
- if(!plan)return {send:null,controls:null};
+ if(!plan)return {send:null,controls:null,retryText:""};
  const button=(label:string,a:string,value='',utterance=label)=><button type="button" key={a+value+label} onClick={()=>send(utterance,a,value)}>{label}</button>;
  const controls=host?.isConnected&&!busy&&messages.length&&rows.length?createPortal(
  <section className="plan-tools" aria-label="수업 선택">
@@ -149,5 +151,5 @@ export function usePlan(error:(s:string)=>void){
     {button('새로 정하기','reset','','처음부터 새 수업을 정할래요.')}
    </div>
  </section>,host):null;
- return {send,controls}
+ return {send,controls,retryText:plan.lastRequest||plan.request}
 }
