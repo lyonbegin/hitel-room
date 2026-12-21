@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.openui.compose.OpenUIActionEvent
 import com.openui.compose.OpenUILibrary
@@ -51,8 +52,9 @@ import java.io.ByteArrayOutputStream
     var busy by remember{mutableStateOf(false)};var responseError by remember{mutableStateOf("")}
     var job by remember{mutableStateOf<Job?>(null)}
     var photo by remember{mutableStateOf<Bitmap?>(null)}
-    var sorter by rememberSaveable{mutableStateOf(false)}
     var effort by rememberSaveable{mutableStateOf("기본")}
+    var streaming by remember(chat.id){mutableStateOf("")}
+    val backend=remember(ctx){OpenAiChatBackend(ctx.applicationContext)}
     var tts by remember{mutableStateOf<TextToSpeech?>(null)}
     DisposableEffect(ctx){val engine=TextToSpeech(ctx){};tts=engine;onDispose{engine.stop();engine.shutdown()}}
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
@@ -67,55 +69,66 @@ import java.io.ByteArrayOutputStream
     val voice=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){r->r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let{input=it}}
     fun current()=store.state.chats.first{it.id==chat.id}
     fun update(change:(Chat)->Chat){store.update{s->s.putChat(change(s.chats.first{it.id==chat.id}).copy(updated=System.currentTimeMillis()))}}
+    fun runReply(){
+        val request=current()
+        if(busy||!request.awaitingReply||request.turns.lastOrNull()?.role!="user")return
+        busy=true;responseError="";streaming=""
+        update{it.copy(queued=false)}
+        job=coroutine.launch{
+            try{
+                var output=""
+                backend.reply(request.turns,request.pendingPhoto,request.pendingEffort?:"low").collect{delta->
+                    output+=delta;streaming=output
+                }
+                if(output.isBlank())throw IllegalStateException("AI 답변이 비어 있어요.")
+                val answer=Turn("assistant",output,openUi=output.trimStart().startsWith("root"))
+                update{it.copy(turns=request.turns+answer,awaitingReply=false,pendingPhoto=null,pendingEffort=null)}
+            }catch(e:Exception){
+                if(e is kotlinx.coroutines.CancellationException)throw e
+                responseError=e.message?:"AI 응답을 받지 못했어요."
+            }finally{busy=false;streaming=""}
+        }
+    }
     fun send(text:String){
         if(busy||text.isBlank()&&photo==null)return
         val prompt=text.ifBlank{"사진 속 내용을 설명해 주세요."}
         val bmp=photo
-        val turn=Turn("user",prompt)
-        val history=current().turns+turn
-        update{it.copy(title=if(it.turns.isEmpty())prompt else it.title,turns=history)}
-        input="";photo=null;responseError=""
-        val endpoint=store.state.endpoint
-        if(endpoint.isBlank()){
-            update{it.copy(turns=history+Turn("assistant",if(bmp!=null)"사진 입력을 받았습니다. 실제 이미지 분석은 AI 서버를 연결한 후 지원합니다." else Discovery.localReply(prompt)))}
-            return
-        }
-        busy=true
-        job=coroutine.launch{
-            var output=""
-            try {
-                val encoded=withContext(Dispatchers.Default){bmp?.let{b->ByteArrayOutputStream().use{out->b.compress(Bitmap.CompressFormat.JPEG,80,out);"data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)}}}
-                update{it.copy(turns=history+Turn("assistant","",openUi=true))}
-                SseChatBackend(endpoint).reply(history,encoded).collect{delta->output+=delta
-                    // A backend may return ordinary text rather than an OpenUI program.
-                    update{c->c.copy(turns=history+Turn("assistant",output,openUi=output.trimStart().startsWith("root")||output.contains("\nroot =")))}
-                }
-                if(output.isBlank())throw IllegalStateException("빈 AI 응답")
-            }catch(e:Exception){
-                if(e is kotlinx.coroutines.CancellationException)throw e
-                responseError=e.message?:"AI 서버 연결 실패"
-                if(output.isBlank())update{it.copy(turns=history)}
-            }finally{busy=false}
-        }
+        val level=when(effort){"중간"->"medium";"높음"->"high";"최대"->"max";else->"low"}
+        // Persist the outgoing question and pending photo before sending.
+        val encoded=try{bmp?.let{b->
+            ByteArrayOutputStream().use{out->
+                val ratio=(1600f/maxOf(b.width,b.height)).coerceAtMost(1f)
+                val image=if(ratio<1)Bitmap.createScaledBitmap(b,(b.width*ratio).toInt().coerceAtLeast(1),(b.height*ratio).toInt().coerceAtLeast(1),true)else b
+                image.compress(Bitmap.CompressFormat.JPEG,80,out)
+                "data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+            }
+        }}catch(e:Exception){notify("사진을 준비하지 못했어요.");return}
+        val history=current().turns+Turn("user",prompt)
+        update{it.copy(title=if(it.turns.isEmpty())prompt else it.title,turns=history,
+            awaitingReply=true,queued=false,pendingPhoto=encoded,pendingEffort=level)}
+        input="";photo=null
+        runReply()
     }
+    LaunchedEffect(chat.id){if(current().queued)runReply()}
+    val visibleTurns=if(streaming.isNotBlank())chat.turns+Turn("assistant",streaming,openUi=streaming.trimStart().startsWith("root"))else chat.turns
     val list=rememberLazyListState()
-    LaunchedEffect(chat.turns.size,chat.turns.lastOrNull()?.text?.length){if(chat.turns.isNotEmpty())list.scrollToItem(chat.turns.lastIndex)}
+    LaunchedEffect(visibleTurns.size,visibleTurns.lastOrNull()?.text?.length){if(visibleTurns.isNotEmpty())list.scrollToItem(visibleTurns.lastIndex)}
     Column(Modifier.fillMaxSize()){
         Header("SSAI",nav,true){
             IconButton(onClick={val text=chat.turns.lastOrNull{it.role=="assistant"}?.text.orEmpty();tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")}){Icon(Icons.Default.VolumeUp,"답변 읽기")}
             IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.SpaceBetween){
-            Badge(if(store.state.endpoint.isBlank())"기기 내 체험" else "AI 서버 연결 설정됨")
+            Badge(if(busy)"답변 중" else "SSAI AI")
             TextButton(onClick={update{it.copy(watched=!it.watched,stopped=false)}}){Text(if(chat.watched)"계속 확인 중지" else "계속 확인")}
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             if(chat.turns.isEmpty())item{Text("무엇을 도와드릴까요?",style=MaterialTheme.typography.headlineSmall);Hint("사진이나 음성으로 질문하거나 직접 입력하세요.")}
-            itemsIndexed(chat.turns,key={i,_->i}){i,t->
+            itemsIndexed(visibleTurns,key={i,_->i}){i,t->
                 if(t.openUi&&t.role=="assistant"&&t.text.isNotBlank()){
                     val renderState=rememberOpenUIState(t.state)
                     IntelligentUITheme {
-                        OpenUIView(source=t.text,isStreaming=busy&&i==chat.turns.lastIndex,library=OpenUILibrary.IntelligentUI,
+                        OpenUIView(source=t.text,isStreaming=busy&&i==visibleTurns.lastIndex,library=OpenUILibrary.IntelligentUI,
                             modifier=Modifier.fillMaxWidth(),state=renderState,onAction={event->when(event){
                                 is OpenUIActionEvent.ContinueConversation->send(buildString{append(event.message);event.context?.let{append("\nContext: ${it.toJson()}")};event.formState?.let{append("\nForm state: ${it.toJson()}")}})
                                 is OpenUIActionEvent.OpenUrl->if(event.url.startsWith("https://")||event.url.startsWith("http://"))runCatching{uriHandler.openUri(event.url)}.onFailure{notify("주소를 열 수 없습니다.")}.let{} else notify("지원되지 않는 주소입니다.")
@@ -123,15 +136,6 @@ import java.io.ByteArrayOutputStream
                             }},onStateUpdate={val json=renderState.toJson();val c=current();if(i<c.turns.size&&c.turns[i].state!=json)update{old->old.copy(turns=old.turns.mapIndexed{j,x->if(j==i)x.copy(state=json)else x})}})
                     }
                 }else if(t.text.isNotBlank())Bubble(t)
-            }
-            val lastPrompt=chat.turns.lastOrNull{it.role=="user"}?.text.orEmpty()
-            val rows=Discovery.rows(lastPrompt)
-            if(store.state.endpoint.isBlank()&&rows.isNotEmpty())item{
-                CardBlock{Section("비교 예시 · ${rows.size}건");Hint("실시간 검색 결과가 아닙니다.")
-                    Row{TextButton(onClick={sorter=false}){Text("금액순")};TextButton(onClick={sorter=true}){Text("거리·시간순")}}
-                    (if(sorter)rows.sortedBy{it.other}else rows).forEach{r->RowItem(r.name,"${r.detail} · ${r.price}원"){update{it.copy(choice=r.name+" · "+r.price+"원",choiceStatus="승인 대기")}}}
-                    Secondary("후속 문의 문구 작성"){input="선택한 조건으로 문의 문구를 작성해 줘."}
-                }
             }
             if(chat.choice.isNotBlank())item{
                 CardBlock{
@@ -146,7 +150,10 @@ import java.io.ByteArrayOutputStream
                 }
             }
             if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
-            if(responseError.isNotBlank())item{Text(responseError,color=MaterialTheme.colorScheme.error)}
+            if(!busy&&chat.awaitingReply)item{
+                Text(responseError.ifBlank{"아직 답변을 받지 못했어요."},color=MaterialTheme.colorScheme.error)
+                Secondary("다시 시도"){runReply()}
+            }
         }
         if(photo!=null)Row(Modifier.padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){Image(photo!!.asImageBitmap(),"첨부 사진",Modifier.size(76.dp));IconButton(onClick={photo=null}){Icon(Icons.Default.Close,"첨부 제거")}}
         HorizontalDivider(color=LineColor)
@@ -158,26 +165,19 @@ import java.io.ByteArrayOutputStream
                 var expanded by remember{mutableStateOf(false)}
                 Box{TextButton(onClick={expanded=true}){Text("답변 $effort")};DropdownMenu(expanded,{expanded=false}){listOf("기본","낮음","중간","높음","최대").forEach{label->DropdownMenuItem(text={Text(label)},onClick={effort=label;expanded=false})}}}
             }
-            Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(input,{input=it},modifier=Modifier.weight(1f),placeholder={Text("이어서 말씀하세요")},maxLines=5,shape=RoundedCornerShape(22.dp))
-                IconButton(onClick={if(busy)job?.cancel()else send(if(effort=="기본")input else input+"\n답변 자세함: "+effort)},enabled=busy||input.isNotBlank()||photo!=null){Icon(if(busy)Icons.Default.Stop else Icons.Default.ArrowUpward,if(busy)"응답 중단" else "전송",tint=Blue)}}
-            if(store.state.endpoint.isNotBlank())Hint("전송을 누르면 질문과 선택한 사진이 설정된 서버로 전달됩니다.")
+            Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(input,{input=it},modifier=Modifier.weight(1f).testTag("chat-input"),placeholder={Text("이어서 말씀하세요")},maxLines=5,shape=RoundedCornerShape(22.dp))
+                IconButton(onClick={if(busy)job?.cancel()else send(input)},enabled=busy||input.isNotBlank()||photo!=null){Icon(if(busy)Icons.Default.Stop else Icons.Default.ArrowUpward,if(busy)"응답 중단" else "전송",tint=Blue)}}
+
         }
     }
 }
 
 @Composable fun SettingsScreen(store:SsaiStore,catalog:Catalog,nav:Navigation,notify:(String)->Unit){
-    var endpoint by rememberSaveable{mutableStateOf(store.state.endpoint)}
     var reset by remember{mutableStateOf(false)}
     var testUi by remember{mutableStateOf(false)}
     Page("설정",nav){
         Select("현재 역할",listOf("개인","구직","GRB 연구소"),store.state.role,{it}){v->store.update{it.copy(role=v)}}
-        Section("AI 연결")
-        Input("AI 서버 HTTPS SSE 주소",endpoint,{endpoint=it})
-        Hint("OpenUI Lang SSE 엔드포인트. API 키는 APK에 넣지 않으며 미설정 시 로컬 체험만 사용합니다.")
-        Primary("서버 연결 설정 저장"){
-            if(endpoint.isNotBlank()&&(!endpoint.startsWith("https://")||runCatching{java.net.URI(endpoint).host}.getOrNull().isNullOrBlank()))notify("올바른 HTTPS 주소를 입력해 주세요.")
-            else{store.update{it.copy(endpoint=endpoint.trim())};notify("설정 저장 완료")}
-        }
+        RowItem("AI 연결","자동 연결 · 별도 주소 입력 없이 사용"){nav.tab("chatList")}
         Select("언어",listOf("한국어","English","Tiếng Việt"),store.state.language,{it}){v->store.update{it.copy(language=v)}}
         Input("주변 지역",store.state.area,{v->store.update{it.copy(area=v)}})
         Secondary("OpenUI 화면 시험"){testUi=!testUi}
@@ -189,7 +189,7 @@ import java.io.ByteArrayOutputStream
         catalog.settings.forEachIndexed{i,t->RowItem(t.name,t.description){nav.go("setting",i.toString())}}
         Secondary("체험 데이터 초기화"){reset=true}
     }
-    if(reset)Confirm("체험 데이터 초기화","이 기기의 크루, 전화 설정, 상담·대화 기록을 삭제합니다.",{reset=false}){store.reset();endpoint="";notify("초기화했습니다.")}
+    if(reset)Confirm("체험 데이터 초기화","이 기기의 크루, 전화 설정, 상담·대화 기록을 삭제합니다.",{reset=false}){store.reset();notify("초기화했습니다.")}
 }
 @Composable fun SettingScreen(store:SsaiStore,catalog:Catalog,nav:Navigation,id:String,notify:(String)->Unit){
     val index=id.toIntOrNull()?:-1

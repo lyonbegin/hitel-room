@@ -69,13 +69,15 @@ data class Record(val id: String = uid(), val lineId: String = "", val crewId: S
                   val context: String = "", val handler: String = "AI")
 data class Chat(val id: String = uid(), val title: String, val turns: List<Turn> = emptyList(),
                 val updated: Long = System.currentTimeMillis(), val watched: Boolean = false, val stopped: Boolean = false,
-                val choice: String = "", val choiceStatus: String = "")
+                val choice: String = "", val choiceStatus: String = "",
+                val awaitingReply: Boolean = false, val queued: Boolean = false,
+                val pendingPhoto: String? = null, val pendingEffort: String? = null)
 data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "")
 data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(PhoneLine(id = "mobile")),
                     val selectedLineId: String = "mobile", val crews: List<Crew> = emptyList(),
                     val records: List<Record> = emptyList(), val chats: List<Chat> = emptyList(),
                     val contacts: List<Contact> = emptyList(), val role: String = "개인",
-                    val permissions: Map<String,String> = emptyMap(), val endpoint: String = "", val language: String = "한국어",
+                    val permissions: Map<String,String> = emptyMap(), val language: String = "한국어",
                     val area: String = "강서구", val declinedInstall: Boolean = false) {
     fun line() = lines.firstOrNull { it.id == selectedLineId } ?: lines.first()
     fun crew(id: String) = crews.firstOrNull { it.id == id }

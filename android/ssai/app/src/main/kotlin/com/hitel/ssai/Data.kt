@@ -10,15 +10,6 @@ import com.google.gson.JsonParser
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import org.json.JSONArray
-import org.json.JSONObject
 
 class SsaiStore(context: Context) {
     private val prefs=context.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE)
@@ -92,12 +83,7 @@ object Discovery {
             else->emptyList()
         }
     }
-    fun localReply(q:String):String {
-        val c=publicContacts.firstOrNull{q.contains(it.name)||q.contains(it.name.removePrefix("서울 "))}
-        if(c!=null)return "${c.name}의 공개 안내 전화번호는 ${c.number}입니다. 공식 사이트에서 다시 확인하실 수 있습니다."
-        if(rows(q).isNotEmpty())return "아래에는 원본 SSAI의 오프라인 비교 예시가 있습니다. 실시간 조회 결과가 아니며, 실제 요청은 실행되지 않습니다."
-        return "요청을 저장했습니다. 실제 AI 답변은 설정에서 AI 서버를 연결한 후 이용할 수 있습니다. 지금은 기기 내 체험 모드입니다."
-    }
+
 }
 fun extractDocument(context:Context,uri:Uri,title:String):Document {
     val resolver=context.contentResolver
@@ -123,39 +109,4 @@ fun extractDocument(context:Context,uri:Uri,title:String):Document {
     require(parts.isNotEmpty()&&parts.any{it.text!="[추출 불가]"}){"본문을 추출하지 못했습니다. 스캔본은 OCR 후 등록해 주세요."}
     require(parts.sumOf{it.text.length}<=120000){"12만 자 이하로 나누어 등록해 주세요."}
     return Document(title=title,parts=parts,format=if(isPdf)"PDF" else "텍스트")
-}
-
-/** Configurable HTTPS backend. No bundled key, no automatic sending on page open. */
-class SseChatBackend(private val endpoint:String) {
-    fun reply(turns:List<Turn>,photoData:String?=null):Flow<String> = flow {
-        require(URL(endpoint).protocol=="https"){"HTTPS 서버 주소를 입력해 주세요."}
-        val connection=URL(endpoint).openConnection() as HttpURLConnection
-        connection.instanceFollowRedirects=false
-        try {
-            connection.requestMethod="POST";connection.doOutput=true;connection.connectTimeout=15000;connection.readTimeout=45000
-            connection.setRequestProperty("Content-Type","application/json")
-            connection.setRequestProperty("Accept","text/event-stream")
-            val messages=JSONArray()
-            turns.forEachIndexed{idx,turn->
-                val content:Any=if(photoData!=null&&idx==turns.lastIndex&&turn.role=="user") JSONArray().put(JSONObject().put("type","text").put("text",turn.text)).put(JSONObject().put("type","image_url").put("image_url",JSONObject().put("url",photoData))) else turn.text
-                messages.put(JSONObject().put("role",turn.role).put("content",content))
-            }
-            connection.outputStream.use{it.write(JSONObject().put("messages",messages).toString().toByteArray())}
-            if(connection.responseCode !in 200..299)throw IOException("서버 요청 실패 (HTTP ${connection.responseCode})")
-            var done=false
-            connection.inputStream.bufferedReader().useLines{lines->
-                for(line in lines){
-                    if(!line.startsWith("data:"))continue
-                    val raw=line.removePrefix("data:").trim()
-                    if(raw=="[DONE]"){done=true;break}
-                    val frame=runCatching{JSONObject(raw)}.getOrNull()?:continue
-                    if(frame.has("error"))throw IOException("AI 서버에서 응답 오류가 발생했습니다.")
-                    if(frame.optBoolean("done")){done=true;break}
-                    val delta=frame.optString("delta").ifEmpty { frame.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty() }
-                    if(delta.isNotEmpty())emit(delta)
-                }
-            }
-            if(!done)throw IOException("응답 스트림이 완료되지 않았습니다.")
-        }finally{connection.disconnect()}
-    }.flowOn(Dispatchers.IO)
 }

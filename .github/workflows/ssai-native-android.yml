@@ -30,9 +30,18 @@ jobs:
         working-directory: android/ssai
         run: |
           python3 verify_port.py
-      - name: Compile and unit test native app
+      - name: Check automatic AI credential and compile native app
         working-directory: android/ssai
-        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+        env:
+          HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HITEL_PHOTO_OPENAI_API_KEY:-}" ]; then
+            echo "::error::The existing OpenAI credential is missing from GitHub Actions secrets."
+            exit 1
+          fi
+          echo "Automatic AI credential is available."
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Check APK and signer
         working-directory: android/ssai
         run: |
@@ -51,14 +60,6 @@ jobs:
         with:
           name: SSAI-native-instrumentation
           path: android/ssai/app/build/outputs/apk/androidTest/debug/*.apk
-      - name: Publish debug preview APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: android/ssai
-        run: |
-          tag="ssai-native-preview-${GITHUB_SHA:0:7}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "SSAI Native Android preview" --notes "Debug-signed standalone Compose port. Unit tests/build passed. Device UI tests run separately. No real PSTN, SMS, remote ARS or Gallery connection."
-          gh release upload "$tag" dist/SSAI_Native_Debug.apk dist/SHA256.txt --clobber
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -107,3 +108,21 @@ jobs:
           path: |
             instrumentation.txt
             ssai-home.png
+  publish:
+    needs: [build, emulator]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SSAI-native-debug
+          path: dist
+      - name: Publish verified debug preview APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256.txt)
+          tag="ssai-native-preview-${GITHUB_SHA:0:7}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "SSAI Native Android 0.1.2" --notes "Developer preview. Direct AI chat, native OpenUI, unit tests and actual emulator chat passed. No real PSTN, SMS, remote ARS or Gallery connection."
+          gh release upload "$tag" dist/SSAI_Native_Debug.apk dist/SHA256.txt --clobber

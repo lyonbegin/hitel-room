@@ -74,9 +74,11 @@ class Navigation {
     val snack=remember{SnackbarHostState()};val coroutine=rememberCoroutineScope()
     val notify:(String)->Unit={coroutine.launch{snack.showSnackbar(it)}}
     val openChat:(String)->Unit={prompt->
-        val chat=Chat(title=prompt.ifBlank{"새 대화"})
+        val hasPrompt=prompt.isNotBlank()
+        val chat=Chat(title=prompt.ifBlank{"새 대화"},
+            turns=if(hasPrompt)listOf(Turn("user",prompt))else emptyList(),
+            awaitingReply=hasPrompt,queued=hasPrompt)
         store.update{it.putChat(chat)};nav.go("chat",chat.id)
-        if(prompt.isNotBlank()) { store.update{it.putChat(chat.copy(turns=listOf(Turn("user",prompt),Turn("assistant",Discovery.localReply(prompt)))))} }
     }
     BackHandler(enabled=dest.page!="home"||nav.stack.size>1){nav.back()}
     val root=dest.page in listOf("home","chatList","receive","crews")
@@ -194,8 +196,8 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}
     }){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            IconButton(onClick={openChat("사진 속 내용을 보고 알려 주세요.")}){Icon(Icons.Default.PhotoCamera,"사진")}
-            OutlinedTextField(q,{q=it},Modifier.weight(1f),placeholder={Text(labels[0])},singleLine=true,shape=RoundedCornerShape(32.dp),trailingIcon={IconButton(onClick={openChat(q);q=""}){Icon(Icons.Default.ArrowUpward,"액션 보내기",tint=Blue)}})
+            IconButton(onClick={openChat("")}){Icon(Icons.Default.PhotoCamera,"사진")}
+            OutlinedTextField(q,{q=it},Modifier.weight(1f).testTag("home-input"),placeholder={Text(labels[0])},singleLine=true,shape=RoundedCornerShape(32.dp),trailingIcon={IconButton(onClick={openChat(q);q=""}){Icon(Icons.Default.ArrowUpward,"액션 보내기",tint=Blue)}})
         }
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             FilterChip(category==-1,{category=-1},{Text(labels[1])});catalog.topics.forEachIndexed{i,t->FilterChip(category==i,{category=i},{Text(t.name)})}

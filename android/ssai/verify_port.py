@@ -14,3 +14,11 @@ for token in ('OpenUIView','Compose','Switchboard','Academy','PhoneEngine','Crew
 assert 'android.webkit' not in text and 'WebView(' not in text
 assert not list((root/'app/src/main').rglob('*.js'))
 print('PASS: 24 tasks, 17 topics, 102 prompts, 12 sectors/29 crew templates, 13 settings, native sources, no JS/WebView')
+
+chat=(root/'app/src/main/kotlin/com/hitel/ssai/Chat.kt').read_text()
+main=(root/'app/src/main/kotlin/com/hitel/ssai/MainActivity.kt').read_text()
+backend=(root/'app/src/main/kotlin/com/hitel/ssai/OpenAiChatBackend.kt').read_text()
+assert 'AI 서버 HTTPS SSE 주소' not in chat and 'store.state.endpoint' not in chat
+assert 'Discovery.localReply' not in main and 'queued=hasPrompt' in main
+assert 'https://api.openai.com/v1/chat/completions' in backend and 'ssai-api-key.txt' in backend
+assert not list((root/'app/src/main').rglob('ssai-api-key.txt')), 'Never commit the generated credential asset'
