@@ -34,7 +34,7 @@ def exercise(page):
         page.locator('textarea[aria-label="SSAI에게 질문"]').wait_for()
         chat_nav=page.locator('.ssai-chat-nav')
         expect(chat_nav).to_be_visible()
-        assert chat_nav.locator('a').count()==4
+        assert chat_nav.locator('a').all_inner_texts()==['홈','액션','받기','부캐']
         nav_box=chat_nav.bounding_box()
         foot_box=page.locator('.lesson-ui .foot5').bounding_box()
         assert nav_box and foot_box and foot_box['y']+foot_box['height']<=nav_box['y']+1,(foot_box,nav_box)
@@ -74,7 +74,7 @@ def exercise(page):
             page.evaluate('window.scrollTo(0,0)')
             owner_nav=page.locator('nav')
             expect(owner_nav).to_be_visible()
-            assert owner_nav.locator('button').count()==4
+            assert owner_nav.locator('button').all_inner_texts()==['홈','액션','받기','부캐']
             before=owner_nav.bounding_box()
             assert before and abs(before['y']+before['height']-844)<2,(width,route,before)
             if page.evaluate('document.documentElement.scrollHeight>innerHeight'):

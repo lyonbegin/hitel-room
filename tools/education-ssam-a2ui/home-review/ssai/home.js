@@ -77,7 +77,7 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
  function topicView(){
   if(category<0)return showcase()
   const [name,photo,ic,items]=topics[category]
-  return '<section class="ev-topic">'+pick(category,0,img(photo)+'<small>'+name+'</small><b>'+E(items[0])+'</b><span>SSAI로 시작'+icon('next')+'</span>','ev-banner')+
+  return '<section class="ev-topic">'+pick(category,0,img(photo)+'<small>'+name+'</small><b>'+E(items[0])+'</b><span>액션으로 시작'+icon('next')+'</span>','ev-banner')+
     items.slice(1).map((_,j)=>request(category,j+1)).join('')+'</section>'
  }
  function recent(){
@@ -116,7 +116,7 @@ function SSAIHome({state,go,save,render,route,show,close,toast,E,B,icon,buddy,de
    rows.slice(0,4).map(r=>'<button data-chat="'+E(r.id)+'" class="ev-row"><span>'+E(r.text)+'<small>'+E(r.watch?r.summary||r.status:'저장한 조건')+'</small></span>'+icon('next')+'</button>').join('')+
    (rows.length?'':[0,3,4].map(j=>request(16,j)).join(''))+
    '<p class="ev-hint">홈을 열면 예시 공고를 다시 확인해요. 다른 조건은 대화에 저장해요.</p>'+
-   heading('나를 대신하는 AI')+'<div class="ev-pair">'+B(icon('phone')+'나의 ARS','go:ars')+B(icon('chat')+'나의 AI 상담','go:consult')+'</div>'
+   heading('나를 대신하는 AI')+'<div class="ev-pair">'+B(icon('receive')+'받기','go:ars')+B(icon('agent')+'부캐 에이전트','go:consult')+'</div>'
  }
  function directory(){
   return heading('전체 분야','<small>17개 분야 · 102가지 요청</small>')+'<div id="ev-directory">'+topics.map(([name,,k],i)=>B(icon(k)+name,'h:group:'+i)).join('')+'</div>'

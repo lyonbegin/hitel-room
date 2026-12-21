@@ -34,7 +34,7 @@ function mock(kind,value){
 function send(id,values,index){check('id="'+id+'"');handlers.submit({preventDefault(){},target:{id,values,dataset:{index,ref:index}}});flush()}
 function path(r){location.hash=r;flush()}
 function saved(){return JSON.parse(storage['ssai.review.v2'])}
-check('나의 AI 상담');check('무엇을 해 드릴까요?');check('인천공항');check('전화 통역');check('media/man.jpg')
+check('부캐 에이전트');check('무엇을 해 드릴까요?');check('인천공항');check('전화 통역');check('media/man.jpg')
 const tutor='./chat/?ssam=1'
 const C=vm.runInContext('SSAIChat',context)
 const catalog=vm.runInContext('TASKS',context)
@@ -192,7 +192,7 @@ click('bulk:차단','apply:차단','filter:차단');check('네이버 지도');ch
 assert.deepEqual(saved().permissions,{'0-0':'차단','0-1':'차단'})
 path('settings');handlers.change({target:{id:'role',value:1,dataset:{}}});click('go:apps','filter:차단');check('해당하는 앱이 없습니다')
 for(let i=0;i<13;i++){path('setting/'+i);check('<details>')}
-path('home');mock('action','setup');click('go:settings','clear','reset');check('나의 AI 상담')
+path('home');mock('action','setup');click('go:settings','clear','reset');check('부캐 에이전트')
 assert.equal(saved().agents.length,4)
 console.log('PASS',count,'events; 13 setting groups; isolated SSAI history')
 const A=vm.runInContext('Academy',context)

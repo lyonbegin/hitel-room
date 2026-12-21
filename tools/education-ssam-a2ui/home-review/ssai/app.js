@@ -6,6 +6,7 @@ const E=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt
 const paths={
  home:'M3 10 12 2l9 8v11h-6v-8H9v8H3Z',chat:'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V5Z M8 11h.1m4 0h.1m4 0h.1',
  phone:'M7 3H4c-3 1 0 9 4 13s12 7 13 4v-4l-5-2-2 2q-4-2-6-6l2-2Z M14 3q7 0 7 7m-7-3q3 0 3 3',
+ receive:'M4 3h3.5L10 9l-2.5 2Q10 16 15 18l2-2.5 4 2.5v2.5q0 2.5-5 0.5Q5 17 2.5 6Q2 3 4 3Z M13 9l2.2-6 2.2 6M14 7h2.5M20.5 3v6',agent:'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2M20 3l.75 2.25L23 6l-2.25.75L20 9l-.75-2.25L17 6l2.25-.75Z',
  bell:'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6',menu:'M3 5h18M3 12h18M3 19h18',
  search:'M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0m-2 6 6 6', back:'M15 4 7 12l8 8',next:'M9 4l8 8-8 8',
  bag:'M3 7h18v14H3zM8 7V3h8v4M3 13h18M11 13v2h2v-2',book:'M3 5q4-2 9 0 5-2 9 0v15q-4-2-9 0-5-2-9 0ZM12 5v15',
@@ -98,7 +99,7 @@ function go(r){
  if(route()===r)render();else location.hash=r
 }
 const status=s=>'<span class="badge">'+E(s)+'</span>'
-const navItems=[['홈','home','home'],['SSAI','chat','buddy'],['나의 ARS','ars','phone'],['나의 AI 상담','consult','chat']]
+const navItems=[['홈','home','home'],['액션','chat','buddy'],['받기','ars','receive'],['부캐','consult','agent']]
 const navMark='<span class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
 function drawNav(active){
  nav.hidden=active==='guest'
@@ -127,7 +128,7 @@ function settings(){
 }
 function setting(i){
  const [name,desc,list]=SETTINGS[i]
- return head(name,'settings','')+wrap(empty(desc)+(i===6?pair(goto('나의 ARS','ars','btn light'),goto('상담사 관리','agents','btn light')):'')+
+ return head(name,'settings','')+wrap(empty(desc)+(i===6?pair(goto('받기','ars','btn light'),goto('부캐 관리','agents','btn light')):'')+
  '<small>세부 설정 항목 미리보기</small>'+list.map(([n,items,desc])=>'<details><summary>'+E(n)+'</summary><p>'+E(items.join(' · '))+'</p><small>'+E(desc)+'</small></details>').join(''))
 }
 const permission=i=>S.permissions[S.role+'-'+i]||'매번 확인'
@@ -158,7 +159,7 @@ function render(){
  else if(r==='apps')body=appView()
  else if(r==='setting'&&SETTINGS[i])body=setting(i)
  else body=hub.home()
- screen.classList.toggle('guest',tab==='guest');screen.classList.toggle('ars-mobile',tab==='ars'||(r==='case'&&!!S.records.find(x=>x.id===id)?.line));screen.innerHTML=body;screen.setAttribute?.('data-screen-route',r);drawNav(tab);window.scrollTo(0,0)
+ screen.classList.toggle('guest',tab==='guest');screen.classList.toggle('ars-mobile',tab==='ars'||tab==='consult'||(r==='case'&&!!S.records.find(x=>x.id===id)?.line));screen.innerHTML=body;screen.setAttribute?.('data-screen-route',r);drawNav(tab);window.scrollTo(0,0)
 }
 
 document.addEventListener('change',e=>{
@@ -195,7 +196,7 @@ function act(action){
  if(!selected.size)return toast('먼저 앱을 선택해 주세요.')
  return show(roles[S.role]+' · '+x,[...selected].map(id=>empty(apps[id][0]+' · '+apps[id][2])).join('')+B('선택한 앱에 적용','apply:'+x,'btn full'))
  case 'apply':selected.forEach(id=>S.permissions[S.role+'-'+id]=x);selected.clear();break
- case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 상담사와 대화가 지워집니다.')+B('초기화','reset','btn full'))
+ case 'clear':return show('체험 데이터 초기화',empty('이 기기에서 만든 SSAI 체험용 부캐와 대화가 지워집니다.')+B('초기화','reset','btn full'))
  case 'reset':SSAIChat.reset();S=initial();desk.clear();hub.reset();selected.clear();save();return go('home')
  default:return
  }

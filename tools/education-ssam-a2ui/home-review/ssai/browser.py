@@ -39,7 +39,7 @@ with sync_playwright() as p:
                 goto(path)
                 page.evaluate("document.fonts.ready")
                 assert page.evaluate("document.body.scrollWidth <= innerWidth"),(path,width)
-                if path in ('ars','connections','log'):
+                if path!='visit/gang':
                     assert page.locator('main').bounding_box()['width'] <= min(width,520)+1,(path,width)
                     assert page.locator('nav').bounding_box()['width'] <= min(width,520)+1,(path,width)
                     assert page.locator('main').evaluate("(el)=>el.classList.contains('ars-mobile')")
@@ -49,7 +49,13 @@ with sync_playwright() as p:
                     assert page.locator('.ars-overview').bounding_box()['y'] < page.locator('.ars-channels').bounding_box()['y']
                     assert page.locator('.ars-channels .d-row').count()==4
                     assert page.locator('.ars-metric strong').all_text_contents()==['0','0','0']
-        print('PASS desktop/mobile 6 widths × 14 routes; ARS always mobile single column',flush=True)
+                    assert page.locator('.d-tabs button').all_inner_texts()==['수신 관리','응대 기록']
+                if path=='consult':
+                    assert page.locator('.st-start').count()==1
+                    assert page.locator('.st-summary').count()==0
+                if path=='edit/new':
+                    assert not page.locator('.d-form details').evaluate('(el)=>el.open')
+        print('PASS desktop/mobile 6 widths × 14 routes; receive and agent screens always mobile single column',flush=True)
         goto('ars')
         page.route('**/ssai/chat/?ssam=1',lambda r:r.fulfill(body='SSAI draft destination'))
         page.locator('#d-arsAsk input').fill('택배는 문 앞에 두라고 해 줘')

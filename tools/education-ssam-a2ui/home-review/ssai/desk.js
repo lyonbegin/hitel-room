@@ -51,8 +51,8 @@ function fail(msg){
  if(error){error.textContent=msg;error.scrollIntoView({block:'nearest'})}else toast(msg)
 }
 const ask=(t,msg,b,a)=>popup(t,note(msg)+btn(b,a,'d-primary warn'))
-const arsTabs=[['ars','수신 경로'],['connections','내 AI 연결'],['log','응대 기록']]
-const aiTabs=[['consult','오늘'],['agents','내 상담사'],['history','상담 내역']]
+const arsTabs=[['ars','수신 관리'],['log','응대 기록']]
+const aiTabs=[['consult','홈'],['agents','내 부캐'],['history','업무 기록']]
 const tabs=(arr,tab)=>'<div class="d-tabs">'+arr.map(([r,t])=>btn(t,'to:'+r,r===tab?'active':'')).join('')+'</div>'
 const columns=(left,right)=>'<div class="d-cols"><div>'+left+'</div><div>'+right+'</div></div>'
 function frame(name,body,back='',right='',group='',tab=''){
@@ -68,17 +68,19 @@ function ars(){
  const ordered=[...records].sort((a,b)=>b.time-a.time)
  const pending=ordered.filter(r=>r.pending),closed=records.filter(r=>r.closed)
  const active=allAgents(l).filter(a=>a.active)
+ const own=active.filter(a=>!Academy.sample(a)),demo=active.filter(Academy.sample)
+ const assigned=own.length+'개 내 부캐'+(demo.length?' · 예시 '+demo.length+'개':'')
  const mailbox=records.filter(r=>r.line===l.id&&r.pending)
  const enabled=lines.filter(x=>x.on).length
  const metric=(label,n,action)=>btn('<strong>'+n+'</strong><span>'+E(label)+'</span>',action,'ars-metric')
- const hero='<section class="ars-overview"><div class="ars-hero-top"><span class="ars-orb">'+I('star')+'</span><div><small>나의 AI 비서 · 체험</small><h2>'+ (enabled?'연락을 대신 받을 준비가 됐어요':'응대가 모두 꺼져 있어요')+'</h2></div></div>'+
+ const hero='<section class="ars-overview"><div class="ars-hero-top"><span class="ars-orb">'+I('star')+'</span><div><small>전화 · 메시지 응대</small><h2>'+ (enabled?'연락을 대신 받아요':'응대가 모두 꺼져 있어요')+'</h2></div></div>'+
  '<p>응대 설정 '+enabled+' / '+lines.length+'개 켜짐 · 실제 전화·메신저 미연결</p>'+
  '<div class="ars-metrics">'+metric('받은 연락',records.length,'arsRecords:all')+metric('처리 완료',closed.length,'arsRecords:closed')+metric('확인 필요',pending.length,'arsRecords:pending')+'</div></section>'
  const inbox=section('확인할 연락'+(pending.length?' '+pending.length+'건':''),link('전체 기록','arsRecords:all'))+
  '<div class="d-card ars-inbox">'+(pending.length?pending.slice(0,3).map(recordRow).join(''):'<div class="ars-empty"><span class="ars-empty-icon">'+I('check')+'</span><div><b>확인할 연락이 없어요</b><small>새로운 접수와 연결 요청이 여기에 표시됩니다.</small></div></div>')+
  (pending.length>3?link('확인할 연락 모두 보기','arsRecords:pending'):'')+'</div>'
  const channels=section('나의 연락 수단',link(I('add')+'경로 추가','newLine'))+
- '<div class="d-card ars-channels">'+lines.map(x=>row(x.name,x.type+' · '+(x.on?whenText(x):'응대 꺼짐'),'selectRoute:'+x.id,'<span class="ars-channel-icon">'+I(lineIcon(x))+'</span>',chip(x.on?'설정 켜짐':'꺼짐',x.on?'':'gray')+(x.id===l.id?I('check'):I('next')))).join('')+'</div>'
+ '<div class="d-card ars-channels">'+lines.map(x=>row(x.name,x.type+(['mobile','store','finance','insta'].includes(x.id)?' · 예시':'')+' · '+(x.on?whenText(x):'응대 꺼짐'),'selectRoute:'+x.id,'<span class="ars-channel-icon">'+I(lineIcon(x))+'</span>',chip(x.on?'설정 켜짐':'꺼짐',x.on?'':'gray')+(x.id===l.id?I('check'):I('next')))).join('')+'</div>'
  const picker='<div class="d-routebar ars-routebar">'+btn(I(lineIcon(l))+'<span>'+E(l.name)+'</span>'+I('down'),'picker','d-pick')+link('경로 설정','line:'+l.id)+'</div>'
  const signal='<section class="d-signal"><div class="d-between"><span>'+E(l.type)+'　'+E(l.address||'주소 미지정')+'</span>'+btn('<i></i>'+(l.on?'응대 켜짐':'응대 꺼짐'),'power:'+l.id,'d-switch '+(l.on?'':'off'))+'</div>'+
  '<div class="d-greet">'+I('voice')+'<p>'+E(l.greeting)+'</p></div>'+
@@ -91,18 +93,18 @@ function ars(){
  '<div class="d-card ars-settings">'+
  row('응대 시간 및 첫인사',whenText(l)+' · '+labels[l.mode],'line:'+l.id,I('time'))+
  row('일상 응대 규칙',l.rules.filter(r=>r.on).length+'개 사용 중','rules:'+l.id,I('shield'))+
- row('전문 AI 연결',active.length+'개 응대 중','assign:'+l.id,I('flow'))+
- row('이 경로의 응대 기록',mailbox.length?'확인할 연락 '+mailbox.length+'건':'전체 기록 보기','logs:'+l.id,I('chat'))+'</div>'
+ row('부캐에게 맡길 연락',assigned,'assign:'+l.id,I('flow'))+
+ row('이 경로의 응대 기록',mailbox.length?'확인할 연락 '+mailbox.length+'건':'전체 기록 보기','logs:'+l.id,I('chat'))+row('수신 경로별 부캐','모든 경로의 배정을 한눈에 보기','to:connections',I('flow'))+'</div>'
  const menu=section('번호 메뉴',link('추가','item:'+l.id))+
  '<details class="ars-fold"><summary>'+I('menu2')+'<span><b>상대방이 선택할 메뉴</b><small>'+l.items.length+'개 번호 · 하위 메뉴 편집</small></span>'+I('down')+'</summary>'+
  '<div class="d-card d-menu">'+(l.items.length?l.items.map(m=>menuRow(l,m)).join(''):blank('등록한 번호가 없습니다.','일상 응대와 메시지 접수는 계속 사용할 수 있습니다.'))+add('번호 또는 하위 메뉴 추가','item:'+l.id)+'</div></details>'+
  '<details class="ars-fold"><summary>'+I('shield')+'<span><b>등록된 응대 규칙</b><small>'+l.rules.length+'개 상황별 규칙</small></span>'+I('down')+'</summary>'+
  '<div class="d-card">'+(l.rules.length?l.rules.map(r=>row(r.name,M.ops[r.to],'rule:'+l.id+':'+r.id,'<span class="d-dot '+(r.on?'':'off')+'"></span>',r.on?I('next'):chip('꺼짐','gray'))).join(''):row('일상 응대 추가','상담사 없이 안내하거나 용건을 접수합니다.','rule:'+l.id,I('add')))+'</div></details>'+
- '<details class="ars-fold"><summary>'+I('flow')+'<span><b>연결한 AI '+active.length+'개</b><small>상담사 자세히 보기</small></span>'+I('down')+'</summary><div class="d-card">'+
- (allAgents(l).map(a=>row(a.name,a.active?a.work:'일시정지','to:agent/'+a.id,mark(a,true))).join('')||info('상담사 없이도 용건을 받을 수 있습니다.'))+'</div></details>'+
+ '<details class="ars-fold"><summary>'+I('flow')+'<span><b>배정된 부캐</b><small>'+E(assigned)+'</small></span>'+I('down')+'</summary><div class="d-card">'+
+ (allAgents(l).map(a=>row(a.name,(Academy.sample(a)?'예시 · ':'')+(a.active?a.work:'일시정지'),'to:agent/'+a.id,mark(a,true))).join('')||info('상담사 없이도 용건을 받을 수 있습니다.'))+'</div></details>'+
  '<div class="d-card ars-settings">'+row('공개 메뉴 QR','방문자에게 메뉴 공유','shareLine:'+l.id,I('grid'))+
  row((l.listed??['store','finance'].includes(l.id))?'홈 검색에서 숨기기':'홈 검색에 공개','이 경로의 공개 설정','listing:'+l.id+':ars',I('search'))+'</div>'
- return frame('나의 ARS',hero+inbox+channels+picker+signal+assistant+settings+menu+
+ return frame('받기',hero+inbox+channels+picker+signal+assistant+settings+menu+
  info('연습 기록과 설정은 현재 브라우저에만 저장됩니다. 실제 수신·발신 및 외부 업무 실행은 연결되지 않았습니다.'),'','','ars','ars')
 }
 function allAgents(l){return S().agents.filter(a=>M.routes(S(),a).includes(l))}
@@ -173,26 +175,26 @@ function editRule(l,id){
  area('먼저 안내할 내용','text',r.text,'상대방이 들을 내용을 입력해 주세요.',true)+check('이 규칙 사용','on',r.on),'규칙 저장',l.id+':'+(id||''))+(id?danger('규칙 삭제','dropRule:'+l.id+':'+id):''))
 }
 function connections(){
- return frame('나의 ARS',section('AI별 수신 경로',goBtn(I('add')+'AI 만들기','edit/new'))+info('한 AI를 여러 곳에 연결할 수 있습니다. 각 경로에서 선택한 AI만 상대방에게 보입니다.')+
- '<div class="d-grid">'+S().agents.filter(Academy.version).map(a=>{
- const links=M.routes(S(),a)
- return '<section class="d-card d-unit">'+row(a.name,a.active?a.work:'일시정지','to:agent/'+a.id,mark(a))+
- '<div class="d-tags">'+(links.map(l=>btn(E(l.name)+(l.on?'':' · 꺼짐'),'choose:'+l.id,'d-chip')).join('')||chip('연결된 경로 없음','gray'))+'</div>'+secondary(I('flow')+'연결 경로 편집','connect:'+a.id)+'</section>'
- }).join('')+'</div>'+(!S().agents.some(Academy.version)?blank('상담사를 만들어 주세요.','상담사가 없어도 일상 응대는 작동합니다.'):''),
- '','','ars','connections')
+ return frame('수신 경로별 부캐',info('연락이 들어온 경로마다 응대할 부캐를 선택합니다. 예시는 연습용입니다.')+
+ '<div class="d-grid">'+S().lines.map(l=>{
+ const own=allAgents(l).filter(a=>!Academy.sample(a)),demo=allAgents(l).filter(Academy.sample)
+ return '<section class="d-card d-unit">'+row(l.name,l.type+' · '+(l.on?'설정 켜짐':'꺼짐'),'choose:'+l.id,I(lineIcon(l)))+
+ info(own.length?own.map(a=>a.name).join(' · '):'배정한 내 부캐 없음')+(demo.length?info('예시 · '+demo.map(a=>a.name).join(' · ')):'')+
+ secondary(I('flow')+'응대할 부캐 선택','assign:'+l.id)+'</section>'
+ }).join('')+'</div>'+goBtn('부캐 만들기','edit/new'),'ars')
 }
 function assignment(l,a){
  const choices=l?S().agents.filter(Academy.version):S().lines
- popup(l?l.name+'에 연결할 AI':a.name+'의 수신 경로',form('d-assign',choices.map(x=>{
+ popup(l?l.name+'의 응대 부캐':a.name+'의 수신 경로',form('d-assign',choices.map(x=>{
  const ai=l?x:a,route=l||x,yes=M.routes(S(),ai).includes(route)
- return check(x.name+((l?!x.active:!x.on)?' · 중지':''),'ids',yes,x.id)
- }).join('')+info('추가하면 첫 단계의 빈 번호에 배치됩니다. 체크를 해제하면 해당 경로의 하위 메뉴와 바로 연결에서도 제거됩니다.'),'연결 저장',(l?'l:'+l.id:'a:'+a.id))+(l?goBtn('새 AI 상담사 만들기','edit/new'):''))
+ return check(x.name+(l&&Academy.sample(x)?' · 예시':'')+((l?!x.active:!x.on)?' · 중지':''),'ids',yes,x.id)
+ }).join('')+info('추가하면 첫 단계의 빈 번호에 배치됩니다. 체크를 해제하면 해당 경로의 하위 메뉴와 바로 연결에서도 제거됩니다.'),'연결 저장',(l?'l:'+l.id:'a:'+a.id))+(l?goBtn('부캐 만들기','edit/new'):''))
 }
 const studio=ConsultationStudio({S,M,agent,record,line,route,persist,go,render,toast,popup,fail,ask,frame,columns,section,info,note,blank,row,mark,I,E,chip,btn,link,primary,secondary,danger,input,sel,area,check,form,recordRow,date:n=>date(n),trial:()=>trial,step,close,$})
 function library(){
- return frame('나의 AI 상담',section('상담사별 자료 관리')+S().agents.map(a=>
+ return frame('부캐 에이전트',section('부캐별 자료 관리')+S().agents.map(a=>
  row(Academy.edit(a).name,'전체 '+Academy.edit(a).docs.length+'개 · 전체 공개 '+Academy.edit(a).docs.filter(d=>d.visible&&d.enabled).length+'개','to:docs/'+a.id,mark(a,true))).join('')+
- info('자료는 상담사별로 따로 검색됩니다. 공개 설정한 내용만 방문자 미리보기에서 열립니다.'),'','','consult','agents')
+ info('자료는 부캐별로 따로 검색됩니다. 공개 설정한 내용만 방문자 미리보기에서 열립니다.'),'','','consult','agents')
 }
 async function importFile(el){
  const f=el.files[0],form=el.form,status=$('d-uploadNote')
@@ -422,7 +424,7 @@ function guestBody(l){
 }
 function guest(){
  const v=trial,l=v&&v.line?line(v.line):null
- if(!v||v.line&&!l)return frame('테스트 종료',blank('수신 테스트를 다시 시작해 주세요.')+goBtn('나의 ARS로','ars'),'',chip('체험'))
+ if(!v||v.line&&!l)return frame('테스트 종료',blank('수신 테스트를 다시 시작해 주세요.')+goBtn('받기로','ars'),'',chip('체험'))
  const takingMessage=v.outside&&v.step==='message'&&l?.on&&l.outside==='message'
  if(!takingMessage&&v.step!=='talk'&&v.step!=='done'&&v.line&&(v.agent&&(!agent(v.agent)?.active||!allAgents(l).includes(agent(v.agent)))||!l.on||!M.allowed(l,v.iso,v.missed))){
   v.step='outside';v.inactive=!l.on||l.outside==='skip'||!!v.agent
@@ -435,7 +437,7 @@ function history(only){
  const data=S().records.filter(r=>(only?r.agent:r.line)&&(!filterLine||filterLine===r.line)&&(!filterAgent||filterAgent===r.agent))
  const rows=data.filter(r=>(historyFilter==='전체'||(historyFilter==='확인 필요'?r.pending:r.closed))&&(!search||[r.intent,r.channel,r.sender,r.message,r.ai,r.contact,...r.trail].some(x=>M.normalize(x).includes(M.normalize(search)))))
  const filters=only?sel('상담사','agent',{'':'모든 상담사',...Object.fromEntries(S().agents.map(a=>[a.id,a.name]))},filterAgent):sel('경로','line',{'':'모든 경로',...Object.fromEntries(S().lines.map(l=>[l.id,l.name]))},filterLine)
- return frame(only?'나의 AI 상담':'나의 ARS',
+ return frame(only?'부캐 에이전트':'받기',
  info('연습 기록 · 운영 통계에서 제외됩니다.')+section('확인할 연락 '+data.filter(r=>r.pending).length+'건',link('필터 초기화','resetFilters'))+
  form('d-recordSearch',pair(filters,input('검색','q',search,'용건, 이름')),'기록 찾기')+
  '<div class="d-filters">'+['전체','확인 필요','처리 완료'].map(t=>btn(t,'status:'+t,historyFilter===t?'active':'')).join('')+'</div>'+
@@ -487,7 +489,7 @@ function draw(path){
  case 'library':return ai(library())
  case 'docs':return ai(a?docs(a):library())
  case 'visitor':return visitor(guest())
- case 'preview':return visitor(frame('이전 버전 링크',info('새 상담사 관리에서 미리보기를 다시 열어 주세요.')+goBtn('상담사 관리','consult'),'',chip('체험')))
+ case 'preview':return visitor(frame('이전 버전 링크',info('새 부캐 관리에서 미리보기를 다시 열어 주세요.')+goBtn('부캐 관리','consult'),'',chip('체험')))
  case 'card':return visitor(publicCard(id||''))
  }
 }
@@ -506,7 +508,7 @@ function submit(f,data,val){
  switch(f.id){
  case 'd-arsAsk':{
   if(!l||!val('request'))return fail('응대 방법을 입력해 주세요.')
-  return openTutor('','',false,'나의 ARS '+l.name+' ('+l.type+') 응대 설정을 검토해 줘. 현재 응대 시점은 '+whenText(l)+', 방식은 '+labels[l.mode]+'입니다. 요청: '+val('request')+'\n실제 설정 변경은 하지 말고 응대 규칙과 권한, 필요한 확인 사항을 제안해 줘.')
+  return openTutor('','',false,'받기 '+l.name+' ('+l.type+') 응대 설정을 검토해 줘. 현재 응대 시점은 '+whenText(l)+', 방식은 '+labels[l.mode]+'입니다. 요청: '+val('request')+'\n실제 설정 변경은 하지 말고 응대 규칙과 권한, 필요한 확인 사항을 제안해 줘.')
  }
  case 'd-line':{
   const v={...fields('name','type','address','when','start','end','mode','greeting','away','outside','fallback','visualName','note'),days:data.getAll('day').map(Number),showMessage:has('showMessage'),showOwner:has('showOwner'),direct:val('mode')==='direct'?val('direct'):''}

@@ -21,7 +21,7 @@ const byId=id=>S().records.find(r=>r.id===id)
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 const phase=(a,active)=>'<div class="st-steps">'+[['teach','가르치기'],['docs','자료'],['exam','시험'],['review','적용']].map(([r,t],i)=>btn('<i>'+(i+1)+'</i>'+t,action(r,a),r===active?'current':'')).join('')+'</div>'
 const heading=(a,where)=>'<div class="st-context">'+mark(a,true)+'<strong>'+E(D(a).name)+'</strong>'+chip(ver(a),'gray')+'</div>'+phase(a,where)
-let training=false, group='내 상담사',filter='전체',proposal=null
+let training=false, group='내 부캐',filter='전체',proposal=null
 function dashboard(){
  const own=S().agents.filter(a=>!A.sample(a))
  const records=S().records.filter(r=>r.agent&&source(r)===training)
@@ -33,29 +33,29 @@ function dashboard(){
  '<div class="st-counts">'+['승인 대기','직접 연결','근거 부족'].map(t=>'<span>'+t+' <b>'+attention.filter(r=>reason(r)===t).length+'</b></span>').join('')+'</div></section>'+
  list(attention,'지금 확인할 요청이 없습니다.')+section('진행 중인 상담',chip((training?'연습 완료 ':'오늘 업무 완료 ' )+done.length+'건','gray'))+
  list(open.filter(r=>!r.pending),'AI가 응대 중인 상담이 없습니다.')+
- row('답변을 보완할 질문', '미해결 문의와 수정한 답변을 상담사별로 확인해요.','to:improve',I('book'))
- const right=section(own.length?'내 상담사':'첫 상담사를 만들어 보세요',own.length?link('모두 보기','to:agents'):'')+
+ row('답변을 보완할 질문', '미해결 문의와 수정한 답변을 부캐별로 확인해요.','to:improve',I('book'))
+ const right=(own.length?section('내 부캐',link('모두 보기','to:agents')):'')+
  (own.length?own.slice(-3).reverse().map(a=>row(D(a).name,label(a)+' · '+(a.draft?status(a):a.work),action('agent',a),mark(a,true))).join(''):
- '<div class="st-start">'+I('chat')+'<b>어떤 일을 맡기고 싶으세요?</b>'+info('한 문장으로 시작해 보세요. 필요한 질문과 업무 범위를 검토한 뒤 직접 시험할 수 있어요.')+secondary('맡길 일부터 입력하기','to:edit/new')+'</div>')+
+ '<div class="st-start">'+I('agent')+'<b>나를 대신하는 부캐를 만들어 보세요</b>'+info('예약 접수, 고객 안내, 문의 응대처럼 반복되는 일을 맡기고 나만의 규칙과 자료를 가르쳐 보세요.')+primary('부캐 만들기','to:edit/new')+'</div>')+
  section('연습 공간',chip('통계 제외','gray'))+
  box(row(training?'운영 현황으로 돌아가기':'연습 현황 보기',training?'연습 기록 숨기기':'연습 상담으로 오늘 화면 확인하기','practice',I('flow'))+row('강남점 예약 AI로 연습하기','규칙을 가르치고 가상 고객으로 시험해 보세요.',agent('gang')?'to:teach/gang':'examples',I('play'))+
- row('예시 상담사 보기','매장 · 주식 자료 · 보험 안내','examples',I('profile'))+
+ row('예시 부캐 보기','매장 · 주식 자료 · 보험 안내','examples',I('profile'))+
  row('연습 상담 '+practice.length+'건','ARS와 방문자 시험 기록','to:history',I('time')))
- return frame('나의 AI 상담',columns(left,right)+info('체험 모드에서는 예시와 연습 상담만 생성됩니다. 실제 상담 집계에는 포함되지 않습니다.'),'',btn(I('add')+'AI 만들기','to:edit/new','st-create'),'consult','consult')
+ return frame('부캐 에이전트',right+((own.length||training)?left:'')+info('체험 모드에서는 예시와 연습 상담만 생성됩니다. 실제 상담 집계에는 포함되지 않습니다.'),'',own.length?btn(I('add')+'부캐 만들기','to:edit/new','st-create'):'','consult','consult')
 }
 function agents(){
- const all=S().agents.filter(a=>A.sample(a)===(group==='예시 상담사'))
+ const all=S().agents.filter(a=>A.sample(a)===(group==='예시 부캐'))
  const matches=all.filter(a=>filter==='전체'||(filter==='운영 중'?a.active:filter==='초안'?a.draft:filter==='일시정지'?V(a)&&!a.active:!M.routes(S(),a).length))
- return frame('나의 AI 상담',
- '<div class="d-routebar">'+choice(['내 상담사','예시 상담사'],group,'stGroup')+primary(I('add')+'만들기','to:edit/new')+'</div>'+
+ return frame('부캐 에이전트',
+ '<div class="d-routebar">'+choice(['내 부캐','예시 부캐'],group,'stGroup')+primary(I('add')+'부캐 만들기','to:edit/new')+'</div>'+
  choice(['전체','운영 중','초안','일시정지','미연결'],filter,'stFilter')+
  '<div class="d-grid">'+matches.map(a=>{
   const d=D(a),n=pending(a).length
   return box(row(d.name,d.work,action('agent',a),mark(a))+
-  tags(chip(label(a),a.active?'':'gray'),a.draft?chip(status(a),'orange'):'',expiring(a)?chip('만료 · 재시험 필요','orange'):'')+
+  tags(A.sample(a)?chip('예시 · 연습용','gray'):'',chip(label(a),a.active?'':'gray'),a.draft?chip(status(a),'orange'):'',expiring(a)?chip('만료 · 재시험 필요','orange'):'')+
   info(routes(a)+'\n'+(a.edited?'마지막 교육 '+date(a.edited):'교육 기록 없음')+' · 연습 중 '+n+'건')+
   pair(secondary('가르치기',action('teach',a)),secondary('자료 '+d.docs.length+'개',action('docs',a))))
- }).join('')+'</div>'+(!matches.length?blank('표시할 상담사가 없습니다.','필터를 바꾸거나 새로 만들어 주세요.'):'')+
+ }).join('')+'</div>'+(!matches.length?blank('표시할 부캐가 없습니다.','필터를 바꾸거나 새로 만들어 주세요.'):'')+
  link('전체 지식 자료 보기','to:library'),'','','consult','agents')
 }
 function manage(a){
@@ -68,25 +68,25 @@ function manage(a){
  row('교육 결과 시험','답변과 행동을 따로 확인합니다.',action('exam',a),I('play'))+
  row('변경 검토 및 버전 복구',live?label(a):'시험 후 공개',action('review',a),I('check')))+
  secondary('프로필 · 질문 · 권한 편집',action('edit',a))+link('자료 추가','doc:'+a.id)
- const right=section('운영과 연결')+(live?
+ const right=section('운영과 공개')+(live?
  box(info(a.name+' · '+(a.owner||a.work))+primary('방문자 미리보기','direct:'+a.id)+
  pair(secondary('전용 주소','visitLink:'+a.id),secondary('안내 카드 QR','share:'+a.id))+
  secondary((a.listed??A.sample(a))?'홈 검색에서 숨기기':'홈 검색에 공개','listing:'+a.id+':ai')+
- row('나의 ARS에 연결',routes(a),'connect:'+a.id,I('flow'))+
+ row('받기에서 응대 맡기기',routes(a),'connect:'+a.id,I('flow'))+
  row('상담 내역','미완료 '+pending(a).length+'건','agentLog:'+a.id,I('time'))+
  secondary(a.active?'일시정지':'다시 사용','toggle:'+a.id)+
  secondary(a.offline?'기기 연결 복구':'오프라인 상황 시험','offline:'+a.id)):
  note('초안은 운영자만 시험할 수 있어요. 적용 후에 방문자와 ARS를 연결할 수 있습니다.'))+
- section('관리')+secondary('새 초안으로 복제','clone:'+a.id)+danger('상담사 삭제','dropAgent:'+a.id)
- return frame('상담사 관리',columns(left,right),'agents')
+ section('관리')+secondary('새 초안으로 복제','clone:'+a.id)+danger('부캐 삭제','dropAgent:'+a.id)
+ return frame('부캐 관리',columns(left,right),'agents')
 }
 function setup(a){
  const d=a?D(a):A.snapshot(M.advisor('','','기타','','','안녕하세요. 무엇을 도와드릴까요?'))
  const left=section('어떤 일을 대신할까요?')+
  area('내가 맡길 일','work',d.work,'강남점 예약을 받고 단체석은 제 확인을 거쳐 안내해 주세요.',true,300)+
  btn(I('edit')+'입력한 내용으로 제안받기','suggest','d-add')+
- section('상담사 소개')+input('상담사 이름','name',d.name,'예) 강남점 예약 AI',true,32)+
- input('누구를 대신하나요?','owner',d.owner,'강남점 / 식당 운영자')+sel('분야','kind',M.kinds,d.kind)+
+ section('부캐 소개')+input('부캐 이름','name',d.name,'예) 강남점 예약 AI',true,32)
+ const detail= input('누구를 대신하나요?','owner',d.owner,'강남점 / 식당 운영자')+sel('분야','kind',M.kinds,d.kind)+
  input('ARS에서 찾을 단어','keywords',d.keywords,'예약, 단체석',false,180)+area('첫인사','hello',d.hello)+
  sel('말투','style',['정중하고 간결하게','차분하고 자세하게','밝고 친근하게'],d.style)
  const right=section('질문과 업무 권한')+
@@ -96,7 +96,7 @@ function setup(a){
  area('내부 지침','instruction',d.instruction,'담당 범위와 주의할 사항',false,1800)+
  '<div class="d-days">'+chip('채팅 기본')+['자료','음성','영상'].map(t=>check(t,'media',d.media.includes(t),t)).join('')+'</div>'+
  info('이름과 업무만 입력해도 저장됩니다. 적용 전까지 현재 상담은 그대로 유지됩니다.')
- return frame(a?'프로필 편집':'상담사 만들기',form('d-agent',columns(left,right),'초안 저장하고 가르치기',a?.id||''),a?'agent/'+a.id:'consult',chip('비공개 초안'))
+ return frame(a?'프로필 편집':'부캐 만들기',form('d-agent',left+fold('세부 역할과 권한',detail+right,!!a),'초안 저장하고 가르치기',a?.id||''),a?'agent/'+a.id:'consult',chip('비공개 초안'))
 }
 function bubble(who,text,me=false){
  return '<div class="st-bubble '+(me?'mine':'')+'"><small>'+E(who)+'</small><p>'+E(text)+'</p></div>'
@@ -120,7 +120,7 @@ function teach(a){
  info('소유자 교육 모드 · 이 기기에서 문장을 규칙으로 정리합니다.')
  const right=p&&!p.askTime?ruleForm(a,p):section('교육한 규칙',chip(d.rules.length+'개'))+
  (d.rules.map((r,i)=>box(row((i+1)+'. '+A.condition(r),r.action+' · '+r.reply,'editRuleAI:'+a.id+':'+i,I('edit'))+info('원문 · '+r.source+(r.timeAnswer?' / '+r.timeAnswer:''))+(i?link('우선 적용','prioritize:'+a.id+':'+i):'')+link('삭제','removeRule:'+a.id+':'+i))).join('')||note('저장한 규칙이 없습니다. 위에서부터 먼저 일치하는 조건을 적용합니다.'))+
- pair(secondary('자료로 가르치기',action('docs',a)),primary('시험하기',action('exam',a)))+secondary('상담사 관리',action('agent',a))
+ pair(secondary('자료로 가르치기',action('docs',a)),primary('시험하기',action('exam',a)))+secondary('부캐 관리',action('agent',a))
  return frame('말로 가르치기',heading(a,'teach')+columns(left,right),'agent/'+a.id,chip('교육 중'))
 }
 function ruleForm(a,p){
@@ -335,7 +335,7 @@ function submit(f,data,val){
   if(!a)S().agents.push(item)
   else A.update(a,dataSet)
   if(!V(item))Object.assign(item,A.snapshot(dataSet))
-  group=A.sample(item)?'예시 상담사':'내 상담사';filter='전체'
+  group=A.sample(item)?'예시 부캐':'내 부캐';filter='전체'
   return persist('teach/'+item.id,'비공개 초안을 저장했습니다.')
  }
  case 'st-teach':{
@@ -438,10 +438,11 @@ function act(k,x,y){
   const fields=A.suggest(s)
   for(const [key,value] of Object.entries(fields))if(value)f[key].value=value
   if(['주식','보험'].includes(fields.kind))f.right2.value='금지'
+  $('d-agent').querySelector?.('details')?.setAttribute('open','')
   return toast('제안 내용을 수정할 수 있습니다.')
  }
  case 'practice':training=!training;return render()
- case 'examples':group='예시 상담사';filter='전체';return go('agents')
+ case 'examples':group='예시 부캐';filter='전체';return go('agents')
  case 'stGroup':group=x;filter='전체';return render()
  case 'stFilter':filter=x;return render()
  case 'demo':return propose(a,demo)
@@ -466,7 +467,7 @@ function act(k,x,y){
   draft.name=draft.name.slice(0,22)+' 복사본'
   draft.docs.forEach(doc=>{doc.id=M.uid();doc.visible=false;doc.original=false;doc.parts?.forEach(p=>p.scope='내부')})
   const item=A.start(draft)
-  S().agents.push(item);group='내 상담사'
+  S().agents.push(item);group='내 부캐'
   return persist('agent/'+item.id,'고객 기록과 연결 경로를 제외한 비공개 초안입니다.')
  }
  case 'deleteDoc':d.docs=d.docs.filter(t=>t.id!==y);A.update(a,d);return persist()
@@ -517,5 +518,5 @@ function act(k,x,y){
   return persist()
  }
 }
-return {draw,act,submit,heading,entry,visit,talk,caseView,begin,reset(){training=false;proposal=null;group='내 상담사';filter='전체'}}
+return {draw,act,submit,heading,entry,visit,talk,caseView,begin,reset(){training=false;proposal=null;group='내 부캐';filter='전체'}}
 }

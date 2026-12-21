@@ -257,3 +257,7 @@ nav .ask .glyph{scale:.94}
  .ev-mini{font-size:16px;height:146px}
 }
 
+
+/* Consistent action/receive/agent navigation. */
+nav:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button[data-nav="ars"] svg,nav button[data-nav="consult"] svg{fill:none}
