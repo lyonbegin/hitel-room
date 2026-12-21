@@ -53,6 +53,7 @@ private val scheme=lightColorScheme(primary=Blue,onPrimary=Color.White,backgroun
 class MainActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        app.rive.runtime.kotlin.core.Rive.init(applicationContext)
         enableEdgeToEdge()
         val store=SsaiStore(applicationContext)
         val catalog=Catalog(applicationContext)
@@ -68,7 +69,10 @@ class Navigation {
     fun back(){if(stack.size>1)stack=stack.dropLast(1)else tab("home")}
 }
 @Composable fun SsaiApp(store:SsaiStore,catalog:Catalog) {
-    val nav=remember{Navigation()}
+    val nav=rememberSaveable(saver=androidx.compose.runtime.saveable.listSaver<Navigation,String>(
+        save={it.stack.flatMap{d->listOf(d.page,d.id)}},
+        restore={items->Navigation().apply{items.chunked(2).forEach{go(it[0],it[1])}}}
+    )){Navigation()}
     val dest=nav.current
     val state=store.state
     val snack=remember{SnackbarHostState()};val coroutine=rememberCoroutineScope()
@@ -78,23 +82,24 @@ class Navigation {
         val chat=Chat(title=prompt.ifBlank{"새 대화"},
             turns=if(hasPrompt)listOf(Turn("user",prompt))else emptyList(),
             awaitingReply=hasPrompt,queued=hasPrompt)
-        store.update{it.putChat(chat)};nav.go("chat",chat.id)
+        val next=if(hasPrompt) SsaiDialogue.answer(chat,store.state,prompt)?:chat else chat
+        store.update{it.putChat(next)}
+        nav.go("chat",next.id)
     }
     BackHandler(enabled=dest.page!="home"||nav.stack.size>1){nav.back()}
-    val root=dest.page in listOf("home","chatList","receive","crews")
+    val root=dest.page in listOf("home","chatList","receive","crews","chat")
     Scaffold(containerColor=Color.White,snackbarHost={SnackbarHost(snack)},bottomBar={
-        if(root) NavigationBar(containerColor=Color.White,tonalElevation=0.dp){
-            listOf(Triple("home","홈",Icons.Default.Home),Triple("chatList","액션",Icons.Default.ChatBubbleOutline),
-                Triple("receive","받기",Icons.Default.PhoneInTalk),Triple("crews","AI 크루",Icons.Default.PeopleAlt)).forEach{(id,label,icon)->
-                NavigationBarItem(modifier=Modifier.testTag("nav-"+id),selected=dest.page==id,onClick={nav.tab(id)},icon={Icon(icon,contentDescription=null)},label={Text(label)})
-            }
+        if(root) ActionNav(dest.page){id->
+            if(id=="chat"){
+                if(dest.page!="chat")openChat("")
+            }else nav.tab(id)
         }
     }){insets->
-        Surface(Modifier.fillMaxSize().padding(insets),color=Color.White){
+        Surface(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets),color=Color.White){
             when(dest.page){
-                "home"->HomeScreen(state,catalog,nav,openChat)
+                "home"->HomeScreen(state,catalog,nav,openChat){c->store.update{it.putChat(c)};nav.go("chat",c.id)}
                 "chatList"->ChatListScreen(store,nav,openChat)
-                "chat"->state.chats.firstOrNull{it.id==dest.id}?.let{ChatScreen(store,it,nav,notify)}?:Missing(nav)
+                "chat"->state.chats.firstOrNull{it.id==dest.id}?.let{key(it.id){ChatScreen(store,it,nav,notify)}}?:Missing(nav)
                 "receive"->ReceiveScreen(store,nav)
                 "line"->LineEditor(store,nav,dest.id,notify)
                 "assignment"->AssignmentEditor(store,nav,dest.id,notify)
@@ -182,7 +187,7 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         }
     }
 }
-@Composable fun HomeScreen(state:AppState,catalog:Catalog,nav:Navigation,openChat:(String)->Unit){
+@Composable fun HomeScreen(state:AppState,catalog:Catalog,nav:Navigation,openChat:(String)->Unit,startPhoto:(Chat)->Unit){
     var q by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableIntStateOf(-1)}
     val context=LocalContext.current
@@ -196,7 +201,7 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}
     }){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            IconButton(onClick={openChat("")}){Icon(Icons.Default.PhotoCamera,"사진")}
+            IconButton(onClick={val c=Chat(title=q.ifBlank{"사진 질문"},draft=q,photoPanel=true);startPhoto(c);q=""}){Icon(Icons.Default.PhotoCamera,"사진")}
             OutlinedTextField(q,{q=it},Modifier.weight(1f).testTag("home-input"),placeholder={Text(labels[0])},singleLine=true,shape=RoundedCornerShape(32.dp),trailingIcon={IconButton(onClick={openChat(q);q=""}){Icon(Icons.Default.ArrowUpward,"액션 보내기",tint=Blue)}})
         }
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -214,8 +219,8 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
             listOf("대신 전화" to 15,"AI 상담" to 14,"택시" to 1,"배달" to 2,"전체" to -1).forEach{(s,i)->TextButton(onClick={if(i==-1)nav.go("topics") else if(i==14)nav.go("directory","ai") else category=i}){Text(s,fontSize=13.sp)}}
         }
-        if(state.chats.isNotEmpty()){Section(labels[3],"전체 보기"){nav.tab("chatList")}
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)){state.chats.sortedByDescending{it.updated}.take(5).forEach{c->
+        if(state.chats.any{it.turns.isNotEmpty()}){Section(labels[3],"전체 보기"){nav.tab("chatList")}
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)){state.chats.filter{it.turns.isNotEmpty()}.sortedByDescending{it.updated}.take(5).forEach{c->
                 Card(Modifier.width(180.dp).clickable{nav.go("chat",c.id)},colors=CardDefaults.cardColors(containerColor=Pale)){Column(Modifier.padding(12.dp)){Badge("대화 중");Text(c.title,maxLines=2,fontWeight=FontWeight.Bold);Hint(timeText(c.updated))}}}}}
         Section("오늘, 이런 일은 어때요?")
         listOf(0,5,3,1).chunked(2).forEach{ids->Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){ids.forEach{i->val t=catalog.topics[i];PhotoCard(t.photo,t.name,"액션",Modifier.weight(1f)){openChat(t.prompts.first())}}}}
@@ -227,13 +232,13 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         Section("AI 상담사 만나기","전체 보기"){nav.go("directory","ai")}
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)){
             (sampleProfiles+state.crews.filter{it.listed&&it.operational}.map{it.live!!.profile}).forEach{p->
-                Card(Modifier.width(160.dp).clickable{nav.go("directory","ai")},colors=CardDefaults.cardColors(containerColor=Pale)){Column(Modifier.padding(12.dp)){Icon(Icons.Default.Person,null,tint=Blue);Text(p.name,fontWeight=FontWeight.Bold);Hint(p.work)}}
+                Card(Modifier.width(160.dp).clickable{openChat(p.name+"와 상담할래")},colors=CardDefaults.cardColors(containerColor=Pale)){Column(Modifier.padding(12.dp)){Icon(Icons.Default.Person,null,tint=Blue);Text(p.name,fontWeight=FontWeight.Bold);Hint(p.work)}}
             }}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={nav.go("directory","ars")},Modifier.weight(1f)){Text("보이는 ARS")};OutlinedButton(onClick={nav.go("directory","saved")},Modifier.weight(1f)){Text("저장한 연락처")}}
         Section("주변 업체와 기관","연락처"){nav.go("directory","phone")}
-        publicContacts.forEach{c->RowItem(c.name,c.number,Icons.Default.Phone){nav.go("directory","phone")}}
+        publicContacts.forEach{c->RowItem(c.name,c.number,Icons.Default.Phone){openChat(c.name+"에 문의하고 싶어")}}
         Section("사진 한 장으로 물어보세요")
-        catalog.topics[13].prompts.forEach{RowItem(it,icon=Icons.Default.PhotoCamera){openChat(it)}}
+        catalog.topics[13].prompts.forEach{RowItem(it,icon=Icons.Default.PhotoCamera){startPhoto(Chat(title=it,draft=it,photoPanel=true))}}
         Section(labels[2])
         PhotoCard("man","숙소까지 어떻게 가지?","인천공항 · 길 찾기",Modifier.fillMaxWidth()){openChat("인천공항에서 숙소까지 가는 길 알려줘.")}
         listOf("home" to "집에 가는 길","night" to "숙소에서 야식","market" to "낯선 메뉴판","bus" to "막차가 끊겼나?").chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){pair.forEach{(img,t)->PhotoCard(img,t,"액션",Modifier.weight(1f)){openChat(t)}}}}
@@ -255,7 +260,7 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
 @Composable fun ChatListScreen(store:SsaiStore,nav:Navigation,openChat:(String)->Unit){Page("액션",nav,false,actions={IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}}){
     Primary("새 대화"){openChat("")}
     if(store.state.chats.isEmpty())Hint("아직 대화가 없습니다. 홈에서 요청을 선택하거나 새 대화를 시작하세요.")
-    store.state.chats.sortedByDescending{it.updated}.forEach{c->RowItem(c.title,timeText(c.updated)+(if(c.watched)" · 계속 확인" else ""),Icons.Default.ChatBubbleOutline){nav.go("chat",c.id)}}
+    store.state.chats.filter{it.turns.isNotEmpty()||!it.draft.isNullOrBlank()}.sortedByDescending{it.updated}.forEach{c->RowItem(c.title,timeText(c.updated)+(if(c.watched)" · 계속 확인" else ""),Icons.Default.ChatBubbleOutline){nav.go("chat",c.id)}}
 }}
 @Composable fun DirectoryScreen(store:SsaiStore,nav:Navigation,kind:String,openChat:(String)->Unit,notify:(String)->Unit){
     val ctx=LocalContext.current
@@ -265,10 +270,10 @@ fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Dat
         Input("검색",search,{search=it})
         if(kind=="ai"){
             sampleProfiles.filter{(it.name+it.work).contains(search,true)}.forEach{p->RowItem(p.name,"공개 예시 · "+p.work,Icons.Default.Person){openChat(p.name+"와 상담할래")}}
-            store.state.crews.filter{it.operational&&it.listed&&(it.shown.name+it.shown.work).contains(search,true)}.forEach{c->RowItem(c.live!!.profile.name,c.live.profile.work){nav.go("visitor",c.id)}}
+            store.state.crews.filter{it.operational&&it.listed&&(it.shown.name+it.shown.work).contains(search,true)}.forEach{c->RowItem(c.live!!.profile.name,c.live.profile.work){openChat(c.live!!.profile.name+"와 상담할래")}}
         }else if(kind=="ars"){
             Hint("원격 전용 웹 상담 연결 전입니다. 아래는 기기 내 수신 시험입니다.")
-            store.state.lines.filter{it.name.contains(search,true)}.forEach{l->RowItem(l.name,"보이는 ARS 미리보기"){nav.go("trial",l.id)}}
+            store.state.lines.filter{it.name.contains(search,true)}.forEach{l->RowItem(l.name,"보이는 ARS 미리보기"){openChat(l.name+" 보이는 ARS")}}
         }else{
             val contacts=(if(kind=="saved")emptyList()else publicContacts)+store.state.contacts
             contacts.filter{(it.name+it.number).contains(search,true)}.forEach{c->CardBlock{Text(c.name,fontWeight=FontWeight.Bold);Text(c.number);Secondary("전화 앱 열기"){runCatching{ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:${c.number}")))}.onFailure{notify("전화 앱을 열 수 없습니다.")}}

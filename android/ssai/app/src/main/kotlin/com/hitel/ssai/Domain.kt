@@ -60,7 +60,7 @@ data class Decision(val action: Action, val crewId: String = "", val method: Met
 enum class TrialStep { MENU, SKIP, INVITE, SMS_SENT, SMS_FAILED, CONSULT, MESSAGE, HUMAN, ANSWER, DONE }
 data class Trial(val lineId: String, val caller: String, val missed: Boolean, val time: String, val step: TrialStep,
                  val decision: Decision, val phoneEnded: Boolean = false, val recordId: String? = null)
-data class Turn(val role: String, val text: String, val openUi: Boolean = false, val state: String? = null)
+data class Turn(val role: String, val text: String, val openUi: Boolean = false, val state: String? = null, val photos: List<String>? = null)
 data class Record(val id: String = uid(), val lineId: String = "", val crewId: String = "", val crewName: String = "",
                   val caller: String = "", val channel: String = "전화 수신 시험", val time: Long = System.currentTimeMillis(),
                   val profile: Profile? = null, val version: Int = 0, val turns: List<Turn> = emptyList(),
@@ -71,14 +71,16 @@ data class Chat(val id: String = uid(), val title: String, val turns: List<Turn>
                 val updated: Long = System.currentTimeMillis(), val watched: Boolean = false, val stopped: Boolean = false,
                 val choice: String = "", val choiceStatus: String = "",
                 val awaitingReply: Boolean = false, val queued: Boolean = false,
-                val pendingPhoto: String? = null, val pendingEffort: String? = null)
+                val pendingPhoto: String? = null, val pendingEffort: String? = null,
+                val task: ServiceTask? = null, val plan: CrewPlan? = null, val draft: String? = null,
+                val draftPhotos: List<String>? = null, val photoPanel: Boolean = false)
 data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "")
 data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(PhoneLine(id = "mobile")),
                     val selectedLineId: String = "mobile", val crews: List<Crew> = emptyList(),
                     val records: List<Record> = emptyList(), val chats: List<Chat> = emptyList(),
                     val contacts: List<Contact> = emptyList(), val role: String = "개인",
                     val permissions: Map<String,String> = emptyMap(), val language: String = "한국어",
-                    val area: String = "강서구", val declinedInstall: Boolean = false) {
+                    val area: String = "강서구", val declinedInstall: Boolean = false, val pinned: List<String>? = null) {
     fun line() = lines.firstOrNull { it.id == selectedLineId } ?: lines.first()
     fun crew(id: String) = crews.firstOrNull { it.id == id }
     fun putLine(line: PhoneLine) = copy(lines = lines.filterNot { it.id == line.id } + line, selectedLineId = line.id)

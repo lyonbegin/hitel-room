@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -52,7 +54,21 @@ val generateConnection by tasks.registering {
         }
     }
 }
-tasks.named("preBuild").configure { dependsOn(preparePhotos, generateConnection) }
+val prepareCharacter by tasks.registering {
+    val dest=layout.buildDirectory.file("generated/ssai-media/ssam-v5.riv")
+    val checksum="e421c0e77e85db94e0c2e181d9f803f86b33a3cd3d1ccb3df5fd617337fa8fe5"
+    outputs.file(dest)
+    inputs.property("sha256",checksum)
+    doLast {
+        val file=dest.get().asFile
+        file.parentFile.mkdirs()
+        val url=URI("https://lyonbegin.github.io/hitel-room/education/ssam-demo/ssam-assets/ssam-v5.riv")
+        val bytes=url.toURL().openConnection().apply{connectTimeout=15000; readTimeout=30000}.getInputStream().use{it.readBytes()}
+        check(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}==checksum)
+        file.writeBytes(bytes)
+    }
+}
+tasks.named("preBuild").configure { dependsOn(preparePhotos, generateConnection, prepareCharacter) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")

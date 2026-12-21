@@ -54,38 +54,6 @@ val sampleProfiles=listOf(
     Profile(name="부산점 주문 AI",kind="매장",work="상품 주문과 배송 일정 문의"),
     Profile(name="주식 자료 AI",kind="주식",work="기업별 공시와 리서치 자료 안내"),
     Profile(name="보험 안내 AI",kind="보험",work="상품 약관과 서류 준비 안내"))
-data class Quote(val name:String,val detail:String,val price:Int,val other:Double)
-object Discovery {
-    val sources=listOf("잡코리아","사람인","알바몬","알바천국","당근","고용24")
-    private val jobs=listOf(
-        Quote("마곡 문구점","강서구 · 09~12시 · 1.2km",14500,1.2),
-        Quote("발산 베이커리","강서구 · 08~11시 · 0.6km",13500,.6),
-        Quote("가양 물류센터","강서구 · 09~12시 · 2.8km",15500,2.8),
-        Quote("화곡 꽃집","강서구 · 08~11시 · 0.4km",12000,.4),
-        Quote("등촌 자료실","강서구 · 09~12시 · 1.7km",14000,1.7),
-        Quote("공항동 마트","강서구 · 14~17시 · 1.1km",14200,1.1),
-        Quote("상암 스튜디오","마포구 · 09~12시 · 3.2km",16000,3.2),
-        Quote("마곡 카페","강서구 · 07~11시 · 1.8km",13000,1.8))
-    fun rows(q:String):List<Quote>{
-        return when {
-            Regex("일할|구직|일자리|알바|채용|근무|취업|공고").containsMatchIn(q)->{
-                val area=Regex("[가-힣]+구(?=에서|에|의|\\s|$)").find(q)?.value
-                val wage=Regex("([\\d,]+)\\s*원").find(q)?.groupValues?.get(1)?.replace(",","")?.toIntOrNull()?:0
-                jobs.filter{ (area==null||it.detail.contains(area))&&it.price>=wage&&(!q.contains("오전")||!it.detail.contains("14~"))&&(!q.contains("오후")||it.detail.contains("14~"))&&(!q.contains("3시간")||!it.detail.contains("07~")) }.sortedByDescending{it.price}
-            }
-            q.contains("헤드폰")->listOf(Quote("쿠팡","배송비 포함 · 1일",92000,1.0),Quote("네이버쇼핑","배송비 3,000원 포함 · 3일",90000,3.0),Quote("11번가","배송비 포함 · 2일",89500,2.0)).sortedBy{it.price}
-            q.contains("원룸")->listOf(Quote("직방","보증금 1천만 원 · 도보 5분",700000,5.0),Quote("다방","보증금 1천만 원 · 도보 8분",670000,8.0),Quote("네이버 부동산","보증금 1천만 원 · 도보 3분",750000,3.0)).sortedBy{it.price}
-            Regex("택시|공항까지").containsMatchIn(q)->listOf(Quote("카카오 T","4분 후 예상",17300,4.0),Quote("일반 콜택시","8분 후 예상",16500,8.0),Quote("택시 승강장","6분 후 예상",17000,6.0)).sortedBy{it.price}
-            Regex("치킨|배달|피자").containsMatchIn(q)->listOf(Quote("배달의민족","배달비 및 할인 포함 · 30분",19000,30.0),Quote("요기요","배달비 및 할인 포함 · 42분",17900,42.0),Quote("쿠팡이츠","배달비 포함 · 26분",20200,26.0)).sortedBy{it.price}
-            Regex("식당|단체석|맛집|회식|저녁 예약|식사|레스토랑").containsMatchIn(q)->{
-                val count=Academy.parse(q).count
-                listOf(Quote("강남점 · 한식","8인석 · 룸",24000,8.0),Quote("푸른정원 · 양식","4인석 · 일반석",19000,4.0),Quote("가온채 · 한정식","12인석 · 단체석",28000,12.0)).filter{it.other>=count}.sortedBy{it.price}
-            }
-            else->emptyList()
-        }
-    }
-
-}
 fun extractDocument(context:Context,uri:Uri,title:String):Document {
     val resolver=context.contentResolver
     val mime=resolver.getType(uri).orEmpty()

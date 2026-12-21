@@ -32,11 +32,6 @@ jobs:
         working-directory: android/ssai
         run: |
           python3 verify_port.py
-      - name: Locate and validate the SSAM character
-        run: |
-          git ls-files | grep -Ei '\.riv$|ssam.*rive|rive.*ssam' | head -80 || true
-          git grep -l 'ssam-v5.riv' -- '*.py' '*.yml' '*.sh' | head -50 || true
-          curl -fsSL --max-time 20 https://lyonbegin.github.io/hitel-room/education/ssam-demo/ssam-assets/ssam-v5.riv -o /tmp/ssam.riv && sha256sum /tmp/ssam.riv || true
       - name: Compile without user credentials
         id: credential
         working-directory: android/ssai

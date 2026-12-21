@@ -1,0 +1,201 @@
+package com.hitel.ssai
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+import android.content.Intent
+import android.net.Uri
+
+private val AccentInk=Color(0xff183fb8)
+private val Detail=Color(0xff5b697a)
+@Composable private fun Option(label:String,active:Boolean=false,primary:Boolean=false,click:()->Unit) {
+    Box(Modifier.clip(RoundedCornerShape(18.dp)).background(when{primary->Blue;active->Color(0xffe7edff);else->Color(0xfff1f5ff)})
+        .clickable(onClick=click).heightIn(min=44.dp).padding(horizontal=14.dp,vertical=7.dp),contentAlignment=Alignment.Center){
+        Text(label,color=if(primary)Color.White else AccentInk,fontSize=13.sp,fontWeight=FontWeight.SemiBold,lineHeight=18.sp)
+    }
+}
+@Composable private fun Note(value:String)=Text(value,fontSize=12.sp,color=Detail,lineHeight=18.sp)
+@Composable private fun ResultGroup(content:@Composable ColumnScope.()->Unit){
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)
+        .border(1.dp,LineColor,RoundedCornerShape(22.dp)),content=content)
+}
+@Composable private fun ResultItem(title:String,info:String,price:String,action:String,click:()->Unit){
+    Row(Modifier.fillMaxWidth().clickable(onClick=click).heightIn(min=64.dp).padding(15.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold,fontSize=14.sp,color=Ink);Note(info)}
+        Column(horizontalAlignment=Alignment.End){Text(price,fontWeight=FontWeight.Bold,color=Blue,fontSize=14.sp);Note("$action ›")}
+    }
+}
+@Composable private fun ProgressCard(c:Chat,t:ServiceTask) {
+    val done=c.stopped||c.choiceStatus=="체험 완료"
+    val ready=t.missing.isEmpty()
+    val label=when{c.stopped->"중단됨";done->"체험 완료";c.choice.isNotBlank()->"승인 확인";ready->"결과 준비됨";else->"조건 확인 중"}
+    Column(Modifier.fillMaxWidth().background(Pale,RoundedCornerShape(22.dp)).border(1.dp,LineColor,RoundedCornerShape(22.dp)).padding(15.dp),
+        verticalArrangement=Arrangement.spacedBy(11.dp)){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            Text("한 대화에서 진행",fontSize=14.sp,fontWeight=FontWeight.Bold)
+            Text(label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Blue)
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf("요청 이해",if(ready)"비교·연결 완료" else "조건 확인",if(c.stopped)"요청 중단" else if(done)"후속 처리 완료" else "선택·후속 질문").forEachIndexed{i,name->
+                val ok=i==0||i==1&&ready||i==2&&done
+                val current=!ok&&(i==1||ready)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Box(Modifier.size(23.dp).background(if(ok)Blue else Color.White,CircleShape).border(1.dp,if(ok||current)Blue else LineColor,CircleShape),contentAlignment=Alignment.Center){
+                        Text(if(ok)"✓" else (i+1).toString(),fontSize=11.sp,color=if(ok)Color.White else if(current)Blue else Detail)
+                    }
+                    Text(name,fontSize=11.sp,color=if(current)Blue else Detail,lineHeight=15.sp)
+                }
+            }
+        }
+        Text("기기 안 예시 데이터 · 실제 외부 조회와 실행은 하지 않아요",fontSize=11.sp,color=Detail)
+    }
+}
+
+@Composable fun SsaiServices(c:Chat,store:SsaiStore,nav:Navigation,notify:(String)->Unit,send:(String,String,String)->Unit) {
+    val ctx=LocalContext.current
+    val s=store.state
+    val t=c.task?:ServiceTask()
+    val q=c.turns.lastOrNull{it.role=="user"}?.text.orEmpty()
+    fun external(url:String){
+        val uri=Uri.parse(url)
+        val intent=when(uri.scheme){
+            "https","http"->Intent(Intent.ACTION_VIEW,uri)
+            "tel"->Intent(Intent.ACTION_DIAL,uri)
+            else->return
+        }
+        runCatching{ctx.startActivity(intent)}.onFailure{notify("연결할 앱을 찾을 수 없습니다.")}
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        if(c.plan!=null){
+            CrewReview(c,c.plan,store,nav,notify)
+            return@Column
+        }
+        if(t.comparison)ProgressCard(c,t)
+        if(c.choiceStatus=="승인 대기"){
+            Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Option("선택 취소"){send("선택 취소","undo","")}
+                Option("승인 체험",primary=true){send("승인 체험","approve","")}
+            }
+        }else if(t.comparison&&!c.stopped&&c.choiceStatus.isEmpty()&&t.missing.isEmpty()){
+            val work=t.key=="work"
+            val rows=remember(t){SsaiDiscovery.results(t).rows}
+            Note("비교 예시  "+t.sources.joinToString(" · "))
+            if(t.key!="table")Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                val a=if(work)"시급 높은 순" else "낮은 금액순"
+                val b=if(work||t.key=="rent")"가까운 순" else "빠른 순"
+                Option(a,!t.other){send(a,"sort","price")}
+                Option(b,t.other){send(b,"sort","other")}
+            }
+            if(rows.isNotEmpty())ResultGroup{
+                rows.forEachIndexed{i,row->
+                    if(i>0)HorizontalDivider(color=LineColor)
+                    ResultItem(row.name,row.detail+if(work)"\n"+row.from else "",won(row.price),t.action){send(row.name+" "+t.action,"choose",i.toString())}
+                }
+            }
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                if(work){
+                    val watch=if(c.watched)"계속 확인 해제" else "이 조건 계속 확인"
+                    Option(watch){send(watch,"watch","")}
+                    if(rows.size>=3)Option("3번 업체 문의 문구"){send("3번 업체 문의 문구","","")}
+                }
+                Option("요청 중단"){send("요청 중단","stop","")}
+            }
+        }
+        if(t.key=="hospital"||t.key=="contacts"){
+            ResultGroup{
+                SsaiDialogue.contacts(s).filter{t.key!="hospital"||"병원" in it.name}.forEach{v->
+                    ResultItem(v.name,v.number,"","연결"){send(v.name,"contact",v.id)}
+                }
+            }
+        }
+        if(t.key=="advisors")ResultGroup{
+            SsaiDialogue.advisors(s).forEach{(id,p)->ResultItem(p.name,p.work,"","대화"){send(p.name,"advisor",id)}}
+        }
+        if(t.key=="ars")s.lines.find{it.id==t.target}?.let{line->
+            line.assignments.sortedBy{it.digit}.forEach{a->Option(a.digit.toString()+"번 "+a.title){send(a.title,"menu",a.digit.toString())}}
+            Option("수신 시험 열기"){nav.go("trial",line.id)}
+        }
+        if(t.record.isNotBlank())Option("상담 접수 · 기록 확인"){nav.go("record",t.record)}
+        if(t.consent)Option("동의하고 접수 요청",primary=true){send("동의하고 접수 요청","consent","")}
+        val contact=SsaiDialogue.contacts(s).find{it.id==t.target}
+        val number=if(t.key=="call")Switchboard.number(t.second) else null
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            if(number!=null)Option("전화 걸기 · "+t.second,primary=true){external("tel:"+number)}
+            if(contact!=null&&contact.url.isNotBlank())Option("공식 안내 ↗"){external(contact.url)}
+            if(t.target.isNotEmpty()){
+                val label=if(t.target in s.pinned.orEmpty())"즐겨찾기 해제" else "즐겨찾기"
+                Option(label){send(label,"pin","")}
+            }
+            if(t.key in listOf("","hospital","contacts","call")&&q.isNotBlank()&&number==null&&c.turns.lastOrNull()?.photos.isNullOrEmpty()){
+                val search=Uri.encode((if(t.key=="call")t.first else t.first.ifBlank{q}).take(250))
+                Option("웹에서 보기 ↗"){external("https://search.naver.com/search.naver?query="+search)}
+                Option("지도에서 보기 ↗"){external("https://map.naver.com/p/search/"+search)}
+            }
+        }
+    }
+}
+
+@Composable private fun CrewReview(c:Chat,plan:CrewPlan,store:SsaiStore,nav:Navigation,notify:(String)->Unit){
+    if(plan.created.isNotBlank()){
+        Option("내 크루 관리"){nav.go("crew",plan.created)}
+        Option("받기"){nav.tab("receive")}
+        return
+    }
+    var expanded by rememberSaveable(c.id,c.turns.size){mutableStateOf(plan.facts.isNotBlank())}
+    fun change(p:CrewPlan){store.update{s->s.putChat(c.copy(plan=p))}}
+    fun save(attach:Boolean,draft:Boolean=false){
+        val s=store.state
+        if(s.chats.find{it.id==c.id}?.plan?.created!="")return
+        val p=plan.profile()
+        if(listOf(p.name,p.work,p.keywords,p.hello).any{it.isBlank()})return notify("크루 이름, 담당 문의, 키워드와 첫인사를 확인해 주세요.")
+        if(s.crews.any{it.shown.name==p.name||it.live?.profile?.name==p.name})return notify("같은 이름의 크루가 있어요.")
+        if(attach&&s.lines.none{it.id==plan.line})return notify("원래 번호가 삭제되었어요. 연결 없이 저장해 주세요.")
+        var crew=Crew(draft=p)
+        if(!draft){
+            crew=crew.tested()
+            if(!crew.ready())return notify("응대 시험을 통과하지 못했어요. 안내 내용을 확인하거나 초안으로 저장하세요.")
+            crew=crew.publish()
+        }
+        store.update{
+            val next=it.putCrew(crew).putChat(c.copy(plan=plan.copy(created=crew.id),awaitingReply=false,queued=false))
+            if(attach)next.copy(selectedLineId=plan.line) else next
+        }
+        if(attach){nav.tab("receive");nav.go("assignment","crew:"+crew.id)}else nav.go("crew",crew.id)
+    }
+    val line=plan.line.isNotBlank()
+    Column(Modifier.fillMaxWidth().border(1.dp,LineColor,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically){
+            Text(plan.name+" 설정 확인",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+            Icon(if(expanded)Icons.Default.ExpandLess else Icons.Default.ExpandMore,"설정 펼치기")
+        }
+        if(expanded){
+            Input("크루 이름",plan.name,{change(plan.copy(name=it.take(32)))})
+            Input("가게 또는 담당자",plan.owner,{change(plan.copy(owner=it.take(64)))})
+            Input("담당 문의",plan.work,{change(plan.copy(work=it.take(300)))},true)
+            Input("담당 문의 키워드 · 쉼표로 구분",plan.keywords,{change(plan.copy(keywords=it.take(180)))})
+            Input("고객에게 할 첫인사",plan.hello,{change(plan.copy(hello=it.take(400)))},true)
+            Input("고객에게 공개할 안내 내용",plan.facts,{change(plan.copy(facts=it.take(900)))},true)
+            Note("이 기기에서 수신을 시험합니다. 접수는 담당자 승인 후 처리하고 홈에는 공개하지 않아요.")
+            Option(if(line)"크루 만들고 번호 설정" else "내 크루 만들기",primary=true){save(line)}
+            if(line)Option("연결 없이 만들기"){save(false)}
+            Option("초안 저장"){save(false,true)}
+        }
+    }
+    Option(if(line)"연결하지 않고 받기로" else "크루 목록으로"){nav.tab(if(line)"receive" else "crews")}
+}
