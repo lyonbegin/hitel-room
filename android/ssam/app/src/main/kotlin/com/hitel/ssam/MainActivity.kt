@@ -37,7 +37,10 @@ class MainActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Rive.init(applicationContext)
+        // The original artboard uses solid paths. The Canvas backend also supports
+        // devices where the default GPU renderer produces a transparent texture.
+        @Suppress("DEPRECATION")
+        Rive.init(applicationContext, app.rive.runtime.kotlin.core.RendererType.Canvas)
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){

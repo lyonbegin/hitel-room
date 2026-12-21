@@ -22,22 +22,43 @@ import com.openui.compose.rememberOpenUIState
 import com.openui.intelligentui.IntelligentUI
 import com.openui.intelligentui.IntelligentUITheme
 import kotlinx.coroutines.delay
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import android.graphics.SurfaceTexture
 
 @Composable fun Buddy(state:Int,size:Int,look:Float=0f){
     val machine="SSAM Reaction"
-    AndroidView(factory={ctx->RiveAnimationView(ctx).apply{
-        setRiveResource(R.raw.ssam_v5,stateMachineName=machine,autoplay=true)
-    }},modifier=Modifier.size((size*1.5f).dp,size.dp).testTag("reaction$state"),update={view->
-        view.setNumberState(machine,"reaction",state.toFloat())
-        view.setNumberState(machine,"lookX",look)
-        view.setNumberState(machine,"lookY",if(state==4)0.45f else 0f)
-    })
+    var rendered by remember{mutableStateOf(false)}
+    val tilt by animateFloatAsState(when(state){1->-5f;2->9f;4->look*12;5->-12f;6->5f;else->0f},label="reaction")
+    Box(Modifier.size((size*1.5f).dp,size.dp).testTag("reaction$state"),contentAlignment=Alignment.Center){
+        if(!rendered)Image(painterResource(R.drawable.ssam_buddy),"쌤",Modifier.size((size*.85f).dp).graphicsLayer{rotationZ=tilt})
+        AndroidView(factory={ctx->object:RiveAnimationView(ctx){
+            private var probes=0
+            override fun onSurfaceTextureUpdated(surface:SurfaceTexture){
+                super.onSurfaceTextureUpdated(surface)
+                if(!rendered&&probes++<12){
+                    val sample=getBitmap(24,16)?:return
+                    val pixels=IntArray(24*16)
+                    sample.getPixels(pixels,0,24,0,0,24,16)
+                    sample.recycle()
+                    if(pixels.any{android.graphics.Color.alpha(it)>80&&android.graphics.Color.blue(it)>android.graphics.Color.red(it)+40})
+                        rendered=true
+                }
+            }
+        }.apply{setRiveResource(R.raw.ssam_v5,stateMachineName=machine,autoplay=true)}},
+            modifier=Modifier.fillMaxSize().testTag(if(rendered)"riveFrame" else "riveLoading"),update={view->
+                view.setNumberState(machine,"reaction",state.toFloat())
+                view.setNumberState(machine,"lookX",look)
+                view.setNumberState(machine,"lookY",if(state==4)0.45f else 0f)
+            })
+    }
 }
 @Composable private fun RenderTurn(vm:TutorModel,s:Session,t:Turn,stream:Boolean=false){
     val handler=LocalUriHandler.current
     if(t.role=="user"){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-            Column(Modifier.fillMaxWidth(.89f).background(Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
+            Column(Modifier.widthIn(max=310.dp).background(Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
                 if(t.photos.isNotEmpty())Thumbnails(vm,t.photos,false)
                 if(t.text.isNotEmpty())Text(t.text,color=ink,fontSize=16.sp,lineHeight=24.sp)
             }
@@ -72,6 +93,11 @@ import kotlinx.coroutines.delay
     val s=vm.session
     var panel by remember{mutableStateOf("")}
     val list=rememberLazyListState()
+    val keyboard=LocalSoftwareKeyboardController.current
+    val focus=LocalFocusManager.current
+    LaunchedEffect(vm.busy,s.turns.size,s.issue){
+        if(vm.busy||s.issue.isNotEmpty()||s.turns.isNotEmpty()){focus.clearFocus();keyboard?.hide()}
+    }
     val lesson=vm.book.classes.find{it.course.id==s.courseId}
     val d=lesson?.days?.find{it.thread==s.id}
     val empty=s.turns.isEmpty()&&s.retry==null

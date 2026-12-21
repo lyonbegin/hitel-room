@@ -13,9 +13,21 @@ class TutorTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     private fun capture(name:String){
         ui.waitForIdle()
-        Thread.sleep(650)
+        Thread.sleep(if(name=="free")3200L else 1300L)
         val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(ui.activity.getExternalFilesDir(null),"$name.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        if(name=="free"||name=="lesson"){
+            val real=ui.onAllNodesWithTag("riveFrame").fetchSemanticsNodes().isNotEmpty()
+            File(ui.activity.getExternalFilesDir(null),"renderer.txt").appendText(name+" riveFrame="+real+"\n")
+            var purple=0
+            for(y in 90 until bitmap.height-80 step 2)for(x in 0 until bitmap.width step 2){
+                val v=bitmap.getPixel(x,y)
+                val r=android.graphics.Color.red(v)
+                val g=android.graphics.Color.green(v)
+                if(r in 55..125&&g in 45..110&&r>=g-6&&android.graphics.Color.blue(v)>r+50)purple++
+            }
+            assertTrue("Missing star in $name ($purple)",purple>40)
+        }
     }
     @Test fun journey(){
         val vm=ui.activity.model
