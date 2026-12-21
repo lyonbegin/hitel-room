@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
-          gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+          gradle --no-daemon --console=plain :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
           mkdir -p dist/tools/lib64
           cp app/build/outputs/apk/debug/app-debug.apk dist/ssam.apk
           cp app/build/outputs/apk/androidTest/debug/*.apk dist/tests.apk
