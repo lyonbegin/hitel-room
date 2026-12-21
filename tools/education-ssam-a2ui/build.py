@@ -5,6 +5,9 @@ overlay,target=map(Path,sys.argv[1:])
 target=target.resolve()
 home=target/'ssam-demo'/'home-review'
 home.mkdir(parents=True,exist_ok=True)
+for name in ['study-home.js','study-home.css','study.css']:
+    shutil.copy2(overlay/'home-review'/name,home/name)
+shutil.copytree(overlay/'home-review'/'study-photos',home/'study-photos',dirs_exist_ok=True)
 inline = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', (overlay/'home-review'/'index.html').read_text())
 subprocess.run(['node','--check'], input='\n;\n'.join(inline), text=True, check=True)
 shutil.copyfile(overlay/'home-review'/'index.html',home/'index.html')

@@ -1,0 +1,28 @@
+/* Limit the new presentation to the home route. Other routes retain original rules. */
+body.ss-front{background:#eff2f6}
+body.ss-front main{max-width:466px;overflow:visible;background:#fff;min-height:100dvh;padding-bottom:calc(100px + env(safe-area-inset-bottom));--indigo:#325de9;box-shadow:0 0 45px #22335808}
+body.ss-front main>:is(.hero,.kb-fast,#kb-home,.short,.resume,.heading,#filter,#today,#list,#home-sections){display:none!important}
+body:not(.ss-front) #picture-home{display:none!important}
+body.ss-front main #subjects{display:block!important;position:sticky!important;top:0!important;z-index:6;background:white;width:100%;overflow:visible;height:auto;padding:0;border:0;margin:0}
+body.ss-front.down main #subjects{box-shadow:0 3px 9px #14264b12}
+body.ss-front main>.tabs{height:57px;gap:13px;border-bottom:none;padding:0 16px}
+body.ss-front main>.tabs .brand{display:flex;align-items:center;color:#172544;font-size:27px;gap:7px}
+body.ss-front .brand::before{content:'';width:23px;height:23px;transform:skew(-13deg);background:linear-gradient(#38c5dd 0 0) left center/6px 16px no-repeat,linear-gradient(#3865ff 0 0) center/6px 23px no-repeat,linear-gradient(#6365e8 0 0) right center/6px 19px no-repeat}
+body.ss-front main>.search{padding:0 16px 4px;gap:3px}
+body.ss-front main>.search label{height:46px;border:1px solid #dfe5f4;background:#f7f9fe;border-radius:15px;gap:6px}
+body.ss-front main>.search .ai{background:#325de9;color:white;border:0;font-size:14px}
+body.ss-front .store-profile{padding:3px 16px;font-size:13px}
+body.ss-front .store-profile button{color:#325de9}
+body.ss-front #learn-home:not([hidden]){margin:3px 16px 1px;background:#f1f5ff;padding:7px 13px;border-radius:14px}
+body.ss-front #learn-home a{color:#21376d}
+body.ss-front #learn-home a small{font-size:13px}
+body.ss-front nav{width:min(100%,466px);transition:transform .23s;box-shadow:0 -3px 16px #14284b08}
+body.ss-front nav button[aria-current=page],body.ss-front nav a.tutor{color:#325de9!important;font-weight:700}
+body.ss-front nav a.tutor canvas,body.ss-front nav a.tutor .fallback{top:0;width:49px;height:33px}
+body.ss-front #up{right:max(17px,calc(50vw - 214px))}
+body.ss-front.down:not(.nav-away) #up{bottom:calc(82px + env(safe-area-inset-bottom))}
+#picture-home{display:block}
+#sheet .allsubs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-block:12px}
+#sheet .allsubs button{padding:10px 3px;border-radius:10px;font-size:14px;color:#354055;background:#f3f5fa}
+#sheet .allsubs button[aria-pressed=true]{background:#172544;color:white}
+@media(prefers-reduced-motion:reduce){body.ss-front nav{transition:none}}

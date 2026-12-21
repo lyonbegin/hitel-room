@@ -1,3 +1,4 @@
+import {usePlan} from './plan';
 import tutorQuestions from "./tutor-questions.json";
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {useThread, useThreadList, IconButton, GenUIUserMessage, type Message} from "@openuidev/react-ui";
@@ -215,6 +216,7 @@ function Lesson(){
  const [voice,V]=useState(""),[focus,F]=useState(false),[past,H]=useState(false);
  const box=useRef<HTMLDivElement>(null),rec=useRef<any>(null),audio=useRef<any>(null),last=useRef<any>(null),meter=useRef<any>(null);
 
+ const plan=usePlan(setError);
  const key="ssam:draft:"+ (threadId||context||"free");
  const welcome=!messages.length&&(!context||!!lesson)&&!loading, speak=voice==="read",hearing=voice==="mic";
  const latest=messages.at(-1),answer=latest?.role==="assistant";
@@ -288,7 +290,7 @@ function Lesson(){
  silence();generation.current++;H(false);last.current=null;P("");C("");Scope("");
  if(id){
    try{const saved=JSON.parse(sessionStorage.getItem(sourceKey+id)||"{}");C(saved.context||"");Scope(saved.scope||"")}catch{}
-   select(id);
+   history.replaceState(null,"","?ssam=1&thread="+encodeURIComponent(id));select(id);
  }else{fresh();setText("");setPhotos([]);setError("");history.replaceState(null,"",location.pathname+"?ssam=1")}
  }
  function read(){
@@ -334,6 +336,10 @@ function Lesson(){
       ? [{type:"text" as const,text:prompt||"사진 속 문제를 함께 풀어 주세요."},...photos.map(p=>({type:"binary" as const,mimeType:"image/jpeg",url:p.url,filename:p.name}))]
       : prompt;
     silence();P("");last.current={text,photos};
+    if(plan.send&&!photos.length&&!failed){
+      if(plan.send(prompt)){setText("");setError("")}
+      return
+    }
     if(failed&&latest?.role==="user")replace(messages.slice(0,-1));
     const prefix=context&&!messages.length?"[학습 자료: "+context+(scope?"; 문항 범위 "+scope:"")+"] ":"";
     if(prefix&&Array.isArray(content))content[0].text=prefix+content[0].text;
@@ -343,7 +349,7 @@ function Lesson(){
  }
  const status=hearing?"듣는 중":speak?"설명을 읽고 있어요":pending?"사진 준비 중…":running?(answer?"답변을 작성하고 있어요":"생각 중…"):"";
  return createPortal(<div className="lesson-ui" data-thread={threadId} data-message={latest?.id}>
- <header><button aria-label="뒤로" onClick={()=>{silence();sent.current=false;cancelMessage();if(lesson){location.href=root+"home-review/?browse=1"+lesson.back;return}if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.href=root+"home-review/"}}><ChevronLeft/></button><b>1:1 쌤</b><button aria-label="새 대화" onClick={()=>change()}><Plus size={21}/></button><button aria-label="대화 목록" onClick={()=>P("list")}>목록</button></header>
+ {plan.controls}<header><button aria-label="뒤로" onClick={()=>{silence();sent.current=false;cancelMessage();if(lesson){location.href=root+"home-review/?browse=1"+lesson.back;return}if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.href=root+"home-review/"}}><ChevronLeft/></button><b>1:1 쌤</b><button aria-label="새 대화" onClick={()=>change()}><Plus size={21}/></button><button aria-label="대화 목록" onClick={()=>P("list")}>목록</button></header>
  {context&&<button className="source5" onClick={()=>P("book")}>{context}　›</button>}
  <div className={"actor5 "+(voice?"sound":welcome?"hello":past?"tiny":"mini")}><Buddy small={past&&!voice&&!welcome} state={hearing?2:speak?3:running?answer?3:2:feedback|| (panel==="photo"||photos.length?4:typing?2:focus?2:welcome?1:0)}/>
  {welcome&&!voice&&<h1 style={lesson?{fontSize:18,maxWidth:"85vw",whiteSpace:"normal",lineHeight:1.5,textAlign:"center",wordBreak:"keep-all"}:undefined}>{lesson?lesson.teacher+"쌤 · "+lesson.request:"무엇이든 물어보세요"}</h1>}
