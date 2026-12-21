@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
 private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요.","필요한 답변을 빠르게 제공해요.","업무 단계를 나눠 차근차근 안내해요.","예시와 자세한 설명을 포함해 답변이 길어질 수 있어요.","배경과 근거를 자세히 살펴 답변 시간이 더 걸려요.","가능한 한 자세히 안내해 답변 길이와 시간이 가장 길 수 있어요.")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun SsaiComposer(s:ComposerState,store:SsaiStore,nav:Navigation,chatId:String,busy:Boolean,answer:Boolean,failed:Boolean,
-    error:String,reading:String,pose:Int,welcome:Boolean,onSend:()->Unit,onStop:()->Unit,onRetry:()->Unit){
+    error:String,reading:String,pose:Int,welcome:Boolean,canScroll:Boolean,onBottom:()->Unit,onSend:()->Unit,onStop:()->Unit,onRetry:()->Unit){
     val ctx=LocalContext.current
     val coroutine=rememberCoroutineScope()
     var cameraFile by rememberSaveable{mutableStateOf("")}
@@ -96,6 +96,9 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
                 if(!welcome&&s.voice.isEmpty())SsaiBuddy(pose,s.panel.isNotEmpty()||s.photos.isNotEmpty(),s.focus||s.text.isNotEmpty(),if(pose==0)40.dp else 46.dp)
             }
             Text(status,Modifier.weight(1f),fontSize=12.sp,color=Color(0xff007561),lineHeight=15.sp)
+            if(canScroll&&!hearing)IconButton(onClick=onBottom,modifier=Modifier.size(40.dp)){
+                Icon(Icons.Default.ArrowDownward,"맨 아래로",Modifier.size(28.dp).background(Color(0xfff3f5f7),CircleShape).padding(5.dp),tint=Ink)
+            }
             if(reading.isNotEmpty()&&!busy&&!hearing)TextButton(onClick={s.read(reading)},colors=ButtonDefaults.textButtonColors(contentColor=Color(0xff007561))){
                 Icon(Icons.Default.VolumeUp,null,Modifier.size(16.dp));Spacer(Modifier.width(5.dp));Text(if(speak)"중지" else "읽어 주기",fontSize=12.sp)
             }

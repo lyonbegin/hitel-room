@@ -173,12 +173,6 @@ private fun responseTurn(output:String):Turn {
                             SsaiServices(chat,store,nav,notify){q,a,v->submit(q,a,v)}
                         }
                     }
-                    if(list.canScrollForward){
-                        SmallFloatingActionButton(onClick={scope.launch{list.animateScrollToItem((list.layoutInfo.totalItemsCount-1).coerceAtLeast(0))}},
-                            modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=4.dp),shape=CircleShape,containerColor=Color.White){
-                            Icon(Icons.Default.ArrowDownward,"맨 아래로",Modifier.size(18.dp))
-                        }
-                    }
                 }
                 if(welcome||activeVoice){
                     Column(Modifier.align(if(activeVoice)Alignment.BottomCenter else Alignment.Center).background(Color.White,RoundedCornerShape(20.dp)),horizontalAlignment=Alignment.CenterHorizontally){
@@ -193,6 +187,7 @@ private fun responseTurn(output:String):Turn {
             }
             if(chat.plan?.created.isNullOrBlank()){
                 SsaiComposer(state,store,nav,chat.id,busy,streaming!=null,failed,error,reading,pose,welcome,
+                    canScroll=list.canScrollForward,onBottom={scope.launch{list.animateScrollToItem((list.layoutInfo.totalItemsCount-1).coerceAtLeast(0),list.layoutInfo.viewportSize.height.coerceAtLeast(0)*4)}},
                     onSend={submit(state.text,composer=true)},onStop={job?.cancel();error="응답을 중지했어요."},onRetry={runReply()})
             }
         }
