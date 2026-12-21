@@ -10,6 +10,7 @@ import com.google.gson.JsonParser
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import java.io.IOException
 
 class SsaiStore(context: Context) {
     private val prefs=context.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE)
