@@ -1,7 +1,7 @@
 name: SSAI Native Android
 on:
   push:
-    branches: [feature/ssai-native-compose-20261221]
+    branches: [feature/ssai-native-direct-key-20261222]
     paths: ['android/ssai/**', '.github/workflows/ssai-native-android.yml']
   workflow_dispatch:
 permissions:
@@ -32,21 +32,12 @@ jobs:
         working-directory: android/ssai
         run: |
           python3 verify_port.py
-      - name: Check automatic AI credential and compile native app
+      - name: Compile direct-credential source with safe test placeholder
         id: credential
         working-directory: android/ssai
-        env:
-          HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${HITEL_PHOTO_OPENAI_API_KEY:-}" ]; then
-            echo "::warning::OpenAI Actions secret is missing. Compile-only APK will not be published."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            export HITEL_PHOTO_OPENAI_API_KEY=ssai-compile-only-placeholder
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "Automatic AI credential is available."
-          fi
+          echo "configured=false" >> "$GITHUB_OUTPUT"
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Check APK and signer
         working-directory: android/ssai
