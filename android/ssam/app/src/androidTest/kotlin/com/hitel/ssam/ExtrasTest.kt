@@ -25,6 +25,7 @@ class ExtrasTest {
         act();see("4/5명")
         sheet("친구 초대").performClick();see("SSAM25");act()
         ui.onNodeWithTag("message").performScrollTo().performTextInput("안녕")
+        ui.waitForIdle();Thread.sleep(1000) // 키보드가 다 올라온 뒤에 누른다
         sheet("대화 남기기").performClick();see("나 · 안녕")
     }
 
