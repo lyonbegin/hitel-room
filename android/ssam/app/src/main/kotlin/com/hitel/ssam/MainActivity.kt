@@ -50,12 +50,12 @@ class MainActivity:ComponentActivity(){
                     Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
-                            Box(Modifier.weight(1f)){if(vm.screen==Screen.Home)Home(vm) else MyClasses(vm)}
+                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->Home(vm);Screen.Classes->MyClasses(vm);Screen.Together->TogetherNative(vm);Screen.Mission->MissionNative(vm);Screen.Tutor->Unit}}
                             HorizontalDivider(color=Color(0xFFE6EAF1))
                             Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-                                listOf("홈" to Icons.Outlined.Home,"나의 수업" to Icons.Outlined.MenuBook,"1:1 쌤" to Icons.Outlined.AutoAwesome).forEachIndexed{i,item->
+                                listOf("홈" to Icons.Outlined.Home,"나의 수업" to Icons.Outlined.MenuBook,"1:1 쌤" to Icons.Outlined.AutoAwesome,"함께" to Icons.Outlined.Group,"용돈미션" to Icons.Outlined.AccountBalanceWallet).forEachIndexed{i,item->
                                     val tint=if(vm.screen.ordinal==i)blue else gray
-                                    Column(Modifier.weight(1f).clickable{when(i){0->vm.navigate(Screen.Home);1->vm.navigate(Screen.Classes);else->vm.open()}}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                    Column(Modifier.weight(1f).clickable{when(i){0->vm.navigate(Screen.Home);1->vm.navigate(Screen.Classes);2->vm.open();3->vm.navigate(Screen.Together);4->vm.navigate(Screen.Mission)}}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally){
                                         Icon(item.second,null,tint=tint)
                                         Text(item.first,color=tint,fontSize=12.sp,fontWeight=FontWeight.Bold)
                                     }
