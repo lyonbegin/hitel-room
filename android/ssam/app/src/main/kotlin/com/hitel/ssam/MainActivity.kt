@@ -51,20 +51,7 @@ class MainActivity:ComponentActivity(){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
                             Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);else->MyClasses(vm)}}
-                            if(vm.screen==Screen.Home)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                                TextButton({vm.navigate(Screen.Together)}){Text("함께")}
-                                TextButton({vm.navigate(Screen.Missions)}){Text("용돈미션")}
-                            }
-                            HorizontalDivider(color=Color(0xFFE6EAF1))
-                            Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-                                listOf("홈" to Icons.Outlined.Home,"나의 수업" to Icons.Outlined.MenuBook,"1:1 쌤" to Icons.Outlined.AutoAwesome).forEachIndexed{i,item->
-                                    val tint=if(vm.screen.ordinal==i)blue else gray
-                                    Column(Modifier.weight(1f).clickable{when(i){0->vm.navigate(Screen.Home);1->vm.navigate(Screen.Classes);else->vm.open()}}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                                        Icon(item.second,null,tint=tint)
-                                        Text(item.first,color=tint,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                                    }
-                                }
-                            }
+                            BottomNav(vm)
                         }
                     }
                 }
@@ -80,100 +67,6 @@ class MainActivity:ComponentActivity(){
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(if(active)blue else soft).clickable(onClick=action).padding(horizontal=13.dp,vertical=11.dp)){
         Text(text,color=if(active)Color.White else ink,fontSize=14.sp,lineHeight=21.sp,fontWeight=FontWeight.Medium)
     }
-}
-@Composable fun Home(vm:TutorModel){
-    val data=vm.data
-    var sub by rememberSaveable{mutableStateOf("")}
-    var goal by rememberSaveable{mutableStateOf("")}
-    var search by rememberSaveable{mutableStateOf("")}
-    var edit by remember{mutableStateOf(false)}
-    val profile=vm.book
-    val featured=data.courses.filter{it.id in listOf(0,5,8,11,16)}
-    fun start(request:String,scene:Scene?=null){
-        val p=Plan(sub.ifEmpty{scene?.sub.orEmpty()},profile.grade.ifEmpty{scene?.grade.orEmpty()},goal.ifBlank{"전체 강좌"},
-            scene?.title?:listOf(sub,goal).filter{it.isNotBlank()}.joinToString(" ").ifBlank{"맞춤 수업"},
-            scene?.min?:if(goal=="짧은 수업")15 else 20,units=scene?.units?.map{it.first()}.orEmpty())
-        vm.start(if(scene==null)p.revise(request,data.subjects)else p,request)
-    }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-        item{
-            Row(Modifier.fillMaxWidth().padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){
-                Text("쌤",color=blue,fontSize=30.sp,fontWeight=FontWeight.Black)
-                Spacer(Modifier.weight(1f))
-                TextButton({edit=true}){Text((profile.school+" "+profile.grade).trim().ifEmpty{"학교·학년 설정"}+"  〉")}
-            }
-        }
-        item{
-            Row(Modifier.padding(horizontal=18.dp).fillMaxWidth().border(1.dp,blue,round).padding(start=14.dp),verticalAlignment=Alignment.CenterVertically){
-                androidx.compose.foundation.text.BasicTextField(search,{search=it},Modifier.weight(1f),singleLine=true,
-                    textStyle=MaterialTheme.typography.bodyLarge,decorationBox={inner->if(search.isEmpty())Small("과목이나 공부할 내용을 입력하세요");inner()})
-                IconButton({if(search.isNotBlank())start(search) else vm.open()}){Icon(Icons.Outlined.Search,"쌤과 수업 찾기",tint=blue)}
-            }
-        }
-        item{LazyRow(contentPadding=PaddingValues(horizontal=14.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            items(listOf("")+data.subjects){s->
-                Text(s.ifEmpty{"추천"},color=if(s==sub)blue else gray,fontWeight=FontWeight.Bold,
-                    modifier=Modifier.clickable{sub=s;goal=""}.padding(7.dp))
-            }
-        }}
-        if(sub==""&&goal=="")item{
-            val pager=rememberPagerState{featured.size}
-            val ctx=LocalContext.current
-            HorizontalPager(pager,contentPadding=PaddingValues(horizontal=18.dp),pageSpacing=10.dp){index->
-                val c=featured[index]
-                val photo=remember(c.id){runCatching{ctx.assets.open("study-photos/"+c.id+".webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
-                Box(Modifier.fillMaxWidth().height(190.dp).clip(round).background(blue).clickable{start(c.title+" 수업을 저에게 맞게 설계해 주세요.",c)}){
-                    photo?.let{Image(it,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
-                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE8142249),Color(0x44142249)))))
-                    Column(Modifier.fillMaxHeight().padding(20.dp),verticalArrangement=Arrangement.SpaceBetween){
-                        Small(c.grade+"   ·   "+c.sub,Color.White)
-                        Text(c.need,fontSize=22.sp,lineHeight=31.sp,fontWeight=FontWeight.Bold,color=Color.White)
-                        Small("쌤과 수업 정하기   〉",Color.White)
-                    }
-                    SmallCounter(index+1,featured.size)
-                }
-            }
-        }
-        item{Row(Modifier.fillMaxWidth().padding(horizontal=8.dp)){
-            data.quick.forEachIndexed{i,q->
-                val color=Color(android.graphics.Color.parseColor(q[2]))
-                Column(Modifier.weight(1f).clickable{goal=if(goal==q[1])"" else q[1]}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Box(Modifier.size(44.dp).background(if(goal==q[1])color else Color(android.graphics.Color.parseColor(q[3])),round),contentAlignment=Alignment.Center){
-                        Icon(listOf(Icons.Outlined.EditNote,Icons.Outlined.School,Icons.Outlined.MenuBook,Icons.Outlined.Schedule,Icons.Outlined.GridView)[i],null,tint=if(goal==q[1])Color.White else color)
-                    }
-                    Spacer(Modifier.height(6.dp));Text(q[1],fontSize=12.sp,color=ink,fontWeight=FontWeight.SemiBold)
-                }
-            }
-        }}
-        item{
-            val examples=data.goals[goal]?:data.examples[sub]?:listOf("고1 수학, 하루 20분씩 개념부터","영어 내신을 2주 동안 준비할래요","국어 독서 문제를 매일 3개씩 풀래요")
-            Column(Modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Heading(if(sub+goal=="")"어떤 수업을 찾으세요?" else "$sub $goal 수업 정하기".trim())
-                Small("예시를 고르면 쌤과 시간과 분량을 조정할 수 있어요.")
-                examples.forEachIndexed{i,e->Chip(e,false,Modifier.fillMaxWidth().testTag("example$i")){start(e)}}
-                if(sub+goal!="")Chip("쌤에게 직접 요청하기",true){start("$sub $goal 수업을 추천해 주세요.".trim())}
-            }
-        }
-        if(profile.sessions.isNotEmpty())item{
-            Column(Modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Heading("최근 대화",17)
-                profile.sessions.take(3).forEach{s->Chip(s.name+"   〉",false,Modifier.fillMaxWidth()){vm.open(s)}}
-            }
-        }
-    }
-    if(edit){
-        var school by remember{mutableStateOf(profile.school)}
-        var grade by remember{mutableStateOf(profile.grade)}
-        AlertDialog(onDismissRequest={edit=false},title={Heading("학교와 학년")},text={
-            Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                OutlinedTextField(school,{school=it},label={Text("학교")},singleLine=true)
-                OutlinedTextField(grade,{grade=it},label={Text("학년 (예시 중2, 고1)")},singleLine=true)
-            }
-        },confirmButton={TextButton({vm.configure(school.trim(),grade.trim());edit=false}){Text("저장")}})
-    }
-}
-@Composable private fun BoxScope.SmallCounter(i:Int,n:Int){
-    Text("$i / $n",Modifier.align(Alignment.BottomEnd).padding(14.dp).background(Color(0x77000000),round).padding(horizontal=9.dp,vertical=3.dp),color=Color.White,fontSize=11.sp)
 }
 @Composable fun MyClasses(vm:TutorModel){
     var tomorrow by remember{mutableStateOf(false)}

@@ -1,0 +1,34 @@
+package com.hitel.ssam
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+class HomeTest {
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    private fun capture(name:String){
+        ui.waitForIdle();Thread.sleep(1200)
+        val b=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        File(ui.activity.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
+    }
+    private fun scroll(text:String)=ui.onNodeWithTag("home").performScrollToNode(hasText(text))
+    @Test fun homeMatchesWebSections(){
+        ui.runOnUiThread{ui.activity.model.navigate(Screen.Home)}
+        listOf("홈","나의 수업","1:1 쌤","함께","용돈미션").forEachIndexed{i,label->ui.onNodeWithTag("nav$i").assertTextEquals(label)}
+        capture("web-home-1")
+        listOf("지금 내게 필요한 공부","내 문제집 그대로","새 학기를 한발 먼저").forEach{scroll(it)}
+        capture("web-home-2")
+        listOf("친구와 함께 수강하기","수능까지 한 걸음씩","이번 주 용돈미션").forEach{scroll(it)}
+        capture("web-home-3")
+        scroll("공부 목적별로 찾기");scroll("체험 예시 불러오기")
+        capture("web-home-4")
+        ui.onNodeWithTag("nav3").performClick();ui.onNodeWithText("방 찾기").assertExists();capture("nav-together")
+        ui.onNodeWithTag("nav4").performClick();ui.onNodeWithText("부모님 페이지",substring=true).assertExists()
+        ui.onNodeWithTag("nav1").performClick();ui.onNodeWithTag("nav0").performClick()
+        scroll("추천 기준");ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
+    }
+}
