@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import java.io.File
 
-enum class Screen { Home, Classes, Tutor, Together, Missions }
+enum class Screen { Home, Classes, Tutor, Together, Missions, Explore }
 class TutorModel(app:Application):AndroidViewModel(app) {
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
     private val storage=app.getSharedPreferences("ssam",0)
@@ -17,6 +17,51 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         private set
     var screen by mutableStateOf(Screen.Home)
         private set
+    val explore=Explore(app)
+    // 자료탐색·학교정보·쌤 찾기 화면 이동
+    fun page(name:String){
+        val pages=explore.pages
+        if(screen!=Screen.Explore){
+            if(screen!=Screen.Tutor)explore.from=screen
+            pages.clear();navigate(Screen.Explore)
+        }
+        if(pages.lastOrNull()!=name)pages.add(name)
+    }
+    fun back(){
+        val pages=explore.pages
+        if(pages.isNotEmpty())pages.removeAt(pages.lastIndex)
+        if(pages.isEmpty())navigate(explore.from)
+    }
+    fun openLearning(view:String){learnGroup=0;learn=view;navigate(Screen.Classes)}
+    fun openTeacher(id:String)=openLearning("teacher\n"+id)
+    // 쌤 과정을 내 수업에 담기 (웹 ensureMine)
+    fun addCatalog(c:KCourse,bookTitle:String=""):Enrollment{
+        book.classes.find{it.course.id==c.id}?.let{old->
+            if(bookTitle.isEmpty())return old
+            val next=old.copy(plan=old.plan.copy(book=bookTitle))
+            record(book.copy(classes=book.classes.map{if(it.course.id==c.id)next else it}))
+            return next
+        }
+        val title=c.shownTitle()
+        val row=Enrollment(Course(c.id,title,c.level,c.grade,c.subject,c.goals,c.focus,listOf(bookTitle).filter{it.isNotEmpty()}),
+            Plan(subject=c.subject,goal="개념",title=title,book=bookTitle,units=dailyTopics(c),confirmed=true))
+        record(book.copy(classes=listOf(row)+book.classes))
+        return row
+    }
+    fun removeCourse(id:String){record(book.copy(classes=book.classes.filterNot{it.course.id==id}))}
+    fun startCourse(c:KCourse){learnGroup=0;learn="teacher\n"+c.id;val row=addCatalog(c);lesson(row)}
+    fun askAbout(course:String,topic:String){open(Session(name=course,draft="$course 과정의 '$topic' 부분을 질문할게요. "))}
+    fun together(c:KCourse,bookTitle:String){
+        val teacher=addCatalog(c,bookTitle).plan.teacher
+        explore.room=TCourse(100+c.id.hashCode().and(0xffff),c.subject,teacher,c.shownTitle(),1,0,"",bookTitle)
+        navigate(Screen.Together)
+    }
+    fun isBound(id:String):Boolean{
+        val raw=getApplication<Application>().getSharedPreferences("ssam_extra",0).getString("mission-0",null)?:return false
+        val m=runCatching{json.fromJson(raw,MissionState::class.java)}.getOrNull()?:return false
+        val at=m.linked.indexOf(id)
+        return at>=0&&at+6 in m.plan.ids&&m.phase in listOf("pending","warm","active","paused")
+    }
     var origin=Screen.Home
     // 나의 수업에서 보고 있는 화면과 체험 예시 번호, 용돈미션을 열 때 보여줄 곳
     var learn by mutableStateOf("today")

@@ -141,7 +141,6 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
     var hub by remember(g){mutableStateOf(if(g==0)loadHub(context) else Hub())}
     var tick by remember{mutableIntStateOf(0)}
     var filter by rememberSaveable{mutableStateOf("전체")}
-    var menu by remember{mutableStateOf(false)}
     var toast by remember{mutableStateOf("")}
     LaunchedEffect(toast){if(toast.isNotEmpty()){delay(2500);toast=""}}
     fun change(block:Hub.()->Unit){
@@ -233,7 +232,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
     val parts=vm.learn.split("\n")
     val view=parts[0]
     val arg=parts.getOrElse(1){""}
-    fun go(to:String,value:String=""){vm.learn=if(value.isEmpty())to else to+"\n"+value;menu=false}
+    fun go(to:String,value:String=""){vm.learn=if(value.isEmpty())to else to+"\n"+value}
     val back=if(view=="teacher")"teachers" else if(view in listOf("result","review","reports","notes","dialogues"))"records" else "today"
     BackHandler(view!="today"){go(back)}
 
@@ -388,6 +387,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
             if(e.plan.units.isNotEmpty())LLine("과정 진도","${e.days.count{it.done}.coerceAtMost(e.plan.units.size)} / ${e.plan.units.size}일")
             FlowRow(Modifier.padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)){
                 LLink("학습 계획"){go("plan")}
+                if(e.course.level.isNotEmpty()&&vm.explore.catalog.lookup(arg)!=null)LLink("교재·단원"){vm.openCourse(arg,materials=true)}
                 if(!bound(arg))LLink(if(paused)"재개" else "일시정지"){change{if(arg in this.paused)this.paused.remove(arg) else this.paused.add(arg)};toast="저장했어요."}
                 if(g==0)LLink(if(paired)"공부방 보기" else "함께 수강하기"){vm.navigate(Screen.Together)}
             }
@@ -587,7 +587,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
                     }
                     val title=if(view=="today")"나의 수업" else labels.find{it.first==view}?.second?:when(view){"teacher"->"쌤 상세";"result"->"수업 기록";"dialogues"->"나의 대화";else->"나의 수업"}
                     Text(title,Modifier.weight(1f),style=webStyle(23,34,700,webInk).copy(letterSpacing=(-0.045).em))
-                    Box(Modifier.size(42.dp).clickable{menu=true}.semantics{contentDescription="전체 메뉴"},contentAlignment=Alignment.Center){Glyph("menu",Color(0xFF222222),22.dp)}
+                    Box(Modifier.size(42.dp).clickable{vm.explore.menu=true}.semantics{contentDescription="전체 메뉴"},contentAlignment=Alignment.Center){Glyph("menu",Color(0xFF222222),22.dp)}
                 }
                 if(g>0)Row(Modifier.fillMaxWidth().background(Color(0xFFFFF5DF),RoundedCornerShape(8.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
                     Word("체험 예시 $g · 실제 기록과 분리됨",13,20,400,webInk,Modifier.weight(1f))
@@ -634,17 +634,5 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
         }
         if(toast.isNotEmpty())Para(toast,14,20,400,Color.White,Modifier.align(Alignment.BottomCenter).padding(16.dp)
             .background(Color(0xFF203934),RoundedCornerShape(12.dp)).padding(horizontal=18.dp,vertical=12.dp))
-    }
-    if(menu)Sheet("전체 메뉴",{menu=false}){
-        listOf<Pair<String,()->Unit>>(
-            "쌤 찾기" to {vm.navigate(Screen.Home)},"홈" to {vm.navigate(Screen.Home)},"나의 수업" to {vm.learnGroup=0;go("today")},
-            "내 쌤들" to {go("teachers")},"학습 계획" to {go("plan")},"학습 기록" to {go("records")},"대화 및 메모" to {go("notes")},
-            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")}
-        ).forEach{(label,action)->
-            Column(Modifier.fillMaxWidth().clickable{menu=false;action()}){
-                Box(Modifier.height(50.dp),contentAlignment=Alignment.CenterStart){Word(label,15,22,500)}
-                HorizontalDivider(thickness=1.dp,color=webRule)
-            }
-        }
     }
 }

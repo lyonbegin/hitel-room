@@ -10,8 +10,8 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.3.3-tutor"
+        versionCode = 10
+        versionName = "0.3.4-tutor"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -23,7 +23,7 @@ android {
 val educationAssets by tasks.registering(Exec::class) {
     workingDir(rootProject.projectDir)
     val dest=layout.buildDirectory.dir("generated/education")
-    inputs.files(rootProject.file("prepare.mjs"), rootProject.file("../../tools/education-photo-openui/official/tutor-questions.json"))
+    inputs.files(rootProject.file("prepare.mjs"), rootProject.file("covers"), rootProject.file("books.json"), rootProject.file("../../tools/education-photo-openui/official/tutor-questions.json"))
     inputs.dir(rootProject.file("../../tools/education-ssam-a2ui/home-review"))
     outputs.dir(dest)
     commandLine("node","prepare.mjs",dest.get().asFile.absolutePath)

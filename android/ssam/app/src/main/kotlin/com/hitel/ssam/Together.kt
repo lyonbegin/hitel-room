@@ -132,6 +132,7 @@ private fun split(total:Int,count:Int)=total/count+if(total%count>0)1 else 0
         draft=Draft(c,1);pop=Pop.Setup
     }
     fun join(c:TCourse){draft=Draft(c,c.n+1,"공개 모집");pop=Pop.Preview}
+    LaunchedEffect(Unit){vm.explore.room?.let{vm.explore.room=null;choose(it)}}
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)){
         val compact=maxWidth<=390.dp

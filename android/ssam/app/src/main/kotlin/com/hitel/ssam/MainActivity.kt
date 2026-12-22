@@ -43,16 +43,17 @@ class MainActivity:ComponentActivity(){
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){
-                BackHandler(vm.screen!=Screen.Home){vm.navigate(if(vm.screen==Screen.Tutor)vm.origin else Screen.Home)}
+                BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else vm.navigate(if(vm.screen==Screen.Tutor)vm.origin else Screen.Home)}
                 Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                     val tutor=vm.screen==Screen.Tutor
                     Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
-                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);else->Learn(vm)}}
+                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
                             if(vm.screen!=Screen.Missions)BottomNav(vm)
                         }
                     }
+                    Overlays(vm)
                 }
             }
         }
