@@ -10,6 +10,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # True only when the repository owner has added both secrets in Settings.
+      HAS_OWNER_KEY: true
     outputs:
       configured: ${{ steps.credential.outputs.configured }}
     steps:
@@ -81,6 +84,27 @@ jobs:
         with:
           name: SSAI-native-unit-reports
           path: android/ssai/app/build/reports/tests/
+      # The owner's own APK, with their key as the built-in default. This repository's artifacts
+      # can be downloaded by others, so the APK leaves this job only inside a password-locked archive.
+      - name: Build the owner's APK with their default key
+        if: env.HAS_OWNER_KEY == 'true'
+        working-directory: android/ssai
+        env:
+          HITEL_PHOTO_OPENAI_API_KEY: sk-dummy-not-a-real-key
+          APK_PASSWORD: dummy-password-for-trial
+        run: |
+          set -euo pipefail
+          if [ "${#APK_PASSWORD}" -lt 12 ]; then echo "::error::SSAI_APK_PASSWORD needs 12 characters or more"; exit 1; fi
+          gradle --no-daemon --no-build-cache --no-configuration-cache :app:assembleDebug
+          mkdir -p owner
+          cp app/build/outputs/apk/debug/app-debug.apk owner/SSAI.apk
+          (cd owner && 7z a -t7z -mhe=on -p"$APK_PASSWORD" SSAI-owner.7z SSAI.apk > /dev/null && rm SSAI.apk)
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_OWNER_KEY == 'true'
+        with:
+          name: SSAI-owner-apk
+          path: android/ssai/owner/SSAI-owner.7z
+          retention-days: 3
   emulator:
     needs: build
     runs-on: ubuntu-latest
