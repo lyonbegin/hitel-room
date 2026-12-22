@@ -50,7 +50,11 @@ class MainActivity:ComponentActivity(){
                     Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
-                            Box(Modifier.weight(1f)){if(vm.screen==Screen.Home)Home(vm) else MyClasses(vm)}
+                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);else->MyClasses(vm)}}
+                            if(vm.screen==Screen.Home)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                                TextButton({vm.navigate(Screen.Together)}){Text("함께")}
+                                TextButton({vm.navigate(Screen.Missions)}){Text("용돈미션")}
+                            }
                             HorizontalDivider(color=Color(0xFFE6EAF1))
                             Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly){
                                 listOf("홈" to Icons.Outlined.Home,"나의 수업" to Icons.Outlined.MenuBook,"1:1 쌤" to Icons.Outlined.AutoAwesome).forEachIndexed{i,item->
