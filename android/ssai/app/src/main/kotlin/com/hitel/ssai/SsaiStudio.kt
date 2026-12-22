@@ -374,41 +374,12 @@ private const val demoLesson="금요일 저녁에는 여섯 명부터 꼭 제게
 @Composable fun VisitorScreen(store:SsaiStore,c:Crew,nav:Navigation,notify:(String)->Unit){
     val version=c.live
     var talking by rememberSaveable(c.id){mutableStateOf("")}
-    var q by rememberSaveable{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
-    val scope=rememberCoroutineScope()
     StudioPage("상담 이어가기",nav,"방문자"){
         if(version==null||!c.active){DeskZero("현재 새 상담을 받을 수 없습니다.","기존 채널을 이용해 주세요.");return@StudioPage}
         val a=version.profile
         val record=store.state.records.firstOrNull{it.id==talking}
         if(record!=null){
-            fun save(r:Record){store.update{it.putRecord(r)}}
-            Column(Modifier.fillMaxWidth().background(Color(0xfff2f5fa),RoundedCornerShape(18.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                Label(record.crewName,15f,700,Blue)
-                HorizontalDivider(color=Color(0xffdfe4ee))
-                record.turns.forEach{t->Speech(if(t.role=="user")"방문자" else record.crewName,t.label?:t.text,t.role=="user")}
-                if(record.closed)NoteBox("상담이 종료되었습니다.")
-                else{
-                    if(record.handler=="직접 응대")DeskInfo("담당자와 대화 중입니다. AI 응답이 일시정지됩니다.")
-                    if(record.lastAction in listOf("접수","승인 요청")&&!record.consent)DeskButton("동의하고 접수 요청"){save(record.copy(consent=true,pending=true,status="확인 필요"))}
-                    Input("메시지",q,{q=it},true,"상담 내용을 적어 주세요.")
-                    DeskButton("보내기"){
-                        val text=q.trim()
-                        if(text.isNotEmpty()&&!busy){
-                            q=""
-                            if(record.handler=="직접 응대")save(record.copy(turns=record.turns+Turn("user",text),pending=true,status="확인 필요"))
-                            else{busy=true;scope.launch{try{
-                                val context=if(record.lastAction=="추가 질문")record.context+" "+text else text
-                                val response=PreviewCrewEngine.reply(record.profile?:a,context)
-                                save(record.copy(turns=record.turns+Turn("user",text)+Turn("assistant",response.reply),lastAction=response.action,context=context,
-                                    pending=record.pending||response.action=="확인 필요",status=if(response.action=="확인 필요")"확인 필요" else record.status))
-                            }finally{busy=false}}}
-                        }
-                    }
-                    if(record.handler!="직접 응대")Plain("직접 연결 요청"){save(record.copy(handler="직접 응대",pending=true,status="확인 필요"))}
-                    else NoteBox("담당자 연결을 요청했습니다.")
-                    DeskLink("대화 종료"){save(record.copy(closed=true,status=if(record.pending)"확인 필요" else "처리 완료"))}
-                }
-            }
+            TalkPanel(store,record,a)
             Plain("운영자 기록 확인"){nav.go("record",record.id)}
             return@StudioPage
         }
@@ -434,5 +405,39 @@ private const val demoLesson="금요일 저녁에는 여섯 명부터 꼭 제게
         }
         Plain("본인 연결 요청"){open(true)}
         DeskInfo("원격 상담 URL 및 실제 전화·영상 연결은 아직 지원하지 않습니다.")
+    }
+}
+
+/** The caller's side of a consultation: the conversation and what the caller can do in it. */
+@Composable internal fun TalkPanel(store:SsaiStore,record:Record,profile:Profile){
+    var q by rememberSaveable(record.id){mutableStateOf("")};var busy by remember(record.id){mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    fun save(r:Record){store.update{it.putRecord(r)}}
+    Column(Modifier.fillMaxWidth().background(Color(0xfff2f5fa),RoundedCornerShape(18.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Label(record.crewName,15f,700,Blue)
+        HorizontalDivider(color=Color(0xffdfe4ee))
+        if(record.turns.none{it.role=="assistant"})Speech(record.crewName,profile.hello,false)
+        record.turns.forEach{t->Speech(if(t.role=="user")"방문자" else record.crewName,t.label?:t.text,t.role=="user")}
+        if(record.closed){NoteBox("상담이 종료되었습니다.");return@Column}
+        if(record.handler=="직접 응대")DeskInfo("담당자와 대화 중입니다. AI 응답이 일시정지됩니다.")
+        if(record.lastAction in listOf("접수","승인 요청")&&!record.consent)DeskButton("동의하고 접수 요청"){save(record.copy(consent=true,pending=true,status="확인 필요"))}
+        Input("메시지",q,{q=it},true,"상담 내용을 적어 주세요.")
+        DeskButton("보내기"){
+            val text=q.trim()
+            if(text.isNotEmpty()&&!busy){
+                q=""
+                if(record.handler=="직접 응대")save(record.copy(turns=record.turns+Turn("user",text),pending=true,status="확인 필요"))
+                else{busy=true;scope.launch{try{
+                    val context=if(record.lastAction=="추가 질문")record.context+" "+text else text
+                    val response=PreviewCrewEngine.reply(record.profile?:profile,context)
+                    val unsure=response.action=="확인 필요"
+                    save(record.copy(turns=record.turns+Turn("user",text)+Turn("assistant",response.reply),lastAction=response.action,context=context,
+                        pending=record.pending||unsure,status=if(unsure)"확인 필요" else record.status))
+                }finally{busy=false}}}
+            }
+        }
+        if(record.handler!="직접 응대")Plain("직접 연결 요청"){save(record.copy(handler="직접 응대",pending=true,status="확인 필요"))}
+        else NoteBox("담당자 연결을 요청했습니다.")
+        DeskLink("대화 종료"){save(record.copy(closed=true,status=if(record.pending)"확인 필요" else "처리 완료"))}
     }
 }

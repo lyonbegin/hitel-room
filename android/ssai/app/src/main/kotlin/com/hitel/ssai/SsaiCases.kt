@@ -15,6 +15,27 @@ import kotlinx.coroutines.launch
 
 private fun recordTitle(r:Record)=(r.turns.lastOrNull{it.role=="user"}?.let{it.label?:it.text}?:r.caller.ifBlank{r.status}).take(80)
 
+private const val corrected="답변을 교정했습니다."
+
+@Composable fun ImproveScreen(store:SsaiStore,nav:Navigation){
+    StudioPage("답변을 보완할 질문",nav){
+        var any=false
+        store.state.crews.forEach{c->
+            val mine=store.state.records.filter{it.crewId==c.id}
+            val groups=listOf("근거 부족" to mine.filter{it.lastAction=="확인 필요"},"답변 교정" to mine.filter{corrected in it.notes},"인계 요청" to mine.filter{it.handler=="직접 응대"})
+                .filter{it.second.isNotEmpty()}
+            if(groups.isNotEmpty()){
+                any=true
+                DeskHeading(c.shown.name)
+                groups.forEach{(name,items)->key(c.id,name){Fold("$name ${items.size}건",true){
+                    items.forEach{r->DeskRow(recordTitle(r),r.channel+" · "+timeText(r.time)){nav.go("record",r.id)}}
+                }}}
+            }
+        }
+        if(!any)DeskZero("보완할 질문이 없습니다.","근거 부족, 수정한 답변, 인계 요청을 여기에 모읍니다.")
+    }
+}
+
 @Composable fun RecordsScreen(store:SsaiStore,nav:Navigation,kind:String){
     val phone=kind=="phone"||kind=="pending"
     val crewSide=!phone
@@ -30,6 +51,8 @@ private fun recordTitle(r:Record)=(r.turns.lastOrNull{it.role=="user"}?.let{it.l
                 }
             }
             DeskHeading(if(phone)"확인할 연락 ${data.count{it.pending}}건" else "응대 기록","필터 초기화"){filter="전체";query="";picked=""}
+            if(crewSide&&data.any{it.lastAction=="확인 필요"||it.handler=="직접 응대"||corrected in it.notes})
+                DeskCard{DeskRow("답변을 보완할 질문","미해결 문의와 수정한 답변",{DeskBadge(icon=SsaiIcons.Book)}){nav.go("improve")}}
             if(data.isNotEmpty())DeskInfo("수신 테스트와 미리보기 기록이 포함됩니다.")
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Box(Modifier.weight(1f)){
@@ -127,7 +150,8 @@ private fun recordTitle(r:Record)=(r.turns.lastOrNull{it.role=="user"}?.let{it.l
                 if(reply.isBlank()||(chosen=="교육 초안에도 추가"&&keyword.isBlank()))notify("답변과 조건을 입력해 주세요.")
                 else{
                     if(chosen=="교육 초안에도 추가")store.update{st->st.crew(crew.id)?.let{c->st.putCrew(c.edit(c.shown.copy(rules=c.shown.rules+Rule(source=reply,keyword=keyword,action="안내",reply=reply))))}?:st}
-                    if(!record.closed)save(record.copy(turns=record.turns+Turn("assistant",reply)))
+                    save(record.copy(turns=if(record.closed)record.turns else record.turns+Turn("assistant",reply),
+                        notes=if(corrected in record.notes)record.notes else record.notes+corrected))
                     reply="";keyword="";notify("저장했습니다.")
                 }
             }

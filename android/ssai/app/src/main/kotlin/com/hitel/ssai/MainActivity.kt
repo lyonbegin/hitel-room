@@ -115,7 +115,7 @@ class Navigation {
     val tab=when(dest.page){
         "home","chatList","receive","crews","chat"->dest.page
         "trial","visitor"->null
-        "create","mine","createForm","edit","crew","teach","materials","exam","review"->"crews"
+        "create","mine","createForm","edit","crew","teach","materials","exam","review","improve"->"crews"
         "records"->if(dest.id in listOf("phone","pending"))"receive" else "crews"
         "record"->if(state.records.firstOrNull{it.id==dest.id}?.crewId.isNullOrBlank())"receive" else "crews"
         else->"home"
@@ -136,6 +136,7 @@ class Navigation {
                 "key"->KeyScreen(nav,notify)
                 "trial"->TrialScreen(store,nav,dest.id,notify)
                 "records"->RecordsScreen(store,nav,dest.id)
+                "improve"->ImproveScreen(store,nav)
                 "record"->state.records.firstOrNull{it.id==dest.id}?.let{RecordScreen(store,it,nav,notify)}?:Missing(nav)
                 "crews"->if(state.crews.isEmpty())CrewBuilderScreen(store,catalog,nav,notify) else CrewsScreen(store,nav)
                 "mine"->CrewsScreen(store,nav)

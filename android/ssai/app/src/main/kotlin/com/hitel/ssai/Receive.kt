@@ -202,21 +202,29 @@ private fun createRecord(s:AppState,l:PhoneLine,t:Trial):Record {
     var time by rememberSaveable{mutableStateOf(koreaNow().withSecond(0).withNano(0).toString())}
     var trial by remember{mutableStateOf<Trial?>(null)}
     var message by rememberSaveable{mutableStateOf("")}
+    var sender by rememberSaveable{mutableStateOf("")};var contact by rememberSaveable{mutableStateOf("")}
+    var agreed by rememberSaveable{mutableStateOf(false)};var talking by rememberSaveable{mutableStateOf("")}
     fun route(d:Decision,t:Trial){trial=t.copy(step=Switchboard.step(d),decision=d)}
-    fun record(t:Trial,status:String,pending:Boolean){val r=createRecord(store.state,l,t).copy(status=status,pending=pending,closed=!pending,turns=if(message.isBlank())emptyList()else listOf(Turn("user",message)));store.update{it.putRecord(r)};trial=t.copy(step=TrialStep.DONE,recordId=r.id)}
+    fun record(t:Trial,status:String,pending:Boolean){val made=createRecord(store.state,l,t);val r=made.copy(caller=listOf(sender,contact,made.caller).filter{it.isNotBlank()}.joinToString(" · "),status=status,pending=pending,closed=!pending,turns=if(message.isBlank())emptyList()else listOf(Turn("user",message)));store.update{it.putRecord(r)};trial=t.copy(step=TrialStep.DONE,recordId=r.id)}
     fun consult(t:Trial){
         val c=store.state.crew(t.decision.crewId)
         if(c?.operational!=true){route(Decision(Action.MESSAGE),t);return}
-        val r=createRecord(store.state,l,t);store.update{it.putRecord(r)};nav.go("record",r.id)
+        val r=createRecord(store.state,l,t);store.update{it.putRecord(r)};talking=r.id
     }
     Page(if(trial==null)"전화 수신 테스트" else l.name,nav,actions={if(trial!=null)DeskLink("시험 종료"){nav.tab("receive")}}){
         Row(verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.weight(1f)){Badge(if(trial==null)"실제 전화·문자 미연결" else "전화 수신 시험")}
-            if(trial!=null)DeskLink("수신 조건 변경"){trial=null;message=""}
+            if(trial!=null)DeskLink("수신 조건 변경"){trial=null;message="";talking="";agreed=false}
         }
         if(trial==null){
             Input("수신 일시 · 한국 시간",time,{time=it});Input("발신 번호 · 시험용",caller,{caller=it});Check("전화를 받지 못한 상황",missed){missed=it}
             Primary("수신 시험 시작"){val dt=runCatching{LocalDateTime.parse(time)}.getOrNull();if(dt==null)notify("yyyy-MM-ddTHH:mm 형식으로 입력해 주세요.")else{val d=Switchboard.incoming(store.state,l,caller,dt,missed);trial=Trial(l.id,caller,missed,time,Switchboard.step(d),d)}}
+        }else if(store.state.records.any{it.id==talking}){
+            val record=store.state.records.first{it.id==talking}
+            Badge(if(trial!!.phoneEnded)"보이는 ARS · 웹 상담 시험" else "전화 유지 · 음성 응대 시험")
+            TalkPanel(store,record,record.profile?:Profile())
+            Plain("운영자 기록 확인"){nav.go("record",record.id)}
+            Plain("테스트 마치기"){nav.tab("receive")}
         }else{
             val t=trial!!
             when(t.step){
@@ -241,9 +249,24 @@ private fun createRecord(s:AppState,l:PhoneLine,t:Trial):Record {
                 TrialStep.SMS_SENT->{Badge("전화 종료 · 문자 발송 성공 시험");Primary("보이는 ARS 상담 열기"){consult(t)}}
                 TrialStep.SMS_FAILED->{Badge("발송 실패 · 전화 유지");Primary("메시지 접수"){route(Decision(Action.MESSAGE),t)};Secondary("다시 ARS 메뉴"){route(Decision(Action.MENU),t)}}
                 TrialStep.CONSULT->{Text(s.crew(t.decision.crewId)?.live?.profile?.name.orEmpty());Badge("전화 유지 · 음성 응대 시험");Primary("크루 상담 시작"){consult(t)}}
-                TrialStep.MESSAGE,TrialStep.HUMAN->{Section(if(t.step==TrialStep.HUMAN)"본인 연결 요청" else "메시지 접수");Input("용건 및 회신 요청",message,{message=it},true);Primary("요청 기록 접수",message.isNotBlank()){record(t,"확인 필요",true)};Hint("실제 본인 연결 또는 자동 통보는 실행되지 않습니다.")}
+                TrialStep.MESSAGE,TrialStep.HUMAN->{
+                    val human=t.step==TrialStep.HUMAN
+                    Section(if(human)"본인 연결 요청" else "메시지 남기기")
+                    Input("연락하신 분",sender,{sender=it},placeholder="예) 방문 고객")
+                    Input("회신 방법",contact,{contact=it},placeholder="예) 이 채널로 회신")
+                    Input("남길 용건",message,{message=it},true,"원하시는 내용을 적어 주세요.")
+                    Check("입력한 내용을 이 기기의 응대 기록에 저장합니다.",agreed){agreed=it}
+                    Hint("실제 통화나 발송은 이루어지지 않습니다. 시험 정보만 입력해 주세요.")
+                    Primary(if(human)"연결 요청 남기기" else "메시지 접수"){
+                        if(message.isBlank()||!agreed)notify("용건을 적고 저장에 동의해 주세요.") else record(t,"확인 필요",true)
+                    }
+                }
                 TrialStep.ANSWER->{Text(t.decision.text);Primary("안내 완료"){record(t,"안내 완료",false)}}
-                TrialStep.DONE->{Badge("시험 기록 저장 완료");Primary("기록 보기"){nav.go("record",t.recordId.orEmpty())}}
+                TrialStep.DONE->{
+                    DeskZero("접수 완료","이 기기의 응대 기록에 저장했습니다.")
+                    Primary("운영자 기록 확인"){nav.go("record",t.recordId.orEmpty())}
+                    Secondary("테스트 마치기"){nav.tab("receive")}
+                }
             }
         }
     }

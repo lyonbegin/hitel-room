@@ -52,9 +52,11 @@ class NativeUiTest {
         compose.onNodeWithText("전화 수신 테스트").performScrollTo().performClick()
         compose.onNodeWithText("수신 시험 시작").performScrollTo().performClick()
         compose.onNodeWithText("본인 연결 요청").performScrollTo().assertIsDisplayed().performClick()
-        compose.onNodeWithTag("용건 및 회신 요청").performScrollTo().performTextInput("네이티브 UI 시험")
-        compose.onNodeWithText("요청 기록 접수").performScrollTo().performClick()
-        compose.onNodeWithText("시험 기록 저장 완료").assertExists()
+        compose.onNodeWithTag("남길 용건").performScrollTo().performTextInput("네이티브 UI 시험")
+        compose.onNodeWithText("입력한 내용을 이 기기의 응대 기록에 저장합니다.").performScrollTo().performClick()
+        compose.onNodeWithText("연결 요청 남기기").performScrollTo().performClick()
+        compose.onNodeWithText("이 기기의 응대 기록에 저장했습니다.").assertExists()
+        capture("sub-trial-done")
     }
 
     @Test fun keyTypedOnThePhoneIsStoredEncrypted(){
@@ -130,8 +132,10 @@ class NativeUiTest {
         val crew=Crew(draft=profile.copy(hello="안녕하세요. 강남점입니다."),live=Version(1,profile),active=true)
         val record=Record(crewId=crew.id,crewName=profile.name,profile=profile,version=1,channel="전용 주소 시험",pending=true,status="확인 필요",lastAction="승인 요청",
             turns=listOf(Turn("assistant",profile.hello),Turn("user","금요일 저녁 여섯 명 예약할게요"),Turn("assistant","담당자 확인 후 안내해 드릴게요.")))
+        val unsure=Record(crewId=crew.id,crewName=profile.name,profile=profile,version=1,channel="전용 주소 시험",pending=true,status="확인 필요",lastAction="확인 필요",
+            time=record.time-60000,turns=listOf(Turn("user","주차할 수 있나요"),Turn("assistant","담당자 확인이 필요합니다.")))
         compose.runOnUiThread{
-            androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store.update{it.putCrew(crew).putRecord(record)}
+            androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store.update{it.putCrew(crew).putRecord(record).putRecord(unsure)}
         }
         compose.onNodeWithTag("nav-crews").performClick()
         capture("crew-list")
@@ -174,11 +178,20 @@ class NativeUiTest {
         capture("crew-talk")
         back()
         back()
-        tap("응대 기록")
+        compose.onNodeWithText("응대 기록").performClick()
         capture("crew-records")
+        tap("답변을 보완할 질문")
+        compose.onNodeWithText("근거 부족 1건").assertExists()
+        capture("crew-improve")
+        back()
         tap("금요일 저녁 여섯 명 예약할게요")
         compose.onNodeWithText("상담 상세").assertExists()
         capture("crew-record")
+        compose.onNodeWithTag("nav-home").performClick()
+        compose.onNodeWithContentDescription("설정").performClick()
+        tap("나의 앱")
+        compose.onNodeWithText("AI 사용 차단").assertExists()
+        capture("page-apps")
         compose.onNodeWithTag("nav-home").performClick()
         compose.onNodeWithTag("home-list").performScrollToNode(hasText("저장한 연락처"))
         tap("저장한 연락처")
