@@ -80,7 +80,7 @@ import androidx.compose.ui.unit.*
     var error by remember{mutableStateOf(false)}
     fun max(l:String)=if(l=="초")6 else 3
     val levels=linkedMapOf("초" to "초등학교","중" to "중학교","고" to "고등학교")
-    Sheet(if(old==null)"학교와 학년 설정" else "학교와 학년 변경",::close){
+    Sheet("학교와 학년 변경",::close){
         Muted13("학교와 학년을 설정하면 다음 방문에도 추천에 반영해요.")
         Muted13("예시 학교 목록에서 찾거나 직접 입력해 주세요.",Modifier.padding(top=12.dp))
         Label("학교 검색")
