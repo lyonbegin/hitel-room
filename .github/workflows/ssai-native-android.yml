@@ -113,6 +113,7 @@ jobs:
             adb install -r apk/SSAI_Native_Debug.apk
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
             if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity,com.hitel.ssai.NativeUiTest#createFromReceive,com.hitel.ssai.NativeUiTest#webParityScreens,com.hitel.ssai.ChatMobileUiTest' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
+            for i in 1 2 3 4 5 6 7 8; do adb shell am instrument -w -r -e class 'com.hitel.ssai.ChatMobileUiTest#formButtonShowsItsWordsAndSendsTheValues' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner >> repeat.txt; if grep -q FAILURES repeat.txt; then break; fi; done
             adb logcat -d -s AndroidRuntime:E > crash.txt
             adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence > adb-pull.txt 2>&1 || true
             ls -l evidence || tail -c 2000 adb-pull.txt
@@ -130,4 +131,5 @@ jobs:
             ssai-home.png
             crash.txt
             adb-pull.txt
+            repeat.txt
             evidence/
