@@ -215,7 +215,7 @@ private val softEdge=Color(0xFFD5D5D5)
     var subjects by remember{mutableStateOf(emptyList<String>())}
     fun ids()=s.scope.map{"${course.id}:$it"}
     Page(vm,"교재 범위 선택"){
-        item{Hero(b.book.isbn,b.book.title,"판본 연결 및 쪽수는 예시입니다. 필요한 단원만 고르세요.")}
+        item{BookHero(b.book.isbn,b.book.title,"판본 연결 및 쪽수는 예시입니다. 필요한 단원만 고르세요.")}
         itemsIndexed(course.units){i,u->
             val on=i in s.scope
             CheckRow(on,u.name,"${12+i*8}–${19+i*8}쪽 · 관련 문항 1개",Modifier.testTag("scope$i")){x.keepStudy(s.copy(scope=if(on)s.scope-i else s.scope+i))}

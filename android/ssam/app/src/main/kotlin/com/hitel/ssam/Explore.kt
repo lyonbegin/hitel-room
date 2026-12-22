@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Text
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -187,7 +188,7 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
     val course=catalog.subjectCourse(b.subject)
     val matched=remember(b.subject,p){catalog.shelf(p,b.subject,"전체")}
     Page(vm,"교재 목차"){
-        item{Hero(b.book.isbn,b.book.title,b.subject+" · 판본별 연결 단원 예시")}
+        item{BookHero(b.book.isbn,b.book.title,b.subject+" · 판본별 연결 단원 예시")}
         item{Block("단원 선택",Modifier){
             course?.units.orEmpty().forEachIndexed{n,u->
                 Column(Modifier.fillMaxWidth().clickable{x.unit=n;vm.page("preview")}){
@@ -218,7 +219,7 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
     val course=catalog.subjectCourse(b.subject)?:catalog.samples.first()
     val u=course.units.getOrElse(x.unit){course.units.first()}
     Page(vm,"단원 선택"){
-        item{Hero(b.book.isbn,b.book.title,b.subject+" · "+u.name+" · 연결 단원 예시")}
+        item{BookHero(b.book.isbn,b.book.title,b.subject+" · "+u.name+" · 연결 단원 예시")}
         item{Block("다른 단원"){
             course.units.forEachIndexed{n,v->TextLink("${n+1}. ${v.name}"){x.unit=n}}
         }}

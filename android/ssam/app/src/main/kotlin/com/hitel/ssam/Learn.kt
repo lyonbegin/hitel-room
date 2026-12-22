@@ -387,7 +387,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
             if(e.plan.units.isNotEmpty())LLine("과정 진도","${e.days.count{it.done}.coerceAtMost(e.plan.units.size)} / ${e.plan.units.size}일")
             FlowRow(Modifier.padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)){
                 LLink("학습 계획"){go("plan")}
-                if(e.course.level.isNotEmpty()&&vm.explore.catalog.lookup(arg)!=null)LLink("교재·단원"){vm.openCourse(arg,materials=true)}
+                if(e.course.level.isNotEmpty()&&vm.explore.catalog.lookup[arg]!=null)LLink("교재·단원"){vm.openCourse(arg,materials=true)}
                 if(!bound(arg))LLink(if(paused)"재개" else "일시정지"){change{if(arg in this.paused)this.paused.remove(arg) else this.paused.add(arg)};toast="저장했어요."}
                 if(g==0)LLink(if(paired)"공부방 보기" else "함께 수강하기"){vm.navigate(Screen.Together)}
             }

@@ -141,7 +141,7 @@ internal fun comma(n:Int)="%,d".format(n)
     Box(Modifier.fillMaxWidth().padding(vertical=12.dp).background(webSoft,RoundedCornerShape(12.dp)).padding(20.dp)){Para(text,15,22)}
 }
 // 교재 표지 + 제목 (.learn-hero)
-@Composable internal fun Hero(isbn:String,title:String,note:String){
+@Composable internal fun BookHero(isbn:String,title:String,note:String){
     Column(Modifier.fillMaxWidth().padding(bottom=16.dp)){
         Row(Modifier.fillMaxWidth().padding(top=15.dp,bottom=18.dp),verticalAlignment=Alignment.Top){
             Cover(isbn,Modifier.size(72.dp,96.dp),true)
