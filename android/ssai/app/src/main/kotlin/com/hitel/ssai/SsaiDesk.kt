@@ -29,7 +29,8 @@ private val Quiet=Color(0xff586477)
                                   back:Boolean=false,right:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
         Column(Modifier.widthIn(max=520.dp).fillMaxSize()){
-            Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(start=if(back)8.dp else 20.dp,end=8.dp),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().drawBehind{drawLine(Seam,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}
+                .heightIn(min=60.dp).padding(start=if(back)8.dp else 20.dp,end=8.dp),verticalAlignment=Alignment.CenterVertically){
                 if(back)IconTap(SsaiIcons.Back,"돌아가기",action=nav::back)
                 Label(title,22f,800,modifier=Modifier.weight(1f))
                 right()

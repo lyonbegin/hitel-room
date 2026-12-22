@@ -1,5 +1,6 @@
 package com.hitel.ssai
 
+import androidx.compose.ui.draw.drawBehind
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -95,7 +96,8 @@ private val languages=listOf("한국어","English","Tiếng Việt")
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
         LazyColumn(Modifier.widthIn(max=480.dp).fillMaxSize().testTag("home-list"),state=list){
             item(key="header"){
-                Row(Modifier.fillMaxWidth().heightIn(min=64.dp).padding(start=pad,end=pad-8.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().drawBehind{drawLine(LineColor,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}
+                    .heightIn(min=64.dp).padding(start=pad,end=pad-8.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically){
                     Mark()
                     Spacer(Modifier.width(7.dp))
                     Label("SSAI",25f,880,modifier=Modifier.weight(1f))
