@@ -56,7 +56,7 @@ private val settingsIcons=listOf("grid","home","phone","phone","chat","book","ch
         Select("현재 역할",listOf("개인","구직","GRB 연구소"),store.state.role,{it}){v->store.update{it.copy(role=v)}}
         Column{
             RowItem("AI 연결 키",if(DeviceKey.load(context).isEmpty())"내 OpenAI 키를 입력하면 액션이 답합니다." else "이 휴대폰에 저장되어 있습니다.",SsaiIcons.Chat){nav.go("key")}
-            catalog.settings.forEachIndexed{i,t->RowItem(t.name,t.description,SsaiIcons.named(settingsIcons.getOrElse(i){"grid"})){nav.go("setting",i.toString())}}
+            catalog.settings.forEachIndexed{i,t->RowItem(t.name,t.description,SsaiIcons.named(settingsIcons.getOrElse(i){"grid"})){if(i==0)nav.go("apps") else nav.go("setting",i.toString())}}
         }
         Secondary("OpenUI 화면 시험"){testUi=!testUi}
         if(testUi)IntelligentUITheme {
@@ -72,11 +72,6 @@ private val settingsIcons=listOf("grid","home","phone","phone","chat","book","ch
     if(section==null){Missing(nav);return}
     Page(section.name,nav){
         DeskZero(section.description)
-        if(index==0){
-            val apps=listOf("네이버 지도","Gmail","구직 앱","기차 예매 앱","매장 재고 앱")
-            Hint("가상 기기 목록입니다. 실제 설치·권한 상태를 변경하지 않습니다.")
-            apps.forEach{app->val key=store.state.role+"-"+app;Select(app,listOf("매번 확인","차단","허용"),store.state.permissions[key]?:"매번 확인",{it}){v->store.update{it.copy(permissions=it.permissions+(key to v))}}}
-        }
         if(index==6){Primary("받기"){nav.tab("receive")};Secondary("크루 관리"){nav.tab("crews")}}
         Hint("세부 설정 항목 미리보기")
         Column{

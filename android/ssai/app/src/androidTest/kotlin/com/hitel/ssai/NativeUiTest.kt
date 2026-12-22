@@ -120,6 +120,68 @@ class NativeUiTest {
         capture("sub-key")
     }
 
+    private fun tap(text:String){compose.onAllNodesWithText(text).onFirst().performScrollTo().performClick()}
+    private fun back(){compose.onNodeWithContentDescription("뒤로").performClick()}
+    @Test fun crewAndRecordScreens(){
+        val rule=Academy.interpret("금요일 저녁 17시부터 여섯 명 이상이면 꼭 제게 물어보고 예약을 확정해 주세요.")
+        val profile=Profile(name="강남점 예약 AI",work="강남점 예약을 받고 단체석은 제 확인을 거쳐 안내해 주세요.",owner="강남점",kind="매장",
+            hello="안녕하세요. 무엇을 도와드릴까요?",rules=listOf(rule),
+            docs=listOf(Document(title="단체석 운영 기준",parts=listOf(Part("단체석 예약은 하루 전까지 받습니다.",scope=Scope.QUOTE)))))
+        val crew=Crew(draft=profile.copy(hello="안녕하세요. 강남점입니다."),live=Version(1,profile),active=true)
+        val record=Record(crewId=crew.id,crewName=profile.name,profile=profile,version=1,channel="전용 주소 시험",pending=true,status="확인 필요",lastAction="승인 요청",
+            turns=listOf(Turn("assistant",profile.hello),Turn("user","금요일 저녁 여섯 명 예약할게요"),Turn("assistant","담당자 확인 후 안내해 드릴게요.")))
+        compose.runOnUiThread{
+            androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store.update{it.putCrew(crew).putRecord(record)}
+        }
+        compose.onNodeWithTag("nav-crews").performClick()
+        capture("crew-list")
+        tap(profile.name)
+        compose.onNodeWithText("교육과 적용").assertExists()
+        capture("crew-manage")
+        tap("말로 가르치기")
+        compose.onNodeWithText("배운 내용 검토").assertExists()
+        capture("crew-teach")
+        tap("금요일 단체석 예시로 시작")
+        tap("배운 내용 검토")
+        compose.onNodeWithText("AI가 배운 내용").assertExists()
+        capture("crew-teach-rule")
+        tap("자료")
+        compose.onNodeWithText("교육 자료").assertExists()
+        capture("crew-materials")
+        tap("단체석 운영 기준")
+        capture("crew-document")
+        compose.onNodeWithContentDescription("닫기").performClick()
+        tap("시험")
+        compose.onNodeWithText("가상 고객의 질문").assertExists()
+        capture("crew-exam")
+        tap("전체 시험 실행")
+        compose.onNodeWithText("전체 다시 시험").assertExists()
+        capture("crew-exam-run")
+        tap("적용")
+        compose.onNodeWithText("적용할 변경 사항").assertExists()
+        capture("crew-review")
+        back()
+        tap("프로필 · 질문 · 권한 편집")
+        compose.onNodeWithText("초안 저장하고 가르치기").assertExists()
+        capture("crew-edit")
+        back()
+        tap("방문자 미리보기")
+        capture("crew-visitor")
+        tap("새 상담 시작")
+        compose.onNodeWithText("보내기").assertExists()
+        capture("crew-talk")
+        back()
+        back()
+        tap("응대 기록")
+        capture("crew-records")
+        tap("금요일 저녁 여섯 명 예약할게요")
+        compose.onNodeWithText("상담 상세").assertExists()
+        capture("crew-record")
+        compose.onNodeWithTag("nav-home").performClick()
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("저장한 연락처"))
+        tap("저장한 연락처")
+        capture("page-contacts")
+    }
     @Test fun actionParity(){
         compose.onNodeWithTag("nav-chatList").performClick()
         compose.onNodeWithText("무엇이든 물어보세요").assertExists()

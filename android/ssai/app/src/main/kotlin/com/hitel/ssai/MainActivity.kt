@@ -83,7 +83,8 @@ class Navigation {
     fun replaceChat(id:String){stack=stack.dropLast(1)+Destination("chat",id)}
     /** Moves between sibling tabs of one screen without growing the back stack. */
     fun swap(page:String,id:String=""){
-        if(current.page in listOf("create","mine","records"))stack=stack.dropLast(1)
+        val siblings=listOf(listOf("create","mine","records"),listOf("teach","materials","exam","review"))
+        if(siblings.any{current.page in it&&page in it})stack=stack.dropLast(1)
         go(page,id)
     }
     fun back(){if(stack.size>1)stack=stack.dropLast(1)else tab("home")}
@@ -110,13 +111,14 @@ class Navigation {
         nav.go("chat",next.id)
     }
     BackHandler(enabled=top.page!="home"||nav.stack.size>1){nav.back()}
-    // The bottom bar stays on the tabbed screens; this is the tab each of them belongs to.
-    val tab=when{
-        dest.page in listOf("home","chatList","receive","crews","chat")->dest.page
-        dest.page in listOf("create","mine")->"crews"
-        dest.page=="records"&&dest.id in listOf("phone","pending")->"receive"
-        dest.page=="records"&&dest.id=="crew"->"crews"
-        else->null
+    // As on the web, the bottom bar stays on every screen except the ones a caller or visitor sees.
+    val tab=when(dest.page){
+        "home","chatList","receive","crews","chat"->dest.page
+        "trial","visitor"->null
+        "create","mine","createForm","edit","crew","teach","materials","exam","review"->"crews"
+        "records"->if(dest.id in listOf("phone","pending"))"receive" else "crews"
+        "record"->if(state.records.firstOrNull{it.id==dest.id}?.crewId.isNullOrBlank())"receive" else "crews"
+        else->"home"
     }
     Scaffold(containerColor=Color.White,snackbarHost={SnackbarHost(snack)},bottomBar={
         if(tab!=null) ActionNav(tab){id->
@@ -149,6 +151,7 @@ class Navigation {
                 "settings"->SettingsScreen(store,catalog,nav,notify)
                 "setting"->SettingScreen(store,catalog,nav,dest.id,notify)
                 "directory"->DirectoryScreen(store,nav,dest.id,openChat,notify)
+                "apps"->AppsScreen(store,catalog,nav,openChat,notify)
                 "topics"->AllTopics(catalog,nav,openChat)
                 else->Missing(nav)
             }
@@ -248,42 +251,4 @@ private val photoCache=object:android.util.LruCache<String,androidx.compose.ui.g
     val bitmap=remember(photo){photoCache.get(photo)?:runCatching{context.assets.open("media/$photo.jpg").use{BitmapFactory.decodeStream(it)}?.asImageBitmap()}.getOrNull()?.also{photoCache.put(photo,it)}}
     if(bitmap!=null)Image(bitmap,null,modifier,contentScale=ContentScale.Crop,alignment=focus)
     else Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF4C6CE9),Color(0xFF283975)))))
-}
-@Composable fun AllTopics(catalog:Catalog,nav:Navigation,openChat:(String)->Unit){Page("전체 업무",nav){
-    catalog.topics.filter{nav.current.id.isEmpty()||it.name==nav.current.id}.forEach{t->Section(t.name);CardBlock{t.prompts.forEach{RowItem(it){openChat(it)}}}}
-    Section("업무 카탈로그");catalog.tasks.forEach{RowItem(it.name,it.topic){openChat(it.prompt)}}
-}}
-@Composable fun ChatListScreen(store:SsaiStore,nav:Navigation,openChat:(String)->Unit){Page("액션",nav,false,actions={IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}}){
-    Primary("새 대화"){openChat("")}
-    if(store.state.chats.isEmpty())Hint("아직 대화가 없습니다. 홈에서 요청을 선택하거나 새 대화를 시작하세요.")
-    store.state.chats.filter{it.turns.isNotEmpty()||!it.draft.isNullOrBlank()}.sortedByDescending{it.updated}.forEach{c->RowItem(c.title,timeText(c.updated)+(if(c.watched)" · 계속 확인" else ""),Icons.Default.ChatBubbleOutline){nav.go("chat",c.id)}}
-}}
-@Composable fun DirectoryScreen(store:SsaiStore,nav:Navigation,kind:String,openChat:(String)->Unit,notify:(String)->Unit){
-    val ctx=LocalContext.current
-    var search by rememberSaveable{mutableStateOf("")};var adding by remember{mutableStateOf(false)}
-    var name by rememberSaveable{mutableStateOf("")};var num by rememberSaveable{mutableStateOf("")}
-    Page(when(kind){"ai"->"AI 상담사";"ars"->"보이는 ARS";"saved"->"저장한 연락처";else->"전화·연락처"},nav){
-        Input("검색",search,{search=it})
-        if(kind=="ai"){
-            sampleProfiles.filter{(it.name+it.work).contains(search,true)}.forEach{p->RowItem(p.name,"공개 예시 · "+p.work,Icons.Default.Person){openChat(p.name+"와 상담할래")}}
-            store.state.crews.filter{it.operational&&it.listed&&(it.shown.name+it.shown.work).contains(search,true)}.forEach{c->RowItem(c.live!!.profile.name,c.live.profile.work){openChat(c.live!!.profile.name+"와 상담할래")}}
-        }else if(kind=="ars"){
-            Hint("원격 전용 웹 상담 연결 전입니다. 아래는 기기 내 수신 시험입니다.")
-            store.state.lines.filter{it.name.contains(search,true)}.forEach{l->RowItem(l.name,"보이는 ARS 미리보기"){openChat(l.name+" 보이는 ARS")}}
-        }else{
-            if(kind=="saved")store.state.pinned.orEmpty().forEach{id->
-                SsaiDialogue.contacts(store.state).find{it.id==id}?.let{v->RowItem(v.name,v.number,Icons.Default.Phone){openChat(v.name+"에 문의하고 싶어")}}
-                SsaiDialogue.advisors(store.state).find{it.first==id}?.second?.let{v->RowItem(v.name,v.work,Icons.Default.Person){openChat(v.name+"와 상담할래")}}
-                store.state.lines.find{it.id==id}?.let{l->RowItem(l.name,"보이는 ARS"){openChat(l.name+" 보이는 ARS")}}
-            }
-            val contacts=(if(kind=="saved")emptyList()else publicContacts)+store.state.contacts
-            contacts.filter{(it.name+it.number).contains(search,true)}.forEach{c->CardBlock{Text(c.name,fontWeight=FontWeight.Bold);Text(c.number);Secondary("전화 앱 열기"){runCatching{ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:${c.number}")))}.onFailure{notify("전화 앱을 열 수 없습니다.")}}
-                if(c.url.isNotBlank())Secondary("공식 안내"){ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(c.url)))}
-                Secondary("액션으로 문의"){openChat(c.name+"에 문의하고 싶어")}
-                if(c in store.state.contacts)TextButton(onClick={store.update{it.copy(contacts=it.contacts.filterNot{x->x.id==c.id})}}){Text("연락처 삭제")}
-            }}
-            Secondary("연락처 추가"){adding=true}
-        }
-    }
-    if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("연락처 추가")},text={Column{Input("이름",name,{name=it});Input("전화번호",num,{num=it})}},confirmButton={TextButton(onClick={val n=Switchboard.number(num);if(n==null||name.isBlank())notify("이름과 번호를 확인해 주세요.")else{store.update{it.copy(contacts=it.contacts+Contact(name=name,number=n))};adding=false;name="";num=""}}){Text("저장")}},dismissButton={TextButton(onClick={adding=false}){Text("취소")}})
 }

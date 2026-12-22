@@ -26,17 +26,17 @@ private val Quiet=Color(0xff586477)
 
 /** Header, tabs and a scrolling body. */
 @Composable internal fun DeskPage(title:String,nav:Navigation,tabs:List<Pair<String,()->Unit>>,active:Int,
-                                  back:Boolean=false,right:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
+                                  back:Boolean=false,menu:Boolean=true,right:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
         Column(Modifier.widthIn(max=520.dp).fillMaxSize()){
             Row(Modifier.fillMaxWidth().drawBehind{drawLine(Seam,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}
                 .heightIn(min=60.dp).padding(start=if(back)8.dp else 20.dp,end=8.dp),verticalAlignment=Alignment.CenterVertically){
-                if(back)IconTap(SsaiIcons.Back,"돌아가기",action=nav::back)
+                if(back)IconTap(SsaiIcons.Back,"뒤로",action=nav::back)
                 Label(title,22f,800,modifier=Modifier.weight(1f))
                 right()
-                IconTap(SsaiIcons.Menu,"설정"){nav.go("settings")}
+                if(menu)IconTap(SsaiIcons.Menu,"설정"){nav.go("settings")}
             }
-            Row(Modifier.fillMaxWidth().drawBehind{drawLine(Seam,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}.padding(horizontal=20.dp),
+            if(tabs.isNotEmpty())Row(Modifier.fillMaxWidth().drawBehind{drawLine(Seam,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}.padding(horizontal=20.dp),
                 horizontalArrangement=Arrangement.spacedBy(23.dp)){
                 tabs.forEachIndexed{i,(name,open)->
                     Box(Modifier.height(44.dp).width(IntrinsicSize.Max).semantics{selected=i==active}.clickable(role=Role.Tab){if(i!=active)open()},contentAlignment=Alignment.Center){
