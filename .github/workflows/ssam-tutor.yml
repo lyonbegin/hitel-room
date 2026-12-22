@@ -126,6 +126,10 @@ jobs:
             sleep 3
             adb exec-out screencap -p > screenshots/restart.png
             grep -F 'OK (' test.txt
+      - name: Show failing tests
+        if: failure()
+        run: |
+          grep -E "Error in |Error:|Exception:|Tests run" test.txt | head -9 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
