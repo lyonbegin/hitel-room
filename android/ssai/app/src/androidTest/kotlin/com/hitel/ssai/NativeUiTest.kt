@@ -187,7 +187,7 @@ class NativeUiTest {
         tap("금요일 저녁 여섯 명 예약할게요")
         compose.onNodeWithText("상담 상세").assertExists()
         capture("crew-record")
-        compose.onNodeWithTag("nav-home").performClick()
+        compose.onNodeWithTag("nav-receive").performClick()
         compose.onNodeWithContentDescription("설정").performClick()
         tap("나의 앱")
         compose.onNodeWithText("AI 사용 차단").assertExists()
