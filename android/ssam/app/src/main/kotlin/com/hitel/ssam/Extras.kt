@@ -15,19 +15,8 @@ import com.google.gson.Gson
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-data class Room(val id:String="",val name:String="",val title:String="",val total:Int=0,val others:Int=0,val left:Int=0,val school:Boolean=false,val secret:Boolean=false,val kind:String="")
-data class Mine(val room:Room=Room(),val agreed:Boolean=false,val chat:List<String> = emptyList())
-data class Rooms(val mine:List<Mine> = emptyList())
 data class Pledge(val amount:Int=10000,val picked:List<String> = emptyList(),val sponsor:String="",val note:String="",val state:String="new",val offer:Int=0,val pay:String="",val repeat:Boolean=true,val week:String="",val history:List<String> = emptyList())
 data class MissionClass(val id:String,val name:String,val done:List<String>)
-
-private val catalog=listOf(
-    Room("seq","대수 · 수리 쌤 · 등촌고","수열 기출 집중 분석",50000,4,1,true,kind="기출문제집"),
-    Room("blank","영어 · 리듬 쌤 · 전국","빈칸 추론과 문장 삽입",40000,3,2,kind="수능특강"),
-    Room("poem","문학 · 글빛 쌤 · 등촌고","현대시 표현법과 감상",30000,2,3,true,kind="교과서"),
-    Room("trig","대수 · 수리 쌤 · 등촌고","삼각함수의 그래프와 주기",50000,3,4,true,kind="교과서"),
-    Room("orbit","물리학 · 탐구 쌤 · 전국","행성의 운동",35000,4,5,kind="기출문제집"),
-    Room("py","정보 · 코딩 쌤 · 전국","파이썬 알고리즘",45000,2,6,kind="교과서"))
 
 private inline fun <reified T> load(c:Context,key:String,empty:T):T=c.getSharedPreferences("ssam_extra",0).getString(key,null)?.let{Gson().fromJson(it,T::class.java)}?:empty
 private fun save(c:Context,key:String,value:Any){c.getSharedPreferences("ssam_extra",0).edit().putString(key,Gson().toJson(value)).apply()}
@@ -39,71 +28,6 @@ private fun won(n:Int)="%,d원".format(n)
 }
 @Composable private fun Act(label:String,enabled:Boolean=true,run:()->Unit)=Button(run,enabled=enabled){Text(label)}
 @Composable private fun Pick(label:String,on:Boolean,run:()->Unit)=FilterChip(on,run,{Text(label)})
-
-@Composable fun Together(vm:TutorModel){
-    val c=LocalContext.current
-    var data by remember{mutableStateOf(load(c,"rooms",Rooms()))}
-    var view by remember{mutableStateOf("find")}
-    var filter by remember{mutableStateOf("전체")}
-    var sort by remember{mutableStateOf("마감순")}
-    var input by remember{mutableStateOf("")}
-    var private by remember{mutableStateOf(false)}
-    var query by remember{mutableStateOf("")}
-    fun put(next:Rooms){data=next;save(c,"rooms",next)}
-    fun join(r:Room){if(data.mine.none{it.room.id==r.id})put(Rooms(data.mine+Mine(r)));input="";view=r.id}
-    fun edit(m:Mine)=put(Rooms(data.mine.map{if(it.room.id==m.room.id)m else it}))
-    if(view=="find"){
-        val book=vm.book
-        // 웹처럼 참여한 방은 목록에서 빼고, 우리 학교는 등촌고를 설정했을 때만 보인다
-        val rooms=catalog.withIndex().map{it.index to it.value}.filter{(_,r)->
-            data.mine.none{it.room.title==r.title}&&(query.isEmpty()||"${r.name} ${r.title} ${r.kind}".contains(query))&&when(filter){
-                "전체"->true;"한 자리 남음"->r.others==4;"우리 학교"->r.school&&book.school.contains("등촌");else->r.kind==filter}
-        }.sortedBy{(_,r)->when(sort){"낮은 가격순"->r.total;"참여 많은 순"->-r.others;else->r.left}}
-        val year=book.grade.filter(Char::isDigit)
-        TogetherFirst(if(book.school.isEmpty())"공동 수강" else book.school+if(year.isEmpty())"" else " ${year}학년",
-            rooms,filter,sort,query,{filter=it},{sort=it},{query=it;filter="전체"},
-            onMine={view="mine"},onCreate={view="create"},onCode={view="code";input=""},onRoom={view="see:"+it.id},
-            onReset={put(Rooms());filter="전체";sort="마감순";query=""})
-    }else Page("함께"){
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Pick("방 찾기",false){view="find"};Pick("내 공부방",view=="mine"){view="mine"}
-        }
-        val mine=data.mine.find{it.room.id==view}
-        val preview=catalog.find{"see:"+it.id==view}
-        if(view=="create"){
-            Text("어떤 강좌를 함께 들을까요?")
-            Row{Pick("공개 모집",!private){private=false};Pick("초대 전용",private){private=true}}
-            catalog.forEach{r->OutlinedButton({join(r.copy(id="my-"+r.id,others=0,left=7,secret=private))},Modifier.fillMaxWidth()){Text(r.title)}}
-        }
-        if(view=="code"){
-            Text("체험용 초대장 · SSAM25")
-            OutlinedTextField(input,{input=it},label={Text("초대 코드")})
-            Act("초대장 확인",input.trim().uppercase()=="SSAM25"){view="see:trig"}
-        }
-        if(preview!=null){
-            Text(preview.title,fontWeight=FontWeight.Bold)
-            val pay=preview.total/(preview.others+1)
-            Text("전체 수강료 ${won(preview.total)}\n참여 시 ${preview.others+1}/5명 · 내 수강료 ${won(pay)}\n최대 추가 부담 ${won(pay-preview.total/5)}\n실제 결제는 없어요.")
-            Act("참여하기"){join(preview)}
-        }
-        if(view=="mine"){
-            if(data.mine.isEmpty())Text("아직 참여한 공부방이 없어요")
-            data.mine.forEach{m->OutlinedButton({view=m.room.id},Modifier.fillMaxWidth()){Text(m.room.title)}}
-        }
-        if(mine!=null){
-            val r=mine.room
-            Text(r.title,fontWeight=FontWeight.Bold)
-            Text("모집 방식 ${if(r.secret)"초대 전용" else "공개 모집"}\n참여 인원 ${r.others+1}/5명\n공동 목표: 오늘의 과목별 학습 마치기\n개인 부담액 ${won(r.total/(r.others+1))}")
-            Act(if(mine.agreed)"동의 완료 · 결제 대기" else "최종 금액에 동의",!mine.agreed){edit(mine.copy(agreed=true))}
-            Act("친구 초대"){share(c,"‘${r.title}’ 같이 공부하자! 체험 초대 코드 SSAM25")}
-            Text("공부방 대화 (이 기기에만 저장)")
-            mine.chat.forEach{Text("나: $it")}
-            OutlinedTextField(input,{input=it},label={Text("메시지")})
-            Act("대화 남기기",input.isNotBlank()){edit(mine.copy(chat=mine.chat+input.trim()));input=""}
-            Row{TextButton({vm.navigate(Screen.Classes)}){Text("나의 수업에서 이어가기")};TextButton({put(Rooms(data.mine-mine));view="find"}){Text("나가기")}}
-        }
-    }
-}
 
 @Composable fun Missions(vm:TutorModel)=MissionBoard(vm.book.classes.map{e->MissionClass(e.course.id,e.course.name,e.days.filter{it.done}.map{it.date})})
 
