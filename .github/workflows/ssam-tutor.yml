@@ -134,3 +134,36 @@ jobs:
             test.txt
             runtime.txt
             screenshots
+  live:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ssam-android-compile-only
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash android/ssam/live.sh
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d out ] || exit 0
+          zip -qr live-result.zip out
+          gh release create ssam-temp-live live-result.zip --target "$GITHUB_SHA" --prerelease --title "temp live result" --notes "screenshots only"
