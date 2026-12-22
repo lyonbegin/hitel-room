@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
 
-private data class LocalRoom(val title:String="",val capacity:Int=5,val total:Int=0,val members:Int=1)
+private data class LocalRoom(val title:String="",val capacity:Int=5,val total:Int=0,val members:Int=1,val checks:List<String> = emptyList(),val timer:Long=0L)
 private data class LocalMission(val subjects:List<String> = emptyList(),val level:Int=2,val amount:Int=10000,val sponsor:String="",val completed:List<String> = emptyList())
 private class LocalParity(context:Context){
     private val prefs=context.getSharedPreferences("ssam_parity",Context.MODE_PRIVATE)
@@ -47,6 +47,23 @@ private class LocalParity(context:Context){
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){(2..5).forEach{n->Chip(n.toString(),capacity==n){capacity=n}}}
                 Button(onClick={state.room=LocalRoom(query.trim(),capacity,fee.toIntOrNull()?:0);state.save();page="room"},enabled=query.isNotBlank()&&fee.toIntOrNull()!=null){Text("로컬 공부방 저장")}
             }
+            "study"->item{
+                Heading("오늘의 공부")
+                val day=java.time.LocalDate.now().toString()
+                val tasks=listOf("개념 이해","문제 풀이","복습 확인")
+                tasks.forEachIndexed{i,t->val key="$day-$i";Row{Checkbox(key in state.room.checks,{checked->state.room=state.room.copy(checks=if(checked)state.room.checks+key else state.room.checks-key);state.save()});Text(t)}}
+                Small("자가 체크 "+tasks.indices.count{"$day-$it" in state.room.checks}+" / 3")
+                Chip("쌤과 공부하기",true){vm.open()}
+            }
+            "focus"->item{
+                Heading("집중 타이머")
+                var now by remember{mutableStateOf(System.currentTimeMillis())}
+                LaunchedEffect(state.room.timer){while(state.room.timer>0){now=System.currentTimeMillis();kotlinx.coroutines.delay(1000)}}
+                val seconds=if(state.room.timer>0)((now-state.room.timer)/1000).coerceAtLeast(0) else 0L
+                Heading("%02d:%02d".format(seconds/60,seconds%60),32)
+                Chip(if(state.room.timer>0)"종료" else "시작",true){state.room=state.room.copy(timer=if(state.room.timer>0)0L else System.currentTimeMillis());state.save()}
+                Small("개인 집중 시간 · 친구 실시간 동기화 미연결")
+            }
             "room"->item{
                 val r=state.room
                 if(r.title.isBlank())Small("저장된 공부방이 없습니다.") else {
@@ -54,6 +71,8 @@ private class LocalParity(context:Context){
                     Heading("마감 인원별 1인 수강료",16)
                     (1..r.capacity).reversed().forEach{n->Small("${n}명 · ${r.total/n}원"+if(r.total%n>0)" (나머지 ${r.total%n}원 별도 배분)" else "")}
                     Chip("1:1 쌤과 공부",true){vm.open()}
+                    Chip("오늘의 공부"){page="study"}
+                    Chip("친구와 집중하기"){page="focus"}
                     Small("실제 모집·결제·초대는 아직 연결되지 않았습니다.")
                 }
             }
@@ -91,10 +110,10 @@ private class LocalParity(context:Context){
             "week"->item{
                 listOf("월","화","수","목","금","토","일").forEach{d->
                     Heading(d,16)
-                    m.subjects.forEach{s->Small("$s · 학습 예정")}
+                    m.subjects.forEach{s->val key=java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toString()+"-"+d+"-"+s;Row{Checkbox(key in m.completed,{checked->state.mission=m.copy(completed=if(checked)m.completed+key else m.completed-key);state.save()});Text(s)}}
                 }
                 Chip("쌤과 공부하기",true){vm.open()}
-                Small("튜터 학습 결과와 미션 완료 판정은 아직 연동되지 않았습니다.")
+                Small("자가 체크 기록입니다. 튜터의 이해 확인과 자동 연동되지 않습니다.")
             }
             "wallet"->item{Heading("후원 및 용돈 기록");Small("실제 후원 승인·지급 기록 없음. 결제 서버 미연결.")}
         }
