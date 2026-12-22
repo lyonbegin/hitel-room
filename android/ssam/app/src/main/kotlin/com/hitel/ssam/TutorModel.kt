@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import java.io.File
 
-enum class Screen { Home, Classes, Tutor }
+enum class Screen { Home, Classes, Tutor, Together, Mission }
 class TutorModel(app:Application):AndroidViewModel(app) {
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
     private val storage=app.getSharedPreferences("ssam",0)
