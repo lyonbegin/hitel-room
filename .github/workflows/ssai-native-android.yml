@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${#APK_PASSWORD}" -lt 12 ]; then echo "::error::SSAI_APK_PASSWORD needs 12 characters or more"; exit 1; fi
-          gradle --no-daemon --no-build-cache --no-configuration-cache :app:assembleDebug
+          gradle --no-daemon --no-build-cache --no-configuration-cache :app:clean :app:assembleDebug
           mkdir -p owner
           cp app/build/outputs/apk/debug/app-debug.apk owner/SSAI.apk
           (cd owner && 7z a -t7z -mhe=on -p"$APK_PASSWORD" SSAI-owner.7z SSAI.apk > /dev/null && rm SSAI.apk)
