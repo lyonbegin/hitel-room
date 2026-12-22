@@ -54,8 +54,12 @@ class ExploreTest {
 
     @Test fun teachersMenuAndProfile(){
         open("academies");capture("xp-academies")
+        tap("교재로 찾기");capture("xp-docs")
         scroll("doc");ui.onAllNodesWithTag("doc").onFirst().performClick();capture("xp-docsheet")
         ui.onNodeWithContentDescription("닫기").performClick()
+        open("academies");ui.runOnUiThread{model().explore.filter=Filter(mode="academy-groups")};ui.waitForIdle();capture("xp-groups")
+        scroll("academy");ui.onAllNodesWithTag("academy").onFirst().performClick();capture("xp-group-open")
+        ui.runOnUiThread{model().explore.filter=Filter()};ui.waitForIdle()
         scroll("card");ui.onAllNodesWithTag("card").onFirst().performClick();capture("xp-detail")
         scroll("enroll");capture("xp-detail-2")
         open("books");ui.onNodeWithTag("query").performTextInput("수학");ui.onNodeWithTag("search").performClick();capture("xp-results")
