@@ -64,7 +64,7 @@ class ExampleTest {
         close()
         open("my-class");capture("ex-class")
         scroll("go-math-powers");capture("ex-class-card")
-        tag("detail-math-powers");capture("ex-detail");close()
+        scroll("detail-math-powers");tag("detail-math-powers");capture("ex-detail");close()
         scroll("go-math-powers");tag("go-math-powers");capture("ex-study")
         tag("choice2");tag("check");capture("ex-feedback")
         assertEquals(3,model().state("math-powers").answers.size)
