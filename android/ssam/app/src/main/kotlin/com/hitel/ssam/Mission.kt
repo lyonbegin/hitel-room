@@ -757,7 +757,7 @@ private sealed interface Box_{
             }){
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     personNames.filter{n->m.people.withIndex().none{it.value.name==n&&it.index!=i}}.forEach{n->
-                        Box(Modifier.height(42.dp).widthIn(min=52.dp).clip(RoundedCornerShape(5.dp)).background(if(name==n)webTint else Color.White).border(1.dp,if(name==n)webAccent else webEdge,RoundedCornerShape(5.dp)).clickable{name=n}.padding(horizontal=9.dp),contentAlignment=Alignment.Center){Word(n,13,20,500,if(name==n)webAccent else webInk)}
+                        Box(Modifier.height(42.dp).widthIn(min=52.dp).clip(RoundedCornerShape(5.dp)).border(1.dp,webEdge,RoundedCornerShape(5.dp)).clickable{name=n}.padding(horizontal=8.dp),contentAlignment=Alignment.Center){Word(n,13,20,500)}
                     }
                 }
                 Para("후원자 이름 또는 관계",15,22,600,modifier=Modifier.padding(top=17.dp))
