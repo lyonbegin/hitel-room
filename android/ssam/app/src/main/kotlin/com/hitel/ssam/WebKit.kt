@@ -221,11 +221,12 @@ private fun DrawScope.face(){
         }})
 }
 // .seg
-@Composable internal fun Seg(items:List<String>,selected:Int,onPick:(Int)->Unit){
+@Composable internal fun Seg(items:List<String>,selected:Int,boxed:Boolean=false,onPick:(Int)->Unit){
     Row(Modifier.fillMaxWidth().padding(vertical=10.dp).background(Color(0xFFF2F2F2),RoundedCornerShape(8.dp)).padding(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)){
         items.forEachIndexed{i,label->
             val on=i==selected
-            Box(Modifier.weight(1f).heightIn(min=36.dp).clip(RoundedCornerShape(5.dp)).background(if(on)Color.White else Color.Transparent).clickable{onPick(i)},contentAlignment=Alignment.Center){
+            Box(Modifier.weight(1f).heightIn(min=36.dp).clip(RoundedCornerShape(5.dp)).background(if(on||boxed)Color.White else Color.Transparent)
+                .then(if(boxed)Modifier.border(1.dp,if(on)webAccent else webEdge,RoundedCornerShape(5.dp)) else Modifier).clickable{onPick(i)},contentAlignment=Alignment.Center){
                 Word(label,14,20,if(on)600 else 500,if(on)webAccent else webMuted)
             }
         }

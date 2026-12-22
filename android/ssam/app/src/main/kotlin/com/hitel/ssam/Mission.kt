@@ -7,6 +7,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,6 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.google.gson.Gson
@@ -58,9 +63,9 @@ private val warnInk=Color(0xFFAC2835)
         Box(Modifier.fillMaxWidth(percent.coerceIn(0,100)/100f).fillMaxHeight().background(webAccent,RoundedCornerShape(5.dp)))
     }
 }
-@Composable private fun MenuRow(text:String,value:String="",icon:String="",onClick:()->Unit){
+@Composable private fun MenuRow(text:String,value:String="",icon:String="",compact:Boolean=false,onClick:()->Unit){
     Column(Modifier.fillMaxWidth().clickable(onClick=onClick)){
-        Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(vertical=15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=if(compact)42.dp else 54.dp).padding(vertical=if(compact)9.dp else 15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             if(icon.isNotEmpty())Glyph(icon,webAccent)
             Para(text,15,22,500,modifier=Modifier.weight(1f))
             if(value.isNotEmpty())Word(value,13,20,500,webAccent)
@@ -86,14 +91,18 @@ private val warnInk=Color(0xFFAC2835)
     }
 }
 @Composable private fun MoneyField(value:String,onChange:(String)->Unit){
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Field(value.toIntOrNull()?.let{"%,d".format(it)}?:value,{v->onChange(v.filter(Char::isDigit).take(7))},Modifier.weight(1f).testTag("cash"),number=true,limit=10)
-        Word("원",15,22,700)
+    val shown=value.toIntOrNull()?.let{"%,d".format(it)}?:value
+    Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        // 커서가 늘 끝에 있게 한다(쉼표가 끼어들어도 숫자 순서가 섞이지 않도록)
+        BasicTextField(TextFieldValue(shown,TextRange(shown.length)),{v->onChange(v.text.filter(Char::isDigit).take(7))},Modifier.weight(1f).testTag("cash"),
+            singleLine=true,textStyle=webStyle(20,26,700,webInk).copy(textAlign=TextAlign.End),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),
+            decorationBox={inner->Box(Modifier.fillMaxWidth().heightIn(min=44.dp).border(1.dp,webEdge,RoundedCornerShape(5.dp)).padding(horizontal=12.dp,vertical=8.dp),contentAlignment=Alignment.CenterEnd){inner()}})
+        Word("원",15,22,600)
     }
 }
 @Composable private fun Memo(label:String,value:String,onChange:(String)->Unit,tag:String){
     Para(label,15,22,600,modifier=Modifier.padding(top=17.dp,bottom=6.dp))
-    androidx.compose.foundation.text.BasicTextField(value,{onChange(it.take(140))},Modifier.fillMaxWidth().testTag(tag),textStyle=webStyle(16,22,400,webInk),minLines=3,
+    BasicTextField(value,{onChange(it.take(140))},Modifier.fillMaxWidth().testTag(tag),textStyle=webStyle(16,22,400,webInk),minLines=3,
         decorationBox={inner->Box(Modifier.fillMaxWidth().border(1.dp,webEdge,RoundedCornerShape(5.dp)).padding(horizontal=12.dp,vertical=10.dp)){inner()}})
 }
 // 배너: .welcome
@@ -708,12 +717,12 @@ private sealed interface Box_{
             val family=page in listOf("family","support","pay")
             Column(Modifier.padding(bottom=18.dp).fillMaxWidth().background(webSoft,RoundedCornerShape(8.dp)).padding(14.dp)){
                 Word("목업 검토"+if(group!=0)" · 예시 $group" else "",13,20,600,webMuted)
-                Seg(listOf("학생","후원자"),if(family)1 else 0){go(if(it==0)"missions" else "family")}
+                Seg(listOf("학생","후원자"),if(family)1 else 0,true){go(if(it==0)"missions" else "family")}
                 if(m.phase=="warm"||m.phase=="active")Btn(if(m.phase=="warm")"월요일부터 시작" else if(m.day==6)"일요일 마감" else "하루 지나기",kind="light"){
                     if(m.phase=="active"&&m.day==6){close();endWeek()}else{change{Week.step(this)};go("missions")}
                 }
-                MenuRow("상황별 보기","25"){go("lab")}
-                MenuRow("설계 안내"){go("guide")}
+                MenuRow("상황별 보기","25",compact=true){go("lab")}
+                MenuRow("설계 안내",compact=true){go("guide")}
                 if(group!=0)LinkText("내 목업으로 돌아가기"){exitDemo()}
             }
             Para("이렇게 진행돼요",16,23,600)
@@ -748,7 +757,7 @@ private sealed interface Box_{
             }){
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     personNames.filter{n->m.people.withIndex().none{it.value.name==n&&it.index!=i}}.forEach{n->
-                        Box(Modifier.height(42.dp).clip(RoundedCornerShape(5.dp)).border(1.dp,if(name==n)webAccent else webEdge,RoundedCornerShape(5.dp)).clickable{name=n}.padding(horizontal=14.dp),contentAlignment=Alignment.Center){Word(n,13,20,500)}
+                        Box(Modifier.height(42.dp).widthIn(min=52.dp).clip(RoundedCornerShape(5.dp)).background(if(name==n)webTint else Color.White).border(1.dp,if(name==n)webAccent else webEdge,RoundedCornerShape(5.dp)).clickable{name=n}.padding(horizontal=9.dp),contentAlignment=Alignment.Center){Word(n,13,20,500,if(name==n)webAccent else webInk)}
                     }
                 }
                 Para("후원자 이름 또는 관계",15,22,600,modifier=Modifier.padding(top=17.dp))
@@ -756,7 +765,7 @@ private sealed interface Box_{
                 Para("희망 용돈",16,23,600);MoneyField(money){money=it}
                 val presets=listOf(5000,10000,20000)
                 Chips(presets.map(::won),presets.indexOf(money.toIntOrNull())){money=presets[it].toString()}
-                Seg(listOf("매주","한 주만"),if(once)1 else 0){once=it==1}
+                Seg(listOf("매주","한 주만"),if(once)1 else 0,true){once=it==1}
                 if(i>=0&&m.people.size>1&&page=="invite")LinkText("이 요청 삭제"){change{people.removeAt(i)};close()}
                 ErrorLine(error)
             }
@@ -794,7 +803,7 @@ private sealed interface Box_{
                 Para("주간 용돈",16,23,600);MoneyField(money){money=it}
                 val presets=listOf(5000,10000,20000)
                 Chips(presets.map(::won),presets.indexOf(money.toIntOrNull())){money=presets[it].toString()}
-                Seg(listOf("매주","한 주만"),if(once)1 else 0){once=it==1}
+                Seg(listOf("매주","한 주만"),if(once)1 else 0,true){once=it==1}
                 Memo("학생에게 전할 말",message,{message=it},"condition");ErrorLine(error)
             }
         }
