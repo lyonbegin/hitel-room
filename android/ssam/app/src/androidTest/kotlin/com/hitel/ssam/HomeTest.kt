@@ -54,7 +54,7 @@ class HomeTest {
         ui.onNodeWithTag("tab1").performClick();capture("wm-promise")
         ui.onNodeWithTag("tab2").performClick();capture("wm-records");help();capture("wm-help");ui.onNodeWithText("상황별 보기").performScrollTo().performClick();capture("wm-lab")
         ui.onNodeWithText("내 목업으로 돌아가기").performClick()
-        demo(13);go("부모님 페이지 열기");go("12.21 주");capture("wm-pay");go("학생 용돈미션으로 돌아가기")
+        demo(13);go("부모님 페이지 열기");go(Week.fmt(Week.monday())+" 주");capture("wm-pay");go("학생 용돈미션으로 돌아가기")
         help();ui.onNodeWithText("내 목업으로 돌아가기").performScrollTo().performClick()
         ui.onNodeWithTag("nav1").performClick();ui.onNodeWithTag("nav0").performClick()
         scroll("추천 기준");ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
