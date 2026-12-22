@@ -1,0 +1,37 @@
+package com.hitel.ssam
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class ExtrasTest {
+    @get:Rule val ui=createComposeRule()
+    private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
+    @Before fun clear(){app.getSharedPreferences("ssam_extra",0).edit().clear().commit()}
+    private fun tap(text:String)=ui.onNodeWithText(text).performScrollTo().performClick()
+    private fun see(text:String)=ui.onNodeWithText(text,substring=true).assertExists()
+
+    @Test fun together(){
+        ui.setContent{Together(androidx.lifecycle.viewmodel.compose.viewModel())}
+        tap("초대 코드 입력")
+        ui.onNodeWithText("초대 코드").performTextInput("SSAM25")
+        tap("초대장 확인");see("내 수강료 12,500원")
+        tap("참여하기");see("참여 인원 4/5명")
+        tap("최종 금액에 동의");see("동의 완료")
+        ui.onNodeWithText("메시지").performScrollTo().performTextInput("안녕")
+        tap("대화 남기기");see("나: 안녕")
+    }
+    @Test fun mission(){
+        val days=(0L..6L).map{java.time.LocalDate.parse(today()).with(java.time.DayOfWeek.MONDAY).plusDays(it).toString()}
+        ui.setContent{MissionBoard(listOf(MissionClass("m","수학",days)))}
+        tap("수학");tap("20,000원")
+        ui.onNodeWithText("후원자 이름 또는 관계").performScrollTo().performTextInput("엄마")
+        tap("용돈 요청하기");see("답장을 기다려요")
+        tap("부모님 페이지 열기");tap("약속 승인하기");see("지급 대기")
+        tap("부모님 페이지 열기");tap("용돈 보냄 표시")
+        tap("입금 확인하기");see("수령 완료")
+    }
+}
