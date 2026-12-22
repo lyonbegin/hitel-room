@@ -11,6 +11,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -210,8 +214,8 @@ private val body=Color(0xFF535968)
         when{
             m.mode=="detail"||m.mode=="result"||(m.mode!="wrong"&&m.pos>=c.units.size)->{
                 Meta(statusNames.getValue(st.status)+" · 예시 문항 $n / ${c.units.size}")
-                Row(Modifier.padding(top=12.dp)){Word("단원 목표",15,22,700,body)}
-                Para(c.goal,15,22,400,body)
+                Text(buildAnnotatedString{withStyle(SpanStyle(fontWeight=FontWeight.Bold)){append("단원 목표 ")};append(c.goal)},
+                    Modifier.padding(top=12.dp),style=webStyle(15,22,400,body))
                 Column(Modifier.padding(top=12.dp).fillMaxWidth().background(webSoft,RoundedCornerShape(10.dp)).padding(14.dp)){
                     Para("학습 결과",15,22,700)
                     Para("정답 ${n-wrong.size}개 · 오답 ${wrong.size}개 · 미풀이 ${c.units.size-n}개",15,22,400,body,Modifier.padding(top=12.dp))
@@ -254,7 +258,7 @@ private val body=Color(0xFF535968)
                             else Btn("다음 문항",Modifier.testTag("next")){vm.study(c.id)}
                         }else SheetButton("학습 상세"){vm.showClass("detail",c.id)}
                     }
-                }else Box(Modifier.padding(top=12.dp).alpha(if(x.choice>=0)1f else .45f)){
+                }else Box(Modifier.padding(top=12.dp)){
                     Btn("답 확인하기",Modifier.testTag("check"),enabled=x.choice>=0){vm.checkClass()}
                 }
             }

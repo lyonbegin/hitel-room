@@ -65,7 +65,7 @@ private fun TutorModel.seeded():Map<String,SampleState>{
 fun TutorModel.startExample(){keep(demo.copy(samples=seeded()));explore.example=true;explore.homeHidden=false}
 fun TutorModel.endExample(){explore.example=false;explore.modal=null;explore.pages.clear();navigate(Screen.Home)}
 fun TutorModel.resetExample(){
-    keep(Demo(samples=seeded(),cfg=demo.cfg))
+    keep(Demo(samples=seeded(),cfg=demo.cfg,started=demo.started))
     explore.modal=null;explore.attempt=null
 }
 

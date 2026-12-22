@@ -81,7 +81,8 @@ class ExampleTest {
         open("my-wrongs");scroll("source");first("source");capture("ex-fallback")
         open("weekly-plan");capture("ex-weekly")
         tag("check0");ui.onNodeWithText("계획 확인 완료",substring=true).assertExists()
-        open("notifications");capture("ex-notifications")
+        run{tick()};open("notifications");capture("ex-notifications")
+        assertTrue(model().demo.inbox.any{it.kind=="review"})
         open("reminder-settings");capture("ex-settings")
         run{endExample()}
         capture("ex-ended")

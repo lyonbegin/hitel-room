@@ -217,7 +217,7 @@ private fun TutorModel.pickLevel(v:String){keepPersonal(personal().copy(level=v,
             if(checked)Meta((if(p.choice==answer)"정답이에요. " else "다시 살펴봐요. ")+(if(help)u.helpWhy else u.why),Modifier.padding(top=4.dp))
             Actions2{
                 if(checked)BoxBtn(if(help)"원문으로 복귀" else "단원으로 돌아가기",Modifier.testTag("return")){if(help)vm.openHelp(u.id,"original") else vm.toPage("personal-unit")}
-                else BoxBtn("답 확인",Modifier.testTag("check"),solid=true,enabled=p.choice>=0,size=14,height=38.dp){vm.checkPersonal()}
+                else BoxBtn("답 확인",Modifier.testTag("check"),enabled=p.choice>=0){vm.checkPersonal()}
             }
         }}
     }

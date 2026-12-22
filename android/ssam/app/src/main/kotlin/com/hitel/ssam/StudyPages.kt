@@ -123,11 +123,16 @@ private fun TutorModel.follow(route:String){
         }}
         vm.demo.inbox.forEach{n->
             item(key=n.id){WebCard(n.title){
-                if(n.kind=="review")vm.sample(n.ref)?.let{c->vm.subjectBook(c.subject)?.let{b->Cover(b.isbn,Modifier.padding(bottom=8.dp).size(52.dp,74.dp))}}
-                Meta((if(n.read)"읽음" else "새 알림")+" · "+dateLabel(n.at))
-                Meta(n.desc)
-                Actions2{BoxBtn("바로 열기",Modifier.testTag("open-note")){
-                    vm.keep(vm.demo.copy(inbox=vm.demo.inbox.map{if(it.id==n.id)it.copy(read=true) else it}));vm.follow(n.route)}}
+                val book=if(n.kind=="review")vm.sample(n.ref)?.let{vm.subjectBook(it.subject)} else null
+                Row(verticalAlignment=Alignment.Top){
+                    if(book!=null){Cover(book.isbn,Modifier.size(52.dp,74.dp),true);Spacer(Modifier.width(12.dp))}
+                    Column(Modifier.weight(1f)){
+                        Meta((if(n.read)"읽음" else "새 알림")+" · "+dateLabel(n.at))
+                        Meta(n.desc)
+                        Actions2{BoxBtn("바로 열기",Modifier.testTag("open-note")){
+                            vm.keep(vm.demo.copy(inbox=vm.demo.inbox.map{if(it.id==n.id)it.copy(read=true) else it}));vm.follow(n.route)}}
+                    }
+                }
             }}
         }
         if(vm.demo.inbox.isEmpty())item{Meta("아직 알림이 없어요.")}
@@ -173,7 +178,10 @@ private fun TutorModel.follow(route:String){
                     FormLabel("주간 안내 요일")
                     WebSelect(days[(cfg.weekday-1).coerceIn(0,6)],days,Modifier.fillMaxWidth(),44.dp,webEdge,16){cfg=cfg.copy(weekday=days.indexOf(it)+1)}
                 }
-                Wide("설정 저장",Modifier.padding(top=4.dp)){vm.keep(vm.demo.copy(cfg=cfg));vm.tick();vm.back()}
+                Wide("설정 저장",Modifier.padding(top=4.dp)){
+                    vm.keep(vm.demo.copy(cfg=cfg))
+                    val before=vm.demo.inbox.map{it.id}.toSet()
+                    vm.tick();vm.demo.inbox.filter{it.id !in before}.forEach{postNotice(context,it)};vm.back()}
             }
         }
         item{Actions2{
@@ -395,7 +403,7 @@ private const val WEB_LESSON="https://lyonbegin.github.io/hitel-room/education/s
             if(x.checked)Meta((if(x.choice==u.answer)"정답이에요. 해결로 표시했어요. " else "다시 살펴봐요. ")+u.explanation,Modifier.padding(top=4.dp))
             if(done!=null)Meta("최근 복습 · "+dateLabel(done.at)+" · "+(if(done.resolved)"해결" else "미해결"))
             Actions2{
-                BoxBtn("답 확인",Modifier.testTag("check"),solid=true,enabled=x.choice>=0,size=14,height=38.dp){
+                BoxBtn("답 확인",Modifier.testTag("check"),enabled=x.choice>=0){
                     vm.keep(vm.demo.copy(reviews=vm.demo.reviews+(id to Checked(x.choice==u.answer,x.choice,System.currentTimeMillis()))));x.checked=true}
                 BoxBtn("이 문항으로 1:1 쌤"){vm.open(Session(name=c.title,draft=Material(c.title,subject,u.name,listOf(listOf(u.question)+u.choices)).text()))}
             }
