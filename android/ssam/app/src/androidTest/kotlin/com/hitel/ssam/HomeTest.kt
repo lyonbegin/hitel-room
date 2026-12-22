@@ -56,6 +56,19 @@ class HomeTest {
         ui.onNodeWithText("내 목업으로 돌아가기").performClick()
         demo(13);go("부모님 페이지 열기");go(Week.fmt(Week.monday())+" 주");capture("wm-pay");go("학생 용돈미션으로 돌아가기")
         help();ui.onNodeWithText("내 목업으로 돌아가기").performScrollTo().performClick()
+        // 나의 수업: 체험 예시 8은 웹 #learning/8 과 비교
+        demo(8);ui.onNodeWithText("나의 수업에서 남은 목표 확인하기").performClick();capture("lh-d8")
+        ui.onNodeWithTag("lh1").performClick();capture("lh-teachers")
+        go("수업 상세 보기");capture("lh-teacher")
+        ui.onNodeWithTag("lh2").performScrollTo().performClick();capture("lh-plan")
+        ui.onNodeWithTag("lh3").performScrollTo().performClick();capture("lh-records")
+        go("대화 및 메모");capture("lh-notes")
+        go("부모 일일 보고");capture("lh-reports")
+        // 내 수업: 쌤 선택 → 오늘의 수업
+        ui.onNodeWithTag("nav1").performClick();capture("lh-new")
+        ui.onNodeWithTag("add0").performScrollTo().performClick();capture("lh-added")
+        ui.onNodeWithTag("lh0").performScrollTo().performClick();capture("lh-today")
+        ui.onNodeWithTag("lh2").performScrollTo().performClick();capture("lh-myplan")
         ui.onNodeWithTag("nav1").performClick();ui.onNodeWithTag("nav0").performClick()
         scroll("추천 기준");ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
     }

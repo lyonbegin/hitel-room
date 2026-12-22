@@ -62,7 +62,7 @@ private val icons=mapOf(
 }
 
 @Composable fun BottomNav(vm:TutorModel){
-    if(vm.screen==Screen.Together){WeekNav(vm);return}
+    if(vm.screen==Screen.Together||vm.screen==Screen.Classes){WeekNav(vm);return}
     Column{
         HorizontalDivider(color=rule)
         Row(Modifier.fillMaxWidth().height(62.dp),verticalAlignment=Alignment.Bottom){
@@ -70,7 +70,7 @@ private val icons=mapOf(
                 val on=vm.screen.ordinal==i
                 val tint=if(on||i==2)royal else muted
                 Column(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
-                    when(i){0->vm.navigate(Screen.Home);1->vm.navigate(Screen.Classes);2->vm.open();3->vm.navigate(Screen.Together);else->vm.navigate(Screen.Missions)}
+                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}
                 }.padding(bottom=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Bottom){
                     if(i==2)Image(painterResource(R.drawable.ssam_buddy),null,Modifier.size(38.dp)) else Line(icon,tint)
                     Spacer(Modifier.height(3.dp))
@@ -236,7 +236,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
         item{
             val lesson=book.classes.firstOrNull()
             Row(Modifier.fillMaxWidth().background(Color(0xFFF0F4FF),RoundedCornerShape(16.dp)).clickable{
-                if(lesson==null)pick("전체 강좌") else vm.navigate(Screen.Classes)
+                if(lesson==null)pick("전체 강좌") else vm.openClasses()
             }.padding(13.dp),verticalAlignment=Alignment.CenterVertically){
                 Image(painterResource(R.drawable.ssam_buddy),null,Modifier.size(42.dp).background(Color(0xFFF2EFFD),RoundedCornerShape(13.dp)))
                 Spacer(Modifier.width(10.dp))

@@ -85,6 +85,7 @@ private val paths=mapOf(
     "chev" to "M9 6l6 6-6 6",
     "close" to "M6 6l12 12M6 18 18 6",
     "back" to "M15 5l-7 7 7 7",
+    "menu" to "M4 6h16M4 12h16M4 18h16",
     "people" to "M12 13a5 5 0 1 0-5 0M2 21a7.5 7.5 0 0 1 15 0M16 3q7 4 2 10q4 2 4 8",
     "wallet" to "M20 8V4H5a2 2 0 0 0 0 4h16v13H5a2 2 0 0 1-2-2V6m19 7h-6v4h6z",
     "calendar" to "M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 15h2m4 0h2",
@@ -288,7 +289,7 @@ private fun DrawScope.face(){
                 val on=vm.screen.ordinal==i
                 val color=if(on)webAccent else Color(0xFF555555)
                 Box(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
-                    when(i){0->vm.navigate(Screen.Home);1->vm.navigate(Screen.Classes);2->vm.open();3->vm.navigate(Screen.Together);else->vm.navigate(Screen.Missions)}
+                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}
                 }){
                     if(i==2){
                         Canvas(Modifier.align(Alignment.TopCenter).padding(top=7.dp).size(19.dp)){

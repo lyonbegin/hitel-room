@@ -309,7 +309,7 @@ private fun split(total:Int,count:Int)=total/count+if(total%count>0)1 else 0
         }
         is Pop.Inside->find(p.title)?.let{r->
             var message by remember(p.title){mutableStateOf("")}
-            Sheet("내 공부방",::close,"나의 수업에서 이어가기",{close();vm.navigate(Screen.Classes)}){
+            Sheet("내 공부방",::close,"나의 수업에서 이어가기",{close();vm.openClasses()}){
                 Lead(r.course)
                 Spacer(Modifier.height(5.dp))
                 Detail("참여 인원","${r.n}/${r.capacity}명")

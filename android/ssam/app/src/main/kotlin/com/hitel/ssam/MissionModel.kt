@@ -103,6 +103,20 @@ object Week{
             if(m.week<monday()){m.day=6;settle(m)}else m.day=max(m.day,dow(today()))
         }
     }
+    // 못 한 과제를 남은 날에 나눠 담는다 (웹 Week.move). 옮길 수 없으면 이유를 돌려준다
+    fun move(m:MissionState,from:Int,catchUp:Boolean):String{
+        val tasks=roll(m);val pending=tasks.filter{!it.done&&if(catchUp)it.due<m.day else it.due==from}
+        if(pending.isEmpty())return "옮길 과제가 없어요."
+        val load=IntArray(7){d->remaining(tasks.filter{it.due==d})}
+        val moves=m.moves.toMutableMap()
+        for(t in pending){
+            val min=remaining(listOf(t))
+            val d=(0..6).filter{it>=(if(catchUp)m.day else from+1)&&load[it]+min<=180}.minByOrNull{load[it]}
+                ?:return "이번 주에 분배할 시간이 부족해요. 후원자에게 일정 제외를 요청할 수 있어요."
+            moves[t.key]=d;load[d]+=min
+        }
+        m.moves=moves;return ""
+    }
     fun sample(n:Int):MissionState{
         val m=MissionState()
         if(n<=1)return m

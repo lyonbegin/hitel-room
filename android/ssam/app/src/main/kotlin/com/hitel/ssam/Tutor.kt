@@ -158,7 +158,7 @@ import android.graphics.SurfaceTexture
         Small(if(s.issue.isEmpty())"맞춤 수업" else "교과 목록에서 추천 · 응답 미완료",blue)
         Heading(p.description,16)
         when{
-            p.confirmed->Chip("나의 수업 보기",true){vm.navigate(Screen.Classes)}
+            p.confirmed->Chip("나의 수업 보기",true){vm.openClasses()}
             picked!=null->{
                 Heading(picked.name,16)
                 Small(p.units.joinToString(" · ").ifBlank{"핵심 개념 확인 · 대표 문제 연습 · 오답 복습"})

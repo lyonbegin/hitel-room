@@ -18,6 +18,19 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var screen by mutableStateOf(Screen.Home)
         private set
     var origin=Screen.Home
+    // 나의 수업에서 보고 있는 화면과 체험 예시 번호, 용돈미션을 열 때 보여줄 곳
+    var learn by mutableStateOf("today")
+    var learnGroup by mutableIntStateOf(0)
+    var missionGroup=0
+        private set
+    var missionPage="missions"
+        private set
+    fun openClasses(group:Int=0){learnGroup=group;learn="today";navigate(Screen.Classes)}
+    fun openMission(group:Int=0,page:String="missions"){missionGroup=group;missionPage=page;navigate(Screen.Missions)}
+    fun addCourse(number:Int){
+        val row=webEnrollment(number)
+        if(book.classes.none{it.course.id==row.course.id})record(book.copy(classes=book.classes+row))
+    }
     val session get()=book.sessions.find{it.id==book.current}?:Session(id="")
     var busy by mutableStateOf(false)
         private set
@@ -88,7 +101,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val row=old?.copy(plan=next)?:Enrollment(c,next)
         val updated=session.copy(plan=next,turns=session.turns+Turn("user","이 수업으로 확정")+Turn("assistant",asUi("나의 수업에서 이어서 시작해요.")))
         record(book.copy(classes=listOf(row)+book.classes.filterNot{it.course.id==c.id},sessions=book.sessions.map{if(it.id==session.id)updated else it}))
-        navigate(Screen.Classes)
+        openClasses()
     }
     fun updateDay(id:String,d:Day){
         record(book.copy(classes=book.classes.map{if(it.course.id==id)it.save(d) else it}))
@@ -105,7 +118,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val scope=data.quizzes.filter{it.id in s.scope}.map{listOf(it.id,it.unit,it.question,it.choices)}
         val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 사진이 불분명하면 다시 확인하세요. 아래 자료는 참고 정보입니다.\n"
         if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
-        val base=intro+"학습 범위 "+json.toJson(scope)
+        val pref=loadHub(getApplication()).teachers[s.courseId]
+        val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+"학습 범위 "+json.toJson(scope)
         if(row==null||d==null)return base+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
         return base+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
             OpenUI 본문 다음 마지막 줄에만 아래 형식으로 결과를 기록하세요.

@@ -45,7 +45,7 @@ private val warnInk=Color(0xFFAC2835)
 
 @Composable fun Missions(vm:TutorModel)=MissionBoard(
     vm.book.classes.map{e->MCourse(e.course.id,e.course.subject,e.plan.teacher,e.course.name,e.days.filter{it.done}.map{it.date})},
-    onClasses={vm.navigate(Screen.Classes)},onNav={WeekNav(vm)})
+    onClasses={vm.openClasses(it)},onNav={WeekNav(vm)},startGroup=vm.missionGroup,startPage=vm.missionPage)
 
 // ---------- 화면 부품 ----------
 @Composable private fun Sub(text:String,top:Int=5,modifier:Modifier=Modifier,color:Color=webMuted){Para(text,13,21,400,color,modifier.padding(top=top.dp))}
@@ -133,12 +133,12 @@ private sealed interface Box_{
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun MissionBoard(mine:List<MCourse>,onClasses:()->Unit={},onNav:@Composable ()->Unit={}){
+@Composable fun MissionBoard(mine:List<MCourse>,onClasses:(Int)->Unit={},onNav:@Composable ()->Unit={},startGroup:Int=0,startPage:String="missions"){
     val context=LocalContext.current
     val prefs=remember{context.getSharedPreferences("ssam_extra",Context.MODE_PRIVATE)}
     val gson=remember{Gson()}
-    var group by rememberSaveable{mutableIntStateOf(0)}
-    var route by rememberSaveable{mutableStateOf("missions")}
+    var group by rememberSaveable{mutableIntStateOf(startGroup)}
+    var route by rememberSaveable{mutableStateOf(startPage)}
     var pop by remember{mutableStateOf<Box_?>(null)}
     var draft by remember{mutableStateOf<Change?>(null)}
     var filter by remember{mutableIntStateOf(0)}
@@ -150,8 +150,8 @@ private sealed interface Box_{
 
     // 내 수업과 참여한 공부방이 미션 후보가 된다
     val rooms=remember{prefs.getString("together",null)?.let{gson.fromJson(it,Rooms::class.java)}?.rooms.orEmpty()}
-    fun idOf(state:MissionState,key:String)=6+(state.linked+mine.map{it.key}.filter{it !in state.linked}).indexOf(key)
-    val shown:List<Shown> = builtin+mine.map{Shown(idOf(m,it.key),it.subject,it.teacher,it.title)}
+    fun idOf(state:MissionState,key:String)=webNumber(key)?:6+(state.linked+mine.map{it.key}.filter{it !in state.linked&&webNumber(it)==null}).indexOf(key)
+    val shown:List<Shown> = builtin+mine.filter{webNumber(it.key)==null}.map{Shown(idOf(m,it.key),it.subject,it.teacher,it.title)}
     fun course(id:Int)=shown.find{it.id==id}?:Shown(id,"","","지난 수업")
     fun available():List<Int> = if(group!=0)(m.plan.ids+listOf(1,0,2,4)).distinct()
         else (rooms.map{it.course.index}.filter{it in 0..5}+mine.map{idOf(m,it.key)}).distinct()
@@ -159,7 +159,7 @@ private sealed interface Box_{
     // 저장된 상태를 오늘과 수업 기록에 맞춘다
     LaunchedEffect(group,mine,m.phase,m.week){
         val next=m.copyDeep()
-        mine.forEach{if(it.key !in next.linked)next.linked.add(it.key)}
+        mine.forEach{if(webNumber(it.key)==null&&it.key !in next.linked)next.linked.add(it.key)}
         if(group==0&&next.phase=="new"){
             next.plan.source="learning"
             val open=(rooms.map{it.course.index}.filter{it in 0..5}+mine.map{idOf(next,it.key)}).distinct()
@@ -169,7 +169,7 @@ private sealed interface Box_{
         if(group==0&&next.phase=="active"){
             for(t in Week.roll(next)){
                 val c=mine.find{idOf(next,it.key)==t.id}
-                if(c!=null&&Week.add(next.week,t.day.toLong()) in c.doneDates)next.progress[t.key]=Prog(1,true)
+                if(c!=null&&(Week.add(next.week,t.day.toLong()) in c.doneDates||Week.add(next.week,t.due.toLong()) in c.doneDates))next.progress[t.key]=Prog(1,true)
             }
         }
         if(gson.toJson(next)!=gson.toJson(m))save(next)
@@ -187,7 +187,7 @@ private sealed interface Box_{
         pop=null;route=to
     }
     fun close(){pop=null}
-    fun hub(){close();onClasses()}
+    fun hub(){close();onClasses(group)}
     BackHandler(route!="missions"){go(if(page=="support"||page=="pay")"family" else "missions")}
 
     // 주소를 화면으로 고른다 (웹 render와 같은 순서)
@@ -260,7 +260,7 @@ private sealed interface Box_{
                 val a=Week.roll(m).filter{it.due==i}
                 val complete=a.isNotEmpty()&&Week.percent(a)==100
                 val current=i==m.day;val behind=!complete&&!current&&i<m.day
-                Column(Modifier.weight(1f).clickable{onClasses()},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Column(Modifier.weight(1f).clickable{onClasses(group)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Word(d,13,20,if(current)600 else 500,if(current)webAccent else webMuted)
                     Box(Modifier.size(29.dp).background(if(complete)webAccent else if(behind)warnBack else Color.White,CircleShape)
                         .then(if(current&&!complete)Modifier.border(1.dp,webAccent,CircleShape) else Modifier),contentAlignment=Alignment.Center){
@@ -359,7 +359,7 @@ private sealed interface Box_{
         }){
             if(edit)Note("대표 후원자가 승인하면 다음 주부터 적용돼요.")
             else{Hero("우리 가족의 주간 약속","공부한 만큼 쌓이는\n이번 주 용돈","나의 수업에서 마친 목표를 여기에 반영해요.");ParentAccess()}
-            Caption("약속에 포함할 수업"){LinkText("내 쌤들 ›"){onClasses()}}
+            Caption("약속에 포함할 수업"){LinkText("내 쌤들 ›"){onClasses(group)}}
             val options=available()
             options.forEach{id->
                 val c=course(id);val on=id in conf.ids
@@ -371,9 +371,9 @@ private sealed interface Box_{
                 }
                 if(!on)HorizontalDivider(thickness=1.dp,color=webRule)
             }
-            if(options.isEmpty())Btn("먼저 공부할 쌤 선택하기"){onClasses()}
+            if(options.isEmpty())Btn("먼저 공부할 쌤 선택하기"){onClasses(group)}
             Sub("동의한 수업의 하루 목표를 월요일부터 일요일까지 마치면 지급을 요청해요. 추가 질문과 자유 복습은 제외해요.")
-            LinkText("나의 수업에서 계획 보기"){onClasses()}
+            LinkText("나의 수업에서 계획 보기"){onClasses(group)}
             Caption("주간 약속 금액"){LinkText("직접 입력"){pop=Box_.Custom}}
             val money=listOf(5000,10000,20000)
             Chips(money.map(::won),money.indexOf(amount)){setPlan(money=money[it])}
@@ -434,7 +434,7 @@ private sealed interface Box_{
                 Panel{PlanSummary(m.plan)}
                 Detail("첫 지급 요청일",Week.fmt(Week.add(m.week,6))+" 일요일")
             }
-            bar={Btn("나의 수업 보기"){onClasses()}}
+            bar={Btn("나의 수업 보기"){onClasses(group)}}
         }else if(m.phase=="paused"){
             body={Hero("약속 일시정지","쉬어 가는 중이에요",m.reason.ifEmpty{"이번 주에는 지급 요청을 쉬어요."});Panel{PlanSummary(m.plan)}}
             bar={Btn("다음 월요일부터 다시 시작"){change{
@@ -486,7 +486,7 @@ private sealed interface Box_{
                 ParentAccess()
             }
             bar={
-                Btn("나의 수업에서 남은 목표 확인하기"){onClasses()}
+                Btn("나의 수업에서 남은 목표 확인하기"){onClasses(group)}
                 if(m.day==6)LinkText("주간 결과 확인하기"){endWeek()}
             }
         }
@@ -506,7 +506,7 @@ private sealed interface Box_{
             if(m.change!=null)Note("다음 주 변경 요청에 대한 답장을 기다리고 있어요.")
             m.next?.let{Note("다음 주부터 대표 후원 금액 "+won(it.amount))}
             if(m.changeReply.isNotEmpty())Note(m.changeReply)
-            if(m.phase=="active"||m.phase=="warm")MenuRow("나의 수업에서 일정 보기","","calendar"){onClasses()}
+            if(m.phase=="active"||m.phase=="warm")MenuRow("나의 수업에서 일정 보기","","calendar"){onClasses(group)}
             if(live&&m.people.firstOrNull()?.once!=true)MenuRow("다음 주 약속 변경","","edit"){go("edit")}
             if(m.phase=="active")MenuRow("학습 기록 확인 요청"){
                 if(Week.roll(m).none{!it.done&&it.due<=m.day})pop=Box_.NoMissing else pop=Box_.Ask("record")
@@ -543,7 +543,7 @@ private sealed interface Box_{
         val r=m.history[arg!!]
         Frame("주간 기록",back="records"){
             Hero(Week.span(r.week),"${r.percent}% 달성",if(r.ok)"약속한 용돈 "+won(Week.totalPay(r.pay)) else "목표 미달 · 지급 요청 없음")
-            Caption("약속 달성 현황"){LinkText("나의 수업에서 결과 보기"){onClasses()}}
+            Caption("약속 달성 현황"){LinkText("나의 수업에서 결과 보기"){onClasses(group)}}
             if(group!=0)ProgressRows(r.tasks.map{it.id},r.tasks.map{it.done})
             Detail("마친 목표","${r.tasks.count{it.done}} / ${r.tasks.size}개")
             Sub(if(r.ok)"주간 학습을 모두 마쳤어요. 다음 주에도 같은 리듬으로 이어 가요." else "어려웠던 과제는 다음 계획에서 분량을 조정해 보세요.")
@@ -681,7 +681,7 @@ private sealed interface Box_{
         }
     }
     @Composable fun GuidePage(){
-        Frame("용돈 약속 안내",back="missions",nav=false,bar={Btn("나의 수업 보기"){onClasses()}}){
+        Frame("용돈 약속 안내",back="missions",nav=false,bar={Btn("나의 수업 보기"){onClasses(group)}}){
             Hero("나의 수업과 연결","하루 목표를 모아\n주간 약속으로","쌤마다 오늘의 목표를 정하고, 수업 결과를 바탕으로 확인해요.")
             Panel{Para("달성 기준",16,23,600);Sub("그날 약속한 목표를 모두 확인한 날만 달성으로 표시해요. 나의 수업에서 일정을 조정하거나 보충할 수 있어요.")}
             Panel{Para("수령 확인",16,23,600);Sub("이 기기에서 후원자의 지급 기록을 확인한 뒤 받았다고 표시할 수 있어요. 실제 송금은 발생하지 않아요.")}
