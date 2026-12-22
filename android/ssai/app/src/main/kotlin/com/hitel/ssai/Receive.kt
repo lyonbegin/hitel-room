@@ -93,7 +93,7 @@ import java.time.LocalTime
                 Row(Modifier.heightIn(min=36.dp).clip(RoundedCornerShape(25.dp)).background(if(l.enabled)Color(0xff24574e) else Color(0xff32514e))
                     .toggleable(l.enabled,role=Role.Switch){v->store.update{it.putLine(l.copy(enabled=v))}}.padding(horizontal=11.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.size(7.dp).background(Color(0xff73e1ab),CircleShape));Spacer(Modifier.width(6.dp))
-                    Label(if(l.enabled)"응대 켜짐" else "응대 꺼짐",12f,650,if(l.enabled)Color(0xffd1f8e8) else Color(0xfff5e3ce))
+                    Label(if(l.enabled)"경로 켜짐" else "경로 꺼짐",12f,650,if(l.enabled)Color(0xffd1f8e8) else Color(0xfff5e3ce))
                 }
             }
             Row(Modifier.padding(top=19.dp,bottom=15.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){

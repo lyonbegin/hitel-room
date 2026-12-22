@@ -168,7 +168,7 @@ private val Detail=Color(0xff5b697a)
             Text(o.who.ifBlank{"대신 전화"},Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=15.sp,color=Ink)
             Text(if(live?.owner==true)"직접 통화 중" else status.label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(status==CallStatus.FAILED)Detail else Blue)
         }
-        if(o.name.isNotBlank()&&o.number.isNotBlank())Note(o.number)
+        if(o.name.isNotBlank()&&o.number.isNotBlank())Note(CallTalk.pretty(o.number))
         Note("용건  "+o.goal)
         if(o.share.isNotBlank())Note("상대에게 말해도 되는 정보  "+o.share)
         if(open){
@@ -176,6 +176,7 @@ private val Detail=Color(0xff5b697a)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 if(o.number.isNotBlank())Option("전화해 줘",primary=true){send("전화해 줘","call","")}
                 Option("안 할래요"){send("안 할래요","nocall","")}
+                c.past?.lastOrNull()?.recordId?.takeIf{id->LocalStore.current.state.records.any{it.id==id}}?.let{id->Option("지난 통화 내용 보기"){nav.go("record",id)}}
                 if(!CallCenter.ready(ctx))Option("전화 연결 준비"){nav.go("phoneSetup")}
             }
         }

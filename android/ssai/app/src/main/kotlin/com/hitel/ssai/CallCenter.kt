@@ -171,7 +171,7 @@ object CallCenter:CallHost {
         val decision=Switchboard.incoming(store.state,l,caller,koreaNow(),true)
         val d=CallDesk(store.state,l,decision,if(CallPrefs.local(app))900 else 5000)
         desk=d;line=l;began=System.currentTimeMillis();connected=true
-        val who=Switchboard.number(caller)?.let{n->store.state.contacts.find{Switchboard.number(it.number)==n}?.name?:l.exceptions.find{Switchboard.number(it.number)==n}?.name?.ifBlank{null}?:n}?:"번호 확인 안 됨"
+        val who=Switchboard.number(caller)?.let{n->store.state.contacts.find{Switchboard.number(it.number)==n}?.name?:l.exceptions.find{Switchboard.number(it.number)==n}?.name?.ifBlank{null}?:CallTalk.pretty(n)}?:"번호 확인 안 됨"
         show(LiveCall(true,who,CallStatus.TALKING))
         val hello=d.opening()
         return CallHost.Line(hello.text,hello.end)
@@ -212,7 +212,7 @@ object CallCenter:CallHost {
         clearNotice()
         val number=Switchboard.number(caller)
         caller=""
-        val who=if(number==null||l.who==number)l.who else l.who+" · "+number
+        val who=if(number==null||l.who==CallTalk.pretty(number))l.who else l.who+" · "+CallTalk.pretty(number)
         val pending=d?.pending==true||l.stuck
         val r=Record(lineId=from?.id.orEmpty(),crewId=d?.crewId.orEmpty(),crewName=d?.profile?.name.orEmpty(),caller=who,channel=Record.INCOMING,time=began,
             version=d?.crew?.live?.number?:0,turns=l.lines,status=when{d?.wantsHuman==true->"직접 연락 요청";pending->"확인 필요";else->"응대 완료"},pending=pending,closed=!pending,consent=d?.wantsMessage==true)

@@ -10,7 +10,7 @@ enum class CallStatus(val label:String,val active:Boolean=false){
 /** A call proposed in a chat. [turn] is the assistant message that proposed it: only an answer right after that message counts as consent. */
 data class CallOffer(val id:String=uid(),val name:String="",val number:String="",val goal:String="",val share:String="",val say:String="",
     val turn:Int=-1,val status:CallStatus=CallStatus.OFFERED,val lines:List<Turn> = emptyList(),val started:Long=0,val ended:Long=0,val recordId:String="") {
-    val who get()=name.ifBlank{number}
+    val who get()=name.ifBlank{CallTalk.pretty(number)}
     fun open(chat:Chat)=status==CallStatus.OFFERED&&turn==chat.turns.lastIndex
 }
 
@@ -55,7 +55,13 @@ object CallTalk {
         return if(known.any{it.contains(digits(offer.number))})offer else offer.copy(number="")
     }
     fun question(o:CallOffer)=if(o.number.isBlank())o.who.ifBlank{"상대방"}+"의 전화번호를 알려 주시면 대신 전화해서 물어볼게요."
-        else o.who+(if(o.name.isBlank())"" else "("+o.number+")")+"에 대신 전화할까요?\n용건: "+o.goal
+        else o.who+(if(o.name.isBlank())"" else "("+pretty(o.number)+")")+"에 대신 전화할까요?\n용건: "+o.goal
+    fun pretty(number:String)=when{
+        number.startsWith("02")&&number.length in 9..10->number.substring(0,2)+"-"+number.substring(2,number.length-4)+"-"+number.takeLast(4)
+        number.startsWith("0")&&number.length in 10..11->number.substring(0,3)+"-"+number.substring(3,number.length-4)+"-"+number.takeLast(4)
+        number.length==8&&number.startsWith("1")->number.take(4)+"-"+number.takeLast(4)
+        else->number
+    }
     fun callable(number:String)=Switchboard.number(number)?.takeIf{!it.startsWith("060")}
 
     // ---- What the AI says and is told during a call ----

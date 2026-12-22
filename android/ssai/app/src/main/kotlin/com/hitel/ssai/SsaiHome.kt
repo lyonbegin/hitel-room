@@ -345,7 +345,7 @@ private val languages=listOf("한국어","English","Tiếng Việt")
             SoftButton(t("설정 열기","Settings","Cài đặt"),Modifier.fillMaxWidth()){sheet="";nav.go("settings")}
         }
         "about"->Sheet(t("SSAI 홈 시안","SSAI home preview","Bản xem thử SSAI"),close){
-            Hint(t("장면을 선택하면 해당 요청으로 대화가 시작돼요. 전화·예약·결제 같은 외부 서비스는 연결되지 않은 체험판입니다.","Tap a scene to start a chat. Calling, booking and payments are not connected in this preview.","Chọn một tình huống để bắt đầu trò chuyện. Bản xem thử chưa kết nối gọi điện, đặt chỗ hay thanh toán."))
+            Hint(t("장면을 선택하면 해당 요청으로 대화가 시작돼요. 예약·결제 같은 외부 서비스는 연결되지 않은 체험판입니다.","Tap a scene to start a chat. Calling, booking and payments are not connected in this preview.","Chọn một tình huống để bắt đầu trò chuyện. Bản xem thử chưa kết nối gọi điện, đặt chỗ hay thanh toán."))
             ChoiceRow("Unsplash · "+t("사진 출처","Photo credits","Nguồn ảnh")){uri.openUri("https://unsplash.com/license")}
             ChoiceRow("Pretendard · SIL OFL 1.1"){uri.openUri("https://github.com/orioncactus/pretendard")}
             ChoiceRow("Lucide · ISC"){uri.openUri("https://lucide.dev/license")}

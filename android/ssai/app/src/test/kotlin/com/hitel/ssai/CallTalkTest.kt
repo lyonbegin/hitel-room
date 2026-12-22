@@ -27,6 +27,7 @@ class CallTalkTest {
         assertEquals("021234567",CallTalk.verified(offer,typed,emptyList()).number)
         assertEquals("021234567",CallTalk.verified(offer,unknown,listOf(Contact(name="강남식당",number="02 123 4567"))).number)
         assertNull(CallTalk.callable("060-123-4567"));assertNull(CallTalk.callable("119"))
+        assertEquals(listOf("02-123-4567","010-1234-5678","1522-7000"),listOf("021234567","01012345678","15227000").map(CallTalk::pretty))
     }
     @Test fun consentBelongsToTheLastProposal(){
         val c=Chat(title="",turns=listOf(Turn("user","a"),Turn("assistant","전화할까요?")),call=CallOffer(number="021234567",goal="x",turn=1))
