@@ -73,6 +73,7 @@ class TutorTest {
         ui.onNodeWithContentDescription("뒤로").performClick()
         capture("done")
         val enrolled=vm.book.classes.single().course.name
+        ui.activity.getSharedPreferences("ssam_extra",0).edit().clear().commit()
         ui.runOnUiThread{vm.navigate(Screen.Missions)}
         ui.onNodeWithText(enrolled).assertExists()
         capture("mission-enrolled")
