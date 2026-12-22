@@ -134,17 +134,3 @@ jobs:
             test.txt
             runtime.txt
             screenshots
-  publish-temp:
-    needs: android
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ssam-android-compile-only
-          path: apk
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release create ssam-temp-apk apk/ssam.apk --target "$GITHUB_SHA" --prerelease --title "temp ssam apk" --notes "Temporary build without API key"
