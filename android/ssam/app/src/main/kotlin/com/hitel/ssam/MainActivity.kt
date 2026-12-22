@@ -51,7 +51,7 @@ class MainActivity:ComponentActivity(){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
                             Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);else->MyClasses(vm)}}
-                            BottomNav(vm)
+                            if(vm.screen!=Screen.Missions)BottomNav(vm)
                         }
                     }
                 }

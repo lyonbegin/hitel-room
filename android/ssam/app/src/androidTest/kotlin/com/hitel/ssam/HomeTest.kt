@@ -39,6 +39,14 @@ class HomeTest {
         ui.onNodeWithText("파이썬 알고리즘").performScrollTo()
         ui.activity.getSharedPreferences("ssam_extra",0).edit().clear().commit()
         ui.onNodeWithTag("nav4").performClick();ui.onNodeWithText("부모님 페이지",substring=true).assertExists()
+        capture("wm-new")
+        for((n,name) in listOf(4 to "wm-d4",8 to "wm-d8",13 to "wm-d13")){
+            ui.onNodeWithContentDescription("도움말과 목업 안내").performClick();ui.onNodeWithText("상황별 보기").performScrollTo().performClick()
+            ui.onNodeWithText(Week.labels[n-1]).performScrollTo().performClick();capture(name)
+        }
+        ui.onNodeWithTag("tab1").performClick();capture("wm-d13-promise")
+        ui.onNodeWithTag("tab2").performClick();capture("wm-d13-records")
+        ui.onNodeWithContentDescription("도움말과 목업 안내").performClick();capture("wm-help");ui.onNodeWithText("내 목업으로 돌아가기").performScrollTo().performClick()
         ui.onNodeWithTag("nav1").performClick();ui.onNodeWithTag("nav0").performClick()
         scroll("추천 기준");ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
     }

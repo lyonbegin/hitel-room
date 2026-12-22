@@ -83,7 +83,13 @@ private val paths=mapOf(
     "chart" to "M3 11l6-5 5 2 7-6m-5 0h5v5M4 19v2m7-6v6m8-10v10",
     "book" to "M2 4Q7 2 12 5Q17 2 22 4V20Q17 18 12 21Q7 18 2 20ZM12 5v16",
     "chev" to "M9 6l6 6-6 6",
-    "close" to "M6 6l12 12M6 18 18 6")
+    "close" to "M6 6l12 12M6 18 18 6",
+    "back" to "M15 5l-7 7 7 7",
+    "people" to "M12 13a5 5 0 1 0-5 0M2 21a7.5 7.5 0 0 1 15 0M16 3q7 4 2 10q4 2 4 8",
+    "wallet" to "M20 8V4H5a2 2 0 0 0 0 4h16v13H5a2 2 0 0 1-2-2V6m19 7h-6v4h6z",
+    "calendar" to "M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 15h2m4 0h2",
+    "edit" to "M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4",
+    "ok" to "M5 12l5 5 9-10")
 
 internal fun webPath(data:String)=PathParser().parsePathString(data).toPath()
 
@@ -117,6 +123,34 @@ private fun DrawScope.face(){
             drawPath(laptop,Color(0xFF64A2BA))
             drawCircle(Color(0xFFD1F5B1),6f,Offset(89f,100f))
             listOf(49f to 35f,127f to -35f).forEach{(x,turn)->
+                val at=if(x<100f)93f else 86f
+                rotate(turn,Offset(x,at)){drawOval(Color(0xFF7261BF),Offset(x-10f,at-7f),Size(20f,14f))}
+            }
+        }
+    }
+}
+
+// 용돈미션 배너 그림 (웹 art(true))
+@Composable internal fun MissionArt(modifier:Modifier){
+    val rays=remember{webPath("M52 17l-5-8m15 4L61 2m10 13 5-9")}
+    val stripe=remember{webPath("M44 83h83")}
+    val coins=remember{webPath("M26 88l6 13 5-14 5 14 5-13m-22 5h24m81-55 4 9 3-10 3 10 4-9m-15 4h16")}
+    val spark=remember{webPath("M24 38l3 9 9 3-9 3-3 10-3-10-9-3 9-3Z")}
+    Canvas(modifier.aspectRatio(164f/127f)){
+        val k=size.width/164f
+        scale(k,k,Offset.Zero){
+            translate(42f,12f){rotate(-7f,Offset(40f,40f)){face()}}
+            drawPath(rays,Color(0xFFFBD046),style=Stroke(5f))
+            rotate(7f,Offset(90f,89f)){
+                drawRoundRect(Color(0xFF8472EC),Offset(40f,73f),Size(92f,48f),CornerRadius(10f))
+                drawPath(stripe,Color(0xFFC6BFFF),style=Stroke(3f))
+                drawRoundRect(Color(0xFF4839A9),Offset(105f,89f),Size(31f,20f),CornerRadius(6f))
+                drawCircle(Color(0xFFFFE678),3f,Offset(115f,99f))
+            }
+            listOf(Offset(37f,93f) to 19f,Offset(137f,42f) to 14f).forEach{(c,r)->drawCircle(Color(0xFFFFCD4B),r,c);drawCircle(Color(0xFFFFF0A9),r,c,style=Stroke(3f))}
+            drawPath(coins,Color(0xFFAD6100),style=Stroke(2.5f,join=StrokeJoin.Round))
+            drawPath(spark,Color.White)
+            listOf(58f to 35f,127f to -35f).forEach{(x,turn)->
                 val at=if(x<100f)93f else 86f
                 rotate(turn,Offset(x,at)){drawOval(Color(0xFF7261BF),Offset(x-10f,at-7f),Size(20f,14f))}
             }
