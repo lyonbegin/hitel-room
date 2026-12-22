@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 40
     env:
       # True only when the repository owner has added both secrets in Settings.
-      HAS_OWNER_KEY: true
+      HAS_OWNER_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' && secrets.SSAI_APK_PASSWORD != '' }}
     outputs:
       configured: ${{ steps.credential.outputs.configured }}
     steps:
@@ -84,14 +84,21 @@ jobs:
         with:
           name: SSAI-native-unit-reports
           path: android/ssai/app/build/reports/tests/
+      - name: Report which owner secrets are registered
+        env:
+          KEY_SET: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' }}
+          PASSWORD_SET: ${{ secrets.SSAI_APK_PASSWORD != '' }}
+        run: |
+          echo "HITEL_PHOTO_OPENAI_API_KEY registered: $KEY_SET"
+          echo "SSAI_APK_PASSWORD registered: $PASSWORD_SET"
       # The owner's own APK, with their key as the built-in default. This repository's artifacts
       # can be downloaded by others, so the APK leaves this job only inside a password-locked archive.
       - name: Build the owner's APK with their default key
         if: env.HAS_OWNER_KEY == 'true'
         working-directory: android/ssai
         env:
-          HITEL_PHOTO_OPENAI_API_KEY: sk-dummy-not-a-real-key
-          APK_PASSWORD: dummy-password-for-trial
+          HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY }}
+          APK_PASSWORD: ${{ secrets.SSAI_APK_PASSWORD }}
         run: |
           set -euo pipefail
           if [ "${#APK_PASSWORD}" -lt 12 ]; then echo "::error::SSAI_APK_PASSWORD needs 12 characters or more"; exit 1; fi
