@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.lazy.*
 import androidx.compose.ui.platform.LocalUriHandler
-import com.google.gson.Gson
 import com.openui.compose.OpenUIActionEvent
 import com.openui.compose.OpenUILibrary
 import com.openui.compose.OpenUIView
@@ -29,26 +28,20 @@ import com.openui.intelligentui.IntelligentUITheme
 import kotlinx.coroutines.*
 
 internal fun program(raw:String)=raw.trimStart().removePrefix("```openui").removePrefix("```").trim().removeSuffix("```").trim()
-internal fun readable(t:Turn):String {
-    if(!t.openUi)return t.text
-    val gson=Gson()
-    return Regex("""(?:Text|Title|Markdown|Label|Heading|Button)\(\s*("(?:\\.|[^"\\])*")""").findAll(t.text)
-        .mapNotNull{runCatching{gson.fromJson(it.groupValues[1],String::class.java)}.getOrNull()}.joinToString(". ")
-}
-private fun responseTurn(output:String):Turn {
+internal fun readable(t:Turn):String=if(t.openUi)readableProgram(t.text) else t.text
+internal fun responseTurn(output:String):Turn {
     val source=program(output)
     return Turn("assistant",source,openUi=Regex("^root\\s*=").containsMatchIn(source))
 }
-@Composable fun ChatScreen(store:SsaiStore,chat:Chat,nav:Navigation,notify:(String)->Unit) {
+@Composable internal fun ChatScreen(store:SsaiStore,replies:ReplyController,chat:Chat,nav:Navigation,notify:(String)->Unit) {
     val ctx=LocalContext.current
     val focusManager=androidx.compose.ui.platform.LocalFocusManager.current
     val scope=rememberCoroutineScope()
-    val backend=remember{OpenAiChatBackend(ctx.applicationContext)}
     val state=remember{ComposerState(ctx,chat)}
-    var job by remember{mutableStateOf<Job?>(null)}
-    var stream by remember{mutableStateOf("")}
-    var busy by remember{mutableStateOf(false)}
-    var error by remember{mutableStateOf("")}
+    val session=replies.session(chat.id)
+    val stream=session.stream
+    val busy=session.busy
+    val error=session.error
     var pulse by remember{mutableIntStateOf(0)}
     fun current()=store.state.chats.first{it.id==chat.id}
     fun update(fn:(Chat)->Chat){
@@ -71,43 +64,15 @@ private fun responseTurn(output:String):Turn {
         pulse=if(chat.turns.lastOrNull()?.role!="assistant")0 else when{chat.stopped->6;chat.choiceStatus=="체험 완료"->5;else->4}
         delay(1950);pulse=0
     }
-    fun runReply(){
-        val request=current()
-        if(busy||!request.awaitingReply||request.turns.lastOrNull()?.role!="user")return
-        busy=true;error="";stream=""
-        update{it.copy(queued=false)}
-        job=scope.launch{
-            try{
-                val output=StringBuilder()
-                backend.reply(request.turns,request.pendingPhoto,request.pendingEffort?:"low",request.plan).collect{delta->
-                    output.append(delta)
-                    if(request.plan==null)stream=output.toString()
-                }
-                ensureActive()
-                if(output.isBlank())throw java.io.IOException("AI 답변이 비어 있어요.")
-                val proposal=request.plan?.propose(output.toString())
-                val answer=if(proposal==null)responseTurn(output.toString())else Turn("assistant",proposal.second)
-                update{it.copy(turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis())}
-            }catch(e:CancellationException){throw e}
-            catch(e:Exception){
-                error=when{
-                    e is java.net.SocketTimeoutException->"응답 시간이 길어졌어요."
-                    e is java.net.UnknownHostException->"인터넷 연결을 확인해 주세요."
-                    e is java.io.IOException&&e.message?.startsWith("AI ")==true->e.message.orEmpty()
-                    request.plan!=null->"설정안을 받지 못했어요. 다시 시도하거나 아래에서 수정해 주세요."
-                    else->"답변을 받지 못했어요. 다시 시도해 주세요."
-                }
-            }finally{busy=false;stream=""}
-        }
-    }
-    fun submit(raw:String,action:String="",value:String="",composer:Boolean=false) {
+    fun runReply()=replies.run(chat.id)
+    fun submit(raw:String,action:String="",value:String="",composer:Boolean=false,label:String?=null) {
         if(busy||state.preparing)return
         val photos=if(composer)state.photos else emptyList<String>()
         val text=raw.trim().ifBlank{if(photos.isEmpty())return else "사진 속 내용을 보고 무엇인지 알려 주세요."}
         val c=current()
         if(c.plan?.created?.isNotEmpty()==true)return
-        state.silence();state.fault="";error="";focusManager.clearFocus()
-        val request=c.copy(title=if(c.turns.isEmpty())text else c.title,turns=c.turns+Turn("user",text,photos=photos.takeIf{it.isNotEmpty()}),
+        state.silence();state.fault="";session.error="";focusManager.clearFocus()
+        val request=c.copy(title=if(c.turns.isEmpty())label?:text else c.title,turns=c.turns+Turn("user",text,photos=photos.takeIf{it.isNotEmpty()},label=label?.takeIf{it!=text}),
             awaitingReply=true,queued=false,pendingEffort=state.effort,pendingPhoto=null,updated=System.currentTimeMillis(),
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)
         val local=if(photos.isEmpty()&&action!="continue")SsaiDialogue.answer(request,store.state,text,action,value) else null
@@ -165,8 +130,11 @@ private fun responseTurn(output:String):Turn {
                 if(!welcome){
                     LazyColumn(Modifier.fillMaxSize().testTag("transcript"),state=list,contentPadding=PaddingValues(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(26.dp)){
                         itemsIndexed(turns,key={i,_->i}){i,t->
-                            Message(t,i>=chat.turns.size,notify,{submit(it,"continue")}){json->
-                                if(i<current().turns.size&&current().turns[i].state!=json)update{old->old.copy(turns=old.turns.mapIndexed{j,x->if(i==j)x.copy(state=json)else x})}
+                            val last=i==chat.turns.lastIndex&&t.role=="assistant"
+                            Message(t,i>=chat.turns.size,notify,{text,label->submit(text,"continue",label=label)},
+                                retry=if(last&&!busy&&chat.plan==null)({replies.regenerate(chat.id)}) else null){json->
+                                val c=store.state.chats.find{it.id==chat.id}
+                                if(c!=null&&i<c.turns.size&&c.turns[i].state!=json)update{old->old.copy(turns=old.turns.mapIndexed{j,x->if(i==j)x.copy(state=json)else x})}
                             }
                         }
                         if(!busy&&(!failed||chat.plan!=null))item(key="services"){
@@ -188,40 +156,57 @@ private fun responseTurn(output:String):Turn {
             if(chat.plan?.created.isNullOrBlank()){
                 SsaiComposer(state,store,nav,chat.id,busy,streaming!=null,failed,error,reading,pose,welcome,
                     canScroll=list.canScrollForward,onBottom={scope.launch{list.animateScrollToItem((list.layoutInfo.totalItemsCount-1).coerceAtLeast(0),list.layoutInfo.viewportSize.height.coerceAtLeast(0)*4)}},
-                    onSend={submit(state.text,composer=true)},onStop={job?.cancel();error="응답을 중지했어요."},onRetry={runReply()})
+                    onSend={submit(state.text,composer=true)},onStop={replies.stop(chat.id)},onRetry={runReply()})
             }
         }
     }
 }
 
-@Composable private fun Message(t:Turn,streaming:Boolean,notify:(String)->Unit,follow:(String)->Unit,persist:(String)->Unit){
+@Composable private fun Message(t:Turn,streaming:Boolean,notify:(String)->Unit,follow:(String,String)->Unit,retry:(()->Unit)?,persist:(String)->Unit){
     if(t.role=="user"){
         Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd){
-            Column(Modifier.widthIn(max=340.dp).background(Color(0xffedf6f2),RoundedCornerShape(20.dp,20.dp,6.dp,20.dp)).padding(horizontal=16.dp,vertical=8.dp)){
+            Column(Modifier.widthIn(max=340.dp).background(Color(0xffebf1ff),RoundedCornerShape(23.dp,23.dp,6.dp,23.dp)).padding(horizontal=17.dp,vertical=11.dp)){
                 if(!t.photos.isNullOrEmpty())Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){t.photos.forEach{PhotoThumb(it)}}
-                Text(t.text,fontSize=14.sp,lineHeight=21.sp,color=Color(0xff172b25))
+                Text(t.label?:t.text,fontSize=15.sp,lineHeight=22.sp,color=Color(0xff15336b))
             }
         }
         return
     }
     val uri=LocalUriHandler.current
     Column(Modifier.fillMaxWidth().padding(top=6.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Text("SSAI",fontSize=14.sp,color=Color(0xff007561),fontWeight=FontWeight.Bold)
+        Text("SSAI",fontSize=14.sp,color=Blue,fontWeight=FontWeight.Bold)
         if(t.openUi){
             val renderState=rememberOpenUIState(t.state)
+            var broken by remember(t.text){mutableStateOf(false)}
+            // Typing in a form changes the state on every key; it is saved after a short pause.
+            var unsaved by remember{mutableStateOf<String?>(null)}
+            val save by rememberUpdatedState(persist)
+            LaunchedEffect(unsaved){val json=unsaved?:return@LaunchedEffect;delay(400);save(json);unsaved=null}
+            DisposableEffect(Unit){onDispose{unsaved?.let{save(it)}}}
             IntelligentUITheme {
                 OpenUIView(source=t.text,isStreaming=streaming,library=OpenUILibrary.IntelligentUI,modifier=Modifier.fillMaxWidth(),state=renderState,
                     onAction={e->when(e){
-                        is OpenUIActionEvent.ContinueConversation->follow(buildString{
-                            append(e.message);e.context?.let{append("\nContext: "+it.toJson())};e.formState?.let{append("\nForm state: "+it.toJson())}
-                        })
+                        is OpenUIActionEvent.ContinueConversation->{
+                            // The model gets the form data; the bubble shows only the words on the button.
+                            follow(buildString{
+                                append(e.message)
+                                e.context?.let{append("\nContext: "+it.toJson())}
+                                e.formState?.takeIf{it.keys.isNotEmpty()}?.let{append("\nForm state: "+it.toJson())}
+                            },e.humanFriendlyMessage.ifBlank{e.message}.ifBlank{"선택한 내용 보내기"})
+                        }
                         is OpenUIActionEvent.OpenUrl->{
                             if(e.url.startsWith("https://")||e.url.startsWith("http://"))runCatching{uri.openUri(e.url)}.onFailure{notify("주소를 열 수 없습니다.")}
                             else notify("지원되지 않는 주소입니다.")
                             Unit
                         }
                         is OpenUIActionEvent.Custom->notify("이 외부 작업은 아직 지원하지 않아요.")
-                    }},onStateUpdate={if(!streaming)persist(renderState.toJson())})
+                    }},
+                    onError={errors->broken=errors.any{it.severity==null}},
+                    onStateUpdate={if(!streaming)unsaved=renderState.toJson()})
+            }
+            if(broken&&!streaming)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Text("화면 일부를 만들지 못했어요.",Modifier.weight(1f),fontSize=13.sp,color=Color(0xff873c37))
+                if(retry!=null)TextButton(onClick=retry){Text("다시 받기")}
             }
         }else if(!streaming||t.text.length>5)Text(t.text,fontSize=16.sp,lineHeight=25.sp,color=Ink)
     }

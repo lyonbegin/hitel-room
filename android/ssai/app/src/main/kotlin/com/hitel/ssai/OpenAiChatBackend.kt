@@ -22,7 +22,9 @@ internal object ActionProtocol {
         val history = turns.filter { it.role in listOf("user","assistant") && it.text.isNotBlank() }.takeLast(60)
         val messages = mutableListOf<Map<String,Any>>(mapOf("role" to "system", "content" to prompt))
         history.forEachIndexed { i, t ->
-            val photos=if(i==history.lastIndex&&t.role=="user")t.photos.orEmpty().ifEmpty{listOfNotNull(photo)} else emptyList()
+            // Like the web transport, earlier photos stay in the conversation so follow-ups can refer to them.
+            val photos=if(t.role!="user")emptyList() else t.photos.orEmpty()
+                .ifEmpty{if(i==history.lastIndex)listOfNotNull(photo) else emptyList()}
             val content: Any = if(photos.isNotEmpty()) {
                 listOf(mapOf("type" to "text","text" to t.text)) + photos.take(3).map{url->
                     mapOf("type" to "image_url", "image_url" to mapOf("url" to url,"detail" to "high"))
@@ -62,17 +64,19 @@ internal object ActionProtocol {
 }
 
 /** The installed preview uses the release build's fixed OpenAI connection. */
-internal class OpenAiChatBackend(context: Context) {
+internal class OpenAiChatBackend(context: Context):ChatReplier {
     private val assets = context.assets
     private val app = context.applicationContext
-    fun reply(turns: List<Turn>, photo: String?, effort: String, plan:CrewPlan?=null): Flow<String> = flow {
+    override fun reply(turns: List<Turn>, photo: String?, effort: String, plan:CrewPlan?, onOpen:(()->Unit)->Unit): Flow<String> = flow {
         val key=assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}
         if(key.isBlank())throw IOException("AI 서비스를 시작하지 못했어요.")
         val prompt=plan?.prompt()?:assets.open("action-prompt.txt").bufferedReader().use{it.readText()}
-        val withImages=turns.mapIndexed{i,t->if(i==turns.lastIndex&&!t.photos.isNullOrEmpty())t.copy(photos=t.photos.map{photoData(app,it)})else t}
+        // A photo that was removed from the device is left out instead of failing the whole conversation.
+        val withImages=turns.map{t->if(t.photos.isNullOrEmpty())t else t.copy(photos=t.photos.mapNotNull{runCatching{photoData(app,it)}.getOrNull()})}
         val body=ActionProtocol.payload(prompt,withImages,photo,effort).toByteArray(Charsets.UTF_8)
         val connection=URL(ActionProtocol.endpoint).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects=false
+        onOpen{connection.disconnect()}
         try {
             connection.requestMethod="POST"
             connection.doOutput=true

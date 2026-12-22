@@ -10,7 +10,9 @@ class NativeUiTest {
     @org.junit.After fun isolatePreview(){compose.activity.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
     @Test fun openUiAndCrewCatalog(){
-        compose.onNodeWithContentDescription("설정").performClick()
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("기기 연결 상태"))
+        compose.onNodeWithText("기기 연결 상태").performClick()
+        compose.onNodeWithText("설정 열기").performScrollTo().performClick()
         compose.onNodeWithText("AI 서버 HTTPS SSE 주소").assertDoesNotExist()
         compose.onNodeWithText("서버 연결 설정 저장").assertDoesNotExist()
         compose.onNodeWithText("OpenUI 화면 시험").performScrollTo().performClick()
@@ -64,6 +66,24 @@ class NativeUiTest {
         val dir=compose.activity.getExternalFilesDir(null)
         java.io.File(dir,name+".png").outputStream().use{shot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
     }
+    @Test fun webParityScreens(){
+        capture("web-home-top")
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("여러 앱을 한 번에"))
+        capture("web-home-daily")
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("AI 상담사 만나기"))
+        capture("web-home-call")
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("사진 한 장으로 물어보세요"))
+        capture("web-home-near")
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("나를 대신하는 AI"))
+        capture("web-home-travel")
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("기기 연결 상태"))
+        capture("web-home-end")
+        compose.onNodeWithTag("nav-receive").performClick()
+        capture("web-receive")
+        compose.onNodeWithTag("nav-crews").performClick()
+        capture("web-crews")
+    }
+
     @Test fun actionParity(){
         compose.onNodeWithTag("nav-chatList").performClick()
         compose.onNodeWithText("무엇이든 물어보세요").assertExists()

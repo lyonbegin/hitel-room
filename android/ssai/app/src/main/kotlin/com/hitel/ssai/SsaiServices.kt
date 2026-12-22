@@ -71,7 +71,7 @@ private val Detail=Color(0xff5b697a)
     val ctx=LocalContext.current
     val s=store.state
     val t=c.task?:ServiceTask()
-    val q=c.turns.lastOrNull{it.role=="user"}?.text.orEmpty()
+    val q=c.turns.lastOrNull{it.role=="user"}?.let{it.label?:it.text}.orEmpty()
     fun external(url:String){
         val uri=Uri.parse(url)
         val intent=when(uri.scheme){

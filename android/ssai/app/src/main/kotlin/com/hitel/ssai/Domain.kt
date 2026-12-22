@@ -60,7 +60,9 @@ data class Decision(val action: Action, val crewId: String = "", val method: Met
 enum class TrialStep { MENU, SKIP, INVITE, SMS_SENT, SMS_FAILED, CONSULT, MESSAGE, HUMAN, ANSWER, DONE }
 data class Trial(val lineId: String, val caller: String, val missed: Boolean, val time: String, val step: TrialStep,
                  val decision: Decision, val phoneEnded: Boolean = false, val recordId: String? = null)
-data class Turn(val role: String, val text: String, val openUi: Boolean = false, val state: String? = null, val photos: List<String>? = null)
+/** [label] is what the user's bubble shows when [text], the part sent to the model, carries form data. */
+data class Turn(val role: String, val text: String, val openUi: Boolean = false, val state: String? = null, val photos: List<String>? = null,
+                val label: String? = null)
 data class Record(val id: String = uid(), val lineId: String = "", val crewId: String = "", val crewName: String = "",
                   val caller: String = "", val channel: String = "전화 수신 시험", val time: Long = System.currentTimeMillis(),
                   val profile: Profile? = null, val version: Int = 0, val turns: List<Turn> = emptyList(),

@@ -1,0 +1,90 @@
+package com.hitel.ssai
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import android.content.Context
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+
+/** Mobile behaviour of the action chat, with a stand-in model so no request leaves the device. */
+class ChatMobileUiTest {
+    private val received=CopyOnWriteArrayList<List<Turn>>()
+    private val gate=CompletableDeferred<Unit>()
+    private val compose=createAndroidComposeRule<MainActivity>()
+
+    private val standIn=object:ExternalResource(){
+        private val real=SsaiBackends.create
+        override fun before(){
+            SsaiBackends.create={_->ChatReplier{turns,_,_,_,_->flow{
+                received.add(turns)
+                val q=turns.last().text
+                when{
+                    q.startsWith("느린")->{emit("root = Col([Text(\"기다린 ");gate.await();emit("답변입니다\")])")}
+                    q.startsWith("양식")->emit("root = Col([Form([Input(\$date, \"희망 날짜\", \"text\"), Button(\"확인\", @ToAssistant(\"선택한 날짜로 계속\"))])])\n\$date = \"\"")
+                    q.startsWith("멈춤")->awaitCancellation()
+                    else->emit("root = Col([Text(\"받았어요\")])")
+                }
+            }}}
+        }
+        override fun after(){
+            SsaiBackends.create=real
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+                .getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+    @get:Rule val rules:RuleChain=RuleChain.outerRule(standIn).around(compose)
+
+    private fun send(text:String){
+        compose.onNodeWithTag("nav-chatList").performClick()
+        compose.onNodeWithTag("chat-input").performTextInput(text)
+        compose.onNodeWithContentDescription("전송").performClick()
+    }
+    private fun await(text:String){
+        compose.waitUntil(10000){compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
+    }
+
+    @Test fun replyContinuesWhileAnotherTabIsOpen(){
+        send("느린 질문")
+        compose.onNodeWithTag("nav-receive").performClick()
+        gate.complete(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithTag("nav-chatList").performClick()
+        compose.onNodeWithTag("thread-list").performClick()
+        compose.onNodeWithText("느린 질문").performClick()
+        await("기다린 답변입니다")
+    }
+
+    @Test fun replyContinuesAfterTheScreenIsRebuilt(){
+        send("느린 질문")
+        compose.activityRule.scenario.recreate()
+        gate.complete(Unit)
+        await("기다린 답변입니다")
+        assertTrue(received.size==1)
+    }
+
+    @Test fun stopFreesTheChatAtOnce(){
+        send("멈춤 시험")
+        compose.onNodeWithContentDescription("응답 중지").performClick()
+        compose.onNodeWithText("응답을 중지했어요.").assertExists()
+        compose.onNodeWithText("재시도").assertExists()
+    }
+
+    @Test fun formButtonShowsItsWordsAndSendsTheValues(){
+        send("양식 보여줘")
+        await("확인")
+        compose.onNode(hasSetTextAction() and !hasTestTag("chat-input")).performTextInput("12월 30일")
+        compose.onNodeWithText("확인").performClick()
+        await("받았어요")
+        compose.onNodeWithText("선택한 날짜로 계속").assertExists()
+        compose.onNodeWithText("Form state",substring=true).assertDoesNotExist()
+        val sent=received.last().last().text
+        assertTrue(sent,sent.contains("Form state")&&sent.contains("12월 30일"))
+    }
+}

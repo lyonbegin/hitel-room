@@ -42,7 +42,7 @@ import java.io.ByteArrayOutputStream
 @Composable fun Bubble(turn:Turn){
     Box(Modifier.fillMaxWidth(),contentAlignment=if(turn.role=="user")Alignment.CenterEnd else Alignment.CenterStart){
         Surface(shape=RoundedCornerShape(18.dp),color=if(turn.role=="user")MaterialTheme.colorScheme.primaryContainer else Pale,modifier=Modifier.widthIn(max=340.dp)){
-            Text(turn.text,Modifier.padding(14.dp))
+            Text(turn.label?:turn.text,Modifier.padding(14.dp))
         }
     }
 }

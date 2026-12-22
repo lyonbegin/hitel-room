@@ -29,7 +29,8 @@ class SsaiStore(private val context: Context) {
         .getOrNull()?.takeIf{it.schema==1&&it.lines.isNotEmpty()}?:AppState()
     fun update(block:(AppState)->AppState) {
         val next=block(state)
-        check(prefs.edit().putString("state",gson.toJson(next)).commit()){"저장 공간을 확인해 주세요."}
+        // apply() keeps the disk write off the main thread; readers see the new value at once.
+        prefs.edit().putString("state",gson.toJson(next)).apply()
         state=next
     }
     fun reset(){update{AppState()};java.io.File(context.filesDir,"ssai-photos").deleteRecursively()}

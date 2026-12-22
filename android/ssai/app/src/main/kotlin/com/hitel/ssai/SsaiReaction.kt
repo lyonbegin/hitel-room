@@ -77,24 +77,16 @@ private const val machine="SSAM Reaction"
         Row(Modifier.widthIn(max=520.dp).fillMaxWidth().height(71.dp),verticalAlignment=Alignment.CenterVertically){
             listOf("home" to "홈","chat" to "액션","receive" to "받기","crews" to "AI 크루").forEach{(id,label)->
                 val selected=id==page||page=="chatList"&&id=="chat"
-                val color=if(selected)Color(0xff314ee9) else Color(0xff647087)
+                val color=if(selected)Blue else if(id=="chat")Color(0xff314ee9) else Color(0xff647087)
                 Column(Modifier.weight(1f).fillMaxHeight().testTag("nav-"+if(id=="chat")"chatList" else id)
                     .clickable{if(!selected||page=="chatList")select(id)},horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.Center){
                     Box(Modifier.size(34.dp,31.dp),contentAlignment=Alignment.Center){
-                        if(id=="chat")Canvas(Modifier.size(34.dp,30.dp)){
-                            val colors=listOf(0xff18bad4,0xff177cff,0xff4050f7,0xff7354f6)
-                            listOf(14,26,20,11).forEachIndexed{i,dp->
-                                val x=(4+i*8).dp.toPx()
-                                val dy=(dp-5).dp.toPx()/2
-                                drawLine(Color(colors[i]),Offset(x+dy*.21f,size.height/2-dy),Offset(x-dy*.21f,size.height/2+dy),5.6.dp.toPx(),StrokeCap.Round)
-                            }
-                        }else {
-                            Icon(when(id){"home"->androidx.compose.material.icons.Icons.Outlined.Home;"receive"->Icons.Default.PhoneInTalk;else->Icons.Default.PersonAddAlt},null,tint=color)
-                        }
+                        if(id=="chat")Mark(30.dp)
+                        else Icon(when(id){"home"->if(selected)SsaiIcons.homeFilled else SsaiIcons.Home;"receive"->SsaiIcons.Receive;else->SsaiIcons.Agent},null,Modifier.size(24.dp),tint=color)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(label,fontSize=13.sp,lineHeight=17.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=color)
+                    Text(label,fontSize=13.sp,lineHeight=17.sp,fontWeight=if(selected||id=="chat")FontWeight.Bold else FontWeight.Medium,color=color)
                 }
             }
         }

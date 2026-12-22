@@ -122,7 +122,7 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
             }
             BasicTextField(s.text,{s.text=it;s.typing=true;s.fault=""},
                 modifier=Modifier.fillMaxWidth().heightIn(min=26.dp,max=120.dp).onFocusChanged{s.focus=it.isFocused}.testTag("chat-input"),
-                readOnly=hearing,maxLines=5,cursorBrush=SolidColor(Color(0xff00836c)),textStyle=TextStyle(color=Ink,fontSize=16.sp,lineHeight=24.sp),
+                readOnly=hearing,maxLines=5,cursorBrush=SolidColor(Color(0xff00836c)),textStyle=TextStyle(fontFamily=Pretendard,color=Ink,fontSize=16.sp,lineHeight=24.sp),
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                 keyboardActions=KeyboardActions(onSend={if(canSend&&!busy)onSend()}),
                 decorationBox={inner->Box{if(s.text.isEmpty())Text(if(welcome)"SSAI에게 질문하세요…" else "이어서 말씀하세요",color=Color(0xff737681),fontSize=16.sp,lineHeight=24.sp);inner()}})
