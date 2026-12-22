@@ -30,7 +30,7 @@ import kotlinx.coroutines.*
 internal fun program(raw:String)=raw.trimStart().removePrefix("```openui").removePrefix("```").trim().removeSuffix("```").trim()
 internal fun readable(t:Turn):String=if(t.openUi)readableProgram(t.text) else t.text
 internal fun responseTurn(output:String):Turn {
-    val source=program(output)
+    val source=program(CallTalk.split(output).first)
     return Turn("assistant",source,openUi=Regex("^root\\s*=").containsMatchIn(source))
 }
 @Composable internal fun ChatScreen(store:SsaiStore,replies:ReplyController,chat:Chat,nav:Navigation,notify:(String)->Unit) {
@@ -73,6 +73,26 @@ internal fun responseTurn(output:String):Turn {
         val c=current()
         if(c.plan?.created?.isNotEmpty()==true)return
         state.silence();state.fault="";session.error="";focusManager.clearFocus()
+        val o=c.call?.takeIf{it.open(c)&&photos.isEmpty()}
+        if(o!=null){
+            val answer=when(action){"call"->CallConsent.Answer.YES;"nocall"->CallConsent.Answer.NO;""->CallConsent.read(text);"continue"->CallConsent.Answer.OTHER;else->CallConsent.Answer.OTHER}
+            val given=if(o.number.isBlank())SsaiDialogue.phone(text) else null
+            val said=c.turns+Turn("user",text,label=label?.takeIf{it!=text})
+            fun answered(reply:String,next:CallOffer?)=update{it.copy(turns=said+Turn("assistant",reply),call=next?.copy(turn=said.size)?:it.call,awaitingReply=false,queued=false,updated=System.currentTimeMillis())}
+            val handled=when{
+                given!=null&&text.length<=given.length+12->{val full=o.copy(number=given);answered(CallTalk.question(full),full);true}
+                answer==CallConsent.Answer.NO->{answered("알겠어요. 전화하지 않을게요.",null);true}
+                answer==CallConsent.Answer.YES&&o.number.isBlank()->{answered("전화번호를 알려 주세요.",o);true}
+                answer==CallConsent.Answer.YES->{
+                    // One yes, one call.
+                    val blocked=CallCenter.place(ctx,c.id)
+                    answered(blocked?:(o.who+"에 전화할게요. 통화가 끝나면 여기에 결과를 알려 드릴게요."),if(blocked==null)null else o)
+                    true
+                }
+                else->false
+            }
+            if(handled){if(composer)state.text="";return}
+        }
         val request=c.copy(title=if(c.turns.isEmpty())label?:text else c.title,turns=c.turns+Turn("user",text,photos=photos.takeIf{it.isNotEmpty()},label=label?.takeIf{it!=text}),
             awaitingReply=true,queued=false,pendingEffort=state.effort,pendingPhoto=null,updated=System.currentTimeMillis(),
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)

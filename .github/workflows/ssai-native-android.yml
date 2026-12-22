@@ -1,7 +1,7 @@
 name: SSAI Native Android
 on:
   push:
-    branches: [feature/ssai-native-compose-20261221, feature/ssai-native-web-parity-20261222]
+    branches: [feature/ssai-native-compose-20261221, feature/ssai-native-web-parity-20261222, feature/ssai-call-integration-20261223]
     paths: ['android/ssai/**', '.github/workflows/ssai-native-android.yml']
   workflow_dispatch:
 permissions:
@@ -138,7 +138,7 @@ jobs:
             adb shell wm density 440
             adb install -r apk/SSAI_Native_Debug.apk
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
-            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity,com.hitel.ssai.NativeUiTest#createFromReceive,com.hitel.ssai.NativeUiTest#webParityScreens,com.hitel.ssai.NativeUiTest#keyTypedOnThePhoneIsStoredEncrypted,com.hitel.ssai.NativeUiTest#crewAndRecordScreens,com.hitel.ssai.ChatMobileUiTest' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
+            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity,com.hitel.ssai.NativeUiTest#createFromReceive,com.hitel.ssai.NativeUiTest#webParityScreens,com.hitel.ssai.NativeUiTest#keyTypedOnThePhoneIsStoredEncrypted,com.hitel.ssai.NativeUiTest#crewAndRecordScreens,com.hitel.ssai.NativeUiTest#callScreens,com.hitel.ssai.ChatMobileUiTest' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
             adb logcat -d -s AndroidRuntime:E > crash.txt
             adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence > adb-pull.txt 2>&1 || true
             ls -l evidence || tail -c 2000 adb-pull.txt

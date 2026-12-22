@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -30,9 +31,12 @@ import java.time.LocalTime
     val records=s.records.filter{it.lineId in s.lines.map{a->a.id}}
     val pending=records.filter{it.pending}
     var picking by remember{mutableStateOf(false)}
+    val context=LocalContext.current
+    var liveOn by remember{mutableStateOf(CallPrefs.live(context))}
     DeskPage("받기",nav,listOf("수신 관리" to {},"응대 기록" to {nav.go("records","phone")}),0,right={
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(end=6.dp)){
-            Box(Modifier.size(7.dp).background(Color(0xffdf9a40),CircleShape));Label("체험 모드",12f,500,Color(0xff536362))
+            val on=liveOn&&l.enabled
+            Box(Modifier.size(7.dp).background(if(on)Color(0xff2fa36b) else Color(0xffdf9a40),CircleShape));Label(if(on)"실제 응대 켜짐" else "실제 응대 꺼짐",12f,500,Color(0xff536362))
         }
     }){
         // Summary card
@@ -43,16 +47,38 @@ import java.time.LocalTime
                 Box(Modifier.size(48.dp).background(Blue,RoundedCornerShape(17.dp)),contentAlignment=Alignment.Center){Icon(SsaiIcons.Phone,null,Modifier.size(27.dp),tint=Color.White)}
                 Column(Modifier.weight(1f)){
                     Label("전화 대신 받기",13f,650,Color(0xff536c9c))
-                    Label(if(l.enabled)"AI가 전화를 대신 받아요" else "전화 응대 꺼짐",21f,780,Color(0xff17376c))
+                    Label(if(!l.enabled)"전화 응대 꺼짐" else if(liveOn)"AI가 전화를 대신 받아요" else "전화 연결 전이에요",21f,780,Color(0xff17376c))
                 }
             }
-            Label(PreviewPhoneEngine.capability(),12f,550,Color(0xff52668b),Modifier.padding(vertical=13.dp))
+            Label(if(liveOn)"통화 모델 "+CallPrefs.engineName(context)+" · 텍스트 통화로 응대" else "지금은 설정과 시험만 됩니다. 켜면 이 휴대폰에 오는 전화를 AI가 받습니다.",12f,550,Color(0xff52668b),Modifier.padding(vertical=13.dp))
+            DeskButton(if(liveOn)"실제 전화 응대 끄기" else "실제 전화 응대 켜기",Modifier.fillMaxWidth().padding(bottom=12.dp),SsaiIcons.Phone,if(liveOn)Color.White else Blue,if(liveOn)Color(0xff26364e) else Color.White,if(liveOn)Color(0xffdce4f0) else null){
+                if(liveOn){CallCenter.setLive(context,false);liveOn=false}
+                else if(CallCenter.ready(context)){CallCenter.setLive(context,true);liveOn=true}
+                else nav.go("phoneSetup")
+            }
             Row(Modifier.fillMaxWidth().background(Color.White,RoundedCornerShape(16.dp)).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)){
                 listOf("받은 전화" to records.size,"처리 완료" to records.count{it.closed},"확인 필요" to pending.size).forEach{(label,n)->
                     Column(Modifier.weight(1f).heightIn(min=73.dp).clip(RoundedCornerShape(12.dp)).clickable{nav.go("records",if(label=="확인 필요")"pending" else "phone")},
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                         Label(n.toString(),24f,800,if(label=="확인 필요")Color(0xffa15a19) else Blue,line=1.1f)
                         Label(label,12f,600,Color(0xff566784))
+                    }
+                }
+            }
+        }
+        CallCenter.live?.let{call->
+            Spacer(Modifier.height(8.dp))
+            DeskCard{
+                Column(Modifier.padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    Chips{Chip(if(call.owner)"직접 통화 중" else call.status.label);Chip(if(call.incoming)"대신 받은 전화" else "대신 건 전화",Tone.GRAY)}
+                    Label(call.who,17f,750)
+                    if(call.stuck)DeskInfo("AI가 통화를 이어가지 못하고 있습니다. 통화 화면에서 직접 이어받아 주세요.")
+                    call.lines.takeLast(6).forEach{Speech(if(it.role=="user")"상대방" else "AI",it.text,it.role=="user")}
+                    DeskInfo("통화 중에는 삼성 통화 화면이 보여야 AI가 듣고 답할 수 있습니다.")
+                    DeskButton("통화 화면 보기"){com.aicallagent.app.CallAccessibilityService.showCall()}
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        if(!call.owner)DeskButton("내가 이어받기",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){CallCenter.takeOver()}
+                        DeskButton("끊기",Modifier.weight(1f),background=Color.White,color=Color(0xff9b2c2c),outline=Color(0xffdce4f0)){CallCenter.hangUp()}
                     }
                 }
             }
@@ -85,7 +111,7 @@ import java.time.LocalTime
             }
         }
         DeskHeading("ARS 번호 메뉴")
-        DeskInfo("지정한 번호를 제외한 모든 전화는 아래 메뉴로 안내합니다.",Modifier.padding(bottom=8.dp))
+        DeskInfo("지정한 번호를 제외한 모든 전화는 아래 메뉴로 안내합니다. 실제 전화에서는 번호를 누르는 대신 말로 고릅니다.",Modifier.padding(bottom=8.dp))
         DeskCard{
             if(l.assignments.isEmpty())DeskZero("연결한 크루가 없습니다.","크루 없이도 본인 연결 요청과 메시지 접수가 가능합니다.")
             l.assignments.sortedBy{it.digit}.forEach{a->
@@ -116,7 +142,8 @@ import java.time.LocalTime
         }
         Spacer(Modifier.height(8.dp))
         DeskLink("추가 전화 경로 설정"){picking=true}
-        DeskInfo("실제 통화, 문자 발송과 원격 연결은 아직 지원하지 않습니다. 설정과 시험 결과는 이 기기에 저장됩니다.")
+        DeskLink("전화 연결과 권한"){nav.go("phoneSetup")}
+        DeskInfo("실제 응대는 내 휴대전화 경로에 적용됩니다. 문자 발송과 다른 전화로 돌려주기는 지원하지 않습니다. 기록은 이 기기에 저장됩니다.")
     }
     if(picking)Sheet("수신 경로 선택",{picking=false}){
         s.lines.forEach{line->ChoiceRow(line.name+" · "+if(line.enabled)line.receiveWhen.label else "응대 꺼짐",if(line.id==l.id)Lucide.Check else null,line.id==l.id){
@@ -139,6 +166,7 @@ import java.time.LocalTime
             Row(horizontalArrangement=Arrangement.spacedBy(1.dp)){(listOf(1,2,3,4,5,6,0)).forEach{n->FilterChip(n in l.days,{l=l.copy(days=if(n in l.days)l.days-n else l.days+n)},{Text("일월화수목금토"[n].toString())},modifier=Modifier.weight(1f))}}
             Input("시작 (HH:mm)",l.start,{l=l.copy(start=it)});Input("종료 (HH:mm)",l.end,{l=l.copy(end=it)})
         }
+        if(l.receiveWhen==ReceiveWhen.MISSED)Select("몇 초 울린 뒤 받을까요",listOf(10,15,20,25),l.ringSeconds,{it.toString()+"초"}){l=l.copy(ringSeconds=it)}
         Input("ARS 첫인사",l.greeting,{l=l.copy(greeting=it)},true)
         Primary("설정 저장"){
             if(l.name.isBlank()||l.greeting.isBlank()|| (l.receiveWhen in listOf(ReceiveWhen.HOURS,ReceiveWhen.OUTSIDE)&&(l.days.isEmpty()||runCatching{LocalTime.parse(l.start);LocalTime.parse(l.end)}.isFailure)))notify("이름, 첫인사, 응대 시간을 확인해 주세요.")

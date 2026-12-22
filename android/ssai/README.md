@@ -25,3 +25,14 @@ https://github.com/thesysdev/openui/tree/main/examples/app-frameworks/jetpack-co
 - Store: app-private JSON with explicit synchronous commit, no browser storage, no migration of web data. Room migration is deferred before production data. Never enter actual confidential test data.
 - Real call/SMS/DTMF/remote consultation, in-device Gallery inference and real third-party actions are deliberately NOT connected. `PhoneEngine` and `CrewEngine` are integration boundaries. Visual ARS operator-side preview is native; external browser consultation remains separately hosted and will require authenticated service/session links.
 - Differences from exact web parity: platform-native Material layout, partial locale translation, settings detail previews retained but no Android system control, native gallery/camera/recognizer/TTS, QR/share and remote URLs not generated until a real server exists. Existing web source is retained as reference. The existing media and pinned source photos.py are reused at build time; unavailable assets use a native blue card background. Python 3 and curl are required for the original photo packaging script.
+
+## Phone calls
+
+The app answers and places calls through Samsung's text call on Galaxy phones with Android 12 or later.
+
+- `app/src/main/java/com/aicallagent` is the call engine from [MKtalk/AICallAgent](https://github.com/MKtalk/AICallAgent) at `222a3c2`, with this repository's `compat/aicallagent` overlays (`2ab0451`) applied and then modified for SSAI: the word game is gone, and what is said comes from `CallHost`. License and notice: `third_party/AICallAgent`.
+- `CallCenter` connects the engine to the switchboard, the crews and the chats. `CallTalk` and `CallDesk` hold the rules that need no phone and are unit tested.
+- A chat answer may end with a `//CALL {...}` line. The app removes it, shows the proposal in the chat, and dials only after the owner's yes to that proposal, typed or tapped.
+- Call model (Settings › AI models): GPT, or a `.litertlm` model on the phone. With an on-phone model the call transcript is not sent to OpenAI.
+- Recording speech recognition from `feature/aicallagent-exclusive-recording-stt-20261201` is not included.
+- Nothing here has been verified against a real Samsung call in CI; the emulator only covers the app's own screens.

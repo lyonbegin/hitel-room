@@ -55,7 +55,9 @@ data class PhoneLine(val id: String = uid(), val name: String = "내 휴대전�
                      val receiveWhen: ReceiveWhen = ReceiveWhen.MISSED, val days: List<Int> = listOf(1,2,3,4,5),
                      val start: String = "09:00", val end: String = "18:00",
                      val greeting: String = "안녕하세요. AI가 대신 전화를 받고 있습니다. 원하시는 번호를 선택해 주세요.",
-                     val assignments: List<Assignment> = emptyList(), val exceptions: List<NumberException> = emptyList())
+                     val assignments: List<Assignment> = emptyList(), val exceptions: List<NumberException> = emptyList(),
+                     /** How long the phone rings before a call counts as missed. */
+                     val ringSeconds: Int = 15)
 data class Decision(val action: Action, val crewId: String = "", val method: Method? = null, val text: String = "")
 enum class TrialStep { MENU, SKIP, INVITE, SMS_SENT, SMS_FAILED, CONSULT, MESSAGE, HUMAN, ANSWER, DONE }
 data class Trial(val lineId: String, val caller: String, val missed: Boolean, val time: String, val step: TrialStep,
@@ -68,14 +70,19 @@ data class Record(val id: String = uid(), val lineId: String = "", val crewId: S
                   val profile: Profile? = null, val version: Int = 0, val turns: List<Turn> = emptyList(),
                   val status: String = "상담 중", val pending: Boolean = false, val closed: Boolean = false,
                   val lastAction: String = "", val consent: Boolean = false, val notes: List<String> = emptyList(),
-                  val context: String = "", val handler: String = "AI")
+                  val context: String = "", val handler: String = "AI", val summary: String = "") {
+    /** A call that really took place, as opposed to a rehearsal on this phone. */
+    val realCall get() = channel == INCOMING || channel == OUTGOING
+    companion object { const val INCOMING = "대신 받은 전화"; const val OUTGOING = "대신 건 전화" }
+}
 data class Chat(val id: String = uid(), val title: String, val turns: List<Turn> = emptyList(),
                 val updated: Long = System.currentTimeMillis(), val watched: Boolean = false, val stopped: Boolean = false,
                 val choice: String = "", val choiceStatus: String = "",
                 val awaitingReply: Boolean = false, val queued: Boolean = false,
                 val pendingPhoto: String? = null, val pendingEffort: String? = null,
                 val task: ServiceTask? = null, val plan: CrewPlan? = null, val draft: String? = null,
-                val draftPhotos: List<String>? = null, val photoPanel: Boolean = false, val voiceStart: Boolean = false)
+                val draftPhotos: List<String>? = null, val photoPanel: Boolean = false, val voiceStart: Boolean = false,
+                val call: CallOffer? = null, val past: List<CallOffer>? = null)
 data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "")
 data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(PhoneLine(id = "mobile")),
                     val selectedLineId: String = "mobile", val crews: List<Crew> = emptyList(),
@@ -153,15 +160,6 @@ object Switchboard {
     }
 }
 
-/** Real telephone/Gallery integration is deliberately outside this independent APK. */
-interface PhoneEngine {
-    val connected: Boolean
-    fun capability(): String
-}
-object PreviewPhoneEngine : PhoneEngine {
-    override val connected = false
-    override fun capability() = "전화 수신 연결 전 · 설정 및 시험용"
-}
 interface CrewEngine {
     suspend fun reply(profile: Profile, text: String): Result
 }

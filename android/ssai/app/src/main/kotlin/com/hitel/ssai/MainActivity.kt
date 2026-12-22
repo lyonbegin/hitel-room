@@ -68,11 +68,19 @@ class MainActivity:ComponentActivity(){
         enableEdgeToEdge()
         // The model keeps the store and running replies across rotation.
         val model by viewModels<SsaiViewModel>()
+        request(intent.takeIf{savedInstanceState==null})
         setContent{MaterialTheme(colorScheme=scheme,typography=ssaiTypography()){
             CompositionLocalProvider(LocalStore provides model.store){SsaiApp(model.store,model.catalog,model.replies)}
         }}
     }
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);request(intent)}
+    private fun request(intent:Intent?){
+        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup")}?:return
+        requested=Destination(page,intent.getStringExtra("id").orEmpty())
+    }
 }
+/** A page asked for from a notification. */
+internal var requested by mutableStateOf<Destination?>(null)
 internal val LocalStore=staticCompositionLocalOf<SsaiStore>{error("No store")}
 data class Destination(val page:String,val id:String="")
 class Navigation {
@@ -110,6 +118,11 @@ class Navigation {
         store.update{it.putChat(next)}
         nav.go("chat",next.id)
     }
+    LaunchedEffect(requested){
+        val d=requested?:return@LaunchedEffect
+        requested=null
+        if(d.page=="receive")nav.tab("receive") else if(d.page!="chat"||store.state.chats.any{it.id==d.id})nav.go(d.page,d.id)
+    }
     BackHandler(enabled=top.page!="home"||nav.stack.size>1){nav.back()}
     // As on the web, the bottom bar stays on every screen except the ones a caller or visitor sees.
     val tab=when(dest.page){
@@ -134,6 +147,8 @@ class Navigation {
                 "chat"->state.chats.firstOrNull{it.id==dest.id}?.let{key(it.id){ChatScreen(store,replies,it,nav,notify)}}?:Missing(nav)
                 "receive"->ReceiveScreen(store,nav)
                 "key"->KeyScreen(nav,notify)
+                "models"->ModelScreen(nav,notify)
+                "phoneSetup"->PhoneSetupScreen(nav,notify)
                 "trial"->TrialScreen(store,nav,dest.id,notify)
                 "records"->RecordsScreen(store,nav,dest.id)
                 "improve"->ImproveScreen(store,nav)

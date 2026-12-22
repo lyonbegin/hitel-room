@@ -86,6 +86,7 @@ private val Detail=Color(0xff5b697a)
             CrewReview(c,c.plan,store,nav,notify)
             return@Column
         }
+        c.call?.let{CallCard(c,it,nav,send)}
         if(t.comparison)ProgressCard(c,t)
         if(c.choiceStatus=="승인 대기"){
             Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -136,7 +137,7 @@ private val Detail=Color(0xff5b697a)
         val contact=SsaiDialogue.contacts(s).find{it.id==t.target}
         val number=if(t.key=="call")Switchboard.number(t.second) else null
         FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            if(number!=null)Option("전화 걸기 · "+t.second,primary=true){external("tel:"+number)}
+            if(number!=null&&c.call?.status?.active!=true)Option("직접 전화하기 · "+t.second){external("tel:"+number)}
             if(contact!=null&&contact.url.isNotBlank())Option("공식 안내 ↗"){external(contact.url)}
             if(t.target.isNotEmpty()){
                 val label=if(t.target in s.pinned.orEmpty())"즐겨찾기 해제" else "즐겨찾기"
@@ -147,6 +148,48 @@ private val Detail=Color(0xff5b697a)
                 Option("웹에서 보기 ↗"){external("https://search.naver.com/search.naver?query="+search)}
                 Option("지도에서 보기 ↗"){external("https://map.naver.com/p/search/"+search)}
             }
+        }
+    }
+}
+
+/** The call inside the conversation: what will be asked, how it is going, and what was said. */
+@Composable private fun CallCard(c:Chat,o:CallOffer,nav:Navigation,send:(String,String,String)->Unit) {
+    val ctx=LocalContext.current
+    val live=CallCenter.live?.takeIf{it.chatId==c.id}
+    val open=o.open(c)
+    if(o.status==CallStatus.OFFERED&&!open)return
+    val status=live?.status?:o.status
+    val lines=live?.lines?:o.lines
+    var expanded by rememberSaveable(o.id){mutableStateOf(false)}
+    Column(Modifier.fillMaxWidth().testTag("call-card").background(Color.White,RoundedCornerShape(22.dp)).border(1.dp,LineColor,RoundedCornerShape(22.dp)).padding(16.dp),
+        verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+            Icon(SsaiIcons.Phone,null,Modifier.size(20.dp),tint=Blue)
+            Text(o.who.ifBlank{"대신 전화"},Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=15.sp,color=Ink)
+            Text(if(live?.owner==true)"직접 통화 중" else status.label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(status==CallStatus.FAILED)Detail else Blue)
+        }
+        if(o.name.isNotBlank()&&o.number.isNotBlank())Note(o.number)
+        Note("용건  "+o.goal)
+        if(o.share.isNotBlank())Note("상대에게 말해도 되는 정보  "+o.share)
+        if(open){
+            Note("상대방에게 AI가 대신 전화했다고 먼저 말해요. 통화 모델: "+CallPrefs.engineName(ctx))
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                if(o.number.isNotBlank())Option("전화해 줘",primary=true){send("전화해 줘","call","")}
+                Option("안 할래요"){send("안 할래요","nocall","")}
+                if(!CallCenter.ready(ctx))Option("전화 연결 준비"){nav.go("phoneSetup")}
+            }
+        }
+        if(live!=null){
+            lines.takeLast(4).forEach{Note((if(it.role=="user")"상대방  " else "AI  ")+it.text)}
+            Note("통화 중에는 삼성 통화 화면이 보여야 AI가 듣고 답할 수 있어요.")
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                Option("통화 화면 보기",primary=true){com.aicallagent.app.CallAccessibilityService.showCall()}
+                if(!live.owner)Option("내가 이어받기"){CallCenter.takeOver()}
+                Option("끊기"){CallCenter.hangUp()}
+            }
+        }else if(lines.isNotEmpty()){
+            Option(if(expanded)"통화 내용 접기" else "통화 내용 보기"){expanded=!expanded}
+            if(expanded)lines.forEach{Note((if(it.role=="user")"상대방  " else "AI  ")+it.text)}
         }
     }
 }

@@ -63,8 +63,15 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
                 if(generation!=s.generation)return@launch
                 if(output.isBlank())throw java.io.IOException("AI 답변이 비어 있어요.")
                 val proposal=request.plan?.propose(output.toString())
-                val answer=if(proposal==null)responseTurn(output.toString())else Turn("assistant",proposal.second)
-                update(chatId){it.copy(turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis())}
+                val (text,asked)=if(proposal==null)CallTalk.split(output.toString())else output.toString() to null
+                val answer=when{
+                    proposal!=null->Turn("assistant",proposal.second)
+                    text.isBlank()&&asked!=null->Turn("assistant",CallTalk.question(CallTalk.verified(asked,request,SsaiDialogue.contacts(store.state))))
+                    else->responseTurn(text)
+                }
+                update(chatId){it.copy(call=asked?.let{o->CallTalk.verified(o,it,SsaiDialogue.contacts(store.state)).copy(turn=it.turns.size)}?:it.call,
+                    past=if(asked!=null&&it.call!=null&&it.call.status!=CallStatus.OFFERED)it.past.orEmpty()+it.call else it.past,
+                    turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis())}
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
                 if(generation==s.generation)s.error=when{
@@ -100,7 +107,8 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
 }
 
 internal class SsaiViewModel(application:Application):AndroidViewModel(application) {
-    val store=SsaiStore(application)
+    val store=SsaiStore.get(application).also{it.reload()}
     val catalog=Catalog(application)
     val replies=ReplyController(store,SsaiBackends.create(application),viewModelScope)
+    init{CallCenter.start(application)}
 }

@@ -42,7 +42,7 @@ private const val corrected="답변을 교정했습니다."
     var query by rememberSaveable{mutableStateOf("")};var filter by rememberSaveable{mutableStateOf(if(kind=="pending")"확인 필요" else "전체")}
     var picked by rememberSaveable{mutableStateOf(if(kind.isNotBlank()&&kind !in listOf("phone","pending","crew"))kind else "")}
     val s=store.state
-    val data=s.records.filter{r->(if(phone)r.lineId.isNotBlank() else r.crewId.isNotBlank())&&(picked.isEmpty()||(if(phone)r.lineId==picked else r.crewId==picked))}
+    val data=s.records.filter{r->(if(phone)r.lineId.isNotBlank()||r.channel==Record.OUTGOING else r.crewId.isNotBlank())&&(picked.isEmpty()||(if(phone)r.lineId==picked else r.crewId==picked))}
     val body:@Composable ColumnScope.()->Unit={
         Column(Modifier.padding(top=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             if(crewSide&&data.isNotEmpty())Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -53,7 +53,7 @@ private const val corrected="답변을 교정했습니다."
             DeskHeading(if(phone)"확인할 연락 ${data.count{it.pending}}건" else "응대 기록","필터 초기화"){filter="전체";query="";picked=""}
             if(crewSide&&data.any{it.lastAction=="확인 필요"||it.handler=="직접 응대"||corrected in it.notes})
                 DeskCard{DeskRow("답변을 보완할 질문","미해결 문의와 수정한 답변",{DeskBadge(icon=SsaiIcons.Book)}){nav.go("improve")}}
-            if(data.isNotEmpty())DeskInfo("수신 테스트와 미리보기 기록이 포함됩니다.")
+            if(data.isNotEmpty())DeskInfo("실제 통화와 수신 테스트, 미리보기 기록이 함께 표시됩니다.")
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Box(Modifier.weight(1f)){
                     val options=listOf("")+if(phone)s.lines.map{it.id} else s.crews.map{it.id}
@@ -87,9 +87,11 @@ private const val corrected="답변을 교정했습니다."
             Box(Modifier.weight(1f)){DeskHeading(record.crewName.ifBlank{"ARS 자체 응대"})}
             Chip(record.status,if(record.pending)Tone.ORANGE else Tone.GRAY)
         }
-        DeskInfo(record.channel+" · "+timeText(record.time)+(if(byCrew)" · 연습 상담 v${record.version}" else ""))
+        DeskInfo(record.channel+" · "+timeText(record.time)+(if(byCrew)" · ${if(record.realCall)"크루" else "연습 상담"} v${record.version}" else ""))
         if(record.caller.isNotBlank())NoteBox(record.caller)
-        record.turns.forEach{t->Speech(if(t.role=="user")"방문자" else record.crewName.ifBlank{"SSAI"},t.label?:t.text,t.role=="user")}
+        if(record.context.isNotBlank()&&record.channel==Record.OUTGOING)NoteBox("용건 · "+record.context)
+        if(record.summary.isNotBlank()){DeskHeading("요약");NoteBox(record.summary)}
+        record.turns.forEach{t->Speech(if(t.role=="user")(if(record.realCall)"상대방" else "방문자") else record.crewName.ifBlank{"SSAI"},t.label?:t.text,t.role=="user")}
         if(record.turns.isEmpty())NoteBox("남긴 용건 없음")
         if(byCrew&&!record.closed&&record.profile!=null&&record.handler=="AI"){
             Input("메시지",q,{q=it},true,"상담 내용을 적어 주세요.")
@@ -157,7 +159,7 @@ private const val corrected="답변을 교정했습니다."
             }
         }
         Danger("기록 삭제"){delete=true}
-        DeskInfo("실제 승인·예약 등록·통지와 통화는 수행하지 않습니다.")
+        DeskInfo(if(record.realCall)"이 휴대폰에서 실제로 이뤄진 통화입니다. 승인과 완료 표시는 기록만 하며 상대방에게 알리지 않습니다." else "실제 승인·예약 등록·통지와 통화는 수행하지 않습니다.")
     }
     if(delete)Confirm("기록 삭제","이 상담과 메모를 삭제합니다.",{delete=false}){store.update{it.copy(records=it.records.filterNot{r->r.id==record.id})};nav.back()}
 }

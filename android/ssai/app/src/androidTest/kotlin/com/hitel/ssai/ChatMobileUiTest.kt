@@ -29,6 +29,7 @@ class ChatMobileUiTest {
                     q.startsWith("느린")->{emit("root = Col([Text(\"기다린 ");gate.await();emit("답변입니다\")])")}
                     q.startsWith("양식")->emit("root = Col([Form([Input(\$date, \"희망 날짜\", \"text\"), Button(\"확인\", @ToAssistant(\"선택한 날짜로 계속\"))])])\n\$date = \"\"")
                     q.startsWith("멈춤")->awaitCancellation()
+                    q.startsWith("02-555-1234")->emit("root = Col([Text(\"강남식당에 전화할까요?\")])\n//CALL {\"name\":\"강남식당\",\"number\":\"02-555-1234\",\"goal\":\"토요일 자리 확인\",\"share\":\"\",\"say\":\"\"}")
                     else->emit("root = Col([Text(\"받았어요\")])")
                 }
             }}}
@@ -41,6 +42,25 @@ class ChatMobileUiTest {
     }
     @get:Rule val rules:RuleChain=RuleChain.outerRule(standIn).around(compose)
 
+    @Test fun sayingYesInTheChatIsTheSameAsTheButton(){
+        send("02-555-1234 강남식당에 전화해서 토요일 자리 있는지 물어봐 줘")
+        await("용건  토요일 자리 확인")
+        compose.onNodeWithText("//CALL",substring=true).assertDoesNotExist()
+        val asked=received.size
+        // Another subject is not consent: it goes to the model, and the proposal is no longer open.
+        compose.onNodeWithTag("chat-input").performTextInput("주차는 되는지 궁금해")
+        compose.onNodeWithContentDescription("전송").performClick()
+        await("받았어요")
+        compose.waitUntil(10000){compose.onAllNodesWithTag("call-card").fetchSemanticsNodes().isEmpty()}
+        assertTrue(received.size==asked+1)
+        send("02-555-1234 강남식당에 다시 전화해서 토요일 자리 있는지 물어봐 줘")
+        await("용건  토요일 자리 확인")
+        val before=received.size
+        compose.onNodeWithTag("chat-input").performTextInput("응 걸어 줘")
+        compose.onNodeWithContentDescription("전송").performClick()
+        await("전화를 걸려면 준비가 필요해요. 삼성 전화를 기본 전화 앱으로 사용부터 확인해 주세요.")
+        assertTrue(received.size==before)
+    }
     private fun send(text:String){
         compose.onNodeWithTag("nav-chatList").performClick()
         compose.onNodeWithTag("chat-input").performTextInput(text)

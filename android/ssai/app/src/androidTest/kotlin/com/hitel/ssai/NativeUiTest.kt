@@ -65,6 +65,7 @@ class NativeUiTest {
         val typed="sk-test-"+"0".repeat(24)
         compose.onNodeWithTag("nav-receive").performClick()
         compose.onNodeWithContentDescription("설정").performClick()
+        compose.onNodeWithText("AI 모델").performScrollTo().performClick()
         compose.onNodeWithText("AI 연결 키").performScrollTo().performClick()
         compose.onNodeWithTag("OpenAI API 키").performTextInput("  $typed ")
         compose.onNodeWithText("이 휴대폰에 저장").performScrollTo().performClick()
@@ -118,6 +119,7 @@ class NativeUiTest {
         compose.onNodeWithText("계정과 역할").performScrollTo().performClick()
         capture("sub-setting")
         compose.onNodeWithContentDescription("뒤로").performClick()
+        compose.onNodeWithText("AI 모델").performScrollTo().performClick()
         compose.onNodeWithText("AI 연결 키").performScrollTo().performClick()
         capture("sub-key")
     }
@@ -212,6 +214,45 @@ class NativeUiTest {
         compose.onNodeWithText("전체 업무").performScrollTo().performClick()
         compose.onNodeWithText("모든 분야").assertExists()
         capture("page-tasks")
+    }
+    @Test fun callScreens(){
+        val said=listOf(Turn("assistant","안녕하세요. 고객님을 대신해 전화드린 AI 비서입니다. 토요일 저녁 자리가 있나요?"),Turn("user","몇 분이세요?"),Turn("assistant","여섯 명입니다."),Turn("user","네, 일곱 시에 가능합니다."))
+        val offer=CallOffer(name="강남식당",number="025551234",goal="토요일 저녁 7시 6명 자리가 있는지",turn=1)
+        val asked=Chat(title="강남식당 전화",turns=listOf(Turn("user","강남식당에 전화해서 자리 물어봐 줘"),Turn("assistant","강남식당에 전화해서 토요일 저녁 7시 6명 자리가 있는지 물어볼까요?")),call=offer)
+        val done=Chat(title="끝난 전화",turns=asked.turns+Turn("user","응")+Turn("assistant","토요일 저녁 7시에 6명 자리가 있다고 합니다. 예약한다고 다시 걸까요?"),call=offer.copy(status=CallStatus.DONE,lines=said))
+        val real=Record(lineId="mobile",caller="010-1234-5678",channel=Record.INCOMING,status="직접 연락 요청",pending=true,summary="배관 공사 일정을 문의했고 오늘 안에 연락을 원합니다.",turns=said)
+        val store=androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store
+        compose.runOnUiThread{store.update{it.putChat(asked).putChat(done).putRecord(real)};requested=Destination("chat",asked.id)}
+        compose.waitUntil(10000){compose.onAllNodesWithTag("call-card").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("전화해 줘").performScrollTo().assertIsDisplayed()
+        capture("call-proposal")
+        // The emulator has no Samsung phone: agreeing must explain what is missing and keep the proposal open.
+        compose.onNodeWithText("전화해 줘").performClick()
+        compose.waitUntil(10000){store.state.chats.first{it.id==asked.id}.turns.last().text.contains("준비가 필요")}
+        store.state.chats.first{it.id==asked.id}.let{assertTrue(it.call!!.open(it))}
+        compose.runOnUiThread{requested=Destination("chat",done.id)}
+        compose.waitUntil(10000){compose.onAllNodesWithText("통화 내용 보기").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("통화 내용 보기").performScrollTo().performClick()
+        capture("call-result")
+        compose.onNodeWithTag("nav-receive").performClick()
+        compose.runOnUiThread{CallCenter.preview(LiveCall(true,"010-1234-5678",CallStatus.TALKING,said))}
+        compose.onNodeWithText("내가 이어받기").performScrollTo().assertIsDisplayed()
+        capture("call-live")
+        compose.runOnUiThread{CallCenter.preview(null)}
+        compose.onNodeWithText("실제 전화 응대 켜기").performScrollTo().performClick()
+        compose.onNodeWithText("접근성에서 SSAI 켜기").assertExists()
+        capture("call-setup")
+        compose.onNodeWithText("실제 전화 응대 켜기").assertDoesNotExist()
+        compose.runOnUiThread{requested=Destination("models")}
+        compose.waitUntil(10000){compose.onAllNodesWithText("통화 모델").fetchSemanticsNodes().isNotEmpty()}
+        capture("call-models")
+        compose.onNodeWithText("Gemma 4 E2B 받기").performScrollTo().assertIsDisplayed()
+        capture("call-models-local")
+        compose.onNodeWithText("폰 안의 모델").performScrollTo().performClick()
+        org.junit.Assert.assertFalse(CallPrefs.local(compose.activity))
+        compose.runOnUiThread{requested=Destination("record",real.id)}
+        compose.waitUntil(10000){compose.onAllNodesWithText("요약").fetchSemanticsNodes().isNotEmpty()}
+        capture("call-record")
     }
     @Test fun actionParity(){
         compose.onNodeWithTag("nav-chatList").performClick()

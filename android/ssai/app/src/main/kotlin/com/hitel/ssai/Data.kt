@@ -12,7 +12,14 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.IOException
 
-class SsaiStore(private val context: Context) {
+class SsaiStore private constructor(private val context: Context) {
+    companion object {
+        @Volatile private var shared:SsaiStore?=null
+        /** The screens and the call service must see and change the same state. */
+        fun get(context:Context)=shared?:synchronized(this){shared?:SsaiStore(context.applicationContext).also{shared=it}}
+    }
+    /** Reads what is on disk again; earlier updates are already visible there. */
+    fun reload(){state=load()}
     private val prefs=context.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE)
     private val gson=Gson()
     var state by mutableStateOf(load()); private set
@@ -33,7 +40,7 @@ class SsaiStore(private val context: Context) {
         prefs.edit().putString("state",gson.toJson(next)).apply()
         state=next
     }
-    fun reset(){update{AppState()};java.io.File(context.filesDir,"ssai-photos").deleteRecursively()}
+    fun reset(){CallCenter.setLive(context,false);update{AppState()};java.io.File(context.filesDir,"ssai-photos").deleteRecursively()}
 }
 data class Topic(val name:String,val photo:String,val icon:String,val prompts:List<String>)
 data class Task(val topic:String,val icon:String,val name:String,val prompt:String,val follow:String)

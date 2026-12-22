@@ -55,7 +55,8 @@ private val settingsIcons=listOf("grid","home","phone","phone","chat","book","ch
     Page("설정",nav){
         Select("현재 역할",listOf("개인","구직","GRB 연구소"),store.state.role,{it}){v->store.update{it.copy(role=v)}}
         Column{
-            RowItem("AI 연결 키",if(DeviceKey.load(context).isEmpty())"내 OpenAI 키를 입력하면 액션이 답합니다." else "이 휴대폰에 저장되어 있습니다.",SsaiIcons.Chat){nav.go("key")}
+            RowItem("AI 모델","통화 모델 "+CallPrefs.engineName(context)+" · 모델 받기와 선택, API 키",SsaiIcons.Chat){nav.go("models")}
+            RowItem("전화 연결",if(CallCenter.ready(context))"준비되었습니다." else "전화 권한과 접근성을 확인해 주세요.",SsaiIcons.Phone){nav.go("phoneSetup")}
             catalog.settings.forEachIndexed{i,t->RowItem(t.name,t.description,SsaiIcons.named(settingsIcons.getOrElse(i){"grid"})){if(i==0)nav.go("apps") else nav.go("setting",i.toString())}}
         }
         Secondary("OpenUI 화면 시험"){testUi=!testUi}
@@ -64,7 +65,7 @@ private val settingsIcons=listOf("grid","home","phone","phone","chat","book","ch
         }
         Secondary("체험 데이터 초기화"){reset=true}
     }
-    if(reset)Confirm("체험 데이터 초기화","이 기기의 크루, 전화 설정, 상담·대화 기록을 삭제합니다.",{reset=false}){store.reset();notify("초기화했습니다.")}
+    if(reset)Confirm("체험 데이터 초기화","이 기기의 크루, 전화 설정, 상담·대화 기록을 삭제하고 실제 전화 응대를 끕니다.",{reset=false}){store.reset();notify("초기화했습니다.")}
 }
 @Composable fun SettingScreen(store:SsaiStore,catalog:Catalog,nav:Navigation,id:String,notify:(String)->Unit){
     val index=id.toIntOrNull()?:-1

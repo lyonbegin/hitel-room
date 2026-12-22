@@ -45,6 +45,8 @@ object SsaiDialogue {
     // Null delegates to the same streaming OpenAI thread. Only button events authorize approval.
     fun answer(c:Chat,s:AppState,q:String,action:String="",value:String=""):Chat? {
         if(c.plan!=null)return null
+        // Once a call is part of the conversation, what the owner says needs the whole context.
+        if(c.call!=null&&action.isEmpty()&&c.choiceStatus!="승인 대기")return null
         val t=c.task?:ServiceTask()
         fun reply(text:String,base:Chat=c)=base.copy(turns=c.turns+Turn("assistant",text),awaitingReply=false,queued=false,pendingEffort=null,pendingPhoto=null)
         fun show(next:ServiceTask,base:Chat=c)=reply(describe(next),base.copy(task=next))
@@ -98,8 +100,16 @@ object SsaiDialogue {
         val contact=contacts(s).find{it.name.isNotEmpty()&&it.name in q||it.id=="gangseo"&&"강서구청" in q||action=="contact"&&it.id==value}
         if(contact!=null)return reply(contact.name+" · "+contact.number+"\n무엇을 물어볼까요?",c.copy(task=ServiceTask("call",contact.name,contact.number,target=contact.id)))
         val number=phone(q)
-        if(number!=null)return show(ServiceTask("call",number,number))
-        if(t.key=="call"&&t.first.isNotBlank())return reply("전화할 때 이렇게 문의해 보세요.\n“안녕하세요. "+t.first+"에 문의드립니다. "+q+"”")
+        if(number!=null){
+            // A number that comes with a request, or answers an earlier one, is for the model, which has the context.
+            if(t.key=="call"&&t.first.isNotBlank()||q.length>number.length+12)return null
+            return show(ServiceTask("call",number,number))
+        }
+        if(t.key=="call"&&t.first.isNotBlank()){
+            val to=CallTalk.callable(t.second)?:return null
+            val offer=CallOffer(name=if(t.first==to)"" else t.first,number=to,goal=q,turn=c.turns.size)
+            return reply(CallTalk.question(offer),c.copy(call=offer))
+        }
         if("병원" in q||q in listOf("전화번호","연락처","주변 업체","상담사","AI 상담사")){
             val key=when{"병원" in q->"hospital";"상담사" in q->"advisors";else->"contacts"}
             return reply("연결할 곳을 선택하거나 이름을 말씀해 주세요.",c.copy(task=ServiceTask(key,q)))

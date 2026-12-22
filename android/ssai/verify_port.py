@@ -8,11 +8,14 @@ assert len(cat['sectors'])==12 and sum(len(x[3]) for x in cat['sectors'])==29
 sources=list((root/'app/src/main/kotlin').rglob('*.kt'))
 assert len(sources)>=6
 text='\n'.join(p.read_text() for p in sources)
-for token in ('OpenUIView','Compose','Switchboard','Academy','PhoneEngine','CrewEngine','CrewScreen','TrialScreen','ChatScreen'):
+for token in ('OpenUIView','Compose','Switchboard','Academy','CallCenter','CallConsent','CrewEngine','CrewScreen','TrialScreen','ChatScreen'):
     if token=='Compose': continue
     assert token in text,token
 assert 'android.webkit' not in text and 'WebView(' not in text
 assert not list((root/'app/src/main').rglob('*.js'))
+service=(root/'app/src/main/java/com/aicallagent/app/CallAccessibilityService.java').read_text()
+assert 'WordChain' not in service and 'CallHost' in service
+assert (root/'third_party/AICallAgent/LICENSE').is_file()
 print('PASS: 24 tasks, 17 topics, 102 prompts, 12 sectors/29 crew templates, 13 settings, native sources, no JS/WebView')
 
 chat=(root/'app/src/main/kotlin/com/hitel/ssai/Chat.kt').read_text()
