@@ -80,6 +80,9 @@ private val icons=mapOf(
     }
 }
 
+// 웹의 word-break:keep-all처럼 낱말 중간에서 줄이 바뀌지 않게 한다
+private fun whole(text:String)=text.split(" ").joinToString(" "){it.toList().joinToString("\u2060")}
+
 private data class Ask(val sub:String,val goal:String,val title:String,val request:String,val img:Int,val caption:String,val minutes:Int,val grade:String,val topic:String="",val units:List<String> = emptyList())
 
 @Composable private fun Photo(id:Int,modifier:Modifier){
@@ -138,7 +141,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     @Composable fun tile(a:Ask,modifier:Modifier,tag:String="")=Box(modifier.aspectRatio(1.28f).clip(RoundedCornerShape(15.dp)).testTag(tag).clickable{start(a)}){
         Photo(a.img,Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x6B0C1124),Color(0xE8060E22)))))
-        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)){T(a.caption,12,Color(0xFFF6F8FF),FontWeight.Medium);T(a.title,16,Color.White,FontWeight.Bold)}
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)){T(a.caption,12,Color(0xFFF6F8FF),FontWeight.Medium);T(whole(a.title),16,Color.White,FontWeight.Bold)}
     }
     @Composable fun grid(items:List<Ask>,from:Int=-1)=Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         items.chunked(2).forEachIndexed{r,pair->Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -150,7 +153,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
         Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
             Photo(a.img,Modifier.size(84.dp,68.dp).clip(RoundedCornerShape(11.dp)))
             Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)){T(a.caption,13,muted);T(a.title,16,weight=FontWeight.Bold);T(a.topic.ifEmpty{"1:1 쌤과 수업 정하기"},13,muted)}
+            Column(Modifier.weight(1f)){T(a.caption,13,muted);T(whole(a.title),16,weight=FontWeight.Bold);T(a.topic.ifEmpty{"1:1 쌤과 수업 정하기"},13,muted)}
         }
         HorizontalDivider(color=rule)
     }
@@ -170,7 +173,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
                     Column(Modifier.fillMaxSize().padding(horizontal=20.dp),verticalArrangement=Arrangement.Center){
                         T(a.caption,13,Color(0xFFDCEAFF),FontWeight.SemiBold)
                         Spacer(Modifier.height(7.dp))
-                        T(a.title,if(a.title.length>22)22 else 26,Color.White,FontWeight.ExtraBold,Modifier.fillMaxWidth(.82f),1.26f)
+                        T(whole(a.title),if(a.title.length>22)22 else 26,Color.White,FontWeight.ExtraBold,Modifier.fillMaxWidth(.72f),1.26f)
                         Spacer(Modifier.height(10.dp))
                         Box(Modifier.background(Color.White,CircleShape).padding(horizontal=15.dp,vertical=8.dp)){T("1:1 쌤과 시작하기",14,Color(0xFF15233B),FontWeight.Bold)}
                     }
@@ -201,7 +204,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     val presets=listOf(Triple("내신","수학",1),Triple("복습","국어",12),Triple("개념","영어",5),Triple("선행","과학",22))
     val front=label.isEmpty()&&goal.isEmpty()
     val names=data.goals.keys.toList()
-    LazyColumn(Modifier.fillMaxSize().testTag("home"),state=list,contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    LazyColumn(Modifier.fillMaxSize().testTag("home"),state=list,contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically){
             Canvas(Modifier.size(28.dp,23.dp)){
                 listOf(Color(0xFF35C3DC),Color(0xFF3868EA),Color(0xFF6A5AE0)).forEachIndexed{i,c->
