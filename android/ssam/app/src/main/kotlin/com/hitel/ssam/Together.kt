@@ -254,7 +254,7 @@ private fun split(total:Int,count:Int)=total/count+if(total%count>0)1 else 0
         Pop.Create->Sheet("공부방 만들기",::close){
             Para("어떤 강좌를 함께 들을까요?",16,23,600)
             // 내가 등록한 수업도 고를 수 있다
-            val mine=book.classes.mapIndexed{i,e->TCourse(6+i,e.course.sub,e.plan.teacher,e.course.name)}
+            val mine=book.classes.mapIndexed{i,e->TCourse(6+i,e.course.subject,e.plan.teacher,e.course.name)}
             (courses+mine).forEach{c->Choice({choose(c)}){Lead(c)}}
         }
         Pop.Setup->draft?.let{d->
