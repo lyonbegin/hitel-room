@@ -160,11 +160,11 @@ internal fun comma(n:Int)="%,d".format(n)
     }
 }
 // 테두리 있는 작은 단추
-@Composable internal fun BoxBtn(label:String,modifier:Modifier=Modifier,solid:Boolean=false,enabled:Boolean=true,color:Color=webAccent,weight:Int=600,onClick:()->Unit){
-    val shape=RoundedCornerShape(5.dp)
-    Box(modifier.alpha(if(enabled)1f else .45f).height(36.dp).clip(shape).background(if(solid)webAccent else Color.White)
+@Composable internal fun BoxBtn(label:String,modifier:Modifier=Modifier,solid:Boolean=false,enabled:Boolean=true,color:Color=webAccent,weight:Int=600,size:Int=13,height:Dp=36.dp,onClick:()->Unit){
+    val shape=RoundedCornerShape(if(height>36.dp)6.dp else 5.dp)
+    Box(modifier.alpha(if(enabled)1f else .45f).height(height).clip(shape).background(if(solid)webAccent else Color.White)
         .border(1.dp,if(solid)webAccent else btnEdge,shape).clickable(enabled=enabled,onClick=onClick).padding(horizontal=11.dp),contentAlignment=Alignment.Center){
-        Word(label,13,22,weight,if(solid)Color.White else color)
+        Word(label,size,22,weight,if(solid)Color.White else color)
     }
 }
 @Composable internal fun TextLink(label:String,modifier:Modifier=Modifier,size:Int=15,onClick:()->Unit){

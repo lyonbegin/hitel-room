@@ -286,8 +286,8 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
         LazyColumn(Modifier.fillMaxSize().testTag("page"),contentPadding=PaddingValues(start=16.dp,end=16.dp,top=12.dp,bottom=32.dp)){
             item{Muted13("설정에서 고른 보유 교재와 학습에 추가한 교재만 모았어요.")}
             item{Row(Modifier.padding(vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                BoxBtn("보유 교재 설정"){x.profileSheet=true}
-                BoxBtn("자료 탐색에서 교재 고르기"){vm.page("books")}
+                BoxBtn("보유 교재 설정",size=15,height=42.dp){x.profileSheet=true}
+                BoxBtn("자료 탐색에서 교재 고르기",size=15,height=42.dp){vm.page("books")}
             }}
             if(owned.isEmpty())item{Empty("아직 내 교재가 없어요. 보유 교재를 설정하거나 자료 탐색에서 학습에 추가해 보세요.")}
             else item{Block("보유·추가 교재 ${owned.size}권"){owned.forEach{BookRow(vm,it)}}}
