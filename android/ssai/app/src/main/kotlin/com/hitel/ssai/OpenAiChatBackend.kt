@@ -63,13 +63,14 @@ internal object ActionProtocol {
     }
 }
 
-/** The installed preview uses the release build's fixed OpenAI connection. */
+/** Calls OpenAI directly with the key saved on this phone, or else the one bundled at build time. */
 internal class OpenAiChatBackend(context: Context):ChatReplier {
     private val assets = context.assets
     private val app = context.applicationContext
     override fun reply(turns: List<Turn>, photo: String?, effort: String, plan:CrewPlan?, onOpen:(()->Unit)->Unit): Flow<String> = flow {
-        val key=assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}
-        if(key.isBlank())throw IOException("AI 서비스를 시작하지 못했어요.")
+        val bundled=assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}
+        val key=DeviceKey.resolve(DeviceKey.load(app),bundled)
+        if(key.isBlank())throw IOException("AI 키가 없어요. 설정 › AI 연결 키에서 입력해 주세요.")
         val prompt=plan?.prompt()?:assets.open("action-prompt.txt").bufferedReader().use{it.readText()}
         // A photo that was removed from the device is left out instead of failing the whole conversation.
         val withImages=turns.map{t->if(t.photos.isNullOrEmpty())t else t.copy(photos=t.photos.mapNotNull{runCatching{photoData(app,it)}.getOrNull()})}

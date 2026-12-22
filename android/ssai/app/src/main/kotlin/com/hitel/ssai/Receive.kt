@@ -1,5 +1,6 @@
 package com.hitel.ssai
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Brush
@@ -124,10 +125,13 @@ import java.time.LocalTime
         DeskButton("새 경로 추가",icon=SsaiIcons.Add){picking=false;nav.go("line","new")}
     }
 }
+@Composable private fun FormSheet(title:String,nav:Navigation,content:@Composable ColumnScope.()->Unit){
+    Sheet(title,{nav.back()}){Column(Modifier.padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(14.dp),content=content)}
+}
 @Composable fun LineEditor(store:SsaiStore,nav:Navigation,id:String,notify:(String)->Unit){
     val old=store.state.lines.firstOrNull{it.id==id};var l by remember(id){mutableStateOf(old?:PhoneLine(name=""))}
     var confirm by remember{mutableStateOf(false)}
-    Page(if(old==null)"전화 경로 추가" else "전화 수신 설정",nav){
+    FormSheet(if(old==null)"전화 경로 추가" else "전화 수신 설정",nav){
         Input("전화 이름",l.name,{l=l.copy(name=it)})
         Input("전화번호 표기",l.number,{l=l.copy(number=it)})
         Select("대신 받을 시점",ReceiveWhen.entries,l.receiveWhen,{it.label}){l=l.copy(receiveWhen=it)}
@@ -154,8 +158,8 @@ import java.time.LocalTime
     var title by rememberSaveable{mutableStateOf(old?.title.orEmpty())}
     var confirm by remember{mutableStateOf(false)}
     val available=s.crews.filter{it.operational}
-    Page(if(old==null)"ARS 번호에 크루 연결" else "ARS 번호 수정",nav){
-        if(available.isEmpty()){Hint("운영 중인 크루가 없습니다. 크루를 만들고 교육 결과를 적용해 주세요.");Primary("내 크루 만들기"){nav.go("create")};return@Page}
+    FormSheet(if(old==null)"ARS 번호에 크루 연결" else "ARS 번호 수정",nav){
+        if(available.isEmpty()){Hint("운영 중인 크루가 없습니다. 크루를 만들고 교육 결과를 적용해 주세요.");Primary("내 크루 만들기"){nav.go("create")};return@FormSheet}
         Select("ARS 번호",(1..9).filter{n->l.assignments.none{it.digit==n&&it.id!=id}},digit.takeIf{it!=0},{it.toString()+"번"}){digit=it}
         Select("AI 크루",available,available.firstOrNull{it.id==crewId},{it.live!!.profile.name}){crewId=it.id}
         Select("연결 방식",Method.entries,method,{it.label}){method=it}
@@ -173,7 +177,7 @@ import java.time.LocalTime
     val s=store.state;val l=s.line();val old=l.exceptions.firstOrNull{it.id==id}
     var e by remember(id){mutableStateOf(old?:NumberException(number="",action=Action.MESSAGE))}
     var confirm by remember{mutableStateOf(false)}
-    Page("특정 전화번호 예외",nav){
+    FormSheet("특정 전화번호 예외",nav){
         Input("이름 (선택)",e.name,{e=e.copy(name=it)});Input("전화번호",e.number,{e=e.copy(number=it)})
         Select("응대 방법",listOf(Action.MESSAGE,Action.HUMAN,Action.ANSWER,Action.CREW),e.action,{it.label}){e=e.copy(action=it)}
         if(e.action==Action.CREW){val crews=s.crews.filter{it.operational};Select("AI 크루",crews,crews.firstOrNull{it.id==e.crewId},{it.shown.name}){e=e.copy(crewId=it.id)}
@@ -205,8 +209,11 @@ private fun createRecord(s:AppState,l:PhoneLine,t:Trial):Record {
         if(c?.operational!=true){route(Decision(Action.MESSAGE),t);return}
         val r=createRecord(store.state,l,t);store.update{it.putRecord(r)};nav.go("record",r.id)
     }
-    Page("전화 수신 테스트",nav){
-        Badge("실제 전화·문자 미연결")
+    Page(if(trial==null)"전화 수신 테스트" else l.name,nav,actions={if(trial!=null)DeskLink("시험 종료"){nav.tab("receive")}}){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.weight(1f)){Badge(if(trial==null)"실제 전화·문자 미연결" else "전화 수신 시험")}
+            if(trial!=null)DeskLink("수신 조건 변경"){trial=null;message=""}
+        }
         if(trial==null){
             Input("수신 일시 · 한국 시간",time,{time=it});Input("발신 번호 · 시험용",caller,{caller=it});Check("전화를 받지 못한 상황",missed){missed=it}
             Primary("수신 시험 시작"){val dt=runCatching{LocalDateTime.parse(time)}.getOrNull();if(dt==null)notify("yyyy-MM-ddTHH:mm 형식으로 입력해 주세요.")else{val d=Switchboard.incoming(store.state,l,caller,dt,missed);trial=Trial(l.id,caller,missed,time,Switchboard.step(d),d)}}
@@ -214,7 +221,22 @@ private fun createRecord(s:AppState,l:PhoneLine,t:Trial):Record {
             val t=trial!!
             when(t.step){
                 TrialStep.SKIP->{Text("대신 받지 않는 조건입니다.",fontWeight=FontWeight.Bold);Hint("현재 설정에서 이 전화에는 응대하지 않습니다.")}
-                TrialStep.MENU->{Text(l.greeting,fontWeight=FontWeight.Bold);l.assignments.sortedBy{it.digit}.forEach{a->Primary("${a.digit}번 · ${a.title}"){route(Switchboard.choose(store.state,l,a.digit),t)}};Secondary("0번 · 본인 연결 요청"){route(Decision(Action.HUMAN),t)};Secondary("메시지 접수"){route(Decision(Action.MESSAGE),t)};Hint("실제 키패드가 아닌 기기 내 번호 선택 시험입니다.")}
+                TrialStep.MENU->{
+                    Column(Modifier.fillMaxWidth().padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                        Icon(SsaiIcons.Voice,null,Modifier.size(34.dp),tint=Blue)
+                        Label(l.greeting,17f,700,line=1.55f,align=TextAlign.Center)
+                    }
+                    Section("번호로 선택하기")
+                    DeskCard{
+                        l.assignments.sortedBy{it.digit}.forEach{a->
+                            DeskRow(a.title,a.method.label,{DeskBadge(a.digit.toString())}){route(Switchboard.choose(store.state,l,a.digit),t)}
+                            HorizontalDivider(color=LineColor)
+                        }
+                        DeskRow("본인 연결 요청","",{DeskBadge("0")}){route(Decision(Action.HUMAN),t)}
+                    }
+                    Pill("메시지 남기기"){route(Decision(Action.MESSAGE),t)}
+                    Hint("실제 키패드가 아닌 기기 내 번호 선택 시험입니다.")
+                }
                 TrialStep.INVITE->{Section("보이는 ARS 문자 발송 시험");Hint("실제 문자를 발송하지 않습니다. 발송 성공 시험 후에만 전화 종료 상태로 바뀝니다.");Primary("문자 발송 성공 시험 · 전화 종료"){trial=Switchboard.sms(t,true)};Secondary("발송 실패 시험 · 전화 유지"){trial=Switchboard.sms(t,false)}}
                 TrialStep.SMS_SENT->{Badge("전화 종료 · 문자 발송 성공 시험");Primary("보이는 ARS 상담 열기"){consult(t)}}
                 TrialStep.SMS_FAILED->{Badge("발송 실패 · 전화 유지");Primary("메시지 접수"){route(Decision(Action.MESSAGE),t)};Secondary("다시 ARS 메뉴"){route(Decision(Action.MENU),t)}}
@@ -223,7 +245,6 @@ private fun createRecord(s:AppState,l:PhoneLine,t:Trial):Record {
                 TrialStep.ANSWER->{Text(t.decision.text);Primary("안내 완료"){record(t,"안내 완료",false)}}
                 TrialStep.DONE->{Badge("시험 기록 저장 완료");Primary("기록 보기"){nav.go("record",t.recordId.orEmpty())}}
             }
-            Secondary("수신 조건 변경"){trial=null;message=""}
         }
     }
 }

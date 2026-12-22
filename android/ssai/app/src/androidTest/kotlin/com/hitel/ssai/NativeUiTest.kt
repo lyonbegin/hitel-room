@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 class NativeUiTest {
-    @org.junit.After fun isolatePreview(){compose.activity.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
+    @org.junit.After fun isolatePreview(){compose.activity.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit();DeviceKey.clear(compose.activity)}
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
     @Test fun openUiAndCrewCatalog(){
         compose.onNodeWithTag("home-list").performScrollToNode(hasText("기기 연결 상태"))
@@ -51,10 +51,26 @@ class NativeUiTest {
         compose.onNodeWithTag("nav-receive").performClick()
         compose.onNodeWithText("전화 수신 테스트").performScrollTo().performClick()
         compose.onNodeWithText("수신 시험 시작").performScrollTo().performClick()
-        compose.onNodeWithText("0번 · 본인 연결 요청").assertIsDisplayed().performClick()
+        compose.onNodeWithText("본인 연결 요청").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithTag("용건 및 회신 요청").performScrollTo().performTextInput("네이티브 UI 시험")
         compose.onNodeWithText("요청 기록 접수").performScrollTo().performClick()
         compose.onNodeWithText("시험 기록 저장 완료").assertExists()
+    }
+
+    @Test fun keyTypedOnThePhoneIsStoredEncrypted(){
+        val context=compose.activity
+        DeviceKey.clear(context)
+        val typed="sk-test-"+"0".repeat(24)
+        compose.onNodeWithTag("nav-receive").performClick()
+        compose.onNodeWithContentDescription("설정").performClick()
+        compose.onNodeWithText("AI 연결 키").performScrollTo().performClick()
+        compose.onNodeWithTag("OpenAI API 키").performTextInput("  $typed ")
+        compose.onNodeWithText("이 휴대폰에 저장").performScrollTo().performClick()
+        compose.onNodeWithText("저장된 키 ····0000").assertExists()
+        org.junit.Assert.assertEquals(typed,DeviceKey.load(context))
+        assertTrue(context.getSharedPreferences("ssai-secret",Context.MODE_PRIVATE).all.values.none{it.toString().contains("sk-test")})
+        DeviceKey.clear(context)
+        org.junit.Assert.assertEquals("",DeviceKey.load(context))
     }
 
     private fun capture(name:String){
@@ -83,6 +99,25 @@ class NativeUiTest {
         capture("web-crews")
         compose.onNodeWithText("내 크루").performClick()
         capture("web-crews-mine")
+        compose.onNodeWithTag("nav-receive").performClick()
+        compose.onNodeWithText("전화 설정").performScrollTo().performClick()
+        capture("sub-line")
+        compose.onNodeWithContentDescription("닫기").performClick()
+        compose.onNodeWithText("전화번호 예외 추가").performScrollTo().performClick()
+        capture("sub-exception")
+        compose.onNodeWithContentDescription("닫기").performClick()
+        compose.onNodeWithText("전화 수신 테스트").performScrollTo().performClick()
+        capture("sub-trial-setup")
+        compose.onNodeWithText("수신 시험 시작").performScrollTo().performClick()
+        capture("sub-trial-menu")
+        compose.onNodeWithText("시험 종료").performClick()
+        compose.onNodeWithContentDescription("설정").performClick()
+        capture("sub-settings")
+        compose.onNodeWithText("계정과 역할").performScrollTo().performClick()
+        capture("sub-setting")
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        compose.onNodeWithText("AI 연결 키").performScrollTo().performClick()
+        capture("sub-key")
     }
 
     @Test fun actionParity(){
@@ -126,7 +161,7 @@ class NativeUiTest {
         compose.onNodeWithText("수학 과외 크루 설정 확인").performScrollTo().performClick()
         compose.onNodeWithText("크루 만들고 번호 설정").performScrollTo().performClick()
         compose.onNodeWithText("ARS 번호에 크루 연결").assertExists()
-        compose.onNodeWithText("수학 과외 크루").assertExists()
+        compose.onAllNodesWithText("수학 과외 크루").onFirst().assertExists()
         capture("crew-assignment")
     }
 }

@@ -1,5 +1,15 @@
 package com.hitel.ssai
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.BorderStroke
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -84,7 +94,9 @@ class Navigation {
         restore={items->Navigation().apply{items.chunked(2).forEach{go(it[0],it[1])}}}
     )){Navigation()}
     val saved=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    val dest=nav.current
+    // Editors are bottom sheets, as on the web, drawn over the page they were opened from.
+    val top=nav.current
+    val dest=nav.stack.last{it.page !in sheetPages}
     val state=store.state
     val snack=remember{SnackbarHostState()};val coroutine=rememberCoroutineScope()
     val notify:(String)->Unit={coroutine.launch{snack.showSnackbar(it)}}
@@ -97,7 +109,7 @@ class Navigation {
         store.update{it.putChat(next)}
         nav.go("chat",next.id)
     }
-    BackHandler(enabled=dest.page!="home"||nav.stack.size>1){nav.back()}
+    BackHandler(enabled=top.page!="home"||nav.stack.size>1){nav.back()}
     // The bottom bar stays on the tabbed screens; this is the tab each of them belongs to.
     val tab=when{
         dest.page in listOf("home","chatList","receive","crews","chat")->dest.page
@@ -119,9 +131,7 @@ class Navigation {
                 "chatList"->ChatListScreen(store,nav,openChat)
                 "chat"->state.chats.firstOrNull{it.id==dest.id}?.let{key(it.id){ChatScreen(store,replies,it,nav,notify)}}?:Missing(nav)
                 "receive"->ReceiveScreen(store,nav)
-                "line"->LineEditor(store,nav,dest.id,notify)
-                "assignment"->AssignmentEditor(store,nav,dest.id,notify)
-                "exception"->ExceptionEditor(store,nav,dest.id,notify)
+                "key"->KeyScreen(nav,notify)
                 "trial"->TrialScreen(store,nav,dest.id,notify)
                 "records"->RecordsScreen(store,nav,dest.id)
                 "record"->state.records.firstOrNull{it.id==dest.id}?.let{RecordScreen(store,it,nav,notify)}?:Missing(nav)
@@ -142,51 +152,91 @@ class Navigation {
                 "topics"->AllTopics(catalog,nav,openChat)
                 else->Missing(nav)
             }
+            when(top.page){
+                "line"->key(top){LineEditor(store,nav,top.id,notify)}
+                "assignment"->key(top){AssignmentEditor(store,nav,top.id,notify)}
+                "exception"->key(top){ExceptionEditor(store,nav,top.id,notify)}
+            }
         }
     }
 }
+private val sheetPages=setOf("line","assignment","exception")
+// The sub-screens share these pieces; their sizes and colours follow the web app's forms (desk.css).
 @Composable fun Header(title:String,nav:Navigation,back:Boolean=true,actions:@Composable RowScope.()->Unit={}){
-    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-        if(back)IconButton(onClick=nav::back){Icon(Icons.Default.ArrowBack,contentDescription="뒤로")}
-        Text(title,Modifier.weight(1f).padding(start=if(back)0.dp else 6.dp),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+    Row(Modifier.fillMaxWidth().drawBehind{drawLine(LineColor,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}
+        .heightIn(min=60.dp).padding(start=if(back)8.dp else 20.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically){
+        if(back)IconTap(SsaiIcons.Back,"뒤로",action=nav::back)
+        Label(title,22f,800,modifier=Modifier.weight(1f).padding(start=if(back)2.dp else 0.dp))
         actions()
     }
 }
 @Composable fun Page(title:String,nav:Navigation,back:Boolean=true,actions:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
     Column(Modifier.fillMaxSize()){
         Header(title,nav,back,actions)
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=10.dp),
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=16.dp),
             verticalArrangement=Arrangement.spacedBy(14.dp)){content();Spacer(Modifier.height(14.dp))}
     }
 }
 @Composable fun Section(title:String,action:String="",onAction:()->Unit={}){
-    Row(verticalAlignment=Alignment.CenterVertically){Text(title,Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp);if(action.isNotBlank())TextButton(onClick=onAction){Text(action)}}
-}
-@Composable fun CardBlock(content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().border(1.dp,LineColor,RoundedCornerShape(18.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
-}
-@Composable fun Hint(text:String){Text(text,color=Muted,fontSize=13.sp,lineHeight=19.sp)}
-@Composable fun Badge(text:String){Surface(color=Pale,shape=RoundedCornerShape(9.dp)){Text(text,Modifier.padding(horizontal=9.dp,vertical=4.dp),color=Blue,fontSize=12.sp,fontWeight=FontWeight.Medium)}}
-@Composable fun RowItem(title:String,subtitle:String="",icon:ImageVector=Icons.Default.ChevronRight,action:()->Unit){
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick=action).padding(vertical=11.dp,horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-        if(icon!=Icons.Default.ChevronRight)Surface(color=Pale,shape=RoundedCornerShape(12.dp)){Icon(icon,null,Modifier.padding(10.dp),tint=Blue)}
-        Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold);if(subtitle.isNotBlank())Hint(subtitle)}
-        Icon(Icons.Default.ChevronRight,null,tint=Muted)
+    Row(Modifier.padding(top=6.dp),verticalAlignment=Alignment.CenterVertically){
+        Label(title,18f,750,modifier=Modifier.weight(1f))
+        if(action.isNotBlank())DeskLink(action,onAction)
     }
 }
-@Composable fun Primary(label:String,enabled:Boolean=true,action:()->Unit){Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text(label,fontWeight=FontWeight.SemiBold)}}
-@Composable fun Secondary(label:String,enabled:Boolean=true,action:()->Unit){OutlinedButton(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=46.dp),shape=RoundedCornerShape(12.dp)){Text(label)}}
-@Composable fun Input(label:String,value:String,change:(String)->Unit,multi:Boolean=false){
-    OutlinedTextField(value=value,onValueChange=change,label={Text(label)},modifier=Modifier.fillMaxWidth().testTag(label),singleLine=!multi,minLines=if(multi)3 else 1,shape=RoundedCornerShape(12.dp))
+@Composable fun CardBlock(content:@Composable ColumnScope.()->Unit){
+    Column(Modifier.fillMaxWidth().border(1.dp,LineColor,RoundedCornerShape(17.dp)).padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+}
+@Composable fun Hint(text:String){Label(text,13f,400,Muted,line=1.55f)}
+@Composable fun Badge(text:String){Surface(color=Color(0xFFEEF2FF),shape=RoundedCornerShape(8.dp)){Label(text,12f,650,Blue,Modifier.padding(horizontal=9.dp,vertical=4.dp))}}
+@Composable fun RowItem(title:String,subtitle:String="",icon:ImageVector=Icons.Default.ChevronRight,action:()->Unit){
+    Column{
+        DeskRow(title,subtitle,if(icon==Icons.Default.ChevronRight)null else ({DeskBadge(icon=icon,size=40.dp)}),open=action)
+        HorizontalDivider(color=LineColor)
+    }
+}
+@Composable fun Primary(label:String,enabled:Boolean=true,action:()->Unit){
+    Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=46.dp),shape=RoundedCornerShape(16.dp)){
+        Text(label,fontSize=14.sp,fontWeight=FontWeight(650),textAlign=TextAlign.Center)
+    }
+}
+@Composable fun Secondary(label:String,enabled:Boolean=true,action:()->Unit){
+    OutlinedButton(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=46.dp),shape=RoundedCornerShape(16.dp),
+        border=BorderStroke(1.dp,Color(0xFFDCE4F0)),colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(0xFF26364E))){
+        Text(label,fontSize=14.sp,fontWeight=FontWeight(650),textAlign=TextAlign.Center)
+    }
+}
+private val FieldLine=Color(0xFFCCD6E5)
+/** A labelled box like the web's form fields. [secret] hides the text and keeps the keyboard from learning it. */
+@Composable fun Input(label:String,value:String,change:(String)->Unit,multi:Boolean=false,placeholder:String="",secret:Boolean=false){
+    Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Label(label,14f,650)
+        OutlinedTextField(value=value,onValueChange=change,modifier=Modifier.fillMaxWidth().testTag(label),singleLine=!multi,minLines=if(multi)3 else 1,
+            shape=RoundedCornerShape(14.dp),textStyle=LocalTextStyle.current.copy(fontSize=16.sp),
+            placeholder=if(placeholder.isEmpty())null else ({Label(placeholder,15f,400,Color(0xFF737F93))}),
+            visualTransformation=if(secret)PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions=if(secret)KeyboardOptions(keyboardType=KeyboardType.Password,autoCorrectEnabled=false) else KeyboardOptions.Default,
+            colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=FieldLine,focusedBorderColor=Blue))
+    }
 }
 @Composable fun <T> Select(label:String,options:List<T>,selected:T?,name:(T)->String,change:(T)->Unit){
     var expanded by remember{mutableStateOf(false)}
-    Column{Hint(label);Box{OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp)){
-        Text(selected?.let(name)?:"선택해 주세요",Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)}
-        DropdownMenu(expanded,{expanded=false}){options.forEach{option->DropdownMenuItem(text={Text(name(option))},onClick={change(option);expanded=false})}}
-    }}
+    Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Label(label,14f,650)
+        Box{
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(14.dp)).border(1.dp,FieldLine,RoundedCornerShape(14.dp))
+                .clickable{expanded=true}.padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically){
+                Label(selected?.let(name)?:"선택해 주세요",16f,400,modifier=Modifier.weight(1f))
+                Icon(SsaiIcons.Down,null,Modifier.size(18.dp),tint=Muted)
+            }
+            DropdownMenu(expanded,{expanded=false}){options.forEach{option->DropdownMenuItem(text={Text(name(option))},onClick={change(option);expanded=false})}}
+        }
+    }
 }
-@Composable fun Check(label:String,checked:Boolean,change:(Boolean)->Unit){Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked,change);Text(label)}}
+@Composable fun Check(label:String,checked:Boolean,change:(Boolean)->Unit){
+    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).toggleable(checked,role=Role.Checkbox,onValueChange=change),verticalAlignment=Alignment.CenterVertically){
+        Checkbox(checked,null);Spacer(Modifier.width(9.dp));Label(label,14f,400)
+    }
+}
 @Composable fun Confirm(label:String,message:String,onDismiss:()->Unit,onConfirm:()->Unit){AlertDialog(onDismissRequest=onDismiss,title={Text(label)},text={Text(message)},confirmButton={TextButton(onClick={onDismiss();onConfirm()}){Text("확인")}},dismissButton={TextButton(onClick=onDismiss){Text("취소")}})}
 @Composable fun Missing(nav:Navigation){Page("SSAI",nav){Hint("해당 항목을 찾을 수 없습니다.");Primary("돌아가기"){nav.back()}}}
 fun timeText(value:Long)=SimpleDateFormat("MM.dd HH:mm",Locale.KOREA).format(Date(value))
