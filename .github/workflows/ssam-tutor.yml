@@ -1,7 +1,7 @@
 name: SSAM tutor parity
 on:
   push:
-    branches: [feature/ssam-tutor-openui-20261222]
+    branches: [feature/ssam-tutor-openui-20261222, feature/ssam-android-full-parity-20261222]
   workflow_dispatch:
 permissions:
   contents: read
