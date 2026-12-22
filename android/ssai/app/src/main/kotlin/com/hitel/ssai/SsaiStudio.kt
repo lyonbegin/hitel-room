@@ -112,10 +112,10 @@ internal fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.assignments.any{it.cr
         Chips{Chip(p.kind);Chip(p.style,Tone.GRAY)}
         Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.weight(1f)){DeskHeading("교육과 적용")};Chip(crewStatus(crew),Tone.ORANGE)}
         DeskCard{
-            DeskRow("말로 가르치기","${p.rules.size}개 규칙 · 초안 ${(crew.live?.number?:0)+1}",{DeskBadge(icon=SsaiIcons.Chat)}){nav.go("teach",crew.id)}
-            DeskRow("자료 관리와 검색","${p.docs.size}개 등록 · 만료 ${p.docs.count{it.until.isNotBlank()&&it.until<LocalDate.now().toString()}}개",{DeskBadge(icon=SsaiIcons.Book)}){nav.go("materials",crew.id)}
-            DeskRow("교육 결과 시험","답변과 행동을 따로 확인합니다.",{DeskBadge(icon=SsaiIcons.Play)}){nav.go("exam",crew.id)}
-            DeskRow("변경 검토 및 버전 복구",if(crew.live!=null)crewLabel(crew) else "시험 후 공개",{DeskBadge(icon=Lucide.Check)}){nav.go("review",crew.id)}
+            DeskRow("말로 가르치기","${p.rules.size}개 규칙 · 초안 ${(crew.live?.number?:0)+1}",{Icon(SsaiIcons.Chat,null,Modifier.size(20.dp),tint=Ink)}){nav.go("teach",crew.id)}
+            DeskRow("자료 관리와 검색","${p.docs.size}개 등록 · 만료 ${p.docs.count{it.until.isNotBlank()&&it.until<LocalDate.now().toString()}}개",{Icon(SsaiIcons.Book,null,Modifier.size(20.dp),tint=Ink)}){nav.go("materials",crew.id)}
+            DeskRow("교육 결과 시험","답변과 행동을 따로 확인합니다.",{Icon(SsaiIcons.Play,null,Modifier.size(20.dp),tint=Ink)}){nav.go("exam",crew.id)}
+            DeskRow("변경 검토 및 버전 복구",if(crew.live!=null)crewLabel(crew) else "시험 후 공개",{Icon(Lucide.Check,null,Modifier.size(20.dp),tint=Ink)}){nav.go("review",crew.id)}
         }
         Plain("프로필 · 질문 · 권한 편집"){nav.go("edit",crew.id)}
         DeskLink("자료 추가"){nav.go("materials",crew.id)}
