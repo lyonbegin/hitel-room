@@ -135,7 +135,7 @@ class NativeUiTest {
         val unsure=Record(crewId=crew.id,crewName=profile.name,profile=profile,version=1,channel="전용 주소 시험",pending=true,status="확인 필요",lastAction="확인 필요",
             time=record.time-60000,turns=listOf(Turn("user","주차할 수 있나요"),Turn("assistant","담당자 확인이 필요합니다.")))
         compose.runOnUiThread{
-            androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store.update{it.putCrew(crew).putRecord(record).putRecord(unsure)}
+            androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store.update{it.putCrew(crew).putRecord(record).putRecord(unsure).putChat(Chat(title="강남점 예약 문의",turns=listOf(Turn("user","강남점 예약 문의"),Turn("assistant","언제 방문하시나요?"))))}
         }
         compose.onNodeWithTag("nav-crews").performClick()
         capture("crew-list")
@@ -196,6 +196,22 @@ class NativeUiTest {
         compose.onNodeWithTag("home-list").performScrollToNode(hasText("저장한 연락처"))
         tap("저장한 연락처")
         capture("page-contacts")
+        back()
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("AI 상담"))
+        compose.onNodeWithText("AI 상담").performClick()
+        compose.onNodeWithText("AI 상담사").assertExists()
+        capture("page-advisors")
+        back()
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("이어서 대화하기"))
+        compose.onAllNodesWithText("전체 보기").onFirst().performClick()
+        compose.onNodeWithText("맡긴 일과 대화").assertExists()
+        capture("page-chats")
+        back()
+        compose.onNodeWithTag("home-list").performScrollToNode(hasText("기기 연결 상태"))
+        compose.onNodeWithText("기기 연결 상태").performClick()
+        compose.onNodeWithText("전체 업무").performScrollTo().performClick()
+        compose.onNodeWithText("모든 분야").assertExists()
+        capture("page-tasks")
     }
     @Test fun actionParity(){
         compose.onNodeWithTag("nav-chatList").performClick()

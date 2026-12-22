@@ -118,7 +118,7 @@ private const val corrected="답변을 교정했습니다."
                     Chips{Chip(record.status);Chip(if(record.status.contains("등록 시험 완료"))"등록 완료" else "등록 전",Tone.GRAY)}
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         DeskButton("승인 기록",Modifier.weight(1f)){save(record.copy(status="승인 완료 · 미등록"))}
-                        DeskButton("보류",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){save(record.copy(status="보류"))}
+                        DeskButton("반려 기록",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){save(record.copy(status="반려"))}
                     }
                     if(record.status=="승인 완료 · 미등록")DeskButton("예약 등록 시험"){save(record.copy(status="등록 시험 완료 · 미통보"))}
                     if(record.status.contains("등록 시험 완료")||record.status=="통보 실패 시험"){
