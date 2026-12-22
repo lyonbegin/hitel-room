@@ -33,12 +33,16 @@ const samples=run(cut(page,'const sampleDb=[','const statusNames').replace('cons
 const schools=run(cut(page,'const schoolSamples=[','];').replace('const schoolSamples=','(')+'])')
 const exams=run(cut(page,' const exams=[','\n').replace(' const exams=','(').replace(/;\s*$/,')'))
 const extra=run(cut(cat,'const extraCovers=[','const knownCovers')+';extraCovers')
+// 체험 화면 자료: 기간별 과정, 맞춤 학습 단원, 홈 추천 수업, 기출 특집
+const tracks=run(cut(page,'const tracks=[',"\n const key='ssam-timed-progress-v1'").replace('const tracks=','(').replace(/;\s*$/,')'))
+const seeds=run(cut(page,'const seeds=[','const units=seeds.map').replace('const seeds=','(').replace(/;\s*$/,')'))
+const papers=run(cut(page,'const paperSamples=[','];').replace('const paperSamples=','(')+'])')
 const catalog={
  courses:lib.c.map(([id,title,level,grade,term,subject,goals,kind,focus])=>{const b=origin.get(id);return [id,title,level,grade,term,subject,goals,kind,focus,b?.prep?1:0,b?.tags||[subject],b?.sources||[]]}),
  sources:made.sources,docs:lib.d.map(d=>[d[0],d[1],d[2],d[3]]),refs:lib.p,match:lib.s,
- books,extra,five:data.map(d=>d[0]),samples,exams,schools
+ books,extra,five:data.map(d=>d[0]),samples,exams,schools,tracks,seeds,papers,lines:data
 }
-if(catalog.docs.length<10000||catalog.sources.length<20||exams.length!==6||samples.length<9||schools.length<8)throw Error('Catalog changed')
+if(catalog.docs.length<10000||catalog.sources.length<20||exams.length!==6||samples.length<9||schools.length<8||tracks.length!==4||seeds.length!==15||papers.length<3)throw Error('Catalog changed')
 fs.writeFileSync(path.join(dir,'catalog.json'),JSON.stringify(catalog))
 fs.cpSync('covers',path.join(dir,'covers'),{recursive:true})
 fs.copyFileSync(src+'sample-exams.pdf',path.join(dir,'sample-exams.pdf'))

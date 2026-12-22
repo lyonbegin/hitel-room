@@ -17,7 +17,13 @@ class Doc(val id:String,val title:String,val type:String,val edition:String)
 data class CoverBook(val isbn:String="",val title:String="",val publisher:String="",val query:String="")
 class Source(val academy:String="",val course:String="",val status:String="",val date:String="",val urls:List<String> = emptyList())
 class Unit_(val name:String,val question:String,val choices:List<String>,val answer:Int,val explanation:String)
-class Sample(val id:String,val subject:Int,val title:String,val goal:String,val units:List<Unit_>)
+class Sample(val id:String,val subject:Int,val title:String,val goal:String,val units:List<Unit_>,
+    val status:String="ready",val count:Int=0,val wrong:List<Int> = emptyList(),val hours:Int=0)
+class Track(val id:String,val name:String,val weeks:List<String>,val mode:List<String>)
+class Seed(val id:String,val level:String,val subject:String,val grade:Int,val title:String,val pre:String,val q:String,val choices:List<String>,val answer:Int,val why:String,
+    val help:String,val helpChoices:List<String>,val helpAnswer:Int,val helpWhy:String)
+class Paper(val school:String,val level:String,val grade:Int,val subject:String,val year:Int,val term:String)
+class Line(val subject:String,val headline:String,val title:String,val desc:String)
 class ExamQ(val number:Int=0,val page:Int=0,val unit:String="",val question:String="",val choices:List<String> = emptyList(),val answer:Int=0)
 class Exam(val id:String="",val school:String="",val level:String="",val grade:Int=0,val subject:String="",val year:Int=0,val term:String="",
     val course:String="",val pages:List<Int> = emptyList(),val questions:List<ExamQ> = emptyList())
@@ -89,6 +95,10 @@ class Catalog(context:Context){
     val books:LinkedHashMap<String,List<CoverBook>>
     val five:List<String>
     val samples:List<Sample>
+    val tracks:List<Track>
+    val seeds:List<Seed>
+    val papers:List<Paper>
+    val lines:List<Line>
     val exams:List<Exam>
     val schools:List<School>
     private val covers=HashMap<String,CoverBook>()
@@ -120,8 +130,15 @@ class Catalog(context:Context){
         samples=root.getAsJsonArray("samples").map{it.asJsonObject}.map{o->
             Sample(o["id"].asString,o["subject"].asInt,o["title"].asString,o["goal"].asString,o.getAsJsonArray("units").map{it.asJsonArray}.map{u->
                 Unit_(u[0].asString,u[1].asString,u[2].asJsonArray.texts(),u[3].asInt,u[4].asString)
-            })
+            },o["status"].asString,o["count"].asInt,o.getAsJsonArray("wrong").map{it.asInt},o["hours"].asInt)
         }
+        tracks=root.getAsJsonArray("tracks").map{gson.fromJson(it,Track::class.java)}
+        seeds=root.getAsJsonArray("seeds").map{it.asJsonArray}.mapIndexed{i,r->
+            Seed("u$i",r[0].asString,r[1].asString,r[2].asInt,r[3].asString,r[4].asString,r[5].asString,r[6].asJsonArray.texts(),r[7].asInt,r[8].asString,
+                r[9].asString,r[10].asJsonArray.texts(),r[11].asInt,r[12].asString)
+        }
+        papers=root.getAsJsonArray("papers").map{it.asJsonArray}.map{Paper(it[0].asString,it[1].asString,it[2].asInt,it[3].asString,it[4].asInt,it[5].asString)}
+        lines=root.getAsJsonArray("lines").map{it.asJsonArray}.map{Line(it[0].asString,it[1].asString,it[2].asString,it[3].asString)}
         exams=root.getAsJsonArray("exams").map{gson.fromJson(it,Exam::class.java)}
         schools=root.getAsJsonArray("schools").map{it.asJsonArray}.map{School(it[0].asString,it[1].asString,it[2].asString,it[3].asString)}
         known=books.values.flatten()+root.getAsJsonArray("extra").map{gson.fromJson(it,CoverBook::class.java)}
@@ -234,6 +251,23 @@ class Explore(private val app:Application){
     var unit by mutableIntStateOf(0)
     var from=Screen.Home
     var room:TCourse?=null
+    // 체험 예시는 앱을 새로 켜면 꺼진다 (웹 sessionStorage)
+    var example by mutableStateOf(false)
+    var modal by mutableStateOf<ClassModal?>(null)
+    var choice by mutableIntStateOf(-1)
+    var checked by mutableStateOf(false)
+    var classFilter by mutableStateOf("all")
+    var wrongFilter by mutableStateOf("전체")
+    var timedSubject by mutableStateOf("수학")
+    var trackId by mutableStateOf("basic")
+    var week by mutableIntStateOf(0)
+    var attempt by mutableStateOf<Attempt?>(null)
+    var printId by mutableStateOf("math-powers:0")
+    var printQuery by mutableStateOf("")
+    var homeHidden by mutableStateOf(false)
+    var homeGoal by mutableStateOf("맞춤")
+    var homePick by mutableStateOf("교재별")
+    var homeSubject by mutableIntStateOf(0)
     var filter by mutableStateOf(Filter())
     var browse by mutableStateOf(Browse())
     private fun <T> read(key:String,type:Class<T>):T?=prefs.getString(key,null)?.let{runCatching{gson.fromJson(it,type)}.getOrNull()}
@@ -242,6 +276,10 @@ class Explore(private val app:Application){
         get()=keptState
         set(value){keptState=value;prefs.edit().putString("catalog",gson.toJson(value)).apply()}
     private var studyState by mutableStateOf(read("school",StudyState::class.java))
+    private var demoState by mutableStateOf(read("example",Demo::class.java)?:Demo())
+    var demo:Demo
+        get()=demoState
+        set(value){demoState=value;prefs.edit().putString("example",gson.toJson(value)).apply()}
     fun study(p:Profile?):StudyState=studyState?:StudyState(school=p?.school?:"전체",grade=p?.grade?.toString()?:"전체")
     fun keepStudy(value:StudyState){studyState=value;prefs.edit().putString("school",gson.toJson(value)).apply()}
 

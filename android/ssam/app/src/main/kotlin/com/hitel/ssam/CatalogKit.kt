@@ -46,7 +46,8 @@ internal val tilePaths=mapOf(
     "자료" to "M5 2h10l4 4v16H5zM14 2v5h5M8 12h8m-8 4h8","홈" to "M2 11 12 2l10 9M5 10v11h14V10",
     "함께" to "M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a6 6 0 0 1 12 0v2M16 5a4 4 0 0 1 0 8m1 2a5 5 0 0 1 5 5v1",
     "용돈미션" to "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8 9l2 7 2-6 2 6 2-7M7 12h10",
-    "알림" to "M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6")
+    "알림" to "M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6",
+    "학교족보" to "M3 9 12 3l9 6zM5 11v7m5-7v7m4-7v7m5-7v7M3 21h18")
 
 @Composable internal fun Icon24(data:String,color:Color,size:Dp,width:Float=1.6f){
     val path=remember(data){webPath(data)}

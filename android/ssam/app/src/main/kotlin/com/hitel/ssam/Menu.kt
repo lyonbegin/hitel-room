@@ -39,9 +39,18 @@ import androidx.compose.ui.unit.*
         "학습 과정" to listOf<Pair<String,()->Unit>>(
             "학습 계획" to {vm.openLearning("plan")},"학습 기록" to {vm.openLearning("records")},"대화 및 메모" to {vm.openLearning("notes")},"내 교재" to {vm.page("my-books")}),
         "설정과 도구" to listOf<Pair<String,()->Unit>>(
-            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")},"알림" to {x.missing="알림"},"학교·학년 설정" to {x.profileSheet=true}))
+            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")},"알림" to {vm.page("notifications")},"학교·학년 설정" to {x.profileSheet=true}))
+    // 체험 예시를 보는 동안의 메뉴
+    val example=listOf(
+        "서비스" to listOf<Pair<String,()->Unit>>(
+            "체험 종료" to {vm.endExample()},"홈" to {vm.navigate(Screen.Home)},"나의 수업" to {vm.openLearning("today")},"내 교재" to {vm.page("my-books")},
+            "자료 탐색" to {vm.page("books")},"학교족보" to {vm.page("school")}),
+        "학습 과정" to listOf<Pair<String,()->Unit>>(
+            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")},"쌤 과정 전체" to {vm.enter(Filter())},"기간별 과정" to {vm.page("timed")}),
+        "설정과 도구" to listOf<Pair<String,()->Unit>>(
+            "맞춤 학습" to {vm.page("personal")},"알림" to {vm.page("notifications")},"인쇄 자료 찾기" to {vm.page("print-search")},"1:1 쌤 열기" to {vm.open()},"학교·학년 설정" to {x.profileSheet=true}))
     Sheet("전체 메뉴",::close){
-        groups.forEachIndexed{n,(name,items)->
+        (if(x.example)example else groups).forEachIndexed{n,(name,items)->
             Para(name,13,20,600,webMuted,Modifier.padding(top=if(n==0)0.dp else 18.dp,bottom=4.dp))
             items.forEach{(label,go)->SheetRow(label,Modifier.testTag("menu-$label"),tilePaths[label]?:tilePaths.getValue("자료")){close();go()}}
         }
@@ -180,5 +189,6 @@ import androidx.compose.ui.unit.*
     if(x.profileSheet)ProfileSheet(vm)
     x.material?.let{MaterialSheet(vm,it)}
     if(x.docSheet>=0)DocSheet(vm,x.docSheet)
+    x.modal?.let{ClassSheet(vm,it)}
     if(x.missing.isNotEmpty())AlertDialog(onDismissRequest={x.missing=""},title={Heading(x.missing)},text={Text("앱에는 아직 없는 화면이에요.")},confirmButton={TextButton({x.missing=""}){Text("확인")}})
 }

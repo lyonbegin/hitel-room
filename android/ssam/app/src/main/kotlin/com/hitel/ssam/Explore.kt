@@ -37,10 +37,10 @@ fun TutorModel.openCourse(id:String,materials:Boolean=false,bookId:String=""){
 }
 fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
 
-@Composable internal fun Page(vm:TutorModel,title:String,back:String="‹ 뒤로",content:LazyListScope.()->Unit){
+@Composable internal fun Page(vm:TutorModel,title:String,back:String="‹ 뒤로",onBack:(()->Unit)?=null,content:LazyListScope.()->Unit){
     val state=rememberLazyListState()
     Column(Modifier.fillMaxSize().background(Color.White)){
-        CatHead(title,{vm.back()},{vm.explore.menu=true},back)
+        CatHead(title,onBack?:{vm.back()},{vm.explore.menu=true},back)
         LazyColumn(Modifier.fillMaxSize().testTag("page"),state,contentPadding=PaddingValues(start=16.dp,end=16.dp,top=18.dp,bottom=32.dp),content=content)
     }
 }
@@ -61,6 +61,26 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
             "scope"->Scope(vm)
             "exam-compose"->Compose_(vm)
             "academy-detail"->CourseDetail(vm)
+            "notifications"->Notifications(vm)
+            "reminder-settings"->ReminderSettings(vm)
+            "weekly-plan"->WeeklyPlanPage(vm)
+            "print-search"->PrintSearch(vm)
+            "print-lesson"->PrintLesson(vm)
+            "my-study"->MyStudy(vm)
+            "study-summary"->StudySummary(vm)
+            "my-dialogues"->Dialogues(vm)
+            "my-wrongs"->Wrongs(vm)
+            "review-item"->ReviewItem(vm)
+            "material-fallback"->Fallback(vm)
+            "timed"->Timed(vm)
+            "timed-detail"->TimedDetail(vm)
+            "timed-lesson"->TimedLesson(vm)
+            "timed-result"->TimedResult(vm)
+            "personal"->PersonalHome(vm)
+            "personal-map"->PersonalMap(vm)
+            "personal-unit"->PersonalUnit(vm)
+            "personal-help"->PersonalHelp(vm)
+            "my-class"->MyClass(vm)
             else->FindCourses(vm)
         }
     }

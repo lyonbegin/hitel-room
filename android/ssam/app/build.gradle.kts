@@ -10,8 +10,8 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.4-tutor"
+        versionCode = 11
+        versionName = "0.3.5-tutor"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

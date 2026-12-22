@@ -286,7 +286,9 @@ private fun DrawScope.face(){
         HorizontalDivider(thickness=1.dp,color=webRule)
         Row(Modifier.fillMaxWidth().height(58.dp)){
             listOf("홈" to "home","나의 수업" to "bag","1:1 쌤" to "","함께" to "group","용돈미션" to "coin").forEachIndexed{i,(label,icon)->
-                val on=vm.screen.ordinal==i
+                // 기간별·맞춤·오늘의 공부 화면은 '나의 수업'에 불이 켜진다
+                val study=vm.screen==Screen.Explore&&vm.explore.pages.lastOrNull().orEmpty().let{p->p=="my-class"||p=="study-summary"||p=="review-item"||p=="material-fallback"||listOf("timed","personal","my-").any{p.startsWith(it)}&&p!="my-books"}
+                val on=vm.screen.ordinal==i||i==1&&study
                 val color=if(on)webAccent else Color(0xFF555555)
                 Box(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
                     when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}

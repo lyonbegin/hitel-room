@@ -233,9 +233,12 @@ private val softEdge=Color(0xFFD5D5D5)
     Sheet("과목을 선택해 주세요",onClose){subjects.forEach{s->SheetRow(s){onClose();onPick(s)}}}
 }
 
-private fun printQuestions(context:Context,qs:List<Picked>){
+private fun printQuestions(context:Context,qs:List<Picked>)=
+    printSheet(context,"쌤 선택 문항","선택 문항 모음","",qs.map{it.unit.question to it.unit.choices},qs.map{"${it.number}. "})
+// 문항을 A4 PDF로 만들어 안드로이드 인쇄 화면에 넘긴다
+internal fun printSheet(context:Context,job:String,heading:String,note:String,items:List<Pair<String,List<String>>>,numbers:List<String>){
     val manager=context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-    manager.print("쌤 선택 문항",object:PrintDocumentAdapter(){
+    manager.print(job,object:PrintDocumentAdapter(){
         override fun onLayout(old:PrintAttributes?,new:PrintAttributes?,signal:CancellationSignal?,callback:LayoutResultCallback,extras:Bundle?){
             if(signal?.isCanceled==true){callback.onLayoutCancelled();return}
             callback.onLayoutFinished(PrintDocumentInfo.Builder("ssam-questions.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(),true)
@@ -251,8 +254,9 @@ private fun printQuestions(context:Context,qs:List<Picked>){
                 if(y+layout.height>800f){pdf.finishPage(page);number++;page=pdf.startPage(PdfDocument.PageInfo.Builder(595,842,number).create());y=48f}
                 page.canvas.save();page.canvas.translate(48f,y);layout.draw(page.canvas);page.canvas.restore();y+=layout.height+gap
             }
-            draw("선택 문항 모음",title,18f)
-            qs.forEach{q->draw("${q.number}. ${q.unit.question}",TextPaint(paint).apply{isFakeBoldText=true},6f);q.unit.choices.forEachIndexed{i,v->draw("${i+1}) $v",paint,4f)};y+=14f}
+            draw(heading,title,if(note.isEmpty())18f else 6f)
+            if(note.isNotEmpty())draw(note,paint,18f)
+            items.forEachIndexed{n,(question,choices)->draw(numbers.getOrElse(n){""}+question,TextPaint(paint).apply{isFakeBoldText=true},6f);choices.forEachIndexed{i,v->draw("${i+1}) $v",paint,4f)};y+=14f}
             pdf.finishPage(page)
             try{FileOutputStream(destination.fileDescriptor).use(pdf::writeTo);callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))}
             catch(e:Exception){callback.onWriteFailed(e.message)}

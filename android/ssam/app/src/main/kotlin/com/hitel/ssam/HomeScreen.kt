@@ -62,7 +62,7 @@ private val icons=mapOf(
 }
 
 @Composable fun BottomNav(vm:TutorModel){
-    if(vm.screen==Screen.Together||vm.screen==Screen.Classes||vm.screen==Screen.Explore){WeekNav(vm);return}
+    if(vm.screen==Screen.Together||vm.screen==Screen.Classes||vm.screen==Screen.Explore||vm.explore.example){WeekNav(vm);return}
     Column{
         HorizontalDivider(color=rule)
         Row(Modifier.fillMaxWidth().height(62.dp),verticalAlignment=Alignment.Bottom){
@@ -100,7 +100,6 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     var goal by rememberSaveable{mutableStateOf("")}
     var search by rememberSaveable{mutableStateOf("")}
     var sheet by remember{mutableStateOf(false)}
-    var missing by remember{mutableStateOf("")}
     val list=rememberLazyListState()
     val scope=rememberCoroutineScope()
     val subjects=listOf("추천")+data.subjects
@@ -213,7 +212,10 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
             T("자료탐색",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("books")}.padding(start=12.dp,top=8.dp,bottom=8.dp))
             T("학교정보",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("school")}.padding(start=13.dp,top=8.dp,bottom=8.dp))
             Spacer(Modifier.weight(1f))
-            Box(Modifier.size(40.dp).clickable{missing="알림"}.semantics{contentDescription="알림"},contentAlignment=Alignment.Center){Line("bell",navy,22.dp)}
+            Box(Modifier.size(40.dp).clickable{vm.page("notifications")}.semantics{contentDescription="알림"}.testTag("bell"),contentAlignment=Alignment.Center){
+                Line("bell",navy,22.dp)
+                if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).defaultMinSize(18.dp,18.dp).background(Color(0xFFD92D20),CircleShape).padding(horizontal=4.dp),contentAlignment=Alignment.Center){T("${vm.unread}",11,Color.White,FontWeight.Bold)}
+            }
             Box(Modifier.size(40.dp).clickable{vm.explore.menu=true}.semantics{contentDescription="전체 메뉴"},contentAlignment=Alignment.Center){Line("menu",navy)}
         }}
         item{Row(verticalAlignment=Alignment.CenterVertically){
@@ -290,7 +292,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     T("학교정보",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("school")}.padding(vertical=14.dp))
                     T("자료탐색",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("books")}.padding(vertical=14.dp))
-                    T("체험 예시 불러오기",14,Color(0xFF40547A),modifier=Modifier.clickable{missing="체험 예시"}.padding(vertical=14.dp))
+                    T("체험 예시 불러오기",14,Color(0xFF40547A),modifier=Modifier.testTag("load-samples").clickable{vm.startExample()}.padding(vertical=14.dp))
                 }
             }}
         }else{
@@ -313,5 +315,4 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     if(sheet)AlertDialog(onDismissRequest={sheet=false},title={Heading("전체 과목")},text={
         FlowRow(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){subjects.forEach{s->chip(s,s==active){tab(s)}}}
     },confirmButton={TextButton({sheet=false}){Text("닫기")}})
-    if(missing.isNotEmpty())AlertDialog(onDismissRequest={missing=""},title={Heading(missing)},text={Text("앱에는 아직 없는 화면이에요.")},confirmButton={TextButton({missing=""}){Text("확인")}})
 }
