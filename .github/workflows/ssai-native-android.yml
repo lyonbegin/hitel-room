@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # True only when the repository owner has added both secrets in Settings.
-      HAS_OWNER_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' && secrets.SSAI_APK_PASSWORD != '' }}
+      # True only when the repository owner has added the key secret in Settings.
+      HAS_OWNER_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' }}
     outputs:
       configured: ${{ steps.credential.outputs.configured }}
     steps:
@@ -84,34 +84,29 @@ jobs:
         with:
           name: SSAI-native-unit-reports
           path: android/ssai/app/build/reports/tests/
-      - name: Report which owner secrets are registered
-        env:
-          KEY_SET: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' }}
-          PASSWORD_SET: ${{ secrets.SSAI_APK_PASSWORD != '' }}
+      - name: Report whether the owner's key secret is registered
         run: |
-          echo "HITEL_PHOTO_OPENAI_API_KEY registered: $KEY_SET"
-          echo "SSAI_APK_PASSWORD registered: $PASSWORD_SET"
+          echo "HITEL_PHOTO_OPENAI_API_KEY registered: $HAS_OWNER_KEY"
       # The owner's own APK, with their key as the built-in default. This repository's artifacts
-      # can be downloaded by others, so the APK leaves this job only inside a password-locked archive.
+      # can be downloaded by others, so the APK is encrypted to the delivery certificate in transit.
       - name: Build the owner's APK with their default key
         if: env.HAS_OWNER_KEY == 'true'
         working-directory: android/ssai
         env:
           HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY }}
-          APK_PASSWORD: ${{ secrets.SSAI_APK_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ "${#APK_PASSWORD}" -lt 12 ]; then echo "::error::SSAI_APK_PASSWORD needs 12 characters or more"; exit 1; fi
           gradle --no-daemon --no-build-cache --no-configuration-cache :app:clean :app:assembleDebug
           mkdir -p owner
-          cp app/build/outputs/apk/debug/app-debug.apk owner/SSAI.apk
-          (cd owner && 7z a -t7z -mhe=on -p"$APK_PASSWORD" SSAI-owner.7z SSAI.apk > /dev/null && rm SSAI.apk)
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER \
+            -in app/build/outputs/apk/debug/app-debug.apk -out owner/SSAI.apk.cms owner-delivery.pem
       - uses: actions/upload-artifact@v4
         if: env.HAS_OWNER_KEY == 'true'
         with:
           name: SSAI-owner-apk
-          path: android/ssai/owner/SSAI-owner.7z
-          retention-days: 3
+          path: android/ssai/owner/SSAI.apk.cms
+          retention-days: 1
+
   emulator:
     needs: build
     runs-on: ubuntu-latest
