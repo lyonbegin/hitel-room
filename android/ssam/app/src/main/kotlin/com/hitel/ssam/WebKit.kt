@@ -63,7 +63,7 @@ private fun family(res:Resources,weight:Int)=cache.getOrPut(weight){
 @Composable internal fun webStyle(size:Int,line:Int,weight:Int,color:Color):TextStyle{
     val res=LocalContext.current.resources
     return TextStyle(color=color,fontSize=size.sp,lineHeight=line.sp,fontWeight=FontWeight(weight),fontFamily=family(res,weight),
-        fontSynthesis=FontSynthesis.None,letterSpacing=(-0.01).em,platformStyle=PlatformTextStyle(includeFontPadding=false),
+        fontSynthesis=FontSynthesis.None,letterSpacing=(-0.01).em,localeList=androidx.compose.ui.text.intl.LocaleList("ko-KR"),platformStyle=PlatformTextStyle(includeFontPadding=false),
         lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.None))
 }
 @Composable internal fun Word(text:String,size:Int,line:Int,weight:Int=400,color:Color=webInk,modifier:Modifier=Modifier){
