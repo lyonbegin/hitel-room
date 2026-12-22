@@ -6,10 +6,19 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import java.io.File
 
 class HomeTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    // 이 테스트에서 고른 쌤·강좌가 다음 테스트에 남지 않게, 화면이 닫힌 뒤 지운다
+    @get:Rule(order=0) val cleanup=object:ExternalResource(){
+        override fun after(){
+            val app=InstrumentationRegistry.getInstrumentation().targetContext
+            app.getSharedPreferences("ssam",0).edit().clear().commit()
+            app.getSharedPreferences("ssam_extra",0).edit().clear().commit()
+        }
+    }
+    @get:Rule(order=1) val ui=createAndroidComposeRule<MainActivity>()
     private fun capture(name:String){
         ui.waitForIdle();Thread.sleep(1200)
         val b=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()

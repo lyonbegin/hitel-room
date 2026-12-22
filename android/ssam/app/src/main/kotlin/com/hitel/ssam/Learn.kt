@@ -40,7 +40,7 @@ private fun dateText(d:String)=LocalDate.parse(d).let{"${it.monthValue}월 ${it.
 private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
 
 @Composable private fun LText(text:String,size:Int,line:Int,weight:Int=400,color:Color=webInk,modifier:Modifier=Modifier)=Para(text,size,line,weight,color,modifier)
-@Composable private fun Muted(text:String,modifier:Modifier=Modifier){LText(text,13,21,400,soft2,modifier.padding(vertical=9.dp))}
+@Composable private fun Muted(text:String,modifier:Modifier=Modifier){LText(text,13,21,400,soft2,modifier.padding(vertical=5.dp))}
 @Composable private fun H3(text:String){LText(text,16,24,700,modifier=Modifier.padding(top=14.dp,bottom=5.dp))}
 @Composable private fun H2(text:String,trailing:@Composable ()->Unit={}){
     Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically){
@@ -72,8 +72,9 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
     val tone=maxOf(0,subjectOrder.indexOf(subject))
     val back=listOf(0xFFF2EFFF,0xFFFFF2DD,0xFFFFEFF4,0xFFDEF4F3,0xFFE5F0FF,0xFFE5F0FF)[tone]
     val color=listOf(0xFF6154AD,0xFFC77728,0xFFB74774,0xFF197F82,0xFF3C6AB7,0xFF3C6AB7)[tone]
-    Box(Modifier.size(42.dp).background(Color(back),RoundedCornerShape(15.dp)).padding(2.dp)){
-        Canvas(Modifier.fillMaxSize()){
+    Box(Modifier.size(42.dp).background(Color(back),RoundedCornerShape(15.dp)).padding(2.dp),contentAlignment=Alignment.TopCenter){
+        // 웹에서 실제로 그려지는 크기(23px)
+        Canvas(Modifier.size(23.dp)){
             val k=size.width/48f
             scale(k,k,Offset.Zero){
                 drawPath(blobPath,Color(color))
@@ -277,7 +278,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
         LCard{
             Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.weight(1f)){who(row)};Badge(row)}
             val speech=row.pending.ifBlank{if(row.done||row.status=="waiting")row.feedback.ifBlank{row.request} else row.request}
-            LText(speech,15,24,400,modifier=Modifier.padding(vertical=9.dp).fillMaxWidth()
+            LText(speech,15,24,400,modifier=Modifier.padding(top=9.dp,bottom=5.dp).fillMaxWidth()
                 .background(Color(0xFFF5F7F6),RoundedCornerShape(topStart=3.dp,topEnd=14.dp,bottomEnd=14.dp,bottomStart=14.dp)).padding(12.dp))
             Muted((if(row.linked)"약속 연계 · " else "")+row.goal+(if(row.info.isNotEmpty())" · "+row.info else ""))
             Row(Modifier.padding(top=2.dp).fillMaxWidth()){
@@ -520,7 +521,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
     @Composable fun NotesView(){
         val key=arg.ifEmpty{ids.firstOrNull()?:""}
         val e=enrollment(key)
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             ids.forEach{id->
                 val item=enrollment(id)?:return@forEach
                 val label=item.plan.teacher+"쌤 · "+item.course.name
