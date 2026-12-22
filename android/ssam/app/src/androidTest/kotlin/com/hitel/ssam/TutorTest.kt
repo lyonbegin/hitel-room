@@ -72,5 +72,9 @@ class TutorTest {
         ui.runOnIdle{assertEquals(4,vm.session.turns.size)}
         ui.onNodeWithContentDescription("뒤로").performClick()
         capture("done")
+        val enrolled=vm.book.classes.single().course.name
+        ui.runOnUiThread{vm.navigate(Screen.Missions)}
+        ui.onNodeWithText(enrolled).assertExists()
+        capture("mission-enrolled")
     }
 }

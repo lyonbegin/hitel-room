@@ -34,4 +34,45 @@ class ExtrasTest {
         tap("부모님 페이지 열기");tap("용돈 보냄 표시")
         tap("입금 확인하기");see("수령 완료")
     }
+
+    private fun top(text:String)=ui.onNodeWithText(text,substring=true).getUnclippedBoundsInRoot().top
+    private fun gone(text:String)=ui.onNodeWithText(text,substring=true).assertDoesNotExist()
+    private fun sponsor(){
+        tap("수학")
+        ui.onNodeWithText("후원자 이름 또는 관계").performScrollTo().performTextInput("엄마")
+        tap("용돈 요청하기")
+    }
+    private fun board()=ui.setContent{MissionBoard(listOf(MissionClass("m","수학",emptyList())))}
+
+    @Test fun roomSortFilterCreate(){
+        ui.setContent{Together(androidx.lifecycle.viewmodel.compose.viewModel())}
+        tap("낮은 가격순");assert(top("현대시 표현법과 감상")<top("수열 기출 집중 분석"))
+        tap("참여 많은 순");assert(top("행성의 운동")<top("현대시 표현법과 감상"))
+        tap("한 자리 남음");see("수열 기출 집중 분석");see("행성의 운동");gone("파이썬 알고리즘")
+        tap("우리 학교");see("현대시 표현법과 감상");gone("행성의 운동")
+        tap("공부방 만들기");tap("초대 전용");tap("파이썬 알고리즘")
+        see("모집 방식 초대 전용");see("참여 인원 1/5명")
+        tap("나가기");tap("내 공부방");see("아직 참여한 공부방이 없어요")
+    }
+    @Test fun changedOffer(){
+        board();sponsor()
+        tap("부모님 페이지 열기");tap("5,000원 낮춰 제안");see("새 조건이 왔어요: 주 5,000원")
+        tap("제안 수락하기");see("이번 주 약속 용돈 5,000원")
+        tap("잠시 쉬기");see("약속을 쉬어 가는 중이에요")
+        tap("약속 재개");see("진행 중")
+        tap("약속 종료");see("주간 약속 금액 5,000원")
+    }
+    @Test fun rejectAndCancel(){
+        board();sponsor()
+        tap("부모님 페이지 열기");tap("이번에는 거절하기");see("거절됐어요")
+        tap("용돈 요청하기");see("답장을 기다려요")
+        tap("요청 취소");see("주간 약속 금액")
+    }
+    private fun lastWeek(state:String){
+        val old=java.time.LocalDate.parse(today()).with(java.time.DayOfWeek.MONDAY).minusDays(7)
+        app.getSharedPreferences("ssam_extra",0).edit().putString("pledge",com.google.gson.Gson().toJson(Pledge(picked=listOf("m"),state=state,week=old.toString()))).commit()
+        ui.setContent{MissionBoard(listOf(MissionClass("m","수학",(0L..6L).map{old.plusDays(it).toString()})))}
+    }
+    @Test fun weekRollover(){lastWeek("approved");see("지난 기록");see("달성 · 10,000원")}
+    @Test fun pausedSurvivesNewWeek(){lastWeek("paused");see("약속을 쉬어 가는 중이에요")}
 }

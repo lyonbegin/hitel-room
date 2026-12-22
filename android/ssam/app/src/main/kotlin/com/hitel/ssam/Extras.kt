@@ -15,7 +15,7 @@ import com.google.gson.Gson
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-data class Room(val id:String="",val name:String="",val title:String="",val total:Int=0,val others:Int=0,val left:Int=0,val school:Boolean=false)
+data class Room(val id:String="",val name:String="",val title:String="",val total:Int=0,val others:Int=0,val left:Int=0,val school:Boolean=false,val secret:Boolean=false)
 data class Mine(val room:Room=Room(),val agreed:Boolean=false,val chat:List<String> = emptyList())
 data class Rooms(val mine:List<Mine> = emptyList())
 data class Pledge(val amount:Int=10000,val picked:List<String> = emptyList(),val sponsor:String="",val note:String="",val state:String="new",val offer:Int=0,val pay:String="",val repeat:Boolean=true,val week:String="",val history:List<String> = emptyList())
@@ -70,7 +70,7 @@ private fun won(n:Int)="%,d원".format(n)
         if(view=="create"){
             Text("어떤 강좌를 함께 들을까요?")
             Row{Pick("공개 모집",!private){private=false};Pick("초대 전용",private){private=true}}
-            catalog.forEach{r->OutlinedButton({join(r.copy(id="my-"+r.id,others=0,left=7))},Modifier.fillMaxWidth()){Text(r.title)}}
+            catalog.forEach{r->OutlinedButton({join(r.copy(id="my-"+r.id,others=0,left=7,secret=private))},Modifier.fillMaxWidth()){Text(r.title)}}
         }
         if(view=="code"){
             Text("체험용 초대장 · SSAM25")
@@ -90,7 +90,7 @@ private fun won(n:Int)="%,d원".format(n)
         if(mine!=null){
             val r=mine.room
             Text(r.title,fontWeight=FontWeight.Bold)
-            Text("참여 인원 ${r.others+1}/5명\n공동 목표: 오늘의 과목별 학습 마치기\n개인 부담액 ${won(r.total/(r.others+1))}")
+            Text("모집 방식 ${if(r.secret)"초대 전용" else "공개 모집"}\n참여 인원 ${r.others+1}/5명\n공동 목표: 오늘의 과목별 학습 마치기\n개인 부담액 ${won(r.total/(r.others+1))}")
             Act(if(mine.agreed)"동의 완료 · 결제 대기" else "최종 금액에 동의",!mine.agreed){edit(mine.copy(agreed=true))}
             Act("친구 초대"){share(c,"‘${r.title}’ 같이 공부하자! 체험 초대 코드 SSAM25")}
             Text("공부방 대화 (이 기기에만 저장)")
@@ -118,7 +118,7 @@ private fun won(n:Int)="%,d원".format(n)
         if(p.week!=monday.toString()){
             val ok=chosen.isNotEmpty()&&chosen.all{days(it,p.week)==7}
             val log=if(p.state=="approved")listOf("${p.week} 주 · ${if(ok)"달성" else "미달"} · ${won(p.amount)} · ${p.pay.ifEmpty{"지급 없음"}}") else emptyList()
-            put(p.copy(week=monday.toString(),pay="",state=if(p.repeat&&p.state=="approved")"approved" else "new",history=log+p.history))
+            put(p.copy(week=monday.toString(),pay="",state=if(p.state=="approved"&&!p.repeat)"new" else p.state,history=log+p.history))
         }
     }
     val success=chosen.isNotEmpty()&&chosen.all{days(it,monday.toString())==7}
