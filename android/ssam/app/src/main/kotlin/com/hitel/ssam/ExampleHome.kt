@@ -139,16 +139,16 @@ private fun daily(catalog:Catalog,n:Int,p:Profile?,subject:String):List<KCourse>
 }
 
 private class Book2(val title:String,val isbn:String,val publisher:String,val subject:String,val ref:String)
-private sealed interface Pop{
-    class Info(val book:CoverBook):Pop
-    class Save(val ref:String,val season:Boolean):Pop
-    class Compare(val subject:Int):Pop
-    object Goals:Pop
+private sealed interface HomePop{
+    class Info(val book:CoverBook):HomePop
+    class Save(val ref:String,val season:Boolean):HomePop
+    class Compare(val subject:Int):HomePop
+    object Goals:HomePop
 }
 
 @Composable fun ExampleHome(vm:TutorModel){
     val x=vm.explore;val catalog=x.catalog;val p=vm.profile;val book=vm.book
-    var pop by remember{mutableStateOf<Pop?>(null)}
+    var pop by remember{mutableStateOf<HomePop?>(null)}
     var query by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
     val five=catalog.five
@@ -300,7 +300,7 @@ private sealed interface Pop{
                 }
                 LazyRow(Modifier.padding(bottom=20.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     items(books){b->
-                        Column(Modifier.width(111.dp).clickable{pop=Pop.Info(b)}.testTag("rail-book")){
+                        Column(Modifier.width(111.dp).clickable{pop=HomePop.Info(b)}.testTag("rail-book")){
                             Cover(b.isbn,Modifier.size(111.dp,148.dp),true)
                             Text(b.title,Modifier.padding(top=7.dp,bottom=2.dp).height(40.dp),style=webStyle(14,20,600,webInk),maxLines=2,overflow=TextOverflow.Ellipsis)
                             Word(b.publisher,12,18,400,gray9)
@@ -369,7 +369,7 @@ private sealed interface Pop{
                 val i=(x.homeSubject+k)%lines.size
                 val line=lines[i]
                 val cover=catalog.books[line.subject]?.firstOrNull()
-                Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).clickable{pop=Pop.Save("$i,0",true)}.testTag("season$k")){
+                Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).clickable{pop=HomePop.Save("$i,0",true)}.testTag("season$k")){
                     Row(Modifier.fillMaxWidth().height(88.dp),verticalAlignment=Alignment.CenterVertically){
                         Cover(cover?.isbn.orEmpty(),Modifier.size(44.dp,58.dp),true)
                         Spacer(Modifier.width(15.dp))
@@ -392,7 +392,7 @@ private sealed interface Pop{
             shelf.chunked(2).forEach{pair->
                 Row(Modifier.fillMaxWidth().padding(bottom=8.dp).height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     pair.forEach{b->
-                        Column(Modifier.weight(1f).fillMaxHeight().clickable{pop=Pop.Save(b.ref,false)}.testTag("new-${b.ref}")){
+                        Column(Modifier.weight(1f).fillMaxHeight().clickable{pop=HomePop.Save(b.ref,false)}.testTag("new-${b.ref}")){
                             Column(Modifier.weight(1f).fillMaxWidth().padding(14.dp)){
                                 Cover(b.isbn,Modifier.align(Alignment.CenterHorizontally).size(66.dp,88.dp),true)
                                 Spacer(Modifier.height(10.dp))
@@ -415,7 +415,7 @@ private sealed interface Pop{
         }}
         item{Section2("$season 기획전"){
             val year=if(date.monthValue<3)date.year-1 else date.year
-            HomeCard("${year}학년도 · ${date.monthValue}월","목표별 방학 학습","${p?.grade?:2}학년 기준 · 복습과 선행 범위 비교"){Big("복습·선행 비교","compare-goal"){pop=Pop.Goals}}
+            HomeCard("${year}학년도 · ${date.monthValue}월","목표별 방학 학습","${p?.grade?:2}학년 기준 · 복습과 선행 범위 비교"){Big("복습·선행 비교","compare-goal"){pop=HomePop.Goals}}
         }}
         item{Section2("쌤 과정 둘러보기"){
             HomeCard("전체 과정","학교급·학년·과목별 탐색","선행, 내신, 대회, 논술, 프로젝트 강좌까지 살펴보세요."){
@@ -424,7 +424,7 @@ private sealed interface Pop{
             }
         }}
         if(latest!=null)item{Section2("교재 바꾸기"){
-            HomeCard("같은 단원",latest.title,"현재 단원의 기초·기본 교재 범위를 비교해요."){Big("교재 비교","compare-book"){pop=Pop.Compare(latest.subject)}}
+            HomeCard("같은 단원",latest.title,"현재 단원의 기초·기본 교재 범위를 비교해요."){Big("교재 비교","compare-book"){pop=HomePop.Compare(latest.subject)}}
         }}
         item{Section2("학교별 기출 특집"){
             val papers=catalog.papers
@@ -448,13 +448,13 @@ private sealed interface Pop{
         }}
     }
     when(val s=pop){
-        is Pop.Info->Sheet("교재 정보",{pop=null}){
+        is HomePop.Info->Sheet("교재 정보",{pop=null}){
             Cover(s.book.isbn,Modifier.size(72.dp,96.dp),true)
             Para(s.book.title,18,26,700,modifier=Modifier.padding(top=12.dp));Para(s.book.publisher,13,20,400,gray9)
             Para("제목으로 연결 자료 후보를 검색합니다.",15,22,modifier=Modifier.padding(top=10.dp))
             Wide("교재명으로 자료 찾기"){pop=null;vm.enter(Filter(mode="documents",q=s.book.title))}
         }
-        is Pop.Save->{
+        is HomePop.Save->{
             val (i,j)=s.ref.split(",").let{it[0].toInt() to it[1].toInt()}
             val line=catalog.lines[i];val b=catalog.books[line.subject]?.getOrNull(j)
             if(b!=null)Sheet(if(s.season)line.title else b.title,{pop=null}){
@@ -470,13 +470,13 @@ private sealed interface Pop{
                 if(s.season)Wide("1:1 쌤 열기",outline=true){pop=null;vm.open(Session(name=line.title,draft="${line.title} · ${b.title} 수업을 시작하고 싶어요."))}
             }
         }
-        is Pop.Compare->Sheet("같은 단원 교재 비교",{pop=null}){
+        is HomePop.Compare->Sheet("같은 단원 교재 비교",{pop=null}){
             val subject=five[s.subject]
             catalog.books[subject].orEmpty().take(4).forEachIndexed{j,b->
-                HomeCard(if(j==0)"기본" else "추가 교재",b.title,catalog.lines[s.subject].title){Big("교재 보기"){pop=Pop.Save("${s.subject},$j",false)}}
+                HomeCard(if(j==0)"기본" else "추가 교재",b.title,catalog.lines[s.subject].title){Big("교재 보기"){pop=HomePop.Save("${s.subject},$j",false)}}
             }
         }
-        Pop.Goals->Sheet("복습·선행 비교",{pop=null}){GoalCompare(vm,hero)}
+        HomePop.Goals->Sheet("복습·선행 비교",{pop=null}){GoalCompare(vm,hero)}
         null->{}
     }
 }
