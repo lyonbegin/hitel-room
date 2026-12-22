@@ -47,7 +47,10 @@ class ChatMobileUiTest {
         compose.onNodeWithContentDescription("전송").performClick()
     }
     private fun await(text:String){
-        try{compose.waitUntil(10000){compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}
+        // With the keyboard's space reserved the transcript can be a few lines tall, and a lazy list
+        // does not compose what is below that: scroll to the message instead of expecting it on screen.
+        try{compose.waitUntil(10000){compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()||
+            runCatching{compose.onNodeWithTag("transcript").performScrollToNode(hasText(text))}.isSuccess}}
         catch(e:ComposeTimeoutException){
             // Keep what was on screen and what reached the model, so a failure explains itself.
             val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
@@ -91,7 +94,7 @@ class ChatMobileUiTest {
         compose.onNode(hasSetTextAction() and !hasTestTag("chat-input")).performTextInput("12월 30일")
         compose.onNodeWithText("확인").performScrollTo().performClick()
         await("받았어요")
-        compose.onNodeWithText("선택한 날짜로 계속").assertExists()
+        await("선택한 날짜로 계속")
         compose.onNodeWithText("Form state",substring=true).assertDoesNotExist()
         val sent=received.last().last().text
         assertTrue(sent,sent.contains("Form state")&&sent.contains("12월 30일"))
