@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.*
@@ -46,8 +47,8 @@ import androidx.compose.ui.unit.*
 }
 @Composable internal fun Meta(text:String,modifier:Modifier=Modifier)=Para(text,13,20,400,webMuted,modifier.fillMaxWidth())
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun Actions2(modifier:Modifier=Modifier,content:@Composable FlowRowScope.()->Unit){
-    FlowRow(modifier.fillMaxWidth().padding(top=10.dp,bottom=2.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+@Composable internal fun Actions2(modifier:Modifier=Modifier,top:Dp=10.dp,content:@Composable FlowRowScope.()->Unit){
+    FlowRow(modifier.fillMaxWidth().padding(top=top,bottom=2.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
 }
 // 문항 선택지 (.time-choice, .study-choice, .personal-answer)
 @Composable internal fun Answer(text:String,selected:Boolean,enabled:Boolean=true,tag:String="",onClick:()->Unit){
@@ -114,7 +115,7 @@ private fun TutorModel.follow(route:String){
 
 @Composable internal fun Notifications(vm:TutorModel){
     Page(vm,"알림"){
-        item{Actions2{
+        item{Actions2(top=0.dp){
             BoxBtn("알림 설정"){vm.page("reminder-settings")}
             BoxBtn("주간 계획"){vm.follow("weekly-plan")}
             BoxBtn("인쇄 자료 찾기"){vm.page("print-search")}
@@ -129,7 +130,7 @@ private fun TutorModel.follow(route:String){
                     vm.keep(vm.demo.copy(inbox=vm.demo.inbox.map{if(it.id==n.id)it.copy(read=true) else it}));vm.follow(n.route)}}
             }}
         }
-        if(vm.demo.inbox.isEmpty())item{Meta("아직 알림이 없어요.",Modifier.padding(top=12.dp))}
+        if(vm.demo.inbox.isEmpty())item{Meta("아직 알림이 없어요.")}
     }
 }
 
@@ -229,8 +230,9 @@ private fun TutorModel.prints()=samples.flatMap{c->c.units.mapIndexed{i,u->Print
     }
 }
 
+private const val WEB_LESSON="https://lyonbegin.github.io/hitel-room/education/ssam-demo/home-review/?lesson="
 @Composable internal fun PrintLesson(vm:TutorModel){
-    val x=vm.explore;val context=LocalContext.current
+    val x=vm.explore;val context=LocalContext.current;val uri=LocalUriHandler.current
     val v=vm.prints().find{it.id==x.printId}
     if(v==null){
         Page(vm,"자료를 찾을 수 없어요"){
@@ -240,7 +242,7 @@ private fun TutorModel.prints()=samples.flatMap{c->c.units.mapIndexed{i,u->Print
         return
     }
     Page(vm,"인쇄 자료"){
-        item{Actions2{
+        item{Actions2(top=0.dp){
             BoxBtn("인쇄 / PDF 저장"){printSheet(context,v.code,v.sample.title,v.code+" · "+v.unit.name+" · 창작 예시",listOf(v.unit.question to v.unit.choices),listOf(""))}
             BoxBtn("해당 단원 열기",Modifier.testTag("print-study")){
                 if(x.example)vm.study(v.sample.id)
@@ -258,6 +260,7 @@ private fun TutorModel.prints()=samples.flatMap{c->c.units.mapIndexed{i,u->Print
                     v.unit.choices.forEachIndexed{i,a->Para("${i+1}) $a",15,22)}
                 }
                 Meta("수업 번호를 자료 찾기에 입력하면 같은 단원을 열 수 있어요.")
+                Box(Modifier.heightIn(min=28.dp).clickable{uri.openUri(WEB_LESSON+v.code+"#print-lesson")},contentAlignment=Alignment.CenterStart){Para("이 인쇄 자료 연결",15,22)}
             }
         }
     }
@@ -392,7 +395,7 @@ private fun TutorModel.prints()=samples.flatMap{c->c.units.mapIndexed{i,u->Print
             if(x.checked)Meta((if(x.choice==u.answer)"정답이에요. 해결로 표시했어요. " else "다시 살펴봐요. ")+u.explanation,Modifier.padding(top=4.dp))
             if(done!=null)Meta("최근 복습 · "+dateLabel(done.at)+" · "+(if(done.resolved)"해결" else "미해결"))
             Actions2{
-                BoxBtn("답 확인",Modifier.testTag("check"),enabled=x.choice>=0){
+                BoxBtn("답 확인",Modifier.testTag("check"),solid=true,enabled=x.choice>=0,size=14,height=38.dp){
                     vm.keep(vm.demo.copy(reviews=vm.demo.reviews+(id to Checked(x.choice==u.answer,x.choice,System.currentTimeMillis()))));x.checked=true}
                 BoxBtn("이 문항으로 1:1 쌤"){vm.open(Session(name=c.title,draft=Material(c.title,subject,u.name,listOf(listOf(u.question)+u.choices)).text()))}
             }
