@@ -44,12 +44,18 @@ class ExtrasTest {
     }
     private fun board()=ui.setContent{MissionBoard(listOf(MissionClass("m","수학",emptyList())))}
 
+    private fun order(from:String,to:String){tap(from);ui.onNodeWithTag("sort:$to").performClick()}
     @Test fun roomSortFilterCreate(){
-        ui.setContent{Together(androidx.lifecycle.viewmodel.compose.viewModel())}
-        tap("낮은 가격순");assert(top("현대시 표현법과 감상")<top("수열 기출 집중 분석"))
-        tap("참여 많은 순");assert(top("행성의 운동")<top("현대시 표현법과 감상"))
+        lateinit var model:TutorModel
+        ui.setContent{model=androidx.lifecycle.viewmodel.compose.viewModel();Together(model)}
+        ui.runOnUiThread{model.configure("","")}
+        order("마감순","낮은 가격순");assert(top("현대시 표현법과 감상")<top("수열 기출 집중 분석"))
+        order("낮은 가격순","참여 많은 순");assert(top("행성의 운동")<top("현대시 표현법과 감상"))
         tap("한 자리 남음");see("수열 기출 집중 분석");see("행성의 운동");gone("파이썬 알고리즘")
-        tap("우리 학교");see("현대시 표현법과 감상");gone("행성의 운동")
+        tap("우리 학교");see("조건에 맞는 모집 중인 공부방이 없어요")
+        ui.runOnUiThread{model.configure("등촌고","고1")}
+        see("현대시 표현법과 감상");see("등촌고 1학년");gone("행성의 운동")
+        ui.runOnUiThread{model.configure("","")}
         tap("공부방 만들기");tap("초대 전용");tap("파이썬 알고리즘")
         see("모집 방식 초대 전용");see("참여 인원 1/5명")
         tap("나가기");tap("내 공부방");see("아직 참여한 공부방이 없어요")

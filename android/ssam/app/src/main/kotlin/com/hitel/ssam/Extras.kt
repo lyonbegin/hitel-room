@@ -15,19 +15,19 @@ import com.google.gson.Gson
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-data class Room(val id:String="",val name:String="",val title:String="",val total:Int=0,val others:Int=0,val left:Int=0,val school:Boolean=false,val secret:Boolean=false)
+data class Room(val id:String="",val name:String="",val title:String="",val total:Int=0,val others:Int=0,val left:Int=0,val school:Boolean=false,val secret:Boolean=false,val kind:String="")
 data class Mine(val room:Room=Room(),val agreed:Boolean=false,val chat:List<String> = emptyList())
 data class Rooms(val mine:List<Mine> = emptyList())
 data class Pledge(val amount:Int=10000,val picked:List<String> = emptyList(),val sponsor:String="",val note:String="",val state:String="new",val offer:Int=0,val pay:String="",val repeat:Boolean=true,val week:String="",val history:List<String> = emptyList())
 data class MissionClass(val id:String,val name:String,val done:List<String>)
 
 private val catalog=listOf(
-    Room("seq","대수 · 수리 쌤 · 등촌고","수열 기출 집중 분석",50000,4,1,true),
-    Room("blank","영어 · 리듬 쌤 · 전국","빈칸 추론과 문장 삽입",40000,3,2),
-    Room("poem","문학 · 글빛 쌤 · 등촌고","현대시 표현법과 감상",30000,2,3,true),
-    Room("trig","대수 · 수리 쌤 · 등촌고","삼각함수의 그래프와 주기",50000,3,4,true),
-    Room("orbit","물리학 · 탐구 쌤 · 전국","행성의 운동",35000,4,5),
-    Room("py","정보 · 코딩 쌤 · 전국","파이썬 알고리즘",45000,2,6))
+    Room("seq","대수 · 수리 쌤 · 등촌고","수열 기출 집중 분석",50000,4,1,true,kind="기출문제집"),
+    Room("blank","영어 · 리듬 쌤 · 전국","빈칸 추론과 문장 삽입",40000,3,2,kind="수능특강"),
+    Room("poem","문학 · 글빛 쌤 · 등촌고","현대시 표현법과 감상",30000,2,3,true,kind="교과서"),
+    Room("trig","대수 · 수리 쌤 · 등촌고","삼각함수의 그래프와 주기",50000,3,4,true,kind="교과서"),
+    Room("orbit","물리학 · 탐구 쌤 · 전국","행성의 운동",35000,4,5,kind="기출문제집"),
+    Room("py","정보 · 코딩 쌤 · 전국","파이썬 알고리즘",45000,2,6,kind="교과서"))
 
 private inline fun <reified T> load(c:Context,key:String,empty:T):T=c.getSharedPreferences("ssam_extra",0).getString(key,null)?.let{Gson().fromJson(it,T::class.java)}?:empty
 private fun save(c:Context,key:String,value:Any){c.getSharedPreferences("ssam_extra",0).edit().putString(key,Gson().toJson(value)).apply()}
@@ -48,25 +48,28 @@ private fun won(n:Int)="%,d원".format(n)
     var sort by remember{mutableStateOf("마감순")}
     var input by remember{mutableStateOf("")}
     var private by remember{mutableStateOf(false)}
+    var query by remember{mutableStateOf("")}
     fun put(next:Rooms){data=next;save(c,"rooms",next)}
     fun join(r:Room){if(data.mine.none{it.room.id==r.id})put(Rooms(data.mine+Mine(r)));input="";view=r.id}
     fun edit(m:Mine)=put(Rooms(data.mine.map{if(it.room.id==m.room.id)m else it}))
-    Page("함께"){
+    if(view=="find"){
+        val book=vm.book
+        // 웹처럼 참여한 방은 목록에서 빼고, 우리 학교는 등촌고를 설정했을 때만 보인다
+        val rooms=catalog.withIndex().map{it.index to it.value}.filter{(_,r)->
+            data.mine.none{it.room.title==r.title}&&(query.isEmpty()||"${r.name} ${r.title} ${r.kind}".contains(query))&&when(filter){
+                "전체"->true;"한 자리 남음"->r.others==4;"우리 학교"->r.school&&book.school.contains("등촌");else->r.kind==filter}
+        }.sortedBy{(_,r)->when(sort){"낮은 가격순"->r.total;"참여 많은 순"->-r.others;else->r.left}}
+        val year=book.grade.filter(Char::isDigit)
+        TogetherFirst(if(book.school.isEmpty())"공동 수강" else book.school+if(year.isEmpty())"" else " ${year}학년",
+            rooms,filter,sort,query,{filter=it},{sort=it},{query=it;filter="전체"},
+            onMine={view="mine"},onCreate={view="create"},onCode={view="code";input=""},onRoom={view="see:"+it.id},
+            onReset={put(Rooms());filter="전체";sort="마감순";query=""})
+    }else Page("함께"){
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Pick("방 찾기",view=="find"){view="find"};Pick("내 공부방",view=="mine"){view="mine"}
+            Pick("방 찾기",false){view="find"};Pick("내 공부방",view=="mine"){view="mine"}
         }
         val mine=data.mine.find{it.room.id==view}
         val preview=catalog.find{"see:"+it.id==view}
-        if(view=="find"){
-            Text("5명 모이면 수강료가 1/5")
-            Row{Act("공부방 만들기"){view="create"};TextButton({view="code";input=""}){Text("초대 코드 입력")}}
-            Row{listOf("전체","한 자리 남음","우리 학교").forEach{Pick(it,filter==it){filter=it}}}
-            Row{listOf("마감순","낮은 가격순","참여 많은 순").forEach{Pick(it,sort==it){sort=it}}}
-            catalog.filter{filter=="전체"||(filter=="우리 학교"&&it.school)||(filter=="한 자리 남음"&&it.others==4)}
-                .sortedBy{when(sort){"낮은 가격순"->it.total;"참여 많은 순"->-it.others;else->it.left}}.forEach{r->
-                    OutlinedButton({view="see:"+r.id},Modifier.fillMaxWidth()){Text("${r.name}\n${r.title}\n${r.others}/5명 · ${r.left}일 뒤 마감 · 5명일 때 ${won(r.total/5)}")}
-                }
-        }
         if(view=="create"){
             Text("어떤 강좌를 함께 들을까요?")
             Row{Pick("공개 모집",!private){private=false};Pick("초대 전용",private){private=true}}

@@ -62,6 +62,7 @@ private val icons=mapOf(
 }
 
 @Composable fun BottomNav(vm:TutorModel){
+    if(vm.screen==Screen.Together){WeekNav(vm);return}
     Column{
         HorizontalDivider(color=rule)
         Row(Modifier.fillMaxWidth().height(62.dp),verticalAlignment=Alignment.Bottom){
