@@ -152,10 +152,10 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
                 DeskCard(Modifier.padding(bottom=12.dp)){
                     DeskRow(c.shown.name.ifBlank{"새 크루"},c.shown.work,{DeskBadge(icon=SsaiIcons.Agent,size=48.dp)}){nav.go("crew",c.id)}
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        Badge(if(c.operational)"운영 중 v${c.live?.number}" else if(c.live==null)"초안" else "일시 정지")
-                        if(c.draft!=null&&c.live!=null)Badge("미적용 초안")
+                        Chip(crewLabel(c),if(c.active)Tone.BLUE else Tone.GRAY)
+                        if(c.draft!=null)Chip(crewStatus(c),Tone.ORANGE)
                     }
-                    DeskInfo("연결 ${state.lines.count{l->l.assignments.any{it.crewId==c.id}}}개 · 미완료 ${state.records.count{it.crewId==c.id&&it.pending}}건",Modifier.padding(top=8.dp))
+                    DeskInfo(routes(state,c)+"\n미완료 ${state.records.count{it.crewId==c.id&&it.pending}}건",Modifier.padding(top=8.dp))
                     Row(Modifier.padding(top=12.dp,bottom=11.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         DeskButton("가르치기",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){nav.go("teach",c.id)}
                         DeskButton("자료 ${c.shown.docs.size}개",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){nav.go("materials",c.id)}

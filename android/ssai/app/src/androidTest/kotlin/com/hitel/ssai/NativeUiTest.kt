@@ -157,6 +157,8 @@ class NativeUiTest {
         tap("전체 시험 실행")
         compose.onNodeWithText("전체 다시 시험").assertExists()
         capture("crew-exam-run")
+        // The message at the bottom would otherwise take a tap meant for the button under it.
+        compose.waitUntil(20000){compose.onAllNodesWithText("전체 시험 통과").fetchSemanticsNodes().isEmpty()}
         tap("적용")
         compose.onNodeWithText("적용할 변경 사항").assertExists()
         capture("crew-review")

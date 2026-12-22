@@ -99,9 +99,9 @@ internal enum class Tone(val back:Color,val text:Color){BLUE(Color(0xffeef2ff),C
 
 private fun ruleCondition(r:Rule)=if(r.booking)listOf(r.day,if(r.at.isBlank())"" else r.at+"부터","${r.count}명 ${if(r.max)"이하" else "이상"} 예약").filter{it.isNotBlank()}.joinToString(" ")
     else "‘${r.keyword}’ 문의"
-private fun crewLabel(c:Crew)=c.live?.let{(if(c.active)"운영 중" else "일시정지")+" v${it.number}"}?:"미공개"
-private fun crewStatus(c:Crew)=when{c.draft!=null->if(c.ready())"적용 준비" else if(c.testDay.isNotEmpty())"시험 중" else "초안";c.active->"운영 중";else->"일시정지"}
-private fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}}.joinToString{it.name}.ifBlank{"연결된 경로 없음"}
+internal fun crewLabel(c:Crew)=c.live?.let{(if(c.active)"운영 중" else "일시정지")+" v${it.number}"}?:"미공개"
+internal fun crewStatus(c:Crew)=when{c.draft!=null->if(c.ready())"적용 준비" else if(c.testDay.isNotEmpty())"시험 중" else "초안";c.active->"운영 중";else->"일시정지"}
+internal fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}}.joinToString{it.name}.ifBlank{"연결된 경로 없음"}
 
 @Composable fun CrewScreen(store:SsaiStore,crew:Crew,nav:Navigation,notify:(String)->Unit){
     val s=store.state;val p=crew.shown;var delete by remember{mutableStateOf(false)}
