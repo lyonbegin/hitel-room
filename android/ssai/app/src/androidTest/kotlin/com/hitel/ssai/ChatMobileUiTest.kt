@@ -47,7 +47,16 @@ class ChatMobileUiTest {
         compose.onNodeWithContentDescription("전송").performClick()
     }
     private fun await(text:String){
-        compose.waitUntil(10000){compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
+        try{compose.waitUntil(10000){compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}
+        catch(e:ComposeTimeoutException){
+            // Keep what was on screen and what reached the model, so a failure explains itself.
+            val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.takeScreenshot()?.let{shot->
+                java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"failed-wait.png").outputStream().use{shot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+            }
+            val sent=received.map{it.last().text}
+            throw AssertionError("'$text' did not appear. requests=$sent\n"+compose.onAllNodes(isRoot()).printToString(),e)
+        }
     }
 
     @Test fun replyContinuesWhileAnotherTabIsOpen(){
