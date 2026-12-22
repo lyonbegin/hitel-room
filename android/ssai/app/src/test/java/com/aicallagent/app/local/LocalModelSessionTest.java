@@ -176,4 +176,22 @@ public class LocalModelSessionTest {
         assertEquals("RELEASE_FAILED", session.snapshot().error);
         assertFalse(driver.closed.get());
     }
+
+    private static class Driver implements LocalModelSession.Driver {
+        final CountDownLatch entered = new CountDownLatch(1), finish = new CountDownLatch(1);
+        final AtomicBoolean closed = new AtomicBoolean();
+        boolean block, failLoad;
+        volatile boolean cancelCalled;
+        @Override public void load(File file, boolean gpu) throws Exception {
+            if (failLoad) throw new IllegalStateException();
+            closed.set(false);
+        }
+        @Override public String generate(ReplyRequest request, BooleanSupplier cancelled) throws Exception {
+            entered.countDown();
+            if (block && !finish.await(3, TimeUnit.SECONDS)) throw new IllegalStateException("test stalled");
+            return "어떤 욕실 공사를 원하시나요?";
+        }
+        @Override public void cancel() { cancelCalled = true; }
+        @Override public void close() { closed.set(true); }
+    }
 }
