@@ -160,7 +160,7 @@ private sealed interface HomePop{
     val st=latest?.let{vm.state(it.id)}
     val wrong=vm.samples.find{vm.wrongIndexes(it).isNotEmpty()}
     fun addBook(ref:String){
-        vm.keep(vm.demo.copy(added=(vm.demo.added+ref).distinct()));pop=null;x.classFilter="all";vm.page("my-class")
+        vm.addClass(ref);pop=null;x.classFilter="all";vm.page("my-class")
     }
     LazyColumn(Modifier.fillMaxSize().background(Color.White).testTag("example-home"),contentPadding=PaddingValues(bottom=24.dp)){
         item{

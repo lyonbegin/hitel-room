@@ -227,7 +227,8 @@ class Catalog(context:Context){
 data class Filter(val mode:String="all",val match:String="전체",val book:String="",val docType:String="전체",val docQuery:String="",val docLimit:Int=8,
     val level:String="전체",val grade:String="전체",val term:String="전체",val subject:String="전체",val goal:String="전체",val kind:String="전체",
     val saved:Boolean=false,val q:String="",val limit:Int=24,val selected:String="")
-data class Browse(val subject:String="전체",val goal:String="전체",val type:String="전체",val query:String="",val book:String="0,0")
+data class Browse(val subject:String="전체",val goal:String="전체",val type:String="전체",val query:String="",val book:String="0,0",
+    val course:String="",val rank:String="수학",val period:String="이번 주")
 data class StudyState(val school:String="",val grade:String="",val subject:String="전체",val term:String="전체",val year:String="전체",val exam:String="exam-1",
     val book:String="0,0",val paperSelected:List<String> = emptyList(),val bookSelected:List<String> = emptyList(),val scope:List<Int> = emptyList(),val mix:String="혼합")
 data class Kept(val saved:List<String> = emptyList(),val books:Map<String,String> = emptyMap(),val owned:List<String> = emptyList(),

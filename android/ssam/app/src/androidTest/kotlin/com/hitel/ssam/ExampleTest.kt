@@ -104,4 +104,19 @@ class ExampleTest {
         scroll("return");tag("return");capture("ex-original")
         open("personal-map");capture("ex-map")
     }
+
+    @Test fun exampleLibrary(){
+        run{startExample()}
+        open("books");scroll("rank");capture("ex-books-popular")
+        tag("rank");capture("ex-rank")
+        first("sample-row");capture("ex-sample-preview")
+        ui.onNodeWithText("1:1 쌤 시작",substring=true).assertExists()
+        run{explore.browse=explore.browse.copy(query="수학",type="전체");navigate(Screen.Home);page("results")}
+        capture("ex-results")
+        ui.onNodeWithText("수업").performClick();capture("ex-results-lessons")
+        ui.onAllNodesWithTag("sample-row").onFirst().assertExists()
+        open("books");run{explore.browse=explore.browse.copy(book="0,1");page("book-detail")}
+        scroll("pick-add");tag("pick-add");capture("ex-added")
+        assertTrue("0,1" in model().demo.added)
+    }
 }

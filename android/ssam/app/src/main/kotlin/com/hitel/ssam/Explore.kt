@@ -52,7 +52,8 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
             "books"->Discover(vm)
             "shelf"->Shelf(vm)
             "book-detail"->BookDetail(vm)
-            "preview"->Preview(vm)
+            "preview"->if(vm.explore.example)SamplePreview(vm) else Preview(vm)
+            "rank"->RankPage(vm)
             "results"->Results(vm)
             "my-books"->MyBooks(vm)
             "school"->SchoolHome(vm)
@@ -165,7 +166,7 @@ fun TutorModel.search(q:String){explore.browse=explore.browse.copy(query=q,type=
             if(rail.isEmpty())Para("현재 조건의 특강이 없어요.",14,21,400,Color(0xFF454D61),Modifier.padding(vertical=14.dp))
             TextLink("모든 쌤 과정 보기"){vm.page("academies")}
         }}
-        item{Block("학교 시험 자료"){TextLink("학교정보에서 찾기 ›"){vm.page("school")}}}
+        item{if(x.example)PopularBlocks(vm) else Block("학교 시험 자료"){TextLink("학교정보에서 찾기 ›"){vm.page("school")}}}
     }
 }
 
@@ -211,7 +212,7 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
         item{BookHero(b.book.isbn,b.book.title,b.subject+" · 판본별 연결 단원 예시")}
         item{Block("단원 선택",Modifier){
             course?.units.orEmpty().forEachIndexed{n,u->
-                Column(Modifier.fillMaxWidth().clickable{x.unit=n;vm.page("preview")}){
+                Column(Modifier.fillMaxWidth().clickable{x.unit=n;x.browse=x.browse.copy(course=course?.id.orEmpty());vm.page("preview")}){
                     Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
                         Box(Modifier.size(32.dp).background(webSoft,CircleShape),contentAlignment=Alignment.Center){Word("%02d".format(n+1),12,18,600,webMuted)}
                         Spacer(Modifier.width(12.dp))
@@ -224,9 +225,12 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
         }}
         item{
             Wide("단원 범위 고르기"){x.keepStudy(x.study(p).copy(book=b.ref,scope=emptyList()));vm.page("scope")}
-            Wide("이 교재로 학습에 추가",outline=true){
-                if(b.ref !in x.kept.owned)x.kept=x.kept.copy(owned=x.kept.owned+b.ref)
-                vm.page("my-books")
+            Wide("이 교재로 학습에 추가",Modifier.testTag("pick-add"),outline=true){
+                if(x.example){vm.addClass(b.ref);x.classFilter="all";vm.page("my-class")}
+                else{
+                    if(b.ref !in x.kept.owned)x.kept=x.kept.copy(owned=x.kept.owned+b.ref)
+                    vm.page("my-books")
+                }
             }
         }
         shelfBlock(vm,matched,b.subject,"전체")
@@ -267,11 +271,11 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
     val books=remember(q,s.subject,p){allBooks(catalog).filter{(s.subject=="전체"||it.subject==s.subject)&&(q.isEmpty()||(it.subject+" "+it.book.title).lowercase().contains(q))&&catalog.bookMatches(it.book.title,p)}}
     val exams=remember(q,s.subject,p){catalog.exams.filter{e->(s.subject=="전체"||e.subject==s.subject)&&(q.isEmpty()||listOf(e.school,e.level,e.grade,e.subject,e.year,e.term).joinToString(" ").lowercase().contains(q))
         &&(p==null||e.school==p.school&&e.level==p.level&&e.grade==p.grade)}}
-    val courses=remember(q,s.subject,s.type,p){if(q.isBlank()||s.type !in listOf("전체","쌤"))emptyList() else catalog.searchCourses(q,p,s.subject)}
-    val docs=remember(q,s.subject,s.type,p){if(q.isBlank()||s.type !in listOf("전체","자료"))emptyList() else catalog.searchDocs(q,p,s.subject)}
+    val courses=remember(q,s.subject,s.type,p){if(q.isBlank()||s.type !in listOf("전체",if(x.example)"수업" else "쌤"))emptyList() else catalog.searchCourses(q,p,s.subject)}
+    val docs=remember(q,s.subject,s.type,p){if(q.isBlank()||s.type !in listOf("전체",if(x.example)"문제집" else "자료"))emptyList() else catalog.searchDocs(q,p,s.subject)}
     Page(vm,"통합 검색 결과"){
         item{SearchBar(s.query){vm.explore.browse=s.copy(query=it,type="전체")}}
-        item{Pills(types,s.type,Modifier.padding(bottom=19.dp)){x.browse=s.copy(type=it)}}
+        item{Pills(if(x.example)listOf("전체","문제집","학교족보","수업") else types,s.type,Modifier.padding(bottom=19.dp)){x.browse=s.copy(type=it)}}
         item{Pills(listOf("전체")+catalog.five,s.subject,Modifier.padding(bottom=18.dp)){x.browse=s.copy(subject=it)}}
         item{Muted13("검색어 · ${s.query}"+(if(p!=null)" · ${p.school} ${p.grade}학년 반영" else ""))}
         if(courses.isNotEmpty()){
@@ -282,11 +286,18 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
             item{KbHeading("연결 자료 ${comma(docs.size)}건","모두 보기 ›"){vm.enter(Filter(mode="documents",q=s.query))}}
             items(docs.take(3),key={"d-$it"}){DocCompact(vm,it)}
         }
-        if(s.type=="전체"||s.type=="자료")item{Block("문제집 ${books.size}권"){
+        if(x.example&&(s.type=="전체"||s.type=="수업"))item{
+            val found=vm.sampleMatches(s.subject,q)
+            Block("수업 ${found.size}개"){
+                found.forEach{SampleRow(vm,it)}
+                if(found.isEmpty())Empty("일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.")
+            }
+        }
+        if(s.type=="전체"||s.type==(if(x.example)"문제집" else "자료"))item{Block("문제집 ${books.size}권"){
             books.forEach{BookRow(vm,it)}
             if(books.isEmpty())Empty("일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.")
         }}
-        if(s.type=="전체"||s.type=="학교정보")item{Block("학교 시험 자료 ${exams.size}개"){
+        if(s.type=="전체"||s.type==(if(x.example)"학교족보" else "학교정보"))item{Block("학교 시험 자료 ${exams.size}개"){
             exams.forEach{PaperRow(vm,it,false)}
             if(exams.isEmpty())Empty("일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.")
         }}
@@ -296,7 +307,7 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
 @Composable private fun MyBooks(vm:TutorModel){
     val x=vm.explore;val catalog=x.catalog
     val all=remember{allBooks(catalog)}
-    val owned=(x.kept.ownedIndex.map{"$it,0"}+x.kept.owned).distinct().mapNotNull{ref->all.find{it.ref==ref}}
+    val owned=(x.kept.ownedIndex.map{"$it,0"}+x.kept.owned+(if(x.example)vm.demo.added else emptyList())).distinct().mapNotNull{ref->all.find{it.ref==ref}}
     Column(Modifier.fillMaxSize().background(Color.White)){
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp),verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.height(40.dp).clickable{vm.back()}.testTag("back"),contentAlignment=Alignment.Center){Word("‹ 뒤로",15,22,600,webAccent)}

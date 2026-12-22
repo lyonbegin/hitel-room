@@ -69,6 +69,13 @@ fun TutorModel.resetExample(){
     explore.modal=null;explore.attempt=null
 }
 
+// '이 교재로 학습에 추가'. 웹처럼 과목마다 한 권만 남긴다
+fun TutorModel.addClass(ref:String){
+    val same=ref.substringBefore(',')+","
+    val opened=demo.opened.any{it.startsWith(same)}
+    keep(demo.copy(added=demo.added.filterNot{it.startsWith(same)}+ref,opened=if(opened)(demo.opened+ref).distinct() else demo.opened))
+}
+
 // ── 수업 창 ──
 fun TutorModel.showClass(mode:String,id:String="",pos:Int=0){explore.choice=-1;explore.modal=ClassModal(mode,id,pos)}
 fun TutorModel.study(id:String){

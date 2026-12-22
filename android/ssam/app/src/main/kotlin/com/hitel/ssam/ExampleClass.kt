@@ -153,7 +153,8 @@ private val body=Color(0xFF535968)
         }
         item{
             Row(Modifier.fillMaxWidth().padding(top=20.dp),horizontalArrangement=Arrangement.SpaceBetween){
-                Box(Modifier.heightIn(min=36.dp).clickable{vm.showClass("reset")}.testTag("reset"),contentAlignment=Alignment.Center){Text("예시 데이터 초기화",style=webStyle(12,18,400,webMuted).copy(textDecoration=TextDecoration.Underline))}
+                val used=vm.hasSampleActivity()
+                Box(Modifier.heightIn(min=36.dp).clickable{if(used)vm.showClass("reset") else vm.startExample()}.testTag("reset"),contentAlignment=Alignment.Center){Text(if(used)"예시 데이터 초기화" else "체험 예시 불러오기",style=webStyle(12,18,400,webMuted).copy(textDecoration=TextDecoration.Underline))}
                 Box(Modifier.heightIn(min=36.dp).clickable{vm.navigate(Screen.Home)},contentAlignment=Alignment.Center){Text("홈으로",style=webStyle(12,18,400,webMuted).copy(textDecoration=TextDecoration.Underline))}
             }
             Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){

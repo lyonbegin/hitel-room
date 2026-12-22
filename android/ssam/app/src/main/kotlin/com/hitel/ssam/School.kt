@@ -50,6 +50,12 @@ private fun TutorModel.tutorWith(ids:List<String>,fromBook:Boolean,onSubjects:(L
     val catalog=explore.catalog;val s=explore.study(profile)
     val qs=ids.mapNotNull{picked(catalog,it)}
     if(qs.isEmpty())return
+    // 체험 예시는 창을 거치지 않고 바로 1:1 쌤으로 간다
+    if(explore.example){
+        val q=qs.first()
+        open(Session(name=q.course.title,draft="'${q.unit.name}' 문항을 같이 풀어 주세요.\n"+qs.take(5).joinToString("\n"){it.unit.question}))
+        return
+    }
     val subjects=qs.map{catalog.five[it.course.subject]}.distinct()
     if(subjects.size>1){onSubjects(subjects);return}
     val sources=qs.mapNotNull{q->catalog.exams.find{it.course==q.course.id&&it.id==s.exam}?:catalog.exams.find{it.course==q.course.id}}
