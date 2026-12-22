@@ -30,11 +30,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.*
 
 private val accent=Color(0xFF5055B1)
-private val ink=Color(0xFF171717)
+private val webInk=Color(0xFF171717)
 private val muted=Color(0xFF626262)
 private val rule=Color(0xFFE5E5E5)
 private val tint=Color(0xFFEDF6F2)
-private val soft=Color(0xFFF5F5F5)
+private val webSoft=Color(0xFFF5F5F5)
 
 // 웹과 같은 글꼴: 영문·숫자는 Roboto, 한글은 Noto Sans KR
 @RequiresApi(29)
@@ -59,7 +59,7 @@ private fun family(res:Resources,weight:Int)=cache.getOrPut(weight){
         fontSynthesis=FontSynthesis.None,letterSpacing=(-0.01).em,platformStyle=PlatformTextStyle(includeFontPadding=false),
         lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.None))
 }
-@Composable private fun Word(text:String,size:Int,line:Int,weight:Int=400,color:Color=ink,modifier:Modifier=Modifier){
+@Composable private fun Word(text:String,size:Int,line:Int,weight:Int=400,color:Color=webInk,modifier:Modifier=Modifier){
     Text(text,modifier,style=style(size,line,weight,color),softWrap=false)
 }
 
@@ -117,7 +117,7 @@ private fun DrawScope.face(){
 }
 
 @Composable private fun Thumb(index:Int){
-    Box(Modifier.size(44.dp).background(soft,RoundedCornerShape(8.dp)),contentAlignment=Alignment.Center){
+    Box(Modifier.size(44.dp).background(webSoft,RoundedCornerShape(8.dp)),contentAlignment=Alignment.Center){
         when(index){
             1->Word("Aa",22,22,700,accent)
             2->Glyph("book",accent,28.dp)
@@ -187,9 +187,9 @@ private val books=listOf("기출문제집","수능특강","교과서")
                 Spacer(Modifier.width(8.dp))
                 Word(subtitle,12,14,400,muted)
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(32.dp,40.dp).clickable{dialog="search"}.semantics{contentDescription="공부방 검색"},contentAlignment=Alignment.Center){Glyph("search",ink)}
+                Box(Modifier.size(32.dp,40.dp).clickable{dialog="search"}.semantics{contentDescription="공부방 검색"},contentAlignment=Alignment.Center){Glyph("search",webInk)}
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(32.dp,40.dp).clickable{dialog="help"}.semantics{contentDescription="공동 수강 안내"},contentAlignment=Alignment.Center){Glyph("help",ink)}
+                Box(Modifier.size(32.dp,40.dp).clickable{dialog="help"}.semantics{contentDescription="공동 수강 안내"},contentAlignment=Alignment.Center){Glyph("help",webInk)}
             }
             HorizontalDivider(thickness=1.dp,color=rule)
             Column(Modifier.weight(1f).fillMaxWidth().testTag("together").verticalScroll(rememberScrollState())){
@@ -211,7 +211,7 @@ private val books=listOf("기출문제집","수능특강","교과서")
                         Art(Modifier.align(Alignment.BottomEnd).fillMaxWidth(.39f))
                         Column(Modifier.align(Alignment.CenterStart).padding(16.dp)){
                             listOf(listOf("수강료는 " to false,"함께" to true," 나누고" to false),listOf("AI 과외는 " to false,"1:1로" to true)).forEach{parts->
-                                Text(buildAnnotatedString{parts.forEach{(t,hi)->if(hi)withStyle(SpanStyle(color=accent)){append(t)} else append(t)}},style=style(20,28,700,ink))
+                                Text(buildAnnotatedString{parts.forEach{(t,hi)->if(hi)withStyle(SpanStyle(color=accent)){append(t)} else append(t)}},style=style(20,28,700,webInk))
                             }
                             Spacer(Modifier.height(13.dp))
                             Word("5명 모이면 수강료가 1/5",13,20,400,muted)
