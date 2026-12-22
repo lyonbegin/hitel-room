@@ -80,7 +80,7 @@ class ChatMobileUiTest {
         send("양식 보여줘")
         await("확인")
         compose.onNode(hasSetTextAction() and !hasTestTag("chat-input")).performTextInput("12월 30일")
-        compose.onNodeWithText("확인").performClick()
+        compose.onNodeWithText("확인").performScrollTo().performClick()
         await("받았어요")
         compose.onNodeWithText("선택한 날짜로 계속").assertExists()
         compose.onNodeWithText("Form state",substring=true).assertDoesNotExist()

@@ -1,6 +1,13 @@
 package com.hitel.ssai
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,44 +27,101 @@ import java.time.LocalTime
 @Composable fun ReceiveScreen(store:SsaiStore,nav:Navigation){
     val s=store.state;val l=s.line()
     val records=s.records.filter{it.lineId in s.lines.map{a->a.id}}
-    Page("받기",nav,false,actions={IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}}){
-        Row{TextButton(onClick={}){Text("수신 관리",fontWeight=FontWeight.Bold)};TextButton(onClick={nav.go("records","phone")}){Text("응대 기록")}}
-        Column(Modifier.fillMaxWidth().background(Blue,RoundedCornerShape(24.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Text("전화 대신 받기",color=Color.White.copy(alpha=.8f));Text(if(l.enabled)"AI가 전화를 대신 받아요" else "전화 응대 꺼짐",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Color.White)
-            Text(PreviewPhoneEngine.capability(),fontSize=13.sp,color=Color.White.copy(alpha=.85f))
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                listOf("받은 전화" to records.size,"처리 완료" to records.count{it.closed},"확인 필요" to records.count{it.pending}).forEach{(label,n)->TextButton(onClick={nav.go("records",if(label=="확인 필요")"pending" else "phone")}){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(n.toString(),fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold);Text(label,color=Color.White,fontSize=12.sp)}}}
+    val pending=records.filter{it.pending}
+    var picking by remember{mutableStateOf(false)}
+    DeskPage("받기",nav,listOf("수신 관리" to {},"응대 기록" to {nav.go("records","phone")}),0,right={
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(end=6.dp)){
+            Box(Modifier.size(7.dp).background(Color(0xffdf9a40),CircleShape));Label("체험 모드",12f,500,Color(0xff536362))
+        }
+    }){
+        // Summary card
+        Column(Modifier.fillMaxWidth().padding(top=18.dp,bottom=6.dp)
+            .background(Brush.linearGradient(listOf(Color(0xfff1f5ff),Color(0xffe6eeff))),RoundedCornerShape(23.dp))
+            .border(1.dp,Color(0xffdce6ff),RoundedCornerShape(23.dp)).padding(start=16.dp,end=16.dp,top=19.dp,bottom=15.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Box(Modifier.size(48.dp).background(Blue,RoundedCornerShape(17.dp)),contentAlignment=Alignment.Center){Icon(SsaiIcons.Phone,null,Modifier.size(27.dp),tint=Color.White)}
+                Column(Modifier.weight(1f)){
+                    Label("전화 대신 받기",13f,650,Color(0xff536c9c))
+                    Label(if(l.enabled)"AI가 전화를 대신 받아요" else "전화 응대 꺼짐",21f,780,Color(0xff17376c))
+                }
+            }
+            Label(PreviewPhoneEngine.capability(),12f,550,Color(0xff52668b),Modifier.padding(vertical=13.dp))
+            Row(Modifier.fillMaxWidth().background(Color.White,RoundedCornerShape(16.dp)).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                listOf("받은 전화" to records.size,"처리 완료" to records.count{it.closed},"확인 필요" to pending.size).forEach{(label,n)->
+                    Column(Modifier.weight(1f).heightIn(min=73.dp).clip(RoundedCornerShape(12.dp)).clickable{nav.go("records",if(label=="확인 필요")"pending" else "phone")},
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                        Label(n.toString(),24f,800,if(label=="확인 필요")Color(0xffa15a19) else Blue,line=1.1f)
+                        Label(label,12f,600,Color(0xff566784))
+                    }
+                }
             }
         }
-        if(s.lines.size>1)Select("전화 경로",s.lines,l,{it.name}){v->store.update{it.copy(selectedLineId=v.id)}}
-        CardBlock {
-            Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(l.name,fontWeight=FontWeight.Bold);Hint(l.number.ifBlank{"번호 미등록"})};Switch(l.enabled,{v->store.update{it.putLine(l.copy(enabled=v))}})}
-            Text(l.greeting)
-            Hint(l.receiveWhen.label+" · ARS 번호 선택")
-            Primary("전화 수신 테스트"){nav.go("trial",l.id)}
-            Secondary("전화 설정"){nav.go("line",l.id)}
+        if(s.lines.size>1)Row(Modifier.heightIn(min=64.dp).clickable{picking=true},verticalAlignment=Alignment.CenterVertically){
+            Label(l.name,18f,750);Spacer(Modifier.width(8.dp));Icon(SsaiIcons.Down,"전화 경로 선택",Modifier.size(17.dp))
         }
-        Section("ARS 번호 메뉴")
-        Hint("지정한 번호를 제외한 모든 전화는 아래 메뉴로 안내합니다.")
-        CardBlock{
-            if(l.assignments.isEmpty())Hint("연결한 크루가 없습니다. 크루 없이도 본인 연결 요청과 메시지 접수가 가능합니다.")
-            l.assignments.sortedBy{it.digit}.forEach{a->RowItem("${a.digit}번 · ${a.title}",a.method.label+(if(s.crew(a.crewId)?.operational==true)"" else " · 응대 불가")){nav.go("assignment",a.id)}}
-            Text("0번 · 본인 연결 요청",fontWeight=FontWeight.SemiBold);Hint("요청 기록 접수")
-            if(s.crews.any{it.operational})Primary("번호에 크루 연결"){nav.go("assignment")}
-            else Primary("내 크루 만들기"){nav.go("create")}
-            if(s.crews.isNotEmpty())Secondary("내 크루에서 운영 설정"){nav.tab("crews")}
+        // Phone card
+        Column(Modifier.fillMaxWidth().padding(top=6.dp).background(Color(0xff131b2d),RoundedCornerShape(22.dp)).padding(17.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Label(l.name+" · "+l.number.ifBlank{"번호 미등록"},13f,500,Color(0xffb9dad3),Modifier.weight(1f))
+                Row(Modifier.heightIn(min=36.dp).clip(RoundedCornerShape(25.dp)).background(if(l.enabled)Color(0xff24574e) else Color(0xff32514e))
+                    .toggleable(l.enabled,role=Role.Switch){v->store.update{it.putLine(l.copy(enabled=v))}}.padding(horizontal=11.dp),verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.size(7.dp).background(Color(0xff73e1ab),CircleShape));Spacer(Modifier.width(6.dp))
+                    Label(if(l.enabled)"응대 켜짐" else "응대 꺼짐",12f,650,if(l.enabled)Color(0xffd1f8e8) else Color(0xfff5e3ce))
+                }
+            }
+            Row(Modifier.padding(top=19.dp,bottom=15.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Icon(SsaiIcons.Voice,null,Modifier.padding(top=4.dp).size(20.dp),tint=Color(0xff90e3c9))
+                Label(l.greeting,17f,600,Color.White,line=1.65f)
+            }
+            HorizontalDivider(color=Color(0xff386059))
+            Row(Modifier.fillMaxWidth().heightIn(min=42.dp).clickable{nav.go("line",l.id)},verticalAlignment=Alignment.CenterVertically){
+                Label(l.receiveWhen.label+" · ARS 번호 선택",13f,500,Color(0xffc8e3dd),Modifier.weight(1f))
+                Icon(SsaiIcons.Edit,null,Modifier.size(16.dp),tint=Color(0xffc8e3dd))
+            }
+            Row(Modifier.padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                DeskButton("전화 수신 테스트",Modifier.weight(1f),SsaiIcons.Play,Color.White,Blue){nav.go("trial",l.id)}
+                DeskButton("전화 설정",Modifier.weight(1f),background=Color(0xff26364e),outline=Color(0xff52617a)){nav.go("line",l.id)}
+            }
         }
-        Section("특정 전화번호 예외","추가"){nav.go("exception")}
-        CardBlock{
-            Hint("직접 지정한 번호만 별도로 처리합니다. 저장하지 않은 번호는 모두 ARS로 안내합니다.")
-            if(l.exceptions.isEmpty())Hint("지정한 번호 없음")
-            l.exceptions.forEach{e->RowItem(e.name.ifBlank{e.number},e.number+" · "+(s.crew(e.crewId)?.shown?.name?:e.action.label)+(if(e.enabled)"" else " · 꺼짐"),Icons.Default.Person){nav.go("exception",e.id)}}
-            Secondary("전화번호 예외 추가"){nav.go("exception")}
+        DeskHeading("ARS 번호 메뉴")
+        DeskInfo("지정한 번호를 제외한 모든 전화는 아래 메뉴로 안내합니다.",Modifier.padding(bottom=8.dp))
+        DeskCard{
+            if(l.assignments.isEmpty())DeskZero("연결한 크루가 없습니다.","크루 없이도 본인 연결 요청과 메시지 접수가 가능합니다.")
+            l.assignments.sortedBy{it.digit}.forEach{a->
+                DeskRow(a.digit.toString()+"번 · "+a.title,a.method.label+(if(s.crew(a.crewId)?.operational==true)"" else " · 응대 불가"),{DeskBadge(a.digit.toString())}){nav.go("assignment",a.id)}
+                HorizontalDivider(color=Color(0xffedf1f0))
+            }
+            DeskRow("본인 연결 요청","요청 기록 접수",{DeskBadge("0")},chevron=false)
+            val ready=s.crews.any{it.operational}
+            if(ready)DeskButton("번호에 크루 연결",icon=SsaiIcons.Add){nav.go("assignment")}
+            else DeskButton("내 크루 만들기",icon=SsaiIcons.Add){nav.go("create")}
+            Spacer(Modifier.height(8.dp))
+            if(ready){DeskButton("새 크루 만들기",background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){nav.go("create")};Spacer(Modifier.height(10.dp))}
+            else if(s.crews.isNotEmpty())DeskLink("내 크루에서 운영 설정"){nav.tab("crews")}
+            else Spacer(Modifier.height(4.dp))
         }
-        Section("확인할 전화","전체 기록"){nav.go("records","phone")}
-        CardBlock{val pending=records.filter{it.pending};if(pending.isEmpty())Hint("확인할 전화가 없습니다.");pending.take(3).forEach{RowItem(it.caller.ifBlank{"번호 미입력"},it.status){nav.go("record",it.id)}}}
-        Secondary("추가 전화 경로 설정"){nav.go("line","new")}
-        Hint("실제 통화, 문자 발송과 원격 연결은 아직 지원하지 않습니다. 설정과 시험 결과는 이 기기에 보관됩니다.")
+        DeskHeading("특정 전화번호 예외","추가"){nav.go("exception")}
+        DeskCard{
+            DeskInfo("직접 지정한 번호만 별도로 처리합니다. 저장하지 않은 번호는 모두 ARS로 안내합니다.",Modifier.padding(top=8.dp))
+            if(l.exceptions.isEmpty())DeskZero("지정한 번호 없음")
+            l.exceptions.forEach{e->DeskRow(e.name.ifBlank{e.number},e.number+" · "+(s.crew(e.crewId)?.shown?.name?:e.action.label)+(if(e.enabled)"" else " · 꺼짐"),{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("exception",e.id)}}
+            DeskButton("전화번호 예외 추가",icon=SsaiIcons.Add,background=Color(0xfff1f5ff),color=Blue){nav.go("exception")}
+            Spacer(Modifier.height(8.dp))
+        }
+        DeskHeading("확인할 전화","전체 기록"){nav.go("records","phone")}
+        DeskCard{
+            if(pending.isEmpty())DeskZero("확인할 전화가 없습니다.")
+            pending.take(3).forEach{r->DeskRow(r.caller.ifBlank{"번호 미입력"},r.status+" · "+timeText(r.time)){nav.go("record",r.id)}}
+        }
+        Spacer(Modifier.height(8.dp))
+        DeskLink("추가 전화 경로 설정"){picking=true}
+        DeskInfo("실제 통화, 문자 발송과 원격 연결은 아직 지원하지 않습니다. 설정과 시험 결과는 이 기기에 저장됩니다.")
+    }
+    if(picking)Sheet("수신 경로 선택",{picking=false}){
+        s.lines.forEach{line->ChoiceRow(line.name+" · "+if(line.enabled)line.receiveWhen.label else "응대 꺼짐",if(line.id==l.id)Lucide.Check else null,line.id==l.id){
+            store.update{it.copy(selectedLineId=line.id)};picking=false}}
+        Spacer(Modifier.height(12.dp))
+        DeskButton("새 경로 추가",icon=SsaiIcons.Add){picking=false;nav.go("line","new")}
     }
 }
 @Composable fun LineEditor(store:SsaiStore,nav:Navigation,id:String,notify:(String)->Unit){

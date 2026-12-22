@@ -20,9 +20,8 @@ class NativeUiTest {
         compose.onNodeWithText("SSAI OpenUI 네이티브 렌더러").assertExists()
         compose.onNodeWithContentDescription("뒤로").performClick()
         compose.onNodeWithTag("nav-crews").performClick()
-        compose.onNodeWithText("내 크루 만들기").performScrollTo().performClick()
         compose.onNodeWithText("어떤 문의를 대신 받을까요?").assertExists()
-        compose.onNodeWithText("수학 과외 크루 만들기").performScrollTo().performClick()
+        compose.onNodeWithTag("crew-template-0-0").performScrollTo().performClick()
         compose.onNodeWithText("고객에게 어떤 이름으로 인사할까요? 가게 이름이나 선생님 이름을 알려 주세요.").assertExists()
     }
     @Test fun automaticLiveChatFromHomeAndComposer(){
@@ -82,6 +81,8 @@ class NativeUiTest {
         capture("web-receive")
         compose.onNodeWithTag("nav-crews").performClick()
         capture("web-crews")
+        compose.onNodeWithText("내 크루").performClick()
+        capture("web-crews-mine")
     }
 
     @Test fun actionParity(){
@@ -120,7 +121,7 @@ class NativeUiTest {
     @Test fun createFromReceive(){
         compose.onNodeWithTag("nav-receive").performClick()
         compose.onNodeWithText("내 크루 만들기").performScrollTo().performClick()
-        compose.onNodeWithText("수학 과외 크루 만들기").performScrollTo().performClick()
+        compose.onNodeWithTag("crew-template-0-0").performScrollTo().performClick()
         compose.onNodeWithTag("chat-input").assertExists()
         compose.onNodeWithText("수학 과외 크루 설정 확인").performScrollTo().performClick()
         compose.onNodeWithText("크루 만들고 번호 설정").performScrollTo().performClick()

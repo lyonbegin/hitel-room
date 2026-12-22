@@ -64,6 +64,14 @@ internal object SsaiIcons {
     val Mic by lazy{icon("mic",1.9f,"M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4")}
     val Time by lazy{icon("time",1.9f,"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2")}
     val Camera by lazy{icon("camera",1.9f,"M3 6h5l2-3h4l2 3h5v14H3zm13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0")}
+    // desk.js, used on the receive and crew screens
+    val Edit by lazy{icon("edit",1.8f,"M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4")}
+    val Add by lazy{icon("add",1.8f,"M12 5v14M5 12h14")}
+    val Arrow by lazy{icon("arrow",1.8f,"M4 12h16m-6-6 6 6-6 6")}
+    val Play by lazy{icon("play",1.8f,"M7 4v16l13-8z")}
+    val Voice by lazy{icon("voice",1.8f,"M3 9v6m4-9v12m5-15v18m5-14v10m4-7v4")}
+    val Down by lazy{icon("down",1.8f,"M6 9l6 6 6-6")}
+    val Profile by lazy{icon("profile",1.8f,"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21c0-9 16-9 16 0")}
     /** One icon per home topic, in the order of catalog.json. */
     fun named(key:String):ImageVector = when(key){
         "home"->Home

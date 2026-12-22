@@ -114,7 +114,8 @@ jobs:
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
             if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity,com.hitel.ssai.NativeUiTest#createFromReceive,com.hitel.ssai.NativeUiTest#webParityScreens,com.hitel.ssai.ChatMobileUiTest' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
             adb logcat -d -s AndroidRuntime:E > crash.txt
-            adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence || true
+            adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence > adb-pull.txt 2>&1 || true
+            ls -l evidence || tail -c 2000 adb-pull.txt
             grep -F 'OK (' instrumentation.txt
             adb shell am start -n com.hitel.ssai/.MainActivity
             sleep 2
@@ -128,4 +129,5 @@ jobs:
             instrumentation.txt
             ssai-home.png
             crash.txt
+            adb-pull.txt
             evidence/

@@ -79,7 +79,7 @@ private const val machine="SSAM Reaction"
                 val selected=id==page||page=="chatList"&&id=="chat"
                 val color=if(selected)Blue else if(id=="chat")Color(0xff314ee9) else Color(0xff647087)
                 Column(Modifier.weight(1f).fillMaxHeight().testTag("nav-"+if(id=="chat")"chatList" else id)
-                    .clickable{if(!selected||page=="chatList")select(id)},horizontalAlignment=Alignment.CenterHorizontally,
+                    .clickable{select(id)},horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.Center){
                     Box(Modifier.size(34.dp,31.dp),contentAlignment=Alignment.Center){
                         if(id=="chat")Mark(30.dp)

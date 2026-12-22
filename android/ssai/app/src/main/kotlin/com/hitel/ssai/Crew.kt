@@ -18,25 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable fun CrewsScreen(store:SsaiStore,nav:Navigation){
-    var filter by rememberSaveable{mutableStateOf("전체")}
-    val state=store.state
-    Page("AI 크루",nav,false,actions={IconButton(onClick={nav.go("settings")}){Icon(Icons.Default.Settings,"설정")}}){
-        Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){TextButton(onClick={nav.go("create")}){Text("크루 만들기")};TextButton(onClick={filter="전체"}){Text("내 크루",fontWeight=FontWeight.Bold)};TextButton(onClick={nav.go("records","crew")}){Text("응대 기록")}}
-        if(state.crews.isEmpty()){Section("아직 만든 크루가 없어요");Hint("전화와 채팅으로 고객 문의를 받을 첫 크루를 만들어 보세요.");Primary("내 크루 만들기"){nav.go("create")}}
-        else{
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("전체","운영 중","초안","일시정지","미연결").forEach{f->FilterChip(filter==f,{filter=f},{Text(f)})}}
-            state.crews.filter{c->when(filter){"운영 중"->c.operational;"초안"->c.draft!=null;"일시정지"->c.live!=null&&!c.active;"미연결"->state.lines.none{l->l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}};else->true}}.forEach{c->
-                CardBlock{RowItem(c.shown.name.ifBlank{"새 크루"},c.shown.work,Icons.Default.Person){nav.go("crew",c.id)}
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Badge(if(c.operational)"운영 중 v${c.live?.number}" else if(c.live==null)"초안" else "일시 정지");if(c.draft!=null)Badge("미적용 초안")}
-                    Hint("연결 ${state.lines.count{l->l.assignments.any{it.crewId==c.id}}}개 · 미완료 ${state.records.count{it.crewId==c.id&&it.pending}}건")
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={nav.go("teach",c.id)},modifier=Modifier.weight(1f)){Text("가르치기")};OutlinedButton(onClick={nav.go("materials",c.id)},modifier=Modifier.weight(1f)){Text("자료 ${c.shown.docs.size}개")}}
-                }
-            }
-            Primary("새 크루 만들기"){nav.go("create")}
-        }
-    }
-}
 @Composable fun CrewEditor(store:SsaiStore,nav:Navigation,crew:Crew?,notify:(String)->Unit){
     var p by remember(crew?.id){mutableStateOf(crew?.shown?:Profile())}
     Page(if(crew==null)"크루 만들기" else "프로필 편집",nav){
@@ -202,12 +183,19 @@ import kotlinx.coroutines.withContext
 }
 @Composable fun RecordsScreen(store:SsaiStore,nav:Navigation,kind:String){
     var query by rememberSaveable{mutableStateOf("")};var filter by rememberSaveable{mutableStateOf(if(kind=="pending")"확인 필요" else "전체")}
-    Page("응대 기록",nav){
+    val body:@Composable ColumnScope.()->Unit={
+        Spacer(Modifier.height(10.dp))
         Input("기록 검색",query,{query=it})
-        Row(Modifier.horizontalScroll(rememberScrollState())){listOf("전체","확인 필요","처리 완료").forEach{f->FilterChip(filter==f,{filter=f},{Text(f)})}}
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("전체","확인 필요","처리 완료").forEach{f->Pill(f,filter==f,Blue){filter=f}}}
         val records=store.state.records.filter{r->when(kind){"phone","pending"->r.lineId.isNotBlank();"crew"->r.crewId.isNotBlank();""->true;else->r.crewId==kind}&&(when(filter){"확인 필요"->r.pending;"처리 완료"->r.closed;else->true})&&(r.caller+r.crewName+r.turns.joinToString{it.text}).contains(query,true)}.sortedByDescending{it.time}
-        if(records.isEmpty())Hint("응대 기록이 없습니다.")
+        if(records.isEmpty())DeskZero("응대 기록이 없습니다.")
         records.forEach{r->RowItem(r.crewName.ifBlank{r.caller.ifBlank{"전화 수신"}},r.channel+" · "+r.status+" · "+timeText(r.time),Icons.Default.History){nav.go("record",r.id)}}
+    }
+    when(kind){
+        "phone","pending"->DeskPage("받기",nav,listOf("수신 관리" to {nav.tab("receive")},"응대 기록" to {}),1,content=body)
+        "crew"->DeskPage("AI 크루",nav,crewTabs(nav),2,content=body)
+        else->Page("응대 기록",nav,content=body)
     }
 }
 @Composable fun RecordScreen(store:SsaiStore,record:Record,nav:Navigation,notify:(String)->Unit){
@@ -246,26 +234,4 @@ import kotlinx.coroutines.withContext
         Hint("실제 승인·예약 등록·통지와 통화는 수행하지 않습니다.")
     }
     if(delete)Confirm("기록 삭제","이 상담과 메모를 삭제합니다.",{delete=false}){store.update{it.copy(records=it.records.filterNot{r->r.id==record.id})};nav.back()}
-}
-
-
-@Composable fun CrewBuilderScreen(store:SsaiStore,catalog:Catalog,nav:Navigation,notify:(String)->Unit){
-    var work by rememberSaveable{mutableStateOf("")}
-    var sector by rememberSaveable{mutableStateOf("전체")}
-    Page("AI 크루 만들기",nav){
-        if(nav.stack.any{it.page=="receive"})Badge("받기 · "+store.state.line().name)
-        Section("어떤 문의를 대신 받을까요?")
-        Input("크루에게 맡길 고객 문의",work,{work=it.take(300)},true)
-        Primary("액션에서 내 크루 만들기",work.isNotBlank()){openCrewChat(store,nav,Academy.suggest(work))}
-        Section("업종별 응대 예시")
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            (listOf("전체")+catalog.sectors.map{it.name}).forEach{v->FilterChip(sector==v,{sector=v},{Text(v)})}
-        }
-        catalog.sectors.filter{sector=="전체"||it.name==sector}.forEach{s->
-            Section(s.name)
-            s.templates.forEach{t->CardBlock{RowItem(t.name+" 크루 만들기",t.work,Icons.Default.Person){
-                openCrewChat(store,nav,Academy.suggest(t.work).copy(name=t.name+" 크루",kind=t.kind,keywords=t.keywords))
-            }}}
-        }
-    }
 }

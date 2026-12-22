@@ -66,7 +66,8 @@ internal fun responseTurn(output:String):Turn {
     }
     fun runReply()=replies.run(chat.id)
     fun submit(raw:String,action:String="",value:String="",composer:Boolean=false,label:String?=null) {
-        if(busy||state.preparing)return
+        // Read the session itself: a rendered program may keep the first callback it was given.
+        if(session.busy||state.preparing)return
         val photos=if(composer)state.photos else emptyList<String>()
         val text=raw.trim().ifBlank{if(photos.isEmpty())return else "사진 속 내용을 보고 무엇인지 알려 주세요."}
         val c=current()
@@ -173,6 +174,7 @@ internal fun responseTurn(output:String):Turn {
         return
     }
     val uri=LocalUriHandler.current
+    val send by rememberUpdatedState(follow)
     Column(Modifier.fillMaxWidth().padding(top=6.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("SSAI",fontSize=14.sp,color=Blue,fontWeight=FontWeight.Bold)
         if(t.openUi){
@@ -188,7 +190,7 @@ internal fun responseTurn(output:String):Turn {
                     onAction={e->when(e){
                         is OpenUIActionEvent.ContinueConversation->{
                             // The model gets the form data; the bubble shows only the words on the button.
-                            follow(buildString{
+                            send(buildString{
                                 append(e.message)
                                 e.context?.let{append("\nContext: "+it.toJson())}
                                 e.formState?.takeIf{it.keys.isNotEmpty()}?.let{append("\nForm state: "+it.toJson())}

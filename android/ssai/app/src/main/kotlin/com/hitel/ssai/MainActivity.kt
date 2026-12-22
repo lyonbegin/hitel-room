@@ -71,6 +71,11 @@ class Navigation {
     fun go(page:String,id:String=""){val d=Destination(page,id);if(current!=d)stack=stack+d}
     fun tab(page:String){stack=listOf(Destination(page))}
     fun replaceChat(id:String){stack=stack.dropLast(1)+Destination("chat",id)}
+    /** Moves between sibling tabs of one screen without growing the back stack. */
+    fun swap(page:String,id:String=""){
+        if(current.page in listOf("create","mine","records"))stack=stack.dropLast(1)
+        go(page,id)
+    }
     fun back(){if(stack.size>1)stack=stack.dropLast(1)else tab("home")}
 }
 @Composable internal fun SsaiApp(store:SsaiStore,catalog:Catalog,replies:ReplyController) {
@@ -93,9 +98,16 @@ class Navigation {
         nav.go("chat",next.id)
     }
     BackHandler(enabled=dest.page!="home"||nav.stack.size>1){nav.back()}
-    val root=dest.page in listOf("home","chatList","receive","crews","chat")
+    // The bottom bar stays on the tabbed screens; this is the tab each of them belongs to.
+    val tab=when{
+        dest.page in listOf("home","chatList","receive","crews","chat")->dest.page
+        dest.page in listOf("create","mine")->"crews"
+        dest.page=="records"&&dest.id in listOf("phone","pending")->"receive"
+        dest.page=="records"&&dest.id=="crew"->"crews"
+        else->null
+    }
     Scaffold(containerColor=Color.White,snackbarHost={SnackbarHost(snack)},bottomBar={
-        if(root) ActionNav(dest.page){id->
+        if(tab!=null) ActionNav(tab){id->
             if(id=="chat"){
                 if(dest.page!="chat")openChat("")
             }else nav.tab(id)
@@ -113,7 +125,8 @@ class Navigation {
                 "trial"->TrialScreen(store,nav,dest.id,notify)
                 "records"->RecordsScreen(store,nav,dest.id)
                 "record"->state.records.firstOrNull{it.id==dest.id}?.let{RecordScreen(store,it,nav,notify)}?:Missing(nav)
-                "crews"->CrewsScreen(store,nav)
+                "crews"->if(state.crews.isEmpty())CrewBuilderScreen(store,catalog,nav,notify) else CrewsScreen(store,nav)
+                "mine"->CrewsScreen(store,nav)
                 "create"->CrewBuilderScreen(store,catalog,nav,notify)
                 "createForm"->CrewEditor(store,nav,null,notify)
                 "edit"->state.crew(dest.id)?.let{CrewEditor(store,nav,it,notify)}?:Missing(nav)
