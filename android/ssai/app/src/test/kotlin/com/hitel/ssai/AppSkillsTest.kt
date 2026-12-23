@@ -7,10 +7,10 @@ import org.junit.Test
 class AppSkillsTest {
     /** A pretend phone: screens that lead to one another, a clock that only moves when somebody waits. */
     private class Phone(val app:String,val screens:Map<String,List<UiNode>>,val moves:(String,String,String)->String?):Hands {
-        var at="other";var clock=0L;val pressed=mutableListOf<String>();val typed=mutableListOf<String>();var agree=true;val asked=mutableListOf<String>();var stop="";var fresh=0
+        var at="other";var clock=0L;val pressed=mutableListOf<String>();val typed=mutableListOf<String>();var agree=true;val asked=mutableListOf<String>();var stop=""
         override suspend fun screen()=Screen(if(at=="other")"launcher" else app,screens[at].orEmpty().map{if(it.edit)it.copy(label=typed.lastOrNull()?:it.label) else it})
         private fun go(kind:String,what:String){moves(at,kind,what)?.let{at=it}}
-        override suspend fun open(app:String,fresh:Boolean):String?{if(fresh)this.fresh++;at="home";return this.app}
+        override suspend fun open(app:String):String?{at="home";return this.app}
         override suspend fun link(url:String,app:String):Boolean{go("link",url);return true}
         override suspend fun tap(node:UiNode,long:Boolean):Boolean{pressed.add(node.label);go("tap",node.label.ifBlank{node.id});return true}
         override suspend fun type(node:UiNode,text:String):Boolean{typed.add(text);return true}
@@ -95,6 +95,14 @@ class AppSkillsTest {
         val nobody=talk("엄마","아빠")
         val r=AppRunner(nobody,Script("""{"action":"ask","text":"동생을 찾지 못했어요."}""")).run(dad.copy(values=mapOf("받는 사람" to "동생","내용" to "늦어요")),skill)
         assertEquals(JobStatus.STOPPED,r.status);assertTrue(nobody.pressed.isEmpty())
+    }
+    @Test fun aNameIsFoundAmongLookAlikesWhateverStandsNextToIt()=runBlocking{
+        val skill=AppRunner(talk("엄마 오후 3:12 어디야"),Script(*sending)).run(message).skill!!
+        assertEquals("{받는 사람}",skill.steps[1].mark!!.label)
+        val rows=Screen("k",listOf("아빠친구 어제","아빠 방금 응").flatMapIndexed{i,n->listOf(UiNode(i*2+1,n,"k:id/chat_row",".RelativeLayout","k:id/list",i,tap=true),UiNode(i*2+2,n.substringBefore(' '),"k:id/name",".TextView","k:id/chat_row",0,own=false))})
+        assertEquals("아빠",Skills.find(rows,skill.steps[1].mark!!,mapOf("받는 사람" to "아빠"))!!.label)
+        // Without a separate name line it is not clear which one is meant.
+        assertNull(Skills.find(rows.copy(nodes=rows.nodes.filter{it.tap}),skill.steps[1].mark!!,mapOf("받는 사람" to "아빠")))
     }
     @Test fun refusingStopsBeforeThePress()=runBlocking{
         val phone=talk("엄마").apply{agree=false}

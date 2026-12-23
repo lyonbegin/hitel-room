@@ -199,11 +199,11 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         return Screen(top.packageName?.toString().orEmpty(),nodes)
     }
     private fun info(n:UiNode)=held.getOrNull(n.n-1)
-    override suspend fun open(app:String,fresh:Boolean):String? {
+    override suspend fun open(app:String):String? {
         val pkg=InstalledApps.find(ctx,app)?:return null
         val from=service?:return null
         val intent=ctx.packageManager.getLaunchIntentForPackage(pkg)?:return null
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if(fresh)Intent.FLAG_ACTIVITY_CLEAR_TASK else Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         if(runCatching{from.startActivity(intent)}.isFailure)return null
         return pkg.takeIf{arrives(it)}
     }

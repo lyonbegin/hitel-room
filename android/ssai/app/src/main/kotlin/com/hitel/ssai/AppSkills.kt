@@ -156,8 +156,9 @@ object Skills {
             var sum=0.0;var of=0.0
             fun part(weight:Double,known:Boolean,hit:Double){if(known){of+=weight;sum+=weight*hit}}
             val said=AppTalk.squash(v.label)
-            val words=when{exact.isEmpty()->0.0;said==exact->1.0;said.isNotEmpty()&&(said.contains(exact)||exact.length>3&&said.length>3&&exact.contains(said))->.7;else->0.0}
-            if(mark.slot&&(words==0.0||AppTalk.slots(mark.label).any{!said.contains(AppTalk.squash(values[it].orEmpty()))}))return 0.0
+            val wanted=if(mark.slot)AppTalk.slots(mark.label).map{AppTalk.squash(values[it].orEmpty())} else emptyList()
+            if(mark.slot&&wanted.any{it.isEmpty()||!said.contains(it)})return 0.0
+            val words=when{mark.slot->if(said in wanted||said==exact)1.0 else .7;exact.isEmpty()->0.0;said==exact->1.0;said.isNotEmpty()&&(said.contains(exact)||exact.length>3&&said.length>3&&exact.contains(said))->.7;else->0.0}
             val sameId=mark.id.isNotEmpty()&&v.id==mark.id
             if(!sameId&&words==0.0)return 0.0
             // Rows share one id; without the words it would be a guess which one was meant.
@@ -168,8 +169,14 @@ object Skills {
             return if(of==0.0)0.0 else sum/of
         }
         val best=screen.nodes.filter{!it.edit}.map{it to score(it)}.filter{it.second>=threshold}.sortedByDescending{it.second+(if(it.first.tap).001 else 0.0)}
-        // Two people with the same name: do not guess.
-        if(mark.slot&&best.size>1&&best[0].first.tap&&best[1].first.tap&&best[0].second==best[1].second&&!same(best[0].first.label,best[1].first.label))return null
+        if(mark.slot){
+            // A name must match as a whole. "아빠" is not "아빠친구", and when it is not clear which one is meant, nothing is pressed.
+            val wanted=AppTalk.slots(mark.label).map{AppTalk.squash(values[it].orEmpty())}
+            fun one(all:List<UiNode>)=(if(all.any{it.own})all.filter{it.own} else all).singleOrNull()
+            val whole=screen.nodes.filter{!it.edit&&AppTalk.squash(it.label) in wanted}
+            if(whole.isNotEmpty())return one(whole)?:one(whole.filter{mark.id.isNotEmpty()&&it.id==mark.id||it.anchor.isNotEmpty()&&(it.anchor==mark.id||it.anchor==mark.anchor)})
+            return best.map{it.first}.let{all->all.filter{it.tap}.ifEmpty{all}}.singleOrNull()
+        }
         return best.firstOrNull()?.first
     }
     fun mark(screen:Screen,v:UiNode,values:Map<String,String>,byOrder:Boolean):Mark {
@@ -179,7 +186,8 @@ object Skills {
         val slot=AppTalk.slots(label).isNotEmpty()
         val alike=rows(screen,base)
         val at=alike.indexOfFirst{it.n==v.n}
-        return base.copy(label=label.take(120),slot=slot&&!byOrder,row=alike.size>1,nth=if(byOrder&&at in 0..4)at else -1)
+        // Around a name there are times and previews that change; only the name itself counts.
+        return base.copy(label=if(slot&&!byOrder)AppTalk.slots(label).distinct().joinToString(" "){"{$it}"} else label.take(120),slot=slot&&!byOrder,row=alike.size>1,nth=if(byOrder&&at in 0..4)at else -1)
     }
     /** One thing that was done, with the screen before and after it. */
     data class Done(val step:SkillStep,val before:Int,val after:Int,val confirmed:Boolean=false)
@@ -223,8 +231,8 @@ data class AppAction(val action:String,val node:Int=-1,val text:String="",val no
 /** The phone, as far as this job is concerned. */
 interface Hands {
     suspend fun screen():Screen
-    /** Returns the package that was opened, or null. [fresh] starts the app from its first screen. */
-    suspend fun open(app:String,fresh:Boolean):String?
+    /** Returns the package that was opened, or null. The app starts from its first screen, so a learned job always begins in the same place. */
+    suspend fun open(app:String):String?
     suspend fun link(url:String,app:String):Boolean
     suspend fun tap(node:UiNode,long:Boolean=false):Boolean
     suspend fun type(node:UiNode,text:String):Boolean
@@ -276,18 +284,16 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
     /** Returns null when the whole job has to be worked out again, "" when the steps are through, or the result the model gave. */
     private suspend fun replay(job:AppJob,skill:Skill):String? {
         replaying=true;replayed=true
-        var i=0;var row=0;var repairs=0;var again=false
+        var i=0;var row=0;var repairs=0
         while(i<skill.steps.size){
             check()
             val step=skill.steps[i]
             hands.progress(label(step,job.values),true)
             val next=skill.steps.getOrNull(i+1)
-            when(attempt(job,step,next,i==1)){
+            when(attempt(job,step,next)){
                 Hit.OK->{i++;row=0}
                 Hit.SKIP->i++
                 Hit.MISS->{
-                    // The first control is missing: the app may have opened where it was left. Start it from the beginning once.
-                    if(i==1&&!again&&skill.steps[0].kind=="open"){again=true;done.clear();if(hands.open(job.app,true)!=null){done.add(Skills.Done(skill.steps[0],0,1));settle(0);continue}}
                     if(row>=2||repairs>=5){replaying=false;return null}
                     row++;repairs++;replaying=false
                     val said=think(job,"지난번에는 여기서 \""+label(step,job.values)+"\"을(를) 했는데 지금 화면에서 찾지 못했습니다. 이 단계만 해결하세요. 남은 단계: "+skill.steps.drop(i).take(5).joinToString(" → "){label(it,job.values)})
@@ -304,10 +310,10 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         return ""
     }
     private enum class Hit{OK,SKIP,MISS}
-    private suspend fun attempt(job:AppJob,step:SkillStep,next:SkillStep?,first:Boolean):Hit {
+    private suspend fun attempt(job:AppJob,step:SkillStep,next:SkillStep?):Hit {
         val mark=step.mark
         if(mark==null)return if(act(job,step,null,null))Hit.OK else Hit.MISS
-        val until=hands.now()+if(first)4000 else 8000
+        val until=hands.now()+8000
         while(true){
             check()
             val now=hands.screen()
@@ -358,7 +364,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             "wait"->{hands.progress("화면을 기다리는 중",false);hands.pause(1500);notes.add("잠시 기다림");return null}
             "tap","hold"->{
                 if(node==null){notes.add("n${a.node}은 화면에 없음");stuck++;return null}
-                SkillStep(a.action,Skills.mark(now,node,job.values,a.first),note=AppTalk.template(node.label.ifBlank{a.note}.take(40),job.values))
+                Skills.mark(now,node,job.values,a.first).let{m->SkillStep(a.action,m,note=if(m.slot)m.label else AppTalk.template(node.label.ifBlank{a.note}.take(40),job.values))}
             }
             "type"->{
                 val box=node?.takeIf{it.edit}?:now.nodes.firstOrNull{it.edit&&it.focused}?:now.nodes.singleOrNull{it.edit}
@@ -393,7 +399,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             }
         }
         val ok=when(step.kind){
-            "open"->hands.open(job.app,!replaying)!=null
+            "open"->hands.open(job.app)!=null
             "link"->{val url=AppTalk.fill(step.text,job.values.mapValues{encode(it.value)});url.startsWith("https://")&&hands.link(url,job.app)}
             "tap","hold"->{node?:return false;gate(Caution.of(node,screen),node.label.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold")}
             "type"->{node?:return false;if(node.secret)gate(Caution.Kind.OWNER,"비밀번호 입력");hands.type(node,AppTalk.fill(step.text,job.values))}
