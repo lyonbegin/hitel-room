@@ -64,7 +64,7 @@ object Figures {
         val a=f.args;val n=a.nums()
         fun all(count:Int)=n.size>=count&&n.take(count).all{it!=null}
         fun int(v:Double?)=v!=null&&v==floor(v)
-        fun draws(e:Expr?)=e!=null&&"x" in e.names&&(-40..40).count{e.at(it/4.0).let{y->!y.isNaN()&&abs(y)<1e6}}>8
+        fun draws(e:Expr?)=e!=null&&"x" in e.names&&(-40..40).count{e.at(it/4.0,mapOf("a" to 1.0,"b" to 1.0,"c" to 1.0,"t" to 1.0)).let{y->!y.isNaN()&&abs(y)<1e6}}>8
         return when(f.kind){
             "그래프"->a.firstOrNull()?.substringAfterLast('=')?.takeIf{draws(Expr.of(it))}?.let{Fig(f.kind,listOf(it))}
             "접선"->if(a.size>=2&&draws(Expr.of(a[0].substringAfterLast('=')))&&Expr.of(a[0].substringAfterLast('='))!!.names==setOf("x")){Expr.of(a[1].substringAfterLast('='))?.value()?.takeIf{!it.isNaN()&&abs(it)<=50}?.let{Fig(f.kind,listOf(a[0].substringAfterLast('='),a[1].substringAfterLast('=')))}} else null
