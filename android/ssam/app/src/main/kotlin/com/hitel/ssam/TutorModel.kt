@@ -245,5 +245,5 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO){b?.cancel()}
         change(session.copy(issue="답변을 중지했어요."))
     }
-    override fun onCleared(){running?.cancel();super.onCleared()}
+    override fun onCleared(){reader.close();running?.cancel();super.onCleared()}
 }

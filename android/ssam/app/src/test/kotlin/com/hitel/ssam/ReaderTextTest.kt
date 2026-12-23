@@ -33,4 +33,34 @@ class ReaderTextTest {
         assertEquals(1,out.receipt?.progress)
         assertEquals("root = Col([Text(\"24쪽을 펴요\")])",out.source)
     }
+    @Test fun readsColumnsInOrder(){
+        fun at(text:String,x:Float,y:Float)=text.mapIndexed{i,c->PdfGlyph(c.toString(),x+i*.01f,y,x+.009f+i*.01f,y+.012f)}
+        val lines=listOf(at("A full width heading that crosses the whole page here",.1f,.05f))+(0 until 7).map{at("left line $it.",.1f,.1f+it*.02f)+at("right line $it.",.55f,.1f+it*.02f)}
+        val out=phrases(columns(lines)).map{it.text}
+        assertEquals(listOf("A full width heading that crosses the whole page here")+(0 until 7).map{"left line $it."}+(0 until 7).map{"right line $it."},out)
+        val single=listOf(row("We went to the store. We ran out.",.1f))
+        assertEquals(single,columns(single))
+    }
+    @Test fun findsBrokenText(){
+        assertTrue(readable(listOf(row("우리는 우유를 사러 다시 가게에 갔습니다",.1f))))
+        assertFalse(readable(listOf(row("12",.1f))))
+        assertFalse(readable(listOf(row("abcdefghijklm\uE001\uE002\uE003\uE004\uE005\uE006\uE007",.1f))))
+    }
+    @Test fun epubPathsAndProtection(){
+        assertEquals("OEBPS/img/a b.png",joinPath("OEBPS/text/c1.xhtml","../img/a%20b.png#x"))
+        assertEquals("c1.xhtml",joinPath("content.opf","c1.xhtml"))
+        fun enc(a:String)="<encryption xmlns:enc=\"x\"><enc:EncryptedData><enc:EncryptionMethod Algorithm=\"$a\"/></enc:EncryptedData></encryption>"
+        assertFalse(protectedEpub(enc("http://www.idpf.org/2008/embedding")))
+        assertTrue(protectedEpub(enc("http://www.w3.org/2001/04/xmlenc#aes256-cbc")))
+    }
+    @Test fun speechIsSplitAndCleaned(){
+        assertEquals(listOf("첫 문장이에요. 둘째 문장이에요."),speechPieces("첫 문장이에요. 둘째 문장이에요."))
+        val long=(1..12).joinToString(" "){"이것은 $it 번째로 조금 긴 문장입니다."}
+        assertTrue(speechPieces(long).size>1);assertTrue(speechPieces(long).all{it.length<=140})
+        assertEquals(long,speechPieces(long).joinToString(" "))
+        assertTrue(speechPieces("가".repeat(400)).all{it.length<=140})
+        assertEquals("We blank out of milk.",speechText("We ___ out of milk."))
+        assertEquals("좋아요!",speechText("**좋아요!** 😊"))
+        assertEquals(listOf("en","ko","na"),listOf("Hello","안녕","ran을 써요").map(::speechLanguage))
+    }
 }

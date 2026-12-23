@@ -22,7 +22,7 @@ import java.io.File
 
 // 상자는 쪽 크기를 1로 둔 왼쪽·위·오른쪽·아래
 data class Phrase(val text:String="",val boxes:List<List<Float>> = emptyList())
-data class MyBook(val id:String=uid(),val title:String="",val pages:Int=0,val page:Int=0)
+data class MyBook(val id:String=uid(),val title:String="",val pages:Int=0,val page:Int=0,val kind:String="pdf")
 data class SavedPhrase(val book:String="",val page:Int=0,val at:Int=0,val text:String="",val day:String=today())
 data class BookCard(val book:String?=null,val page:Int=0,val quote:String?=null,val mode:String?=null,val note:String?=null)
 data class CastLine(val who:String="쌤",val at:Int=0,val text:String="")
@@ -48,6 +48,7 @@ fun phrases(lines:List<List<PdfGlyph>>):List<Phrase>{
     }
     var last:List<PdfGlyph>?=null
     for(line in lines){
+        if(line.size==1&&line[0].text=="\n"){flush();last=null;continue}
         val solid=line.filter{it.text.isNotBlank()}
         if(solid.isEmpty())continue
         val whole=line.joinToString(""){it.text}
@@ -55,7 +56,7 @@ fun phrases(lines:List<List<PdfGlyph>>):List<Phrase>{
         if(before!=null){
             val high=before.maxOf{it.b}-before.minOf{it.t}
             val gap=solid.minOf{it.t}-before.maxOf{it.b}
-            if(itemStart.containsMatchIn(whole)||gap>high*1.1f||gap<-high)flush()
+            if(itemStart.containsMatchIn(whole)||gap>high*1.1f||gap<-high*.5f)flush()
         }
         if(text.endsWith("-")&&text.length>1&&text[text.length-2].isLetter())text.setLength(text.length-1)
         else if(text.isNotEmpty())text.append(' ')
@@ -76,6 +77,48 @@ fun phrases(lines:List<List<PdfGlyph>>):List<Phrase>{
     }
     flush()
     return out
+}
+
+// 두 단으로 짠 쪽은 왼쪽 단을 끝까지 읽은 뒤 오른쪽 단을 읽는다
+fun columns(lines:List<List<PdfGlyph>>):List<List<PdfGlyph>>{
+    class Part(val glyphs:List<PdfGlyph>){
+        val l=glyphs.filter{it.text.isNotBlank()}.minOf{it.l};val r=glyphs.filter{it.text.isNotBlank()}.maxOf{it.r}
+    }
+    val rows=lines.map{line->
+        val parts=mutableListOf<Part>();val now=mutableListOf<PdfGlyph>()
+        fun close(){if(now.any{it.text.isNotBlank()})parts.add(Part(now.toList()));now.clear()}
+        var end=-1f
+        for(g in line){
+            if(g.text.isNotBlank()){if(end>=0&&g.l-end>.035f)close();end=g.r}
+            now.add(g)
+        }
+        close();parts
+    }
+    val all=rows.flatten()
+    val best=(35..65).map{it/100f}.map{x->x to all.count{it.l<x-.004f&&it.r>x+.004f}}.filter{(x,cross)->
+        cross<=all.size*.25f&&all.count{it.r<=x+.004f}>=5&&all.count{it.l>=x-.004f}>=5}.let{ok->
+        val least=ok.minOfOrNull{it.second}
+        val same=ok.filter{it.second==least};same.getOrNull(same.size/2)?.first}?:return lines
+    val out=mutableListOf<List<PdfGlyph>>();val left=mutableListOf<List<PdfGlyph>>();val right=mutableListOf<List<PdfGlyph>>()
+    val stop=listOf(PdfGlyph("\n",0f,0f,0f,0f))
+    fun emit(){if(left.isNotEmpty())out+=left;if(left.isNotEmpty()&&right.isNotEmpty())out.add(stop);out+=right;if(left.isNotEmpty()||right.isNotEmpty())out.add(stop);left.clear();right.clear()}
+    for(row in rows){
+        if(row.any{it.l<best-.004f&&it.r>best+.004f}){emit();out.add(row.flatMap{it.glyphs})}
+        else{
+            row.filter{it.r<=best+.004f}.flatMap{it.glyphs}.takeIf{it.isNotEmpty()}?.let(left::add)
+            row.filter{it.r>best+.004f}.flatMap{it.glyphs}.takeIf{it.isNotEmpty()}?.let(right::add)
+        }
+    }
+    emit()
+    return out
+}
+// 글자 정보가 없거나 깨진 쪽인지 본다
+fun readable(lines:List<List<PdfGlyph>>):Boolean{
+    val glyphs=lines.flatten().filter{it.r>it.l}
+    val letters=glyphs.flatMap{it.text.toList()}.filterNot{it.isWhitespace()}
+    if(letters.count{it.isLetterOrDigit()}<12)return false
+    val bad=glyphs.count{it.text.isEmpty()}+letters.count{it=='\uFFFD'||it in '\uE000'..'\uF8FF'||it.isISOControl()}
+    return bad<letters.size*.25f
 }
 
 // 따라 말하기에서 들린 낱말만 표시한다. 발음 점수가 아니다
@@ -122,12 +165,27 @@ private class GlyphReader(private val w:Float,private val h:Float):PDFTextStripp
 }
 object PdfText {
     fun open(file:File):PDDocument=PDDocument.load(file,MemoryUsageSetting.setupTempFileOnly())
-    fun read(doc:PDDocument,page:Int):List<Phrase>{
+    // 글자를 믿을 수 없으면 두 번째 값이 거짓이다
+    fun read(doc:PDDocument,page:Int):Pair<List<Phrase>,Boolean>{
         val p=doc.getPage(page)
         val turned=p.rotation%180!=0
         val r=GlyphReader(if(turned)p.cropBox.height else p.cropBox.width,if(turned)p.cropBox.width else p.cropBox.height)
         r.startPage=page+1;r.endPage=page+1;r.getText(doc)
-        return phrases(r.lines)
+        return phrases(columns(r.lines)) to readable(r.lines)
+    }
+    fun toc(doc:PDDocument):List<TocItem>{
+        val root=doc.documentCatalog.documentOutline?:return emptyList()
+        val at=doc.pages.withIndex().associate{it.value.cosObject to it.index}
+        val out=mutableListOf<TocItem>()
+        fun walk(items:Iterable<com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem>,depth:Int){
+            for(i in items){
+                if(out.size>400)return
+                runCatching{i.findDestinationPage(doc)?.let{at[it.cosObject]}}.getOrNull()?.let{out.add(TocItem(i.title.orEmpty().trim(),it,depth))}
+                if(depth<2)walk(i.children(),depth+1)
+            }
+        }
+        walk(root.children(),0)
+        return out
     }
 }
 
@@ -161,7 +219,14 @@ class Reader(private val vm:TutorModel){
         private set
     var hearing by mutableStateOf(false)
         private set
-    var rate by mutableFloatStateOf(1f)
+    var rate by mutableFloatStateOf(prefs.getFloat("rate",1f))
+        private set
+    fun pace(v:Float){rate=v;prefs.edit().putFloat("rate",v).apply()}
+    var sounds by mutableStateOf(false)
+    var toc by mutableStateOf<List<TocItem>>(emptyList())
+        private set
+    val active get()=playing||preparing
+    val nowLine get()=if(mode=="listen")bubble?.let{it.who+": "+it.tutor}.orEmpty() else phrase(focus)?.text.orEmpty()
     var scrollTo by mutableStateOf<Spot?>(null)
     private var resume:Spot?=null
     private var line=0
@@ -174,6 +239,7 @@ class Reader(private val vm:TutorModel){
     private fun keep(){prefs.edit().putString("books",json.toJson(books)).putString("saved",json.toJson(saved)).apply()}
     fun file(id:String)=File(File(root,id),"book.pdf")
     private fun index(id:String)=File(File(root,id),"text.json")
+    private fun contents(id:String)=File(File(root,id),"toc.json")
     private fun cast(id:String,page:Int)=File(File(root,id),"cast-$page.json")
 
     // ---- 책장
@@ -185,13 +251,23 @@ class Reader(private val vm:TutorModel){
                 val row=withContext(Dispatchers.IO){
                     val dest=file(id).apply{parentFile!!.mkdirs()}
                     app.contentResolver.openInputStream(uri)!!.use{input->dest.outputStream().use(input::copyTo)}
+                    val epub=Epub.isEpub(dest)
                     val name=runCatching{app.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null}}.getOrNull()
-                    MyBook(id,(name?:uri.lastPathSegment.orEmpty()).substringAfterLast('/').removeSuffix(".pdf").removeSuffix(".PDF").ifBlank{"내 책"},count(dest))
+                    val label=(name?:uri.lastPathSegment.orEmpty()).substringAfterLast('/').replace(Regex("\\.(pdf|epub)$",RegexOption.IGNORE_CASE),"").ifBlank{"내 책"}
+                    if(epub){
+                        val source=File(dest.parentFile,"book.epub").also{dest.renameTo(it)}
+                        val made=Epub.build(source,dest)
+                        index(id).writeText(json.toJson(made.texts.withIndex().associate{it.index to it.value}))
+                        contents(id).writeText(json.toJson(made.toc))
+                        MyBook(id,made.title.ifBlank{label},count(dest),kind="epub")
+                    }else MyBook(id,label,count(dest))
                 }
                 add(row);vm.notice="";done(row)
             }catch(e:CancellationException){throw e}
+            catch(e:ProtectedBook){drop(id);vm.notice="서점의 보호(DRM)가 걸린 EPUB은 열 수 없어요."}
             catch(e:SecurityException){drop(id);vm.notice="암호가 걸린 PDF는 열 수 없어요."}
-            catch(e:Exception){drop(id);vm.notice="PDF를 열지 못했어요. 파일을 확인해 주세요."}
+            catch(e:Exception){drop(id);vm.notice="책을 열지 못했어요. PDF나 EPUB 파일인지 확인해 주세요."}
+            catch(e:OutOfMemoryError){drop(id);vm.notice="책이 너무 커서 이 기기에서 열 수 없어요."}
         }
     }
     private fun count(f:File)=ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY).use{fd->PdfRenderer(fd).use{it.pageCount}}.also{require(it>0)}
@@ -208,11 +284,24 @@ class Reader(private val vm:TutorModel){
         vm.viewModelScope.launch{
             try{
                 val stored=withContext(Dispatchers.IO){
-                    index(b.id).takeIf{it.exists()}?.let{f->runCatching{f.bufferedReader().use{json.fromJson<List<List<Phrase>>>(it,object:TypeToken<List<List<Phrase>>>(){}.type)}}.getOrNull()}
+                    index(b.id).takeIf{it.exists()}?.let{f->runCatching{f.bufferedReader().use{json.fromJson<Map<Int,List<Phrase>>>(it,object:TypeToken<Map<Int,List<Phrase>>>(){}.type)}}.getOrNull()}
                 }
-                if(stored!=null){texts[b.id]=stored.withIndex().associate{it.index to it.value};return@launch}
-                val all=(0 until b.pages).map{n->phrasesOf(b,n)}
-                if(books.any{it.id==b.id})withContext(Dispatchers.IO){index(b.id).writeText(json.toJson(all))}
+                if(stored!=null)texts[b.id]=stored+texts[b.id].orEmpty()
+                if(b.kind=="pdf"&&!contents(b.id).exists())gate.withLock{withContext(Dispatchers.IO){
+                    ready();val rows=runCatching{PdfText.toc(document(b))}.getOrDefault(emptyList())
+                    if(file(b.id).exists())contents(b.id).writeText(json.toJson(rows))
+                }}
+                if(book?.id==b.id)loadToc(b)
+                suspend fun store(){val all=texts[b.id]?:return;if(books.any{it.id==b.id})withContext(Dispatchers.IO){index(b.id).writeText(json.toJson(all))}}
+                // 스캔본은 오래 걸리므로 중간중간 저장해 다음에 이어서 한다
+                var made=0
+                for(n in 0 until b.pages){
+                    if(books.none{it.id==b.id})return@launch
+                    if(texts[b.id]?.containsKey(n)==true)continue
+                    phrasesOf(b,n);yield()
+                    if(++made%20==0)store()
+                }
+                if(made>0)store()
             }catch(e:CancellationException){throw e}
             catch(_:Exception){}finally{indexing.remove(b.id)}
         }
@@ -222,7 +311,11 @@ class Reader(private val vm:TutorModel){
         val rows=gate.withLock{
             texts[b.id]?.get(n)?:withContext(Dispatchers.IO){
                 ready()
-                runCatching{document(b).let{PdfText.read(it,n)}}.getOrDefault(emptyList())
+                val (found,sure)=runCatching{PdfText.read(document(b),n)}.getOrDefault(emptyList<Phrase>() to false)
+                if(sure)found else{
+                    val seen=runCatching{Ocr.read(file(b.id),n)}.getOrElse{if(it is CancellationException)throw it;emptyList()}
+                    if(seen.sumOf{it.text.length}>found.sumOf{it.text.length}/2)seen else found
+                }
             }
         }
         if(books.any{it.id==b.id})texts[b.id]=texts[b.id].orEmpty()+(n to rows)
@@ -233,6 +326,12 @@ class Reader(private val vm:TutorModel){
         opened?.let{if(it.first==b.id)return it.second;runCatching{it.second.close()}}
         return PdfText.open(file(b.id)).also{opened=b.id to it}
     }
+    private fun loadToc(b:MyBook){vm.viewModelScope.launch{
+        val rows=withContext(Dispatchers.IO){runCatching{contents(b.id).bufferedReader().use{json.fromJson<List<TocItem>>(it,object:TypeToken<List<TocItem>>(){}.type)}}.getOrNull()}.orEmpty()
+        if(book?.id==b.id)toc=rows
+    }}
+    fun waitingText(n:Int)=book?.let{texts[it.id]?.containsKey(n)!=true}==true
+    fun go(n:Int){pausePlay();mode="";resume=null;focus=null;bubble=null;scrollTo=Spot(n.coerceIn(0,(book?.pages?:1)-1),-1)}
     fun phrasesNow(n:Int)=book?.let{texts[it.id]?.get(n)}.orEmpty()
     fun quoteAt(id:String,n:Int,at:Int)=texts[id]?.get(n)?.getOrNull(at)?.text.orEmpty()
     fun phrase(s:Spot?)=s?.let{phrasesNow(it.page).getOrNull(it.at)}
@@ -249,7 +348,7 @@ class Reader(private val vm:TutorModel){
 
     // ---- 책 펴기와 덮기
     fun open(b:MyBook,at:Int,quote:String="",start:String=""){
-        halt();book=b;prepare(b);focus=null;bubble=null;mode="";resume=null;line=0
+        halt();book=b;toc=emptyList();loadToc(b);prepare(b);focus=null;bubble=null;mode="";resume=null;line=0
         page=at.coerceIn(0,(b.pages-1).coerceAtLeast(0))
         scrollTo=Spot(page,-1)
         vm.viewModelScope.launch{
@@ -260,7 +359,7 @@ class Reader(private val vm:TutorModel){
             when{
                 start=="listen"->listen()
                 n>=0->bubble=Bubble(BubbleKind.Menu,"여기예요. 같이 볼까요?")
-                rows.isEmpty()->bubble=Bubble(BubbleKind.Info,"이 쪽은 그림으로 된 쪽이라 문장을 고를 수 없어요. 아래에서 바로 물어보세요.")
+                rows.isEmpty()->bubble=Bubble(BubbleKind.Info,"이 쪽에서는 글자를 찾지 못했어요. 아래에서 바로 물어보세요.")
             }
         }
     }
@@ -286,7 +385,16 @@ class Reader(private val vm:TutorModel){
 
     // ---- 책 위의 동작
     private fun halt(){job?.cancel();job=null;playing=false;preparing=false;hearing=false;voice?.quiet()}
-    fun pause(){halt()}
+    fun pause(){pausePlay();halt()}
+    fun pausePlay(){if(active){resume=focus?:resume;halt()}}
+    // 이전 문장이나 다음 문장, 팟캐스트에서는 대사 하나를 건너뛴다
+    fun skip(d:Int){
+        val s=focus?:resume?:return
+        when(mode){
+            "listen"->{resume=s;line=(line+d).coerceAtLeast(0);listen(true)}
+            "read"->read(Spot(s.page,(s.at+d).coerceAtLeast(0)))
+        }
+    }
     fun tap(s:Spot?){
         if(playing||preparing||hearing)halt()
         if(vm.busy)return
@@ -371,21 +479,23 @@ class Reader(private val vm:TutorModel){
 
     // ---- 읽어 주기와 듣기
     val canResume get()=mode.isNotEmpty()&&!playing&&!preparing
-    fun toggle(){if(playing||preparing){resume=focus;halt()} else if(mode=="listen")listen(true) else read(resume?:focus)}
+    fun toggle(){if(active)pausePlay() else if(mode=="listen")listen(true) else read(resume?:focus)}
     fun carryOn(){val s=resume;if(mode=="listen")listen(true) else{focus=s?:focus;read(s?:focus)}}
     fun read(start:Spot?=focus){
         val b=book?:return
-        halt();mode="read";playing=true;bubble=null
+        halt();mode="read";playing=true;bubble=null;ReaderService.start(app,this)
         job=vm.viewModelScope.launch{
             var n=start?.page?:page
             var i=start?.at?.coerceAtLeast(0)?:0
             var blank=0
             while(n<b.pages){
+                visible(n)
                 val rows=phrasesOf(b,n)
                 if(rows.isEmpty()&&++blank>=3)break
                 if(rows.isNotEmpty())blank=0
                 while(i<rows.size){
                     val s=Spot(n,i);focus=s;resume=s;scrollTo=s
+                    rows.getOrNull(i+1)?.let{voice?.ahead(it.text,"쌤",rate)}
                     voice?.say(rows[i].text,"쌤",rate)?:delay(400)
                     i++
                 }
@@ -400,12 +510,14 @@ class Reader(private val vm:TutorModel){
         halt()
         val start=if(continued)resume else null
         if(start==null)line=0
-        mode="listen";preparing=true
+        mode="listen";preparing=true;ReaderService.start(app,this)
         job=vm.viewModelScope.launch{
             var n=start?.page?:focus?.page?:page
             try{
                 while(n<b.pages){
+                    visible(n)
                     val rows=phrasesOf(b,n)
+                    if(rows.isEmpty()&&start==null&&n+1<b.pages&&phrasesOf(b,n+1).isNotEmpty()){n++;line=0;continue}
                     if(rows.isEmpty()){bubble=Bubble(BubbleKind.Info,"이 쪽은 글자를 읽을 수 없어서 팟캐스트를 만들 수 없어요.");return@launch}
                     preparing=true
                     if(focus?.page!=n)focus=null
@@ -424,6 +536,7 @@ class Reader(private val vm:TutorModel){
                         val c=script[line]
                         val s=Spot(n,c.at);focus=s;resume=s;scrollTo=s
                         bubble=Bubble(BubbleKind.Cast,c.text,who=c.who)
+                        script.getOrNull(line+1)?.let{voice?.ahead(it.text,it.who,rate)}
                         voice?.say(c.text,c.who,rate)?:delay(400)
                         line++
                     }

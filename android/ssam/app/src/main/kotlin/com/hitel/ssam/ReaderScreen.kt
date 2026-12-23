@@ -173,22 +173,24 @@ private class PdfPages(file:File){
         if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)go() else{pending=go;permit.launch(Manifest.permission.RECORD_AUDIO)}
     }
     val pages by produceState<PdfPages?>(null,b.id){
-        val p=try{withContext(Dispatchers.IO){PdfPages(r.file(b.id))}}catch(e:CancellationException){throw e}catch(_:Exception){vm.notice="PDF를 열지 못했어요.";null}
+        val p=try{withContext(Dispatchers.IO){PdfPages(r.file(b.id))}}catch(e:CancellationException){throw e}catch(_:Exception){vm.notice="책을 열지 못했어요.";null}
         value=p
         try{awaitCancellation()}finally{value=null;p?.close()}
     }
     val list=rememberLazyListState(r.page)
     var zoom by remember{mutableFloatStateOf(1f)}
     val side=rememberScrollState()
+    var contents by remember{mutableStateOf(false)}
+    if(contents)TocSheet(r){contents=false}
     var view by remember{mutableStateOf(IntSize.Zero)}
     Column(Modifier.fillMaxSize().background(Color(0xFFE9ECEB)).testTag("reader")){
         Row(Modifier.fillMaxWidth().height(54.dp).background(Color.White).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton({vm.leaveBook()}){Icon(Icons.Outlined.ChevronLeft,"뒤로")}
-            Column(Modifier.weight(1f)){
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable{contents=true}.semantics{contentDescription="목차와 쪽 이동"}){
                 Text(b.title,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Text("${r.page+1} / ${b.pages}쪽",Modifier.testTag("place"),fontSize=12.sp,lineHeight=16.sp,color=gray)
+                Text("${r.page+1} / ${b.pages}쪽 · 목차",Modifier.testTag("place"),fontSize=12.sp,lineHeight=16.sp,color=gray)
             }
-            Text("${r.rate}배",Modifier.clip(CircleShape).clickable{r.rate=when(r.rate){.8f->1f;1f->1.2f;else->.8f}}.semantics{contentDescription="말하기 속도 ${r.rate}배"}.padding(horizontal=10.dp,vertical=12.dp),fontSize=13.sp,color=gray)
+            IconButton({r.pausePlay();r.sounds=true}){Icon(Icons.Outlined.RecordVoiceOver,"목소리와 속도")}
             IconButton({vm.openChat()}){Icon(Icons.Outlined.ChatBubbleOutline,"1:1 쌤 대화")}
         }
         HorizontalDivider(color=Color(0xFFE3E4E6))
@@ -250,10 +252,13 @@ private class PdfPages(file:File){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                 if(r.playing||r.preparing){
                     Act("멈춤","pause",true){r.toggle()}
-                    Text(if(r.mode=="listen")(if(r.preparing)"팟캐스트를 만드는 중" else "팟캐스트 듣는 중") else "책 읽는 중",fontSize=13.sp,color=gray,modifier=Modifier.padding(start=4.dp))
+                    Act("‹ 이전"){r.skip(-1)};Act("다음 ›"){r.skip(1)}
+                    Text(if(r.mode=="listen")(if(r.preparing)"준비 중" else "듣는 중") else "읽는 중",fontSize=13.sp,color=gray,modifier=Modifier.padding(start=4.dp))
                 }else{
                     Act("책 읽어 주기","read"){r.read(r.focus)}
                     Act("팟캐스트로 듣기","listen"){r.listen()}
+                    if(r.waitingText(r.page))Text("글자를 찾는 중…",fontSize=12.sp,color=gray)
+                    else if(!SuperVoice.ready)Text(if(SuperVoice.progress>=0)"목소리 ${(SuperVoice.progress*100).toInt()}%" else "쌤 목소리 받기 ›",Modifier.clickable{r.sounds=true}.padding(8.dp),fontSize=12.sp,color=green)
                 }
             }
             Row(Modifier.fillMaxWidth().border(1.dp,Color(0xFFBDBDBD),RoundedCornerShape(24.dp)).padding(start=16.dp,end=5.dp,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically){
@@ -278,7 +283,7 @@ private class PdfPages(file:File){
 // ---- 1:1 쌤 대화 안의 교재 카드와 책 고르기
 @Composable fun rememberBookPicker(vm:TutorModel,done:(MyBook)->Unit={}):()->Unit{
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)vm.reader.import(uri,done)}
-    return {runCatching{pick.launch(arrayOf("application/pdf"))}.onFailure{vm.notice="파일 선택 화면을 열 수 없어요."}}
+    return {runCatching{pick.launch(arrayOf("application/pdf","application/epub+zip","application/octet-stream"))}.onFailure{vm.notice="파일 선택 화면을 열 수 없어요."}}
 }
 @Composable fun BookCardView(vm:TutorModel,c:BookCard){
     val pick=rememberBookPicker(vm){vm.openBook(BookCard(it.id,1))}
@@ -289,7 +294,7 @@ private class PdfPages(file:File){
             Icon(Icons.Outlined.MenuBook,null,Modifier.size(20.dp),tint=green);Spacer(Modifier.width(8.dp))
             Text(if(c.mode=="add")"책을 넣으면 함께 볼 수 있어요" else b?.title?:"삭제한 책이에요",fontSize=15.sp,lineHeight=21.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=2)
         }
-        if(c.mode=="add")Act("PDF 파일 추가","card-add",true){pick()}
+        if(c.mode=="add")Act("책 파일 추가","card-add",true){pick()}
         else if(b!=null){
             Small(listOf("${c.page}쪽",c.note.orEmpty()).filter{it.isNotBlank()}.joinToString(" · "))
             if(!c.quote.isNullOrBlank())Text(c.quote,fontSize=15.sp,lineHeight=22.sp,color=ink,maxLines=3,overflow=TextOverflow.Ellipsis)
@@ -305,8 +310,8 @@ private class PdfPages(file:File){
     vm.reader.books.forEach{b->
         Column(Modifier.fillMaxWidth().testTag("mybook")){
             Row(Modifier.fillMaxWidth().clickable{opened();vm.openBook(BookCard(b.id,b.page+1))}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                Icon(Icons.Outlined.PictureAsPdf,null,Modifier.size(24.dp),tint=green);Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)){Para(b.title,16,23,600);Muted13("${b.page+1} / ${b.pages}쪽")}
+                Icon(Icons.Outlined.MenuBook,null,Modifier.size(24.dp),tint=green);Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)){Para(b.title,16,23,600);Muted13(b.kind.uppercase()+" · ${b.page+1} / ${b.pages}쪽")}
                 if(manage)Icon(Icons.Outlined.DeleteOutline,b.title+" 삭제",Modifier.size(40.dp).clip(CircleShape).clickable{asking=b}.padding(9.dp),tint=gray)
             }
             Row(Modifier.padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -322,9 +327,9 @@ private class PdfPages(file:File){
 @Composable fun BookSheet(vm:TutorModel,close:()->Unit){
     val pick=rememberBookPicker(vm){close();vm.openBook(BookCard(it.id,1))}
     Sheet("내 책 펴기",close){
-        if(vm.reader.books.isEmpty())Para("PDF 책을 넣으면 쌤과 함께 읽고 들을 수 있어요.",modifier=Modifier.padding(vertical=10.dp))
+        if(vm.reader.books.isEmpty())Para("PDF나 EPUB 책을 넣으면 쌤과 함께 읽고 들을 수 있어요.",modifier=Modifier.padding(vertical=10.dp))
         BookRows(vm,opened=close)
-        Spacer(Modifier.height(12.dp));Btn("PDF 파일 추가"){pick()}
+        Spacer(Modifier.height(12.dp));Btn("책 파일 추가"){pick()}
         if(vm.notice.isNotEmpty())Muted13(vm.notice,Modifier.padding(top=8.dp))
     }
 }
@@ -334,12 +339,60 @@ private class PdfPages(file:File){
     Block("내 책 파일"){
         Muted13("이 기기에만 저장돼요. 질문하면 고른 문장과 그 쪽의 글이 AI로 전송돼요.")
         BookRows(vm,true)
-        Spacer(Modifier.height(12.dp));BoxBtn("+ PDF 파일 추가",Modifier.testTag("add-book"),size=15,height=42.dp){pick()}
+        Spacer(Modifier.height(12.dp));BoxBtn("+ 책 파일 추가 (PDF·EPUB)",Modifier.testTag("add-book"),size=15,height=42.dp){pick()}
         if(vm.notice.isNotEmpty())Muted13(vm.notice,Modifier.padding(top=8.dp))
     }
     if(r.saved.isNotEmpty())Block("저장한 표현 ${r.saved.size}개"){
         r.saved.take(30).forEach{p->Column(Modifier.fillMaxWidth().clickable{vm.openBook(BookCard(p.book,p.page+1,p.text))}){
             Para(p.text,15,22,modifier=Modifier.padding(top=11.dp));Muted13("${p.page+1}쪽",Modifier.padding(bottom=11.dp));Line3()
         }}
+    }
+}
+
+@Composable private fun TocSheet(r:Reader,close:()->Unit){
+    val b=r.book?:return
+    var number by remember{mutableStateOf("")}
+    var wrong by remember{mutableStateOf(false)}
+    Sheet("목차와 쪽 이동",close){
+        Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedTextField(number,{number=it.filter(Char::isDigit).take(5);wrong=false},Modifier.weight(1f).testTag("page-number"),singleLine=true,isError=wrong,label={Text("쪽 번호 (1~${b.pages})")},
+                keyboardOptions=KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
+            Act("이동","page-go",true){val n=number.toIntOrNull();if(n!=null&&n in 1..b.pages){r.go(n-1);close()} else wrong=true}
+        }
+        if(wrong)Para("1부터 ${b.pages} 사이의 번호를 적어 주세요.",13,20,400,Color(0xFFB3261E))
+        if(r.toc.isEmpty())Muted13("이 책에는 목차 정보가 없어요.",Modifier.padding(vertical=10.dp))
+        r.toc.take(400).forEach{t->Row(Modifier.fillMaxWidth().clickable{r.go(t.page);close()}.padding(start=(t.depth*14).dp,top=11.dp,bottom=11.dp),verticalAlignment=Alignment.CenterVertically){
+            Para(t.title.ifBlank{"제목 없음"},15,22,if(t.depth==0)600 else 400,modifier=Modifier.weight(1f));Word("${t.page+1}쪽",13,20,400,webMuted)
+        }}
+    }
+}
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun SoundSheet(vm:TutorModel,close:()->Unit){
+    val ctx=LocalContext.current
+    val r=vm.reader
+    val scope=rememberCoroutineScope()
+    var trial by remember{mutableStateOf<Job?>(null)}
+    LaunchedEffect(Unit){SuperVoice.check(ctx)}
+    fun hear(who:String){trial?.cancel();trial=scope.launch{runCatching{SuperVoice.play(ctx,if(who=="친구")"우유가 다 떨어져서요!" else "안녕하세요. 같이 읽어 볼까요?",who,r.rate)}}}
+    Sheet("쌤 목소리",close){
+        Para("말하기 속도",16,23,700,modifier=Modifier.padding(top=8.dp,bottom=8.dp))
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){listOf(.8f,.9f,1f,1.1f,1.2f,1.4f).forEach{v->Act("${v}배",strong=r.rate==v){r.pace(v)}}}
+        Spacer(Modifier.height(16.dp))
+        if(SuperVoice.ready){
+            for((who,now) in listOf("쌤" to SuperVoice.teacher,"친구" to SuperVoice.friend)){
+                Para("$who 목소리",16,23,700,modifier=Modifier.padding(top=8.dp,bottom=8.dp))
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){SuperVoice.names.forEachIndexed{n,label->Act(label,strong=n==now){SuperVoice.choose(ctx,who=="친구",n);hear(who)}}}
+            }
+            Muted13("Supertonic 3 · 이 기기 안에서 소리를 만들어요.",Modifier.padding(top=16.dp))
+            TextButton({trial?.cancel();SuperVoice.delete(ctx)}){Text("목소리 지우기 (약 150MB)",color=gray)}
+        }else{
+            Para("더 자연스러운 목소리",16,23,700)
+            Muted13("Supertonic 3 목소리를 한 번 받으면 인터넷 없이 이 기기에서 소리를 만들어요. 받기 전에는 폰의 기본 목소리로 읽어요. 129MB라 와이파이를 권해요.",Modifier.padding(vertical=8.dp))
+            if(SuperVoice.progress>=0){
+                LinearProgressIndicator({SuperVoice.progress},Modifier.fillMaxWidth().padding(vertical=10.dp),color=green)
+                Row(verticalAlignment=Alignment.CenterVertically){Muted13("${(SuperVoice.progress*100).toInt()}%",Modifier.weight(1f));TextButton({SuperVoice.cancelFetch()}){Text("취소")}}
+            }else Btn("쌤 목소리 받기",Modifier.testTag("voice-fetch")){SuperVoice.fetch(ctx)}
+            if(SuperVoice.problem.isNotEmpty())Para(SuperVoice.problem,13,20,400,Color(0xFFB3261E),Modifier.padding(top=8.dp))
+        }
     }
 }

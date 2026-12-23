@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
         if(s.draft!=value.text)value=TextFieldValue(s.draft,TextRange(s.draft.length))
         typing=s.draft.isNotEmpty();delay(700);typing=false
     }
-    LaunchedEffect(vm.busy){if(vm.busy){voice.cancel();if(voice.speaking){voice.tts?.stop();voice.speaking=false}}}
+    LaunchedEffect(vm.busy){if(vm.busy){voice.cancel();if(voice.speaking)voice.hush()}}
     val pose=when {
         voice.listening->7
         voice.speaking->3

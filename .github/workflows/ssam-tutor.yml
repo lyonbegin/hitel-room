@@ -95,7 +95,7 @@ jobs:
   emulator:
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -114,6 +114,8 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          ram-size: 4096M
+          disk-size: 6G
           script: |
             adb shell wm size 780x1688
             adb shell wm density 320

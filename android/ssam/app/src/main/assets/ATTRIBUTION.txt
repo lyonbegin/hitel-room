@@ -2,3 +2,6 @@ SSAM original tutor graphics and motions from tools/education-ssam-a2ui/build-ss
 Compiled by Kabi compiler, Bryl Lim https://github.com/bryllim/kabi-mascot CC BY 4.0, 7dee2abc2320fcc72f08c7064214ba9df84687f5. No Kabi artwork included.
 OpenUI Intelligent UI Android prompt from thesysdev/openui, MIT. Blob 8572298dfbd5cbc529e0b57f9009892045f05f66.
 Noto Sans KR (subset) and Roboto variable fonts from github.com/google/fonts, SIL Open Font License 1.1.
+
+Supertonic 3 voice model: Supertone Inc. Downloaded by the user from the k2-fsa/sherpa-onnx release (MIT licence text in the archive; Supertone publishes the original weights under OpenRAIL-M with use restrictions).
+sherpa-onnx (Apache-2.0), PdfBox-Android (Apache-2.0), Apache Commons Compress (Apache-2.0), jsoup (MIT), ML Kit Korean text recognition (Google APIs Terms of Service).

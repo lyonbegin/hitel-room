@@ -60,7 +60,7 @@ class MainActivity:ComponentActivity(){
             }
         }
     }
-    override fun onStop(){model.reader.pause();model.save();super.onStop()}
+    override fun onStop(){if(!model.reader.active)model.reader.pause();model.save();super.onStop()}
 }
 
 @Composable fun Heading(text:String,size:Int=20){Text(text,fontSize=size.sp,lineHeight=(size+8).sp,fontWeight=FontWeight.Bold,color=ink)}

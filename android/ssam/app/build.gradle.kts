@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -10,8 +12,9 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.4.0-reader"
+        versionCode = 13
+        versionName = "0.5.0-reader"
+        ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a","x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -19,6 +22,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/education").get().asFile)
+}
+// Maven에 없는 공식 Sherpa-ONNX 라이브러리를 고정된 값과 대조해 받는다
+val sherpa = file("libs/sherpa-onnx-2.0.3.aar").also { f ->
+    fun sha() = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+    val want = "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50"
+    if (!f.exists() || sha() != want) {
+        f.parentFile.mkdirs()
+        URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar").toURL().openStream().use { input -> f.outputStream().use { input.copyTo(it) } }
+        check(sha() == want) { "sherpa-onnx checksum mismatch" }
+    }
 }
 val educationAssets by tasks.registering(Exec::class) {
     workingDir(rootProject.projectDir)
@@ -38,6 +51,10 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("com.openui:openui-intelligent-ui:1.3.1")
     implementation("com.google.code.gson:gson:2.13.2")
+    implementation(files(sherpa))
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.jsoup:jsoup:1.18.3")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("app.rive:rive-android:11.17.2")
     testImplementation("junit:junit:4.13.2")

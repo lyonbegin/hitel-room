@@ -23,8 +23,11 @@ class BookVoice(private val ctx:Context){
             override fun onError(id:String?,code:Int){id?.let{waiting.remove(it)}?.resume(Unit)}
         })
     }
+    init{SuperVoice.check(ctx)}
+    fun ahead(text:String,who:String,rate:Float)=SuperVoice.ahead(ctx,text,who,rate)
     suspend fun say(text:String,who:String,rate:Float){
-        val words=text.take(1500)
+        if(SuperVoice.ready)try{SuperVoice.play(ctx,text.take(1500),who,rate);return}catch(e:CancellationException){throw e}catch(e:Exception){android.util.Log.w("SSAM","supertonic",e)}
+        val words=speechText(text.take(1500))
         if(words.isBlank())return
         val silent=(words.length*70L/rate).toLong().coerceIn(900,9000)
         val place=if(hangul(words))Locale.KOREAN else Locale.US
@@ -71,6 +74,6 @@ class BookVoice(private val ctx:Context){
         }
     }
     fun finish(){engine?.stopListening()}
-    fun quiet(){runCatching{tts.stop()}}
+    fun quiet(){SuperVoice.quiet();runCatching{tts.stop()}}
     fun release(){quiet();runCatching{tts.shutdown()};engine?.destroy();engine=null}
 }

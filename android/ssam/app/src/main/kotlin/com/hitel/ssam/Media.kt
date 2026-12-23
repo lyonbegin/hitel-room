@@ -61,13 +61,17 @@ class Voice(val ctx:Context,val vm:TutorModel):RecognitionListener {
     var listening by mutableStateOf(false)
     var speaking by mutableStateOf(false)
     var rms by mutableFloatStateOf(0f)
-    var tts:TextToSpeech?=null
+    private var tts:TextToSpeech?=null
+    private var better:Job?=null
+    private val scope=MainScope()
+    fun hush(){better?.cancel();tts?.stop();speaking=false}
     var ready=false
     var engine:SpeechRecognizer?=null
     private val owner=vm.session.id
     private var active=true
     private val main=android.os.Handler(android.os.Looper.getMainLooper())
     fun initialize(){
+        SuperVoice.check(ctx)
         tts=TextToSpeech(ctx){status->
             if(active&&status==TextToSpeech.SUCCESS){
                 ready=(tts?.setLanguage(Locale.KOREAN)?:-1)>=0
@@ -80,13 +84,18 @@ class Voice(val ctx:Context,val vm:TutorModel):RecognitionListener {
         }
     }
     fun read(text:String){
-        if(speaking){tts?.stop();speaking=false;return}
+        if(speaking){hush();return}
+        if(SuperVoice.ready){
+            val said=spoken(text)
+            if(said.isNotBlank()){speaking=true;better=scope.launch{try{SuperVoice.play(ctx,said.take(3900),"쌤",vm.reader.rate)}catch(e:CancellationException){throw e}catch(e:Exception){vm.notice="목소리를 재생하지 못했어요."};speaking=false}}
+            return
+        }
         if(!ready){vm.notice="기기에서 한국어 음성을 준비할 수 없어요.";return}
         val words=Regex("\"(?:[^\"\\\\]|\\\\.)*\"").findAll(text).mapNotNull{runCatching{json.fromJson(it.value,String::class.java)}.getOrNull()}.filter{it.any{ch->ch in '가'..'힣'}}.joinToString(". ")
         if(words.isNotBlank())speaking=tts?.speak(words.take(3900),TextToSpeech.QUEUE_FLUSH,null,uid())==TextToSpeech.SUCCESS
     }
     fun start(){
-        tts?.stop();speaking=false
+        hush()
         if(!SpeechRecognizer.isRecognitionAvailable(ctx)){vm.notice="이 기기에서 음성 인식을 사용할 수 없어요.";return}
         engine?.destroy()
         engine=SpeechRecognizer.createSpeechRecognizer(ctx).also{it.setRecognitionListener(this)}
@@ -94,7 +103,7 @@ class Voice(val ctx:Context,val vm:TutorModel):RecognitionListener {
         engine?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ko-KR").putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
     }
     fun cancel(){listening=false;engine?.cancel()}
-    fun release(){active=false;cancel();engine?.destroy();tts?.stop();tts?.shutdown()}
+    fun release(){active=false;cancel();engine?.destroy();hush();scope.cancel();tts?.shutdown()}
     override fun onResults(b:Bundle?){
         if(active&&listening&&vm.session.id==owner)b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let{vm.edit((vm.session.draft+" "+it).trim())}
         listening=false
