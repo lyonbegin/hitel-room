@@ -20,7 +20,7 @@ def picture(rows):
     b=io.BytesIO();im.save(b,"JPEG",quality=90);return b.getvalue()
 def card(head,body):
     best=None
-    for scope,text in((1,head),(0,body)):
+    for scope,text in[(1,h) for h in head]+[(0,body)]:
         for c in cards:
             for k in c["keys"]:
                 if k.replace(" ","") in text.replace(" ",""):
@@ -51,10 +51,11 @@ for name,kind,rows in PAGES:
     if want and name not in want:continue
     text="본문:\n"+"\n".join(f"[{i+1}] {r}" for i,r in enumerate(rows))
     a,t1=ask(T[kind],text,picture(rows),1500 if kind=="solve" else 0,3000 if kind=="solve" else 900,.3)
-    c=card(line(a,"주제")+" "+line(a,"원리")+" "+line(a,"조건"),"\n".join(rows))
-    origin="'무엇 때문에 시작됐을까'에는 다음 확인된 사실만 쓴다: "+c["origin"] if c else "연도, 세기, 역사 속 사람 이름, 나라 이름은 쓰지 않는다. 대신 '이런 일이 생길 때'처럼 누구나 겪을 고민으로 시작한다."
+    c=card([line(a,"원리"),line(a,"주제")],"\n".join(rows))
+    origin="'무엇 때문에 시작됐을까'에는 앱이 먼저 이 글을 보여 준다: 「"+c["origin"]+"」 너는 되풀이하지 말고, 그 고민이 지금 이 내용과 어떻게 이어지는지만 쓴다. 다른 연도나 사람 이름은 쓰지 않는다." if c else "연도, 세기, 역사 속 사람 이름, 나라 이름은 쓰지 않는다. '이런 일이 생길 때'처럼 누구나 겪을 고민으로 시작한다."
     back="앞의 원리로 원래 문제를 다시 보고, 답이 왜 그렇게 되는지" if kind=="solve" else "앞의 원리로 원래 내용을 다시 보면 무엇이 보이는지"
-    w,t2=ask(T["write"].replace("{{level}}",levels[level]).replace("{{origin}}",origin).replace("{{back}}",back),"정리된 내용:\n"+a+"\n\n원본:\n"+"\n".join(rows))
+    base="'"+(line(a,"원리") or line(a,"주제"))+"'이 무엇인지, 왜 성립하는지. 눈에 그려지는 쉬운 예 하나와 함께 3~6문장"
+    w,t2=ask(T["write"].replace("{{level}}",levels[level]).replace("{{origin}}",origin).replace("{{back}}",back).replace("{{base}}",base),"정리된 내용:\n"+a+"\n\n원본:\n"+"\n".join(rows))
     s,t3=ask(T["show"],"정리된 내용:\n"+a+"\n\n쉽게 풀어 보기:\n"+w.split("## 아주 쉽게 풀어 보기")[-1].split("##")[0],None,0,120,.2)
     r=f"##### {name} card={c and c['name']} {t1}s {t2}s {t3}s\n--- 1\n{a}\n--- 2\n{w}\n--- 3\n{s}\n"
     (out/(name+".md")).write_text(r);print(r,flush=True)
