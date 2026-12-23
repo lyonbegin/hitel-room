@@ -1,8 +1,10 @@
 package app.hitel.speakeronly;
 
 import static org.junit.Assert.*;
-import com.sun.net.httpserver.HttpServer;
-import java.net.InetSocketAddress;
+import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,17 +33,28 @@ public class CloudSttPartsTest {
   }
   @Test public void longSpeechIsCutSoCaptionsKeepUp(){assertTrue(feed(new SpeechCutter(),sound(25,4000)).size()>=2);}
   @Test public void sendsAWavAndReadsTheText()throws Exception {
-    HttpServer s=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);final String[] got=new String[2];
-    s.createContext("/t",x->{got[0]=new String(x.getRequestBody().readAllBytes(),StandardCharsets.ISO_8859_1);got[1]=x.getRequestHeaders().getFirst("Authorization");
-      byte[] r="{\"text\":\" Can I pay by card? \"}".getBytes(StandardCharsets.UTF_8);x.sendResponseHeaders(200,r.length);x.getResponseBody().write(r);x.close();});
-    s.createContext("/bad",x->{x.sendResponseHeaders(401,-1);x.close();});
-    s.start();
-    try{
-      String base="http://127.0.0.1:"+s.getAddress().getPort();
-      assertEquals("Can I pay by card?",new CloudTranscriber(base+"/t","k","hint").transcribe(SpeechCutter.wav(sound(.1,100))));
+    // One small server: the first request is answered with words, the second is refused.
+    final String[] got={""};
+    try(ServerSocket s=new ServerSocket(0,2,InetAddress.getByName("127.0.0.1"))){
+      Thread t=new Thread(()->{
+        for(String answer:new String[]{"200 OK\r\nContent-Length: 31\r\n\r\n{\"text\":\" Can I pay by card? \"} ","401 Unauthorized\r\nContent-Length: 0\r\n\r\n"})
+          try(Socket c=s.accept()){
+            InputStream in=c.getInputStream();StringBuilder all=new StringBuilder();byte[] x=new byte[65536];
+            while(true){
+              int head=all.indexOf("\r\n\r\n");
+              if(head>0){java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)content-length: (\\d+)").matcher(all);if(m.find()&&all.length()>=head+4+Integer.parseInt(m.group(1)))break;}
+              int n=in.read(x);if(n<0)break;all.append(new String(x,0,n,StandardCharsets.ISO_8859_1));
+            }
+            if(got[0].isEmpty())got[0]=all.toString();
+            c.getOutputStream().write(("HTTP/1.1 "+answer.replaceFirst("\r\n","\r\nConnection: close\r\n")).getBytes(StandardCharsets.UTF_8));c.getOutputStream().flush();
+          }catch(Exception e){return;}
+      });
+      t.start();
+      String base="http://127.0.0.1:"+s.getLocalPort()+"/t";
+      assertEquals("Can I pay by card?",new CloudTranscriber(base,"k","hint").transcribe(SpeechCutter.wav(sound(.1,100))));
       assertTrue(got[0].contains("name=\"model\"")&&got[0].contains("gpt-transcribe")&&got[0].contains("RIFF")&&got[0].contains("call.wav"));
-      assertEquals("Bearer k",got[1]);
-      try{new CloudTranscriber(base+"/bad","k","").transcribe(new byte[2]);fail();}catch(java.io.IOException e){assertEquals("HTTP 401",e.getMessage());}
-    }finally{s.stop(0);}
+      assertTrue(got[0].contains("Bearer k"));
+      try{new CloudTranscriber(base,"k","").transcribe(new byte[2]);fail();}catch(java.io.IOException e){assertEquals("HTTP 401",e.getMessage());}
+    }
   }
 }
