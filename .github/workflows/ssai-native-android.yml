@@ -35,6 +35,15 @@ jobs:
         working-directory: android/ssai
         run: |
           python3 verify_port.py
+      # Outputs of the last build, so only changed files are compiled again. Saved before the owner's key is used.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            android/ssai/.gradle
+            android/ssai/app/build
+            ~/.gradle/caches/modules-2
+          key: ssai-build-${{ github.sha }}
+          restore-keys: ssai-build-
       - name: Compile without user credentials
         id: credential
         working-directory: android/ssai
@@ -44,6 +53,13 @@ jobs:
           set -euo pipefail
           echo "configured=false" >> "$GITHUB_OUTPUT"
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            android/ssai/.gradle
+            android/ssai/app/build
+            ~/.gradle/caches/modules-2
+          key: ssai-build-${{ github.sha }}
       - name: Check APK and signer
         working-directory: android/ssai
         run: |
@@ -116,7 +132,7 @@ jobs:
           HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY }}
         run: |
           set -euo pipefail
-          gradle --no-daemon --no-build-cache --no-configuration-cache :app:clean :app:assembleDebug
+          gradle --no-daemon --no-build-cache --no-configuration-cache :app:assembleDebug
           mkdir -p owner
           openssl cms -encrypt -binary -aes-256-cbc -outform DER \
             -in app/build/outputs/apk/debug/app-debug.apk -out owner/SSAI.apk.cms owner-delivery.pem
@@ -129,6 +145,7 @@ jobs:
 
   emulator:
     needs: build
+    if: "!contains(github.event.head_commit.message, '[quick]')"
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:

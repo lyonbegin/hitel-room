@@ -169,9 +169,10 @@ internal object AppScreenText{fun asks(s:SkillStep)=s.mark?.let{Caution.of(UiNod
     var trying by remember{mutableStateOf("")}
     var heard by remember{mutableStateOf("")}
     val files=remember{Stt.entries.mapNotNull{it.file}+Tts.entries.mapNotNull{it.file}}
-    LaunchedEffect(Unit){while(true){
+    LaunchedEffect(Unit){val stalls=files.associateWith{Stall()};while(true){
         for(f in files){
-            val d=withContext(Dispatchers.IO){download(c,VoicePrefs.job(c,f))}
+            val d=withContext(Dispatchers.IO){VoiceFiles.progress(c,f)}
+            if(stalls.getValue(f).of(VoicePrefs.job(c,f),d))VoiceFiles.direct(c,f)
             if(d?.status==DownloadManager.STATUS_SUCCESSFUL&&working.isEmpty()){
                 working=f.name
                 val r=withContext(Dispatchers.IO){runCatching{VoiceFiles.settle(c,f)}}
@@ -206,17 +207,18 @@ internal object AppScreenText{fun asks(s:SkillStep)=s.mark?.let{Caution.of(UiNod
         }
     }
     @Composable fun Fetch(f:VoiceFile) {
-        val d=remember(tick){download(c,VoicePrefs.job(c,f))}
+        val d=remember(tick){VoiceFiles.progress(c,f)}
+        KeepOn(d?.status==DownloadManager.STATUS_RUNNING)
         val ready=remember(tick){VoiceFiles.path(c,f)!=null}
         when{
             working==f.name->DeskInfo("저장하고 확인하고 있습니다.")
             ready->Row{DeskLink("받은 파일 지우기"){VoiceFiles.delete(c,f);tick++}}
             d!=null&&d.status!=DownloadManager.STATUS_FAILED->{
-                DeskInfo(if(d.status==DownloadManager.STATUS_PAUSED)"와이파이에 연결되면 이어받습니다." else gb(d.done)+" / "+gb(f.bytes))
+                DeskInfo(if(d.status==DownloadManager.STATUS_PAUSED)"연결되면 이어받습니다." else gb(d.done)+" / "+gb(f.bytes))
                 if(d.total>0)LinearProgressIndicator(progress={(d.done.toFloat()/d.total).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=Blue)
                 Row{DeskLink("받기 취소"){VoiceFiles.cancel(c,f);tick++}}
             }
-            else->Row{DeskLink("받기 · "+gb(f.bytes)){if(!VoiceFiles.fetch(c,f))notify("저장 공간이 부족하거나 받기를 시작하지 못했습니다.") else notify("와이파이에서 받기 시작합니다.");tick++}
+            else->Row{DeskLink("받기 · "+gb(f.bytes)){if(!VoiceFiles.fetch(c,f))notify("저장 공간이 부족하거나 받기를 시작하지 못했습니다.") else notify("받기 시작합니다.");tick++}
                 if(d?.status==DownloadManager.STATUS_FAILED){Spacer(Modifier.width(12.dp));Hint("지난번에는 받지 못했습니다.")}}
         }
     }

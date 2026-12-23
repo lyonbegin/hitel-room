@@ -95,18 +95,20 @@ object VoicePrefs {
 
 object VoiceFiles {
     val parts=listOf("duration_predictor.int8.onnx","text_encoder.int8.onnx","vector_estimator.int8.onnx","vocoder.int8.onnx","tts.json","unicode_indexer.bin","voice.bin")
-    private fun incoming(c:Context,f:VoiceFile)=File(c.getExternalFilesDir(null),"voice/"+f.name)
+    internal fun incoming(c:Context,f:VoiceFile)=File(c.getExternalFilesDir(null),"voice/"+f.name)
     private fun home(c:Context,f:VoiceFile)=File(c.noBackupFilesDir,"voice/"+f.name.removeSuffix(".tar.bz2"))
     fun path(c:Context,f:VoiceFile):File?=home(c,f).takeIf{if(f.name.endsWith(".tar.bz2"))File(it,".ready").isFile else it.isFile&&it.length()==f.bytes}
     fun fetch(c:Context,f:VoiceFile):Boolean {
         val folder=c.getExternalFilesDir(null)?:return false
         if(folder.usableSpace<f.bytes*5/2)return false
         incoming(c,f).delete()
-        val r=DownloadManager.Request(Uri.parse(f.url)).setTitle(f.name).setDescription("SSAI 음성").setAllowedOverMetered(false).setAllowedOverRoaming(false)
+        val r=DownloadManager.Request(Uri.parse(f.url)).setTitle(f.name).setDescription("SSAI 음성").setAllowedOverMetered(true).setAllowedOverRoaming(false)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE).setDestinationInExternalFilesDir(c,null as String?,"voice/"+f.name)
         return runCatching{VoicePrefs.setJob(c,f,c.getSystemService(DownloadManager::class.java).enqueue(r))}.isSuccess
     }
-    fun cancel(c:Context,f:VoiceFile){val id=VoicePrefs.job(c,f);if(id>=0)c.getSystemService(DownloadManager::class.java).remove(id);VoicePrefs.setJob(c,f,-1)}
+    fun cancel(c:Context,f:VoiceFile){forget(c,VoicePrefs.job(c,f),incoming(c,f));VoicePrefs.setJob(c,f,-1)}
+    fun direct(c:Context,f:VoiceFile){cancel(c,f);VoicePrefs.setJob(c,f,Direct.ID)}
+    internal fun progress(c:Context,f:VoiceFile)=download(c,VoicePrefs.job(c,f),f.url,incoming(c,f),f.bytes)
     fun delete(c:Context,f:VoiceFile){cancel(c,f);home(c,f).deleteRecursively()}
     /** Checks a finished download and moves it into private storage. Blocking. */
     @Synchronized fun settle(c:Context,f:VoiceFile,from:File=incoming(c,f)) {
@@ -123,7 +125,7 @@ object VoiceFiles {
                 from.inputStream().use{i->part.outputStream().use{i.copyTo(it,65536)}}
                 if(!part.renameTo(to))throw IOException("저장하지 못했어요.")
             }
-        }finally{from.delete();VoicePrefs.setJob(c,f,-1)}
+        }finally{from.delete();Direct.stop(from,true);VoicePrefs.setJob(c,f,-1)}
     }
     private fun unpack(archive:File,to:File) {
         val stage=File(to.path+".part");stage.deleteRecursively();stage.mkdirs()
@@ -253,7 +255,7 @@ private class MlKitEar(h:Hearing,val plus:Boolean):WorkEar(h) {
             when(client.checkStatus()){
                 FeatureStatus.AVAILABLE->Unit
                 FeatureStatus.UNAVAILABLE->throw IOException("이 휴대폰은 이 음성 인식을 지원하지 않아요. 설정 › 음성에서 다른 것을 골라 주세요.")
-                else->client.download().collect{if(it is DownloadStatus.DownloadFailed)throw IOException("한국어 파일을 받지 못했어요. 와이파이를 확인해 주세요.")}
+                else->client.download().collect{if(it is DownloadStatus.DownloadFailed)throw IOException("한국어 파일을 받지 못했어요. 인터넷 연결을 확인해 주세요.")}
             }
             val start=System.nanoTime();val done=StringBuilder()
             val watch=scope.launch{while(!ending&&!quiet(start))delay(150);runCatching{client.stopRecognition()}}

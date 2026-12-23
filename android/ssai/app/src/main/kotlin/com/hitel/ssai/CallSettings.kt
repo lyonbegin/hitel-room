@@ -33,8 +33,9 @@ private fun modelError(code:String)=when(code){
     "MEMORY"->"메모리가 부족합니다. 더 작은 모델을 사용해 주세요.";"TIMEOUT"->"시간이 너무 오래 걸려 중단했습니다.";"LOAD_FAILED"->"모델을 불러오지 못했습니다. CPU 방식이나 다른 모델로 바꿔 보세요."
     else->"모델을 처리하지 못했습니다. ($code)"
 }
-internal data class Download(val status:Int=0,val done:Long=0,val total:Long=0)
-internal fun download(c:Context,id:Long):Download? {
+/** Asks either the system's download or the app's own, see [Direct]. */
+internal fun download(c:Context,id:Long,url:String,to:File,bytes:Long):Download? {
+    if(id==Direct.ID)return if(url.isEmpty())null else Direct.state(url,to,bytes)
     if(id<0)return null
     val manager=c.getSystemService(DownloadManager::class.java)
     return manager.query(DownloadManager.Query().setFilterById(id))?.use{
@@ -43,6 +44,18 @@ internal fun download(c:Context,id:Long):Download? {
             it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)))
     }
 }
+
+internal fun forget(c:Context,id:Long,to:File){if(id>=0)c.getSystemService(DownloadManager::class.java).remove(id);Direct.stop(to,true)}
+/** The system has not begun after a while: it does not accept this connection. */
+internal class Stall{
+    private var id=-1L;private var since=0L
+    fun of(now:Long,d:Download?):Boolean {
+        val waiting=now>=0&&d!=null&&d.done==0L&&(d.status==DownloadManager.STATUS_PENDING||d.status==DownloadManager.STATUS_PAUSED)
+        if(!waiting||now!=id){id=if(waiting)now else -1;since=SystemClock.elapsedRealtime();return false}
+        return SystemClock.elapsedRealtime()-since>10_000
+    }
+}
+@Composable internal fun KeepOn(on:Boolean){val v=androidx.compose.ui.platform.LocalView.current;DisposableEffect(on){v.keepScreenOn=on;onDispose{v.keepScreenOn=false}}}
 
 /** Which model does what, and the models kept on this phone. */
 @Composable fun ModelScreen(nav:Navigation,notify:(String)->Unit) {
@@ -62,7 +75,11 @@ internal fun download(c:Context,id:Long):Download? {
     // The phone holds the model while it waits for calls, so it cannot be swapped underneath it.
     val held=runtime?.callOwned()==true
     val busy=snapshot?.busy==true
+    fun target(name:String)=File(context.getExternalFilesDir(null),"models/$name")
+    fun direct(){val name=CallPrefs.downloadName(context);forget(context,CallPrefs.download(context),target(name));CallPrefs.setDownload(context,Direct.ID,name)}
+    KeepOn(loading?.status==DownloadManager.STATUS_RUNNING)
     LaunchedEffect(runtime){
+        val stall=Stall()
         while(true){
             if(runtime!=null){
                 snapshot=runtime.snapshot()
@@ -70,16 +87,16 @@ internal fun download(c:Context,id:Long):Download? {
                 chosen=choices()
             }
             val id=CallPrefs.download(context)
-            loading=withContext(Dispatchers.IO){download(context,id)}
+            loading=withContext(Dispatchers.IO){CallPrefs.downloadName(context).let{n->val o=ModelCatalog.of(n);download(context,id,o?.url.orEmpty(),target(n),o?.bytes?:0)}}
             val name=CallPrefs.downloadName(context)
+            if(stall.of(id,loading))direct()
             if(loading?.status==DownloadManager.STATUS_SUCCESSFUL&&runtime!=null&&!runtime.callOwned()&&!runtime.snapshot().busy){
                 val file=File(context.getExternalFilesDir(null),"models/$name")
                 val present=models.any{it.name==name&&it.bytes==file.length()}
                 if(file.exists()&&!present&&runtime.snapshot().error.isEmpty())runtime.importSelectedModel({file.inputStream()},file.length(),name)
                 else{
                     if(present)notify("모델을 사용할 준비가 됐습니다. 위에서 어디에 쓸지 골라 주세요.")
-                    file.delete()
-                    context.getSystemService(DownloadManager::class.java).remove(id)
+                    forget(context,id,file)
                     CallPrefs.setDownload(context,-1,"")
                 }
             }
@@ -153,14 +170,16 @@ internal fun download(c:Context,id:Long):Download? {
             val d=loading
             if(d!=null&&d.status!=DownloadManager.STATUS_SUCCESSFUL){
                 NoteBox(ModelCatalog.title(CallPrefs.downloadName(context))+" · "+when(d.status){
-                    DownloadManager.STATUS_PAUSED->"대기 중 · 와이파이에 연결되면 이어받습니다."
+                    DownloadManager.STATUS_PAUSED->"연결을 기다리는 중 · 연결되면 이어받습니다."
                     DownloadManager.STATUS_FAILED->"받지 못했습니다. 로그인이 필요한 모델이면 받는 곳을 열어 직접 받아 주세요."
                     else->if(d.total>0)gb(d.done)+" / "+gb(d.total) else "시작하는 중"
                 })
                 if(d.total>0)LinearProgressIndicator(progress={(d.done.toFloat()/d.total).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=Blue)
                 if(d.status==DownloadManager.STATUS_FAILED)ModelCatalog.of(CallPrefs.downloadName(context))?.let{o->Secondary("받는 곳 열기"){runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(o.page)))}}}
+                if(d.status!=DownloadManager.STATUS_RUNNING&&CallPrefs.download(context)>=0)Secondary("앱에서 직접 받기"){direct()}
+                if(CallPrefs.download(context)==Direct.ID)Hint("앱이 직접 받고 있습니다. 다 받을 때까지 이 화면을 켜 두세요. 끊겨도 받은 곳부터 이어받습니다.")
                 Secondary(if(d.status==DownloadManager.STATUS_FAILED)"닫기" else "받기 취소"){
-                    context.getSystemService(DownloadManager::class.java).remove(CallPrefs.download(context))
+                    forget(context,CallPrefs.download(context),target(CallPrefs.downloadName(context)))
                     CallPrefs.setDownload(context,-1,"");loading=null
                 }
             }else if(d==null){
@@ -173,16 +192,16 @@ internal fun download(c:Context,id:Long):Download? {
                         else{
                             File(folder,"models/"+o.file).delete()
                             val request=DownloadManager.Request(Uri.parse(o.url)).setTitle(o.title).setDescription("SSAI 모델")
-                                .setAllowedOverMetered(false).setAllowedOverRoaming(false)
+                                .setAllowedOverMetered(true).setAllowedOverRoaming(false)
                                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                 .setDestinationInExternalFilesDir(context,null,"models/"+o.file)
                             runCatching{context.getSystemService(DownloadManager::class.java).enqueue(request)}
-                                .onSuccess{CallPrefs.setDownload(context,it,o.file);notify("와이파이에서 받기 시작합니다. 다 받으면 이 화면을 다시 열어 주세요.")}
+                                .onSuccess{CallPrefs.setDownload(context,it,o.file);notify("받기 시작합니다. 다 받으면 이 화면을 다시 열어 주세요.")}
                                 .onFailure{notify("받기를 시작하지 못했습니다.")}
                         }
                     }
                 }
-                Hint("와이파이에서만 받습니다. 다 받은 뒤 이 화면을 열면 저장과 확인을 마칩니다. 모델은 Hugging Face에서 받으며 모델마다 사용 조건이 다릅니다.")
+                Hint("와이파이가 아니어도 받습니다. 모바일 데이터면 요금이 나올 수 있습니다. 다 받은 뒤 이 화면을 열면 저장과 확인을 마칩니다. 모델은 Hugging Face에서 받으며 모델마다 사용 조건이 다릅니다.")
             }
             Secondary("폰에 있는 모델 파일 불러오기",!busy&&!held){pick.launch(arrayOf("*/*"))}
             Hint("확장자가 .litertlm인 LiteRT-LM 모델을 사용할 수 있습니다.")
