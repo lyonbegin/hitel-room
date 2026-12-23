@@ -78,7 +78,7 @@ object AppTalk {
     /** Puts the slot names back where a value stands. Very short values count only when they are the whole text. */
     fun template(text:String,values:Map<String,String>)=values.entries.sortedByDescending{it.value.length}.fold(text){t,(k,v)->
         if(t.trim().equals(v,true))"{$k}" else if(v.length>1)t.replace(v,"{$k}",true) else t}
-    fun slots(text:String)=Regex("\\{([^{}]+)}").findAll(text).map{it.groupValues[1]}.toList()
+    fun slots(text:String)=Regex("\\{([^\\{\\}]+)\\}").findAll(text).map{it.groupValues[1]}.toList()
     fun squash(s:String)=s.lowercase().replace(Regex("[\\s\\p{P}]+"),"")
 
     // Words that join a second request, or turn the first one around. A learned job must not swallow them.
@@ -88,7 +88,7 @@ object AppTalk {
         val names=slots(phrase)
         if(names.size!=names.distinct().size)return null
         val pattern=StringBuilder("^\\s*")
-        phrase.trim().trimEnd('.','!','?','~',' ').split(Regex("(?=\\{)|(?<=})")).filter{it.isNotEmpty()}.forEach{part->
+        phrase.trim().trimEnd('.','!','?','~',' ').split(Regex("(?=\\{)|(?<=\\})")).filter{it.isNotEmpty()}.forEach{part->
             if(part.startsWith("{"))pattern.append("(.+?)")
             else pattern.append(part.filterNot{it.isWhitespace()}.map{Regex.escape(it.toString())}.joinToString("\\s*","\\s*","\\s*"))
         }

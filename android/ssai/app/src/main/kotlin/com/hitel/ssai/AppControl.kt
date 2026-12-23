@@ -338,7 +338,7 @@ object AppCenter {
             val r=try{withContext(Dispatchers.Default){AppRunner(hands,brain(app),if(small>=60000)9000 else (small/6).coerceIn(900,3500),if(small>=60000)300_000 else 900_000).run(job,skill)}}
                 catch(e:CancellationException){Outcome(JobStatus.STOPPED,"멈췄어요.")}
                 catch(e:IOException){Outcome(JobStatus.FAILED,e.message?.takeIf{it.isNotBlank()}?:"AI에 연결하지 못했어요.")}
-                catch(e:Exception){Outcome(JobStatus.FAILED,"앱을 조작하는 중에 문제가 생겨 멈췄어요.")}
+                catch(e:Exception){android.util.Log.w("AppCenter","JOB_FAILED",e);Outcome(JobStatus.FAILED,"앱을 조작하는 중에 문제가 생겨 멈췄어요.")}
             finish(chatId,job,skill,r)
         }
     }
