@@ -36,7 +36,6 @@ class FaceTest {
         compose.onNodeWithText("얼굴 보이며 이어받기").performScrollTo().assertIsDisplayed();rest(500);shot("call-waiting")
         compose.runOnUiThread{CallCenter.preview(null);FaceCall.preview(null)}
     }
-    }
     @Test fun faceReachesABrowser(){
         val relay=InstrumentationRegistry.getArguments().getString("relay");assumeTrue(relay!=null)
         FaceCall.relay=relay!!
