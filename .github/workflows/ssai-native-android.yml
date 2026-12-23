@@ -284,6 +284,7 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -qq fonts-noto-cjk
           npm install --no-save --prefix android/ssai/face/test playwright-core@1.56.0
       - uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -9,4 +9,4 @@ node emulator.mjs; S=$?
 wait $A; kill $R; cat instrumentation-face.txt | tail -30
 adb logcat -d -s SsaiFace FaceTest AndroidRuntime:E > face-log.txt; tail -60 face-log.txt
 adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence > /dev/null 2>&1
-grep -F 'OK (1 test)' instrumentation-face.txt && [ $S = 0 ]
+grep -F 'OK (2 tests)' instrumentation-face.txt && [ $S = 0 ]

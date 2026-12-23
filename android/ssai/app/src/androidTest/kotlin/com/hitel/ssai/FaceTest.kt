@@ -17,7 +17,26 @@ class FaceTest {
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
     private val inst=InstrumentationRegistry.getInstrumentation()
     private fun shot(name:String){inst.uiAutomation.takeScreenshot()?.let{b->File(compose.activity.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,90,it)}}}
-    private fun until(what:String,ms:Long,test:()->Boolean){val end=SystemClock.elapsedRealtime()+ms;while(!test()){assertTrue(what+" "+FaceCall.state,SystemClock.elapsedRealtime()<end);Thread.sleep(200)}}
+    private fun until(what:String,ms:Long,test:()->Boolean){val end=SystemClock.elapsedRealtime()+ms;while(!test()){assertTrue(what+" "+FaceCall.state,SystemClock.elapsedRealtime()<end);compose.waitForIdle();Thread.sleep(200)}}
+    private fun rest(ms:Long){val end=SystemClock.elapsedRealtime()+ms;until("",ms+5000){SystemClock.elapsedRealtime()>end}}
+    @Test fun aNumberIsSetToVideo(){
+        val store=androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store
+        val crew=Crew(id="c",draft=null,live=Version(1,Profile(name="강남점 예약 AI",work="예약")),active=true)
+        compose.runOnUiThread{store.update{it.putCrew(crew).putLine(it.line().copy(assignments=listOf(Assignment(digit=1,crewId="c",method=Method.PHONE,title="예약 문의"))))}}
+        compose.onNodeWithTag("nav-receive").performClick()
+        compose.onNodeWithText("번호 추가").performScrollTo().performClick()
+        rest(700);shot("number-ai")
+        compose.onNodeWithText("영상 상담").performClick()
+        compose.onAllNodesWithText("선택해 주세요")[0].performClick();compose.onNodeWithText("7번").performClick()
+        rest(500);shot("number-video")
+        compose.onNodeWithText("번호 연결 저장").performScrollTo().performClick()
+        compose.waitUntil(5000){store.state.line().assignments.any{it.digit==7&&it.video}}
+        compose.onNodeWithText("7번 · 영상 상담").performScrollTo().assertIsDisplayed();rest(500);shot("number-list")
+        compose.runOnUiThread{CallCenter.preview(LiveCall(true,"010-1234-5678",CallStatus.TALKING,listOf(Turn("assistant","안녕하세요."),Turn("user","7번 영상 상담이요"))));FaceCall.preview(FaceState("010-1234-5678","01012345678","https://example/s/abc",fromMenu=true,relay=true,sent=LinkSent.YES))}
+        compose.onNodeWithText("얼굴 보이며 이어받기").performScrollTo().assertIsDisplayed();rest(500);shot("call-waiting")
+        compose.runOnUiThread{CallCenter.preview(null);FaceCall.preview(null)}
+    }
+    }
     @Test fun faceReachesABrowser(){
         val relay=InstrumentationRegistry.getArguments().getString("relay");assumeTrue(relay!=null)
         FaceCall.relay=relay!!
@@ -29,7 +48,11 @@ class FaceTest {
         until("camera",30000){FaceCall.state?.live==true}
         Log.i("FaceTest","URL "+FaceCall.state!!.url)
         until("browser shows the picture",180000){FaceCall.state?.playing==true}
-        Thread.sleep(4000);shot("face-live")
+        rest(3000);shot("face-live")
+        compose.onNodeWithText("상대방이 보고 있어요").assertExists();compose.onNodeWithTag("face-preview").assertExists()
+        compose.onNodeWithText("영상 끝내기").performScrollTo();rest(500);shot("face-live-below")
+        compose.onNodeWithText("가면").performScrollTo().performClick();rest(1500);shot("face-mask")
+        assertTrue(FaceCall.state?.live==true)
         // The call screen covers SSAI in a real call; the picture has to go on.
         inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         Log.i("FaceTest","BEHIND");Thread.sleep(20000)
