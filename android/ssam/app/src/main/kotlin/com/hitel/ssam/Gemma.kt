@@ -52,7 +52,7 @@ object Gemma {
     }
     fun now()=offers.find{it.id==chosen&&ready[it.id]==true}
     fun choose(c:Context,id:String){if(ready[id]!=true)return;chosen=id;prefs(c).edit().putString("chosen",id).apply()}
-    fun useCpu(c:Context,on:Boolean){cpuOnly=on;prefs(c).edit().putBoolean("cpu",on).putBoolean("gpuFailed",false).apply();GemmaEngine.close()}
+    fun useCpu(c:Context,on:Boolean){cpuOnly=on;prefs(c).edit().putBoolean("cpu",on).putBoolean("gpuFailed",false).putBoolean("gpuGood",false).apply();GemmaEngine.close()}
     fun held(c:Context,o:GemmaOffer)=part(c,o).length()/o.bytes.toFloat()
     /** 폰에 표시된 메모리(GB). 시스템은 조금 적게 알려 준다 */
     fun memory(c:Context)=ActivityManager.MemoryInfo().let{c.getSystemService(ActivityManager::class.java).getMemoryInfo(it);ceil(it.totalMem/1073741824.0).toInt()}
@@ -134,6 +134,9 @@ object Gemma {
         return !cpuOnly&&!p.getBoolean("gpuFailed",false)
     }
     internal fun trying(c:Context,on:Boolean){prefs(c).edit().putBoolean("trying",on).commit()}
+    /** 이 폰의 그래픽 칩이 답을 끝까지 낸 적이 있는지 */
+    internal fun gpuGood(c:Context)=prefs(c).getBoolean("gpuGood",false)
+    internal fun gpuWorked(c:Context){if(!gpuGood(c))prefs(c).edit().putBoolean("gpuGood",true).putBoolean("trying",false).commit()}
     internal fun gpuFailed(c:Context){prefs(c).edit().putBoolean("gpuFailed",true).putBoolean("trying",false).commit()}
 }
 
@@ -179,7 +182,14 @@ object GemmaEngine {
         }
         engine=e;loaded=o.id;gpu=onGpu
     }
-    private fun run(c:Context,o:GemmaOffer,q:GemmaAsk,on:()->Boolean):String{
+    private fun run(c:Context,o:GemmaOffer,q:GemmaAsk,on:()->Boolean):String=try{once(c,o,q,on)}catch(e:Exception){
+        if(!gpu||!on()||e is GemmaDown)throw e
+        // 열리기는 하는데 답을 못 내는 그래픽 칩은 CPU로 바꾸고, 잘 되던 폰이면 다시 열어 한 번 더 한다
+        android.util.Log.w("SSAM","gemma gpu answer",e)
+        if(!Gemma.gpuGood(c))Gemma.gpuFailed(c)
+        drop();once(c,o,q,on)
+    }
+    private fun once(c:Context,o:GemmaOffer,q:GemmaAsk,on:()->Boolean):String{
         if(loaded!=o.id){
             drop()
             if(Gemma.gpuAllowed(c)){
@@ -196,7 +206,7 @@ object GemmaEngine {
             if(!on())return ""
             val parts=buildList<Content>{if(q.image!=null&&sees)add(Content.ImageBytes(q.image));add(Content.Text(q.text))}
             val back=talk.sendMessage(Contents.of(parts))
-            if(gpu)Gemma.trying(c,false)
+            if(gpu)Gemma.gpuWorked(c)
             return back.contents.contents.filterIsInstance<Content.Text>().joinToString(""){it.text}.trim()
         }catch(e:Exception){if(gpu)Gemma.trying(c,false);throw e}
         finally{synchronized(gate){active=null;runCatching{talk.close()}}}
