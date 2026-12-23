@@ -244,7 +244,8 @@ object Figures {
         // 한쪽으로 치솟는 곡선은 가운데 부분이 보이게 자른다
         val mid=ys[ys.size/2];val near=ys.filter{abs(it-mid)<=(ys[ys.size*3/4]-ys[ys.size/4])*2+1};if(near.size>ys.size*.6){lo=minOf(near.first(),0.0);hi=maxOf(near.last(),0.0)}
         if(hi-lo<1){hi+=1;lo-=1};val pad=(hi-lo)*.08;lo-=pad;hi+=pad
-        fun X(q:Double)=(14+(q-center+half)/(2*half)*312).toFloat();fun Y(q:Double)=(232-(q-lo)/(hi-lo)*200).toFloat()
+        fun X(q:Double)=(14+(q-center+half)/(2*half)*312).toFloat()
+        fun Y(q:Double)=(232-(q-lo)/(hi-lo)*200).toFloat()
         fun step(r:Double)=10.0.pow(floor(log10(r/5))).let{b->listOf(1,2,5,10).map{it*b}.first{r/it<=7}}
         val sx=step(2*half);var q=ceil((center-half)/sx)*sx;while(q<=center+half){p.line(X(q),32f,X(q),232f,0xFFEDF1F2.toInt(),1f);if(abs(q)>1e-9)p.text(num(q),X(q),Y(0.0).coerceIn(32f,232f)+11,Pen.GRAY,10f);q+=sx}
         val sy=step(hi-lo);q=ceil(lo/sy)*sy;while(q<=hi){p.line(14f,Y(q),326f,Y(q),0xFFEDF1F2.toInt(),1f);if(abs(q)>1e-9)p.text(num(q),X(0.0).coerceIn(30f,322f)-5,Y(q),Pen.GRAY,10f,Paint.Align.RIGHT);q+=sy}
