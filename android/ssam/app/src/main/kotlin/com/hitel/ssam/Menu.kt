@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.*
     fun close(){x.menu=false}
     val groups=listOf(
         "서비스" to listOf<Pair<String,()->Unit>>(
-            "쌤 찾기" to {vm.enter(Filter())},"홈" to {vm.navigate(Screen.Home)},"자료탐색" to {vm.page("books")},"학교정보" to {vm.page("school")},
+            "쌤 찾기" to {vm.enter(Filter())},"홈" to {vm.navigate(Screen.Home)},"쌤 책방" to {vm.page("books")},"학교정보" to {vm.page("school")},
             "나의 수업" to {vm.openClasses()},"내 쌤들" to {vm.openLearning("teachers")}),
         "학습 과정" to listOf<Pair<String,()->Unit>>(
             "학습 계획" to {vm.openLearning("plan")},"학습 기록" to {vm.openLearning("records")},"대화 및 메모" to {vm.openLearning("notes")},"내 교재" to {vm.page("my-books")}),

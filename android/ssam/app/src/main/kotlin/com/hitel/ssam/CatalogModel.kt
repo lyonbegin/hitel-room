@@ -243,6 +243,7 @@ class Explore(private val app:Application){
     private val prefs=app.getSharedPreferences("ssam_extra",0)
     private val gson=Gson()
     val catalog by lazy{Catalog(app)}
+    val store by lazy{Store(app)}
     val pages=mutableStateListOf<String>()
     var menu by mutableStateOf(false)
     var profileSheet by mutableStateOf(false)

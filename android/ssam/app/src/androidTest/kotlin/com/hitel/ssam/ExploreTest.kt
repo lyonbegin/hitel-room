@@ -33,7 +33,7 @@ class ExploreTest {
     private fun tap(text:String){ui.onAllNodesWithText(text).onFirst().performClick();ui.waitForIdle()}
 
     @Test fun booksAndSchool(){
-        open("books");capture("xp-books")
+        open("materials");capture("xp-books")
         ui.onNodeWithTag("page").performScrollToIndex(3);capture("xp-books-2")
         open("shelf");capture("xp-shelf")
         ui.onAllNodesWithTag("book").onFirst().performClick();capture("xp-bookdetail")
@@ -62,7 +62,7 @@ class ExploreTest {
         ui.runOnUiThread{model().explore.filter=Filter()};ui.waitForIdle()
         scroll("card");ui.onAllNodesWithTag("card").onFirst().performClick();capture("xp-detail")
         scroll("enroll");capture("xp-detail-2")
-        open("books");ui.onNodeWithTag("query").performTextInput("수학");ui.onNodeWithTag("search").performClick();capture("xp-results")
+        open("materials");ui.onNodeWithTag("query").performTextInput("수학");ui.onNodeWithTag("search").performClick();capture("xp-results")
         ui.runOnUiThread{model().navigate(Screen.Home)}
         ui.onNodeWithContentDescription("전체 메뉴").performClick();capture("xp-menu")
         ui.onNodeWithTag("menu-학교·학년 설정").performScrollTo().performClick();capture("xp-profile")

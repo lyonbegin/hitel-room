@@ -49,7 +49,9 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
     val page=vm.explore.pages.lastOrNull()?:"books"
     key(page,vm.explore.pages.size){
         when(page){
-            "books"->Discover(vm)
+            // 체험 예시는 예전 자료 탐색을 그대로 보여 준다
+            "books"->if(vm.explore.example)Discover(vm) else StoreScreens(vm,"store")
+            "materials"->Discover(vm)
             "shelf"->Shelf(vm)
             "book-detail"->BookDetail(vm)
             "preview"->if(vm.explore.example)SamplePreview(vm) else Preview(vm)
@@ -82,7 +84,7 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
             "personal-unit"->PersonalUnit(vm)
             "personal-help"->PersonalHelp(vm)
             "my-class"->MyClass(vm)
-            else->FindCourses(vm)
+            else->if(page.startsWith("store"))StoreScreens(vm,page) else FindCourses(vm)
         }
     }
 }
@@ -319,9 +321,9 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
             item{Muted13("설정에서 고른 보유 교재와 학습에 추가한 교재만 모았어요.")}
             item{Row(Modifier.padding(vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 BoxBtn("보유 교재 설정",size=15,height=42.dp){x.profileSheet=true}
-                BoxBtn("자료 탐색에서 교재 고르기",size=15,height=42.dp){vm.page("books")}
+                BoxBtn(if(x.example)"자료 탐색에서 교재 고르기" else "쌤 책방에서 고르기",size=15,height=42.dp){vm.page("books")}
             }}
-            if(owned.isEmpty())item{Empty("아직 내 교재가 없어요. 보유 교재를 설정하거나 자료 탐색에서 학습에 추가해 보세요.")}
+            if(owned.isEmpty())item{Empty("아직 내 교재가 없어요. 보유 교재를 설정하거나 책방에서 골라 보세요.")}
             else item{Block("보유·추가 교재 ${owned.size}권"){owned.forEach{BookRow(vm,it)}}}
         }
     }

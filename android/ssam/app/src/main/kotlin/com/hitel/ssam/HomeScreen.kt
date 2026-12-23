@@ -209,7 +209,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
                 }
             }
             Spacer(Modifier.width(3.dp));T("쌤",27,Color(0xFF172544),FontWeight.ExtraBold)
-            T("자료탐색",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("books")}.padding(start=12.dp,top=8.dp,bottom=8.dp))
+            T("쌤 책방",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("books")}.padding(start=12.dp,top=8.dp,bottom=8.dp))
             T("학교정보",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("school")}.padding(start=13.dp,top=8.dp,bottom=8.dp))
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(40.dp).clickable{vm.page("notifications")}.semantics{contentDescription="알림"}.testTag("bell"),contentAlignment=Alignment.Center){
@@ -291,7 +291,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
                 Spacer(Modifier.height(14.dp));HorizontalDivider(color=rule)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     T("학교정보",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("school")}.padding(vertical=14.dp))
-                    T("자료탐색",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("books")}.padding(vertical=14.dp))
+                    T("쌤 책방",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("books")}.padding(vertical=14.dp))
                     T("체험 예시 불러오기",14,Color(0xFF40547A),modifier=Modifier.testTag("load-samples").clickable{vm.startExample()}.padding(vertical=14.dp))
                 }
             }}
