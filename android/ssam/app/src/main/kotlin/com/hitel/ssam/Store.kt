@@ -26,7 +26,7 @@ data class Pick(val level:String="",val course:String="",val subject:String="",v
     companion object{fun of(s:String)=s.split(";",limit=5).let{Pick(it.getOrElse(0){""},it.getOrElse(1){""},it.getOrElse(2){""},it.getOrElse(3){""},it.getOrElse(4){""})}}
 }
 
-class StoreData(o:JsonObject){
+class StoreData(private val o:JsonObject){
     private fun rows(k:String)=o.getAsJsonArray(k).map{it.asJsonArray}
     private fun JsonArray.s(i:Int)=if(i<size()&&!this[i].isJsonNull)this[i].asString else ""
     private fun JsonArray.color(i:Int)=0xFF000000L or (s(i).removePrefix("#").toLongOrNull(16)?:0x33415C)
