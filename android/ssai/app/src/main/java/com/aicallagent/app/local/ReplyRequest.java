@@ -11,13 +11,15 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class ReplyRequest {
     public static final int CONTEXT_TOKENS = 8192, OUTPUT_TOKENS = 256;
     private static final AtomicLong IDS = new AtomicLong();
+    /** What a call reply may hold. Other uses ask for more room through [roomy]. */
+    public final int outputTokens, maxChars;
     public final long diagnosticId = IDS.incrementAndGet();
     public final String system;
     public final int inputBudget;
     public final List<CallConversation.Message> history;
 
-    private ReplyRequest(String system, List<CallConversation.Message> source, int limit) {
-        this.system = system;
+    private ReplyRequest(String system, List<CallConversation.Message> source, int limit, int outputTokens, int maxChars) {
+        this.system = system; this.outputTokens = outputTokens; this.maxChars = maxChars;
         List<CallConversation.Message> merged = new ArrayList<>();
         for (CallConversation.Message message : source) {
             if (message == null || message.content == null || message.content.trim().isEmpty()) continue;
@@ -29,7 +31,7 @@ public final class ReplyRequest {
         }
         if (merged.isEmpty() || !"user".equals(merged.get(merged.size() - 1).role))
             throw new IllegalArgumentException("INVALID_RESPONSE");
-        int bytes = size(system) + 512 + OUTPUT_TOKENS;
+        int bytes = size(system) + 512 + outputTokens;
         for (CallConversation.Message message : merged) bytes += size(message.content) + 64;
         // A long call forgets its oldest lines instead of falling silent.
         while (bytes > limit && merged.size() > 1) bytes -= size(merged.remove(0).content) + 64;
@@ -41,7 +43,11 @@ public final class ReplyRequest {
 
     /** [limit] counts UTF-8 bytes, an upper bound on tokens. */
     public static ReplyRequest of(String system, List<CallConversation.Message> history, int limit) {
-        return new ReplyRequest(system, history, limit);
+        return new ReplyRequest(system, history, limit, OUTPUT_TOKENS, 1000);
+    }
+    /** For the chat and for work in apps, whose answers are longer than a spoken line. */
+    public static ReplyRequest roomy(String system, List<CallConversation.Message> history, int limit, int outputTokens) {
+        return new ReplyRequest(system, history, limit, outputTokens, outputTokens * 6);
     }
     public static ReplyRequest test() {
         return of("전화를 대신 받는 한국어 상담원입니다. 한두 문장으로 답하세요.",
@@ -50,10 +56,13 @@ public final class ReplyRequest {
     public CallConversation.Message latest() { return history.get(history.size() - 1); }
     public enum OutputProblem { NONE, TOKEN_LIMIT, NO_DECODE_TOKENS, EMPTY, TOO_LONG, THINK_TAG }
     public static OutputProblem outputProblem(String text, int decodedTokens) {
-        if (decodedTokens >= OUTPUT_TOKENS) return OutputProblem.TOKEN_LIMIT;
+        return outputProblem(text, decodedTokens, OUTPUT_TOKENS, 1000);
+    }
+    public static OutputProblem outputProblem(String text, int decodedTokens, int outputTokens, int maxChars) {
+        if (decodedTokens >= outputTokens) return OutputProblem.TOKEN_LIMIT;
         if (decodedTokens <= 0) return OutputProblem.NO_DECODE_TOKENS;
         if (text == null || text.trim().isEmpty()) return OutputProblem.EMPTY;
-        if (text.trim().length() > 1000) return OutputProblem.TOO_LONG;
+        if (text.trim().length() > maxChars) return OutputProblem.TOO_LONG;
         if (text.contains("<think>") || text.contains("</think>")) return OutputProblem.THINK_TAG;
         return OutputProblem.NONE;
     }

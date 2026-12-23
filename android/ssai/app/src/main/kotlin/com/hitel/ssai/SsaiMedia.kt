@@ -19,20 +19,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
-import android.speech.*
-import android.speech.tts.*
 import android.util.Base64
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import java.io.File
-import java.util.Locale
 
 internal fun photoFile(ctx:Context,id:String):File {
     require(Regex("[a-f0-9-]{36}\\.jpg").matches(id))
@@ -72,64 +65,43 @@ internal class ComposerState(val ctx:Context,c:Chat){
     var focus by mutableStateOf(false)
     var voice by mutableStateOf("")
     var level by mutableFloatStateOf(0f)
-    var tts:TextToSpeech?=null
-    var rec:SpeechRecognizer?=null
+    private var ear:Ear?=null
+    private var mouth:Mouth?=null;private var mouthKind:Tts?=null
     var previous=""
     var autoVoice=c.voiceStart
     var sendRecognized by mutableStateOf(false)
+    /** The last question was spoken, so its answer is read aloud when it arrives. */
+    var answerAloud=false
     private var session=0
     fun silence(){
         session++
         autoVoice=false
-        tts?.stop();rec?.destroy();rec=null
+        mouth?.stop();ear?.cancel();ear=null
         voice="";level=0f
     }
+    fun close(){silence();mouth?.close();mouth=null;mouthKind=null}
+    fun endListening(){ear?.finish()}
     fun listen(){
         val submitOnce=autoVoice
         silence();fault=""
-        if(!SpeechRecognizer.isRecognitionAvailable(ctx)){fault="이 기기에서 음성 인식을 사용할 수 없어요.";return}
         previous=text
         val id=session
-        runCatching{
-            val sr=SpeechRecognizer.createSpeechRecognizer(ctx)
-            rec=sr
-            sr.setRecognitionListener(object:RecognitionListener{
-                private fun apply(data:Bundle?){
-                    if(id!=session)return
-                    data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let{text=(previous+" "+it).trim()}
-                }
-                override fun onPartialResults(partialResults:Bundle?)=apply(partialResults)
-                override fun onResults(results:Bundle?){if(id==session){apply(results);voice="";if(submitOnce&&text.isNotBlank())sendRecognized=true}}
-                override fun onRmsChanged(rmsdB:Float){if(id==session)level=(rmsdB+2)/12f}
-                override fun onError(error:Int){if(id==session){voice="";fault="음성을 인식하지 못했어요. 다시 말씀해 주세요."}}
-                override fun onBeginningOfSpeech(){}
-                override fun onEndOfSpeech(){}
-                override fun onReadyForSpeech(params:Bundle?){}
-                override fun onBufferReceived(buffer:ByteArray?){}
-                override fun onEvent(eventType:Int,params:Bundle?){}
-            })
-            voice="mic"
-            sr.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ko-KR")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
-            })
-        }.onFailure{silence();fault="음성 인식을 시작할 수 없어요."}
+        val e=Ears.create(ctx,object:Hearing{
+            override fun heard(text:String){if(id==session)this@ComposerState.text=(previous+" "+text).trim()}
+            override fun level(value:Float){if(id==session)level=value}
+            override fun ended(){if(id==session){voice="";ear=null;answerAloud=VoicePrefs.aloud(ctx);if(submitOnce&&text.isNotBlank())sendRecognized=true}}
+            override fun failed(why:String){if(id==session){voice="";ear=null;fault=why}}
+        })
+        ear=e;voice="mic"
+        runCatching{e.start()}.onFailure{silence();fault="음성 인식을 시작할 수 없어요."}
     }
     fun read(answer:String) {
         if(voice=="read"){silence();return}
         silence();fault=""
         val id=session
-        val engine=tts?:return
-        val handler=Handler(Looper.getMainLooper())
-        engine.language=Locale.KOREAN
-        val parts=answer.chunked(2800)
-        engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-            override fun onStart(utteranceId:String?){handler.post{if(session==id)level=.7f}}
-            override fun onDone(utteranceId:String?){handler.post{if(session==id&&utteranceId==parts.lastIndex.toString())voice=""}}
-            override fun onError(utteranceId:String?){handler.post{if(session==id){voice="";fault="답변을 읽을 수 없어요."}}}
-        })
-        voice="read"
-        parts.forEachIndexed{i,str->if(engine.speak(str,TextToSpeech.QUEUE_ADD,null,i.toString())==TextToSpeech.ERROR){silence();fault="기기 음성 설정을 확인해 주세요.";return}}
+        val kind=VoicePrefs.tts(ctx)
+        if(mouth==null||mouthKind!=kind){mouth?.close();mouth=Mouths.create(ctx,kind);mouthKind=kind}
+        voice="read";level=.7f
+        mouth!!.speak(answer,"ko-KR"){why->if(session==id){voice="";level=0f;fault=why}}
     }
 }

@@ -30,7 +30,7 @@ import kotlinx.coroutines.*
 internal fun program(raw:String)=raw.trimStart().removePrefix("```openui").removePrefix("```").trim().removeSuffix("```").trim()
 internal fun readable(t:Turn):String=if(t.openUi)readableProgram(t.text) else t.text
 internal fun responseTurn(output:String):Turn {
-    val source=program(CallTalk.split(output).first)
+    val source=program(CallTalk.split(AppTalk.split(output).first).first)
     return Turn("assistant",source,openUi=Regex("^root\\s*=").containsMatchIn(source))
 }
 @Composable internal fun ChatScreen(store:SsaiStore,replies:ReplyController,chat:Chat,nav:Navigation,notify:(String)->Unit) {
@@ -64,6 +64,14 @@ internal fun responseTurn(output:String):Turn {
         pulse=if(chat.turns.lastOrNull()?.role!="assistant")0 else when{chat.stopped->6;chat.choiceStatus=="체험 완료"->5;else->4}
         delay(1950);pulse=0
     }
+    // Asked by voice, answered by voice: also when the result of work in an app arrives later.
+    LaunchedEffect(chat.turns.size){
+        val t=chat.turns.lastOrNull()
+        if(state.answerAloud&&t?.role=="assistant"&&!state.focus){
+            if(chat.job?.status?.active!=true)state.answerAloud=false
+            if(AppCenter.live==null&&state.voice.isEmpty())state.read(readable(t))
+        }
+    }
     fun runReply()=replies.run(chat.id)
     fun submit(raw:String,action:String="",value:String="",composer:Boolean=false,label:String?=null) {
         // Read the session itself: a rendered program may keep the first callback it was given.
@@ -93,10 +101,19 @@ internal fun responseTurn(output:String):Turn {
             }
             if(handled){if(composer)state.text="";return}
         }
+        // Learned word for word before: no model is asked, the work starts at once.
+        val learned=if(photos.isEmpty()&&action.isEmpty()&&c.plan==null)AppCenter.recall(text) else null
+        if(learned!=null){
+            update{AppCenter.offer(it,text,learned).copy(title=if(c.turns.isEmpty())text else c.title,turns=c.turns+Turn("user",text)+Turn("assistant",AppTalk.opening(learned,true)),
+                awaitingReply=false,queued=false,updated=System.currentTimeMillis(),draft=if(composer)null else it.draft)}
+            if(composer)state.text=""
+            AppCenter.begin(c.id)
+            return
+        }
         val request=c.copy(title=if(c.turns.isEmpty())label?:text else c.title,turns=c.turns+Turn("user",text,photos=photos.takeIf{it.isNotEmpty()},label=label?.takeIf{it!=text}),
             awaitingReply=true,queued=false,pendingEffort=state.effort,pendingPhoto=null,updated=System.currentTimeMillis(),
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)
-        val local=if(photos.isEmpty()&&action!="continue")SsaiDialogue.answer(request,store.state,text,action,value) else null
+        val local=if(photos.isEmpty()&&action!="continue"&&!(action.isEmpty()&&AppCenter.asked(text)))SsaiDialogue.answer(request,store.state,text,action,value) else null
         store.update{old->
             var next=old.putChat(local?:request)
             val task=local?.task

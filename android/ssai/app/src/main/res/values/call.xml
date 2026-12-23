@@ -1,5 +1,5 @@
 <resources>
     <bool name="call_service">false</bool>
-    <string name="call_service">SSAI 전화 응대</string>
-    <string name="call_service_detail">AI가 대신 받거나 거는 전화에서 삼성 통화 화면의 텍스트 통화를 켜고, 상대방의 말을 읽어 답을 입력합니다. 전화 응대를 켰거나 전화를 맡긴 동안에만 통화를 조작합니다.</string>
+    <string name="call_service">SSAI 전화 응대와 앱 조작</string>
+    <string name="call_service_detail">AI가 대신 받거나 거는 전화에서 삼성 통화 화면의 텍스트 통화를 켜고, 상대방의 말을 읽어 답을 입력합니다. 전화 응대를 켰거나 전화를 맡긴 동안에만 통화를 조작합니다. 앱 조작을 켜고 일을 시키면, 그 일을 하는 동안에만 해당 앱의 화면을 읽고 누르고 글을 입력합니다. 다른 때에는 통화 화면 외의 앱을 보지 않습니다.</string>
 </resources>

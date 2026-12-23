@@ -87,6 +87,7 @@ private val Detail=Color(0xff5b697a)
             return@Column
         }
         c.call?.let{CallCard(c,it,nav,send)}
+        c.job?.let{JobCard(c,it,nav)}
         if(t.comparison)ProgressCard(c,t)
         if(c.choiceStatus=="승인 대기"){
             Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -148,6 +149,34 @@ private val Detail=Color(0xff5b697a)
                 Option("웹에서 보기 ↗"){external("https://search.naver.com/search.naver?query="+search)}
                 Option("지도에서 보기 ↗"){external("https://map.naver.com/p/search/"+search)}
             }
+        }
+    }
+}
+
+/** Work in another app, inside the conversation it was asked for in. */
+@Composable private fun JobCard(c:Chat,j:AppJob,nav:Navigation) {
+    val live=AppCenter.live?.takeIf{it.chatId==c.id}
+    var expanded by rememberSaveable(j.id){mutableStateOf(false)}
+    Column(Modifier.fillMaxWidth().testTag("job-card").background(Color.White,RoundedCornerShape(22.dp)).border(1.dp,LineColor,RoundedCornerShape(22.dp)).padding(16.dp),
+        verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+            Icon(SsaiIcons.named("grid"),null,Modifier.size(20.dp),tint=Blue)
+            Text(j.app,Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=15.sp,color=Ink)
+            Text(if(live!=null&&live.replay)"배운 대로 하는 중" else j.status.label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(j.status==JobStatus.FAILED)Detail else Blue)
+        }
+        Note(j.text)
+        if(live!=null)Note("지금: "+live.step)
+        else if(j.ms>0)Note((if(j.replay)"배운 대로 AI 없이 " else "AI가 화면을 "+j.thinks+"번 보고 ")+"%.1f초".format(j.ms/1000.0)+" 동안 했어요.")
+        if(j.status==JobStatus.SETUP)Note("이 일을 하려면 앱 조작을 한 번 준비해야 해요. 처음에는 꺼져 있어요.")
+        if(expanded)j.steps.forEachIndexed{i,s->Note("${i+1}. $s")}
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            when{
+                live!=null->Option("멈추기",primary=true){AppCenter.stop()}
+                j.status==JobStatus.SETUP->{Option("앱 조작 준비하기",primary=true){nav.go("appControl")};Option("준비했어요, 시작"){AppCenter.begin(c.id)}}
+                AppCenter.live==null->Option("다시 하기"){AppCenter.begin(c.id)}
+            }
+            if(live==null&&j.steps.isNotEmpty())Option(if(expanded)"한 일 접기" else "한 일 보기"){expanded=!expanded}
+            if(live==null&&SkillBook.find(j.skill)!=null)Option("배운 작업"){nav.go("appControl")}
         }
     }
 }

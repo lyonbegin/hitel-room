@@ -1,0 +1,6 @@
+sherpa-onnx 2.0.3 (https://github.com/k2-fsa/sherpa-onnx), Apache License 2.0; includes ONNX Runtime (MIT).
+  Fetched at build time by tools/voice_engine.py, which keeps the speech synthesis classes and renames the native files.
+Supertonic 3 voice (Supertone Inc., MIT). Downloaded by the owner from the voice settings.
+LocalSodaSdk.java and Soda.java come from this repository's gallery-xr-supertonic/local-sdk. The recogniser itself is
+  read from the phone's own Google speech service and is never included in this app or repository.
+Model list and engine settings follow Google AI Edge Gallery 1.0.23 (Apache License 2.0).

@@ -140,6 +140,30 @@ public class CallAccessibilityService extends AccessibilityService {
         }
     }
 
+    /** The one accessibility service, for work the owner asked for in another app. Null while it is off. */
+    public static CallAccessibilityService live() { return liveService; }
+    private boolean workingInApps;
+    /**
+     * Listens to other apps only while a job runs in one. Without their events the system would hand out
+     * stale screens. Outside a job the service sees nothing but the phone app.
+     */
+    public static boolean workInApps(boolean on) {
+        CallAccessibilityService s = liveService;
+        if (s == null) return false;
+        s.workingInApps = on;
+        if (s.diagnosticEventsExpanded) return true;
+        AccessibilityServiceInfo info = s.getServiceInfo();
+        if (info == null) return false;
+        info.packageNames = on ? null : new String[]{PKG_INCALLUI, PKG_TELEPHONYUI};
+        try { s.setServiceInfo(info); return true; }
+        catch (IllegalStateException | SecurityException e) { return false; }
+    }
+    /** A call is ringing, connected or being placed: other work has to step aside. */
+    public static boolean phoneBusy() {
+        CallAccessibilityService s = liveService;
+        return s != null && (s.outgoing.busy() || s.incomingClaimed || Boolean.TRUE.equals(s.readSystemCallActive())
+                || Boolean.TRUE.equals(s.readSystemRinging()));
+    }
     private static CallHost host(CallAccessibilityService service) {
         if (service.host == null) service.host = com.hitel.ssai.CallCenter.host(service);
         return service.host;
@@ -689,7 +713,7 @@ public class CallAccessibilityService extends AccessibilityService {
                 : AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
                 | AccessibilityEvent.TYPE_VIEW_FOCUSED | AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
                 | AccessibilityEvent.TYPE_WINDOWS_CHANGED;
-        info.packageNames = expand ? null : new String[]{PKG_INCALLUI, PKG_TELEPHONYUI};
+        info.packageNames = expand || workingInApps ? null : new String[]{PKG_INCALLUI, PKG_TELEPHONYUI};
         try {
             setServiceInfo(info);
             diagnosticEventsExpanded = expand;

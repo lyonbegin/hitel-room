@@ -34,9 +34,18 @@ final class LiteRtModelDriver implements LocalModelSession.Driver {
         if (!cache.isDirectory() && !cache.mkdirs()) throw new IllegalStateException("CACHE");
         Engine.Companion.setNativeMinLogSeverity(LogSeverity.ERROR);
         ExperimentalFlags.INSTANCE.setEnableBenchmark(true);
-        Engine candidate = new Engine(new EngineConfig(file.getAbsolutePath(),
-                gpu ? new Backend.GPU() : new Backend.CPU(), null, null, ReplyRequest.CONTEXT_TOKENS, null, cache.getAbsolutePath()));
-        candidate.initialize();
+        Engine candidate = null;
+        // Smaller models are built for a shorter context than Gemma 4; they refuse a longer one.
+        int[] contexts = file.length() > 2_000_000_000L ? new int[]{ReplyRequest.CONTEXT_TOKENS} : new int[]{ReplyRequest.CONTEXT_TOKENS, 4096, 1024};
+        for (int i = 0; i < contexts.length; i++) {
+            Engine next = new Engine(new EngineConfig(file.getAbsolutePath(),
+                    gpu ? new Backend.GPU() : new Backend.CPU(), null, null, contexts[i], null, cache.getAbsolutePath()));
+            try { next.initialize(); candidate = next; break; }
+            catch (Exception failure) {
+                try { next.close(); } catch (RuntimeException ignored) { }
+                if (i == contexts.length - 1) throw failure;
+            }
+        }
         engine = candidate;
         usingGpu = gpu;
     }
@@ -60,7 +69,7 @@ final class LiteRtModelDriver implements LocalModelSession.Driver {
             conversation = engine.createConversation(new ConversationConfig(
                 Contents.Companion.of(request.system),
                 initial, Collections.emptyList(), null, false, null,
-                Collections.emptyMap(), null, false, ReplyRequest.OUTPUT_TOKENS, new ThinkingConfig(false, 0)));
+                Collections.emptyMap(), null, false, request.outputTokens, new ThinkingConfig(false, 0)));
         } catch (Exception | LinkageError | OutOfMemoryError failure) {
             trace.failure(number, GenerationTrace.Phase.CREATE, failure);
             throw failure;
@@ -95,10 +104,10 @@ final class LiteRtModelDriver implements LocalModelSession.Driver {
             trace.shape(number, text.toString());
             decoded = conversation.getBenchmarkInfo().getLastDecodeTokenCount();
             if (cancelled.getAsBoolean()) return "";
-            ReplyRequest.OutputProblem problem = ReplyRequest.outputProblem(text.toString(), decoded);
+            ReplyRequest.OutputProblem problem = ReplyRequest.outputProblem(text.toString(), decoded, request.outputTokens, request.maxChars);
             trace.output(number, problem, chars, decoded);
             if (problem != ReplyRequest.OutputProblem.NONE) throw new ReplyFailure(
-                    decoded >= ReplyRequest.OUTPUT_TOKENS ? "INCOMPLETE_RESPONSE" : "INVALID_RESPONSE");
+                    decoded >= request.outputTokens ? "INCOMPLETE_RESPONSE" : "INVALID_RESPONSE");
             // Only primary text is displayed. Thinking/tool channels are never concatenated.
             return cancelled.getAsBoolean() ? "" : text.toString();
         } catch (Exception | LinkageError | OutOfMemoryError failure) {

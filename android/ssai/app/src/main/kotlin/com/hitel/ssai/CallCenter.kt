@@ -96,6 +96,7 @@ object CallCenter:CallHost {
         start(context)
         val o=store.state.chats.find{it.id==chatId}?.call?:return "전화할 내용을 찾지 못했어요."
         val number=CallTalk.callable(o.number)?:return "전화번호를 확인해 주세요."
+        if(AppCenter.live!=null)return "지금 "+AppCenter.live!!.app+"에서 일하고 있어요. 끝나면 다시 말씀해 주세요."
         if(live!=null)return "지금 다른 통화를 처리하고 있어요. 끝나면 다시 말씀해 주세요."
         needs(app).firstOrNull{it.required&&!it.ok}?.let{return "전화를 걸려면 준비가 필요해요. "+it.title+"부터 확인해 주세요."}
         offer=o;desk=null;connected=false;began=System.currentTimeMillis();outgoingTroubles=0

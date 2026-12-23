@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.sp
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.*
@@ -47,8 +46,7 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
     var cameraFile by rememberSaveable{mutableStateOf("")}
     val cameraDir=File(ctx.cacheDir,"ssai-camera")
     DisposableEffect(s){
-        s.tts=TextToSpeech(ctx){}
-        onDispose{s.silence();s.tts?.shutdown()}
+        onDispose{s.close()}
     }
     LaunchedEffect(s.text){if(s.typing){delay(1100);s.typing=false}}
     fun accept(uris:List<Uri>,temporary:File?=null){
@@ -131,7 +129,7 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
                 if(hearing){
                     TextButton(onClick={s.silence();s.text=s.previous}){Text("취소")}
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick={s.rec?.stopListening()}){Text("녹음 종료")}
+                    TextButton(onClick={s.endListening()}){Text("녹음 종료")}
                 }else{
                     Box(Modifier.weight(1f).height(44.dp).clickable{s.panel="effort"}.testTag("effort"),contentAlignment=Alignment.CenterStart){
                         Text("답변　"+effortOptions[level].second,fontSize=12.sp,color=Color(0xff007561),fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)

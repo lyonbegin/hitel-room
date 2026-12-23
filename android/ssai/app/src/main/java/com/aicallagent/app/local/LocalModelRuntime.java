@@ -30,6 +30,9 @@ public final class LocalModelRuntime implements ReplyEngine {
     private boolean busy, cancelled, closeRequested, timedOut;
     private long ticket;
     private String operation = "", error = "", modelHash = "";
+    /** The model in memory. The one chosen for calls is [modelHash]; other uses may have picked another. */
+    private String loadedHash = "";
+    private int idleTicket;
     private long modelBytes;
 
     private LocalModelRuntime(Context context) throws IOException {
@@ -84,7 +87,11 @@ public final class LocalModelRuntime implements ReplyEngine {
             if (!session.canStart()) throw new IOException("RELEASE_FAILED");
             try (InputStream stream = input.open()) {
                 if (stream == null) throw new IOException("PROVIDER");
+                LocalModelStore.Model before = null;
+                try { before = store.current(); } catch (IOException ignored) { }
                 store.importModel(stream, size, null, name, this::isCancelled);
+                // Adding a model does not change which one answers calls.
+                if (before != null) store.select(before.sha256);
             }
             updateModel();
         });
@@ -126,21 +133,31 @@ public final class LocalModelRuntime implements ReplyEngine {
             session.cancelAndClose();
             if (!session.canStart()) throw new IOException("RELEASE_FAILED");
             LocalModelStore.Model model = store.verifyCurrent(this::isCancelled);
-            if (!isCancelled()) session.load(model.file, gpu);
+            if (!isCancelled()) { session.load(model.file, gpu); loadedHash = model.sha256; }
         }, callback);
     }
     @Override public synchronized boolean prepareForCalls(Object owner, Callback callback) {
-        if (owner == null || busy || callOwner != null || !session.canStart()) return false;
+        if (owner == null || callOwner != null) return false;
+        if (busy) {
+            // Calls come first: a chat answer is dropped, anything else is waited for, then loading starts.
+            callOwner = owner;
+            if (SHARED.equals(operation)) stop(true);
+            retryPrepare(owner, callback, 0);
+            return true;
+        }
+        if (!session.canStart()) return false;
         callOwner = owner;
         if (loadModel(selectedGpu(), callback)) return true;
         callOwner = null;
         return false;
     }
     @Override public synchronized boolean isReady(Object owner) {
-        return owner != null && owner == callOwner && !busy && session.canStart()
+        return owner != null && owner == callOwner && !busy && session.canStart() && loadedHash.equals(modelHash)
                 && session.snapshot().state == LocalModelSession.State.READY;
     }
     @Override public synchronized boolean generate(Object owner, ReplyRequest request, Callback callback) {
+        // The service asks again shortly after a refusal, so a caller waits only for the other use to stop.
+        if (owner != null && owner == callOwner && busy && SHARED.equals(operation)) stop(false);
         if (!isReady(owner)) return false;
         return submit("CALL", 30, () -> { if (!isCancelled()) session.generate(request); }, callback);
     }
@@ -151,6 +168,53 @@ public final class LocalModelRuntime implements ReplyEngine {
         if (owner != callOwner) return;
         callOwner = null;
         stop(true);
+    }
+    private static final String SHARED = "SHARED";
+    private void retryPrepare(Object owner, Callback callback, int tries) {
+        control.schedule(() -> {
+            synchronized (this) {
+                if (callOwner != owner) return;
+                if (loadModel(selectedGpu(), callback)) return;
+                if (tries < 150) { retryPrepare(owner, callback, tries + 1); return; }
+                callOwner = null;
+            }
+            callback.complete("", "LOCAL_BUSY");
+        }, 200, TimeUnit.MILLISECONDS);
+    }
+    /**
+     * One answer for the chat or for work in an app, from any stored model. Never disturbs a call:
+     * while the phone waits for calls only the model it holds can be shared.
+     * Returns "" when the work was accepted, otherwise why not.
+     */
+    public synchronized String ask(String hash, ReplyRequest request, int seconds, Callback callback) {
+        LocalModelStore.Model model;
+        try { model = store.find(hash); } catch (IOException e) { return "MISSING_MODEL"; }
+        if (model == null) return "MISSING_MODEL";
+        if (callOwner != null && !hash.equals(loadedHash)) return "HELD";
+        if (busy) return "LOCAL_BUSY";
+        boolean gpu = selectedGpu();
+        boolean accepted = submit(SHARED, seconds, () -> {
+            if (!hash.equals(loadedHash) || session.snapshot().state != LocalModelSession.State.READY) {
+                session.cancelAndClose();
+                if (!session.canStart()) throw new IOException("RELEASE_FAILED");
+                loadedHash = "";
+                if (isCancelled()) return;
+                session.load(model.file, gpu);
+                if (!session.snapshot().error.isEmpty()) return;
+                loadedHash = hash;
+            }
+            if (!isCancelled()) session.generate(request);
+        }, (answer, failure) -> {
+            callback.complete(answer, failure);
+            releaseWhenIdle();
+        });
+        return accepted ? "" : "LOCAL_BUSY";
+    }
+    public synchronized void cancelAsk() { if (busy && SHARED.equals(operation)) stop(false); }
+    /** Keeps the model for the next question, but not for long: it takes gigabytes of memory. */
+    private synchronized void releaseWhenIdle() {
+        final int mine = ++idleTicket;
+        control.schedule(() -> { synchronized (this) { if (mine == idleTicket && callOwner == null && !busy) stop(true); } }, 90, TimeUnit.SECONDS);
     }
     public synchronized void generate() {
         if (callOwner == null) submit("GENERATE", 30, () -> { if (!isCancelled()) session.generate(); });
@@ -183,7 +247,7 @@ public final class LocalModelRuntime implements ReplyEngine {
                 synchronized (this) { error = safeError(failure); }
             } finally {
                 String result = session.snapshot().answer;
-                if (name.equals("CALL")) session.clearAnswer();
+                if (name.equals("CALL") || name.equals(SHARED)) session.clearAnswer();
                 String diagnostic;
                 boolean released = false;
                 while (true) {

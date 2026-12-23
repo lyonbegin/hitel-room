@@ -85,6 +85,11 @@ public final class LocalModelStore {
         result.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         return result;
     }
+    /** A stored model that need not be the active one. */
+    public Model find(String hash) throws IOException {
+        File file = modelFile(hash);
+        return file.isFile() ? new Model(file, hash) : null;
+    }
     public void select(String hash) throws IOException {
         if (!modelFile(hash).isFile()) throw new IOException("MISSING_MODEL");
         activate(hash);

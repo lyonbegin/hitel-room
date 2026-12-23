@@ -23,7 +23,7 @@ internal fun interface ChatReplier {
 
 /** Instrumented tests replace this so chat behaviour can be checked without the network. */
 internal object SsaiBackends {
-    var create:(Context)->ChatReplier={OpenAiChatBackend(it)}
+    var create:(Context)->ChatReplier={ChosenChatBackend(it)}
 }
 
 /** What one chat is doing right now. It outlives the chat screen. */
@@ -63,21 +63,24 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
                 if(generation!=s.generation)return@launch
                 if(output.isBlank())throw java.io.IOException("AI 답변이 비어 있어요.")
                 val proposal=request.plan?.propose(output.toString())
-                val (text,asked)=if(proposal==null)CallTalk.split(output.toString())else output.toString() to null
+                val (text,asked)=if(proposal==null)CallTalk.split(AppTalk.split(output.toString()).first)else output.toString() to null
+                val job=if(proposal==null&&asked==null)AppTalk.split(output.toString()).second else null
                 val answer=when{
                     proposal!=null->Turn("assistant",proposal.second)
                     text.isBlank()&&asked!=null->Turn("assistant",CallTalk.question(CallTalk.verified(asked,request,SsaiDialogue.contacts(store.state))))
+                    text.isBlank()&&job!=null->Turn("assistant",AppTalk.opening(job,job.skill.isNotEmpty()))
                     else->responseTurn(text)
                 }
                 update(chatId){it.copy(call=asked?.let{o->CallTalk.verified(o,it,SsaiDialogue.contacts(store.state)).copy(turn=it.turns.size)}?:it.call,
                     past=if(asked!=null&&it.call!=null&&it.call.status!=CallStatus.OFFERED)it.past.orEmpty()+it.call else it.past,
-                    turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis())}
+                    turns=it.turns+answer,plan=proposal?.first?:it.plan,job=if(job!=null)AppCenter.offer(it,request.turns.last().let{t->t.label?:t.text}.takeIf{t->"\n" !in t}.orEmpty(),job).job else it.job,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis())}
+                if(job!=null)AppCenter.begin(chatId)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
                 if(generation==s.generation)s.error=when{
                     e is java.net.SocketTimeoutException->"응답 시간이 길어졌어요."
                     e is java.net.UnknownHostException->"인터넷 연결을 확인해 주세요."
-                    e is java.io.IOException&&e.message?.startsWith("AI ")==true->e.message.orEmpty()
+                    e is java.io.IOException&&e.message?.any{it in '가'..'힣'}==true->e.message.orEmpty()
                     request.plan!=null->"설정안을 받지 못했어요. 다시 시도하거나 아래에서 수정해 주세요."
                     else->"답변을 받지 못했어요. 다시 시도해 주세요."
                 }
@@ -110,5 +113,5 @@ internal class SsaiViewModel(application:Application):AndroidViewModel(applicati
     val store=SsaiStore.get(application).also{it.reload()}
     val catalog=Catalog(application)
     val replies=ReplyController(store,SsaiBackends.create(application),viewModelScope)
-    init{CallCenter.start(application)}
+    init{CallCenter.start(application);AppCenter.start(application)}
 }

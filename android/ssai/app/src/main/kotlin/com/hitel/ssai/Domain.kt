@@ -82,7 +82,8 @@ data class Chat(val id: String = uid(), val title: String, val turns: List<Turn>
                 val pendingPhoto: String? = null, val pendingEffort: String? = null,
                 val task: ServiceTask? = null, val plan: CrewPlan? = null, val draft: String? = null,
                 val draftPhotos: List<String>? = null, val photoPanel: Boolean = false, val voiceStart: Boolean = false,
-                val call: CallOffer? = null, val past: List<CallOffer>? = null)
+                val call: CallOffer? = null, val past: List<CallOffer>? = null,
+                val job: AppJob? = null)
 data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "")
 data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(PhoneLine(id = "mobile")),
                     val selectedLineId: String = "mobile", val crews: List<Crew> = emptyList(),

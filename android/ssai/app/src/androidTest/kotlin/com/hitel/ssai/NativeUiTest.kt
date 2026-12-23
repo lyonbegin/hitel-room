@@ -244,12 +244,15 @@ class NativeUiTest {
         capture("call-setup")
         compose.onNodeWithText("실제 전화 응대 켜기").assertDoesNotExist()
         compose.runOnUiThread{requested=Destination("models")}
-        compose.waitUntil(10000){compose.onAllNodesWithText("통화 모델").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntil(10000){compose.onAllNodesWithText("용도별 모델").fetchSemanticsNodes().isNotEmpty()}
         capture("call-models")
         compose.onNodeWithText("Gemma 4 E2B 받기").performScrollTo().assertIsDisplayed()
         capture("call-models-local")
-        compose.onNodeWithText("폰 안의 모델").performScrollTo().performClick()
         org.junit.Assert.assertFalse(CallPrefs.local(compose.activity))
+        compose.runOnUiThread{requested=Destination("appControl")}
+        compose.waitUntil(10000){compose.onAllNodesWithText("앱 조작 켜기").fetchSemanticsNodes().isNotEmpty()}
+        capture("app-control")
+        compose.onNodeWithText("음성").assertDoesNotExist()
         compose.runOnUiThread{requested=Destination("recording")}
         compose.waitUntil(10000){compose.onAllNodesWithText("음성 인식 모델").fetchSemanticsNodes().isNotEmpty()}
         capture("call-recording")

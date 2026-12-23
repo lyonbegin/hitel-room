@@ -102,4 +102,40 @@ public class LocalCallRuntimeTest {
         assertFalse(runtime.callOwned()); assertFalse(runtime.isReady(owner));
         assertEquals(LocalModelSession.State.EMPTY, runtime.session.snapshot().state);
     }
+    private static ReplyRequest question() {
+        return ReplyRequest.roomy("비서", List.of(new CallConversation.Message("user", "안녕")), 8000, 700);
+    }
+    @Test public void chatSharesTheModelWithoutLoadingItTwice() throws Exception {
+        Driver driver = new Driver(); LocalModelRuntime runtime = runtime(driver);
+        String hash = runtime.models().get(0).sha256;
+        for (int i = 0; i < 2; i++) {
+            CompletableFuture<String> result = new CompletableFuture<>();
+            assertEquals("", runtime.ask(hash, question(), 5, (answer, error) -> result.complete(answer + error)));
+            assertEquals("어느 지역의 공사인가요?", result.get(3, TimeUnit.SECONDS));
+        }
+        assertEquals(1, driver.loads.get());
+        assertEquals(700, driver.actual.outputTokens);
+        assertEquals("MISSING_MODEL", runtime.ask("0".repeat(64), question(), 5, (a, e) -> fail()));
+    }
+    @Test public void aCallTakesTheModelFromTheChat() throws Exception {
+        Driver driver = new Driver(); driver.block = true; LocalModelRuntime runtime = runtime(driver); Object owner = new Object();
+        String hash = runtime.models().get(0).sha256;
+        CompletableFuture<String> chat = new CompletableFuture<>(), call = new CompletableFuture<>();
+        assertEquals("", runtime.ask(hash, question(), 5, (answer, error) -> chat.complete(error)));
+        assertTrue(driver.entered.await(2, TimeUnit.SECONDS));
+        assertTrue(runtime.prepareForCalls(owner, (answer, error) -> call.complete(error)));
+        driver.finish.countDown();
+        assertEquals("CANCELLED", chat.get(3, TimeUnit.SECONDS));
+        assertEquals("", call.get(5, TimeUnit.SECONDS));
+        assertTrue(runtime.isReady(owner));
+    }
+    @Test public void whileCallsAreAwaitedOnlyTheirModelIsShared() throws Exception {
+        Driver driver = new Driver(); LocalModelRuntime runtime = runtime(driver); Object owner = new Object();
+        prepare(runtime, owner);
+        String hash = runtime.models().get(0).sha256;
+        CompletableFuture<String> result = new CompletableFuture<>();
+        assertEquals("", runtime.ask(hash, question(), 5, (answer, error) -> result.complete(error)));
+        assertEquals("", result.get(3, TimeUnit.SECONDS));
+        assertEquals(1, driver.loads.get()); assertTrue(runtime.isReady(owner));
+    }
 }

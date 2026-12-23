@@ -14,7 +14,6 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.graphics.BitmapFactory
-import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -75,7 +74,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);request(intent)}
     private fun request(intent:Intent?){
-        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup","recording")}?:return
+        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup","recording","appControl")}?:return
         requested=Destination(page,intent.getStringExtra("id").orEmpty())
     }
 }
@@ -114,9 +113,15 @@ class Navigation {
         val chat=Chat(title=prompt.ifBlank{"새 대화"},
             turns=if(hasPrompt)listOf(Turn("user",prompt))else emptyList(),
             awaitingReply=hasPrompt,queued=hasPrompt)
-        val next=if(hasPrompt) SsaiDialogue.answer(chat,store.state,prompt)?:chat else chat
+        val learned=if(hasPrompt)AppCenter.recall(prompt) else null
+        val next=when{
+            learned!=null->AppCenter.offer(chat,prompt,learned).copy(turns=chat.turns+Turn("assistant",AppTalk.opening(learned,true)),awaitingReply=false,queued=false)
+            hasPrompt&&!AppCenter.asked(prompt)->SsaiDialogue.answer(chat,store.state,prompt)?:chat
+            else->chat
+        }
         store.update{it.putChat(next)}
         nav.go("chat",next.id)
+        if(learned!=null)AppCenter.begin(next.id)
     }
     LaunchedEffect(requested){
         val d=requested?:return@LaunchedEffect
@@ -149,6 +154,8 @@ class Navigation {
                 "key"->KeyScreen(nav,notify)
                 "models"->ModelScreen(nav,notify)
                 "recording"->RecordingScreen(nav,notify)
+                "appControl"->AppControlScreen(nav,notify)
+                "voice"->VoiceScreen(nav,notify)
                 "phoneSetup"->PhoneSetupScreen(nav,notify)
                 "trial"->TrialScreen(store,nav,dest.id,notify)
                 "records"->RecordsScreen(store,nav,dest.id)

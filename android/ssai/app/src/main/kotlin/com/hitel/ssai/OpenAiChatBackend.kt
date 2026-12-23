@@ -71,7 +71,7 @@ internal class OpenAiChatBackend(context: Context):ChatReplier {
         val bundled=assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}
         val key=DeviceKey.resolve(DeviceKey.load(app),bundled)
         if(key.isBlank())throw IOException("AI 키가 없어요. 설정 › AI 연결 키에서 입력해 주세요.")
-        val prompt=plan?.prompt()?:assets.open("action-prompt.txt").bufferedReader().use{it.readText()}
+        val prompt=plan?.prompt()?:(assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+AppTalk.known(SkillBook.skills))
         // A photo that was removed from the device is left out instead of failing the whole conversation.
         val withImages=turns.map{t->if(t.photos.isNullOrEmpty())t else t.copy(photos=t.photos.mapNotNull{runCatching{photoData(app,it)}.getOrNull()})}
         val body=ActionProtocol.payload(prompt,withImages,photo,effort).toByteArray(Charsets.UTF_8)

@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.3.0-native"
+        versionCode = 7
+        versionName = "0.4.0-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -31,6 +31,15 @@ android {
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/ssai-media").get().asFile)
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/ssai-connection").get().asFile)
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/voice-engine/jni").get().asFile)
+}
+// Speech synthesis, renamed so that it cannot collide with the call-recording recogniser.
+val voiceEngine by tasks.registering(Exec::class) {
+    val script = rootProject.file("tools/voice_engine.py")
+    val output = layout.buildDirectory.dir("generated/voice-engine")
+    inputs.file(script)
+    outputs.dir(output)
+    commandLine("python3", script.absolutePath, File(gradle.gradleUserHomeDir, "ssai-downloads").absolutePath, output.get().asFile.absolutePath)
 }
 val copyMedia by tasks.registering(Sync::class) {
     from(rootProject.file("../../tools/education-ssam-a2ui/home-review/ssai/media")) {
@@ -77,7 +86,7 @@ val prepareCharacter by tasks.registering {
         file.writeBytes(bytes)
     }
 }
-tasks.named("preBuild").configure { dependsOn(preparePhotos, generateConnection, prepareCharacter) }
+tasks.named("preBuild").configure { dependsOn(preparePhotos, generateConnection, prepareCharacter, voiceEngine) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
@@ -88,10 +97,17 @@ dependencies {
     implementation("app.rive:rive-android:10.4.1")
     implementation("com.openui:openui-intelligent-ui:1.3.1")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
+    implementation(files(layout.buildDirectory.file("generated/voice-engine/voice.jar")).builtBy(voiceEngine))
+    implementation("com.google.mediapipe:tasks-audio:1.2.0")
+    implementation("com.google.mlkit:genai-common:1.0.0-beta5")
+    implementation("com.google.mlkit:genai-speech-recognition:1.0.0-alpha2")
+    implementation("com.google.mlkit:genai-text-to-speech:1.0.0-alpha1")
+    implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

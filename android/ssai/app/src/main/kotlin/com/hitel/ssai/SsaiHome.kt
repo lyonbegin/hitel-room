@@ -1,7 +1,6 @@
 package com.hitel.ssai
 
 import androidx.compose.ui.draw.drawBehind
-import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,8 +63,10 @@ private val languages=listOf("한국어","English","Tiếng Việt")
     var lang by rememberSaveable(state.language){mutableIntStateOf(languages.indexOf(state.language).coerceAtLeast(0))}
     fun t(ko:String,en:String,vi:String)=when(lang){1->en;2->vi;else->ko}
     val context=LocalContext.current
-    var tts by remember{mutableStateOf<TextToSpeech?>(null)}
-    DisposableEffect(context){val engine=TextToSpeech(context){};tts=engine;onDispose{engine.stop();engine.shutdown()}}
+    val kind=VoicePrefs.tts(context)
+    val mouth=remember(kind){Mouths.create(context,kind)}
+    var reading by remember{mutableStateOf(false)}
+    DisposableEffect(mouth){onDispose{mouth.close()}}
     val list=rememberLazyListState()
     val scope=rememberCoroutineScope()
     // Jumps leave room for the composer that stays at the top.
@@ -81,15 +82,14 @@ private val languages=listOf("한국어","English","Tiếng Việt")
         q=""
     }
     fun readAloud(){
-        val engine=tts?:return
-        if(engine.isSpeaking){engine.stop();return}
+        if(reading){mouth.stop();reading=false;return}
         val words=when{
             lang==0&&category<0->"무엇을 해 드릴까요? "+catalog.topics.joinToString(", "){it.name}
             lang==0->catalog.topics[category].prompts.joinToString(". ")
             else->t("","How can I help?","Tôi có thể giúp gì?")
         }
-        engine.language=java.util.Locale.forLanguageTag(listOf("ko-KR","en-US","vi-VN")[lang])
-        engine.speak(words,TextToSpeech.QUEUE_FLUSH,null,"home")
+        reading=true
+        mouth.speak(words,listOf("ko-KR","en-US","vi-VN")[lang]){reading=false}
     }
     val chats=state.chats.filter{it.turns.isNotEmpty()}.sortedByDescending{it.updated}
 

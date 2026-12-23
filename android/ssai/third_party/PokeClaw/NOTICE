@@ -1,0 +1,6 @@
+PokeClaw (https://github.com/agents-io/PokeClaw), Copyright 2026 PokeClaw (agents.io), Apache License 2.0.
+SSAI's work in other apps (AppSkills.kt, AppControl.kt) follows PokeClaw's screen listing, tools, skill executor
+and agent loop. The code was rewritten in SSAI's own structure around one accessibility service; PokeClaw's app,
+screens, name and logo are not included.
+Learning a job once and repeating it follows the method described in "SkillDroid: Compile Once, Reuse Forever"
+(arXiv 2604.14872). That project's code has not been published and none of it is used here.

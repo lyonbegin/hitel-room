@@ -15,7 +15,8 @@ assert 'android.webkit' not in text and 'WebView(' not in text
 assert not list((root/'app/src/main').rglob('*.js'))
 service=(root/'app/src/main/java/com/aicallagent/app/CallAccessibilityService.java').read_text()
 assert 'WordChain' not in service and 'CallHost' in service
-assert (root/'third_party/AICallAgent/LICENSE').is_file()
+assert (root/'third_party/AICallAgent/LICENSE').is_file() and (root/'third_party/PokeClaw/LICENSE').is_file()
+assert 'workInApps' in service and text.count('AccessibilityService()')==0, 'one accessibility service only'
 print('PASS: 24 tasks, 17 topics, 102 prompts, 12 sectors/29 crew templates, 13 settings, native sources, no JS/WebView')
 
 chat=(root/'app/src/main/kotlin/com/hitel/ssai/Chat.kt').read_text()
