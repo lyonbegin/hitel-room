@@ -119,6 +119,7 @@ class ReaderTest {
         ui.onNodeWithContentDescription("뒤로").performClick()
         ui.onNodeWithTag("draft").assertExists()
         assertEquals(talk,vm.session.id);assertEquals(8,vm.session.turns.size);capture("rd-back")
+        ui.onNodeWithText("왜 우유가 떨어졌어요?").assertIsDisplayed()
         ui.runOnUiThread{vm.page("my-books")};capture("rd-books")
         ui.onAllNodesWithTag("mybook").onFirst().assertExists()
         ui.onNodeWithText("쌤과 읽기").performClick()

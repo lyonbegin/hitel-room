@@ -95,7 +95,7 @@ import android.graphics.SurfaceTexture
 @Composable fun Tutor(vm:TutorModel){
     val s=vm.session
     var panel by remember{mutableStateOf("")}
-    val list=rememberLazyListState()
+    val list=rememberLazyListState((s.turns.size-1).coerceAtLeast(0))
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=LocalFocusManager.current
     LaunchedEffect(vm.busy,s.turns.size,s.issue){
