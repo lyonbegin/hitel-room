@@ -26,7 +26,7 @@ object Gemma {
         GemmaOffer("e2b","Gemma 4 E2B","litert-community/gemma-4-E2B-it-litert-lm","gemma-4-E2B-it.litertlm","6e5c4f1e395deb959c494953478fa5cec4b8008f",2_588_147_712,8,
             "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c","가볍고 빠름","대부분의 폰에 알맞아요. 메모리 8GB 이상을 권해요."),
         GemmaOffer("e4b","Gemma 4 E4B","litert-community/gemma-4-E4B-it-litert-lm","gemma-4-E4B-it.litertlm","28299f30ee4d43294517a4ac93abd6163412f07f",3_659_530_240,12,
-            "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0","더 정확함","해설과 풀이가 더 좋지만 느려요. 메모리 12GB 이상을 권해요."))
+            "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0","더 정확함","해설이 더 매끄럽지만 시간이 두 배쯤 걸려요. 메모리 12GB 이상을 권해요."))
     val ready=mutableStateMapOf<String,Boolean>()
     /** 내려받는 정도(0~1). 받고 있지 않으면 없다 */
     val progress=mutableStateMapOf<String,Float>()

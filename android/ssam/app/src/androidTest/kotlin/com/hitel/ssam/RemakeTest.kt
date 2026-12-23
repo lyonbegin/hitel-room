@@ -23,7 +23,7 @@ class RemakeTest {
             listOf("ssam","ssam_extra","ssam_reader","ssam_remake").forEach{app.getSharedPreferences(it,0).edit().clear().commit()}
             File(app.filesDir,"books").deleteRecursively()
         }
-        override fun before(){clear()}
+        override fun before(){clear();ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("pm grant com.hitel.ssam android.permission.POST_NOTIFICATIONS")).use{it.readBytes()}}
         override fun after(){GemmaEngine.stand=null;InstrumentationRegistry.getInstrumentation().runOnMainSync{Remake.queue.map{it.book}.distinct().forEach{Remake.forget(it)}};clear()}
     }
     @get:Rule(order=1) val ui=createAndroidComposeRule<MainActivity>()

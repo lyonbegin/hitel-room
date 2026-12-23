@@ -269,7 +269,7 @@ private class PdfPages(file:File){
                 }else if(r.view=="made"){
                     val m=r.madeNow?.let{x->Remake.of(b.id,x.page,x.at)}?:Remake.made[b.id]?.firstOrNull{!it.blank}
                     if(m!=null)Act(if(r.mode=="made")"이어 읽기" else "새 책 읽어 주기","read-made"){vm.withVoice{if(r.mode=="made")r.carryOn() else r.readMade(m)}}
-                    else Text("새 책이 아직 없어요. 위에서 만들어 보세요.",fontSize=13.sp,color=gray)
+                    else Text(if(Remake.waiting(b.id).isEmpty())"새 책이 아직 없어요. 위에서 만들어 보세요." else "첫 쪽이 완성되면 읽어 드릴게요.",fontSize=13.sp,color=gray)
                 }else{
                     Act("책 읽어 주기","read"){vm.withVoice{r.read(r.focus)}}
                     Act("팟캐스트로 듣기","listen"){vm.withVoice{r.listen()}}
