@@ -53,7 +53,7 @@ object CallCenter:CallHost {
     var ownCall by mutableStateOf<String?>(null);private set
     private var offhook=false
     // The AI needs a moment to take a call; only then is it clear that the owner is talking.
-    private val ownCallCheck=Runnable{if(offhook&&live==null&&!CallAccessibilityService.holdsCall()){ownCall=caller;FaceCall.offer(app,callerName(),caller)}}
+    private val ownCallCheck=Runnable{if(offhook&&live==null&&!CallAccessibilityService.holdsCall()){ownCall=caller;if(FaceCall.state==null)FaceCall.offer(app,callerName(),caller) else FaceCaptions.resume()}}
     @JvmStatic fun host(context:Context):CallHost {start(context);return this}
     @Synchronized fun start(context:Context) {
         if(started)return
@@ -64,8 +64,8 @@ object CallCenter:CallHost {
             @Suppress("DEPRECATION") override fun onReceive(c:Context,i:Intent){
                 if(i.action!=TelephonyManager.ACTION_PHONE_STATE_CHANGED)return
                 when(i.getStringExtra(TelephonyManager.EXTRA_STATE)){
-                    TelephonyManager.EXTRA_STATE_OFFHOOK->if(!offhook){offhook=true;main.postDelayed(ownCallCheck,3500)}
-                    TelephonyManager.EXTRA_STATE_IDLE->{offhook=false;main.removeCallbacks(ownCallCheck);ownCall=null;FaceCall.withdraw(app);FaceCall.close()}
+                    TelephonyManager.EXTRA_STATE_OFFHOOK->if(!offhook){offhook=true;if(FaceCall.redialing)FaceCall.dialed();main.postDelayed(ownCallCheck,3500)}
+                    TelephonyManager.EXTRA_STATE_IDLE->{offhook=false;main.removeCallbacks(ownCallCheck);ownCall=null;FaceCall.withdraw(app);if(FaceCall.redialing)FaceCall.dialAgain() else FaceCall.close()}
                 }
                 val n=i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
                 if(!n.isNullOrBlank()){caller=n;callerAt=SystemClock.uptimeMillis()}
@@ -235,14 +235,18 @@ object CallCenter:CallHost {
         val number=Switchboard.number(caller)
         caller=""
         val who=if(number==null||l.who==CallTalk.pretty(number))l.who else l.who+" · "+CallTalk.pretty(number)
-        FaceCall.withdraw(app);FaceCall.close()
+        val talk=FaceCaptions.lines.map(CaptionTalk::turn)
+        FaceCall.withdraw(app);if(!FaceCall.redialing)FaceCall.close()
         val missed=d?.video==true&&!l.owner
         val pending=d?.pending==true||l.stuck||missed
         val r=Record(lineId=from?.id.orEmpty(),crewId=d?.crewId.orEmpty(),crewName=d?.profile?.name.orEmpty(),caller=who,channel=Record.INCOMING,time=began,
-            version=d?.crew?.live?.number?:0,turns=l.lines,status=when{missed->"영상 상담 요청";d?.video==true->"영상 상담";d?.wantsHuman==true->"직접 연락 요청";pending->"확인 필요";else->"응대 완료"},pending=pending,closed=!pending,consent=d?.wantsMessage==true)
+            version=d?.crew?.live?.number?:0,turns=l.lines+talk,status=when{missed->"영상 상담 요청";d?.video==true->"영상 상담";d?.wantsHuman==true->"직접 연락 요청";pending->"확인 필요";else->"응대 완료"},pending=pending,closed=!pending,consent=d?.wantsMessage==true)
         store.update{it.putRecord(r)}
-        if(!CallPrefs.local(app)&&l.lines.any{it.role=="user"})worker.execute{
-            val text=runCatching{CallAi.complete(app,CallTalk.incomingSummary,listOf("user" to CallTalk.transcript(l.lines,"상대방")),40000)}.getOrNull()?.trim().orEmpty()
+        taken=if(l.owner)r.id else ""
+        // The last words are still being recognised and translated; they are added when they are ready.
+        if(l.owner&&d?.video==true&&FaceCall.state==null)FaceCaptions.finish{said->if(said.size>talk.size)store.update{s->s.records.find{it.id==r.id}?.let{s.putRecord(it.copy(turns=it.turns+said.drop(talk.size).map(CaptionTalk::turn)))}?:s}}
+        if(!CallPrefs.local(app)&&(l.lines+talk).any{it.role=="user"})worker.execute{
+            val text=runCatching{CallAi.complete(app,CallTalk.incomingSummary,listOf("user" to CallTalk.transcript(l.lines+talk,"상대방")),40000)}.getOrNull()?.trim().orEmpty()
             if(text.isNotBlank())main.post{store.update{s->s.records.find{it.id==r.id}?.let{s.putRecord(it.copy(summary=text.take(600)))}?:s}}
         }
         notice(r.id,"record",if(pending)"확인할 전화가 있어요" else "AI가 전화를 받았어요",who)
@@ -250,12 +254,40 @@ object CallCenter:CallHost {
     }
     // ---- Calls the owner makes in person ----
     private fun callerName()=Switchboard.number(caller)?.let{n->store.state.contacts.find{Switchboard.number(it.number)==n}?.name?:CallTalk.pretty(n)}?:"내 통화"
+    /** The record of the AI call that the owner took over, so that their own part is added to it. */
+    private var taken=""
+    /** A video consultation on the owner's own call, with what was said and written during it. */
+    fun keepVideo(s:FaceState){
+        if(!s.seen)return
+        FaceCaptions.finish{said->
+            val r=Record(lineId=phoneLine().id,crewName="영상 상담",caller=s.who,channel=Record.VIDEO,time=s.began,turns=said.map(CaptionTalk::turn),status="상담 완료",closed=true)
+            store.update{it.putRecord(r)}
+            if(said.isNotEmpty()&&!CallPrefs.local(app))worker.execute{
+                val text=runCatching{CallAi.complete(app,CallTalk.videoSummary,listOf("user" to r.turns.joinToString("\n"){(if(it.role=="user")"고객: " else "주인: ")+it.text}),40000)}.getOrNull()?.trim().orEmpty()
+                if(text.isNotBlank())main.post{store.update{st->st.records.find{it.id==r.id}?.let{st.putRecord(it.copy(summary=text.take(600)))}?:st}}
+            }
+        }
+    }
+    /** Written on the page while Samsung's screen may be in front. */
+    fun customerWrote(text:String)=FaceCall.tellOwner(app,"손님이 글을 보냈어요",text)
+    override fun voice(code:String){
+        val face=FaceCall.state
+        FaceCall.voice(code)
+        when(code){
+            "DONE"->{live?.let{show(it.copy(stuck=false))};if(face!=null){FaceCall.front(app);if(CaptionTalk.foreign(FaceCaptions.language)&&!FaceCaptions.on&&FaceCaptions.auto(app))main.postDelayed({FaceCaptions.begin()},1500)}}
+            "FAILED"->FaceCall.tellOwner(app,"내 목소리로 바꾸지 못했어요","통화 화면에서 ‘음성 통화로 전환’을 눌러 주세요. 버튼이 없으면 끊고 바로 다시 걸 수 있습니다.",face?.number?.isNotEmpty()==true)
+        }
+    }
     override fun ownCallStarted():Boolean {
+        if(FaceCaptions.on)return FaceCaptions.listen()
+        val part=live?.owner==true
         if(!OwnCalls.enabled(app))return false
         if(!OwnCalls.ready(app)){notice("","recording","통화를 글로 남기지 못했어요","녹음 STT 설정을 확인해 주세요.");return false}
-        val who=callerName()
+        val who=if(part)live!!.who else callerName()
         return OwnCalls.start(app,OwnCalls.folder(app),true,who){s->
-            if(s.text.isBlank())notice("","recording","통화를 글로 남기지 못했어요",s.status.take(90))
+            val whole=if(part)store.state.records.find{it.id==taken} else null
+            if(whole!=null){if(s.text.isNotBlank())store.update{it.putRecord(whole.copy(turns=whole.turns+Turn("user","[이어받은 뒤 통화] "+s.text)))}}
+            else if(s.text.isBlank())notice("","recording","통화를 글로 남기지 못했어요",s.status.take(90))
             else{
                 val r=Record(lineId=phoneLine().id,crewName="내 통화",caller=who,channel=Record.OWN,time=s.began,turns=listOf(Turn("user",s.text)),status="글로 저장",closed=true)
                 store.update{it.putRecord(r)}
@@ -263,9 +295,9 @@ object CallCenter:CallHost {
             }
         }
     }
-    override fun ownCallBecameText()=OwnCalls.abort("텍스트 통화로 바뀌어 중단했습니다.")
+    override fun ownCallBecameText()=if(FaceCaptions.on)FaceCaptions.stop() else OwnCalls.abort("텍스트 통화로 바뀌어 중단했습니다.")
     override fun ownCallEnded(){OwnCalls.finish();caller=""}
-    override fun recordButton(code:String)=OwnCalls.button(code)
+    override fun recordButton(code:String){OwnCalls.button(code);if(FaceCaptions.on&&FaceCall.state!=null&&code in listOf("RECORDING","NOT_FOUND","UNCONFIRMED"))FaceCall.front(app)}
     override fun engineUnavailable(code:String) {
         if(live==null&&CallPrefs.live(app))notice("","phoneSetup","전화 응대가 멈췄어요",if(code=="KEY")"AI 연결 키를 확인해 주세요." else "통화 모델을 불러오지 못했어요. 설정에서 확인해 주세요.")
     }
@@ -288,6 +320,7 @@ object CallCenter:CallHost {
     private fun show(next:LiveCall) {
         val before=live
         live=next
+        if(!next.owner)FaceCaptions.crew(next.lines)
         if(before!=null&&before.status==next.status&&before.owner==next.owner)return
         val icon=android.R.drawable.stat_sys_phone_call
         val n=Notification.Builder(app,channel("call-live")).setSmallIcon(icon).setOngoing(true).setOnlyAlertOnce(true)
@@ -310,6 +343,6 @@ object CallCenter:CallHost {
 class CallActions:BroadcastReceiver(){
     override fun onReceive(context:Context,intent:Intent){
         CallCenter.start(context)
-        when(intent.action){"take"->CallCenter.takeOver();"hang"->CallCenter.hangUp();"face-stop"->FaceCall.close()}
+        when(intent.action){"take"->CallCenter.takeOver();"hang"->CallCenter.hangUp();"face-stop"->FaceCall.close();"face-redial"->FaceCall.redial()}
     }
 }

@@ -9,6 +9,8 @@ import java.util.Arrays;
 /** What the app's own screens may ask of the recording recogniser. */
 public final class RecordingStt {
   private RecordingStt(){}
+  /** Set in the recogniser's own process for a call in another language; null means the Korean engine on the phone. */
+  static volatile String cloudHint;
   /** The engine's program files are added only to the owner's build. */
   public static boolean engineBundled(Context context){
     try{

@@ -36,7 +36,7 @@ import kotlin.concurrent.thread
 enum class LinkSent(val label:String){NO("아직 보내지 않음"),SENDING("문자를 보내는 중"),YES("문자로 보냄"),FAILED("문자를 보내지 못함")}
 /** One call's face video. The address belongs to this call and dies with it. */
 data class FaceState(val who:String,val number:String,val url:String,val fromMenu:Boolean=false,val relay:Boolean=false,val viewer:Boolean=false,val playing:Boolean=false,val path:String="",
-    val language:String="",val live:Boolean=false,val mask:Boolean=false,val tracked:Boolean=false,val front:Boolean=true,val sent:LinkSent=LinkSent.NO,val note:String="",val began:Long=System.currentTimeMillis())
+    val language:String="",val live:Boolean=false,val mask:Boolean=false,val tracked:Boolean=false,val front:Boolean=true,val sent:LinkSent=LinkSent.NO,val voice:String="",val note:String="",val seen:Boolean=false,val began:Long=System.currentTimeMillis())
 
 object FacePrefs {
     private fun prefs(c:Context)=c.getSharedPreferences("ssai-call",Context.MODE_PRIVATE)
@@ -98,6 +98,7 @@ object FaceCall {
         val r=runCatching{Run(ProcessBuilder(program.path).apply{environment().apply{put("HITEL_PHONE_SECRET",secret);put("HITEL_RELAY_URL",relay)}}.start())}
             .getOrElse{Log.e(TAG,"engine",it);return "영상 상담을 시작하지 못했습니다."}
         run=r
+        FaceCaptions.reset(app);redialing=false
         state=FaceState(who,FaceTalk.textable(number).orEmpty(),relay+"/s/"+FaceTalk.code(secret),fromMenu)
         thread(name="face-out"){
             runCatching{DataOutputStream(r.process.outputStream.buffered(1 shl 16)).use{o->
@@ -128,7 +129,9 @@ object FaceCall {
             "KEYFRAME"->main.post{if(run===r)camera?.key()}
             "BITRATE"->main.post{if(run===r)rest.toIntOrNull()?.let{camera?.bitrate(it)}}
             "DATA"->{val o=runCatching{JsonParser.parseString(rest).asJsonObject}.getOrNull()?:return
-                when(o.get("t")?.asString){"hello"->edit(r){it.copy(language=o.get("lang")?.asString.orEmpty().take(2))};"playing"->edit(r){it.copy(playing=true)}}}
+                when(o.get("t")?.asString){"hello"->{val code=o.get("lang")?.asString.orEmpty().take(2);main.post{if(run===r&&state!=null){state=state!!.copy(language=code);FaceCaptions.language(code)}}}
+                    "say"->{val said=o.get("text")?.asString.orEmpty().trim().take(400);main.post{if(run===r&&said.isNotEmpty())FaceCaptions.wrote(said)}}
+                    "playing"->edit(r){it.copy(playing=true,seen=true)}}}
         }
     }
     private var codec=""
@@ -137,6 +140,29 @@ object FaceCall {
         val o=JsonObject().apply{addProperty("t","state");addProperty("mode",if(s.live)"live" else "wait");addProperty("name",FacePrefs.name(app));addProperty("mask",s.mask)}
         run?.put('J',o.toString().toByteArray())
     }
+
+    /** A line under the picture on the customer's page. [heard] tells them that the call is being listened to. */
+    fun caption(id:String,text:String,heard:Boolean){
+        val o=JsonObject().apply{addProperty("t","caption");addProperty("id",id);addProperty("text",text.take(600));addProperty("ai",CaptionTalk.foreign(FaceCaptions.language));addProperty("heard",heard)}
+        run?.put('J',o.toString().toByteArray())
+    }
+    fun voice(code:String){state=state?.copy(voice=code)}
+    /** The owner calls back in person: the call ends, the picture and its address stay. */
+    var redialing=false;private set
+    fun redial(){
+        val s=state?:return
+        if(s.number.isEmpty())return
+        redialing=true;state=s.copy(voice="REDIAL",fromMenu=false);withdraw(app)
+        com.aicallagent.app.CallAccessibilityService.hangUp()
+        val r=run;main.postDelayed({if(redialing&&run===r)close()},90_000)
+    }
+    /** The old call is over; dials the new one. */
+    internal fun dialAgain(){
+        val s=state?:return
+        main.postDelayed({if(redialing&&state!=null)runCatching{app.startActivity(Intent(Intent.ACTION_CALL,Uri.fromParts("tel",s.number,null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+            .onFailure{Log.w(TAG,"redial",it);redialing=false;state=state?.copy(voice="FAILED",note="다시 걸지 못했습니다. 전화 앱에서 걸어 주세요.")}},1200)
+    }
+    internal fun dialed(){redialing=false;state=state?.copy(voice="DONE")}
 
     /** Shows the owner. Must be called while SSAI is on screen: Android keeps the camera from apps in the background. */
     fun show(){
@@ -189,7 +215,9 @@ object FaceCall {
 
     /** The call is over, or the owner ended the video: the address stops working at once. */
     fun close(){
-        if(state==null)return
+        val last=state?:return
+        redialing=false
+        if(!last.seen)FaceCaptions.stop() else if(!last.fromMenu)CallCenter.keepVideo(last)
         camera?.close();camera=null;codec=""
         run?.stop();run=null;state=null
         app.stopService(Intent(app,FaceService::class.java))
@@ -209,6 +237,12 @@ object FaceCall {
     fun ask(c:Context,who:String){runCatching{c.getSystemService(NotificationManager::class.java).notify(ASK,Notification.Builder(c,channel(c,"face-ask","영상 상담 요청",NotificationManager.IMPORTANCE_HIGH))
         .setSmallIcon(android.R.drawable.ic_menu_camera).setCategory(Notification.CATEGORY_CALL).setContentTitle("영상 상담을 기다리고 있어요").setContentText(who).setContentIntent(opens(c,"menu",83))
         .addAction(Notification.Action.Builder(null,"얼굴 보이며 이어받기",opens(c,"menu",83)).build()).build())}}
+    /** Something the owner has to know while Samsung's screen covers SSAI. */
+    fun tellOwner(c:Context,title:String,text:String,redial:Boolean=false){runCatching{c.getSystemService(NotificationManager::class.java).notify(ASK,Notification.Builder(c,channel(c,"face-ask","영상 상담 요청",NotificationManager.IMPORTANCE_HIGH))
+        .setSmallIcon(android.R.drawable.ic_menu_camera).setAutoCancel(true).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(opens(c,"",86))
+        .apply{if(redial)addAction(Notification.Action.Builder(null,"끊고 내가 다시 걸기",PendingIntent.getBroadcast(c,87,Intent(c,CallActions::class.java).setAction("face-redial"),PendingIntent.FLAG_IMMUTABLE)).build())}.build())}}
+    /** SSAI comes back in front once Samsung's screen has done its part. */
+    fun front(c:Context){runCatching{c.startActivity(Intent(c,MainActivity::class.java).setAction("open:face:").putExtra("page","face").putExtra("id","").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))}}
     fun withdraw(c:Context){runCatching{c.getSystemService(NotificationManager::class.java).cancel(ASK)}}
     internal fun sharing(c:Context)=Notification.Builder(c,channel(c,"face-live","얼굴 영상 전송",NotificationManager.IMPORTANCE_LOW)).setSmallIcon(android.R.drawable.ic_menu_camera).setOngoing(true)
         .setContentTitle("상대방에게 내 얼굴을 보여 주는 중").setContentText("누르면 영상 상담 화면을 엽니다.").setContentIntent(opens(c,"menu",84))

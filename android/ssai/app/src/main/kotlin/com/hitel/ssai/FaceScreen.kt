@@ -59,6 +59,9 @@ import com.google.ar.core.ArCoreApk
             DeskInfo("전화로 이야기하면서 상대방에게 내 얼굴을 보여 줍니다. 상대방은 앱 없이 문자로 받은 주소만 누르면 됩니다. 상대방의 얼굴은 받지 않고, 영상은 저장하지 않습니다.")
             Input("상대방 휴대폰 번호 (선택)",number,{number=it})
             Input("상대방에게 보일 이름 (선택)",name,{name=it},placeholder="예) 하이텔 강남점")
+            var auto by remember{mutableStateOf(FaceCaptions.auto(context))}
+            Check("외국어 손님이면 통화 중에 번역 자막 자동으로 켜기",auto){auto=it;FaceCaptions.setAuto(context,it)}
+            Hint("번역 자막을 켜면 통화 녹음이 인식과 번역을 위해 OpenAI로 전송됩니다. 손님 화면에도 알립니다.")
             Primary("영상 상담 시작"){FacePrefs.setName(context,name);with(Manifest.permission.CAMERA,Manifest.permission.SEND_SMS){begin(number)}}
             Hint("번호를 적으면 주소를 문자로 바로 보냅니다. 적지 않으면 주소를 복사하거나 공유할 수 있습니다. 통화 중에는 알림이나 받기 화면의 영상 상담을 누르세요.")
         }else{
@@ -81,7 +84,18 @@ import com.google.ar.core.ArCoreApk
             }
             if(face.note.isNotEmpty())NoteBox(face.note)
             if(!face.live&&FaceCall.camera==null)Primary(if(CallCenter.live?.owner==false&&face.fromMenu)"얼굴 보이며 이어받기" else "내 얼굴 보여 주기"){with(Manifest.permission.CAMERA){go(false)}}
-            if(CallCenter.live?.owner==true&&face.fromMenu)DeskInfo("삼성 통화 화면에서 텍스트 통화를 끝내면 내 목소리로 이야기할 수 있습니다.")
+            when(face.voice){
+                "SWITCHING"->DeskInfo("AI 통화를 내 목소리로 바꾸는 중입니다. 통화 화면을 그대로 두세요.")
+                "DONE"->if(face.fromMenu)DeskInfo("이제 내 목소리로 통화합니다. 폰을 세워 두려면 통화 화면에서 스피커를 켜 주세요.")
+                "REDIAL"->DeskInfo("전화를 다시 걸고 있습니다. 영상과 주소는 그대로입니다.")
+                "FAILED"->{
+                    NoteBox("내 목소리로 자동으로 바꾸지 못했습니다. 통화 화면에서 ‘음성 통화로 전환’을 누르거나, 끊고 바로 다시 걸어 주세요. 영상은 끊기지 않습니다.")
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        DeskButton("통화 화면 보기",Modifier.weight(1f)){com.aicallagent.app.CallAccessibilityService.showCall()}
+                        if(face.number.isNotEmpty())DeskButton("끊고 다시 걸기",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){FaceCall.redial()}
+                    }
+                }
+            }
             if(FaceCall.camera!=null){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Pill("원본 얼굴",!face.mask){FaceCall.face(face.front,false)}
@@ -89,6 +103,7 @@ import com.google.ar.core.ArCoreApk
                     if(!face.mask)Pill(if(face.front)"뒤 카메라로" else "앞 카메라로"){FaceCall.face(!face.front,false)}
                 }
             }
+            if(face.viewer||FaceCaptions.lines.isNotEmpty())Talk(nav)
             DeskHeading("상대방에게 보낼 주소")
             DeskCard{
                 DeskRow(face.who,face.sent.label,{DeskBadge(icon=SsaiIcons.Phone)},chevron=false)
@@ -121,4 +136,23 @@ private fun mask(context:Context,notify:(String)->Unit){
         ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE->notify("이 휴대폰은 가면을 지원하지 않습니다.")
         else->notify("가면을 쓸 수 있는지 확인하지 못했습니다. 인터넷 연결을 확인해 주세요.")
     }
+}
+
+/** What both sides said, each in the owner's language and in the customer's. */
+@Composable private fun Talk(nav:Navigation){
+    val code=FaceCaptions.language;val foreign=CaptionTalk.foreign(code)
+    var text by remember{mutableStateOf("")}
+    DeskHeading(if(foreign)"번역 대화 · "+CaptionTalk.name(code) else "글로 나눈 대화")
+    if(foreign){
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Pill("번역 자막 켜기",FaceCaptions.on){if(!FaceCaptions.on)FaceCaptions.begin()};Pill("끄기",!FaceCaptions.on){FaceCaptions.stop()}}
+        if(FaceCaptions.note.isNotEmpty()){DeskInfo(FaceCaptions.note);if(FaceCaptions.note.contains("폴더"))DeskLink("녹음 폴더 선택하러 가기"){nav.go("recording")}}
+        else if(!FaceCaptions.on)DeskInfo("켜면 내 말은 손님 화면에 "+CaptionTalk.name(code)+" 자막으로, 손님 말은 아래에 한국어로 나옵니다.")
+    }
+    FaceCaptions.lines.takeLast(30).forEach{l->
+        val top=if(l.mine||l.shown.isBlank())l.text else l.shown
+        val under=if(l.mine)l.shown.takeIf{it!=l.text}.orEmpty() else if(l.shown.isBlank())"" else l.text
+        Speech(if(l.mine)"나" else "손님"+(if(l.typed)" · 글" else ""),top+(if(under.isEmpty())"" else "\n"+under),!l.mine)
+    }
+    Input("손님 화면에 글로 보내기",text,{text=it},placeholder=if(foreign)"한국어로 쓰면 번역해서 보냅니다" else "")
+    Secondary("보내기",text.isNotBlank()){FaceCaptions.say(text.trim());text=""}
 }

@@ -14,6 +14,8 @@ try {
   await p.goto('http://localhost:3000' + url);
   await p.waitForFunction(() => document.querySelector('video.on')?.videoWidth > 0 && document.querySelector('#box')?.hidden, null, { timeout: 90000 });
   let m = await fps(); check('폰 카메라가 크롬에 나옴', m.w === 720 && m.h === 1280 && m.fps > 3, JSON.stringify(m)); await p.screenshot({ path: 'chrome-live.png' });
+  await p.selectOption('#lang', 'en'); await p.fill('#text', 'Is it open today?'); await p.click('#send');
+  await p.waitForFunction(() => /밤 열 시/.test(document.querySelector('#sub').innerText), null, { timeout: 60000 }); check('주인이 쓴 글이 손님 화면에 나옴', true); await p.screenshot({ path: 'chrome-talk.png' });
   while (!log().includes('BEHIND')) await sleep(500);
   await sleep(4000); m = await fps(); check('SSAI 가 가려져도 영상 유지', m.fps > 3, JSON.stringify(m)); await p.screenshot({ path: 'chrome-behind.png' });
   await p.waitForFunction(() => /끝났습니다/.test(document.querySelector('#title')?.textContent ?? ''), null, { timeout: 60000 }); check('끝내면 손님 화면도 끝남', true);

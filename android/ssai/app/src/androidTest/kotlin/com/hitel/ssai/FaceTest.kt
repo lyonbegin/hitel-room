@@ -34,7 +34,12 @@ class FaceTest {
         compose.onNodeWithText("7번 · 영상 상담").performScrollTo().assertIsDisplayed();rest(500);shot("number-list")
         compose.runOnUiThread{CallCenter.preview(LiveCall(true,"010-1234-5678",CallStatus.TALKING,listOf(Turn("assistant","안녕하세요."),Turn("user","7번 영상 상담이요"))));FaceCall.preview(FaceState("010-1234-5678","01012345678","https://example/s/abc",fromMenu=true,relay=true,sent=LinkSent.YES))}
         compose.onNodeWithText("얼굴 보이며 이어받기").performScrollTo().assertIsDisplayed();rest(500);shot("call-waiting")
-        compose.runOnUiThread{CallCenter.preview(null);FaceCall.preview(null)}
+        compose.runOnUiThread{CallCenter.preview(CallCenter.live!!.copy(owner=true));FaceCall.preview(FaceCall.state!!.copy(voice="FAILED",viewer=true,playing=true));requested=Destination("face")
+            FaceCaptions.preview(listOf(FaceLine(false,"How much is it for two nights?","이틀 묵으면 얼마예요?"),FaceLine(true,"이틀에 십팔만 원입니다.","It is 180,000 won for two nights."),FaceLine(false,"Can I pay by card?","카드로 낼 수 있나요?",true)),"en")}
+        compose.waitUntil(5000){compose.onAllNodesWithText("끊고 다시 걸기").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("끊고 다시 걸기").performScrollTo();rest(500);shot("voice-failed")
+        compose.onNodeWithTag("손님 화면에 글로 보내기").performScrollTo();rest(500);shot("translated-talk")
+        compose.runOnUiThread{CallCenter.preview(null);FaceCall.preview(null);FaceCaptions.preview(emptyList(),"")}
     }
     @Test fun faceReachesABrowser(){
         val relay=InstrumentationRegistry.getArguments().getString("relay");assumeTrue(relay!=null)
@@ -48,6 +53,12 @@ class FaceTest {
         Log.i("FaceTest","URL "+FaceCall.state!!.url)
         until("browser shows the picture",180000){FaceCall.state?.playing==true}
         rest(3000);shot("face-live")
+        // The customer picks English and writes; without a key the words arrive untranslated.
+        until("written words",60000){FaceCaptions.lines.any{it.typed&&!it.mine&&it.text=="Is it open today?"}}
+        assertEquals("en",FaceCaptions.language)
+        compose.onNodeWithTag("손님 화면에 글로 보내기").performScrollTo().performTextInput("네, 밤 열 시까지 합니다")
+        compose.onNodeWithText("보내기").performScrollTo().performClick()
+        until("answer",20000){FaceCaptions.lines.any{it.mine&&it.typed}};rest(800);shot("face-talk")
         compose.onNodeWithText("상대방이 보고 있어요").assertExists();compose.onNodeWithTag("face-preview").assertExists()
         compose.onNodeWithText("영상 끝내기").performScrollTo();rest(500);shot("face-live-below")
         compose.onNodeWithText("가면").performScrollTo().performClick();rest(1500);shot("face-mask")
@@ -59,5 +70,7 @@ class FaceTest {
         compose.runOnUiThread{FaceCall.close()}
         Log.i("FaceTest","CLOSED");Thread.sleep(6000)
         assertNull(FaceCall.state)
+        val kept=SsaiStore.get(compose.activity).state.records.last{it.channel==Record.VIDEO}
+        assertTrue(kept.turns.any{it.role=="user"&&it.text.contains("Is it open today?")})
     }
 }

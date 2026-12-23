@@ -4,7 +4,7 @@ import android.content.Context;
 import java.io.IOException;
 
 /**
- * Turns 16 kHz mono PCM16 into Korean text. Everything before this point (finding, following and decoding the
+ * Turns 16 kHz mono PCM16 into text. Everything before this point (finding, following and decoding the
  * recording) does not depend on the engine: to change the engine, write another implementation and return it here.
  */
 interface PcmRecognizer {
@@ -13,6 +13,7 @@ interface PcmRecognizer {
     void caption(String committedAndPartial, boolean finalSegment);
   }
   static PcmRecognizer create(Context context,TraceJournal journal,Listener listener){
+    if(RecordingStt.cloudHint!=null)return new CloudStt(context,journal,listener,RecordingStt.cloudHint);
     return new DirectPcmKoreanStt(context,journal,listener);
   }
   void start();

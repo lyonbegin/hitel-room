@@ -19,6 +19,8 @@ try {
   if (process.env.FULL) {
     process.kill(Number(process.env.APP_PID), 'SIGUSR1'); await p.waitForTimeout(500);
     check('자막', (await p.locator('#sub').innerText()).includes('Hello')); await p.screenshot({ path: '/tmp/face-caption.png' });
+    await p.selectOption('#lang', 'vi'); await p.fill('#text', '한국어 "따옴표"'); await p.click('#send'); await p.waitForTimeout(400);
+    { const d = readFileSync(log, 'utf8'); check('언어와 글이 앱에 전달됨', d.includes('"lang":"vi"') && d.includes('"t":"say"') && (await p.locator('#sub .me').innerText()).includes('따옴표')); }
     const q = await open('en-US'); await q.goto(url); await q.waitForFunction(() => (document.querySelector('#title')?.textContent ?? '').includes('another device')); check('다른 사람은 볼 수 없음', true);
     await p.reload(); await playing(p); check('같은 손님 새로고침', true);
     const j = await p.evaluate(() => fetch('/api/anything').then((r) => r.status)); check('폰의 다른 기능은 열리지 않음', j === 404);

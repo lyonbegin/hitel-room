@@ -35,4 +35,6 @@ public interface CallHost {
     void ownCallBecameText();
     void ownCallEnded();
     void recordButton(String code);
+    /** Turning a text call into the owner's voice call: SWITCHING, DONE or FAILED. */
+    void voice(String code);
 }

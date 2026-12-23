@@ -41,7 +41,7 @@ object OwnCalls {
     fun ready(c:Context)=RecordingStt.engineBundled(c)&&RecordingStt.modelReady(c)&&folder(c).isNotBlank()
 
     private var link:Link?=null
-    private class Link(val app:Context,val uri:String,val live:Boolean,val done:(Session)->Unit):ServiceConnection {
+    private class Link(val app:Context,val uri:String,val live:Boolean,val cloud:String?,val heard:(Session)->Unit,val done:(Session)->Unit):ServiceConnection {
         var remote:Messenger?=null;var finishing=false
         val reply=Messenger(Handler(Looper.getMainLooper()){m->
             val s=session
@@ -54,6 +54,7 @@ object OwnCalls {
                     RecordingSttService.FILE->{session=s.copy(file=v);if(live)CallAccessibilityService.recordingFound()}
                     RecordingSttService.DONE->close(this,v)
                 }
+                if(link===this)session?.let(heard)
             }
             true
         })
@@ -62,7 +63,7 @@ object OwnCalls {
             if(link!==this)return
             remote=Messenger(b)
             if(finishing)return close(this,"통화가 바로 끝나 인식하지 않았습니다.")
-            if(!send(RecordingSttService.START,Bundle().apply{putString("uri",uri);putBoolean("folder",live)}))close(this,"녹음 STT에 연결하지 못했습니다.")
+            if(!send(RecordingSttService.START,Bundle().apply{putString("uri",uri);putBoolean("folder",live);if(cloud!=null)putString("cloud",cloud)}))close(this,"녹음 STT에 연결하지 못했습니다.")
         }
         override fun onServiceDisconnected(n:ComponentName)=close(this,"녹음 STT가 중단되었습니다.")
         override fun onBindingDied(n:ComponentName)=close(this,"녹음 STT가 중단되었습니다.")
@@ -76,10 +77,12 @@ object OwnCalls {
         if(s!=null){result=message;l.done(s.copy(status=message,caption=""))}
     }
     /** Returns false when another recording is still being finished. */
-    fun start(context:Context,uri:String,live:Boolean,who:String,done:(Session)->Unit):Boolean {
+    fun start(context:Context,uri:String,live:Boolean,who:String,done:(Session)->Unit)=start(context,uri,live,who,null,{},done)
+    /** [cloud] is a hint for recognition in any language over the internet; null uses the Korean engine on the phone. */
+    fun start(context:Context,uri:String,live:Boolean,who:String,cloud:String?,heard:(Session)->Unit,done:(Session)->Unit):Boolean {
         if(link!=null)return false
         val app=context.applicationContext
-        val l=Link(app,uri,live,done)
+        val l=Link(app,uri,live,cloud,heard,done)
         link=l;session=Session(who,System.currentTimeMillis(),live);result=""
         val bound=runCatching{app.bindService(Intent(app,RecordingSttService::class.java),l,Context.BIND_AUTO_CREATE)}.getOrDefault(false)
         if(!bound)close(l,"녹음 STT를 시작하지 못했습니다.")
@@ -92,6 +95,8 @@ object OwnCalls {
         session=session?.copy(ending=true,status="남은 녹음을 글로 바꾸는 중")
         if(l.remote!=null&&!l.send(RecordingSttService.FINISH))close(l,"녹음 STT가 중단되었습니다.")
     }
+    /** Leaves the recording without saving anything: something else reads it from here on. */
+    fun drop(){val l=link?:return;link=null;session=null;runCatching{l.app.unbindService(l)}}
     fun abort(message:String){link?.let{close(it,message)}}
     fun button(code:String){
         val text=when(code){"TAPPED"->"녹음 버튼을 눌렀습니다.";"RECORDING"->"녹음 중";"NOT_FOUND"->"녹음 버튼을 찾지 못했습니다. 통화 화면에서 직접 눌러 주세요.";"UNCONFIRMED"->"녹음 버튼을 눌렀지만 녹음 중 표시를 확인하지 못했습니다.";else->code}

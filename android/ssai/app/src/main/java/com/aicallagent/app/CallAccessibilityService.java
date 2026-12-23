@@ -93,6 +93,10 @@ public class CallAccessibilityService extends AccessibilityService {
     private long ownerCallSince;
     private boolean ringSeen, ownRecording;
     private final com.aicallagent.app.model.RecordingModeGate recordingGate = new com.aicallagent.app.model.RecordingModeGate();
+    /** The owner took this call over from the AI. */
+    private boolean handedOver;
+    private final VoiceSwitch voiceSwitch = new VoiceSwitch(code -> { if ("DONE".equals(code)) voiceBack = true; host(this).voice(code); });
+    private boolean voiceBack;
     private final RecordButton recordButton = new RecordButton(code -> host(this).recordButton(code));
 
     /** A growing recording file is proof enough: leave the button alone from now on. */
@@ -120,10 +124,19 @@ public class CallAccessibilityService extends AccessibilityService {
     /** Only the owner's own voice calls reach this: calls the AI holds never set ownerOnCall. */
     private void driveOwnRecording(Boolean active, Boolean ringing, boolean idle) {
         try {
-            boolean mine = ownerOnCall && Boolean.TRUE.equals(active);
+            if (idle) { handedOver = voiceBack = false; voiceSwitch.cancel(); }
+            boolean mine = (ownerOnCall || handedOver) && Boolean.TRUE.equals(active);
             java.util.List<AccessibilityNodeInfo> roots = mine ? phoneRoots() : java.util.Collections.emptyList();
             boolean text = false;
             for (AccessibilityNodeInfo root : roots) if (textCallVisible(root)) { text = true; break; }
+            if (handedOver && voiceSwitch.isArmed()) {
+                boolean timer = false;
+                for (AccessibilityNodeInfo root : roots) if (SamsungCallUi.connectedTimer(root) >= 0) { timer = true; break; }
+                if (roots.isEmpty()) bringCallScreen("VOICE_SWITCH");
+                voiceSwitch.step(roots, text, timer, SystemClock.uptimeMillis());
+            }
+            // From here on it is a voice call like the owner's own, and may be recorded like one.
+            if (voiceBack) { voiceBack = false; recordingGate.reset(); text = false; }
             switch (recordingGate.observe(mine, ringing, idle, text)) {
                 case START -> { ownRecording = host(this).ownCallStarted(); if (ownRecording) recordButton.arm(); }
                 case ABORT -> { recordButton.cancel(); if (ownRecording) host(this).ownCallBecameText(); ownRecording = false; }
@@ -164,6 +177,15 @@ public class CallAccessibilityService extends AccessibilityService {
         return s != null && (s.outgoing.busy() || s.incomingClaimed || Boolean.TRUE.equals(s.readSystemCallActive())
                 || Boolean.TRUE.equals(s.readSystemRinging()));
     }
+    /** Presses the record button now, for captions the owner asked for during a call. False when no voice call of theirs runs. */
+    public static boolean startRecording() {
+        CallAccessibilityService s = liveService;
+        if (s == null || !(s.ownerOnCall || s.handedOver) || s.voiceSwitch.isArmed() || !Boolean.TRUE.equals(s.readSystemCallActive())) return false;
+        if (s.ownRecording) return true;
+        s.ownRecording = host(s).ownCallStarted();
+        if (s.ownRecording) s.recordButton.arm();
+        return s.ownRecording;
+    }
     /** The AI is on this call, or is about to take it. */
     public static boolean holdsCall() {
         CallAccessibilityService s = liveService;
@@ -188,9 +210,11 @@ public class CallAccessibilityService extends AccessibilityService {
         if (s == null) return;
         s.generation++;
         s.cancelLlm();
+        boolean taken = s.incomingClaimed || s.outgoing.busy();
         s.flow.handOver();
         s.stepBack();
         s.publish();
+        if (taken) { s.handedOver = true; s.voiceBack = false; s.voiceSwitch.arm(SystemClock.uptimeMillis()); }
         s.bringAttempts = 0; s.lastBringToFront = 0;
         s.bringCallScreen("OWNER_TAKES_OVER");
     }
@@ -666,7 +690,8 @@ public class CallAccessibilityService extends AccessibilityService {
         if (outgoing.busy()) outgoingStatus("OUTGOING_INTERRUPTED");
         finishIncoming();
         if (ownRecording) host(this).ownCallEnded();
-        ownRecording = ownerOnCall = ringSeen = false; ringingSince = 0;
+        ownRecording = ownerOnCall = ringSeen = handedOver = voiceBack = false; ringingSince = 0;
+        voiceSwitch.cancel();
         recordingGate.reset(); recordButton.cancel();
         outgoing.reset(); outgoingNumber = null; outgoingOnly = false;
         outgoingStatus = "";

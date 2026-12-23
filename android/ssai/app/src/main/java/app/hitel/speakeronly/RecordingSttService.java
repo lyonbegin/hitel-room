@@ -10,7 +10,7 @@ public final class RecordingSttService extends Service {
  private final Handler main=new Handler(Looper.getMainLooper());
  private SpeakerEngine engine;private TraceJournal journal;private Messenger client;private volatile boolean closing;
  private final Messenger endpoint=new Messenger(new Handler(Looper.getMainLooper(),m->{
-  if(m.what==START&&engine==null&&!closing){client=m.replyTo;start(m.getData().getString("uri",""),m.getData().getBoolean("folder",true));}
+  if(m.what==START&&engine==null&&!closing){client=m.replyTo;RecordingStt.cloudHint=m.getData().getString("cloud");start(m.getData().getString("uri",""),m.getData().getBoolean("folder",true));}
   if(m.what==FINISH&&engine!=null)engine.stop();
   return true;
  }));
@@ -22,7 +22,7 @@ public final class RecordingSttService extends Service {
  private void start(String uri,boolean folder){
   try{
    if(!RecordingStt.engineBundled(this))throw new IllegalStateException("이 APK에는 녹음 STT 엔진이 없습니다.");
-   if(uri.isEmpty()||!IxioModelImporter.isReady(this))throw new IllegalStateException("녹음 STT 모델과 녹음 폴더를 확인해 주세요.");
+   if(uri.isEmpty()||RecordingStt.cloudHint==null&&!IxioModelImporter.isReady(this))throw new IllegalStateException("녹음 STT 모델과 녹음 폴더를 확인해 주세요.");
    if(!java.util.Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"))throw new IllegalStateException("ARM64 전용");
    journal=new TraceJournal(this);
    engine=new SpeakerEngine(this,journal,(message,finished)->main.post(()->{
