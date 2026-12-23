@@ -195,7 +195,7 @@ jobs:
             adb install -r -t apk/tests.apk
             adb push gemma-4-E2B-it.litertlm /data/local/tmp/
             adb shell am instrument -w -r -e gemma yes -e class com.hitel.ssam.RealGemmaTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
-            adb shell logcat -d -s SSAM:V AndroidRuntime:E DEBUG:F libc:F TestRunner:E litert:I | tail -200 > out/runtime.txt
+            adb shell logcat -d -s SSAM:V AndroidRuntime:E DEBUG:F libc:F TestRunner:E litert:I | tail -400 > out/runtime.txt
             adb pull /sdcard/Android/data/com.hitel.ssam/files/real.txt out/ || true
             adb pull /sdcard/Android/data/com.hitel.ssam/files/real.png out/ || true
             grep -F 'OK (' test.txt && test -s out/real.txt

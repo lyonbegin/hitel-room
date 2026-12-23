@@ -224,7 +224,7 @@ object Remake {
         }else{
             status="$where 내용을 읽고 있어요."
             notes=ask(GemmaAsk(texts["read"]!!+(if(tongue)foreign["read"].orEmpty() else ""),"본문:\n$source",picture,0,900,.3))
-            if(j.at<0&&RemakeText.field(notes,"종류").startsWith("기타")){finish(j,Made(j.page,-1,kind="skip",topic="표지나 목차 같은 쪽이라 그대로 두었어요."),began);return}
+            if(j.at<0&&!tongue&&RemakeText.field(notes,"종류").startsWith("기타")&&RemakeText.frontMatter(part.joinToString(" "))){finish(j,Made(j.page,-1,kind="skip",topic="표지나 목차 같은 쪽이라 그대로 두었어요."),began);return}
         }
         val topic=RemakeText.field(notes,"주제").take(40);val principle=RemakeText.field(notes,"원리").take(40)
         val card=RemakeText.card(cards,principle,topic,part.joinToString(" "))

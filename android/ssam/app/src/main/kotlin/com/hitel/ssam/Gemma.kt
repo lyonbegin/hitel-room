@@ -168,19 +168,21 @@ object GemmaEngine {
         }
     }
     fun close(){worker.execute(::drop)}
-    private fun drop(){runCatching{engine?.close()};engine=null;loaded=""}
+    private fun log(what:String,from:Long,more:String=""){android.util.Log.i("SSAM","gemma $what ${(System.nanoTime()-from)/1_000_000}ms ${if(gpu)"gpu" else "cpu"} $more")}
+    private fun drop(){if(engine==null)return;val t=System.nanoTime();runCatching{engine?.close()};engine=null;loaded="";log("close",t)}
     private fun open(c:Context,o:GemmaOffer,onGpu:Boolean){
         val cache=File(c.cacheDir,"gemma").apply{mkdirs()}
         Engine.setNativeMinLogSeverity(LogSeverity.ERROR)
         fun make(eyes:Boolean)=Engine(EngineConfig(Gemma.file(c,o).absolutePath,if(onGpu)Backend.GPU() else Backend.CPU(),
             visionBackend=if(!eyes)null else if(onGpu)Backend.GPU() else Backend.CPU(),maxNumTokens=8192,cacheDir=cache.absolutePath))
+        val t=System.nanoTime()
         var e=make(true)
         try{e.initialize();sees=true}catch(first:Exception){
             // 사진을 읽는 부분만 안 되는 폰에서는 글자만으로 한다
             runCatching{e.close()};e=make(false)
             try{e.initialize();sees=false}catch(x:Exception){runCatching{e.close()};throw x}
         }
-        engine=e;loaded=o.id;gpu=onGpu
+        engine=e;loaded=o.id;gpu=onGpu;log("open",t,"eyes=$sees")
     }
     private fun run(c:Context,o:GemmaOffer,q:GemmaAsk,on:()->Boolean):String=try{once(c,o,q,on)}catch(e:Exception){
         if(!gpu||!on()||e is GemmaDown)throw e
@@ -205,7 +207,9 @@ object GemmaEngine {
             synchronized(gate){active=talk}
             if(!on())return ""
             val parts=buildList<Content>{if(q.image!=null&&sees)add(Content.ImageBytes(q.image));add(Content.Text(q.text))}
+            val t=System.nanoTime()
             val back=talk.sendMessage(Contents.of(parts))
+            log("answer",t,"image=${q.image!=null} think=${q.think} tokens=${runCatching{talk.getTokenCount()}.getOrDefault(-1)}")
             if(gpu)Gemma.gpuWorked(c)
             return back.contents.contents.filterIsInstance<Content.Text>().joinToString(""){it.text}.trim()
         }catch(e:Exception){if(gpu)Gemma.trying(c,false);throw e}

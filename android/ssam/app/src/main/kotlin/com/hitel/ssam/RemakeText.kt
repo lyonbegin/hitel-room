@@ -30,6 +30,8 @@ object RemakeText {
         while(end+1<rows.size&&end<at+2&&size+rows[end+1].length<260&&!item.containsMatchIn(rows[end+1])){end++;size+=rows[end].length}
         return at..end
     }
+    /** 모델이 '기타'라고 해도 표지, 목차, 판권처럼 보일 때만 건너뛴다 */
+    fun frontMatter(s:String)=s.length<80||Regex("차\\s*례|목\\s*차|ISBN|펴낸|발행|판권|저작권|(?i)contents|copyright").containsMatchIn(s)
     /** 영어 지문처럼 한글이 거의 없는 쪽 */
     fun foreign(s:String)=s.count{it in 'a'..'z'||it in 'A'..'Z'}.let{n->n>40&&n>s.count{it in '가'..'힣'}*3}
     fun numbered(rows:List<String>,limit:Int=3200):String{
@@ -50,10 +52,10 @@ object RemakeText {
         }
         return out.mapValues{clean(it.key,it.value.toString())}.filterValues{it.length>8}
     }
-    private val echo=Regex("""(?m)^\s*(\d+[.)]\s*)?(?:비슷한 것을 스스로 해 볼 과제|거꾸로 문제나 예를 직접 만들어 볼 과제|숫자나 상황을 바꾼 새 과제(?: 하나)?|문제나 예를 거꾸로 직접 만들어 보는 과제(?: 하나)?)\s*[:：,]?\s*\n?\s*""")
+    private val echo=Regex("""(?m)^\s*(\d+[.)]\s*)?(?:비슷한 것을 스스로 해 볼 과제|거꾸로 문제나 예를 직접 만들어 볼 과제|숫자나 상황을 바꾼 새 과제(?: 하나)?|문제나 예를 거꾸로 직접 만들어 보는 과제(?: 하나)?)\s*(?:[:：,]\s*|\n\s*)""")
     private fun clean(k:Int,text:String):String{
         var s=text.replace("**","")
-        if(k==6)s=echo.replace(s){it.groupValues[1]}
+        if(k==6)s=echo.replace(s){it.groupValues[1]}.replace(Regex("(?m)^(\\s*\\d+[.)]\\s*)[-:]\\s*"),"$1").lines().filterNot{"과제를 만들어" in it||"과제를 내" in it||"직접 만들어 보는 과제" in it}.joinToString("\n")
         // 지시문의 괄호 설명을 그대로 옮겨 적은 줄은 버린다
         s=s.lines().filterNot{Regex("^\\s*\\(.*(?:문장|걸음|하나)\\)\\s*$").matches(it)}.joinToString("\n")
         return s.replace(Regex("[ \\t]+\n"),"\n").replace(Regex("\n{3,}"),"\n\n").trim()
