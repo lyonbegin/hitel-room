@@ -183,6 +183,9 @@ private data class Fail(val j:MakeJob):Row0{override val key="f${j.key}"}
         val i=rows.indexOfFirst{it is Unit0&&it.m.page==t.page&&(t.at<0||it.m.at==t.at)}.takeIf{it>=0}?:rows.indexOfFirst{it is Gap&&t.page in it.from..it.to}
         if(i>=0)list.scrollToItem(i);r.madeTo=null
     }
+    // 첫 해설이 완성되면 바로 보여 준다
+    var empty by remember(b.id){mutableStateOf(made.isEmpty())}
+    LaunchedEffect(made.isEmpty()){if(empty&&made.isNotEmpty()){empty=false;list.scrollToItem(rows.indexOfFirst{it is Unit0}.coerceAtLeast(0))}}
     LaunchedEffect(rows){snapshotFlow{list.firstVisibleItemIndex}.collect{i->(rows.getOrNull(i) as? Unit0)?.let{r.madeNow=it.m};when(val x=rows.getOrNull(i)){is Unit0->r.visible(x.m.page);else->{}}}}
     LazyColumn(Modifier.fillMaxSize().testTag("made"),state=list,verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(start=10.dp,end=10.dp,top=10.dp,bottom=290.dp)){
         items(rows,key={it.key}){x->when(x){
@@ -200,7 +203,7 @@ private data class Fail(val j:MakeJob):Row0{override val key="f${j.key}"}
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Paper(vm:TutorModel,r:Reader,b:MyBook,m:Made){
-    val ctx=LocalContext.current
+    val ctx=LocalContext.current;val keyboard=LocalSoftwareKeyboardController.current;val focus=LocalFocusManager.current
     Column(Modifier.fillMaxWidth().background(Color.White,RoundedCornerShape(14.dp)).padding(horizontal=20.dp,vertical=20.dp).testTag("paper${m.page}_${m.at}")){
         Text("원본 ${m.page+1}쪽"+(if(m.at>=0)(if(m.kind=="solve")" · 문제" else " · 고른 부분") else "")+" 보기 ›",Modifier.clip(RoundedCornerShape(6.dp)).clickable{r.showBook(Spot(m.page,if(m.at>=0)m.at else m.core))}.testTag("origin").padding(vertical=4.dp),fontSize=13.sp,color=green,fontWeight=FontWeight.SemiBold)
         Para(m.name.ifEmpty{"해설"},24,33,700,modifier=Modifier.padding(top=2.dp))
@@ -220,7 +223,7 @@ private data class Fail(val j:MakeJob):Row0{override val key="f${j.key}"}
                     if(think){
                         var mine by rememberSaveable(m.page,m.at){mutableStateOf("")}
                         OutlinedTextField(mine,{mine=it.take(500)},Modifier.fillMaxWidth().testTag("mine${m.page}_${m.at}"),placeholder={Text("내 생각을 적어 보세요",fontSize=15.sp)},colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White,focusedBorderColor=green))
-                        if(mine.isNotBlank())Act("쌤에게 확인받기","check-mine",true){r.madeNow=m;r.ask("'${p.text.take(200)}' 이 질문에 대한 내 생각이에요: $mine")}
+                        if(mine.isNotBlank())Act("쌤에게 확인받기","check-mine",true){keyboard?.hide();focus.clearFocus();r.madeNow=m;r.ask("'${p.text.take(200)}' 이 질문에 대한 내 생각이에요: $mine")}
                     }
                 }
                 p.fig?.let{FigureView(it)}
@@ -262,7 +265,7 @@ private data class Fail(val j:MakeJob):Row0{override val key="f${j.key}"}
             if(k.high-k.low<=k.step)Act(if(now>.5f)"비우기" else k.label,"knob-${k.name}",true){values[k.name]=if(now>.5f)0f else 1f}
             else Row(verticalAlignment=Alignment.CenterVertically){
                 Text(k.label,Modifier.width(96.dp),fontSize=13.sp,lineHeight=18.sp,color=gray)
-                Slider(now,{values[k.name]=(k.low+((it-k.low)/k.step).roundToInt()*k.step).coerceIn(k.low,k.high)},Modifier.weight(1f).height(40.dp).testTag("knob-${k.name}").semantics{contentDescription=k.label},valueRange=k.low..k.high,colors=SliderDefaults.colors(thumbColor=green,activeTrackColor=green))
+                Slider(now,{values[k.name]=(k.low+((it-k.low)/k.step).roundToInt()*k.step).coerceIn(k.low,k.high)},Modifier.weight(1f).height(40.dp).testTag("knob-${k.name}").semantics{contentDescription=k.label},valueRange=k.low..k.high,colors=SliderDefaults.colors(thumbColor=green,activeTrackColor=green,activeTickColor=Color.Transparent,inactiveTrackColor=Color(0xFFDDEBE6)))
             }
         }
     }

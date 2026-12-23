@@ -31,13 +31,15 @@ class Pen(private val c:Canvas,private val face:Typeface?){
     fun dot(x:Float,y:Float,r:Float,color:Int){area.color=color;c.drawCircle(x,y,r,area)}
     fun ring(x:Float,y:Float,r:Float,color:Int,w:Float=1.6f){stroke.color=color;stroke.strokeWidth=w;stroke.pathEffect=null;c.drawCircle(x,y,r,stroke)}
     fun text(s:String,x:Float,y:Float,color:Int=INK,size:Float=13f,align:Paint.Align=Paint.Align.CENTER,bold:Boolean=false){
-        type.color=color;type.textSize=size;type.textAlign=align;type.isFakeBoldText=bold
+        type.color=color;type.textSize=size;type.textAlign=align;heavy(type,bold)
         c.drawText(s,x,y-(type.ascent()+type.descent())/2,type)
     }
+    // 글꼴 하나에 굵기가 모두 들어 있어 원하는 굵기를 직접 고른다
+    private fun heavy(p:Paint,bold:Boolean){runCatching{p.fontVariationSettings=if(bold)"'wght' 700" else "'wght' 450"}}
     fun wide(s:String,size:Float):Float{type.textSize=size;return type.measureText(s)}
     /** 여러 줄 글. 차지한 높이를 돌려준다 */
     fun block(s:String,x:Float,y:Float,w:Float,color:Int=INK,size:Float=13f,center:Boolean=false,bold:Boolean=false,draw:Boolean=true):Float{
-        type.color=color;type.textSize=size;type.textAlign=Paint.Align.LEFT;type.isFakeBoldText=bold
+        type.color=color;type.textSize=size;type.textAlign=Paint.Align.LEFT;heavy(type,bold)
         val l=StaticLayout.Builder.obtain(s,0,s.length,type,w.toInt().coerceAtLeast(1)).setAlignment(if(center)Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f,1.15f).build()
         if(draw){c.save();c.translate(x,y);l.draw(c);c.restore()}
         return l.height.toFloat()
@@ -170,7 +172,7 @@ object Figures {
                 val left=n[0]*g("x")+n[1];val tilt=((left-n[2])/maxOf(n[2],1.0)).coerceIn(-1.0,1.0).toFloat()*22
                 val even=abs(left-n[2])<1e-6
                 p.line(170f,70f,170f,180f,Pen.GRAY,4f);p.line(130f,182f,210f,182f,Pen.GRAY,5f);p.line(70f,70f+tilt,270f,70f-tilt,if(even)Pen.GREEN else Pen.INK,5f);p.dot(170f,70f,6f,Pen.INK)
-                for((x,y,s) in listOf(Triple(70f,70f+tilt,listOf("x".repeat(1)+"×"+num(n[0]),"+ "+num(n[1]))),Triple(270f,70f-tilt,listOf(num(n[2]))))){
+                for((x,y,s) in listOf(Triple(70f,70f+tilt,listOf((if(n[0]==1.0)"" else num(n[0]))+"x","+ "+num(n[1]))),Triple(270f,70f-tilt,listOf(num(n[2]))))){
                     p.line(x,y,x-34,y+46,Pen.LINE);p.line(x,y,x+34,y+46,Pen.LINE);p.box(x-44,y+46,x+44,y+54,Pen.GRAY,round=4f)
                     val lines=s.filterNot{it=="+ 0"};lines.forEachIndexed{i,t->val top=y+44-(lines.size-i)*22f;p.box(x-32,top,x+32,top+20,if(x<100&&i==0)Pen.BLUE1 else Pen.AMBER1,if(x<100&&i==0)Pen.BLUE else Pen.AMBER,4f);p.text(t,x,top+10,size=12f,bold=true)}
                 }

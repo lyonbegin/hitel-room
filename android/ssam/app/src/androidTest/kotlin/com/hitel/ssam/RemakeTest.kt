@@ -79,6 +79,7 @@ class RemakeTest {
         // 손으로 그림을 움직인다
         ui.onNodeWithTag("made").performScrollToNode(hasTestTag("paper0_${made[0].at}"))
         ui.onAllNodesWithTag("knob-x").onFirst().performScrollTo().performSemanticsAction(SemanticsActions.SetProgress){it(4f)}
+        ui.onAllNodesWithTag("figure").assertAny(hasAnyDescendant(hasContentDescription("넓이 그림",substring=true)));ui.onAllNodesWithTag("figure-say").onFirst().performScrollTo();capture("mk-area")
         ui.onAllNodesWithTag("knob-fill",useUnmergedTree=true).onFirst().performScrollTo().performClick();capture("mk-figure")
         ui.onAllNodesWithTag("figure-say").assertAny(hasText("한 변은 7이라서 x=4",substring=true))
         ui.onAllNodesWithTag("answer").onFirst().performScrollTo().performClick();capture("mk-answer")

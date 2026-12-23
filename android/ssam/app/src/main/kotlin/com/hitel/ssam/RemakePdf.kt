@@ -13,7 +13,7 @@ object RemakePdf {
     fun write(c:Context,title:String,rows:List<Made>,out:File):Int{
         val doc=PdfDocument();val face=face(c)
         var page:PdfDocument.Page?=null;var y=0f;var count=0
-        fun type(size:Float,color:Int,bold:Boolean=false)=TextPaint(Paint.ANTI_ALIAS_FLAG).apply{typeface=face;textSize=size;this.color=color;isFakeBoldText=bold}
+        fun type(size:Float,color:Int,bold:Boolean=false)=TextPaint(Paint.ANTI_ALIAS_FLAG).apply{typeface=face;textSize=size;this.color=color;runCatching{fontVariationSettings=if(bold)"'wght' 700" else "'wght' 400"}}
         fun end(){page?.let{p->val t=type(8.5f,Pen.GRAY);p.canvas.drawText(title.take(46)+" · 우리식 해설",M,H-30f,t);val n="$count";p.canvas.drawText(n,W-M-t.measureText(n),H-30f,t);doc.finishPage(p)};page=null}
         fun fresh(){end();count++;page=doc.startPage(PdfDocument.PageInfo.Builder(W,H,count).create());page!!.canvas.drawColor(Color.WHITE);y=M}
         fun room(h:Float){if(page==null||y+h>H-M)fresh()}
