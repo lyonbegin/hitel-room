@@ -29,7 +29,7 @@ data class AppMap(val facts:AppFacts,val pages:List<MapPage>,val taps:Int=0,val 
 }
 
 /** Walks through an app the way a careful person would: opens things, looks, goes back. Changes nothing. */
-class Explorer(private val hands:Hands,private val facts:AppFacts,private val maxPages:Int=22,private val maxTaps:Int=60,private val limitMs:Long=900_000,private val maxDepth:Int=5) {
+class Explorer(private val hands:Hands,private val facts:AppFacts,private val maxPages:Int=28,private val maxTaps:Int=80,private val limitMs:Long=900_000,private val maxDepth:Int=5) {
     class Stopped(val why:String):Exception(why)
     private class Page(val id:Int,val title:String,var screen:Screen,val path:List<SkillStep>,val from:Int,val samples:Map<String,String>){
         val todo=ArrayDeque<SkillStep>();val seen=mutableListOf<String>();val finals=mutableListOf<Pair<String,SkillStep>>();val shape=shape(screen)
@@ -74,7 +74,8 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         val p=Page(pages.size+1,title(s),s,path,from,samples)
         pages.add(p)
         hands.progress("화면 ${pages.size}개 · "+p.title.ifBlank{"새 화면"},false)
-        val login=s.nodes.any{it.secret}||s.nodes.count{it.tap&&Regex("로그인|시작하기|log ?in|sign ?in",RegexOption.IGNORE_CASE).containsMatchIn(it.label)&&it.label.length<20}>=2
+        val signs=Regex("로그인|비밀번호 ?찾기|회원 ?가입|log ?in|sign ?in|sign ?up",RegexOption.IGNORE_CASE)
+        val login=s.nodes.any{it.secret}&&s.nodes.any{signs.containsMatchIn(it.label)}||s.nodes.count{it.tap&&Regex("로그인|시작하기|log ?in|sign ?in",RegexOption.IGNORE_CASE).containsMatchIn(it.label)&&it.label.length<20}>=2
         if(login){note="로그인 화면이 나왔어요. 로그인한 뒤 다시 학습시키면 더 많이 배웁니다."}
         if(path.size>maxDepth+1)return p
         val mail=s.nodes.any{private.containsMatchIn(it.id.substringAfterLast('/'))}
@@ -173,7 +174,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         private val composer=Regex("message|comment|reply|compose|메시지|메세지|댓글|답장|내용을 입력|비밀번호|password|전화번호|phone|card|카드|이름|email|메일",RegexOption.IGNORE_CASE)
         private val private=Regex("chat|message|msg|mail|inbox|conversation",RegexOption.IGNORE_CASE)
         /** Things that change something or lead away. */
-        private val leave=Regex("광고|sponsored|^ad$|다운로드|받기|저장|담기|추가|좋아요|싫어요|구독|팔로|공유|녹음|녹화|촬영|카메라|끄기|켜기|편집|수정|변경|재설정|동기화|업데이트|닫기|취소|로그인|인증|선택 ?해제|마이크|음성|캡처|download|save|add|like|subscribe|follow|share|record|camera|edit|reset|update|close|cancel|log ?in|sign ?in|mic|voice|turn (on|off)",RegexOption.IGNORE_CASE)
+        private val leave=Regex("광고|sponsored|^ad$|다운로드|받기|저장|담기|추가|좋아요|싫어요|구독|팔로|공유|녹음|녹화|촬영|카메라|끄기|켜기|편집|수정|변경|재설정|동기화|업데이트|닫기|취소|로그인|인증|선택 ?해제|연결 ?하기|연결 ?해제|페어링|마이크|음성|캡처|download|save|add|like|subscribe|follow|share|record|camera|edit|reset|update|close|cancel|log ?in|sign ?in|mic|voice|turn (on|off)|connect$|disconnect|pair",RegexOption.IGNORE_CASE)
         fun slot(v:UiNode,s:Screen):String {
             val t=v.label+" "+v.id.substringAfterLast('/')+" "+s.nodes.filter{!it.tap&&it.anchor==v.anchor}.joinToString(" "){it.label.take(20)}
             return when{Regex("도착|목적지|어디로|dest|arriv|where to",RegexOption.IGNORE_CASE).containsMatchIn(t)->"도착지";Regex("출발|어디서|origin|depart|pickup",RegexOption.IGNORE_CASE).containsMatchIn(t)->"출발지"
@@ -191,7 +192,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
 /** One thing the map shows can be done, before it has a name. */
 data class Candidate(val n:Int,val steps:List<SkillStep>,val values:Map<String,String>,val where:String,val ends:String,val kind:String)
 object Candidates {
-    fun from(map:AppMap,limit:Int=20):List<Candidate> {
+    fun from(map:AppMap,limit:Int=28):List<Candidate> {
         val out=mutableListOf<Candidate>()
         fun trail(p:MapPage)=p.path.drop(1).joinToString(" → "){AppRunner.label(it,p.samples.mapValues{e->"{"+e.key+"}"})}
         fun put(steps:List<SkillStep>,values:Map<String,String>,where:String,ends:String,kind:String){

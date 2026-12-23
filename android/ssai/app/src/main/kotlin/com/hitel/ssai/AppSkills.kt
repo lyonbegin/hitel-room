@@ -122,7 +122,7 @@ object AppTalk {
 object Caution {
     enum class Kind{FREE,ASK,OWNER}
     private val money=Regex("결제|송금|이체|입금|출금|충전하|구매 ?확정|바로 ?구매|pay|checkout|transfer",RegexOption.IGNORE_CASE)
-    private val act=Regex("보내기|전송|발송|주문|구매|예약|호출|부르기|불러|배차|탑승|신청|제출|요청하기|접수|참여|투표|가입|등록|게시|올리기|업로드|삭제|지우기|비우기|탈퇴|해지|초대|전화|통화|동의|허용|설치|제거|로그아웃|초기화|신고|차단|댓글 ?달|답장|팔로우|구독 ?취소|send|submit|post|publish|delete|remove|call|order|buy|book|hail|request|install|allow|agree|reply|sign ?up|share",RegexOption.IGNORE_CASE)
+    private val act=Regex("보내기|전송|발송|주문|구매|예약|호출|부르기|불러|배차|탑승|신청|제출|요청하기|접수|참여|투표|가입|등록|게시|올리기|업로드|삭제|지우기|비우기|탈퇴|해지|초대|전화|통화|동의|허용|설치|제거|강제 ?(종료|중지)|사용 ?(중지|안 ?함)|로그아웃|초기화|신고|차단|댓글 ?달|답장|팔로우|구독 ?취소|send|submit|post|publish|delete|remove|call|order|buy|book|hail|request|install|allow|agree|reply|sign ?up|share|force stop|disable|clear (data|storage|cache|all)|erase|factory",RegexOption.IGNORE_CASE)
     private val look=Regex("(내역|목록|조회|보기|안내|방법|설정|검색|관리|현황|상세|도움말|기록|수단|메뉴|탭|history|list|settings|details)$",RegexOption.IGNORE_CASE)
     private val start=Regex("^(시작|출발|요청)$")
     private val settle=Regex("^(확인|예|네|계속|완료|다음|ok|yes|continue|confirm|done)$",RegexOption.IGNORE_CASE)
@@ -371,7 +371,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         }
         throw Stop(JobStatus.FAILED,"여러 번 해 봤지만 끝내지 못했어요. 화면에서 이어서 하시거나 조금 더 자세히 알려 주세요.")
     }
-    private var bad=0;private var stuck=0
+    private var bad=0;private var stuck=0;private var failing="";private var failures=0
     /** One look, one decision, one action. Returns the result when the model says the job is finished. */
     private suspend fun think(job:AppJob,hint:String):String? {
         val now=hands.screen()
@@ -415,7 +415,12 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         }
         hands.progress(label(step,job.values),false)
         val target=if(step.kind=="type")Skills.find(now,step.mark!!,job.values)?:node else node
-        if(!act(job,step,now,target)){notes.add(label(step,job.values)+" - 되지 않음");stuck++}
+        if(!act(job,step,now,target)){
+            val what=label(step,job.values)
+            notes.add("$what - 되지 않음");stuck++
+            failures=if(what==failing)failures+1 else 1;failing=what
+            if(failures>=3)throw Stop(JobStatus.FAILED,what+"가 되지 않아 멈췄어요. 화면에 다른 창이 떠 있는지 확인해 주세요.")
+        }else failures=0
         return null
     }
 

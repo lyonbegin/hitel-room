@@ -266,9 +266,11 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         val intent=AppReader.shortcut(ctx,pkg,id)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)?:return false
         return runCatching{from.startActivity(intent)}.isSuccess&&arrives(pkg)
     }
+    /** "App isn't responding" of some other app lies over everything. Choosing to wait closes it and harms nothing. */
+    private fun waitForSlowApp(){service?.windows?.forEach{w->w.root?.takeIf{it.packageName=="android"}?.findAccessibilityNodeInfosByViewId("android:id/aerr_wait")?.firstOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)}}
     private suspend fun arrives(pkg:String):Boolean {
         val until=now()+8000
-        while(now()<until){if(root()?.packageName?.toString()==pkg)return true;delay(100)}
+        while(now()<until){if(root()?.packageName?.toString()==pkg)return true;waitForSlowApp();delay(100)}
         return false
     }
     override suspend fun tap(node:UiNode,long:Boolean):Boolean {

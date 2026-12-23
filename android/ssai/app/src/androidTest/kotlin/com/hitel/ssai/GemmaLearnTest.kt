@@ -30,7 +30,8 @@ class GemmaLearnTest {
         val file=File("/data/local/tmp/gemma.litertlm")
         assumeTrue(file.canRead())
         sh("settings put secure enabled_accessibility_services com.hitel.ssai/com.aicallagent.app.CallAccessibilityService")
-        sh("settings put secure accessibility_enabled 1");sh("svc power stayon true");sh("wm dismiss-keyguard")
+        sh("settings put secure accessibility_enabled 1");sh("svc power stayon true");sh("wm dismiss-keyguard");sh("settings put global hide_error_dialogs 1")
+        log("abi "+android.os.Build.SUPPORTED_ABIS.joinToString()+" memory "+ModelCatalog.memory(c)+"GB")
         val r=LocalModelRuntime.get(c)
         assertTrue(r.importSelectedModel({file.inputStream()},file.length(),"gemma-4-E2B-it.litertlm"))
         until("import",400_000){!r.snapshot().busy}

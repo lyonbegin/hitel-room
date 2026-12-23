@@ -157,7 +157,7 @@ class AppSkillsTest {
     @Test fun cautionKnowsButtonsFromContent(){
         val none=Screen("",emptyList())
         fun of(label:String,id:String="")=Caution.of(UiNode(1,label,id,tap=true),none)
-        for(l in listOf("전송","보내기","주문하기","삭제","전화 걸기","동의하고 계속","Send","호출하기","택시 호출","일반 택시 호출하기","호출 취소"))assertEquals(l,Caution.Kind.ASK,of(l))
+        for(l in listOf("전송","보내기","주문하기","삭제","전화 걸기","동의하고 계속","Send","강제 종료","Force stop","Clear storage","호출하기","택시 호출","일반 택시 호출하기","호출 취소"))assertEquals(l,Caution.Kind.ASK,of(l))
         for(l in listOf("결제하기","12,000원 결제","송금","이체하기"))assertEquals(l,Caution.Kind.OWNER,of(l))
         for(l in listOf("검색","주문 내역","결제 수단","아이유 - 좋은 날","택시","호출 내역","전화번호 삭제하는 방법을 자세히 알아보는 긴 영상 제목입니다"))assertEquals(l,Caution.Kind.FREE,of(l))
         assertEquals(Caution.Kind.ASK,of("","k:id/send_btn"))
