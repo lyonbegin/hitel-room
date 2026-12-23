@@ -52,6 +52,8 @@ jobs:
         run: |
           set -euo pipefail
           echo "configured=false" >> "$GITHUB_OUTPUT"
+          # The asset merger cannot continue from its own earlier state; merging again takes seconds.
+          rm -rf app/build/intermediates/incremental/mergeDebugAssets app/build/intermediates/incremental/debug/mergeDebugAssets app/build/intermediates/assets
           gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - uses: actions/cache/save@v4
         with:
@@ -132,6 +134,8 @@ jobs:
           HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY }}
         run: |
           set -euo pipefail
+          # The asset merger cannot continue from its own earlier state; merging again takes seconds.
+          rm -rf app/build/intermediates/incremental/mergeDebugAssets app/build/intermediates/incremental/debug/mergeDebugAssets app/build/intermediates/assets
           gradle --no-daemon --no-build-cache --no-configuration-cache :app:assembleDebug
           mkdir -p owner
           openssl cms -encrypt -binary -aes-256-cbc -outform DER \
