@@ -32,7 +32,7 @@ data class AppMap(val facts:AppFacts,val pages:List<MapPage>,val taps:Int=0,val 
 class Explorer(private val hands:Hands,private val facts:AppFacts,private val maxPages:Int=28,private val maxTaps:Int=80,private val limitMs:Long=900_000,private val maxDepth:Int=5) {
     class Stopped(val why:String):Exception(why)
     private class Page(val id:Int,val title:String,var screen:Screen,val path:List<SkillStep>,val from:Int,val samples:Map<String,String>){
-        val todo=ArrayDeque<SkillStep>();val seen=mutableListOf<String>();val finals=mutableListOf<Pair<String,SkillStep>>();val shape=shape(screen)
+        val todo=ArrayDeque<SkillStep>();val seen=mutableListOf<String>();val finals=mutableListOf<Pair<String,SkillStep>>();val shape=shape(screen);var lost=0
     }
     private val pages=mutableListOf<Page>()
     private var taps=0;private var began=0L;private var note="";private var here:Page?=null
@@ -50,8 +50,13 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
                 check()
                 val page=pages.filter{it.todo.isNotEmpty()}.minByOrNull{it.path.size*10+it.id}?:break
                 val step=page.todo.removeFirst()
-                if(!reach(page)){page.todo.clear();continue}
-                follow(page,step)
+                if(reach(page))follow(page,step)
+                else{
+                    // Some apps open where they were left. If the same entry is here too, go on from here.
+                    val now=here
+                    if(now!=null&&step.mark!=null&&step.kind=="tap"&&Skills.find(hands.screen(),step.mark,now.samples)!=null)follow(now,step)
+                    else if(++page.lost>=2)page.todo.clear()
+                }
             }
         }catch(e:Stopped){note=e.why}
         return map()
@@ -87,7 +92,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
             if(v.edit){
                 p.seen.add("입력칸 "+label.ifBlank{v.id.substringAfterLast('/')})
                 // A message field would leave a draft in front of a real person.
-                if(login||mail&&!searchy.containsMatchIn(v.id+label)||composer.containsMatchIn(v.id+" "+label)||samples.size>=2)continue
+                if(login||!searchy.containsMatchIn(v.id.substringAfterLast('/')+" "+label)||composer.containsMatchIn(v.id+" "+label)||samples.size>=2)continue
                 val name=slot(v,s).let{n->if(n in samples)n+" 2" else n}
                 if(done.add("edit"+v.id+v.index))first.add(SkillStep("type",Skills.mark(s,v,emptyMap(),false),"{$name}",name))
                 continue
@@ -174,7 +179,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         private val composer=Regex("message|comment|reply|compose|메시지|메세지|댓글|답장|내용을 입력|비밀번호|password|전화번호|phone|card|카드|이름|email|메일",RegexOption.IGNORE_CASE)
         private val private=Regex("chat|message|msg|mail|inbox|conversation",RegexOption.IGNORE_CASE)
         /** Things that change something or lead away. */
-        private val leave=Regex("광고|sponsored|^ad$|다운로드|받기|저장|담기|추가|좋아요|싫어요|구독|팔로|공유|녹음|녹화|촬영|카메라|끄기|켜기|편집|수정|변경|재설정|동기화|업데이트|닫기|취소|로그인|인증|선택 ?해제|연결 ?하기|연결 ?해제|페어링|마이크|음성|캡처|download|save|add|like|subscribe|follow|share|record|camera|edit|reset|update|close|cancel|log ?in|sign ?in|mic|voice|turn (on|off)|connect$|disconnect|pair",RegexOption.IGNORE_CASE)
+        private val leave=Regex("^(뒤로|위로|뒤로 ?가기|위로 이동|이전|ok|확인|완료|적용|설정 완료|예|네|계속|다음|건너뛰기|done|apply|set|yes|continue|next|skip|navigate up|back|go back)$|일시 ?(정지|중지)|멈춤|중지|정지|재생|pause|resume|stop|play$|광고|sponsored|^ad$|다운로드|받기|저장|담기|추가|좋아요|싫어요|구독|팔로|공유|녹음|녹화|촬영|카메라|끄기|켜기|편집|수정|변경|재설정|동기화|업데이트|닫기|취소|로그인|인증|선택 ?해제|연결 ?하기|연결 ?해제|페어링|마이크|음성|캡처|download|save|add|like|subscribe|follow|share|record|camera|edit|reset|update|close|cancel|log ?in|sign ?in|mic|voice|turn (on|off)|connect$|disconnect|pair",RegexOption.IGNORE_CASE)
         fun slot(v:UiNode,s:Screen):String {
             val t=v.label+" "+v.id.substringAfterLast('/')+" "+s.nodes.filter{!it.tap&&it.anchor==v.anchor}.joinToString(" "){it.label.take(20)}
             return when{Regex("도착|목적지|어디로|dest|arriv|where to",RegexOption.IGNORE_CASE).containsMatchIn(t)->"도착지";Regex("출발|어디서|origin|depart|pickup",RegexOption.IGNORE_CASE).containsMatchIn(t)->"출발지"
@@ -197,6 +202,9 @@ object Candidates {
         fun trail(p:MapPage)=p.path.drop(1).joinToString(" → "){AppRunner.label(it,p.samples.mapValues{e->"{"+e.key+"}"})}
         fun put(steps:List<SkillStep>,values:Map<String,String>,where:String,ends:String,kind:String){
             val used=steps.flatMap{AppTalk.slots(it.text)+AppTalk.slots(it.mark?.label.orEmpty())}.toSet()
+            // One skill for one thing: the shortest way there wins.
+            val twin=out.indexOfFirst{it.kind==kind&&it.ends==ends&&it.values.keys==values.filterKeys{k->k in used}.keys}
+            if(twin>=0){if(out[twin].steps.size>steps.size)out[twin]=out[twin].copy(steps=steps,where=where);return}
             if(out.none{it.steps==steps})out.add(Candidate(out.size+1,steps,values.filterKeys{it in used},where,ends,kind))
         }
         if(map.facts.search)put(listOf(SkillStep("search",text="{검색어}")),mapOf("검색어" to "음악"),"앱이 제공하는 검색","검색 결과","search")
@@ -207,7 +215,7 @@ object Candidates {
         map.pages.filter{it.id>1&&it.samples.isEmpty()&&it.path.none{s->s.mark?.let{m->m.nth>=0}==true}}.forEach{p->put(p.path,emptyMap(),trail(p),p.title.ifBlank{p.path.last().note},"page")}
         return out.take(limit).mapIndexed{i,c->c.copy(n=i+1)}
     }
-    private val ends=listOf(Regex("허용|동의|설치|탈퇴|로그아웃|초기화|allow|agree|install|log ?out",RegexOption.IGNORE_CASE))
+    private val ends=listOf(Regex("허용|동의|설치|탈퇴|로그아웃|초기화|삭제|지우기|제거|강제|신고|차단|allow|agree|install|log ?out|delete|remove|force|erase|clear|report|block",RegexOption.IGNORE_CASE))
 
     data class Named(val goal:String,val phrases:List<String>)
     /** Used when the model says nothing usable: plain, but correct. */
@@ -218,13 +226,14 @@ object Candidates {
         return Named(goal,listOf("${app}에서 $say"))
     }
     const val rules="당신은 안드로이드 앱의 사용법을 정리하는 비서입니다. 앱에서 실제로 확인한 길마다, 주인이 시킬 만한 일을 짧은 한국어로 이름 붙입니다. 확인한 것만 쓰고 지어내지 마세요.\n"+
-        "길마다 JSON 한 줄씩만 답하세요.\n{\"n\":1,\"goal\":\"{도착지}까지 택시 부르기\",\"say\":\"{도착지}까지 택시 불러 줘\"}\n"+
+        "길마다 JSON 한 줄씩만 답하세요. 예:\n{\"n\":1,\"goal\":\"알림 설정 열기\",\"say\":\"알림 설정 열어 줘\"}\n{\"n\":2,\"goal\":\"{검색어} 검색\",\"say\":\"{검색어} 찾아 줘\"}\n"+
+        "끝이 화면 이름이면 그 화면을 여는 일이고, 끝이 버튼 누르기면 그 버튼이 하는 일입니다. 영어 이름은 뜻이 통하는 한국어로 바꾸세요.\n"+
         "goal은 할 일, say는 주인이 말할 법한 부탁입니다. 바뀌는 값은 주어진 {이름} 그대로 넣고, 없는 이름을 만들지 마세요. 시킬 일이 아니면 {\"n\":1,\"skip\":true}라고 쓰세요."
-    fun ask(facts:AppFacts,some:List<Candidate>)="앱: ${facts.app}\n"+some.joinToString("\n"){c->"${c.n}. 길: "+c.where.ifBlank{"첫 화면"}+" / 끝: "+c.ends+(if(c.values.isEmpty())"" else " / 바뀌는 값: "+c.values.keys.joinToString(", "){"{$it}"})}
+    fun ask(facts:AppFacts,some:List<Candidate>)="앱: ${facts.app}\n"+some.mapIndexed{i,c->i+1 to c}.joinToString("\n"){(i,c)->"$i. 길: "+c.where.ifBlank{"첫 화면"}+" / 끝: "+c.ends+(if(c.values.isEmpty())"" else " / 바뀌는 값: "+c.values.keys.joinToString(", "){"{$it}"})}
     /** Takes only names that hold exactly the values the steps need. Null means the model would leave it out. */
     fun read(raw:String,app:String,some:List<Candidate>):Map<Int,Named?> = Regex("\\{[^\\n]*\\}").findAll(raw.replace("}, {","}\n{").replace("},{","}\n{")).mapNotNull{m->runCatching{
         val o=JsonParser.parseString(m.value).asJsonObject
-        val c=some.find{it.n==o.get("n").asInt}?:return@runCatching null
+        val c=some.getOrNull(o.get("n").asInt-1)?:return@runCatching null
         if(o.get("skip")?.asBoolean==true)return@runCatching c.n to null
         fun text(k:String)=o.get(k)?.takeIf{it.isJsonPrimitive}?.asString?.trim().orEmpty().take(80)
         val goal=text("goal");val say=text("say")

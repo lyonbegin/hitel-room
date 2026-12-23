@@ -174,6 +174,9 @@ class AppSkillsTest {
         assertEquals(AppAction("done",-1,"끝"),AppAction.parse("""{"name":"finish","arguments":{"result":"끝"}}"""))
         assertEquals(AppAction("open"),AppAction.parse("""{"name":"open_app","arguments":{}}"""))
         assertEquals(9,AppAction.tools.size)
+        assertEquals(AppAction("tap",3),AppAction.parse("open_app\ntap\nn3"))
+        assertEquals(AppAction("type",4,"서울역"),AppAction.parse("type_text(n4, \"서울역\")"));assertEquals(AppAction("enter"),AppAction.parse("press_enter"))
+        assertNull(AppAction.parse("tap"));assertNull(AppAction.parse("모르겠어요"))
     }
     @Test fun practiceStopsBeforeTheButtonAndStillLearnsIt()=runBlocking{
         val phone=talk("엄마")

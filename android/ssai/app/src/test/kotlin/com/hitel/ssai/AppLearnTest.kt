@@ -12,7 +12,7 @@ class AppLearnTest {
         override suspend fun screen()=if(at=="other")Screen("launcher",emptyList()) else Screen("com.taxi",when(at){
             "home"->listOf(UiNode(1,"이동","t:id/title",".TextView"),menu(2,"택시"),menu(3,"주차"),menu(4,"내 정보"),UiNode(5,"광고 지금 쿠폰 받기","t:id/ad",".ImageView","t:id/root",5,tap=true),UiNode(6,"알림 받기","t:id/alarm",".Switch","t:id/root",6,tap=true,checked=false))
             "map"->listOf(UiNode(1,"택시","t:id/title",".TextView"),UiNode(2,"어디로 갈까요?","t:id/dest",".EditText","t:id/box",0,edit=true,focused=true))+(if(typed.isEmpty())emptyList() else listOf(typed,typed+" 1번 출구",typed+" 주차장").mapIndexed{i,l->UiNode(3+i,l,"t:id/place",".ViewGroup","t:id/list",i,tap=true)})
-            "cars"->listOf(UiNode(1,"차량 선택","t:id/title",".TextView"),UiNode(2,"일반 택시 4분 후 도착 예상 요금 17,000원","t:id/car",".ViewGroup","t:id/cars",0,tap=true),UiNode(3,"블루 파트너스 2분 후 도착 예상 요금 20,000원","t:id/car",".ViewGroup","t:id/cars",1,tap=true),UiNode(4,"호출하기","t:id/go",".Button","t:id/root",2,tap=true))
+            "cars"->listOf(UiNode(1,"차량 선택","t:id/title",".TextView"),UiNode(2,"일반 택시 4분 후 도착 예상 요금 17,000원","t:id/car",".ViewGroup","t:id/cars",0,tap=true),UiNode(3,"블루 파트너스 2분 후 도착 예상 요금 20,000원","t:id/car",".ViewGroup","t:id/cars",1,tap=true),UiNode(4,"호출하기","t:id/go",".Button","t:id/root",2,tap=true),UiNode(5,"확인","t:id/ok",".Button","t:id/root",3,tap=true))
             "parking"->listOf(UiNode(1,"주차","t:id/title",".TextView"),UiNode(2,"내 주변 주차장","t:id/near",".TextView"))
             else->listOf(UiNode(1,"내 정보","t:id/title",".TextView"),UiNode(2,"로그아웃","t:id/out",".Button","t:id/root",0,tap=true))})
         private fun go(to:String){back.addLast(at);at=to}
@@ -39,7 +39,7 @@ class AppLearnTest {
         val phone=Taxi();val map=Explorer(phone,facts).run()
         println(map.outline())
         assertTrue(map.outline(),map.pages.any{p->p.finals.any{it.first=="호출하기"}})
-        for(l in listOf("호출하기","로그아웃","알림 받기","광고 지금 쿠폰 받기"))assertFalse(l,l in phone.pressed)
+        for(l in listOf("호출하기","확인","로그아웃","알림 받기","광고 지금 쿠폰 받기"))assertFalse(l,l in phone.pressed)
         assertTrue(phone.asked.isEmpty());assertTrue(map.pages.size in 5..8)
     }
     @Test fun aTaxiSkillIsLearnedPractisedAndRunWithAnotherPlace()=runBlocking{
@@ -47,7 +47,7 @@ class AppLearnTest {
         val all=Candidates.from(map)
         val call=all.first{it.kind=="final"&&it.ends.contains("호출하기")}
         assertEquals(setOf("도착지"),call.values.keys)
-        val names=Candidates.read("""{"n":${call.n},"goal":"{도착지}까지 택시 부르기","say":"{도착지}까지 택시 불러 줘"}""",facts.app,all)
+        val names=Candidates.read("""{"n":${all.indexOf(call)+1},"goal":"{도착지}까지 택시 부르기","say":"{도착지}까지 택시 불러 줘"}""",facts.app,all)
         val skill=Candidates.skill(facts,call,names[call.n]!!)
         val job=AppJob(app=facts.app,pkg=facts.pkg,goal=skill.goal,values=call.values,said=AppTalk.fill(skill.phrases[0],call.values))
         val practice=Taxi();val tried=AppRunner(practice,nobody,practice=true).run(job,skill)

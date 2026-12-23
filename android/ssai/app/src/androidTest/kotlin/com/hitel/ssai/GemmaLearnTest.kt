@@ -40,8 +40,8 @@ class GemmaLearnTest {
         main{AppCenter.start(c);AppPrefs.setEnabled(c,true);AppCenter.scripted=false
             val real=object:Brain{
                 private suspend fun timed(kind:String,user:String,run:suspend()->String):String{val t=SystemClock.elapsedRealtime();val a=runCatching{run()};log("$kind ${SystemClock.elapsedRealtime()-t}ms in=${user.length} out="+a.fold({it},{"ERROR "+it.message}));return a.getOrThrow()}
-                override suspend fun think(system:String,user:String)=timed("think",user){Ai.think(c,AiUse.APPS,system,user)}
-                override suspend fun act(system:String,user:String)=timed("act",user){Ai.think(c,AiUse.APPS,AppRunner.toolRules,user,AppAction.tools)}
+                override suspend fun think(system:String,user:String)=timed("think",user){log("PROMPT "+user);Ai.think(c,AiUse.APPS,system,user)}
+                override suspend fun act(system:String,user:String)=timed("act",user){log("PROMPT "+user);Ai.think(c,AiUse.APPS,AppRunner.toolRules,user,AppAction.tools)}
             }
             AppCenter.brain={real}}
         until("service",20_000){CallAccessibilityService.isServiceConnected()}
