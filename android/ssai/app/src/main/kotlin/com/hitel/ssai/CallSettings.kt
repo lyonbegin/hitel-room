@@ -107,7 +107,7 @@ internal fun download(c:Context,id:Long):Download? {
     Page("AI 모델",nav){
         DeskHeading("용도별 모델")
         AiUse.entries.forEach{use->
-            Select(use.title,listOf("")+models.map{it.sha256},chosen[use],{h->if(h.isEmpty())"GPT" else models.find{it.sha256==h}?.let{"폰 안 · "+ModelCatalog.title(it.name)}?:"폰 안의 모델"}){h->
+            Select(use.title,(if(use==AiUse.APPS)emptyList() else listOf(""))+models.map{it.sha256},chosen[use]?.takeIf{it.isNotEmpty()||use!=AiUse.APPS},{h->if(h.isEmpty())"GPT" else models.find{it.sha256==h}?.let{"폰 안 · "+ModelCatalog.title(it.name)}?:"폰 안의 모델"}){h->
                 when{
                     h==chosen[use]->Unit
                     Ai.choose(context,use,h)->{chosen=chosen+(use to h);if(use==AiUse.CALL)CallAccessibilityService.sync()}
@@ -115,8 +115,9 @@ internal fun download(c:Context,id:Long):Download? {
                 }
             }
             Hint(use.detail)
+            if(use==AiUse.APPS&&models.isEmpty())Hint("아래에서 Gemma 4 E2B를 받으면 자동으로 선택됩니다.")
             val offer=chosen[use]?.takeIf{it.isNotEmpty()}?.let{h->models.find{it.sha256==h}}?.let{ModelCatalog.of(it.name)}
-            if(use==AiUse.APPS&&offer?.apps==false)Hint("앱 조작에는 Gemma 4나 GPT를 권합니다. 이 모델은 자주 실패할 수 있습니다.")
+            if(use==AiUse.APPS&&offer?.apps==false)Hint("앱 조작에는 Gemma 4를 권합니다. 이 모델은 자주 실패할 수 있습니다.")
         }
         DeskInfo("GPT는 바로 쓸 수 있고 내용이 OpenAI로 전송됩니다. 폰 안의 모델은 내용이 밖으로 나가지 않지만 더 느립니다. 액션 채팅에서 사진이 있는 질문과 크루 만들기는 폰 안의 모델을 골라도 GPT가 답합니다.")
         if(models.isEmpty()&&runtime!=null)Hint("폰 안의 모델을 쓰려면 아래 보관함에서 먼저 받아 주세요.")

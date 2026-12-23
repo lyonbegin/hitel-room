@@ -74,7 +74,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);request(intent)}
     private fun request(intent:Intent?){
-        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup","recording","appControl")}?:return
+        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup","recording","appControl","learn")}?:return
         requested=Destination(page,intent.getStringExtra("id").orEmpty())
     }
 }
@@ -156,6 +156,7 @@ class Navigation {
                 "recording"->RecordingScreen(nav,notify)
                 "appControl"->AppControlScreen(nav,notify)
                 "voice"->VoiceScreen(nav,notify)
+                "learn"->LearnScreen(nav,dest.id,notify)
                 "phoneSetup"->PhoneSetupScreen(nav,notify)
                 "trial"->TrialScreen(store,nav,dest.id,notify)
                 "records"->RecordsScreen(store,nav,dest.id)

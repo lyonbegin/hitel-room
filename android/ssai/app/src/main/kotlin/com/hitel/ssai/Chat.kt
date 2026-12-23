@@ -54,7 +54,8 @@ private val settingsIcons=listOf("grid","home","phone","phone","chat","book","ch
         Select("현재 역할",listOf("개인","구직","GRB 연구소"),store.state.role,{it}){v->store.update{it.copy(role=v)}}
         Column{
             RowItem("AI 모델","전화 "+Ai.name(context,AiUse.CALL)+" · 채팅 "+Ai.name(context,AiUse.CHAT)+" · 앱 "+Ai.name(context,AiUse.APPS),SsaiIcons.Chat){nav.go("models")}
-            RowItem("앱 조작",if(AppCenter.ready(context))"준비되었습니다. 배운 작업 "+SkillBook.skills.size+"개" else "채팅으로 시킨 일을 다른 앱에서 대신 합니다.",SsaiIcons.named("grid")){nav.go("appControl")}
+            RowItem("학습시키기","앱을 고르면 Gemma가 살펴보고 스킬을 만듭니다.",SsaiIcons.named("star")){nav.go("learn")}
+            RowItem("스킬",if(AppCenter.ready(context))"배운 스킬 "+SkillBook.skills.size+"개 · 채팅으로 시키면 바로 합니다." else "채팅으로 시킨 일을 다른 앱에서 대신 합니다.",SsaiIcons.named("grid")){nav.go("appControl")}
             RowItem("음성","STT "+VoicePrefs.stt(context).title+" · TTS "+VoicePrefs.tts(context).title,SsaiIcons.Voice){nav.go("voice")}
             RowItem("전화 연결",if(CallCenter.ready(context))"준비되었습니다." else "전화 권한과 접근성을 확인해 주세요.",SsaiIcons.Phone){nav.go("phoneSetup")}
             RowItem("내 통화 글로 남기기",if(OwnCalls.enabled(context))"켜짐 · 녹음 버튼을 자동으로 누르고 글로 저장합니다." else "녹음 자동 시작과 녹음 파일 STT",SsaiIcons.Voice){nav.go("recording")}

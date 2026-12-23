@@ -18,7 +18,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 enum class AiUse(val key:String,val title:String,val detail:String){
     CALL("call","전화 응대","대신 받는 전화와 대신 거는 전화에서 상대방과 대화합니다."),
     CHAT("chat","액션 채팅","질문에 답하고 전화와 앱 조작을 준비합니다."),
-    APPS("apps","앱 조작","다른 앱의 화면을 보고 무엇을 누를지 정합니다. 배운 일을 반복할 때는 쓰지 않습니다.")
+    APPS("apps","앱 조작과 학습","다른 앱의 화면을 보고 무엇을 누를지 정합니다. 폰 안의 모델만 쓰고, 배운 스킬을 실행할 때는 쓰지 않습니다.")
 }
 
 /** A model offered for download. The list follows Google AI Edge Gallery 1.0.23. */
@@ -51,6 +51,11 @@ object Ai {
     fun choice(c:Context,use:AiUse):String {
         if(use==AiUse.CALL)return if(CallPrefs.local(c))runtime(c)?.models()?.firstOrNull{it.active}?.sha256.orEmpty() else ""
         val hash=prefs(c).getString(use.key,"").orEmpty()
+        if(use==AiUse.APPS){
+            // Screens of other apps stay on the phone, so there is no GPT here. Without a choice the best stored model is taken.
+            val all=runtime(c)?.models().orEmpty()
+            return (all.find{it.sha256==hash}?:all.filter{ModelCatalog.of(it.name)?.apps==true}.minByOrNull{it.bytes}?:all.maxByOrNull{it.bytes})?.sha256.orEmpty()
+        }
         return if(CallPrefs.localSupported())hash else ""
     }
     /** For calls the model is swapped in the engine itself. False while a call or another task holds it. */
@@ -66,13 +71,13 @@ object Ai {
     }
     /** Uses that lose their model go back to GPT. Returns their names, because words will now leave the phone. */
     fun forget(c:Context,hash:String,wasCall:Boolean):List<String> {
-        val lost=AiUse.entries.filter{if(it==AiUse.CALL)wasCall&&CallPrefs.local(c) else prefs(c).getString(it.key,"")==hash}
+        val lost=AiUse.entries.filter{it!=AiUse.APPS}.filter{if(it==AiUse.CALL)wasCall&&CallPrefs.local(c) else prefs(c).getString(it.key,"")==hash}
         lost.forEach{if(it==AiUse.CALL)CallPrefs.setLocal(c,false) else choose(c,it,"")}
         return lost.map{it.title}
     }
     private fun entry(c:Context,use:AiUse)=choice(c,use).takeIf{it.isNotEmpty()}?.let{h->runtime(c)?.models()?.find{it.sha256==h}}
-    fun name(c:Context,use:AiUse)=if(choice(c,use).isEmpty())"GPT" else entry(c,use)?.let{ModelCatalog.title(it.name)}?:"모델을 다시 골라 주세요"
-    fun ready(c:Context,use:AiUse)=if(choice(c,use).isEmpty())CallAi.key(c).isNotBlank() else entry(c,use)!=null
+    fun name(c:Context,use:AiUse)=if(choice(c,use).isEmpty())(if(use==AiUse.APPS)"받은 모델 없음" else "GPT") else entry(c,use)?.let{ModelCatalog.title(it.name)}?:"모델을 다시 골라 주세요"
+    fun ready(c:Context,use:AiUse)=if(choice(c,use).isEmpty())use!=AiUse.APPS&&CallAi.key(c).isNotBlank() else entry(c,use)!=null
     /** How many UTF-8 bytes a request may hold. Bytes bound tokens from above only for Latin text; Korean takes about three per syllable. */
     fun window(c:Context,use:AiUse):Int {
         val e=entry(c,use)?:return 60000
@@ -88,9 +93,10 @@ object Ai {
             if(k.isActive)r.fold({k.resume(it)},{k.resumeWithException(IOException(when((it as? CallAiException)?.code){"KEY"->"AI 연결 키를 확인해 주세요.";"RATE"->"AI 요청이 잠시 많아요. 잠시 후 다시 해 주세요.";else->"AI에 연결하지 못했어요. 인터넷을 확인해 주세요."}))})
         }
     }
-    suspend fun local(c:Context,hash:String,system:String,lines:List<Pair<String,String>>,limit:Int,tokens:Int,seconds:Int):String {
+    suspend fun local(c:Context,hash:String,system:String,lines:List<Pair<String,String>>,limit:Int,tokens:Int,seconds:Int,tools:List<String> = emptyList()):String {
         val r=runtime(c)?:throw IOException("이 휴대폰에서는 폰 안의 모델을 쓸 수 없어요.")
-        val request=try{ReplyRequest.roomy(system,lines.map{CallConversation.Message(it.first,it.second)},limit,tokens)}
+        val history=lines.map{CallConversation.Message(it.first,it.second)}
+        val request=try{if(tools.isEmpty())ReplyRequest.roomy(system,history,limit,tokens) else ReplyRequest.withTools(system,history,limit,tokens,tools)}
             catch(e:IllegalArgumentException){throw IOException("이 모델에는 내용이 너무 길어요. 더 큰 모델이나 GPT를 골라 주세요.")}
         repeat(40){
             val result=suspendCancellableCoroutine<Pair<String,String>?>{k->
@@ -111,8 +117,12 @@ object Ai {
         }
         throw IOException("폰 안의 모델이 다른 일을 하고 있어요. 잠시 후 다시 해 주세요.")
     }
-    suspend fun think(c:Context,use:AiUse,system:String,user:String):String {
+    suspend fun think(c:Context,use:AiUse,system:String,user:String,tools:List<String> = emptyList()):String {
         val hash=choice(c,use)
+        if(use==AiUse.APPS){
+            if(hash.isEmpty())throw IOException("앱을 조작할 폰 안의 모델이 없어요. 설정 › AI 모델에서 Gemma 4를 받아 주세요.")
+            return local(c,hash,system,listOf("user" to user),window(c,use),if(tools.isEmpty())700 else 220,240,tools)
+        }
         return if(hash.isEmpty())cloud(c,system,user) else local(c,hash,system,listOf("user" to user),window(c,use),400,180)
     }
 }

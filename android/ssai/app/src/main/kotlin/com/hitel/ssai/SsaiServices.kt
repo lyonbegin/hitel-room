@@ -162,21 +162,31 @@ private val Detail=Color(0xff5b697a)
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
             Icon(SsaiIcons.named("grid"),null,Modifier.size(20.dp),tint=Blue)
             Text(j.app,Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=15.sp,color=Ink)
-            Text(if(live!=null&&live.replay)"배운 대로 하는 중" else j.status.label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(j.status==JobStatus.FAILED)Detail else Blue)
+            Text(if(live!=null&&live.replay)"스킬로 하는 중" else j.status.label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(j.status==JobStatus.FAILED)Detail else Blue)
         }
         Note(j.text)
         if(live!=null)Note("지금: "+live.step)
-        else if(j.ms>0)Note((if(j.replay)"배운 대로 AI 없이 " else "AI가 화면을 "+j.thinks+"번 보고 ")+"%.1f초".format(j.ms/1000.0)+" 동안 했어요.")
-        if(j.status==JobStatus.SETUP)Note("이 일을 하려면 앱 조작을 한 번 준비해야 해요. 처음에는 꺼져 있어요.")
+        else if(j.ms>0)Note((if(j.replay)"스킬로 AI 없이 " else "폰 안의 모델이 "+j.thinks+"번 생각하며 ")+"%.1f초".format(j.ms/1000.0)+" 동안 했어요.")
+        val next=c.jobs.orEmpty()
+        if(next.isNotEmpty())Note("다음 할 일: "+next.joinToString(" → "){it.app+" · "+it.text})
+        when(j.status){
+            JobStatus.SETUP->Note(AppCenter.needs(androidx.compose.ui.platform.LocalContext.current).filter{!it.ok}.joinToString("\n"){"준비할 것: "+it.title}.ifBlank{"준비가 끝났어요."})
+            JobStatus.INSTALL->Note("이 휴대폰에 "+j.app+" 앱이 없어요. Play 스토어에서 어떤 앱인지 보여 드리고 한 번 더 확인한 뒤 설치해요.")
+            else->Unit
+        }
         if(expanded)j.steps.forEachIndexed{i,s->Note("${i+1}. $s")}
         FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
             when{
                 live!=null->Option("멈추기",primary=true){AppCenter.stop()}
-                j.status==JobStatus.SETUP->{Option("앱 조작 준비하기",primary=true){nav.go("appControl")};Option("준비했어요, 시작"){AppCenter.begin(c.id)}}
-                AppCenter.live==null->Option("다시 하기"){AppCenter.begin(c.id)}
+                AppCenter.live!=null->Unit
+                j.status==JobStatus.SETUP->{Option("준비하러 가기",primary=true){nav.go("appControl")};Option("준비했어요, 시작"){AppCenter.begin(c.id)}}
+                j.status==JobStatus.INSTALL->{Option("설치하기",primary=true){AppCenter.install(c.id)};Option("설치했어요, 이어서 하기"){AppCenter.begin(c.id)}}
+                j.status in listOf(JobStatus.HANDOVER,JobStatus.STOPPED,JobStatus.WAITING)->Option("이어서 하기",primary=true){AppCenter.begin(c.id)}
+                else->Option("다시 하기"){AppCenter.begin(c.id)}
             }
             if(live==null&&j.steps.isNotEmpty())Option(if(expanded)"한 일 접기" else "한 일 보기"){expanded=!expanded}
-            if(live==null&&SkillBook.find(j.skill)!=null)Option("배운 작업"){nav.go("appControl")}
+            if(live==null&&j.pkg.isNotBlank()&&j.status in listOf(JobStatus.FAILED,JobStatus.STOPPED))Option("이 앱 학습시키기"){nav.go("learn",j.pkg)}
+            if(live==null&&SkillBook.find(j.skill)!=null)Option("스킬 보기"){nav.go("appControl")}
         }
     }
 }

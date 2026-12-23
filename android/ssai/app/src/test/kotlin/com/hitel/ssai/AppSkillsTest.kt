@@ -12,6 +12,8 @@ class AppSkillsTest {
         private fun go(kind:String,what:String){moves(at,kind,what)?.let{at=it}}
         override suspend fun open(app:String):String?{at="home";return this.app}
         override suspend fun link(url:String,app:String):Boolean{go("link",url);return true}
+        override suspend fun search(text:String,app:String):Boolean{typed.add(text);go("search",text);return true}
+        override suspend fun shortcut(id:String,app:String):Boolean{go("shortcut",id);return true}
         override suspend fun tap(node:UiNode,long:Boolean):Boolean{pressed.add(node.label);go("tap",node.label.ifBlank{node.id});return true}
         override suspend fun type(node:UiNode,text:String):Boolean{typed.add(text);return true}
         override suspend fun enter():Boolean{go("enter",typed.last());return true}
@@ -148,18 +150,37 @@ class AppSkillsTest {
     }
     @Test fun appLineIsTakenOffTheAnswer(){
         val (text,j)=AppTalk.split("유튜브에서 틀게요.\n//APP {\"app\":\"유튜브\",\"goal\":\"{검색어} 재생\",\"values\":{\"검색어\":\"아이유\"}}")
-        assertEquals("유튜브에서 틀게요.",text);assertEquals("아이유 재생",j!!.text)
-        assertNull(AppTalk.split("하나\n//AP").second);assertEquals("하나",AppTalk.split("하나\n//AP").first)
-        assertNull(AppTalk.split("하나\n//APP {깨짐").second);assertEquals("그대로",AppTalk.split("그대로").first)
+        assertEquals("유튜브에서 틀게요.",text);assertEquals("아이유 재생",j.single().text)
+        assertTrue(AppTalk.split("하나\n//AP").second.isEmpty());assertEquals("하나",AppTalk.split("하나\n//AP").first)
+        assertTrue(AppTalk.split("하나\n//APP {깨짐").second.isEmpty());assertEquals("그대로",AppTalk.split("그대로").first)
     }
     @Test fun cautionKnowsButtonsFromContent(){
         val none=Screen("",emptyList())
         fun of(label:String,id:String="")=Caution.of(UiNode(1,label,id,tap=true),none)
-        for(l in listOf("전송","보내기","주문하기","삭제","전화 걸기","동의하고 계속","Send"))assertEquals(l,Caution.Kind.ASK,of(l))
+        for(l in listOf("전송","보내기","주문하기","삭제","전화 걸기","동의하고 계속","Send","호출하기","택시 호출","일반 택시 호출하기","호출 취소"))assertEquals(l,Caution.Kind.ASK,of(l))
         for(l in listOf("결제하기","12,000원 결제","송금","이체하기"))assertEquals(l,Caution.Kind.OWNER,of(l))
-        for(l in listOf("검색","주문 내역","결제 수단","아이유 - 좋은 날","전화번호 삭제하는 방법을 자세히 알아보는 긴 영상 제목입니다"))assertEquals(l,Caution.Kind.FREE,of(l))
+        for(l in listOf("검색","주문 내역","결제 수단","아이유 - 좋은 날","택시","호출 내역","전화번호 삭제하는 방법을 자세히 알아보는 긴 영상 제목입니다"))assertEquals(l,Caution.Kind.FREE,of(l))
         assertEquals(Caution.Kind.ASK,of("","k:id/send_btn"))
         assertEquals(Caution.Kind.ASK,Caution.of(UiNode(1,"확인"),Screen("",listOf(UiNode(2,"사진을 삭제하시겠습니까?")))))
         assertEquals(Caution.Kind.FREE,Caution.enter(UiNode(1,"검색","v:id/search_box",edit=true)));assertEquals(Caution.Kind.ASK,Caution.enter(UiNode(1,"메시지","k:id/message_edit",edit=true)))
+    }
+    @Test fun severalAppsAreSeveralJobs(){
+        val (text,jobs)=AppTalk.split("카카오맵으로 길을 보고 카카오 T로 택시를 부를게요.\n//APP {\"app\":\"카카오맵\",\"package\":\"net.daum.android.map\",\"goal\":\"{도착지} 길찾기\",\"values\":{\"도착지\":\"수원역\"},\"answer\":true}\n//APP {\"app\":\"카카오 T\",\"package\":\"아무거나\",\"goal\":\"{도착지}까지 택시 부르기\",\"values\":{\"도착지\":\"수원역\"}}")
+        assertEquals("카카오맵으로 길을 보고 카카오 T로 택시를 부를게요.",text);assertEquals(listOf("카카오맵","카카오 T"),jobs.map{it.app})
+        assertTrue(jobs[0].answer);assertEquals("net.daum.android.map",jobs[0].target);assertEquals("카카오 T",jobs[1].target)
+    }
+    @Test fun gemmaToolCallsAreUnderstood(){
+        assertEquals(AppAction("tap",3,first=true),AppAction.parse("""{"name":"tap","arguments":{"node":3.0,"first":"true"}}"""))
+        assertEquals(AppAction("done",-1,"끝"),AppAction.parse("""{"name":"finish","arguments":{"result":"끝"}}"""))
+        assertEquals(AppAction("open"),AppAction.parse("""{"name":"open_app","arguments":{}}"""))
+        assertEquals(9,AppAction.tools.size)
+    }
+    @Test fun practiceStopsBeforeTheButtonAndStillLearnsIt()=runBlocking{
+        val phone=talk("엄마")
+        val r=AppRunner(phone,Script(*sending),practice=true).run(message)
+        assertEquals(JobStatus.DONE,r.status);assertEquals(listOf("엄마"),phone.pressed);assertTrue(phone.asked.isEmpty())
+        assertEquals(listOf("open","tap","type","tap"),r.skill!!.steps.map{it.kind})
+        val real=talk("엄마");AppRunner(real,silent).run(message,r.skill)
+        assertEquals(1,real.asked.size);assertEquals("전송",real.pressed.last())
     }
 }

@@ -130,7 +130,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -158,12 +158,13 @@ jobs:
             adb shell wm density 440
             adb install -r apk/SSAI_Native_Debug.apk
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
-            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r -e notClass com.hitel.ssai.AppControlTest com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity,com.hitel.ssai.NativeUiTest#createFromReceive,com.hitel.ssai.NativeUiTest#webParityScreens,com.hitel.ssai.NativeUiTest#keyTypedOnThePhoneIsStoredEncrypted,com.hitel.ssai.NativeUiTest#crewAndRecordScreens,com.hitel.ssai.NativeUiTest#callScreens,com.hitel.ssai.ChatMobileUiTest' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
+            if [ "${{ needs.build.outputs.configured }}" = "true" ]; then adb shell am instrument -w -r -e notClass com.hitel.ssai.AppControlTest,com.hitel.ssai.GemmaLearnTest com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; else adb shell am instrument -w -r -e class 'com.hitel.ssai.NativeUiTest#openUiAndCrewCatalog,com.hitel.ssai.NativeUiTest#mainNavigationAndReceivePreview,com.hitel.ssai.NativeUiTest#actionParity,com.hitel.ssai.NativeUiTest#createFromReceive,com.hitel.ssai.NativeUiTest#webParityScreens,com.hitel.ssai.NativeUiTest#keyTypedOnThePhoneIsStoredEncrypted,com.hitel.ssai.NativeUiTest#crewAndRecordScreens,com.hitel.ssai.NativeUiTest#callScreens,com.hitel.ssai.ChatMobileUiTest' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt; fi
             adb shell am instrument -w -r -e class 'com.hitel.ssai.AppControlTest' com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation-apps.txt
             adb logcat -d -s AndroidRuntime:E AppCenter:W AppControlTest:I > crash.txt
             adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence > adb-pull.txt 2>&1 || true
             ls -l evidence || tail -c 2000 adb-pull.txt
             grep -F 'OK (' instrumentation.txt
+            adb logcat -d -s AppControlTest:I AppCenter:W > apps-log.txt
             grep -F 'OK (' instrumentation-apps.txt
             adb shell am start -n com.hitel.ssai/.MainActivity
             sleep 2
@@ -176,7 +177,64 @@ jobs:
           path: |
             instrumentation.txt
             instrumentation-apps.txt
+            apps-log.txt
             ssai-home.png
             crash.txt
             adb-pull.txt
             evidence/
+
+  # The real on-phone model in an emulator. Runs only when asked for, because it takes long.
+  gemma:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[gemma]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.configured == 'true' && 'SSAI-native-debug' || 'SSAI-native-compile-only' }}
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: SSAI-native-instrumentation
+          path: test-apk
+      - name: Make room and fetch the public model
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          curl -fL --retry 3 -o gemma.litertlm "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm?download=true"
+          test "$(stat -c %s gemma.litertlm)" = 2588147712
+          df -h . ; free -g; nproc
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Let Gemma learn in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          ram-size: 9216M
+          disk-size: 14G
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: |
+            adb install -r apk/SSAI_Native_Debug.apk
+            adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
+            adb push gemma.litertlm /data/local/tmp/gemma.litertlm > /dev/null
+            adb shell chmod 644 /data/local/tmp/gemma.litertlm
+            adb logcat -G 8M
+            adb shell am instrument -w -r -e class com.hitel.ssai.GemmaLearnTest com.hitel.ssai.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation-gemma.txt
+            adb logcat -d -s GemmaTest:I AppCenter:W AndroidRuntime:E LocalGeneration:I > gemma-log.txt
+            adb pull /sdcard/Android/data/com.hitel.ssai/files/ evidence > /dev/null 2>&1 || true
+            grep -F 'OK (' instrumentation-gemma.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SSAI-gemma-evidence
+          path: |
+            instrumentation-gemma.txt
+            gemma-log.txt
+            evidence/*.png

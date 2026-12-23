@@ -68,7 +68,7 @@ final class LiteRtModelDriver implements LocalModelSession.Driver {
         try {
             conversation = engine.createConversation(new ConversationConfig(
                 Contents.Companion.of(request.system),
-                initial, Collections.emptyList(), null, false, null,
+                initial, com.hitel.ssai.GemmaTools.of(request.tools), null, false, null,
                 Collections.emptyMap(), null, false, request.outputTokens, new ThinkingConfig(false, 0)));
         } catch (Exception | LinkageError | OutOfMemoryError failure) {
             trace.failure(number, GenerationTrace.Phase.CREATE, failure);
@@ -82,11 +82,24 @@ final class LiteRtModelDriver implements LocalModelSession.Driver {
                 if (cancelled.getAsBoolean()) return "";
             }
             trace.event(number, GenerationTrace.Phase.NATIVE, GenerationTrace.Detail.START, -1, -1);
-            Message reply = conversation.sendMessage(request.latest().content);
+            Message reply;
+            try { reply = conversation.sendMessage(request.latest().content); }
+            catch (RuntimeException unread) {
+                // The library refuses a call it cannot parse; the words themselves are in the message and are often readable.
+                String said = String.valueOf(unread.getMessage());
+                if (request.tools.isEmpty() || cancelled.getAsBoolean() || !said.contains("tool call") || !said.contains("{")) throw unread;
+                return said.substring(said.indexOf('{'));
+            }
             trace.event(number, GenerationTrace.Phase.NATIVE, GenerationTrace.Detail.RETURNED, -1, -1);
             if (reply.getRole() != Role.MODEL) {
                 trace.event(number, GenerationTrace.Phase.OUTPUT, GenerationTrace.Detail.WRONG_ROLE, -1, -1);
                 throw new ReplyFailure("INVALID_RESPONSE");
+            }
+            if (!request.tools.isEmpty() && !reply.getToolCalls().isEmpty()) {
+                com.google.ai.edge.litertlm.ToolCall call = reply.getToolCalls().get(0);
+                java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+                out.put("name", call.getName()); out.put("arguments", call.getArguments());
+                return cancelled.getAsBoolean() ? "" : new com.google.gson.Gson().toJson(out);
             }
             if (!reply.getToolCalls().isEmpty()) {
                 trace.event(number, GenerationTrace.Phase.OUTPUT, GenerationTrace.Detail.TOOL_CALLS, -1, -1);

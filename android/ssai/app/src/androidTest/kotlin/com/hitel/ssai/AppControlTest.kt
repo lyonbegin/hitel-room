@@ -35,10 +35,10 @@ class AppControlTest {
         sh("settings put secure accessibility_enabled 1")
         sh("input keyevent KEYCODE_WAKEUP");sh("wm dismiss-keyguard")
         DeviceKey.save(c,"sk-test-"+"0".repeat(24))
-        main{AppCenter.start(c);AppPrefs.setEnabled(c,true)}
+        main{AppCenter.start(c);AppPrefs.setEnabled(c,true);AppCenter.scripted=true}
         until("accessibility service"){CallAccessibilityService.isServiceConnected()}
     }
-    @After fun tidy(){DeviceKey.clear(c);AppPrefs.setEnabled(c,false);SkillBook.skills.forEach{SkillBook.forget(it.id)}}
+    @After fun tidy(){DeviceKey.clear(c);AppPrefs.setEnabled(c,false);AppCenter.scripted=false;SkillBook.skills.forEach{SkillBook.forget(it.id)}}
 
     /** Answers each question with the first rule whose words are on the screen it is shown. */
     private fun plan(vararg rules:Pair<String,(String)->String>)=object:Brain{
@@ -82,6 +82,35 @@ class AppControlTest {
         val second=run("설정에서 display 검색해 줘",again!!,silent)
         assertEquals(second.toString(),JobStatus.DONE,second.status);shot("app-search")
         until("typed word"){ui.rootInActiveWindow?.findAccessibilityNodeInfosByText("display")?.any{it.isEditable}==true}
+    }
+    /** Walks through the real Settings app, makes skills, practises them, and runs one. No model: names fall back to plain ones. */
+    @Test fun learnsAWholeApp(){
+        val facts=AppReader.read(c,"com.android.settings","Settings")
+        android.util.Log.i("AppControlTest","facts links=${facts.links.size} ${facts.links.take(4)} shortcuts=${facts.shortcuts} search=${facts.search} layouts=${facts.layouts} words=${facts.words.take(12)}")
+        AppCenter.brain={object:Brain{override suspend fun think(system:String,user:String)="모르겠습니다"}}
+        main{AppCenter.learn("com.android.settings")}
+        until("learning to end",900_000){AppCenter.learning?.running==false}
+        val l=AppCenter.learning!!
+        android.util.Log.i("AppControlTest","learned pages=${l.map?.pages?.size} taps=${l.map?.taps} tried=${l.tried} kept=${l.kept.size} note=${l.detail}")
+        l.map?.outline()?.lines()?.forEach{android.util.Log.i("AppControlTest",it.take(300))}
+        l.kept.forEach{android.util.Log.i("AppControlTest","skill "+it.goal+" / "+it.phrases+" / "+it.steps.map{s->AppRunner.label(s,emptyMap())})}
+        shot("app-learn-done")
+        assertTrue("pages ${l.map?.pages?.size}",(l.map?.pages?.size?:0)>=5)
+        assertTrue("kept ${l.kept.size} of ${l.tried}",l.kept.size>=3)
+        val file=File(c.filesDir,"skills").walk().first{it.name=="SKILL.md"}
+        assertNotNull(SkillFile.read(file.readText()))
+        val s=l.kept.first{it.slots.isEmpty()}
+        var j:AppJob?=null
+        main{j=AppCenter.recall(s.phrases[0])}
+        assertNotNull(s.phrases.toString(),j)
+        assertEquals(JobStatus.DONE,run(s.phrases[0],j!!,silent).status)
+    }
+    @Test fun aMissingAppIsOfferedForInstalling(){
+        val chat=Chat(title="택시",turns=listOf(Turn("user","택시 불러 줘")))
+        main{store.update{it.putChat(AppCenter.offer(chat,"택시 불러 줘",listOf(AppJob(app="카카오 T",goal="{도착지}까지 택시 부르기",values=mapOf("도착지" to "수원역")))))};AppCenter.begin(chat.id)}
+        val j=store.state.chats.first{it.id==chat.id}.job!!
+        assertEquals(JobStatus.INSTALL,j.status);assertEquals("com.kakao.taxi",j.pkg);assertNull(AppCenter.live)
+        assertTrue(AppCenter.asked("지금 광화문에서 수원역까지 가는데 가장 빠른 방법을 알아봐 주고 택시도 좀 잡아 줘"))
     }
     @Test fun outsideAJobOtherAppsAreNotWatched(){
         assertNotNull(CallAccessibilityService.live().serviceInfo.packageNames)

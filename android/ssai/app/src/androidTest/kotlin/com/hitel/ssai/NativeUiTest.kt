@@ -252,7 +252,12 @@ class NativeUiTest {
         compose.runOnUiThread{requested=Destination("appControl")}
         compose.waitUntil(10000){compose.onAllNodesWithText("앱 조작 켜기").fetchSemanticsNodes().isNotEmpty()}
         capture("app-control")
-        compose.onNodeWithText("음성").assertDoesNotExist()
+        compose.runOnUiThread{requested=Destination("learn")}
+        compose.waitUntil(15000){compose.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()}
+        capture("learn-apps")
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.waitUntil(15000){compose.onAllNodesWithText("앱에서 읽은 정보").fetchSemanticsNodes().isNotEmpty()}
+        capture("learn-app")
         compose.runOnUiThread{requested=Destination("recording")}
         compose.waitUntil(10000){compose.onAllNodesWithText("음성 인식 모델").fetchSemanticsNodes().isNotEmpty()}
         capture("call-recording")

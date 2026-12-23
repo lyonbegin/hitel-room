@@ -64,17 +64,17 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
                 if(output.isBlank())throw java.io.IOException("AI 답변이 비어 있어요.")
                 val proposal=request.plan?.propose(output.toString())
                 val (text,asked)=if(proposal==null)CallTalk.split(AppTalk.split(output.toString()).first)else output.toString() to null
-                val job=if(proposal==null&&asked==null)AppTalk.split(output.toString()).second else null
+                val jobs=if(proposal==null&&asked==null)AppTalk.split(output.toString()).second else emptyList()
                 val answer=when{
                     proposal!=null->Turn("assistant",proposal.second)
                     text.isBlank()&&asked!=null->Turn("assistant",CallTalk.question(CallTalk.verified(asked,request,SsaiDialogue.contacts(store.state))))
-                    text.isBlank()&&job!=null->Turn("assistant",AppTalk.opening(job,job.skill.isNotEmpty()))
+                    text.isBlank()&&jobs.isNotEmpty()->Turn("assistant",jobs.joinToString(", "){j->j.app}+"에서 할게요.")
                     else->responseTurn(text)
                 }
                 update(chatId){it.copy(call=asked?.let{o->CallTalk.verified(o,it,SsaiDialogue.contacts(store.state)).copy(turn=it.turns.size)}?:it.call,
                     past=if(asked!=null&&it.call!=null&&it.call.status!=CallStatus.OFFERED)it.past.orEmpty()+it.call else it.past,
-                    turns=it.turns+answer,plan=proposal?.first?:it.plan,job=if(job!=null)AppCenter.offer(it,request.turns.last().let{t->t.label?:t.text}.takeIf{t->"\n" !in t}.orEmpty(),job).job else it.job,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis())}
-                if(job!=null)AppCenter.begin(chatId)
+                    turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis()).let{n->AppCenter.offer(n,request.turns.last().let{t->t.label?:t.text}.takeIf{t->"\n" !in t}.orEmpty(),jobs)}}
+                if(jobs.isNotEmpty())AppCenter.begin(chatId)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
                 if(generation==s.generation)s.error=when{
