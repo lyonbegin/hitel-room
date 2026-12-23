@@ -48,7 +48,7 @@ class StoreTest {
         ui.onNodeWithTag("store-back").performClick();ui.onNodeWithTag("store-detail").assertExists();ui.onNodeWithTag("store-back").performClick();assertEquals("store-best",at());ui.onNodeWithTag("store-back").performClick();assertEquals("books",at())
         // 분야
         ui.onNodeWithTag("menu-all").performClick();capture("st-all");ui.onNodeWithTag("cat-2515").performClick();assertEquals("store-cat:2515",at());capture("st-cat")
-        ui.onNodeWithTag("sub-2527").performScrollTo().performClick();assertEquals("store-cat:2527",at());ui.onNodeWithTag("store-page").performScrollToNode(hasTestTag("grid"));ui.onNodeWithTag("grid").performClick();capture("st-grid")
+        ui.onNodeWithTag("subs").performScrollToNode(hasTestTag("sub-2527"));ui.onNodeWithTag("sub-2527").performClick();assertEquals("store-cat:2527",at());ui.onNodeWithTag("store-page").performScrollToNode(hasTestTag("grid"));ui.onNodeWithTag("sub-2527").assertIsDisplayed();ui.onNodeWithTag("grid").performClick();capture("st-grid")
         ui.onNodeWithTag("store-back").performClick();assertEquals("store-all",at());ui.onNodeWithTag("store-back").performClick()
         // 검색
         ui.onNodeWithTag("store-query").performTextInput("고등 수학");ui.onNodeWithTag("store-search").performClick()

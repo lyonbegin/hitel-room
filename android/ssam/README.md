@@ -32,6 +32,13 @@
 - 그림은 `Figures.kt`가 그린다. Gemma는 도구 이름과 숫자만 고른다. PDF 내보내기는 `RemakePdf.kt`.
 - `gemma-lab` 작업은 같은 지시문을 실제 모델로 돌려 결과를 남기고, `gemma` 작업은 가상 폰의 앱 안에서 실제 E2B로 두 쪽을 만든다.
 
+## 쌤 책방
+
+- 자료탐색 자리에 있는 책방이다. 화면은 `StoreScreens.kt`, 내용과 찜·PDF 연결은 `Store.kt`.
+- 분류, 메뉴, 배너, 책은 모두 `assets/store.json`에서 읽는다. 이 파일만 바꾸면 내용이 바뀐다. 저장소에는 지어낸 책으로 만든 견본만 둔다.
+- `tools/build_store.py records.json store.json`으로 받은 책 기록을 같은 모양으로 바꾼다. 서점에서 모은 자료는 저장소에 올리지 않는다.
+- 예전 자료 탐색 화면(`materials`)은 책방 검색 아래의 `학교 기출과 쌤 과정에서도 찾기`와 체험 예시에서 쓴다.
+
 ## 빌드와 검증
 
 루트에서 android/ssam으로 이동한 후 JDK 21, Node.js 22, Android SDK 37.0, Gradle 9.8.2 환경에서 실행합니다.

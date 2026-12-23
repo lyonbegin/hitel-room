@@ -34,6 +34,8 @@ private val leafSoft=Color(0xFFE9F4F1)
 private val night=Color(0xFF16324F)
 private val mute=Color(0xFF5E6873)
 private val hair=Color(0xFFE6EAEC)
+/** 낱말 중간에서 줄이 바뀌지 않게 한다 */
+private val whole=androidx.compose.ui.text.TextStyle(lineBreak=LineBreak(LineBreak.Strategy.Simple,LineBreak.Strictness.Normal,LineBreak.WordBreak.Phrase))
 private val round14=RoundedCornerShape(14.dp)
 
 // ---- 표지: 받은 자료에 표지 그림이 없어서 제목과 분야로 직접 그린다
@@ -51,7 +53,7 @@ private val inks=listOf(0xFF1F5C8A to 0xFFF2C14E,0xFF00705E to 0xFFF7E3A1,0xFFB5
         }
         drawRect(Color.Black.copy(alpha=.14f),Offset.Zero,Size(w*.035f,h))
     }.padding(start=(size*.75f).dp,end=(size*.5f).dp,top=(size*.8f).dp,bottom=(size*.4f).dp)){
-        Text(b.title,color=Color.White,fontSize=size.sp,lineHeight=(size*1.32f).sp,fontWeight=FontWeight.Bold,maxLines=4,overflow=TextOverflow.Ellipsis)
+        Text(b.title,color=Color.White,fontSize=size.sp,lineHeight=(size*1.32f).sp,fontWeight=FontWeight.Bold,maxLines=4,overflow=TextOverflow.Ellipsis,style=whole)
         Spacer(Modifier.weight(1f))
         if(size>=11)Text(b.publisher,Modifier.background(back.copy(alpha=.82f),RoundedCornerShape(3.dp)).padding(horizontal=3.dp),color=Color.White,fontSize=(size*.68f).coerceAtLeast(9f).sp,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
@@ -83,7 +85,7 @@ private val inks=listOf(0xFF1F5C8A to 0xFFF2C14E,0xFF00705E to 0xFFF7E3A1,0xFFB5
     Column(Modifier.width(width).clickable{vm.storeGo("book:${b.id}")}.testTag("sbook")){
         StoreCover(b,Modifier.size(width,width*1.42f),if(width>120.dp)14 else 12);Spacer(Modifier.height(10.dp))
         if(label.isNotEmpty()){Badge(label);Spacer(Modifier.height(5.dp))}
-        Text(b.title,fontSize=15.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,color=ink,maxLines=2,overflow=TextOverflow.Ellipsis)
+        Text(b.title,fontSize=15.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,color=ink,maxLines=2,overflow=TextOverflow.Ellipsis,style=whole)
         Text(b.by,Modifier.padding(top=2.dp),fontSize=13.sp,lineHeight=19.sp,color=mute,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
@@ -97,7 +99,7 @@ private val inks=listOf(0xFF1F5C8A to 0xFFF2C14E,0xFF00705E to 0xFFF7E3A1,0xFFB5
                 if(vm.pdfOf(b)!=null)Badge("내 PDF 있음")
                 if(!vm.explore.store.data.out(b))Badge("나올 책",Color(0xFF8A5A12))
             }
-            Text(b.title,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.SemiBold,color=ink,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(b.title,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.SemiBold,color=ink,maxLines=2,overflow=TextOverflow.Ellipsis,style=whole)
             Text(b.by,fontSize=13.sp,lineHeight=19.sp,color=mute,maxLines=1,overflow=TextOverflow.Ellipsis)
             Text(note.ifEmpty{b.day},fontSize=12.sp,lineHeight=17.sp,color=Color(0xFF7A848C))
         }
@@ -219,7 +221,7 @@ private val inks=listOf(0xFF1F5C8A to 0xFFF2C14E,0xFF00705E to 0xFFF7E3A1,0xFFB5
             Column(Modifier.fillMaxWidth().height(286.dp).clip(RoundedCornerShape(18.dp)).background(back).drawBehind{
                 val w=size.width;val t=size.height
                 // 펼친 책과, 그 위로 떠오르는 도형들
-                val x=w*.68f;val y=t*.36f;val s=w*.23f
+                val x=w*.72f;val y=t*.24f;val s=w*.165f
                 fun leaf(d:Float,c:Color)=drawPath(Path().apply{moveTo(x,y+s*.55f);cubicTo(x+d*s*.5f,y+s*.2f,x+d*s*.9f,y+s*.3f,x+d*s*1.25f,y+s*.42f);lineTo(x+d*s*1.25f,y+s*1.15f);cubicTo(x+d*s*.9f,y+s*1.02f,x+d*s*.5f,y+s*.95f,x,y+s*1.3f);close()},c)
                 drawCircle(a.copy(alpha=.18f),s*1.9f,Offset(x,y+s*.4f));leaf(-1f,Color.White);leaf(1f,Color(0xFFF1EDE4))
                 for(i in 0..2){drawLine(back.copy(alpha=.25f),Offset(x-s*1.05f,y+s*(.6f+i*.16f)),Offset(x-s*.25f,y+s*(.68f+i*.16f)),4f);drawLine(back.copy(alpha=.25f),Offset(x+s*.25f,y+s*(.68f+i*.16f)),Offset(x+s*1.05f,y+s*(.6f+i*.16f)),4f)}
@@ -255,7 +257,7 @@ private val inks=listOf(0xFF1F5C8A to 0xFFF2C14E,0xFF00705E to 0xFFF7E3A1,0xFFB5
     }
     val b=rows[pager.currentPage]
     Column(Modifier.fillMaxWidth().padding(horizontal=32.dp).padding(top=16.dp),horizontalAlignment=Alignment.CenterHorizontally){
-        Text(b.title,fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.Bold,color=ink,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
+        Text(b.title,fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.Bold,color=ink,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis,style=whole)
         Text(b.by,Modifier.padding(top=3.dp),fontSize=14.sp,lineHeight=20.sp,color=mute,maxLines=1,overflow=TextOverflow.Ellipsis)
         Row(Modifier.padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){repeat(rows.size){Box(Modifier.size(if(it==pager.currentPage)18.dp else 6.dp,6.dp).background(if(it==pager.currentPage)leaf else hair,CircleShape))}}
     }
@@ -342,15 +344,17 @@ private val signs=mapOf("25" to Icons.Outlined.School,"39" to Icons.Outlined.Bac
     val rows=remember(c,sort){d.all(c).let{r->when(sort){"new"->r.sortedByDescending{it.date};"name"->r.sortedBy{it.title};else->r}}}
     val main=remember(c){d.of(c).take(5)}
     Inner(vm,top.name,"cat:${c.code}"){
-        if(subs.isNotEmpty())item{Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            (listOf(top.code to "전체")+subs.map{it.code to it.name}).forEach{(k,t)->val on=k==c.code
+        if(subs.isNotEmpty())item{val chips=listOf(top.code to "전체")+subs.map{it.code to it.name}
+            // 고른 분류가 보이는 자리에서 시작한다
+            LazyRow(Modifier.fillMaxWidth().testTag("subs"),rememberLazyListState((chips.indexOfFirst{it.first==c.code}-1).coerceAtLeast(0)),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            items(chips,key={it.first}){(k,t)->val on=k==c.code
                 Text(t,Modifier.clip(CircleShape).background(if(on)leaf else Color(0xFFF1F4F5)).clickable{if(!on){vm.explore.pages.removeAt(vm.explore.pages.lastIndex);vm.storeGo("cat:$k")}}.testTag("sub-$k").semantics{selected=on}.padding(horizontal=14.dp,vertical=9.dp),fontSize=14.sp,fontWeight=if(on)FontWeight.Bold else FontWeight.Medium,color=if(on)Color.White else ink)}}}
         if(main.isNotEmpty())item{
             val pager=rememberPagerState{main.size}
             HorizontalPager(pager,Modifier.padding(top=4.dp),contentPadding=PaddingValues(horizontal=16.dp),pageSpacing=10.dp){n->val b=main[n]
                 Row(Modifier.fillMaxWidth().height(182.dp).clip(round14).background(listOf(Color(0xFFF7E1DA),Color(0xFFE2ECFA),Color(0xFFFCEBCB),Color(0xFFE3F1EA),Color(0xFFEBE5F6))[n%5]).clickable{vm.storeGo("book:${b.id}")}.padding(start=20.dp,end=18.dp),verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f).padding(end=14.dp)){Text(if(c.ranked)"${c.name} ${n+1}위" else c.name,fontSize=13.sp,color=Color(0xFF46525C),fontWeight=FontWeight.SemiBold)
-                        Text(b.title,Modifier.padding(top=5.dp),fontSize=19.sp,lineHeight=26.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=3,overflow=TextOverflow.Ellipsis)
+                        Text(b.title,Modifier.padding(top=5.dp),fontSize=19.sp,lineHeight=26.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=3,overflow=TextOverflow.Ellipsis,style=whole)
                         Text("${n+1} / ${main.size}",Modifier.padding(top=10.dp),fontSize=12.sp,color=Color(0xFF46525C))}
                     StoreCover(b,Modifier.size(98.dp,140.dp),11)}
             }
