@@ -89,7 +89,7 @@ class AppControlTest {
         android.util.Log.i("AppControlTest","facts links=${facts.links.size} ${facts.links.take(4)} shortcuts=${facts.shortcuts} search=${facts.search} layouts=${facts.layouts} words=${facts.words.take(12)}")
         AppCenter.brain={object:Brain{override suspend fun think(system:String,user:String)="모르겠습니다"}}
         main{AppCenter.learn("com.android.settings")}
-        until("learning to end",900_000){AppCenter.learning?.running==false}
+        until("learning to end",1_500_000){AppCenter.learning?.running==false}
         val l=AppCenter.learning!!
         android.util.Log.i("AppControlTest","learned pages=${l.map?.pages?.size} taps=${l.map?.taps} tried=${l.tried} kept=${l.kept.size} note=${l.detail}")
         l.map?.outline()?.lines()?.forEach{android.util.Log.i("AppControlTest",it.take(300))}

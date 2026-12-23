@@ -29,11 +29,11 @@ data class AppMap(val facts:AppFacts,val pages:List<MapPage>,val taps:Int=0,val 
 }
 
 /** Walks through an app the way a careful person would: opens things, looks, goes back. Changes nothing. */
-class Explorer(private val hands:Hands,private val facts:AppFacts,private val maxPages:Int=28,private val maxTaps:Int=80,private val limitMs:Long=900_000,private val maxDepth:Int=5) {
+class Explorer(private val hands:Hands,private val facts:AppFacts,private val maxPages:Int=36,private val maxTaps:Int=100,private val limitMs:Long=900_000,private val maxDepth:Int=5) {
     class Stopped(val why:String):Exception(why)
     private class Page(val id:Int,val title:String,var screen:Screen,var parent:Page?,var own:List<SkillStep>,val samples:Map<String,String>){
         val heading=title(screen);val path:List<SkillStep> get()=parent?.path.orEmpty()+own
-        val todo=ArrayDeque<SkillStep>();val seen=mutableListOf<String>();val finals=mutableListOf<Pair<String,SkillStep>>();val shape=shape(screen);var lost=0
+        val todo=ArrayDeque<SkillStep>();val seen=mutableListOf<String>();val finals=mutableListOf<Pair<String,SkillStep>>();val shapes=mutableListOf(shape(screen));var lost=0
     }
     private val pages=mutableListOf<Page>()
     private var taps=0;private var began=0L;private var note="";private var here:Page?=null
@@ -74,9 +74,9 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         }
         return last
     }
-    private fun known(s:Screen):Page?{val f=shape(s);val t=title(s);return pages.filter{it.screen.app==s.app}.map{it to alike(it.shape,f)}.filter{it.second>=(if(it.first.heading==t).7 else .92)}.maxByOrNull{it.second}?.first}
+    private fun known(s:Screen):Page?{val f=shape(s);val t=title(s);return pages.filter{it.screen.app==s.app}.map{it to it.shapes.maxOf{x->alike(x,f)}}.filter{it.second>=(if(it.first.heading==t).7 else .92)}.maxByOrNull{it.second}?.first}
 
-    private fun add(s:Screen,parent:Page?,own:List<SkillStep>,samples:Map<String,String>):Page {
+    private suspend fun add(s:Screen,parent:Page?,own:List<SkillStep>,samples:Map<String,String>):Page {
         // A menu or a list has no title of its own; the first entry is not its name, the button that opened it is.
         val head=title(s)
         val said=own.lastOrNull{it.kind=="tap"&&it.mark?.slot==false}?.note.orEmpty()
@@ -91,7 +91,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         val mail=s.nodes.any{private.containsMatchIn(it.id.substringAfterLast('/'))}
         val done=HashSet<String>()
         val first=mutableListOf<SkillStep>();val menu=mutableListOf<SkillStep>();val rest=mutableListOf<SkillStep>()
-        for(v in s.nodes){
+        fun collect(s:Screen){for(v in s.nodes){
             if(v.secret||v.checked!=null)continue
             val label=v.head
             if(v.edit){
@@ -121,8 +121,18 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
                 word->menu.add(step)
                 else->rest.add(step)
             }
+        }}
+        collect(s)
+        // A menu goes on below the edge of the screen. Results and messages are content and are left where they are.
+        if(!login&&!mail&&samples.isEmpty()&&menu.size>=2)for(i in 0 until 5){
+            check()
+            if(!hands.roll("down"))break
+            val more=hands.screen()
+            if(facts.pkg.isNotEmpty()&&more.app!=facts.pkg)break
+            val had=menu.size+p.finals.size;p.shapes.add(shape(more));collect(more)
+            if(menu.size+p.finals.size==had)break
         }
-        p.todo.addAll(first.take(3)+menu.take(16)+rest.take(5))
+        p.todo.addAll(first.take(3)+menu.take(24)+rest.take(5))
         return p
     }
     /** Goes to a page that was seen before: back if that is enough, otherwise from the start. */
@@ -143,7 +153,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
     private suspend fun perform(step:SkillStep,samples:Map<String,String>):Boolean {
         if(step.kind=="enter")return hands.enter()
         val mark=step.mark?:return false
-        val until=hands.now()+5000
+        val until=hands.now()+5000;val look=hands.now()+1200;var looked=false
         while(hands.now()<until){
             val s=hands.screen()
             val v=Skills.find(s,mark,samples)
@@ -151,6 +161,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
                 if(v.secret||step.kind=="tap"&&Caution.of(v,s)!=Caution.Kind.FREE)return false
                 return if(step.kind=="type")hands.type(v,AppTalk.fill(step.text,samples)) else hands.tap(v)
             }
+            if(!looked&&step.kind=="tap"&&hands.now()>=look){looked=true;hands.seek(mark,samples);continue}
             hands.pause(150)
         }
         return false
@@ -187,7 +198,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         private val composer=Regex("message|comment|reply|compose|메시지|메세지|댓글|답장|내용을 입력|비밀번호|password|전화번호|phone|card|카드|이름|email|메일",RegexOption.IGNORE_CASE)
         private val private=Regex("chat|message|msg|mail|inbox|conversation",RegexOption.IGNORE_CASE)
         /** Things that change something or lead away. */
-        private val leave=Regex("^(뒤로|위로|뒤로 ?가기|위로 이동|이전|ok|확인|완료|적용|설정 완료|예|네|계속|다음|건너뛰기|done|apply|set|yes|continue|next|skip|navigate up|back|go back)$|일시 ?(정지|중지)|멈춤|중지|정지|재생|pause|resume|stop|play$|광고|sponsored|^ad$|다운로드|받기|저장|담기|추가|좋아요|싫어요|구독|팔로|공유|녹음|녹화|촬영|카메라|끄기|켜기|편집|수정|변경|재설정|동기화|업데이트|닫기|취소|로그인|인증|선택 ?해제|연결 ?하기|연결 ?해제|페어링|마이크|음성|캡처|download|save|add|like|subscribe|follow|share|record|camera|edit|reset|update|close|cancel|log ?in|sign ?in|mic|voice|turn (on|off)|connect$|disconnect|pair",RegexOption.IGNORE_CASE)
+        private val leave=Regex("^(뒤로|위로|뒤로 ?가기|위로 이동|이전|ok|확인|완료|적용|설정 완료|예|네|계속|다음|건너뛰기|done|apply|set|yes|continue|next|skip|navigate up|back|go back)$|일시 ?(정지|중지)|멈춤|중지|정지|재생(?! ?목록)|광고|sponsored|다운로드|받기|저장(?! ?(공간|소|된|용량))|담기|추가(?! ?(설정|정보|기능))|좋아요|싫어요|구독|팔로|공유|녹음|녹화|촬영|카메라|끄기|켜기|편집|수정|변경|재설정|동기화|업데이트|닫기|취소|로그인|인증|선택 ?해제|연결 ?하기|연결 ?해제|페어링|마이크|음성|캡처|(^|[^a-z])(pause|resume|stop|play|ad|download|save|add|like|subscribe|follow|share|record|camera|edit|reset|update|close|cancel|log ?in|sign ?in|mic|voice|turn (on|off)|connect|disconnect|pair)($|[^a-z])",RegexOption.IGNORE_CASE)
         fun slot(v:UiNode,s:Screen):String {
             val t=v.label+" "+v.id.substringAfterLast('/')+" "+s.nodes.filter{!it.tap&&it.anchor==v.anchor}.joinToString(" "){it.label.take(20)}
             return when{Regex("도착|목적지|어디로|dest|arriv|where to",RegexOption.IGNORE_CASE).containsMatchIn(t)->"도착지";Regex("출발|어디서|origin|depart|pickup",RegexOption.IGNORE_CASE).containsMatchIn(t)->"출발지"
@@ -205,7 +216,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
 /** One thing the map shows can be done, before it has a name. */
 data class Candidate(val n:Int,val steps:List<SkillStep>,val values:Map<String,String>,val where:String,val ends:String,val kind:String)
 object Candidates {
-    fun from(map:AppMap,limit:Int=28):List<Candidate> {
+    fun from(map:AppMap,limit:Int=36):List<Candidate> {
         val out=mutableListOf<Candidate>()
         fun trail(p:MapPage)=p.path.drop(1).joinToString(" → "){AppRunner.label(it,p.samples.mapValues{e->"{"+e.key+"}"})}
         fun put(steps:List<SkillStep>,values:Map<String,String>,where:String,ends:String,kind:String){
@@ -218,7 +229,7 @@ object Candidates {
         if(map.facts.search)put(listOf(SkillStep("search",text="{검색어}")),mapOf("검색어" to "음악"),"앱이 제공하는 검색","검색 결과","search")
         map.facts.shortcuts.forEach{put(listOf(SkillStep("shortcut",text=it.id,note=it.label)),emptyMap(),"앱 아이콘의 바로가기",it.label,"shortcut")}
         // What the owner would really ask for comes first: buttons at the end of a path, then searches, then plain pages.
-        map.pages.filter{it.id>1||it.finals.isNotEmpty()}.sortedByDescending{it.samples.size}.forEach{p->p.finals.filter{f->ends.none{it.containsMatchIn(f.first)}}.take(3).forEach{f->put(p.path+f.second,p.samples,trail(p),"‘"+f.first+"’ 누르기 (누르기 전에 물어봄)","final")}}
+        map.pages.filter{it.id>1||it.finals.isNotEmpty()}.sortedByDescending{it.samples.size}.forEach{p->if(p.path.none{s->s.mark?.let{m->m.nth>=0}==true}||p.samples.isNotEmpty())p.finals.filter{f->ends.none{it.containsMatchIn(f.first)}}.take(3).forEach{f->put(p.path+f.second,p.samples,trail(p),"‘"+f.first+"’ 누르기 (누르기 전에 물어봄)","final")}}
         map.pages.filter{it.id>1&&it.samples.isNotEmpty()}.forEach{p->put(p.path,p.samples,trail(p),p.title.ifBlank{"결과 화면"},"input")}
         map.pages.filter{it.id>1&&it.samples.isEmpty()&&it.path.none{s->s.mark?.let{m->m.nth>=0}==true}}.forEach{p->if(worth(p))put(p.path,emptyMap(),trail(p),p.title.ifBlank{p.path.last().note},"page")}
         return out.take(limit).mapIndexed{i,c->c.copy(n=i+1)}
@@ -226,7 +237,7 @@ object Candidates {
     /** Menus, dialogs and entries that are content (a time, a date) are ways to somewhere, not something to ask for. */
     private val passing=Regex("^(more|more options|더보기|옵션 ?더보기|메뉴|menu|navigate up|뒤로|닫기|취소)$|expand|collapse|switch to|펼치기|접기",RegexOption.IGNORE_CASE)
     private fun worth(p:MapPage)=p.path.drop(1).let{all->all.none{s->s.note.any{it.isDigit()}}&&!passing.containsMatchIn(all.lastOrNull()?.note.orEmpty())&&!passing.containsMatchIn(p.title)&&!Regex("^select |^선택").containsMatchIn(p.title.lowercase())}
-    private val ends=listOf(Regex("허용|동의|설치|탈퇴|로그아웃|초기화|삭제|지우기|제거|강제|신고|차단|allow|agree|install|log ?out|delete|remove|force|erase|clear|report|block",RegexOption.IGNORE_CASE))
+    private val ends=listOf(Regex("허용|동의|설치|탈퇴|로그아웃|초기화|삭제|지우기|제거|강제|신고|차단|allow|agree|install|log ?out|delete|remove|force|erase|clear|report|block|disable|사용 ?(중지|안 ?함)|해제",RegexOption.IGNORE_CASE))
 
     data class Named(val goal:String,val phrases:List<String>)
     /** Used when the model says nothing usable: plain, but correct. */
