@@ -60,6 +60,12 @@ object RemakeText {
         s=s.lines().filterNot{Regex("^\\s*\\(.*(?:문장|걸음|하나)\\)\\s*$").matches(it)}.joinToString("\n")
         return s.replace(Regex("[ \\t]+\n"),"\n").replace(Regex("\n{3,}"),"\n\n").trim()
     }
+    /** 따로 부탁한 과제에서 인사말을 걷고 두 과제만 남긴다 */
+    fun tasks(out:String):String?{
+        val t=Regex("(?:연습\\s*)?과제\\s*([12])\\s*[:.]?\\s*").replace(out.replace("**",""),"$1. ")
+        val at=Regex("(?m)^\\s*1[.)]").find(t)?.range?.first?:return null
+        return sections("## 스스로 해 보기\n"+t.substring(at))[6]
+    }
     /** 원리, 주제, 본문 순서로 찾고 같은 순서 안에서는 가장 긴 낱말이 맞은 카드를 고른다 */
     fun card(cards:List<OriginCard>,principle:String,topic:String,body:String):OriginCard?{
         fun flat(s:String)=s.filterNot{it.isWhitespace()}

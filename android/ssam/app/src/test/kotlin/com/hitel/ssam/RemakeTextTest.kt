@@ -36,6 +36,7 @@ class RemakeTextTest {
         assertEquals(setOf(0,2,6),s.keys);assertEquals("1. x^2 + 5x = 6을 풀어 보세요.\n2. 답이 4인 문제를 만드세요.",s[6])
         assertEquals("1. so를 써 보세요.",RemakeText.sections("## 스스로 해 보기\n1. 숫자나 상황을 바꾼 새 과제 하나\n   - so를 써 보세요.")[6])
         assertNull(RemakeText.sections("## 스스로 해 보기\n1. 다른 숫자로 x를 구하는 과제를 만들어 주세요.\n2. 문제나 예를 거꾸로 직접 만들어 보는 과제를 만들어 주세요.")[6])
+        assertEquals("1. x^2 + 5x = 14를 풀어 보세요.\n\n2. 답이 2인 문제를 만들어 보세요.",RemakeText.tasks("학생, 연습 과제를 내겠습니다.\n\n**연습 과제 1**\n\nx^2 + 5x = 14를 풀어 보세요.\n\n**연습 과제 2**\n\n답이 2인 문제를 만들어 보세요."))
         assertTrue(RemakeText.foreign("We ran out of milk, so we had to buy some. Nobody wanted to go."));assertFalse(RemakeText.foreign("함수 f(x)의 그래프를 그려 봅시다."));assertTrue(RemakeText.frontMatter("차 례"+" 1장".repeat(40)))
     }
     @Test fun picksTheRightOriginCard(){

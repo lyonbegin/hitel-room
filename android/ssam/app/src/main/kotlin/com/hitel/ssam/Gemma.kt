@@ -189,7 +189,10 @@ object GemmaEngine {
         // 열리기는 하는데 답을 못 내는 그래픽 칩은 CPU로 바꾸고, 잘 되던 폰이면 다시 열어 한 번 더 한다
         android.util.Log.w("SSAM","gemma gpu answer",e)
         if(!Gemma.gpuGood(c))Gemma.gpuFailed(c)
-        drop();once(c,o,q,on)
+        // 멈춘 그래픽 엔진은 닫는 데 10분 넘게 걸리기도 해서, 20초만 기다리고 나머지는 뒤에서 닫는다
+        val stuck=engine;engine=null;loaded=""
+        Thread{runCatching{stuck?.close()}}.apply{isDaemon=true;start();join(20_000)}
+        once(c,o,q,on)
     }
     private fun once(c:Context,o:GemmaOffer,q:GemmaAsk,on:()->Boolean):String{
         if(loaded!=o.id){

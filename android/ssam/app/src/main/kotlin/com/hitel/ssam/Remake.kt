@@ -246,7 +246,7 @@ object Remake {
         if(6 !in best&&best.isNotEmpty()){
             status="$where 해 볼 거리를 쓰고 있어요."
             val out=ask(GemmaAsk(texts["tasks"]!!,"정리된 내용:\n"+notes.take(1200)+"\n\n해설:\n"+best[3].orEmpty().take(900),null,0,300,.6))
-            RemakeText.sections("## 스스로 해 보기\n"+out)[6]?.let{Proof.keepKnown(it,known)}?.takeIf{it.isNotBlank()}?.let{best=best+(6 to it)}
+            RemakeText.tasks(out)?.let{Proof.keepKnown(it,known)}?.takeIf{it.isNotBlank()}?.let{best=best+(6 to it)}
         }
         if(best.size<3)throw TutorError("해설을 끝까지 쓰지 못했어요.")
 
