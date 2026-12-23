@@ -220,8 +220,9 @@ private class PdfPages(file:File){
                 }
                 LaunchedEffect(doc){snapshotFlow{
                     val info=list.layoutInfo
-                    info.visibleItemsInfo.lastOrNull{it.offset<=view.height*.4f}?.index
-                }.collect{if(it!=null&&r.scrollTo==null)r.visible(it)}}
+                    // 자동으로 옮기는 동안은 세지 않고, 다 옮긴 뒤의 쪽을 알린다
+                    if(r.scrollTo!=null)null else info.visibleItemsInfo.lastOrNull{it.offset<=view.height*.4f}?.index
+                }.collect{if(it!=null)r.visible(it)}}
                 Box(Modifier.fillMaxSize().horizontalScroll(side,enabled=zoom>1f)){
                     LazyColumn(Modifier.width(wide*zoom).fillMaxHeight().testTag("pages"),state=list,verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=280.dp)){
                         items(b.pages,key={it}){n->BookPage(r,doc,n,wide,zoom)}
