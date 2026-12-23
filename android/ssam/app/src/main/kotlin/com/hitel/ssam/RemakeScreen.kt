@@ -32,7 +32,11 @@ private val paperEdge=Color(0xFFDDE3E1)
 private val warn=Color(0xFFB3261E)
 
 // ---- Gemma 고르기
-@Composable fun GemmaSheet(vm:TutorModel,close:()->Unit){
+@Composable fun GemmaSheet(vm:TutorModel,close:()->Unit)=Sheet("폰 안의 Gemma",close){
+    GemmaModels()
+    Spacer(Modifier.height(14.dp));Btn("완료",Modifier.testTag("gemma-done")){close()}
+}
+@Composable internal fun GemmaModels(){
     val ctx=LocalContext.current
     LaunchedEffect(Unit){Remake.init(ctx);Gemma.check(ctx)}
     val memory=remember{Gemma.memory(ctx)}
@@ -40,8 +44,8 @@ private val warn=Color(0xFFB3261E)
     var asking by remember{mutableStateOf<GemmaOffer?>(null)}
     paid?.let{o->AlertDialog({paid=null},title={Heading("모바일 데이터로 받을까요?")},text={Text("${o.title}는 ${o.size}예요. 와이파이에서 받는 것을 권해요.")},confirmButton={TextButton({Gemma.fetch(ctx,o);paid=null}){Text("그래도 받기")}},dismissButton={TextButton({paid=null}){Text("나중에")}})}
     asking?.let{o->AlertDialog({asking=null},title={Heading("${o.title}를 지울까요?")},text={Text("만들어 둔 새 책은 그대로 남아요. 다시 쓰려면 ${o.size}를 새로 받아야 해요.")},confirmButton={TextButton({Remake.pause();Gemma.delete(ctx,o);asking=null}){Text("지우기")}},dismissButton={TextButton({asking=null}){Text("취소")}})}
-    Sheet("AI 모델 (Gemma)",close){
-        Para("새 책은 이 폰 안의 Gemma가 만들어요. 책 내용이 밖으로 나가지 않고 사용료도 없어요.",15,23,modifier=Modifier.padding(top=6.dp,bottom=4.dp))
+    Column{
+        Para("이 폰 안에서 도는 AI예요. 새 책을 만들고, 고르면 1:1 쌤도 맡아요. 내용이 밖으로 나가지 않고 사용료도 없어요.",15,23,modifier=Modifier.padding(top=6.dp,bottom=4.dp))
         Muted13("이 폰의 메모리: ${memory}GB",Modifier.padding(bottom=8.dp))
         if(!Gemma.fits)Para("이 폰은 64비트가 아니라서 Gemma를 쓸 수 없어요.",14,21,600,warn)
         else Gemma.offers.forEach{o->GemmaCard(o,memory,{if(Gemma.metered(ctx))paid=o else Gemma.fetch(ctx,o)},{asking=o})}
@@ -49,7 +53,6 @@ private val warn=Color(0xFFB3261E)
             Column(Modifier.weight(1f)){Para("CPU로만 돌리기",15,22,600);Muted13("켜면 느리지만, 앱이 꺼지거나 글이 깨질 때 도움이 돼요.")}
             Switch(Gemma.cpuOnly,{Gemma.useCpu(ctx,it)},colors=SwitchDefaults.colors(checkedTrackColor=green))
         }
-        Spacer(Modifier.height(14.dp));Btn("완료",Modifier.testTag("gemma-done")){close()}
     }
 }
 @Composable private fun GemmaCard(o:GemmaOffer,memory:Int,fetch:()->Unit,erase:()->Unit){

@@ -1,6 +1,6 @@
 package com.hitel.ssam
 
-// 웹 자료탐색·쌤 찾기·학교정보의 자료와 계산 (home-review/course-catalog.js, index.html)
+// 웹 자료탐색·쌤 찾기·학교 시험 족보의 자료와 계산 (home-review/course-catalog.js, index.html)
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.*

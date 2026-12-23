@@ -57,7 +57,14 @@ import kotlinx.coroutines.*
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun VoiceSetup(vm:TutorModel,close:()->Unit){
+@Composable fun VoiceSetup(vm:TutorModel,close:()->Unit)=Sheet("음성 설정",close){
+    VoiceParts(vm)
+    Spacer(Modifier.height(18.dp))
+    Btn(if(Speech.settled)"완료" else "나중에 하기",Modifier.testTag("voice-done")){close()}
+}
+// 창에서는 모두, 설정 화면에서는 stt·tts·tone 가운데 하나만 보여 준다
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun VoiceParts(vm:TutorModel,only:String=""){
     val ctx=LocalContext.current
     val r=vm.reader
     val scope=rememberCoroutineScope()
@@ -78,7 +85,7 @@ import kotlinx.coroutines.*
         }
     }
     val permit=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)listen() else heard="마이크 권한이 필요해요."}
-    Sheet("음성 설정",close){
+    if(only.isEmpty()||only=="stt"){
         Para("말 듣기 (STT)",18,25,700,modifier=Modifier.padding(top=8.dp,bottom=4.dp))
         Pick(Stt.SODA.title,Stt.SODA.detail,Speech.stt==Stt.SODA,Speech.sodaKo,"stt-soda",{Speech.choose(ctx,Stt.SODA)}){
             if(!Speech.sodaFits)Small("이 폰은 지원하지 않아요 (안드로이드 12 이상 64비트 필요).",Color(0xFFB3261E))
@@ -98,12 +105,16 @@ import kotlinx.coroutines.*
             Act(if(hearing)"그만 듣기" else "마이크 시험","stt-try",true){if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)listen() else permit.launch(Manifest.permission.RECORD_AUDIO)}
             if(heard.isNotEmpty())Text(heard,Modifier.weight(1f).testTag("stt-heard"),fontSize=14.sp,lineHeight=20.sp,color=ink)
         }
+    }
+    if(only.isEmpty()||only=="tts"){
         Para("말하기 (TTS)",18,25,700,modifier=Modifier.padding(top=18.dp,bottom=4.dp))
         Pick(Tts.SUPER.title,Tts.SUPER.detail,Speech.tts==Tts.SUPER,SuperVoice.ready,"tts-super",{Speech.choose(ctx,Tts.SUPER)}){
             PackActions(SuperVoice.pack,"voice-fetch"){Speech.choose(ctx,Tts.SUPER)}
             if(SuperVoice.ready)TextButton({trial?.cancel();SuperVoice.delete(ctx)},contentPadding=PaddingValues(0.dp)){Text("지우기",color=gray)}
         }
         Pick(Tts.PHONE.title,Tts.PHONE.detail,Speech.tts==Tts.PHONE,true,"tts-phone",{Speech.choose(ctx,Tts.PHONE)})
+    }
+    if(only.isEmpty()||only=="tone"){
         if(Speech.tts==Tts.SUPER&&SuperVoice.ready)for((who,now) in listOf("쌤" to SuperVoice.teacher,"친구" to SuperVoice.friend)){
             Para("$who 목소리",15,22,700,modifier=Modifier.padding(top=10.dp,bottom=6.dp))
             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){SuperVoice.names.forEachIndexed{n,label->Act(label,strong=n==now){SuperVoice.choose(ctx,who=="친구",n);say(if(who=="친구")"우유가 다 떨어져서요!" else "안녕하세요. 같이 읽어 볼까요?",who)}}}
@@ -111,7 +122,6 @@ import kotlinx.coroutines.*
         Para("말하기 속도",15,22,700,modifier=Modifier.padding(top=12.dp,bottom=6.dp))
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){listOf(.8f,.9f,1f,1.1f,1.2f,1.4f).forEach{v->Act("${v}배",strong=r.rate==v){r.pace(v)}}}
         Row(Modifier.padding(top=12.dp)){Act("목소리 시험","tts-try",true){if(Speech.mouth==null)heard="말하기(TTS)를 먼저 준비해 주세요." else say("안녕하세요. We ran out of milk. 같이 읽어 볼까요?","쌤")}}
-        Spacer(Modifier.height(18.dp))
-        Btn(if(Speech.settled)"완료" else "나중에 하기",Modifier.testTag("voice-done")){close()}
+        if(only=="tone"&&heard.isNotEmpty())Small(heard,modifier=Modifier.padding(top=8.dp))
     }
 }

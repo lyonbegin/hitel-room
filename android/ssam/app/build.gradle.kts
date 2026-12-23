@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.9.0-reader"
+        versionCode = 19
+        versionName = "0.10.0-reader"
         // -PssamSide=true이면 기존 쌤과 나란히 설치되는 앱으로 만든다
         val side = providers.gradleProperty("ssamSide").orNull == "true"
         if (side) applicationIdSuffix = ".reader"

@@ -32,28 +32,17 @@ import androidx.compose.ui.unit.*
 @Composable private fun MainMenu(vm:TutorModel){
     val x=vm.explore
     fun close(){x.menu=false}
-    val groups=listOf(
-        "서비스" to listOf<Pair<String,()->Unit>>(
-            "쌤 찾기" to {vm.enter(Filter())},"홈" to {vm.navigate(Screen.Home)},"쌤 책방" to {vm.page("books")},"학교정보" to {vm.page("school")},
-            "나의 수업" to {vm.openClasses()},"내 쌤들" to {vm.openLearning("teachers")}),
-        "학습 과정" to listOf<Pair<String,()->Unit>>(
-            "학습 계획" to {vm.openLearning("plan")},"학습 기록" to {vm.openLearning("records")},"대화 및 메모" to {vm.openLearning("notes")},"내 교재" to {vm.page("my-books")}),
-        "설정과 도구" to listOf<Pair<String,()->Unit>>(
-            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")},"알림" to {vm.page("notifications")},"음성 설정 (STT·TTS)" to {vm.voiceSetup=true},"AI 모델 (Gemma)" to {vm.gemmaSheet=true},"AI 연결" to {vm.keySheet=true},"학교·학년 설정" to {x.profileSheet=true}))
+    // 홈·나의 수업·1:1 쌤·함께·용돈미션은 하단 바에 있어서 여기에는 넣지 않는다
+    val places=listOf<Pair<String,()->Unit>>(
+        "쌤 찾기" to {vm.enter(Filter())},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 교재" to {vm.page("my-books")},"알림" to {vm.page("notifications")})
     // 체험 예시를 보는 동안의 메뉴
-    val example=listOf(
-        "서비스" to listOf<Pair<String,()->Unit>>(
-            "체험 종료" to {vm.endExample()},"홈" to {vm.navigate(Screen.Home)},"나의 수업" to {vm.openLearning("today")},"내 교재" to {vm.page("my-books")},
-            "자료 탐색" to {vm.page("books")},"학교족보" to {vm.page("school")}),
-        "학습 과정" to listOf<Pair<String,()->Unit>>(
-            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")},"쌤 과정 전체" to {vm.enter(Filter())},"기간별 과정" to {vm.page("timed")}),
-        "설정과 도구" to listOf<Pair<String,()->Unit>>(
-            "맞춤 학습" to {vm.page("personal")},"알림" to {vm.page("notifications")},"인쇄 자료 찾기" to {vm.page("print-search")},"1:1 쌤 열기" to {vm.open()},"학교·학년 설정" to {x.profileSheet=true}))
+    val example=listOf<Pair<String,()->Unit>>(
+        "체험 종료" to {vm.endExample()},"쌤 과정 전체" to {vm.enter(Filter())},"자료 탐색" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 교재" to {vm.page("my-books")},
+        "기간별 과정" to {vm.page("timed")},"맞춤 학습" to {vm.page("personal")},"인쇄 자료 찾기" to {vm.page("print-search")},"알림" to {vm.page("notifications")})
     Sheet("전체 메뉴",::close){
-        (if(x.example)example else groups).forEachIndexed{n,(name,items)->
-            Para(name,13,20,600,webMuted,Modifier.padding(top=if(n==0)0.dp else 18.dp,bottom=4.dp))
-            items.forEach{(label,go)->SheetRow(label,Modifier.testTag("menu-$label"),tilePaths[label]?:tilePaths.getValue("자료")){close();go()}}
-        }
+        (if(x.example)example else places).forEach{(label,go)->SheetRow(label,Modifier.testTag("menu-$label"),tilePaths[label]?:tilePaths.getValue("자료")){close();go()}}
+        Spacer(Modifier.height(18.dp))
+        SheetRow("설정",Modifier.testTag("menu-설정"),tilePaths.getValue("설정")){close();vm.page("settings")}
     }
 }
 
@@ -80,8 +69,6 @@ import androidx.compose.ui.unit.*
     var schoolId by remember{mutableStateOf(if(vm.book.school.isEmpty())"" else x.kept.schoolId.ifEmpty{catalog.schools.find{it.name==vm.book.school}?.id?:"custom::${vm.book.school}"})}
     var level by remember{mutableStateOf(old?.level?:"고")}
     var grade by remember{mutableIntStateOf(old?.grade?:2)}
-    var books by remember{mutableStateOf(x.kept.ownedIndex)}
-    var academy by remember{mutableStateOf(x.kept.academy)}
     var query by remember{mutableStateOf("")}
     var custom by remember{mutableStateOf(false)}
     var customName by remember{mutableStateOf("")}
@@ -126,26 +113,11 @@ import androidx.compose.ui.unit.*
         }
         Label("학년")
         WebSelect("${grade}학년",(1..max(level)).map{"${it}학년"},Modifier.fillMaxWidth().testTag("grade"),44.dp,line3,16){grade=it.dropLast(2).toInt()}
-        Para("보유 교재",18,22,700,modifier=Modifier.padding(top=18.dp,bottom=6.dp))
-        Muted13("선택 사항 · 예시 교재 목록",Modifier.padding(vertical=6.dp))
-        catalog.five.forEachIndexed{i,subject->
-            val title=catalog.books[subject]?.firstOrNull()?.title?:return@forEachIndexed
-            val on=i in books
-            Row(Modifier.fillMaxWidth().clickable{books=if(on)books-i else (books+i).sorted()}.padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
-                CheckBox19(on);Spacer(Modifier.width(8.dp));Para(title,15,22,modifier=Modifier.weight(1f))
-            }
-        }
-        Label("관심 과목")
-        val names=catalog.interests
-        WebSelect(names.find{it.first==academy}?.second?:"선택 안 함",listOf("선택 안 함")+names.map{it.second},Modifier.fillMaxWidth().testTag("interest"),44.dp,line3,16){v->
-            academy=names.find{it.second==v}?.first.orEmpty()
-        }
-        names.find{it.first==academy}?.let{Muted13("추천 기준 · ${grade}학년 · ${it.second}",Modifier.padding(top=10.dp))}
         val ready=schoolId.isNotEmpty()&&school.isNotBlank()
         Box(Modifier.padding(top=16.dp).alpha(if(ready)1f else .45f)){
             Btn("설정 저장",Modifier.testTag("save-profile"),enabled=ready){
                 vm.configure(school,level+grade)
-                x.kept=x.kept.copy(schoolId=schoolId,region=region,ownedIndex=books,academy=academy)
+                x.kept=x.kept.copy(schoolId=schoolId,region=region)
                 x.keepStudy(x.study(vm.profile).copy(school=school,grade=grade.toString()))
                 close()
             }
@@ -187,7 +159,7 @@ import androidx.compose.ui.unit.*
     val x=vm.explore
     if(x.menu)MainMenu(vm)
     if(x.profileSheet)ProfileSheet(vm)
-    if(vm.keySheet)KeySheet{vm.keySheet=false}
+    if(vm.keySheet)Sheet("AI 설정",{vm.keySheet=false}){AiSettings(vm)}
     if(vm.voiceSetup)VoiceSetup(vm){vm.voiceSetup=false}
     if(vm.makeSheet&&vm.screen==Screen.Reader)MakeSheet(vm){vm.makeSheet=false}
     if(vm.gemmaSheet)GemmaSheet(vm){vm.gemmaSheet=false}

@@ -147,7 +147,7 @@ private class PdfPages(file:File){
                     }
                     if(b.kind==BubbleKind.Practice)Act("다시 말하기",strong=true){mic{r.practice()}}
                     if(b.kind==BubbleKind.Talk){
-                        if("AI 연결" in vm.session.issue)Act("AI 연결"){vm.keySheet=true}
+                        if("AI 설정" in vm.session.issue)Act("AI 설정"){vm.keySheet=true}
                         if(vm.session.issue.isNotEmpty()&&b.mine.isNotBlank())Act("다시 시도",strong=true){r.ask(b.mine)}
                         else Act("대답하기","answer",true){mic{r.talk()}}
                         b.jump?.takeIf{it.page>0}?.let{c->Act("${c.page}쪽 보기","jump"){vm.openBook(c)}}
@@ -193,8 +193,8 @@ private class PdfPages(file:File){
     if(contents)TocSheet(r){contents=false}
     var view by remember{mutableStateOf(IntSize.Zero)}
     Column(Modifier.fillMaxSize().background(Color(0xFFE9ECEB)).testTag("reader")){
-        Row(Modifier.fillMaxWidth().height(54.dp).background(Color.White).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton({vm.leaveBook()}){Icon(Icons.Outlined.ChevronLeft,"뒤로")}
+        Row(Modifier.fillMaxWidth().height(barHeight).background(Color.White).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+            BackButton{vm.leaveBook()}
             Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable{contents=true}.semantics{contentDescription="목차와 쪽 이동"}){
                 Text(b.title,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Text("${r.page+1} / ${b.pages}쪽 · 목차",Modifier.testTag("place"),fontSize=12.sp,lineHeight=16.sp,color=gray)

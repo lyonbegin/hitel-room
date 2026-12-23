@@ -124,10 +124,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
 @Composable private fun Inner(vm:TutorModel,title:String,name:String,content:LazyListScope.()->Unit){
     val s=vm.explore.store;val list=remember(name){s.scroll.getOrPut(name){LazyListState()}}
     Column(Modifier.fillMaxSize().background(Color.White)){
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton({vm.back()},Modifier.testTag("store-back")){Icon(Icons.Outlined.ChevronLeft,"뒤로",tint=ink)}
-            Text(title,Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1,overflow=TextOverflow.Ellipsis);Bag(vm)
-        }
+        TopBar(title,{vm.back()},tag="store-back"){Bag(vm)}
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("store-page"),list,contentPadding=PaddingValues(bottom=36.dp),content=content)
     }
 }
@@ -155,11 +152,8 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
     val list=remember(c.code){s.scroll.getOrPut("home"){LazyListState()}}
     val lane=d.coursesOf(c.level)
     Column(Modifier.fillMaxSize().background(Color.White).testTag("store")){
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton({vm.back()},Modifier.testTag("back")){Icon(Icons.Outlined.ChevronLeft,"뒤로",tint=ink)}
-            Text(d.text("name","쌤 책방"),Modifier.weight(1f),fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=ink,letterSpacing=(-.5).sp)
-            Bag(vm);IconButton({vm.explore.menu=true}){Icon(Icons.Outlined.Menu,"전체 메뉴",tint=ink)}
-        }
+        TopBar(d.text("name","쌤 책방"),{vm.back()}){Bag(vm)}
+        Spacer(Modifier.height(10.dp))
         StoreSearch("",d.text("search"),Modifier.padding(horizontal=16.dp)){vm.page("store-search:$it")}
         Row(Modifier.fillMaxWidth().padding(start=6.dp,end=6.dp,top=8.dp)){d.levels.forEach{(k,t)->val on=k==c.level
             Column(Modifier.weight(1f).clickable{if(!on)d.coursesOf(k).let{l->(l.firstOrNull{it.code in setOf("e6","m21","hm1","xmath")}?:l.firstOrNull())?.let{s.stand(it.code)}}}.testTag("level-$k").semantics{selected=on},horizontalAlignment=Alignment.CenterHorizontally){
@@ -290,7 +284,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
     if(tag)LabelSheet(vm,d,b){tag=false}
     Column(Modifier.fillMaxSize().background(Color.White).testTag("store-detail")){
         Row(Modifier.fillMaxWidth().height(56.dp).background(Color(c.color)).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton({vm.back()},Modifier.testTag("store-back")){Icon(Icons.Outlined.ChevronLeft,"뒤로",tint=Color.White)};Spacer(Modifier.weight(1f))
+            BackButton(Color.White,"store-back"){vm.back()};Spacer(Modifier.weight(1f))
             Text(c.name,Modifier.clip(CircleShape).clickable{vm.list(Pick(course=c.code))}.testTag("to-course").padding(horizontal=14.dp,vertical=9.dp),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("store-page"),remember{s.scroll.getOrPut("book:${b.id}"){LazyListState()}},contentPadding=PaddingValues(bottom=28.dp)){

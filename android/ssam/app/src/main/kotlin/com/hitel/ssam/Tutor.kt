@@ -115,15 +115,10 @@ import android.graphics.SurfaceTexture
     LaunchedEffect(Unit){vm.welcomeVoice()}
     LaunchedEffect(vm.pulse){if(vm.pulse!=0){delay(1400);vm.pulse=0}}
     Column(Modifier.fillMaxSize()){
-        Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal=8.dp)){
-            IconButton({vm.navigate(vm.origin)},Modifier.align(Alignment.CenterStart)){Icon(Icons.Outlined.ChevronLeft,"뒤로")}
-            Text("1:1 쌤",Modifier.align(Alignment.Center),fontWeight=FontWeight.Bold,fontSize=19.sp)
-            Row(Modifier.align(Alignment.CenterEnd),verticalAlignment=Alignment.CenterVertically){
-                IconButton({vm.open()}){Icon(Icons.Outlined.Add,"새 대화")}
-                Text("목록",Modifier.clickable{panel="목록"}.padding(10.dp),fontSize=14.sp)
-            }
+        TopBar("1:1 쌤",{vm.navigate(vm.origin)}){
+            IconButton({vm.open()}){Icon(Icons.Outlined.Add,"새 대화")}
+            Text("목록",Modifier.clickable{panel="목록"}.padding(12.dp),fontSize=14.sp)
         }
-        HorizontalDivider(color=Color(0xFFE3E4E6))
         if(d!=null||s.scope.isNotEmpty()){
             Text(listOfNotNull(lesson?.course?.name,d?.goal,d?.let{it.report.progress.toString()+"/"+it.quantity},if(s.scope.isNotEmpty())"선택 문항 "+s.scope.size+"개" else null).joinToString(" · ")+"  〉",
                 Modifier.padding(10.dp).fillMaxWidth().background(Color(0xFFF5F5F5),RoundedCornerShape(8.dp)).clickable{panel="자료"}.padding(10.dp),fontSize=13.sp,color=ink)
@@ -146,7 +141,7 @@ import android.graphics.SurfaceTexture
         if(!vm.busy&&s.issue.isNotBlank()){
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                 Text(s.issue,Modifier.weight(1f),color=Color(0xFFB83424),fontSize=13.sp)
-                if("AI 연결" in s.issue)TextButton({vm.keySheet=true}){Text("AI 연결")}
+                if("AI 설정" in s.issue)TextButton({vm.keySheet=true}){Text("AI 설정")}
                 TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도")}
             }
         }

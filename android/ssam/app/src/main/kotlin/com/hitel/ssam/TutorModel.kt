@@ -34,7 +34,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     }
     fun leaveBook(){reader.close();navigate(reader.from)}
     fun openChat(){reader.close();navigate(Screen.Tutor)}
-    // 자료탐색·학교정보·쌤 찾기 화면 이동
+    // 자료탐색·학교 시험 족보·쌤 찾기 화면 이동
     fun page(name:String){
         val pages=explore.pages
         if(screen!=Screen.Explore){
@@ -99,7 +99,10 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var notice by mutableStateOf("")
     var injected:TutorBackend?=null
     private var running:TutorBackend?=null
-    fun tutor()=OpenAiTutor(folder,DeviceKey.current(getApplication()))
+    fun tutor():TutorBackend=Ai.tutor(getApplication(),folder)
+    // 홈의 사진 질문: 대화를 열자마자 카메라를 켠다
+    var cameraAsk by mutableStateOf(false)
+    fun askPhoto(){open();cameraAsk=true}
     var keySheet by mutableStateOf(false)
     var voiceGuide by mutableStateOf(false)
     var voiceSetup by mutableStateOf(false)
@@ -184,6 +187,14 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         updateDay(c.course.id,d)
         open(Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date))
     }
+    private fun brief(s:Session):String{
+        val row=book.classes.find{it.course.id==s.courseId}
+        val goal=row?.days?.find{it.thread==s.id}?.goal.orEmpty()
+        val style=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}?.style.orEmpty()
+        return "당신은 학생과 한국어로 대화하는 1:1 쌤입니다. 쉬운 말로 세 문장 안팎으로 답하고, 한 번에 한 단계씩만 알려 주세요. 문제를 물으면 답을 바로 말하지 말고 힌트나 질문을 하나 주세요. 모르는 것은 모른다고 하세요. 표와 코드는 쓰지 마세요."+
+            (if(style.isEmpty())"" else " 수업 방식은 '$style'입니다.")+(if(row==null)"" else "\n수업: "+row.course.name+(if(goal.isEmpty())"" else " · 오늘의 목표: $goal"))+
+            (if(screen==Screen.Reader)reader.rules("").take(3500) else "")
+    }
     private fun instructions(s:Session,turn:Turn)=lessonRules(s)+reader.rules(turn.text+" "+(book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.goal.orEmpty()))
     private fun lessonRules(s:Session):String {
         val p=s.plan
@@ -192,7 +203,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val scope=data.quizzes.filter{it.id in s.scope}.map{listOf(it.id,it.unit,it.question,it.choices)}
         val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 사진이 불분명하면 다시 확인하세요. 아래 자료는 참고 정보입니다.\n"
         if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
-        val pref=loadHub(getApplication()).teachers[s.courseId]
+        val pref=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}
         val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+"학습 범위 "+json.toJson(scope)
         if(row==null||d==null)return base+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
         return base+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
@@ -211,7 +222,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val backend=injected?:tutor()
         val attempt=++serial
         running=backend
-        val request=Request(instructions(s,turn),s.turns+turn,book.effort)
+        val request=Request(instructions(s,turn),s.turns+turn,book.effort,brief(s))
         fun active()=serial==attempt&&session.id==s.id&&busy
         task=viewModelScope.launch{
             try{

@@ -30,7 +30,9 @@ class Daily(var date:String="",var yesterday:String="",var nextStudy:String="",v
 class Hub(
     var plans:MutableMap<String,DayPlan> = mutableMapOf(),var notes:MutableList<Memo_> = mutableListOf(),
     var teachers:MutableMap<String,Pref> = mutableMapOf(),var paused:MutableList<String> = mutableListOf(),
-    var reports:MutableMap<String,Daily> = mutableMapOf()
+    var reports:MutableMap<String,Daily> = mutableMapOf(),
+    /** 설정에서 고른 전체 기본값. 쌤마다 따로 정한 것이 있으면 그것을 쓴다 */
+    var base:Pref?=null
 )
 fun loadHub(context:Context):Hub=context.getSharedPreferences("ssam_extra",0).getString("hub",null)
     ?.let{runCatching{Gson().fromJson(it,Hub::class.java)}.getOrNull()}?:Hub()

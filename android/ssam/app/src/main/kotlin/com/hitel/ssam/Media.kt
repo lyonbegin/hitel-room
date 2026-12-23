@@ -107,6 +107,7 @@ class Voice(val ctx:Context,val vm:TutorModel){
     val gallery=rememberLauncherForActivityResult(GetMultipleContents()){add(it)}
     val uri=remember{FileProvider.getUriForFile(ctx,ctx.packageName+".camera",File(ctx.cacheDir,"camera").apply{mkdirs()}.resolve(s.id+".jpg"))}
     val camera=rememberLauncherForActivityResult(TakePicture()){if(it)add(listOf(uri))}
+    LaunchedEffect(vm.cameraAsk){if(vm.cameraAsk){vm.cameraAsk=false;runCatching{camera.launch(uri)}.onFailure{vm.notice="카메라를 열 수 없어요."}}}
     val record=rememberLauncherForActivityResult(RequestPermission()){if(it)voice.start()else vm.notice="마이크 권한이 필요해요."}
     if(panel=="음성")LaunchedEffect(panel){
         show("")

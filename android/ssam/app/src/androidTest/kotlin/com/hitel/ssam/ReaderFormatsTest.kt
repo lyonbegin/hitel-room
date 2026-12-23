@@ -185,15 +185,17 @@ class ReaderFormatsTest {
     }
     @Test fun keyIsSavedOnlyOnThisPhone(){
         val vm=ui.activity.model
-        DeviceKey.clear(app);assertEquals("",DeviceKey.current(app))
+        ui.runOnUiThread{DeviceKey.clear(app);Ai.choose(app,AiKind.BASE)}
         ui.runOnUiThread{vm.open();vm.edit("안녕하세요");vm.send()}
-        ui.waitUntil(10000){vm.session.issue.contains("AI 연결")}
-        ui.onNodeWithText("AI 연결").performClick()
-        ui.onNodeWithTag("key-input").performTextInput("sk-test-not-a-real-key-000000");capture("rd-key")
+        ui.waitUntil(10000){vm.session.issue.contains("AI 설정")}
+        ui.onNodeWithText("AI 설정").performClick()
+        ui.onNodeWithTag("ai-openai").performScrollTo().performClick()
+        ui.onNodeWithTag("key-input").performScrollTo().performTextInput("sk-test-not-a-real-key-000000");capture("rd-key")
         ui.onNodeWithTag("key-save").performScrollTo().performClick()
         ui.waitUntil(10000){DeviceKey.load(app).isNotEmpty()}
-        assertEquals("sk-test-not-a-real-key-000000",DeviceKey.current(app))
+        assertEquals("sk-test-not-a-real-key-000000",DeviceKey.load(app));ui.runOnIdle{assertEquals(AiKind.OPENAI,Ai.kind)}
         assertFalse(app.getSharedPreferences("ssam_secret",0).all.toString().contains("not-a-real"))
-        DeviceKey.clear(app);assertEquals("",DeviceKey.current(app))
+        ui.onNodeWithTag("key-clear").performScrollTo().performClick();ui.waitUntil(10000){Ai.kind==AiKind.BASE}
+        assertEquals("",DeviceKey.load(app))
     }
 }

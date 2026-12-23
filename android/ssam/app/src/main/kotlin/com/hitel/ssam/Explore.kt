@@ -1,6 +1,7 @@
 package com.hitel.ssam
 
 // 자료 탐색, 문제집 서가, 교재 목차, 통합 검색, 내 교재 (index.html ssam-catalogue + mobile-learning.js)
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -20,7 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
 private val goals=listOf("전체","개념","유형","내신","선행")
-private val types=listOf("전체","쌤","자료","학교정보")
+private val types=listOf("전체","쌤","자료","학교 시험 족보")
 internal data class Book(val subject:String,val i:Int,val j:Int,val book:CoverBook){val ref get()="$i,$j"}
 
 internal fun allBooks(catalog:Catalog)=catalog.five.flatMapIndexed{i,s->catalog.books[s].orEmpty().mapIndexed{j,b->Book(s,i,j,b)}}
@@ -37,10 +38,12 @@ fun TutorModel.openCourse(id:String,materials:Boolean=false,bookId:String=""){
 }
 fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
 
-@Composable internal fun Page(vm:TutorModel,title:String,back:String="‹ 뒤로",onBack:(()->Unit)?=null,content:LazyListScope.()->Unit){
+@Composable internal fun Page(vm:TutorModel,title:String,onBack:(()->Unit)?=null,content:LazyListScope.()->Unit){
     val state=rememberLazyListState()
+    // 폰의 뒤로도 화면의 뒤로와 같은 곳으로 간다
+    BackHandler(onBack!=null){onBack?.invoke()}
     Column(Modifier.fillMaxSize().background(Color.White)){
-        CatHead(title,onBack?:{vm.back()},{vm.explore.menu=true},back)
+        TopBar(title,onBack?:{vm.back()})
         LazyColumn(Modifier.fillMaxSize().testTag("page"),state,contentPadding=PaddingValues(start=16.dp,end=16.dp,top=18.dp,bottom=32.dp),content=content)
     }
 }
@@ -84,7 +87,7 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
             "personal-unit"->PersonalUnit(vm)
             "personal-help"->PersonalHelp(vm)
             "my-class"->MyClass(vm)
-            else->if(page.startsWith("store"))StoreScreens(vm,page) else FindCourses(vm)
+            else->if(page.startsWith("settings"))SettingsScreens(vm,page) else if(page.startsWith("store"))StoreScreens(vm,page) else FindCourses(vm)
         }
     }
 }
@@ -168,7 +171,7 @@ fun TutorModel.search(q:String){explore.browse=explore.browse.copy(query=q,type=
             if(rail.isEmpty())Para("현재 조건의 특강이 없어요.",14,21,400,Color(0xFF454D61),Modifier.padding(vertical=14.dp))
             TextLink("모든 쌤 과정 보기"){vm.page("academies")}
         }}
-        item{if(x.example)PopularBlocks(vm) else Block("학교 시험 자료"){TextLink("학교정보에서 찾기 ›"){vm.page("school")}}}
+        item{if(x.example)PopularBlocks(vm) else Block("학교 시험 자료"){TextLink("학교 시험 족보에서 찾기 ›"){vm.page("school")}}}
     }
 }
 
@@ -277,7 +280,7 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
     val docs=remember(q,s.subject,s.type,p){if(q.isBlank()||s.type !in listOf("전체",if(x.example)"문제집" else "자료"))emptyList() else catalog.searchDocs(q,p,s.subject)}
     Page(vm,"통합 검색 결과"){
         item{SearchBar(s.query){vm.explore.browse=s.copy(query=it,type="전체")}}
-        item{Pills(if(x.example)listOf("전체","문제집","학교족보","수업") else types,s.type,Modifier.padding(bottom=19.dp)){x.browse=s.copy(type=it)}}
+        item{Pills(if(x.example)listOf("전체","문제집","학교 시험 족보","수업") else types,s.type,Modifier.padding(bottom=19.dp)){x.browse=s.copy(type=it)}}
         item{Pills(listOf("전체")+catalog.five,s.subject,Modifier.padding(bottom=18.dp)){x.browse=s.copy(subject=it)}}
         item{Muted13("검색어 · ${s.query}"+(if(p!=null)" · ${p.school} ${p.grade}학년 반영" else ""))}
         if(courses.isNotEmpty()){
@@ -299,7 +302,7 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
             books.forEach{BookRow(vm,it)}
             if(books.isEmpty())Empty("일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.")
         }}
-        if(s.type=="전체"||s.type==(if(x.example)"학교족보" else "학교정보"))item{Block("학교 시험 자료 ${exams.size}개"){
+        if(s.type=="전체"||s.type==(if(x.example)"학교 시험 족보" else "학교 시험 족보"))item{Block("학교 시험 자료 ${exams.size}개"){
             exams.forEach{PaperRow(vm,it,false)}
             if(exams.isEmpty())Empty("일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.")
         }}
@@ -311,16 +314,12 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
     val all=remember{allBooks(catalog)}
     val owned=(x.kept.ownedIndex.map{"$it,0"}+x.kept.owned+(if(x.example)vm.demo.added else emptyList())).distinct().mapNotNull{ref->all.find{it.ref==ref}}
     Column(Modifier.fillMaxSize().background(Color.White)){
-        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).height(44.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(Modifier.height(40.dp).clickable{vm.back()}.testTag("back"),contentAlignment=Alignment.Center){Word("‹ 뒤로",15,22,600,webAccent)}
-            Spacer(Modifier.width(12.dp));Text("내 교재",Modifier.weight(1f),style=webStyle(24,32,700,webInk))
-            Box(Modifier.size(40.dp).clickable{x.menu=true},contentAlignment=Alignment.CenterEnd){Icon24("M3 6h18M3 12h18M3 18h18",webInk,23.dp)}
-        }
+        TopBar("내 교재",{vm.back()})
         LazyColumn(Modifier.fillMaxSize().testTag("page"),contentPadding=PaddingValues(start=16.dp,end=16.dp,top=12.dp,bottom=32.dp)){
             item{Column{MyFiles(vm)}}
             item{Muted13("설정에서 고른 보유 교재와 학습에 추가한 교재만 모았어요.")}
             item{Row(Modifier.padding(vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                BoxBtn("보유 교재 설정",size=15,height=42.dp){x.profileSheet=true}
+                BoxBtn("보유 교재 설정",size=15,height=42.dp){vm.page("settings-books")}
                 BoxBtn(if(x.example)"자료 탐색에서 교재 고르기" else "쌤 책방에서 고르기",size=15,height=42.dp){vm.page("books")}
             }}
             if(owned.isEmpty())item{Empty("아직 내 교재가 없어요. 보유 교재를 설정하거나 책방에서 골라 보세요.")}

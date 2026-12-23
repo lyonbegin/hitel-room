@@ -61,26 +61,6 @@ private val icons=mapOf(
     Text(text,modifier,color=color,style=TextStyle(fontSize=size.sp,fontWeight=weight,lineHeight=(size*line).sp,letterSpacing=(-0.3).sp))
 }
 
-@Composable fun BottomNav(vm:TutorModel){
-    if(vm.screen==Screen.Together||vm.screen==Screen.Classes||vm.screen==Screen.Explore||vm.explore.example){WeekNav(vm);return}
-    Column{
-        HorizontalDivider(color=rule)
-        Row(Modifier.fillMaxWidth().height(62.dp),verticalAlignment=Alignment.Bottom){
-            listOf("홈" to "home","나의 수업" to "bag","1:1 쌤" to "","함께" to "group","용돈미션" to "coin").forEachIndexed{i,(label,icon)->
-                val on=vm.screen.ordinal==i
-                val tint=if(on||i==2)royal else muted
-                Column(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
-                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}
-                }.padding(bottom=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Bottom){
-                    if(i==2)Image(painterResource(R.drawable.ssam_buddy),null,Modifier.size(38.dp)) else Line(icon,tint)
-                    Spacer(Modifier.height(3.dp))
-                    T(label,12,tint,if(on||i==2)FontWeight.Bold else FontWeight.Normal)
-                }
-            }
-        }
-    }
-}
-
 // 웹의 word-break:keep-all처럼 낱말 중간에서 줄이 바뀌지 않게 한다
 private fun whole(text:String)=text.split(" ").joinToString(" "){it.toList().joinToString("\u2060")}
 
@@ -202,7 +182,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     val front=label.isEmpty()&&goal.isEmpty()
     val names=data.goals.keys.toList()
     LazyColumn(Modifier.fillMaxSize().testTag("home"),state=list,contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically){
+        item{Row(Modifier.fillMaxWidth().height(barHeight),verticalAlignment=Alignment.CenterVertically){
             Canvas(Modifier.size(28.dp,23.dp)){
                 listOf(Color(0xFF35C3DC),Color(0xFF3868EA),Color(0xFF6A5AE0)).forEachIndexed{i,c->
                     val x=size.width*(.12f+i*.32f);drawLine(c,Offset(x,size.height),Offset(x+size.width*.17f,0f),size.width*.2f)
@@ -210,13 +190,13 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
             }
             Spacer(Modifier.width(3.dp));T("쌤",27,Color(0xFF172544),FontWeight.ExtraBold)
             T("쌤 책방",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("books")}.padding(start=12.dp,top=8.dp,bottom=8.dp))
-            T("학교정보",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("school")}.padding(start=13.dp,top=8.dp,bottom=8.dp))
+            T("학교 시험 족보",14,Color(0xFF343434),FontWeight.SemiBold,Modifier.clickable{vm.page("school")}.padding(start=13.dp,top=8.dp,bottom=8.dp))
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(40.dp).clickable{vm.page("notifications")}.semantics{contentDescription="알림"}.testTag("bell"),contentAlignment=Alignment.Center){
                 Line("bell",navy,22.dp)
                 if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).defaultMinSize(18.dp,18.dp).background(Color(0xFFD92D20),CircleShape).padding(horizontal=4.dp),contentAlignment=Alignment.Center){T("${vm.unread}",11,Color.White,FontWeight.Bold)}
             }
-            Box(Modifier.size(40.dp).clickable{vm.explore.menu=true}.semantics{contentDescription="전체 메뉴"},contentAlignment=Alignment.Center){Line("menu",navy)}
+            MenuButton(Modifier.offset(x=12.dp)){vm.explore.menu=true}
         }}
         item{Row(verticalAlignment=Alignment.CenterVertically){
             Row(Modifier.weight(1f).height(46.dp).background(Color(0xFFF8F9FD),RoundedCornerShape(16.dp)).border(1.dp,Color(0xFFDFE4F0),RoundedCornerShape(16.dp)).padding(start=13.dp),verticalAlignment=Alignment.CenterVertically){
@@ -225,8 +205,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
                 Box(Modifier.size(42.dp).clickable{find()}.semantics{contentDescription="검색"},contentAlignment=Alignment.Center){Line("search",navy,21.dp)}
             }
             Spacer(Modifier.width(4.dp))
-            Box(Modifier.size(34.dp).clip(CircleShape).background(royal).clickable{vm.open()},contentAlignment=Alignment.Center){T("AI",14,Color.White,FontWeight.SemiBold)}
-            Box(Modifier.size(36.dp).clickable{vm.open()}.semantics{contentDescription="사진 질문"},contentAlignment=Alignment.Center){Line("camera",navy,22.dp)}
+            Box(Modifier.size(44.dp).clickable{vm.askPhoto()}.semantics{contentDescription="사진 질문"},contentAlignment=Alignment.Center){Line("camera",navy,22.dp)}
         }}
         item{Row(Modifier.clickable{vm.explore.profileSheet=true},verticalAlignment=Alignment.CenterVertically){
             T("추천 기준",13,muted);Spacer(Modifier.width(8.dp))
@@ -268,7 +247,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
             item{grid(if(book.grade.isNotEmpty())listOf(ask("","내신","시험까지 딱 2주",1),ask("","짧은 수업","딱 15분만 공부할 때",7),ask("국어","내신","우리 학교 시험 준비",3),ask("","복습","자꾸 틀리는 문제",4))
                 else listOf(1,7,3,4).map{course(it)})}
             if(book.school.isNotEmpty()){
-                item{heading("우리 학교 시험 준비","학교정보"){vm.page("school")}}
+                item{heading("우리 학교 시험 준비","학교 시험 족보"){vm.page("school")}}
                 item{row(ask("","내신","우리 학교 시험 범위에 맞춰 준비할래요",3))}
             }
             item{heading("내 문제집 그대로","예시 보기"){pick("문제집")}}
@@ -290,7 +269,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
             item{Column{
                 Spacer(Modifier.height(14.dp));HorizontalDivider(color=rule)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                    T("학교정보",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("school")}.padding(vertical=14.dp))
+                    T("학교 시험 족보",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("school")}.padding(vertical=14.dp))
                     T("쌤 책방",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("books")}.padding(vertical=14.dp))
                     T("체험 예시 불러오기",14,Color(0xFF40547A),modifier=Modifier.testTag("load-samples").clickable{vm.startExample()}.padding(vertical=14.dp))
                 }

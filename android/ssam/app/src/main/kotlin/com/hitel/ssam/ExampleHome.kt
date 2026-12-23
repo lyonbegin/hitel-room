@@ -164,17 +164,17 @@ private sealed interface HomePop{
     }
     LazyColumn(Modifier.fillMaxSize().background(Color.White).testTag("example-home"),contentPadding=PaddingValues(bottom=24.dp)){
         item{
-            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().height(barHeight).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                 Word("쌤",25,32,800,webAccent)
                 Box(Modifier.padding(start=17.dp).height(44.dp).clickable{vm.page("books")},contentAlignment=Alignment.Center){Word("자료탐색",14,24,600,Color(0xFF343434))}
-                Box(Modifier.padding(start=17.dp).height(44.dp).clickable{vm.page("school")},contentAlignment=Alignment.Center){Word("학교정보",14,24,600,Color(0xFF343434))}
+                Box(Modifier.padding(start=17.dp).height(44.dp).clickable{vm.page("school")},contentAlignment=Alignment.Center){Word("학교 시험 족보",14,24,600,Color(0xFF343434))}
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.size(44.dp).clickable{vm.page("notifications")}.semantics{contentDescription="알림"}.testTag("bell"),contentAlignment=Alignment.Center){
                     Icon24("M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6",webInk,21.dp,1.6f)
                     if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).padding(top=2.dp).defaultMinSize(18.dp,18.dp).background(Color(0xFFD92D20),CircleShape).padding(horizontal=4.dp),contentAlignment=Alignment.Center){
                         Word(if(vm.unread>99)"99+" else "${vm.unread}",11,18,700,Color.White)}
                 }
-                Box(Modifier.size(29.dp,44.dp).clickable{x.menu=true}.semantics{contentDescription="전체 메뉴"},contentAlignment=Alignment.CenterEnd){Icon24("M3 6h18M3 12h18M3 18h18",webInk,21.dp,1.6f)}
+                MenuButton(Modifier.offset(x=12.dp)){x.menu=true}
             }
             Line3()
         }
@@ -188,9 +188,7 @@ private sealed interface HomePop{
                     Box(Modifier.size(38.dp).clickable{vm.search(query.trim())}.semantics{contentDescription="검색"},contentAlignment=Alignment.Center){Icon24("M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",webInk,21.dp,1.6f)}
                 }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(34.dp).clip(CircleShape).border(1.dp,webRule,CircleShape).clickable{vm.open()},contentAlignment=Alignment.Center){Word("AI",12,22,600,webAccent)}
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(32.dp,36.dp).clickable{vm.open()}.semantics{contentDescription="사진 질문"},contentAlignment=Alignment.Center){Icon24("M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",webInk,21.dp,1.6f)}
+                Box(Modifier.size(44.dp).clickable{vm.askPhoto()}.semantics{contentDescription="사진 질문"},contentAlignment=Alignment.Center){Icon24("M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",webInk,21.dp,1.6f)}
             }
             Row(Modifier.padding(horizontal=16.dp,vertical=3.dp).height(32.dp).clickable{x.profileSheet=true},verticalAlignment=Alignment.CenterVertically){
                 Word("추천 기준",12,22,400,gray9);Spacer(Modifier.width(8.dp))

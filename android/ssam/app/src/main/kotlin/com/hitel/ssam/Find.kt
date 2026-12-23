@@ -127,7 +127,7 @@ private fun termName(v:String)=when(v){"전체"->v;"1"->"1학기";"2"->"2학기"
         }
     }
     var more by remember{mutableStateOf(false)}
-    Page(vm,"쌤 찾기","‹"){
+    Page(vm,"쌤 찾기"){
         item{Pills(listOf("과정 전체","학원별 과정","교재로 찾기","신규 특강","교재 연결"),
             mapOf("all" to "과정 전체","academy-groups" to "학원별 과정","documents" to "교재로 찾기","new" to "신규 특강","linked" to "교재 연결").getValue(f.mode),Modifier.padding(bottom=15.dp),true){
             set(Filter(mode=mapOf("과정 전체" to "all","학원별 과정" to "academy-groups","교재로 찾기" to "documents","신규 특강" to "new","교재 연결" to "linked").getValue(it)))
@@ -231,7 +231,7 @@ private fun termName(v:String)=when(v){"전체"->v;"1"->"1학기";"2"->"2학기"
         return Triple(d?.shown().orEmpty(),key?.let{catalog.matchOf(it)}.orEmpty(),if("내신" in c.goals&&i==2)"시험 범위와 겹치는 문항을 먼저 확인" else "")
     }
     fun ask(topic:String)=vm.askAbout(c.title,topic)
-    Page(vm,"쌤 상세","‹ 목록"){
+    Page(vm,"쌤 상세"){
         item{Section(""){
             Row{
                 Box(Modifier.size(72.dp,96.dp).background(webSoft,RoundedCornerShape(3.dp)),contentAlignment=Alignment.Center){SubjectIcon(c.subject,Color(0xFF777777),26.dp)}

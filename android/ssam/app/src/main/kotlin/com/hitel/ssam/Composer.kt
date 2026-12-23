@@ -91,7 +91,7 @@ import kotlinx.coroutines.delay
             Column{
                 Text(effortNames[n],color=green,fontWeight=FontWeight.Bold)
                 Slider(n.toFloat(),{n=it.roundToInt()},valueRange=0f..5f,steps=4)
-                Small("Luna  ·  "+efforts[n]+"  ·  "+(n+1)+" / 6")
+                Small(Ai.kind.title+"  ·  "+(n+1)+" / 6")
                 Small("깊이 생각할수록 답변 시간이 길어질 수 있어요.")
             }
         },confirmButton={TextButton({vm.setEffort(n);show("")}){Text("적용")}})

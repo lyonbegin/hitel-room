@@ -45,7 +45,7 @@ private val warnInk=Color(0xFFAC2835)
 
 @Composable fun Missions(vm:TutorModel)=MissionBoard(
     vm.book.classes.map{e->MCourse(e.course.id,e.course.subject,e.plan.teacher,e.course.name,e.days.filter{it.done}.map{it.date})},
-    onClasses={vm.openClasses(it)},onNav={WeekNav(vm)},startGroup=vm.missionGroup,startPage=vm.missionPage)
+    onClasses={vm.openClasses(it)},onNav={WeekNav(vm)},onMenu={vm.explore.menu=true},startGroup=vm.missionGroup,startPage=vm.missionPage)
 
 // ---------- 화면 부품 ----------
 @Composable private fun Sub(text:String,top:Int=5,modifier:Modifier=Modifier,color:Color=webMuted){Para(text,13,21,400,color,modifier.padding(top=top.dp))}
@@ -133,7 +133,7 @@ private sealed interface Box_{
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun MissionBoard(mine:List<MCourse>,onClasses:(Int)->Unit={},onNav:@Composable ()->Unit={},startGroup:Int=0,startPage:String="missions"){
+@Composable fun MissionBoard(mine:List<MCourse>,onClasses:(Int)->Unit={},onNav:@Composable ()->Unit={},onMenu:()->Unit={},startGroup:Int=0,startPage:String="missions"){
     val context=LocalContext.current
     val prefs=remember{context.getSharedPreferences("ssam_extra",Context.MODE_PRIVATE)}
     val gson=remember{Gson()}
@@ -188,7 +188,9 @@ private sealed interface Box_{
     }
     fun close(){pop=null}
     fun hub(){close();onClasses(group)}
-    BackHandler(route!="missions"){go(if(page=="support"||page=="pay")"family" else "missions")}
+    // 화면의 뒤로와 폰의 뒤로가 같은 곳으로 간다
+    fun up(p:String)=when(p){"edit","add"->"promise";"report"->"records";"support","pay"->"family";else->"missions"}
+    BackHandler(route!="missions"){go(up(page))}
 
     // 주소를 화면으로 고른다 (웹 render와 같은 순서)
     val lead=m.people.firstOrNull()
@@ -310,12 +312,11 @@ private sealed interface Box_{
     @Composable fun Frame(title:String,back:String="",right:@Composable ()->Unit={},tabs:Boolean=false,nav:Boolean=true,
         bar:(@Composable ColumnScope.()->Unit)?=null,body:@Composable ColumnScope.()->Unit){
         Column(Modifier.fillMaxSize().background(Color.White)){
-            Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
-                if(back.isNotEmpty()){HeaderIcon("back","이전 화면"){go(back)};Spacer(Modifier.width(8.dp))}
-                Word(title,20,28,700);Spacer(Modifier.weight(1f));right();Spacer(Modifier.width(8.dp))
+            TopBar(title,if(back.isEmpty())null else {{go(back)}}){
+                right();Spacer(Modifier.width(4.dp))
                 HeaderIcon("help","도움말과 목업 안내"){pop=Box_.Help}
+                if(back.isEmpty())MenuButton{onMenu()} else Spacer(Modifier.width(8.dp))
             }
-            HorizontalDivider(thickness=1.dp,color=webRule)
             key(page){
                 Column(Modifier.weight(1f).fillMaxWidth().testTag("mission").verticalScroll(rememberScrollState())){
                     if(tabs){
@@ -553,7 +554,7 @@ private sealed interface Box_{
     @Composable fun FamilyHome(){
         val ps=m.people.filter{!it.inviting}
         val paid=m.history.flatMapIndexed{i,r->r.pay.mapIndexed{j,p->Triple(p,"pay/$i/$j",r.week)}}
-        Frame("가족 후원함",right={Tag("후원자")},nav=false){
+        Frame("가족 후원함",back="missions",right={Tag("후원자")}){
             StudentReturn()
             Hero("가족 후원자 전용","응원할 약속을\n확인해 주세요","이 기기에서만 체험할 수 있어요.")
             if(m.phase=="new"||m.phase=="ended")Note("새로 도착한 요청이 없어요.")
@@ -671,7 +672,7 @@ private sealed interface Box_{
     }
     fun exitDemo(){pop=null;group=0;route="missions"}
     @Composable fun LabPage(){
-        Frame("상황별 보기",back="missions",nav=false,bar={Btn("내 목업으로 돌아가기"){exitDemo()}}){
+        Frame("상황별 보기",back="missions",bar={Btn("내 목업으로 돌아가기"){exitDemo()}}){
             Sub("학생과 후원자가 같은 기록을 봅니다. 아래에서 선택한 예시는 내 미션과 별도로 시작해요.")
             val heads=mapOf(0 to "신청 준비",3 to "가족과 약속",7 to "매일 학습",12 to "주간 결과",16 to "후원과 과정",19 to "변경과 예외")
             Week.labels.forEachIndexed{i,label->
@@ -681,7 +682,7 @@ private sealed interface Box_{
         }
     }
     @Composable fun GuidePage(){
-        Frame("용돈 약속 안내",back="missions",nav=false,bar={Btn("나의 수업 보기"){onClasses(group)}}){
+        Frame("용돈 약속 안내",back="missions",bar={Btn("나의 수업 보기"){onClasses(group)}}){
             Hero("나의 수업과 연결","하루 목표를 모아\n주간 약속으로","쌤마다 오늘의 목표를 정하고, 수업 결과를 바탕으로 확인해요.")
             Panel{Para("달성 기준",16,23,600);Sub("그날 약속한 목표를 모두 확인한 날만 달성으로 표시해요. 나의 수업에서 일정을 조정하거나 보충할 수 있어요.")}
             Panel{Para("수령 확인",16,23,600);Sub("이 기기에서 후원자의 지급 기록을 확인한 뒤 받았다고 표시할 수 있어요. 실제 송금은 발생하지 않아요.")}

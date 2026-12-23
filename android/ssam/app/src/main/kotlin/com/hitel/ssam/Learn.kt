@@ -32,7 +32,8 @@ private val lavender=Color(0xFFEDEDFB)
 private val subjectOrder=listOf("수학","영어","국어","과학","사회","정보")
 private val labels=listOf("today" to "오늘의 수업","teachers" to "내 쌤들","plan" to "학습 계획","records" to "학습 기록",
     "review" to "오답 및 복습","notes" to "대화 및 메모","reports" to "부모 일일 보고")
-private val styles=listOf("한 번에 한 질문","그림과 예시 중심","개념부터 천천히","응용문제 중심")
+internal val lessonLoads=listOf("기본","가볍게","집중")
+internal val lessonStyles=listOf("한 번에 한 질문","그림과 예시 중심","개념부터 천천히","응용문제 중심")
 private val blobPath=webPath("M5 23C2 9 13 6 21 9C32 0 44 7 42 19C51 30 41 43 30 41C19 49 9 41 10 36C3 35 0 28 5 23Z")
 private val facePath=webPath("M17 21v3m12-3v3m-9 6q3 3 6 0")
 
@@ -378,7 +379,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
         }
         val mine=history().filter{it.key==arg}
         val last=mine.firstOrNull{it.feedback.isNotBlank()}
-        val pref=hub.teachers[arg]?:Pref()
+        val pref=hub.teachers[arg]?:hub.base?:Pref()
         val paired=arg in roomKeys;val paused=arg in hub.paused
         LCard{
             Who(e.plan.teacher,e.course.subject,e.course.name){}
@@ -410,8 +411,8 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
             var style by remember(arg,pref.style){mutableStateOf(pref.style)}
             var load by remember(arg,pref.load){mutableStateOf(pref.load)}
             H3("수업 방식과 학습량")
-            Select(style,styles,"수업 방식"){style=it}
-            Select(load,listOf("기본","가볍게","집중"),"학습량"){load=it}
+            Select(style,lessonStyles,"수업 방식"){style=it}
+            Select(load,lessonLoads,"학습량"){load=it}
             Muted("학습량은 새로 정하는 목표부터 반영해요.")
             Row{Solid("설정 저장",Modifier.weight(1f)){change{teachers[arg]=Pref(style,load)};toast="저장했어요."}}
         }
@@ -579,16 +580,13 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
 
     Box(Modifier.fillMaxSize().background(Color.White)){
         key(g,vm.learn){
-            Column(Modifier.fillMaxSize().testTag("learn").verticalScroll(rememberScrollState()).padding(start=18.dp,end=18.dp,bottom=40.dp)){
-                Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=10.dp).heightIn(min=42.dp),verticalAlignment=Alignment.CenterVertically){
-                    if(view!="today"){
-                        Box(Modifier.size(28.dp,42.dp).clickable{go(back)}.semantics{contentDescription="이전 화면"},contentAlignment=Alignment.CenterStart){Word("‹",30,36)}
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    val title=if(view=="today")"나의 수업" else labels.find{it.first==view}?.second?:when(view){"teacher"->"쌤 상세";"result"->"수업 기록";"dialogues"->"나의 대화";else->"나의 수업"}
-                    Text(title,Modifier.weight(1f),style=webStyle(23,34,700,webInk).copy(letterSpacing=(-0.045).em))
-                    Box(Modifier.size(42.dp).clickable{vm.explore.menu=true}.semantics{contentDescription="전체 메뉴"},contentAlignment=Alignment.Center){Glyph("menu",Color(0xFF222222),22.dp)}
-                }
+            // 위쪽 탭 네 개까지가 첫 화면이다
+            val top=labels.take(4).any{it.first==view}
+            Column(Modifier.fillMaxSize()){
+            TopBar(if(top)"나의 수업" else labels.find{it.first==view}?.second?:when(view){"teacher"->"쌤 상세";"result"->"수업 기록";"dialogues"->"나의 대화";else->"나의 수업"},if(top)null else {{go(back)}}){
+                if(top)MenuButton{vm.explore.menu=true}
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().testTag("learn").verticalScroll(rememberScrollState()).padding(start=18.dp,end=18.dp,top=8.dp,bottom=40.dp)){
                 if(g>0)Row(Modifier.fillMaxWidth().background(Color(0xFFFFF5DF),RoundedCornerShape(8.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
                     Word("체험 예시 $g · 실제 기록과 분리됨",13,20,400,webInk,Modifier.weight(1f))
                     Word("나의 수업으로",13,20,400,webInk,Modifier.clickable{vm.learnGroup=0;go("today")})
@@ -630,6 +628,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
                         }
                     }
                 }
+            }
             }
         }
         if(toast.isNotEmpty())Para(toast,14,20,400,Color.White,Modifier.align(Alignment.BottomCenter).padding(16.dp)

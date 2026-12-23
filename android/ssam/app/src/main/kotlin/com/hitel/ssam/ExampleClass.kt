@@ -99,11 +99,11 @@ private val body=Color(0xFF535968)
     val mine=added.filter{x.classFilter=="all"||status(it)==x.classFilter}
     val recent=vm.latestStudy()
     val courses=vm.book.classes.mapNotNull{catalog.lookup[it.course.id]}
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().background(Color.White).testTag("page"),
+    Column(Modifier.fillMaxSize().background(Color.White)){
+    TopBar("내 수업",{vm.back()})
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("page"),
         contentPadding=PaddingValues(start=16.dp,end=16.dp,top=8.dp,bottom=32.dp)){
         item{
-            Box(Modifier.height(40.dp).clickable{vm.openLearning("today")}.testTag("back"),contentAlignment=Alignment.CenterStart){Word("‹ 나의 수업",14,22,600,webAccent)}
-            Text("내 수업",style=webStyle(24,32,700,webInk))
             Row(Modifier.padding(top=12.dp,bottom=14.dp).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Outline13("오늘의 내 공부",Modifier.testTag("to-study")){vm.page("my-study")}
                 Outline13("나의 대화",Modifier.testTag("to-dialogues")){vm.page("my-dialogues")}
@@ -162,6 +162,7 @@ private val body=Color(0xFF535968)
                 Outline13("맞춤 학습 보기"){vm.page("personal")}
             }
         }
+    }
     }
 }
 @Composable private fun BoxScope.Line3Bottom()=Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(line3))

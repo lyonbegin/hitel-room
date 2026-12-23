@@ -9,7 +9,7 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import java.io.File
 
-// 자료탐색, 학교정보, 쌤 찾기 화면. xp-* 캡처는 웹 화면과 비교한다
+// 자료탐색, 학교 시험 족보, 쌤 찾기 화면. xp-* 캡처는 웹 화면과 비교한다
 class ExploreTest {
     @get:Rule(order=0) val cleanup=object:ExternalResource(){
         fun clear(){
@@ -65,7 +65,8 @@ class ExploreTest {
         open("materials");ui.onNodeWithTag("query").performTextInput("수학");ui.onNodeWithTag("search").performClick();capture("xp-results")
         ui.runOnUiThread{model().navigate(Screen.Home)}
         ui.onNodeWithContentDescription("전체 메뉴").performClick();capture("xp-menu")
-        ui.onNodeWithTag("menu-학교·학년 설정").performScrollTo().performClick();capture("xp-profile")
+        ui.onNodeWithTag("menu-설정").performScrollTo().performClick();capture("set-main")
+        ui.onNodeWithTag("set-account").performScrollTo().performClick();ui.onNodeWithTag("account-school").performClick();capture("xp-profile")
         ui.onNodeWithTag("school-search").performTextInput("강서")
         ui.onNodeWithText("목록에 없는 학교 입력").performScrollTo().performClick()
         ui.onNodeWithTag("custom-name").performScrollTo().performTextInput("한빛고등학교")

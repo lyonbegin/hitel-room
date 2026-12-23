@@ -53,7 +53,7 @@ class MainActivity:ComponentActivity(){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
                             Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
-                            if(vm.screen!=Screen.Missions)BottomNav(vm)
+                            if(vm.screen!=Screen.Missions)WeekNav(vm)
                         }
                     }
                     Overlays(vm)

@@ -1,6 +1,6 @@
 package com.hitel.ssam
 
-// 자료탐색·쌤 찾기·학교정보 화면의 공통 부품 (웹 #section-view의 크기·색 값 그대로)
+// 자료탐색·쌤 찾기·학교 시험 족보 화면의 공통 부품 (웹 #section-view의 크기·색 값 그대로)
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -47,7 +47,10 @@ internal val tilePaths=mapOf(
     "함께" to "M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a6 6 0 0 1 12 0v2M16 5a4 4 0 0 1 0 8m1 2a5 5 0 0 1 5 5v1",
     "용돈미션" to "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8 9l2 7 2-6 2 6 2-7M7 12h10",
     "알림" to "M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6",
-    "학교족보" to "M3 9 12 3l9 6zM5 11v7m5-7v7m4-7v7m5-7v7M3 21h18")
+    "학교 시험 족보" to "M3 9 12 3l9 6zM5 11v7m5-7v7m4-7v7m5-7v7M3 21h18",
+    "쌤 찾기" to "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",
+    "쌤 책방" to "M3 5c4-1 7 0 9 2 2-2 5-3 9-2v14c-4-1-7 0-9 2-2-2-5-3-9-2zM12 7v14",
+    "설정" to "M4 7h10m4 0h2M4 17h2m4 0h10M16 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z")
 
 @Composable internal fun Icon24(data:String,color:Color,size:Dp,width:Float=1.6f){
     val path=remember(data){webPath(data)}
@@ -69,16 +72,6 @@ internal val tilePaths=mapOf(
 }
 
 // 머리말 (.cat-head)
-@Composable internal fun CatHead(title:String,onBack:()->Unit,onMenu:()->Unit,back:String="‹ 뒤로"){
-    Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.height(44.dp).widthIn(min=40.dp).clickable(onClick=onBack).testTag("back"),contentAlignment=Alignment.Center){Word(back,13,22,500,Color(0xFF343434))}
-        Spacer(Modifier.width(10.dp))
-        Text(title,Modifier.weight(1f),style=webStyle(20,28,700,webInk),maxLines=1,overflow=TextOverflow.Ellipsis)
-        Box(Modifier.size(40.dp).clickable(onClick=onMenu).semantics{contentDescription="전체 메뉴"},contentAlignment=Alignment.Center){Icon24("M3 6h18M3 12h18M3 18h18",Color(0xFF343434),22.dp,1.6f)}
-    }
-    Line3()
-}
-
 @Composable internal fun Muted13(text:String,modifier:Modifier=Modifier)=Para(text,13,20,400,webMuted,modifier.fillMaxWidth())
 
 // 둥근 선택 칩 (.cat-tabs)

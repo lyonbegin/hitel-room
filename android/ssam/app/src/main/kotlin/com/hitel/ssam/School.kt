@@ -1,6 +1,6 @@
 package com.hitel.ssam
 
-// 학교정보, 시험지, 교재 범위, 수업 자료 조합 (index.html ssam-school-study)
+// 학교 시험 족보, 시험지, 교재 범위, 수업 자료 조합 (index.html ssam-school-study)
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfDocument
@@ -94,7 +94,7 @@ private val softEdge=Color(0xFFD5D5D5)
     val x=vm.explore;val catalog=x.catalog;val p=vm.profile;val s=x.study(p)
     val list=filtered(catalog,s)
     val matched=remember(s.subject,p){catalog.shelf(p,s.subject,"내신")}
-    Page(vm,"학교정보"){
+    Page(vm,"학교 시험 족보"){
         item{Muted13(if(p!=null)"${p.school} · ${p.grade}학년" else "학교와 학년을 선택해 주세요.",Modifier.padding(bottom=16.dp))}
         item{Muted13("학교·학년별 시험지와 선택 문항을 확인하세요. 모든 시험지는 창작 예시입니다.")}
         item{Actions{

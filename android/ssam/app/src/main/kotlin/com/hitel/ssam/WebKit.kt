@@ -251,17 +251,6 @@ private fun DrawScope.face(){
     }
 }
 // 상단 머리말과 탭
-@Composable internal fun Header(title:String,sub:String="",actions:@Composable RowScope.()->Unit={}){
-    Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
-        Word(title,20,28,700)
-        if(sub.isNotEmpty()){
-            Spacer(Modifier.width(8.dp));Box(Modifier.size(1.dp,14.dp).background(webRule));Spacer(Modifier.width(8.dp))
-            Word(sub,12,14,400,webMuted)
-        }
-        Spacer(Modifier.weight(1f));actions()
-    }
-    HorizontalDivider(thickness=1.dp,color=webRule)
-}
 @Composable internal fun HeaderIcon(name:String,label:String,onClick:()->Unit){
     Box(Modifier.size(32.dp,40.dp).clickable(onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){Glyph(name,webInk)}
 }
@@ -281,14 +270,14 @@ private fun DrawScope.face(){
 }
 
 // 웹 함께 화면의 하단 메뉴
+// 하단 바는 이것 하나만 쓴다. 안쪽 화면에서는 들어온 탭에 불이 켜진다
 @Composable fun WeekNav(vm:TutorModel){
+    val at=(if(vm.screen==Screen.Explore)vm.explore.from else vm.screen).let{if(it.ordinal>4)Screen.Home else it}
     Column(Modifier.fillMaxWidth().background(Color.White)){
         HorizontalDivider(thickness=1.dp,color=webRule)
         Row(Modifier.fillMaxWidth().height(58.dp)){
             listOf("홈" to "home","나의 수업" to "bag","1:1 쌤" to "","함께" to "group","용돈미션" to "coin").forEachIndexed{i,(label,icon)->
-                // 기간별·맞춤·오늘의 공부 화면은 '나의 수업'에 불이 켜진다
-                val study=vm.screen==Screen.Explore&&vm.explore.pages.lastOrNull().orEmpty().let{p->p=="my-class"||p=="study-summary"||p=="review-item"||p=="material-fallback"||listOf("timed","personal","my-").any{p.startsWith(it)}&&p!="my-books"}
-                val on=vm.screen.ordinal==i||i==1&&study
+                val on=at.ordinal==i
                 val color=if(on)webAccent else Color(0xFF555555)
                 Box(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
                     when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}

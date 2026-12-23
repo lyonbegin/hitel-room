@@ -4,7 +4,6 @@ import com.google.gson.*
 import java.io.*
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
-import java.util.Base64
 
 val json=GsonBuilder().disableHtmlEscaping().setStrictness(Strictness.STRICT).create()
 val efforts=listOf("none","low","medium","high","xhigh","max")
@@ -22,6 +21,7 @@ object TutorStream {
     fun read(input:BufferedReader,emit:(String)->Unit):Output {
         val buffer=StringBuilder()
         var done=false
+        var ended=false
         while(true){
             val line=input.readLine() ?: break
             if(line.isBlank()||line.startsWith(":"))continue
@@ -35,13 +35,43 @@ object TutorStream {
             val c=choices[0].asJsonObject
             c.get("finish_reason")?.takeUnless{it.isJsonNull}?.let{
                 if(it.asString!="stop")throw TutorError("답변 생성을 마치지 못했어요.")
+                ended=true
             }
             val delta=c.getAsJsonObject("delta")?.get("content")?.takeUnless{it.isJsonNull}?.asString ?: continue
             buffer.append(delta)
             if(buffer.length>500000)throw TutorError("답변이 너무 길어요. 범위를 줄여 주세요.")
             emit(visible(buffer.toString()))
         }
-        val raw=buffer.toString()
+        return finish(buffer.toString(),done||ended)
+    }
+    /** Claude의 스트림: 조각의 종류가 줄마다 적혀 온다 */
+    fun readClaude(input:BufferedReader,emit:(String)->Unit):Output {
+        val buffer=StringBuilder()
+        var done=false
+        while(!done){
+            val line=input.readLine() ?: break
+            if(!line.startsWith("data:"))continue
+            val o=JsonParser.parseString(line.removePrefix("data:").trim()).asJsonObject
+            when(o.get("type")?.asString){
+                "content_block_delta"->{
+                    val d=o.getAsJsonObject("delta")
+                    if(d?.get("type")?.asString=="text_delta"){
+                        buffer.append(d.get("text").asString)
+                        if(buffer.length>500000)throw TutorError("답변이 너무 길어요. 범위를 줄여 주세요.")
+                        emit(visible(buffer.toString()))
+                    }
+                }
+                "message_delta"->o.getAsJsonObject("delta")?.get("stop_reason")?.takeUnless{it.isJsonNull}?.asString?.let{
+                    if(it=="refusal")throw TutorError("Claude가 이 질문에는 답하지 않았어요. 다르게 물어봐 주세요.")
+                    if(it!="end_turn"&&it!="stop_sequence")throw TutorError("답변 생성을 마치지 못했어요.")
+                }
+                "message_stop"->done=true
+                "error"->throw TutorError("답변 생성이 중단됐어요.")
+            }
+        }
+        return finish(buffer.toString(),done)
+    }
+    fun finish(raw:String,done:Boolean):Output {
         val body=visible(raw)
         if(!done||body.isBlank())throw TutorError("답변을 끝까지 받지 못했어요.")
         val marks=marker.findAll(raw).toList()
@@ -58,14 +88,14 @@ object TutorStream {
         return Output(if(Regex("""^root\s*=""").containsMatchIn(body))body else asUi(body),receipt,card,body)
     }
 }
-data class Request(val system:String,val turns:List<Turn>,val effort:Int)
+/** brief: 폰 안의 작은 모델에게 주는 짧은 지시문 */
+data class Request(val system:String,val turns:List<Turn>,val effort:Int,val brief:String="")
 interface TutorBackend {
     fun respond(query:Request,emit:(String)->Unit):Output
     fun cancel(){}
 }
-class OpenAiTutor(private val folder:File,private val key:String=""):TutorBackend {
-    // This invalid value intentionally keeps all repository builds offline.
-    private val token="sk-projzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+/** OpenAI와, 같은 형식을 받는 Gemini */
+class OpenAiTutor(private val folder:File,private val key:String="",private val kind:AiKind=AiKind.BASE,private val model:String=kind.model):TutorBackend {
     @Volatile private var connection:HttpsURLConnection?=null
     override fun cancel(){connection?.disconnect()}
     fun payload(query:Request):String {
@@ -74,35 +104,30 @@ class OpenAiTutor(private val folder:File,private val key:String=""):TutorBacken
             val text=(t.text+"\n"+t.hidden).trim()
             val content:Any=if(t.photos.isEmpty())text else buildList<Map<String,Any>>{
                 if(text.isNotBlank())add(mapOf("type" to "text","text" to text))
-                t.photos.take(3).forEach{file->
-                    val encoded=Base64.getEncoder().encodeToString(File(folder,file).readBytes())
-                    add(mapOf("type" to "image_url","image_url" to mapOf("url" to "data:image/jpeg;base64,$encoded")))
-                }
+                t.photos.take(3).forEach{file->add(mapOf("type" to "image_url","image_url" to mapOf("url" to "data:image/jpeg;base64,"+photoData(folder,file))))}
             }
             messages.add(mapOf("role" to t.role,"content" to content))
         }
-        return json.toJson(mapOf("model" to "gpt-6-luna","messages" to messages,"stream" to true,
-            "reasoning_effort" to efforts[query.effort],"max_completion_tokens" to 16000))
+        val effort=efforts[query.effort]
+        val body=mutableMapOf<String,Any>("model" to model,"messages" to messages,"stream" to true)
+        if(kind==AiKind.GEMINI)body["reasoning_effort"]=when(effort){"none"->"low";"xhigh","max"->"high";else->effort}
+        else{body["reasoning_effort"]=effort;body["max_completion_tokens"]=16000}
+        return json.toJson(body)
     }
     override fun respond(query:Request,emit:(String)->Unit):Output {
-        val token=key.ifBlank{token}
-        if(!DeviceKey.valid(token)||token.startsWith("sk-projz"))throw TutorError("API 키가 없어요. 전체 메뉴의 'AI 연결'에서 넣어 주세요.")
+        if(!aiKeyFits(kind,key))throw TutorError(if(kind==AiKind.BASE)"기본 AI가 아직 이어지지 않았어요. AI 설정에서 내 키를 넣어 주세요." else kind.title.removePrefix("내 ")+" 키가 없어요. AI 설정에서 넣어 주세요.")
         val data=payload(query).toByteArray()
-        val c=URL("https://api.openai.com/v1/chat/completions").openConnection() as HttpsURLConnection
+        val c=URL(if(kind==AiKind.GEMINI)"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions" else "https://api.openai.com/v1/chat/completions").openConnection() as HttpsURLConnection
         connection=c
         try{
             c.requestMethod="POST";c.doOutput=true;c.instanceFollowRedirects=false
             c.connectTimeout=20000;c.readTimeout=120000
-            c.setRequestProperty("Authorization","Bearer $token")
+            c.setRequestProperty("Authorization","Bearer $key")
             c.setRequestProperty("Content-Type","application/json")
             c.setRequestProperty("Accept","text/event-stream")
             c.setFixedLengthStreamingMode(data.size)
             c.outputStream.use{it.write(data)}
-            if(c.responseCode!=200)throw TutorError(when(c.responseCode){
-                401,403->"API 접근 권한을 확인해 주세요."
-                429->"이용 한도에 도달했어요. 잠시 후 다시 시도해 주세요."
-                else->"연결 오류 ("+c.responseCode+"). 다시 시도해 주세요."
-            })
+            if(c.responseCode!=200)throw TutorError(aiProblem(kind,c.responseCode))
             if(c.contentType?.substringBefore(";")?.trim()!="text/event-stream")throw TutorError("스트리밍 형식을 확인해 주세요.")
             return c.inputStream.bufferedReader().use{TutorStream.read(it,emit)}
         } finally {c.disconnect();connection=null}

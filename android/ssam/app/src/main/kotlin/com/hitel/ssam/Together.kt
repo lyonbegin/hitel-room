@@ -139,10 +139,11 @@ private fun split(total:Int,count:Int)=total/count+if(total%count>0)1 else 0
         val narrow=maxWidth<=380.dp
         Column(Modifier.fillMaxSize()){
             val year=book.grade.filter(Char::isDigit)
-            Header("함께",if(book.school.isEmpty())"공동 수강" else book.school+if(year.isEmpty())"" else " ${year}학년"){
+            TopBar("함께",sub=if(book.school.isEmpty())"공동 수강" else book.school+if(year.isEmpty())"" else " ${year}학년"){
                 HeaderIcon("search","공부방 검색"){pop=Pop.Search}
                 Spacer(Modifier.width(8.dp))
                 HeaderIcon("help","공동 수강 안내"){pop=Pop.Help}
+                MenuButton{vm.explore.menu=true}
             }
             key(tab){
                 Column(Modifier.weight(1f).fillMaxWidth().testTag("together").verticalScroll(rememberScrollState())){
