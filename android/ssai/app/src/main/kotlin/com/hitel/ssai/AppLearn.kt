@@ -31,7 +31,8 @@ data class AppMap(val facts:AppFacts,val pages:List<MapPage>,val taps:Int=0,val 
 /** Walks through an app the way a careful person would: opens things, looks, goes back. Changes nothing. */
 class Explorer(private val hands:Hands,private val facts:AppFacts,private val maxPages:Int=28,private val maxTaps:Int=80,private val limitMs:Long=900_000,private val maxDepth:Int=5) {
     class Stopped(val why:String):Exception(why)
-    private class Page(val id:Int,val title:String,var screen:Screen,val path:List<SkillStep>,val from:Int,val samples:Map<String,String>){
+    private class Page(val id:Int,val title:String,var screen:Screen,var parent:Page?,var own:List<SkillStep>,val samples:Map<String,String>){
+        val heading=title(screen);val path:List<SkillStep> get()=parent?.path.orEmpty()+own
         val todo=ArrayDeque<SkillStep>();val seen=mutableListOf<String>();val finals=mutableListOf<Pair<String,SkillStep>>();val shape=shape(screen);var lost=0
     }
     private val pages=mutableListOf<Page>()
@@ -39,13 +40,13 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
 
     suspend fun run():AppMap {
         began=hands.now()
-        fun map()=AppMap(facts,pages.map{MapPage(it.id,it.title,it.path,it.seen.toList(),it.finals.toList(),it.from,it.samples)},taps,note)
+        fun map()=AppMap(facts,pages.map{MapPage(it.id,it.title,it.path,it.seen.toList(),it.finals.toList(),it.parent?.id?:-1,it.samples)},taps,note)
         try{
             check()
             if(!home())return map().copy(note="앱을 열지 못했어요.")
             val first=settle(0)
             if(facts.pkg.isNotEmpty()&&first.app!=facts.pkg)note="앱을 열자 다른 화면이 나왔어요. 먼저 앱을 한 번 열어 허용과 로그인을 마쳐 주세요."
-            here=add(first,listOf(SkillStep("open",text=facts.app)),-1,emptyMap())
+            here=add(first,null,listOf(SkillStep("open",text=facts.app)),emptyMap())
             while(pages.size<maxPages&&taps<maxTaps){
                 check()
                 val page=pages.filter{it.todo.isNotEmpty()}.minByOrNull{it.path.size*10+it.id}?:break
@@ -54,7 +55,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
                 else{
                     // Some apps open where they were left. If the same entry is here too, go on from here.
                     val now=here
-                    if(now!=null&&step.mark!=null&&step.kind=="tap"&&Skills.find(hands.screen(),step.mark,now.samples)!=null)follow(now,step)
+                    if(now!=null&&step.mark!=null&&step.kind=="tap"&&Skills.find(hands.screen(),step.mark,now.samples)!=null)follow(now,step,page)
                     else if(++page.lost>=2)page.todo.clear()
                 }
             }
@@ -73,10 +74,14 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         }
         return last
     }
-    private fun known(s:Screen):Page?{val f=shape(s);val t=title(s);return pages.filter{it.screen.app==s.app}.map{it to alike(it.shape,f)}.filter{it.second>=(if(it.first.title==t).7 else .92)}.maxByOrNull{it.second}?.first}
+    private fun known(s:Screen):Page?{val f=shape(s);val t=title(s);return pages.filter{it.screen.app==s.app}.map{it to alike(it.shape,f)}.filter{it.second>=(if(it.first.heading==t).7 else .92)}.maxByOrNull{it.second}?.first}
 
-    private fun add(s:Screen,path:List<SkillStep>,from:Int,samples:Map<String,String>):Page {
-        val p=Page(pages.size+1,title(s),s,path,from,samples)
+    private fun add(s:Screen,parent:Page?,own:List<SkillStep>,samples:Map<String,String>):Page {
+        // A menu or a list has no title of its own; the first entry is not its name, the button that opened it is.
+        val head=title(s)
+        val said=own.lastOrNull{it.kind=="tap"&&it.mark?.slot==false}?.note.orEmpty()
+        val p=Page(pages.size+1,if(said.isNotEmpty()&&(head.isBlank()||s.nodes.any{it.tap&&it.head==head}))said else head,s,parent,own,samples)
+        val path=p.path
         pages.add(p)
         hands.progress("화면 ${pages.size}개 · "+p.title.ifBlank{"새 화면"},false)
         val signs=Regex("로그인|비밀번호 ?찾기|회원 ?가입|log ?in|sign ?in|sign ?up",RegexOption.IGNORE_CASE)
@@ -150,19 +155,20 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         }
         return false
     }
-    private suspend fun follow(page:Page,step:SkillStep) {
+    /** [entry] is the page that this step belongs to, when the same button was used on another one. */
+    private suspend fun follow(page:Page,step:SkillStep,entry:Page=page) {
         taps++
         val before=hands.screen()
         val samples=if(step.kind=="type")page.samples+(step.note to sample(step.note)) else page.samples
         hands.progress("화면 ${pages.size}개 · "+AppRunner.label(step,samples),false)
         if(!perform(step,samples))return
         var after=settle(before.signature)
-        var path=page.path+step
+        var own=listOf(step)
         if(step.kind=="type"){
             val value=AppTalk.squash(samples.getValue(step.note))
             val offered=after.nodes.any{!it.edit&&it.tap&&AppTalk.squash(it.label).contains(value)}
             // Nothing is offered while typing: press the keyboard's search key, where it only searches.
-            if(!offered&&Caution.enter(after.nodes.find{it.edit&&it.focused}?:after.nodes.find{it.edit})==Caution.Kind.FREE&&hands.enter()){after=settle(after.signature,4000);path=path+SkillStep("enter")}
+            if(!offered&&Caution.enter(after.nodes.find{it.edit&&it.focused}?:after.nodes.find{it.edit})==Caution.Kind.FREE&&hands.enter()){after=settle(after.signature,4000);own=own+SkillStep("enter")}
         }
         if(facts.pkg.isNotEmpty()&&after.app!=facts.pkg){
             // Another app or a permission question. Nothing is answered there.
@@ -172,7 +178,9 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         }
         if(after.signature==before.signature){here=page;return}
         val old=if(step.kind=="type")null else known(after)
-        here=old?:if(pages.size<maxPages)add(after,path,page.id,samples) else null
+        // The same screen by a shorter way: keep the short one, also for everything behind it.
+        if(old!=null&&old!==entry&&old.parent!=null&&old.samples==entry.samples&&entry.path.size+1<old.path.size){old.parent=entry;old.own=own}
+        here=old?:if(pages.size<maxPages)add(after,entry,own,samples) else null
     }
     companion object {
         private val searchy=Regex("search|query|find|where|dest|origin|pickup|place|address|검색|찾기|주소|도착|출발|목적지|어디|장소",RegexOption.IGNORE_CASE)
@@ -212,9 +220,12 @@ object Candidates {
         // What the owner would really ask for comes first: buttons at the end of a path, then searches, then plain pages.
         map.pages.filter{it.id>1||it.finals.isNotEmpty()}.sortedByDescending{it.samples.size}.forEach{p->p.finals.filter{f->ends.none{it.containsMatchIn(f.first)}}.take(3).forEach{f->put(p.path+f.second,p.samples,trail(p),"‘"+f.first+"’ 누르기 (누르기 전에 물어봄)","final")}}
         map.pages.filter{it.id>1&&it.samples.isNotEmpty()}.forEach{p->put(p.path,p.samples,trail(p),p.title.ifBlank{"결과 화면"},"input")}
-        map.pages.filter{it.id>1&&it.samples.isEmpty()&&it.path.none{s->s.mark?.let{m->m.nth>=0}==true}}.forEach{p->put(p.path,emptyMap(),trail(p),p.title.ifBlank{p.path.last().note},"page")}
+        map.pages.filter{it.id>1&&it.samples.isEmpty()&&it.path.none{s->s.mark?.let{m->m.nth>=0}==true}}.forEach{p->if(worth(p))put(p.path,emptyMap(),trail(p),p.title.ifBlank{p.path.last().note},"page")}
         return out.take(limit).mapIndexed{i,c->c.copy(n=i+1)}
     }
+    /** Menus, dialogs and entries that are content (a time, a date) are ways to somewhere, not something to ask for. */
+    private val passing=Regex("^(more|more options|더보기|옵션 ?더보기|메뉴|menu|navigate up|뒤로|닫기|취소)$|expand|collapse|switch to|펼치기|접기",RegexOption.IGNORE_CASE)
+    private fun worth(p:MapPage)=p.path.drop(1).let{all->all.none{s->s.note.any{it.isDigit()}}&&!passing.containsMatchIn(all.lastOrNull()?.note.orEmpty())&&!passing.containsMatchIn(p.title)&&!Regex("^select |^선택").containsMatchIn(p.title.lowercase())}
     private val ends=listOf(Regex("허용|동의|설치|탈퇴|로그아웃|초기화|삭제|지우기|제거|강제|신고|차단|allow|agree|install|log ?out|delete|remove|force|erase|clear|report|block",RegexOption.IGNORE_CASE))
 
     data class Named(val goal:String,val phrases:List<String>)
@@ -225,6 +236,27 @@ object Candidates {
         val say=when(c.kind){"search"->"{검색어} 검색해 줘";"input"->"$with 찾아 줘";"final"->if(with.isEmpty())c.ends.substringAfter('‘').substringBefore('’')+" 해 줘" else "$with "+c.ends.substringAfter('‘').substringBefore('’')+" 해 줘";else->goal.removeSuffix("열기").trim()+" 열어 줘"}
         return Named(goal,listOf("${app}에서 $say"))
     }
+    /** The name of the screen or button this ends at. */
+    fun core(c:Candidate)=if(c.kind=="final")c.ends.substringAfter('‘').substringBefore('’') else c.ends.trim('‘','’').take(24)
+    private fun korean(t:String)=t.any{it in '가'..'힣'}
+    /** Foreign names of screens and buttons: these only need a Korean word. */
+    fun foreign(c:Candidate)=c.values.isEmpty()&&!korean(core(c))&&core(c).any{it.isLetter()}
+    /** Jobs with values need a sentence; a plain search already has one. */
+    fun sentence(c:Candidate)=c.values.isNotEmpty()&&c.kind!="search"
+    const val wordRules="안드로이드 앱의 화면과 버튼 이름을 한국어로 옮깁니다. 이름마다 JSON 한 줄씩, 받은 이름을 모두 답하세요. 설명하지 마세요.\n예:\n{\"name\":\"Notifications\",\"ko\":\"알림\"}\n{\"name\":\"Privacy\",\"ko\":\"개인정보 보호\"}"
+    fun askWords(app:String,some:List<Candidate>)="앱: $app\n이름:\n"+some.map{core(it)}.distinct().joinToString("\n")
+    /** The answer carries the name itself, so a skipped or added line cannot give one screen the name of another. */
+    fun words(raw:String,app:String,some:List<Candidate>):Map<Int,Named> {
+        val said=Regex("\\{[^{}]*\\}").findAll(raw).mapNotNull{m->runCatching{val o=JsonParser.parseString(m.value).asJsonObject;AppTalk.squash(o.get("name").asString) to o.get("ko").asString.trim()}.getOrNull()}
+            .filter{(_,k)->k.length in 1..20&&korean(k)&&k.none{it in "{}\"\n"}}.distinctBy{it.first}.distinctBy{AppTalk.squash(it.second)}.toMap()
+        return some.mapNotNull{c->said[AppTalk.squash(core(c))]?.let{k->
+            val own=plain(app,c);val named=plain(app,c.copy(ends=if(c.kind=="final")"‘$k’" else k))
+            c.n to Named(named.goal,(named.phrases+own.phrases).distinct())
+        }}.toMap()
+    }
+    private val empty=Regex("검색어|검색|찾기|찾아|열기|열어|보기|보여|하기|해|줘|주세요|눌러|누르기|실행|켜|틀어|설정|홈|메뉴|내정보|프로필|결과|[을를에서로까지의]")
+    /** Without the app's name a sentence must still say what it is about; "찾아 줘" alone could mean any app. */
+    fun clear(say:String)=AppTalk.squash(say.replace(Regex("\\{[^\\}]*\\}"),"")).replace(empty,"").length>=2
     const val rules="당신은 안드로이드 앱의 사용법을 정리하는 비서입니다. 앱에서 실제로 확인한 길마다, 주인이 시킬 만한 일을 짧은 한국어로 이름 붙입니다. 확인한 것만 쓰고 지어내지 마세요.\n"+
         "길마다 JSON 한 줄씩만 답하세요. 예:\n{\"n\":1,\"goal\":\"알림 설정 열기\",\"say\":\"알림 설정 열어 줘\"}\n{\"n\":2,\"goal\":\"{검색어} 검색\",\"say\":\"{검색어} 찾아 줘\"}\n"+
         "끝이 화면 이름이면 그 화면을 여는 일이고, 끝이 버튼 누르기면 그 버튼이 하는 일입니다. 영어 이름은 뜻이 통하는 한국어로 바꾸세요.\n"+
@@ -238,7 +270,7 @@ object Candidates {
         fun text(k:String)=o.get(k)?.takeIf{it.isJsonPrimitive}?.asString?.trim().orEmpty().take(80)
         val goal=text("goal");val say=text("say")
         fun fits(t:String)=t.isNotBlank()&&AppTalk.slots(t).let{it.size==it.toSet().size&&it.toSet()==c.values.keys}&&!(t.replace(Regex("\\{[^\\}]*\\}"),"").contains('{'))
-        if(!fits(goal))null else c.n to Named(goal,listOfNotNull(say.takeIf{fits(it)&&AppTalk.squash(it.replace(Regex("\\{[^\\}]*\\}"),"")).length>=3}).flatMap{s->listOf(if(AppTalk.squash(s).startsWith(AppTalk.squash(app)))s else "${app}에서 $s",s)}.distinct().ifEmpty{plain(app,c).phrases})
+        if(!fits(goal))null else c.n to Named(goal,listOfNotNull(say.takeIf{fits(it)&&AppTalk.squash(it.replace(Regex("\\{[^\\}]*\\}"),"")).length>=3}).flatMap{s->listOf(if(AppTalk.squash(s).startsWith(AppTalk.squash(app)))s else "${app}에서 $s",s.takeIf{clear(it)})}.filterNotNull().distinct().ifEmpty{plain(app,c).phrases})
     }.getOrNull()}.toMap()
     fun skill(facts:AppFacts,c:Candidate,name:Named)=Skill(app=facts.app,pkg=facts.pkg,goal=name.goal,phrases=name.phrases,slots=c.values.keys.toList(),steps=c.steps)
 }

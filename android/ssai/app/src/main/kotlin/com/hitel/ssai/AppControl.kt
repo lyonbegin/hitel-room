@@ -354,7 +354,7 @@ object AppCenter {
     /** Tests put a scripted model here. */
     internal var brain:((Context)->Brain)={c->object:Brain{
         override suspend fun think(system:String,user:String)=Ai.think(c,AiUse.APPS,system,user)
-        override suspend fun act(system:String,user:String)=Ai.think(c,AiUse.APPS,AppRunner.toolRules,user,AppAction.tools)
+        override suspend fun act(system:String,user:String,opened:Boolean)=Ai.think(c,AiUse.APPS,AppRunner.toolRules(opened),user,AppAction.offer(opened))
     }}
 
     fun start(context:Context) {
@@ -541,16 +541,19 @@ object AppCenter {
                     val all=Candidates.from(m)
                     stage("Gemma가 할 수 있는 일을 정리하는 중","${all.size}가지")
                     val names=HashMap<Int,Candidates.Named?>();var spoke=true
-                    if(scripted||Ai.ready(app,AiUse.APPS))for(some in all.chunked(4)){
-                        val raw=try{brain(app).think(Candidates.rules,Candidates.ask(facts,some))}catch(e:IOException){spoke=false;note=e.message.orEmpty();break}
-                        names.putAll(Candidates.read(raw,name,some))
-                    }else spoke=false
+                    if(scripted||Ai.ready(app,AiUse.APPS))try{
+                        for(some in all.filter{Candidates.foreign(it)}.chunked(6))names.putAll(Candidates.words(brain(app).think(Candidates.wordRules,Candidates.askWords(name,some)),name,some))
+                        for(c in all.filter{Candidates.sentence(it)})names.putAll(Candidates.read(brain(app).think(Candidates.rules,Candidates.ask(facts,listOf(c))),name,listOf(c)))
+                    }catch(e:IOException){spoke=false;note=e.message.orEmpty()}
+                    else spoke=all.none{Candidates.foreign(it)||Candidates.sentence(it)}
                     scope.launch{learning=learning?.copy(named=spoke)}
-                    var tried=0
+                    var tried=0;val used=HashSet<String>()
                     for(c in all){
                         if(c.n in names&&names[c.n]==null)continue
                         hands.blocked().takeIf{it.isNotEmpty()}?.let{throw Explorer.Stopped(it)}
-                        val skill=Candidates.skill(facts,c,names[c.n]?:Candidates.plain(name,c))
+                        // Two skills with one name could not be told apart.
+                        val label=listOfNotNull(names[c.n],Candidates.plain(name,c)).firstOrNull{used.add(AppTalk.squash(it.goal))}?:continue
+                        val skill=Candidates.skill(facts,c,label)
                         stage("배운 것을 연습하는 중",skill.goal);tried++
                         // Practised once from the beginning, without a model and without pressing the last button.
                         val r=AppRunner(hands,{_,_->throw IOException("practice")},practice=true,limitMs=60_000).let{x->try{x.run(AppJob(app=name,pkg=pkg,goal=skill.goal,values=c.values,said=AppTalk.fill(skill.phrases[0],c.values)),skill)}catch(e:IOException){null}}

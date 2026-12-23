@@ -41,7 +41,7 @@ class GemmaLearnTest {
             val real=object:Brain{
                 private suspend fun timed(kind:String,user:String,run:suspend()->String):String{val t=SystemClock.elapsedRealtime();val a=runCatching{run()};log("$kind ${SystemClock.elapsedRealtime()-t}ms in=${user.length} out="+a.fold({it},{"ERROR "+it.message}));return a.getOrThrow()}
                 override suspend fun think(system:String,user:String)=timed("think",user){log("PROMPT "+user);Ai.think(c,AiUse.APPS,system,user)}
-                override suspend fun act(system:String,user:String)=timed("act",user){log("PROMPT "+user);Ai.think(c,AiUse.APPS,AppRunner.toolRules,user,AppAction.tools)}
+                override suspend fun act(system:String,user:String,opened:Boolean)=timed("act",user){log("PROMPT "+user);Ai.think(c,AiUse.APPS,AppRunner.toolRules(opened),user,AppAction.offer(opened))}
             }
             AppCenter.brain={real}}
         until("service",20_000){CallAccessibilityService.isServiceConnected()}
@@ -50,6 +50,11 @@ class GemmaLearnTest {
         until("one task",1_500_000){AppCenter.learning?.running==false}
         val one=AppCenter.learning!!;shot("gemma-one")
         log("ONE kept=${one.kept.size} note=${one.detail} "+one.kept.map{it.goal+" "+it.phrases+" "+it.steps.map{s->AppRunner.label(s,emptyMap())}})
+        // Two steps, and Gemma itself has to see that it is done.
+        main{AppCenter.learn("com.android.settings","Display 설정에서 Dark theme 스위치가 있는 화면까지 가기")}
+        until("two steps",1_500_000){AppCenter.learning?.running==false}
+        val two=AppCenter.learning!!
+        log("TWO kept=${two.kept.size} note=${two.detail} "+two.kept.map{it.goal+" "+it.steps.map{s->AppRunner.label(s,emptyMap())}})
         // A whole app: map, names by Gemma, practice.
         val pkg=listOf("com.google.android.deskclock","com.android.deskclock","com.google.android.contacts","com.android.settings").first{InstalledApps.has(c,it)}
         main{AppCenter.learn(pkg)}

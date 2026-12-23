@@ -68,7 +68,23 @@ class AppLearnTest {
         assertTrue(Candidates.read("모르겠어요","유튜브",listOf(c)).isEmpty())
         assertEquals(mapOf(1 to null),Candidates.read("""[{"n":1,"skip":true}]""","유튜브",listOf(c)))
         assertEquals("유튜브에서 {검색어} 검색해 줘",Candidates.plain("유튜브",c).phrases.single())
-        assertEquals(listOf("유튜브에서 {검색어} 찾아 줘","{검색어} 찾아 줘"),Candidates.read("""{"n":1,"goal":"{검색어} 검색","say":"{검색어} 찾아 줘"}""","유튜브",listOf(c))[1]!!.phrases)
+        assertEquals(listOf("유튜브에서 {검색어} 찾아 줘"),Candidates.read("""{"n":1,"goal":"{검색어} 검색","say":"{검색어} 찾아 줘"}""","유튜브",listOf(c))[1]!!.phrases)
+    }
+    @Test fun koreanNamesStayWithTheirOwnScreen(){
+        fun page(n:Int,t:String)=Candidate(n,listOf(SkillStep("open",text="Clock")),emptyMap(),"",t,"page")
+        val some=listOf(page(3,"Timer"),page(4,"Bedtime"),page(5,"Alarm sound"))
+        // One line is missing, one is not Korean: only the right one is used.
+        val got=Candidates.words("""{"name":"Bedtime","ko":"취침 시간"}
+{"name":"Alarm sound","ko":"Alarm sound"}""","Clock",some)
+        assertEquals(setOf(4),got.keys);assertEquals("취침 시간 열기",got[4]!!.goal)
+        assertEquals(listOf("Clock에서 취침 시간 열어 줘","Clock에서 Bedtime 열어 줘"),got[4]!!.phrases)
+        assertTrue(Candidates.clear("{도착지}까지 택시 불러 줘"));assertFalse(Candidates.clear("{검색어} 찾아 줘"));assertFalse(Candidates.clear("설정 열어 줘"))
+    }
+    @Test fun openingAScreenEndsWhenItIsOpen()=runBlocking{
+        // The model never says that it is finished, and calls the wrong tool in between.
+        val said=ArrayDeque(listOf("open_app{}<tool_call|>","open_app{}<tool_call|>","{\"action\":\"tap\",\"node\":\"n3\"}"))
+        val r=AppRunner(Taxi(),{_,_->said.removeFirst()}).run(AppJob(app=facts.app,pkg=facts.pkg,goal="주차 열기"))
+        assertEquals(r.text,JobStatus.DONE,r.status);assertEquals(2,r.skill!!.steps.size);assertTrue(said.isEmpty())
     }
     @Test fun foreignSkillFilesAreCheckedNotTrusted(){
         assertNull(SkillFile.read("---\nname: qr-code\ndescription: Generates a QR code\n---\n# Instructions\nYou MUST use the `run_js` tool"))

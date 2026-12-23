@@ -176,6 +176,7 @@ class AppSkillsTest {
         assertEquals(9,AppAction.tools.size)
         assertEquals(AppAction("tap",3),AppAction.parse("open_app\ntap\nn3"))
         assertEquals(AppAction("type",4,"서울역"),AppAction.parse("type_text(n4, \"서울역\")"));assertEquals(AppAction("enter"),AppAction.parse("press_enter"))
+        assertEquals(AppAction("open"),AppAction.parse("open_app{}<tool_call|>"));assertFalse(AppAction.offer(true).any{it.contains("open_app")})
         assertNull(AppAction.parse("tap"));assertNull(AppAction.parse("모르겠어요"))
     }
     @Test fun practiceStopsBeforeTheButtonAndStillLearnsIt()=runBlocking{
