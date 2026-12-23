@@ -45,9 +45,8 @@ final class SamsungCallUi {
         AccessibilityNodeInfo target = unique(root, profile.incomingId);
         if (target == null || !target.isEnabled() || bounds(target).isEmpty()) return null;
         AccessibilityNodeInfo title = unique(root, SamsungUiProfile.PREFIX + "accept_as_screen_call_text");
-        if (!SamsungUiProfile.textLabel(label(target))
-                && (title == null || !title.isVisibleToUser()
-                    || !SamsungUiProfile.textLabel(label(title)))) return null;
+        // One UI 5 layouts title this button "Swipe to continue". Both IDs exist only on the text call answer screen.
+        if (!SamsungUiProfile.textLabel(label(target)) && title == null) return null;
         return bounds(root).contains(bounds(target)) ? target : null;
     }
 

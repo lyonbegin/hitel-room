@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.2.0-native"
+        versionCode = 6
+        versionName = "0.3.0-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -22,6 +22,9 @@ android {
     }
     packaging {
         jniLibs {
+            // The recording follower is a program that is run from the native library folder.
+            useLegacyPackaging = true
+            pickFirsts += "**/libc++_shared.so"
             // Google ships this library already stripped.
             keepDebugSymbols += "**/liblitertlm_jni.so"
         }
@@ -85,6 +88,7 @@ dependencies {
     implementation("app.rive:rive-android:10.4.1")
     implementation("com.openui:openui-intelligent-ui:1.3.1")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
+    implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     testImplementation("junit:junit:4.13.2")

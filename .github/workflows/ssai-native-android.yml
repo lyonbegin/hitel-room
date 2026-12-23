@@ -89,6 +89,26 @@ jobs:
           echo "HITEL_PHOTO_OPENAI_API_KEY registered: $HAS_OWNER_KEY"
       # The owner's own APK, with their key as the built-in default. This repository's artifacts
       # can be downloaded by others, so the APK is encrypted to the delivery certificate in transit.
+      # The recording recogniser's program files come from the owner's earlier release and go only into their APK.
+      - name: Add the owner's recording engine
+        if: env.HAS_OWNER_KEY == 'true'
+        working-directory: android/ssai
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download ixio-v14-buffer1024-only-7fb7c68-20261129 -R lyonbegin/hitel-room -p HITEL_IXIO_V14_Buffer1024_Only_20261129.apk -D /tmp/ixio
+          APK=/tmp/ixio/HITEL_IXIO_V14_Buffer1024_Only_20261129.apk
+          echo "020ffe9e21ff6e2b3b83aecea2ca2d016a90f9c143ad90d0feddfd6502284bc4  $APK" | sha256sum -c -
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/ixio
+          for lib in libaac-mdat-follow.so libavcodec.so libavutil.so libswresample.so libc++_shared.so libsherpa-onnx-jni.so libonnxruntime.so; do
+            unzip -p "$APK" "lib/arm64-v8a/$lib" > "app/src/main/jniLibs/arm64-v8a/$lib"
+            test -s "app/src/main/jniLibs/arm64-v8a/$lib"
+          done
+          for asset in ixio-original-sdk.jar bpe.vocab; do
+            unzip -p "$APK" "assets/ixio/$asset" > "app/src/main/assets/ixio/$asset"
+            test -s "app/src/main/assets/ixio/$asset"
+          done
       - name: Build the owner's APK with their default key
         if: env.HAS_OWNER_KEY == 'true'
         working-directory: android/ssai

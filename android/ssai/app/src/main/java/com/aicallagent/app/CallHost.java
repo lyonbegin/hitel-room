@@ -29,4 +29,10 @@ public interface CallHost {
     void outgoingStatus(String status);
     void incomingEnded();
     void engineUnavailable(String code);
+    /** The owner is on a call of their own. Returns true when it should be recorded and turned into text. */
+    boolean ownCallStarted();
+    /** The owner switched to text call, which Samsung already turns into text. */
+    void ownCallBecameText();
+    void ownCallEnded();
+    void recordButton(String code);
 }

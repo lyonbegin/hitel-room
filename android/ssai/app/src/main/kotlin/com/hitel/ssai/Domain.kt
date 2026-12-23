@@ -72,8 +72,8 @@ data class Record(val id: String = uid(), val lineId: String = "", val crewId: S
                   val lastAction: String = "", val consent: Boolean = false, val notes: List<String> = emptyList(),
                   val context: String = "", val handler: String = "AI", val summary: String = "") {
     /** A call that really took place, as opposed to a rehearsal on this phone. */
-    val realCall get() = channel == INCOMING || channel == OUTGOING
-    companion object { const val INCOMING = "대신 받은 전화"; const val OUTGOING = "대신 건 전화" }
+    val realCall get() = channel == INCOMING || channel == OUTGOING || channel == OWN
+    companion object { const val INCOMING = "대신 받은 전화"; const val OUTGOING = "대신 건 전화"; const val OWN = "내가 한 통화" }
 }
 data class Chat(val id: String = uid(), val title: String, val turns: List<Turn> = emptyList(),
                 val updated: Long = System.currentTimeMillis(), val watched: Boolean = false, val stopped: Boolean = false,

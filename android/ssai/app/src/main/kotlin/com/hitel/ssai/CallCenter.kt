@@ -224,6 +224,24 @@ object CallCenter:CallHost {
         notice(r.id,"record",if(pending)"확인할 전화가 있어요" else "AI가 전화를 받았어요",who)
         main.post{CallAccessibilityService.sync()}
     }
+    // ---- Calls the owner makes in person ----
+    private fun callerName()=Switchboard.number(caller)?.let{n->store.state.contacts.find{Switchboard.number(it.number)==n}?.name?:CallTalk.pretty(n)}?:"내 통화"
+    override fun ownCallStarted():Boolean {
+        if(!OwnCalls.enabled(app))return false
+        if(!OwnCalls.ready(app)){notice("","recording","통화를 글로 남기지 못했어요","녹음 STT 설정을 확인해 주세요.");return false}
+        val who=callerName()
+        return OwnCalls.start(app,OwnCalls.folder(app),true,who){s->
+            if(s.text.isBlank())notice("","recording","통화를 글로 남기지 못했어요",s.status.take(90))
+            else{
+                val r=Record(lineId=phoneLine().id,crewName="내 통화",caller=who,channel=Record.OWN,time=s.began,turns=listOf(Turn("user",s.text)),status="글로 저장",closed=true)
+                store.update{it.putRecord(r)}
+                notice(r.id,"record","통화 내용을 글로 저장했어요",who)
+            }
+        }
+    }
+    override fun ownCallBecameText()=OwnCalls.abort("텍스트 통화로 바뀌어 중단했습니다.")
+    override fun ownCallEnded(){OwnCalls.finish();caller=""}
+    override fun recordButton(code:String)=OwnCalls.button(code)
     override fun engineUnavailable(code:String) {
         if(live==null&&CallPrefs.live(app))notice("","phoneSetup","전화 응대가 멈췄어요",if(code=="KEY")"AI 연결 키를 확인해 주세요." else "통화 모델을 불러오지 못했어요. 설정에서 확인해 주세요.")
     }

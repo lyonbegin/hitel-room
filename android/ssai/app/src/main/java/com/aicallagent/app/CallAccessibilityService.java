@@ -91,6 +91,54 @@ public class CallAccessibilityService extends AccessibilityService {
     /** The owner is on a call of their own: a second call must not be answered over it. */
     private boolean ownerOnCall;
     private long ownerCallSince;
+    private boolean ringSeen, ownRecording;
+    private final com.aicallagent.app.model.RecordingModeGate recordingGate = new com.aicallagent.app.model.RecordingModeGate();
+    private final RecordButton recordButton = new RecordButton(code -> host(this).recordButton(code));
+
+    /** A growing recording file is proof enough: leave the button alone from now on. */
+    public static void recordingFound() {
+        CallAccessibilityService s = liveService;
+        if (s != null) s.recordButton.cancel();
+    }
+    private java.util.List<AccessibilityNodeInfo> phoneRoots() {
+        java.util.List<AccessibilityNodeInfo> roots = new java.util.ArrayList<>();
+        AccessibilityNodeInfo active = getRootInActiveWindow();
+        if (SamsungCallUi.trusted(active)) roots.add(active);
+        for (AccessibilityWindowInfo window : getWindows()) {
+            AccessibilityNodeInfo root = window.getRoot();
+            if (SamsungCallUi.trusted(root) && !roots.contains(root)) roots.add(root);
+        }
+        return roots;
+    }
+    private boolean textCallVisible(AccessibilityNodeInfo root) {
+        return SamsungCallUi.visible(root, SamsungCallUi.inputId())
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "screen_call_message_edit_text")
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "text_call_message_edit_text")
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "screen_call_submit_button")
+                || SamsungCallUi.visible(root, SamsungUiProfile.PREFIX + "text_call_submit_button");
+    }
+    /** Only the owner's own voice calls reach this: calls the AI holds never set ownerOnCall. */
+    private void driveOwnRecording(Boolean active, Boolean ringing, boolean idle) {
+        try {
+            boolean mine = ownerOnCall && Boolean.TRUE.equals(active);
+            java.util.List<AccessibilityNodeInfo> roots = mine ? phoneRoots() : java.util.Collections.emptyList();
+            boolean text = false;
+            for (AccessibilityNodeInfo root : roots) if (textCallVisible(root)) { text = true; break; }
+            switch (recordingGate.observe(mine, ringing, idle, text)) {
+                case START -> { ownRecording = host(this).ownCallStarted(); if (ownRecording) recordButton.arm(); }
+                case ABORT -> { recordButton.cancel(); if (ownRecording) host(this).ownCallBecameText(); ownRecording = false; }
+                case FINISH -> { recordButton.cancel(); if (ownRecording) host(this).ownCallEnded(); ownRecording = false; }
+                default -> { }
+            }
+            if (ownRecording && recordButton.isArmed()) {
+                boolean connected = false;
+                for (AccessibilityNodeInfo root : roots) if (SamsungCallUi.connectedTimer(root) >= 0) { connected = true; break; }
+                recordButton.step(roots, connected, SystemClock.uptimeMillis());
+            }
+        } catch (RuntimeException unavailable) {
+            Log.w(TAG, "OWN_RECORDING " + unavailable.getClass().getSimpleName());
+        }
+    }
 
     private static CallHost host(CallAccessibilityService service) {
         if (service.host == null) service.host = com.hitel.ssai.CallCenter.host(service);
@@ -420,7 +468,7 @@ public class CallAccessibilityService extends AccessibilityService {
         @Override public void run() {
             drive();
             if (liveService == CallAccessibilityService.this) {
-                handler.postDelayed(this, flow.isEnabled() ? 100 : 1000);
+                handler.postDelayed(this, flow.isEnabled() ? 100 : Boolean.TRUE.equals(systemCallActive) ? 250 : 1000);
             }
         }
     };
@@ -588,7 +636,9 @@ public class CallAccessibilityService extends AccessibilityService {
     private void reset() {
         if (outgoing.busy()) outgoingStatus("OUTGOING_INTERRUPTED");
         finishIncoming();
-        ownerOnCall = false; ringingSince = 0;
+        if (ownRecording) host(this).ownCallEnded();
+        ownRecording = ownerOnCall = ringSeen = false; ringingSince = 0;
+        recordingGate.reset(); recordButton.cancel();
         outgoing.reset(); outgoingNumber = null; outgoingOnly = false;
         outgoingStatus = "";
         generation++;
@@ -718,13 +768,15 @@ public class CallAccessibilityService extends AccessibilityService {
             if (ringing != null) lastSystemRinging = ringing;
             boolean idle = callLifecycle.observe(systemCallActive, SystemClock.uptimeMillis());
             inputTrace.systemState(systemCallActive, idle);
-            if (idle) { ownerOnCall = false; ownerCallSince = 0; finishIncoming(); }
+            if (Boolean.TRUE.equals(ringing)) ringSeen = true;
+            if (idle) { ownerOnCall = ringSeen = false; ownerCallSince = 0; finishIncoming(); }
             else if (Boolean.TRUE.equals(systemCallActive) && Boolean.FALSE.equals(ringing)
                     && !incomingClaimed && !outgoing.busy()) {
                 // Two system services report this; let them agree before calling it the owner's call.
                 if (ownerCallSince == 0) ownerCallSince = SystemClock.uptimeMillis();
-                else if (SystemClock.uptimeMillis() - ownerCallSince > 1500) ownerOnCall = true;
+                else if (ringSeen || SystemClock.uptimeMillis() - ownerCallSince > 1500) ownerOnCall = true;
             } else ownerCallSince = 0;
+            driveOwnRecording(systemCallActive, ringing, idle);
             if (driveOutgoing(systemCallActive, ringing, idle, SystemClock.uptimeMillis())) {
                 publish(); return;
             }

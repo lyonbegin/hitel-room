@@ -3,3 +3,7 @@
 local.properties
 *.jks
 *.keystore
+
+# The recording engine is added in CI, never committed.
+/app/src/main/jniLibs/
+/app/src/main/assets/ixio/

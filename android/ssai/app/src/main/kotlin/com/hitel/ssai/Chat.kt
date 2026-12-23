@@ -57,6 +57,7 @@ private val settingsIcons=listOf("grid","home","phone","phone","chat","book","ch
         Column{
             RowItem("AI 모델","통화 모델 "+CallPrefs.engineName(context)+" · 모델 받기와 선택, API 키",SsaiIcons.Chat){nav.go("models")}
             RowItem("전화 연결",if(CallCenter.ready(context))"준비되었습니다." else "전화 권한과 접근성을 확인해 주세요.",SsaiIcons.Phone){nav.go("phoneSetup")}
+            RowItem("내 통화 글로 남기기",if(OwnCalls.enabled(context))"켜짐 · 녹음 버튼을 자동으로 누르고 글로 저장합니다." else "녹음 자동 시작과 녹음 파일 STT",SsaiIcons.Voice){nav.go("recording")}
             catalog.settings.forEachIndexed{i,t->RowItem(t.name,t.description,SsaiIcons.named(settingsIcons.getOrElse(i){"grid"})){if(i==0)nav.go("apps") else nav.go("setting",i.toString())}}
         }
         Secondary("OpenUI 화면 시험"){testUi=!testUi}

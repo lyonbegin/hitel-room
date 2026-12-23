@@ -250,6 +250,15 @@ class NativeUiTest {
         capture("call-models-local")
         compose.onNodeWithText("폰 안의 모델").performScrollTo().performClick()
         org.junit.Assert.assertFalse(CallPrefs.local(compose.activity))
+        compose.runOnUiThread{requested=Destination("recording")}
+        compose.waitUntil(10000){compose.onAllNodesWithText("음성 인식 모델").fetchSemanticsNodes().isNotEmpty()}
+        capture("call-recording")
+        compose.onNodeWithText("내 통화 글로 남기기 켜기").assertDoesNotExist()
+        compose.onNodeWithTag("nav-receive").performClick()
+        compose.runOnUiThread{OwnCalls.preview(OwnCalls.Session("010-1234-5678",0,true,text="네 여보세요\n내일 오후 두 시에 뵙기로 했죠",caption="장소는 지난번이랑",button="녹음 중"))}
+        compose.onNodeWithText("장소는 지난번이랑").performScrollTo().assertIsDisplayed()
+        capture("call-own-live")
+        compose.runOnUiThread{OwnCalls.preview(null)}
         compose.runOnUiThread{requested=Destination("record",real.id)}
         compose.waitUntil(10000){compose.onAllNodesWithText("요약").fetchSemanticsNodes().isNotEmpty()}
         capture("call-record")

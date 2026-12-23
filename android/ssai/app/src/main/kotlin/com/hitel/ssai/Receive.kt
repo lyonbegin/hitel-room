@@ -28,7 +28,7 @@ import java.time.LocalTime
 
 @Composable fun ReceiveScreen(store:SsaiStore,nav:Navigation){
     val s=store.state;val l=s.line()
-    val records=s.records.filter{it.lineId in s.lines.map{a->a.id}}
+    val records=s.records.filter{it.lineId in s.lines.map{a->a.id}&&it.channel!=Record.OWN}
     val pending=records.filter{it.pending}
     var picking by remember{mutableStateOf(false)}
     val context=LocalContext.current
@@ -66,6 +66,7 @@ import java.time.LocalTime
                 }
             }
         }
+        OwnCalls.session?.takeIf{it.live}?.let{Spacer(Modifier.height(8.dp));OwnCallCard(it)}
         CallCenter.live?.let{call->
             Spacer(Modifier.height(8.dp))
             DeskCard{
@@ -143,6 +144,7 @@ import java.time.LocalTime
         Spacer(Modifier.height(8.dp))
         DeskLink("추가 전화 경로 설정"){picking=true}
         DeskLink("전화 연결과 권한"){nav.go("phoneSetup")}
+        DeskLink("내 통화 글로 남기기"){nav.go("recording")}
         DeskInfo("실제 응대는 내 휴대전화 경로에 적용됩니다. 문자 발송과 다른 전화로 돌려주기는 지원하지 않습니다. 기록은 이 기기에 저장됩니다.")
     }
     if(picking)Sheet("수신 경로 선택",{picking=false}){

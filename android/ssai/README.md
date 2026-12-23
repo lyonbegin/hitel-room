@@ -34,5 +34,6 @@ The app answers and places calls through Samsung's text call on Galaxy phones wi
 - `CallCenter` connects the engine to the switchboard, the crews and the chats. `CallTalk` and `CallDesk` hold the rules that need no phone and are unit tested.
 - A chat answer may end with a `//CALL {...}` line. The app removes it, shows the proposal in the chat, and dials only after the owner's yes to that proposal, typed or tapped.
 - Call model (Settings › AI models): GPT, or a `.litertlm` model on the phone. With an on-phone model the call transcript is not sent to OpenAI.
-- Recording speech recognition from `feature/aicallagent-exclusive-recording-stt-20261201` is not included.
+- `app/src/main/java/app/hitel/speakeronly` is the owner's recording pipeline from `7fb7c68` with the mode-switch patches of `1f0f4c5`. On the owner's own voice calls `RecordButton` presses Samsung's record button, and the growing recording is turned into text in the `:recording_stt` process. Calls the AI holds never start it.
+- The recogniser sits behind `PcmRecognizer`; return another implementation from `create` to replace it. The current engine's program files are taken from the owner's earlier release by the owner-APK build step only, and its model ZIP is imported on the phone.
 - Nothing here has been verified against a real Samsung call in CI; the emulator only covers the app's own screens.

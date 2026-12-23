@@ -28,6 +28,7 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/call_accessibility"/>
         </service>
+        <service android:name="app.hitel.speakeronly.RecordingSttService" android:exported="false" android:process=":recording_stt"/>
         <receiver android:name=".CallActions" android:exported="false"/>
         <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>

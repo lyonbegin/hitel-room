@@ -91,7 +91,7 @@ private const val corrected="답변을 교정했습니다."
         if(record.caller.isNotBlank())NoteBox(record.caller)
         if(record.context.isNotBlank()&&record.channel==Record.OUTGOING)NoteBox("용건 · "+record.context)
         if(record.summary.isNotBlank()){DeskHeading("요약");NoteBox(record.summary)}
-        record.turns.forEach{t->Speech(if(t.role=="user")(if(record.realCall)"상대방" else "방문자") else record.crewName.ifBlank{"SSAI"},t.label?:t.text,t.role=="user")}
+        record.turns.forEach{t->Speech(if(t.role=="user")(if(record.channel==Record.OWN)"통화 내용" else if(record.realCall)"상대방" else "방문자") else record.crewName.ifBlank{"SSAI"},t.label?:t.text,t.role=="user")}
         if(record.turns.isEmpty())NoteBox("남긴 용건 없음")
         if(byCrew&&!record.closed&&record.profile!=null&&record.handler=="AI"){
             Input("메시지",q,{q=it},true,"상담 내용을 적어 주세요.")
