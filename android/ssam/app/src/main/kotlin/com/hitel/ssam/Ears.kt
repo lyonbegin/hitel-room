@@ -196,11 +196,12 @@ object Ears {
 }
 // 소리 크기로 말의 시작과 끝을 가린다
 class SpeechGate(private val quietAfter:Long,private val waitFor:Long=9000,private val longest:Long=40000){
-    private var floor=.006f;private var time=0f;private var talk=0f;private var quiet=0f
+    // 최근 1.6초에서 가장 조용했던 크기를 주변 소음으로 본다
+    private val recent=ArrayDeque<Float>();private var time=0f;private var talk=0f;private var quiet=0f
     fun done(loud:Float,ms:Float):Boolean{
         time+=ms
-        val on=loud>maxOf(floor*2.6f,.009f)
-        if(!on)floor=(floor*.95f+loud*.05f).coerceIn(.0008f,.05f)
+        recent.addLast(loud);if(recent.size>50)recent.removeFirst()
+        val on=loud>maxOf(recent.min()*2.6f,.009f)
         if(on){talk+=ms;quiet=0f} else quiet+=ms
         return if(talk>=220)quiet>=quietAfter||time>=longest else time>=waitFor
     }
