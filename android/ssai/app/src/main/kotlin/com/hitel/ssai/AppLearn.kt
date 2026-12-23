@@ -82,7 +82,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         val first=mutableListOf<SkillStep>();val menu=mutableListOf<SkillStep>();val rest=mutableListOf<SkillStep>()
         for(v in s.nodes){
             if(v.secret||v.checked!=null)continue
-            val label=v.label.trim()
+            val label=v.head
             if(v.edit){
                 p.seen.add("입력칸 "+label.ifBlank{v.id.substringAfterLast('/')})
                 // A message field would leave a draft in front of a real person.
@@ -94,7 +94,8 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
             if(!v.tap||label.isBlank()&&v.id.isBlank())continue
             val mark=Skills.mark(s,v,samples,false)
             val step=SkillStep("tap",mark,note=if(mark.slot)mark.label else label.ifBlank{v.id.substringAfterLast('/')}.take(40))
-            val word=label.length in 1..10&&label.none{it.isDigit()}
+            // Menu entries have short names; content does not. Every entry is worth a look, content only once.
+            val word=label.length in 1..(if(label.any{it in '가'..'힣'})12 else 26)&&label.none{it.isDigit()}&&label.count{it==' '}<=3
             if(!done.add(v.cls+v.anchor+(if(mark.row&&!word&&!mark.slot)"row" else v.id+label)))continue
             when(Caution.of(v,s)){
                 Caution.Kind.FREE->Unit
@@ -110,7 +111,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
                 else->rest.add(step)
             }
         }
-        p.todo.addAll(first.take(3)+menu.take(14)+rest.take(5))
+        p.todo.addAll(first.take(3)+menu.take(16)+rest.take(5))
         return p
     }
     /** Goes to a page that was seen before: back if that is enough, otherwise from the start. */

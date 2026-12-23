@@ -15,7 +15,10 @@ import com.google.gson.JsonParser
 /** One thing on another app's screen. [label] is what a person would read on it. */
 data class UiNode(val n:Int,val label:String="",val id:String="",val cls:String="",val anchor:String="",val index:Int=0,
     val tap:Boolean=false,val edit:Boolean=false,val scroll:Boolean=false,val checked:Boolean?=null,val secret:Boolean=false,
-    val focused:Boolean=false,val depth:Int=0,val own:Boolean=true)
+    val focused:Boolean=false,val depth:Int=0,val own:Boolean=true) {
+    /** The first line: the name of a menu entry, without the description under it, which may change. */
+    val head get()=label.trim().substringBefore('\n').trim()
+}
 data class Screen(val app:String,val nodes:List<UiNode>) {
     val signature:Int by lazy{(app+nodes.filter{it.own||it.tap||it.edit}.joinToString("|"){it.id+it.label.take(24)+(it.checked?:"")}).hashCode()}
     fun node(n:Int)=nodes.find{it.n==n}
@@ -128,7 +131,7 @@ object Caution {
     private val payIds=Regex("(^|[_/])(pay|payment|checkout|transfer)([_]|$)",RegexOption.IGNORE_CASE)
     fun of(node:UiNode,screen:Screen):Kind {
         if(node.secret)return Kind.OWNER
-        val label=node.label.trim()
+        val label=node.head
         // A long label is a row of content that mentions the word, not a button that does it.
         val button=label.length<=22&&!look.containsMatchIn(label)
         return when{
@@ -159,10 +162,10 @@ object Skills {
         fun score(v:UiNode):Double {
             var sum=0.0;var of=0.0
             fun part(weight:Double,known:Boolean,hit:Double){if(known){of+=weight;sum+=weight*hit}}
-            val said=AppTalk.squash(v.label)
+            val said=AppTalk.squash(v.label);val head=AppTalk.squash(v.head)
             val wanted=if(mark.slot)AppTalk.slots(mark.label).map{AppTalk.squash(values[it].orEmpty())} else emptyList()
             if(mark.slot&&wanted.any{it.isEmpty()||!said.contains(it)})return 0.0
-            val words=when{mark.slot->if(said in wanted||said==exact)1.0 else .7;exact.isEmpty()->0.0;said==exact->1.0;said.isNotEmpty()&&(said.contains(exact)||exact.length>3&&said.length>3&&exact.contains(said))->.7;else->0.0}
+            val words=when{mark.slot->if(said in wanted||said==exact||head in wanted)1.0 else .7;exact.isEmpty()->0.0;said==exact||head==exact->1.0;said.isNotEmpty()&&(said.contains(exact)||exact.length>3&&said.length>3&&exact.contains(said))->.7;else->0.0}
             val sameId=mark.id.isNotEmpty()&&v.id==mark.id
             if(!sameId&&words==0.0)return 0.0
             // Rows share one id; without the words it would be a guess which one was meant.
@@ -177,7 +180,7 @@ object Skills {
             // A name must match as a whole. "아빠" is not "아빠친구", and when it is not clear which one is meant, nothing is pressed.
             val wanted=AppTalk.slots(mark.label).map{AppTalk.squash(values[it].orEmpty())}
             fun one(all:List<UiNode>)=(if(all.any{it.own})all.filter{it.own} else all).singleOrNull()
-            val whole=screen.nodes.filter{!it.edit&&AppTalk.squash(it.label) in wanted}
+            val whole=screen.nodes.filter{!it.edit&&(AppTalk.squash(it.label) in wanted||AppTalk.squash(it.head) in wanted)}
             if(whole.isNotEmpty())return one(whole)?:one(whole.filter{mark.id.isNotEmpty()&&it.id==mark.id||it.anchor.isNotEmpty()&&(it.anchor==mark.id||it.anchor==mark.anchor)})
             return best.map{it.first}.let{all->all.filter{it.tap}.ifEmpty{all}}.singleOrNull()
         }
@@ -191,7 +194,7 @@ object Skills {
         val alike=rows(screen,base)
         val at=alike.indexOfFirst{it.n==v.n}
         // Around a name there are times and previews that change; only the name itself counts.
-        return base.copy(label=if(slot&&!byOrder)AppTalk.slots(label).distinct().joinToString(" "){"{$it}"} else label.take(120),slot=slot&&!byOrder,row=alike.size>1,nth=if(byOrder&&at in 0..4)at else -1)
+        return base.copy(label=if(slot&&!byOrder)AppTalk.slots(label).distinct().joinToString(" "){"{$it}"} else (if(byOrder)label else AppTalk.template(v.head,values)).take(120),slot=slot&&!byOrder,row=alike.size>1,nth=if(byOrder&&at in 0..4)at else -1)
     }
     /** One thing that was done, with the screen before and after it. */
     data class Done(val step:SkillStep,val before:Int,val after:Int,val confirmed:Boolean=false)
@@ -398,7 +401,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             "wait"->{hands.progress("화면을 기다리는 중",false);hands.pause(1500);notes.add("잠시 기다림");return null}
             "tap","hold"->{
                 if(node==null){notes.add("n${a.node}은 화면에 없음");stuck++;return null}
-                Skills.mark(now,node,job.values,a.first).let{m->SkillStep(a.action,m,note=if(m.slot)m.label else AppTalk.template(node.label.ifBlank{a.note}.take(40),job.values))}
+                Skills.mark(now,node,job.values,a.first).let{m->SkillStep(a.action,m,note=if(m.slot)m.label else AppTalk.template(node.head.ifBlank{a.note}.take(40),job.values))}
             }
             "type"->{
                 val box=node?.takeIf{it.edit}?:now.nodes.firstOrNull{it.edit&&it.focused}?:now.nodes.singleOrNull{it.edit}
@@ -441,7 +444,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             "link"->{val url=AppTalk.fill(step.text,job.values.mapValues{encode(it.value)});Regex("[a-zA-Z][a-zA-Z0-9+.-]*://.+").matches(url)&&!url.startsWith("file:")&&!url.startsWith("content:")&&hands.link(url,job.target)}
             "search"->hands.search(AppTalk.fill(step.text,job.values),job.target)
             "shortcut"->hands.shortcut(step.text,job.target)
-            "tap","hold"->{node?:return false;gate(Caution.of(node,screen),node.label.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold")}
+            "tap","hold"->{node?:return false;gate(Caution.of(node,screen),node.head.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold")}
             "type"->{node?:return false;if(node.secret)gate(Caution.Kind.OWNER,"비밀번호 입력");hands.type(node,AppTalk.fill(step.text,job.values))}
             "enter"->{gate(Caution.enter(screen.nodes.find{it.edit&&it.focused}),"보내기");hands.enter()}
             "scroll"->hands.scroll(screen.nodes.filter{it.scroll}.let{all->node?.takeIf{it.scroll}?:all.firstOrNull()},step.text)

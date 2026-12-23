@@ -207,7 +207,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
                 val c=v.getChild(i)?:continue
                 if(!c.isVisibleToUser||c.isPassword)continue
                 if(limit<=0||c.isClickable&&c.isEnabled)continue
-                words(c,limit-1).takeIf{it.isNotEmpty()}?.let{if(out.isNotEmpty())out.append(' ');out.append(it)}
+                words(c,limit-1).takeIf{it.isNotEmpty()}?.let{if(out.isNotEmpty())out.append('\n');out.append(it)}
                 if(out.length>120)break
             }
             return out.toString().take(140)
