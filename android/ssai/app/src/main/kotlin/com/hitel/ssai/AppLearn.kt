@@ -80,7 +80,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         // A menu or a list has no title of its own; the first entry is not its name, the button that opened it is.
         val head=title(s)
         val said=own.lastOrNull{it.kind=="tap"&&it.mark?.slot==false}?.note.orEmpty()
-        val p=Page(pages.size+1,if(said.isNotEmpty()&&(head.isBlank()||s.nodes.any{it.tap&&it.head==head}))said else head,s,parent,own,samples)
+        val p=Page(pages.size+1,if(said.isNotEmpty()&&(head.isBlank()||Regex("\\d+:\\d\\d").containsMatchIn(head)||s.nodes.any{it.tap&&it.head==head}))said else head,s,parent,own,samples)
         val path=p.path
         pages.add(p)
         hands.progress("화면 ${pages.size}개 · "+p.title.ifBlank{"새 화면"},false)
