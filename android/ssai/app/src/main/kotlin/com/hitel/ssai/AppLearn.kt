@@ -175,7 +175,7 @@ class Explorer(private val hands:Hands,private val facts:AppFacts,private val ma
         here=old?:if(pages.size<maxPages)add(after,path,page.id,samples) else null
     }
     companion object {
-        private val searchy=Regex("search|query|find|검색|찾기|주소|도착|출발|목적지",RegexOption.IGNORE_CASE)
+        private val searchy=Regex("search|query|find|where|dest|origin|pickup|place|address|검색|찾기|주소|도착|출발|목적지|어디|장소",RegexOption.IGNORE_CASE)
         private val composer=Regex("message|comment|reply|compose|메시지|메세지|댓글|답장|내용을 입력|비밀번호|password|전화번호|phone|card|카드|이름|email|메일",RegexOption.IGNORE_CASE)
         private val private=Regex("chat|message|msg|mail|inbox|conversation",RegexOption.IGNORE_CASE)
         /** Things that change something or lead away. */
