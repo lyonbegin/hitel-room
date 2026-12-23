@@ -34,10 +34,21 @@
 
 ## 쌤 책방
 
-- 자료탐색 자리에 있는 책방이다. 화면은 `StoreScreens.kt`, 내용과 찜·PDF 연결은 `Store.kt`.
-- 분류, 메뉴, 배너, 책은 모두 `assets/store.json`에서 읽는다. 이 파일만 바꾸면 내용이 바뀐다. 저장소에는 지어낸 책으로 만든 견본만 둔다.
-- `tools/build_store.py records.json store.json`으로 받은 책 기록을 같은 모양으로 바꾼다. 서점에서 모은 자료는 저장소에 올리지 않는다.
-- 예전 자료 탐색 화면(`materials`)은 책방 검색 아래의 `학교 기출과 쌤 과정에서도 찾기`와 체험 예시에서 쓴다.
+- 책, 코너 이름, 별명, 문구, 화면에 나오는 코너의 종류와 순서를 모두 PostgreSQL의 `ssam` 스키마에서 읽는다. SQL을 고치면 앱을 다시 설치하지 않아도 화면이 바뀐다.
+- 서버는 `server/index.tsx`(Railway Function, Bun). `GET /v1/shelf`가 책방 한 벌을, `POST /v1/label`이 정체불명 책의 이름표를 맡는다. `POST /v1/import`는 비어 있을 때 한 번만 받는다. 값: `DATABASE_URL`, `SSAM_KEY_HASH`(앱 열쇠의 SHA-256).
+- 앱은 `Store.kt`(받기·찜·PDF 연결)와 `StoreScreens.kt`(화면). 받은 것을 폰에 두고 인터넷이 없을 때 쓴다. 서버 주소와 열쇠(`assets/server.json`)는 주인의 앱에만 넣고 저장소에 올리지 않는다. 없으면 `assets/shelf.json` 견본만 보인다.
+- `tools/build_shelf.py 분류표.csv shelf.json`이 분류표를 책방 자료로 바꾼다. 모든 줄이 과목 하나, 과정 하나, 상황 하나에 반드시 들어간다. 실제 자료는 저장소에 올리지 않는다.
+- 코너 종류(`ssam.sections.kind`): ride, moods, path, mine, series, shelf, subjects, box, note(제목과 덧붙임만 있는 안내 띠).
+
+자주 고치는 것:
+
+```sql
+update ssam.courses set nick='새 별명', line='한 줄' where code='m21';
+update ssam.sections set sort=5 where kind='subjects';            -- 순서
+update ssam.sections set visible=false where kind='series';       -- 숨기기
+insert into ssam.sections(kind,title,note,sort) values('note','시험 기간 응원','끝나면 떡볶이',15);
+update ssam.books set line='이 책 한 줄 소개', buy_url='https://…' where title='쎈 중2-1';
+```
 
 ## 빌드와 검증
 

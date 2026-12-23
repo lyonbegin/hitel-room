@@ -1,26 +1,31 @@
 package com.hitel.ssam
 
-import com.google.gson.JsonObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-// 책방 내용 파일은 통째로 바뀔 수 있으므로 모양이 맞는지 확인한다. STORE_FILE을 주면 그 파일로 확인한다
+// 책방 자료의 모양과 "모든 자료가 어딘가에 있다"를 확인한다. STORE_FILE을 주면 그 파일로 확인한다
 class StoreDataTest {
-    private val d=StoreData(json.fromJson(File(System.getenv("STORE_FILE")?:"src/main/assets/store.json").readText(),JsonObject::class.java))
-    @Test fun contentFileIsComplete(){
-        assertTrue(d.groups.size>=5);assertEquals("25",d.groups.first().code);assertTrue(d.groups.all{it.list.isNotEmpty()});assertTrue(d.groups.any{it.ranked})
-        assertTrue(d.books.all{it.title.isNotBlank()&&it.key.isNotBlank()});assertEquals(d.books.size,d.books.map{it.shop}.toSet().size)
-        assertEquals(listOf("best","new","all","pick","mine"),d.menu.map{it.first});assertTrue(d.hero.isNotEmpty())
-        for(h in d.hero)if(h.go.startsWith("cat:"))assertNotNull(h.go,d.cats[h.go.drop(4)])
+    private val d=StoreData.read(File(System.getenv("STORE_FILE")?:"src/main/assets/shelf.json").readText())
+    private val total=d.items.values.sumOf{it.size}
+    @Test fun everyItemHasAPlace(){
+        assertEquals(total,d.size(d.books));assertTrue(d.books.all{d.size(it)>0&&it.title.isNotBlank()})
+        assertEquals(total,d.levels.sumOf{d.size(d.list(Pick(level=it.first)))});assertEquals(total,d.courses.sumOf{d.size(d.list(Pick(course=it.code)))})
+        assertEquals(total,d.subjects.sumOf{d.size(d.list(Pick(subject=it.code)))});assertEquals(total,d.moods.sumOf{d.size(d.list(Pick(mood=it.code)))})
+        assertEquals(total,d.items.values.flatten().map{it.doc}.toSet().size)
     }
-    @Test fun listsKeepOrderAndPlace(){
-        val g=d.groups.first();val b=d.of(g).first();assertEquals(g.code,d.group(b)?.code);assertEquals(1,d.places(b).first{it.first.code==g.code}.second)
-        val sub=d.subs(g.code).first();assertEquals(g.code,sub.parent);assertEquals(d.all(g).size,d.all(g).toSet().size)
-        assertTrue(d.fresh().zipWithNext().all{(a,b)->a.date>=b.date}&&d.fresh().all(d::out));assertTrue(d.soon().none(d::out))
+    @Test fun everyCornerNameIsFilled(){
+        assertTrue(d.courses.all{it.nick.isNotBlank()&&it.line.isNotBlank()&&it.name.isNotBlank()&&d.levels.any{l->l.first==it.level}});assertTrue(d.subjects.all{it.nick.isNotBlank()});assertTrue(d.moods.all{it.nick.isNotBlank()})
+        assertTrue(d.corners.map{it.kind}.containsAll(listOf("ride","moods","subjects","box")))
+        assertEquals(Pick("m","m21","math","type","개념+유형"),Pick.of(Pick("m","m21","math","type","개념+유형").toString()))
     }
-    @Test fun searchFindsTitleFirst(){
-        val b=d.books[5];val r=d.search(b.title);assertEquals(b.title,r.first().title)
-        assertTrue(d.search(b.title.take(4)+" "+b.publisher).any{it.id==b.id});assertTrue(d.search("   ").isEmpty());assertTrue(d.search("없는책이름zzz").isEmpty())
+    @Test fun pathGoesFromConceptToTop(){
+        val steps=d.path(Pick(course="m21"),listOf("concept","type","top"));assertEquals(listOf("concept","type","top"),steps.map{it.mood});assertTrue(steps.all{it.course=="m21"})
+    }
+    @Test fun partsKeepEveryItem(){val b=d.books.maxBy(d::size);assertEquals(d.size(b),d.parts(b).sumOf{it.second.sumOf{x->x.second}});assertEquals("본책",d.parts(b).first().first)}
+    @Test fun searchKnowsStudentWords(){
+        val b=d.list(Pick(course="m21")).first{it.series.isNotEmpty()}
+        assertTrue(d.search("중2 "+b.series).any{it.id==b.id});assertEquals(b.title,d.search(b.title).first().title);assertTrue(d.search("확통").all{it.course=="hprob"||"확통" in StoreData.flat(d.items[it.id].orEmpty().joinToString{i->i.title})})
+        assertTrue(d.search("   ").isEmpty());assertTrue(d.search("없는책이름zzz").isEmpty())
     }
 }

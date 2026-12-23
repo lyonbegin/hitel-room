@@ -1,72 +1,144 @@
 package com.hitel.ssam
 
-// 쌤 책방의 내용과 상태. 분류·메뉴·책은 모두 assets/store.json에서 읽으므로 그 파일만 바꾸면 책방 내용이 바뀐다
+// 쌤 책방의 내용과 상태. 책, 코너 이름, 문구, 화면 순서를 모두 서버의 SQL에서 받아 온다.
+// 받은 것은 폰에 두었다가 인터넷이 없을 때 쓰고, 한 번도 못 받았으면 앱에 든 assets/shelf.json을 쓴다
 import android.content.*
 import android.net.Uri
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
+import com.google.gson.*
+import kotlinx.coroutines.*
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.Normalizer
+import java.util.zip.GZIPOutputStream
 
-data class StoreBook(val id:Int,val title:String,val author:String,val publisher:String,val isbn:String,val shop:String,val date:String){
-    val key get()=isbn.ifEmpty{shop}
-    val day get()=if(date.length==8)"${date.take(4)}.${date.substring(4,6)}.${date.takeLast(2)}" else ""
-    val by get()=listOf(author,publisher).filter{it.isNotEmpty()}.distinct().joinToString(" · ")
+data class SubjectTag(val code:String,val name:String,val nick:String,val line:String,val color:Long,val art:String)
+data class CourseTag(val code:String,val level:String,val short:String,val name:String,val nick:String,val line:String,val color:Long)
+data class MoodTag(val code:String,val name:String,val nick:String,val line:String,val color:Long)
+data class Corner(val kind:String,val title:String,val note:String,val opts:JsonObject,val level:String)
+data class StoreBook(val id:Int,val title:String,val series:String,val subject:String,val course:String,val mood:String,val edition:String,val detail:String,val line:String,val buy:String){val key get()="$course|$title"}
+data class StoreItem(val doc:String,val book:Int,val title:String,val part:String,val no:Int)
+/** 책 목록을 거르는 조건. 화면 이름에 그대로 적어 뒤로 가기에서도 살아 있게 한다 */
+data class Pick(val level:String="",val course:String="",val subject:String="",val mood:String="",val series:String=""){
+    override fun toString()=listOf(level,course,subject,mood,series).joinToString(";")
+    companion object{fun of(s:String)=s.split(";",limit=5).let{Pick(it.getOrElse(0){""},it.getOrElse(1){""},it.getOrElse(2){""},it.getOrElse(3){""},it.getOrElse(4){""})}}
 }
-/** ranked가 거짓이면 받은 순위가 없어 순위 숫자를 보이지 않는다 */
-data class StoreCat(val code:String,val name:String,val parent:String,val list:List<Int>,val more:List<Int>,val ranked:Boolean)
-data class StoreHero(val small:String,val big:String,val note:String,val go:String)
 
 class StoreData(o:JsonObject){
-    val name:String=o["name"].asString
-    val asof:String=o["asof"].asString
-    val menu=o.getAsJsonArray("menu").map{it.asJsonArray}.map{it[0].asString to it[1].asString}
-    val hero=o.getAsJsonArray("hero").map{it.asJsonArray}.map{StoreHero(it[0].asString,it[1].asString,it[2].asString,it[3].asString)}
-    val books=o.getAsJsonArray("books").mapIndexed{i,b->b.asJsonArray.let{StoreBook(i,it[0].asString,it[1].asString,it[2].asString,it[3].asString,it[4].asString,it[5].asString)}}
-    private fun ids(a:JsonArray)=a.map{it.asInt}.filter{it in books.indices}
-    val cats=o.getAsJsonArray("cats").map{it.asJsonArray}.map{StoreCat(it[0].asString,it[1].asString,it[2].asString,ids(it[3].asJsonArray),ids(it[4].asJsonArray),it[5].asInt==1)}.associateBy{it.code}
-    val groups=o.getAsJsonArray("groups").mapNotNull{cats[it.asString]}
-    private val home:Map<Int,List<String>> by lazy{val m=HashMap<Int,MutableList<String>>();cats.values.forEach{c->c.list.forEach{m.getOrPut(it){mutableListOf()}.add(c.code)}};m}
-    fun subs(code:String)=cats.values.filter{it.parent==code&&it.list.isNotEmpty()}
-    fun of(c:StoreCat)=c.list.map(books::get)
-    fun all(c:StoreCat)=(c.list+c.more).map(books::get)
-    fun group(b:StoreBook)=home[b.id].orEmpty().let{h->groups.find{g->h.any{it==g.code||cats[it]?.parent==g.code}}}
-    /** 이 책이 든 분류와 그 안의 순위 */
-    fun places(b:StoreBook)=home[b.id].orEmpty().mapNotNull{cats[it]}.map{it to if(it.ranked)it.list.indexOf(b.id)+1 else 0}
-    fun out(b:StoreBook)=b.date.isEmpty()||b.date<=asof
-    /** 나온 지 얼마 안 된 책 */
-    fun fresh(c:StoreCat?=null,limit:Int=30)=(if(c==null)books else all(c)).filter{it.date.isNotEmpty()&&out(it)}.sortedByDescending{it.date}.take(limit)
-    fun soon(limit:Int=12)=(groups.take(5).flatMap(::all).distinct()+books).distinct().filterNot(::out).sortedBy{it.date}.distinct().take(limit)
-    private fun flat(s:String)=s.lowercase().filter{it.isLetterOrDigit()}
-    private val index by lazy{books.map{flat(it.title) to flat(it.title+it.author+it.publisher+it.isbn)}}
+    private fun rows(k:String)=o.getAsJsonArray(k).map{it.asJsonArray}
+    private fun JsonArray.s(i:Int)=if(i<size()&&!this[i].isJsonNull)this[i].asString else ""
+    private fun JsonArray.color(i:Int)=0xFF000000L or (s(i).removePrefix("#").toLongOrNull(16)?:0x33415C)
+    private val texts=o.getAsJsonObject("texts").entrySet().associate{it.key to it.value.asString}
+    fun text(k:String,or:String="")=texts[k]?:or
+    val levels=rows("levels").map{it.s(0) to it.s(1)}
+    val subjects=rows("subjects").map{SubjectTag(it.s(0),it.s(1),it.s(2),it.s(3),it.color(4),it.s(5))}
+    val courses=rows("courses").map{CourseTag(it.s(0),it.s(1),it.s(2),it.s(3),it.s(4),it.s(5),it.color(6))}
+    val moods=rows("moods").map{MoodTag(it.s(0),it.s(1),it.s(2),it.s(3),it.color(4))}
+    val corners=rows("sections").map{Corner(it.s(0),it.s(1),it.s(2),it[3].takeIf{v->v.isJsonObject}?.asJsonObject?:JsonObject(),it.s(4))}
+    val course=courses.associateBy{it.code};val subject=subjects.associateBy{it.code};val mood=moods.associateBy{it.code}
+    val books=rows("books").map{StoreBook(it[0].asInt,it.s(1),it.s(2),it.s(3),it.s(4),it.s(5),it.s(6),it.s(7),it.s(8),it.s(9))}.filter{it.course in course&&it.subject in subject&&it.mood in mood}
+    val book=books.associateBy{it.id}
+    val items=rows("items").map{StoreItem(it.s(0),it[1].asInt,it.s(2),it.s(3),it[4].asInt)}.groupBy{it.book}
+    init{require(levels.isNotEmpty()&&courses.isNotEmpty()&&books.isNotEmpty()&&corners.isNotEmpty()){"책방 자료가 비었다"}}
+    fun size(b:StoreBook)=items[b.id]?.size?:0
+    fun size(l:Collection<StoreBook>)=l.sumOf(::size)
+    fun coursesOf(level:String)=courses.filter{it.level==level}
+    fun list(p:Pick)=books.filter{b->(p.level.isEmpty()||course[b.course]?.level==p.level)&&(p.course.isEmpty()||b.course==p.course)&&(p.subject.isEmpty()||b.subject==p.subject)&&(p.mood.isEmpty()||b.mood==p.mood)&&(p.series.isEmpty()||b.series==p.series)}.sortedByDescending(::size)
+    /** 개념 → 유형 → 심화처럼, 상황마다 가장 많이 모인 시리즈를 한 권씩 */
+    fun path(p:Pick,moods:List<String>)=moods.mapNotNull{m->list(p.copy(mood=m)).firstOrNull{it.series.isNotEmpty()}}
+    fun series(p:Pick)=list(p).filter{it.series.isNotEmpty()}.groupBy{it.series}.map{it.key to size(it.value)}.sortedByDescending{it.second}
+    /** 구성: 본책, 교사용…으로 묶고 이름이 같은 자료는 하나로 */
+    fun parts(b:StoreBook)=items[b.id].orEmpty().groupBy{it.part}.map{(k,v)->k to v.groupBy{it.title}.map{it.key to it.value.size}}.sortedBy{(k,_)->order.indexOf(k).let{if(it<0)99 else it}}
+    private val index by lazy{books.map{b->val c=course.getValue(b.course)
+        flat(b.title) to flat(listOf(b.title,b.series,c.short,c.name,(if(c.level=="m")"중" else if(c.level=="h")"고등" else "")+c.short,ALIAS[b.course].orEmpty(),subject.getValue(b.subject).name,b.detail,mood.getValue(b.mood).name,items[b.id].orEmpty().take(40).joinToString(" "){it.title}).joinToString(" "))}}
     fun search(q:String):List<StoreBook>{
-        val words=q.trim().split(Regex("\\s+")).map(::flat).filter{it.isNotEmpty()}
-        if(words.isEmpty())return emptyList()
+        val words=q.trim().split(Regex("\\s+")).map(::flat).filter{it.isNotEmpty()};if(words.isEmpty())return emptyList()
         val whole=flat(q)
-        return books.mapNotNull{b->val (t,a)=index[b.id]
-            if(words.all{it in a})b to (when{t.startsWith(whole)->0;whole in t->1;words.all{it in t}->2;else->3}) else null}.sortedBy{it.second}.map{it.first}
+        return books.indices.mapNotNull{i->val (t,a)=index[i];if(words.all{it in a})books[i] to (when{t==whole->0;t.startsWith(whole)->1;words.all{it in t}->2;else->3}) else null}.sortedWith(compareBy({it.second},{-size(it.first)})).map{it.first}
+    }
+    companion object{
+        private val order=listOf("본책","교사용","정답·해설","빠른 정답","부록·워크북","분석·변형","단원별")
+        private val ALIAS=mapOf("hm1" to "수학상","hm2" to "수학하","halg" to "수1수학1","hcal1" to "미적1수2수학2","hcal2" to "미적2미적분","hprob" to "확통","hsci" to "과탐","hsoc" to "사탐")
+        fun flat(s:String)=Normalizer.normalize(s.replace("Ⅰ","1").replace("Ⅱ","2"),Normalizer.Form.NFKC).lowercase().filter{it.isLetterOrDigit()}
+        fun read(s:String)=StoreData(json.fromJson(s,JsonObject::class.java))
     }
 }
 
-/** 찜한 책과, 책방의 책에 이어 둔 내 PDF */
+/** 받아 온 책방, 찜한 책, 책에 이어 둔 내 PDF */
 class Store(private val app:Context){
     private val prefs=app.getSharedPreferences("ssam_store",0)
-    val data by lazy{app.assets.open("store.json").reader().use{StoreData(json.fromJson(it,JsonObject::class.java))}}
+    private val home=File(app.filesDir,"store")
+    private val kept=File(home,"shelf.json")
+    private fun bundle()=app.assets.open("shelf.json").use{it.readBytes()}
+    /** 서버 주소와 열쇠. 저장소에는 없고 주인의 앱에만 들어간다 */
+    var server:Pair<String,String>?=runCatching{app.assets.open("server.json").reader().use{json.fromJson(it,JsonObject::class.java)}.let{it["url"].asString.trimEnd('/') to it["key"].asString}}.getOrNull()
+    var data by mutableStateOf(runCatching{StoreData.read(kept.readText())}.getOrElse{StoreData.read(bundle().decodeToString())})
+        private set
+    var offline by mutableStateOf(false)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    private var asked=0L
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
     var likes by mutableStateOf(prefs.getStringSet("likes",emptySet()).orEmpty().toSet())
         private set
     var links by mutableStateOf(prefs.all.filterKeys{it.startsWith("pdf-")}.map{it.key.drop(4) to it.value.toString()}.toMap())
         private set
-    /** 화면을 오가도 보던 자리를 기억한다 */
     val scroll=mutableMapOf<String,LazyListState>()
-    var tab by mutableStateOf("")
+    var course by mutableStateOf(prefs.getString("course","").orEmpty())
+        private set
+    fun stand(code:String){course=code;prefs.edit().putString("course",code).apply();scroll.remove("home")}
     fun like(b:StoreBook){likes=if(b.key in likes)likes-b.key else likes+b.key;prefs.edit().putStringSet("likes",likes).apply()}
     fun link(b:StoreBook,pdf:String){links=links+(b.key to pdf);prefs.edit().putString("pdf-"+b.key,pdf).apply()}
     fun unlink(b:StoreBook){links=links-b.key;prefs.edit().remove("pdf-"+b.key).apply()}
-    fun shopUrl(b:StoreBook)=if(Regex("S\\d+").matches(b.shop))"https://product.kyobobook.co.kr/detail/${b.shop}" else "https://search.kyobobook.co.kr/search?keyword="+Uri.encode(b.isbn.ifEmpty{b.title})
+    fun shopUrl(b:StoreBook)=b.buy.takeIf{it.startsWith("https://")}?:("https://search.kyobobook.co.kr/search?keyword="+Uri.encode(b.title))
+
+    private fun call(path:String,body:ByteArray?=null,tag:String=""):Triple<Int,String,String>{
+        val (url,key)=server!!
+        val c=URL(url+path).openConnection() as HttpURLConnection
+        try{
+            c.connectTimeout=8000;c.readTimeout=30000;c.setRequestProperty("x-ssam-key",key);if(tag.isNotEmpty())c.setRequestProperty("If-None-Match",tag)
+            if(body!=null){c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/octet-stream");c.setFixedLengthStreamingMode(body.size);c.outputStream.use{it.write(body)}}
+            val code=c.responseCode
+            return Triple(code,(if(code<400)c.inputStream else c.errorStream)?.use{it.readBytes().decodeToString()}.orEmpty(),c.getHeaderField("ETag").orEmpty())
+        }finally{c.disconnect()}
+    }
+    private fun fetch():StoreData?{
+        val tag=if(kept.exists())prefs.getString("tag","").orEmpty() else ""
+        var r=call("/v1/shelf",tag=tag)
+        // 서버가 아직 비어 있으면 앱에 든 자료를 한 번 넣는다
+        if(r.first==409&&"empty" in r.second){val z=java.io.ByteArrayOutputStream();GZIPOutputStream(z).use{it.write(bundle())};call("/v1/import",z.toByteArray());r=call("/v1/shelf")}
+        if(r.first==304)return null
+        check(r.first==200){"책방 서버 ${r.first}"}
+        val d=StoreData.read(r.second);home.mkdirs();File(home,"shelf.tmp").let{it.writeText(r.second);check(it.renameTo(kept))};prefs.edit().putString("tag",r.third).apply();return d
+    }
+    /** 책방을 열 때마다 새 내용이 있는지 본다. 1분 안에는 다시 묻지 않는다 */
+    fun refresh(force:Boolean=false,done:()->Unit={}){
+        if(server==null||busy||(!force&&System.currentTimeMillis()-asked<60_000)){done();return}
+        busy=true;asked=System.currentTimeMillis()
+        scope.launch{
+            try{withContext(Dispatchers.IO){fetch()}?.let{data=it};offline=false}catch(e:CancellationException){throw e}catch(e:Exception){offline=true;asked=0}
+            finally{busy=false;done()}
+        }
+    }
+    /** 정체불명 책에 이름표를 붙인다. 서버의 SQL이 바뀌고 새 책방을 다시 받는다 */
+    fun label(b:StoreBook,title:String,subject:String,course:String,done:(String)->Unit){
+        val doc=data.items[b.id]?.firstOrNull()?.doc
+        if(server==null||doc==null){done("서버에 이어져 있을 때 이름표를 붙일 수 있어요.");return}
+        scope.launch{
+            val r=withContext(Dispatchers.IO){runCatching{call("/v1/label",json.toJson(mapOf("document_id" to doc,"title" to title,"subject" to subject,"course" to course)).encodeToByteArray())}.getOrNull()}
+            when{r?.first==200->refresh(true){done("")};r==null->done("인터넷 연결을 확인해 주세요.");else->done(runCatching{json.fromJson(r.second,JsonObject::class.java)["error"].asString}.getOrDefault("이름표를 붙이지 못했어요."))}
+        }
+    }
 }
 fun TutorModel.pdfOf(b:StoreBook)=explore.store.links[b.key]?.let{id->reader.books.find{it.id==id}}
-fun TutorModel.storeGo(to:String){when{
-    to=="make"->page("store-how");to=="best"->page("store-best");to=="new"->page("store-new");to=="all"->page("store-all");to=="pick"->page("store-pick")
-    to=="mine"->page("my-books");to.startsWith("cat:")->page("store-cat:"+to.drop(4));to.startsWith("book:")->page("store-"+to)}}
 /** 내 PDF가 이어진 책이면 바로 만들기 창을 연다 */
 fun TutorModel.makeMine(pdf:MyBook){if(busy)return;openBook(BookCard(pdf.id,pdf.page+1));if(reader.book?.id==pdf.id){reader.showMade();if(Remake.made[pdf.id].orEmpty().none{!it.blank}&&Remake.waiting(pdf.id).isEmpty())makeSheet=true}}
+/** 처음 서는 과정: 고른 적이 있으면 그곳, 아니면 내 학년 */
+fun TutorModel.standing(d:StoreData,month:Int=java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)+1):CourseTag{
+    val p=profile;val half=if(month in 3..8)"1" else "2"
+    val guess=when(p?.level){"초"->"e${p.grade}";"중"->"m${p.grade}$half";"고"->when("${p.grade}"){"1"->"hm$half";"2"->"halg";else->"hcal2"};else->"m21"}
+    return d.course[explore.store.course]?:d.course[guess]?:d.courses.first()
+}
