@@ -101,6 +101,13 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     private var running:TutorBackend?=null
     fun tutor()=OpenAiTutor(folder,DeviceKey.current(getApplication()))
     var keySheet by mutableStateOf(false)
+    var voiceGuide by mutableStateOf(false)
+    var voiceSetup by mutableStateOf(false)
+    private var afterVoice:(()->Unit)?=null
+    // 음성이 준비됐으면 바로 하고, 아니면 STT·TTS 안내 창부터 띄운다
+    fun withVoice(go:()->Unit){if(Speech.settled)go() else{afterVoice=go;voiceGuide=true}}
+    fun runVoice(){val go=afterVoice;afterVoice=null;go?.invoke()}
+    fun welcomeVoice(){Speech.check(getApplication());if(!Speech.settled&&!Speech.asked){afterVoice=null;voiceGuide=true}}
     private var task:Job?=null
     private var saving:Job?=null
     private var serial=0

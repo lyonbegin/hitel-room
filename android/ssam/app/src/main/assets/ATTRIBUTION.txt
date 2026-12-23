@@ -5,3 +5,4 @@ Noto Sans KR (subset) and Roboto variable fonts from github.com/google/fonts, SI
 
 Supertonic 3 voice model: Supertone Inc. Downloaded by the user from the k2-fsa/sherpa-onnx release (MIT licence text in the archive; Supertone publishes the original weights under OpenRAIL-M with use restrictions).
 sherpa-onnx (Apache-2.0), PdfBox-Android (Apache-2.0), Apache Commons Compress (Apache-2.0), jsoup (MIT), ML Kit Korean text recognition (Google APIs Terms of Service).
+SenseVoice Small speech recognition model: FunASR / Alibaba, FunASR model licence. Downloaded by the user from the k2-fsa/sherpa-onnx release.

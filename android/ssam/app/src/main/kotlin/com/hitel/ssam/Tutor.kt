@@ -112,6 +112,7 @@ import android.graphics.SurfaceTexture
                 list.scrollToItem(if(s.plan!=null&&!vm.busy)(count-2).coerceAtLeast(0) else count-1)
         }
     }
+    LaunchedEffect(Unit){vm.welcomeVoice()}
     LaunchedEffect(vm.pulse){if(vm.pulse!=0){delay(1400);vm.pulse=0}}
     Column(Modifier.fillMaxSize()){
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal=8.dp)){

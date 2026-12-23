@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.*
         "학습 과정" to listOf<Pair<String,()->Unit>>(
             "학습 계획" to {vm.openLearning("plan")},"학습 기록" to {vm.openLearning("records")},"대화 및 메모" to {vm.openLearning("notes")},"내 교재" to {vm.page("my-books")}),
         "설정과 도구" to listOf<Pair<String,()->Unit>>(
-            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")},"알림" to {vm.page("notifications")},"쌤 목소리" to {vm.reader.sounds=true},"AI 연결" to {vm.keySheet=true},"학교·학년 설정" to {x.profileSheet=true}))
+            "함께" to {vm.navigate(Screen.Together)},"용돈미션" to {vm.openMission(0,"missions")},"알림" to {vm.page("notifications")},"음성 설정 (STT·TTS)" to {vm.voiceSetup=true},"AI 연결" to {vm.keySheet=true},"학교·학년 설정" to {x.profileSheet=true}))
     // 체험 예시를 보는 동안의 메뉴
     val example=listOf(
         "서비스" to listOf<Pair<String,()->Unit>>(
@@ -188,7 +188,8 @@ import androidx.compose.ui.unit.*
     if(x.menu)MainMenu(vm)
     if(x.profileSheet)ProfileSheet(vm)
     if(vm.keySheet)KeySheet{vm.keySheet=false}
-    if(vm.reader.sounds)SoundSheet(vm){vm.reader.sounds=false}
+    if(vm.voiceSetup)VoiceSetup(vm){vm.voiceSetup=false}
+    if(vm.voiceGuide)VoiceGuide(vm)
     x.material?.let{MaterialSheet(vm,it)}
     if(x.docSheet>=0)DocSheet(vm,x.docSheet)
     x.modal?.let{ClassSheet(vm,it)}

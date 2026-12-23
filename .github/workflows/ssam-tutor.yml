@@ -141,7 +141,7 @@ jobs:
             adb shell wm density 320
             adb install -r apk/ssam.apk
             adb install -r -t apk/tests.apk
-            adb shell am instrument -w -r com.hitel.ssam.test/androidx.test.runner.AndroidJUnitRunner | tee test.txt
+            adb shell am instrument -w -r com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
             adb shell logcat -d -s AndroidRuntime:E Rive:E TestRunner:E | tail -200 > runtime.txt
             adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true
             adb shell am start -W -n com.hitel.ssam/.MainActivity

@@ -2,9 +2,6 @@ package com.hitel.ssam
 
 // 책 위 대화의 소리. 음성을 쓸 수 없으면 읽는 데 걸릴 시간만큼 기다려 풍선으로만 진행한다
 import android.content.Context
-import android.content.Intent
-import android.os.Bundle
-import android.speech.*
 import android.speech.tts.*
 import kotlinx.coroutines.*
 import java.util.Locale
@@ -13,7 +10,6 @@ import kotlin.coroutines.resume
 class BookVoice(private val ctx:Context){
     private val ready=CompletableDeferred<Boolean>()
     private val tts=TextToSpeech(ctx){ready.complete(it==TextToSpeech.SUCCESS)}
-    private var engine:SpeechRecognizer?=null
     private val waiting=java.util.concurrent.ConcurrentHashMap<String,CancellableContinuation<Unit>>()
     init{
         tts.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
@@ -23,14 +19,17 @@ class BookVoice(private val ctx:Context){
             override fun onError(id:String?,code:Int){id?.let{waiting.remove(it)}?.resume(Unit)}
         })
     }
-    init{SuperVoice.check(ctx)}
-    fun ahead(text:String,who:String,rate:Float)=SuperVoice.ahead(ctx,text,who,rate)
+    init{Speech.check(ctx)}
+    fun ahead(text:String,who:String,rate:Float){if(Speech.mouth==Tts.SUPER)SuperVoice.ahead(ctx,text,who,rate)}
     suspend fun say(text:String,who:String,rate:Float){
-        if(SuperVoice.ready)try{SuperVoice.play(ctx,text.take(1500),who,rate);return}catch(e:CancellationException){throw e}catch(e:Exception){android.util.Log.w("SSAM","supertonic",e)}
         val words=speechText(text.take(1500))
+        val mouth=Speech.mouth
+        // 고른 목소리로만 읽는다. 준비가 안 됐으면 풍선만 보여 주고 읽는 시간만큼 기다린다
+        if(mouth==Tts.SUPER)try{SuperVoice.play(ctx,text.take(1500),who,rate);return}catch(e:CancellationException){throw e}catch(e:Exception){android.util.Log.w("SSAM","supertonic",e);Speech.problem="Supertonic 소리를 만들지 못했어요. 음성 설정을 확인해 주세요."}
         if(words.isBlank())return
         val silent=(words.length*70L/rate).toLong().coerceIn(900,9000)
         val place=if(hangul(words))Locale.KOREAN else Locale.US
+        if(mouth!=Tts.PHONE){delay(silent);return}
         val able=withTimeoutOrNull(3000){ready.await()}==true&&tts.isLanguageAvailable(place)>=TextToSpeech.LANG_AVAILABLE
         if(!able){delay(silent);return}
         tts.language=place
@@ -49,31 +48,8 @@ class BookVoice(private val ctx:Context){
             }
         }
     }
-    val canHear get()=SpeechRecognizer.isRecognitionAvailable(ctx)
-    suspend fun hear(language:String,partial:(String)->Unit):String?=withContext(Dispatchers.Main){
-        if(!canHear)return@withContext null
-        suspendCancellableCoroutine{c->
-            val e=SpeechRecognizer.createSpeechRecognizer(ctx)
-            engine=e
-            fun end(text:String?){if(c.isActive)c.resume(text);e.destroy();if(engine===e)engine=null}
-            fun words(b:Bundle?)=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-            c.invokeOnCancellation{android.os.Handler(android.os.Looper.getMainLooper()).post{runCatching{e.cancel();e.destroy()};if(engine===e)engine=null}}
-            e.setRecognitionListener(object:RecognitionListener{
-                override fun onResults(b:Bundle?)=end(words(b))
-                override fun onError(code:Int)=end(null)
-                override fun onPartialResults(b:Bundle?){words(b)?.takeIf{it.isNotBlank()&&c.isActive}?.let(partial)}
-                override fun onReadyForSpeech(b:Bundle?){}
-                override fun onBeginningOfSpeech(){}
-                override fun onRmsChanged(v:Float){}
-                override fun onBufferReceived(d:ByteArray?){}
-                override fun onEndOfSpeech(){}
-                override fun onEvent(t:Int,b:Bundle?){}
-            })
-            e.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true))
-        }
-    }
-    fun finish(){engine?.stopListening()}
+    suspend fun hear(language:String,partial:(String)->Unit)=Ears.hear(ctx,language,partial=partial)
+    fun finish()=Ears.finish()
     fun quiet(){SuperVoice.quiet();runCatching{tts.stop()}}
-    fun release(){quiet();runCatching{tts.shutdown()};engine?.destroy();engine=null}
+    fun release(){quiet();runCatching{tts.shutdown()}}
 }

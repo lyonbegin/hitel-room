@@ -59,7 +59,7 @@ import kotlinx.coroutines.delay
                     }
                 }
                 TextButton({voice.cancel()}){Text("취소")}
-                TextButton({voice.engine?.stopListening()}){Text("완료")}
+                TextButton({voice.finish()}){Text("완료")}
             }else{
                 Small(when{loading->"사진 준비 중…";vm.busy&&s.partial.isNotEmpty()->"답변을 작성하고 있어요";vm.busy->"생각 중…";voice.speaking->"설명을 읽고 있어요";else->""})
                 Spacer(Modifier.weight(1f))

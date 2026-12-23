@@ -222,7 +222,6 @@ class Reader(private val vm:TutorModel){
     var rate by mutableFloatStateOf(prefs.getFloat("rate",1f))
         private set
     fun pace(v:Float){rate=v;prefs.edit().putFloat("rate",v).apply()}
-    var sounds by mutableStateOf(false)
     var toc by mutableStateOf<List<TocItem>>(emptyList())
         private set
     val active get()=playing||preparing
@@ -451,7 +450,7 @@ class Reader(private val vm:TutorModel){
         halt();if(at!=null)resume=at
         hearing=true;bubble=Bubble(BubbleKind.Talk,"듣고 있어요…","")
         job=vm.viewModelScope.launch{
-            val said=voice?.hear("ko-KR"){bubble=Bubble(BubbleKind.Talk,"듣고 있어요…",it)}
+            val said=try{voice?.hear("ko-KR"){bubble=Bubble(BubbleKind.Talk,"듣고 있어요…",it)}}catch(e:TutorError){hearing=false;bubble=Bubble(BubbleKind.Info,e.message.orEmpty());return@launch}
             hearing=false
             if(said.isNullOrBlank())bubble=Bubble(BubbleKind.Info,"잘 듣지 못했어요. 마이크를 누르고 다시 말해 주세요.")
             else{job=null;ask(said)}
@@ -464,7 +463,7 @@ class Reader(private val vm:TutorModel){
             bubble=Bubble(BubbleKind.Practice,"먼저 들어 보세요.")
             voice?.say(p.text,"쌤",rate*.9f)
             hearing=true;bubble=Bubble(BubbleKind.Practice,"이제 따라 말해 보세요.")
-            val said=voice?.hear(if(hangul(p.text))"ko-KR" else "en-US"){bubble=Bubble(BubbleKind.Practice,"이제 따라 말해 보세요.",it)}
+            val said=try{voice?.hear(if(hangul(p.text))"ko-KR" else "en-US"){bubble=Bubble(BubbleKind.Practice,"이제 따라 말해 보세요.",it)}}catch(e:TutorError){hearing=false;bubble=Bubble(BubbleKind.Info,e.message.orEmpty());return@launch}
             hearing=false
             if(said.isNullOrBlank()){bubble=Bubble(BubbleKind.Practice,"잘 듣지 못했어요. 다시 해 볼까요?");return@launch}
             judge(said)

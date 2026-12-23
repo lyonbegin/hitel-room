@@ -14,7 +14,6 @@ import org.junit.Assert.*
 import org.junit.rules.ExternalResource
 import java.io.File
 import java.util.zip.*
-import kotlin.math.sqrt
 
 // EPUB, 스캔본, 두 단 편집, 화면을 끈 재생, Supertonic 합성
 class ReaderFormatsTest {
@@ -139,26 +138,50 @@ class ReaderFormatsTest {
         }
         InstrumentationRegistry.getInstrumentation().runOnMainSync{vm.reader.pause()}
     }
-    @Test fun supertonicSpeaksOnThisDevice(){
+    @Test fun guideLeadsToLocalSpeech(){
         val vm=ui.activity.model
-        ui.runOnUiThread{vm.reader.sounds=true};capture("rd-voice")
-        ui.onNodeWithTag("voice-fetch").performScrollTo().performClick()
-        ui.waitUntil(400000){SuperVoice.ready||SuperVoice.problem.isNotEmpty()}
-        assertEquals("",SuperVoice.problem);assertTrue(SuperVoice.ready);capture("rd-voice2")
-        val log=StringBuilder()
-        for((text,who) in listOf("왜 가게에 갔을까요?" to 0,"다 떨어졌다는 뜻이에요. 과거의 일이라서 ran을 썼어요." to 0,"We ran out of milk, so we had to buy some." to 6)){
+        val speech=app.getSharedPreferences("ssam_speech",0)
+        speech.edit().clear().commit()
+        try{
+            ui.runOnUiThread{vm.open()}
+            ui.waitUntil(10000){vm.voiceGuide}
+            ui.onNodeWithText("음성을 골라 주세요").assertExists();capture("rd-guide")
+            ui.onNodeWithTag("voice-guide-go").performClick();capture("rd-setup")
+            // 고르기만 하고 파일이 없으면 준비된 것으로 치지 않는다
+            ui.onNodeWithTag("stt-sense").performScrollTo().performClick()
+            ui.runOnIdle{assertEquals(Stt.SENSE,Speech.stt);assertNull(Speech.ear);assertFalse(Speech.settled)}
+            ui.onNodeWithTag("sense-fetch",useUnmergedTree=true).performScrollTo().performClick()
+            ui.onNodeWithTag("voice-fetch",useUnmergedTree=true).performScrollTo().performClick();capture("rd-setup2")
+            ui.waitUntil(600000){(Speech.sense.ready||Speech.sense.problem.isNotEmpty())&&(SuperVoice.ready||SuperVoice.pack.problem.isNotEmpty())}
+            assertEquals("",Speech.sense.problem);assertEquals("",SuperVoice.pack.problem)
+            ui.runOnIdle{assertEquals(Stt.SENSE,Speech.ear);assertEquals(Tts.SUPER,Speech.mouth);assertTrue(Speech.settled)};capture("rd-setup3")
+            // Supertonic이 만든 말을 SenseVoice가 다시 알아듣는지 기기 안에서 확인한다
+            val log=StringBuilder()
+            for((text,who,lang) in listOf(Triple("왜 가게에 갔을까요?",0,"ko-KR"),Triple("우유가 다 떨어져서 다시 사러 갔어요.",6,"ko-KR"),Triple("We ran out of milk, so we had to buy some.",0,"en-US"))){
+                val (pcm,rate)=runBlocking{SuperVoice.make(app,text,who,1f)}
+                val t=System.nanoTime()
+                val back=runBlocking{Ears.text(app,pcm,rate,lang)}
+                log.append("$text => $back (${(System.nanoTime()-t)/1_000_000}ms)\n")
+                fun n(s:String)=s.lowercase().filter{it.isLetterOrDigit()}
+                assertEquals(log.toString(),n(text),n(back))
+            }
             val t=System.nanoTime()
-            val (pcm,rate)=runBlocking{SuperVoice.make(app,text,who,1f)}
-            val rms=sqrt(pcm.sumOf{(it*it).toDouble()}/pcm.size)
-            log.append("$text | ${pcm.size/rate.toFloat()}s | made ${(System.nanoTime()-t)/1_000_000}ms | rms $rms\n")
-            assertTrue(rms>.01);assertTrue(pcm.size>rate/2)
-            File(ui.activity.getExternalFilesDir(null),"voice-$who-${text.length}.pcm").outputStream().use{o->val b=java.nio.ByteBuffer.allocate(pcm.size*2).order(java.nio.ByteOrder.LITTLE_ENDIAN);pcm.forEach{b.putShort((it.coerceIn(-1f,1f)*32767).toInt().toShort())};o.write(b.array())}
+            runBlocking{SuperVoice.play(app,"왜 가게에 갔을까요?","쌤",1f)}
+            log.append("play ${(System.nanoTime()-t)/1e9}s\n");File(ui.activity.getExternalFilesDir(null),"voice.txt").writeText(log.toString())
+            ui.onNodeWithTag("voice-done").performScrollTo().performClick()
+            ui.runOnIdle{assertFalse(vm.voiceSetup)}
+        }finally{
+            speech.edit().putString("stt","PHONE").putString("tts","PHONE").putBoolean("asked",true).commit()
+            ui.runOnUiThread{Speech.check(app)}
         }
-        val t=System.nanoTime()
-        runBlocking{SuperVoice.play(app,"왜 가게에 갔을까요?","쌤",1f)}
-        val took=(System.nanoTime()-t)/1e9
-        log.append("play took $took\n");File(ui.activity.getExternalFilesDir(null),"voice.txt").writeText(log.toString())
-        assertTrue("played $took",took in 1.0..12.0)
+    }
+    @Test fun wrongSodaFileIsRefused(){
+        val vm=ui.activity.model
+        val f=File(app.cacheDir,"fake.zip").apply{writeText("not a model")}
+        ui.runOnUiThread{Speech.loadSoda(app,Uri.fromFile(f))}
+        ui.waitUntil(20000){!Speech.importing&&Speech.problem.isNotEmpty()}
+        assertTrue(Speech.problem,Speech.problem.contains("SODA 파일이 아니에요"));assertFalse(Speech.sodaKo)
+        ui.runOnUiThread{Speech.problem="";vm.notice=""}
     }
     @Test fun keyIsSavedOnlyOnThisPhone(){
         val vm=ui.activity.model

@@ -12,14 +12,14 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.5.1-reader"
+        versionCode = 15
+        versionName = "0.6.0-reader"
         // -PssamSide=true이면 기존 쌤과 나란히 설치되는 앱으로 만든다
         val side = providers.gradleProperty("ssamSide").orNull == "true"
         if (side) applicationIdSuffix = ".reader"
         manifestPlaceholders["appLabel"] = if (side) "쌤 0.5" else "쌤"
         ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a","x86_64") }
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.hitel.ssam.SsamRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

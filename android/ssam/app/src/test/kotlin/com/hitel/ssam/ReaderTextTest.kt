@@ -63,4 +63,12 @@ class ReaderTextTest {
         assertEquals("좋아요!",speechText("**좋아요!** 😊"))
         assertEquals(listOf("en","ko","na"),listOf("Hello","안녕","ran을 써요").map(::speechLanguage))
     }
+    @Test fun speechGateStopsAfterWords(){
+        fun run(levels:List<Float>):Int{val g=SpeechGate(1500);levels.forEachIndexed{i,v->if(g.done(v,32f))return i};return -1}
+        val hush=List(400){.002f};val talk=List(40){.08f}
+        assertEquals(281,run(hush))
+        val end=run(hush.take(30)+talk+hush);assertTrue("$end",end in 110..125)
+        assertEquals(-1,run(hush.take(20)+talk+hush.take(20)+talk))
+        val noisy=run(List(60){.02f}+talk+List(200){.02f});assertTrue("$noisy",noisy in 140..165)
+    }
 }

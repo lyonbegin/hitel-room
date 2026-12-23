@@ -2,14 +2,10 @@ package com.hitel.ssam
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Bundle
-import android.speech.*
-import android.speech.tts.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
@@ -28,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.*
 import java.io.File
-import java.util.Locale
 
 private fun compressPhoto(ctx:Context,uri:Uri,dest:File){
     val resolver=ctx.contentResolver
@@ -57,65 +52,40 @@ private fun compressPhoto(ctx:Context,uri:Uri,dest:File){
     },confirmButton={TextButton({preview=""}){Text("확인")}})
 }
 
-class Voice(val ctx:Context,val vm:TutorModel):RecognitionListener {
+class Voice(val ctx:Context,val vm:TutorModel){
     var listening by mutableStateOf(false)
     var speaking by mutableStateOf(false)
     var rms by mutableFloatStateOf(0f)
-    private var tts:TextToSpeech?=null
-    private var better:Job?=null
-    private val scope=MainScope()
-    fun hush(){better?.cancel();tts?.stop();speaking=false}
-    var ready=false
-    var engine:SpeechRecognizer?=null
     private val owner=vm.session.id
     private var active=true
-    private val main=android.os.Handler(android.os.Looper.getMainLooper())
-    fun initialize(){
-        SuperVoice.check(ctx)
-        tts=TextToSpeech(ctx){status->
-            if(active&&status==TextToSpeech.SUCCESS){
-                ready=(tts?.setLanguage(Locale.KOREAN)?:-1)>=0
-                tts?.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-                    override fun onStart(id:String?){}
-                    override fun onDone(id:String?){main.post{speaking=false}}
-                    override fun onError(id:String?){main.post{speaking=false}}
-                })
-            }
-        }
-    }
+    private val scope=MainScope()
+    private var mouth:BookVoice?=null
+    private var reading:Job?=null
+    private var hearing:Job?=null
+    fun initialize(){Speech.check(ctx);mouth=BookVoice(ctx)}
+    fun hush(){reading?.cancel();mouth?.quiet();speaking=false}
     fun read(text:String){
         if(speaking){hush();return}
-        if(SuperVoice.ready){
-            val said=spoken(text)
-            if(said.isNotBlank()){speaking=true;better=scope.launch{try{SuperVoice.play(ctx,said.take(3900),"쌤",vm.reader.rate)}catch(e:CancellationException){throw e}catch(e:Exception){vm.notice="목소리를 재생하지 못했어요."};speaking=false}}
-            return
+        val said=spoken(text)
+        if(said.isBlank())return
+        vm.withVoice{
+            speaking=true
+            reading=scope.launch{try{speechPieces(said.take(3900),600).forEach{mouth?.say(it,"쌤",vm.reader.rate)}}finally{speaking=false}}
         }
-        if(!ready){vm.notice="기기에서 한국어 음성을 준비할 수 없어요.";return}
-        val words=Regex("\"(?:[^\"\\\\]|\\\\.)*\"").findAll(text).mapNotNull{runCatching{json.fromJson(it.value,String::class.java)}.getOrNull()}.filter{it.any{ch->ch in '가'..'힣'}}.joinToString(". ")
-        if(words.isNotBlank())speaking=tts?.speak(words.take(3900),TextToSpeech.QUEUE_FLUSH,null,uid())==TextToSpeech.SUCCESS
     }
     fun start(){
-        hush()
-        if(!SpeechRecognizer.isRecognitionAvailable(ctx)){vm.notice="이 기기에서 음성 인식을 사용할 수 없어요.";return}
-        engine?.destroy()
-        engine=SpeechRecognizer.createSpeechRecognizer(ctx).also{it.setRecognitionListener(this)}
-        listening=true
-        engine?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ko-KR").putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+        hush();cancel();listening=true
+        hearing=scope.launch{
+            try{
+                val said=Ears.hear(ctx,"ko-KR",{rms=it*10-3}){}
+                if(active&&listening&&vm.session.id==owner){if(said.isNullOrBlank())vm.notice="음성을 인식하지 못했어요." else vm.edit((vm.session.draft+" "+said).trim())}
+            }catch(e:TutorError){vm.notice=e.message.orEmpty()}
+            finally{listening=false}
+        }
     }
-    fun cancel(){listening=false;engine?.cancel()}
-    fun release(){active=false;cancel();engine?.destroy();hush();scope.cancel();tts?.shutdown()}
-    override fun onResults(b:Bundle?){
-        if(active&&listening&&vm.session.id==owner)b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let{vm.edit((vm.session.draft+" "+it).trim())}
-        listening=false
-    }
-    override fun onError(e:Int){if(listening&&active)vm.notice="음성을 인식하지 못했어요.";listening=false}
-    override fun onRmsChanged(value:Float){rms=value}
-    override fun onPartialResults(b:Bundle?){}
-    override fun onReadyForSpeech(b:Bundle?){}
-    override fun onBeginningOfSpeech(){}
-    override fun onEndOfSpeech(){}
-    override fun onBufferReceived(data:ByteArray?){}
-    override fun onEvent(e:Int,b:Bundle?){}
+    fun finish()=Ears.finish()
+    fun cancel(){listening=false;hearing?.cancel()}
+    fun release(){active=false;cancel();hush();scope.cancel();mouth?.release()}
 }
 
 @Composable fun MediaActions(vm:TutorModel,voice:Voice,panel:String,show:(String)->Unit,loading:(Boolean)->Unit){
@@ -140,7 +110,7 @@ class Voice(val ctx:Context,val vm:TutorModel):RecognitionListener {
     val record=rememberLauncherForActivityResult(RequestPermission()){if(it)voice.start()else vm.notice="마이크 권한이 필요해요."}
     if(panel=="음성")LaunchedEffect(panel){
         show("")
-        if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)voice.start() else record.launch(Manifest.permission.RECORD_AUDIO)
+        vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)voice.start() else record.launch(Manifest.permission.RECORD_AUDIO)}
     }
     if(panel=="첨부")AlertDialog(onDismissRequest={show("")},title={Heading("학습 자료 추가")},text={
         Column{
