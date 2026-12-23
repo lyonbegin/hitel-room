@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>하이텔 방</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font:16px/1.6 system-ui,sans-serif;background:#f5f6fb;color:#1d2440}main{max-width:360px;padding:24px}input,button{width:100%;box-sizing:border-box;padding:12px;font:inherit;border-radius:10px;border:1px solid #c4cbe2;margin-top:10px}button{background:#3f5fe0;color:#fff;border:0}</style></head>
+<body><main><h1>하이텔 방</h1><p>폰 서버 앱에 표시된 주소로 접속하거나, 주소 끝의 12자리 코드를 입력해 주세요.</p>
+<form id="f"><label for="c">폰 코드</label><input id="c" required pattern="[a-z2-7]{12}" maxlength="12" autocapitalize="none" autocomplete="off"><button>접속하기</button></form></main>
+<script>document.getElementById('f').onsubmit=function(e){e.preventDefault();location.href='/s/'+document.getElementById('c').value.trim().toLowerCase()}</script></body></html>

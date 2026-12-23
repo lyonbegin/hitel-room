@@ -1,0 +1,42 @@
+{
+  "name": "hitel-phone-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generic realtime session + mediasoup SFU server with telemedicine wrapper",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "bundle": "npm run build && node bundle.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.6",
+    "@nestjs/config": "^4.0.2",
+    "@nestjs/core": "^11.1.6",
+    "@nestjs/jwt": "^11.0.0",
+    "@nestjs/platform-express": "^11.1.6",
+    "@nestjs/platform-socket.io": "^11.0.3",
+    "@nestjs/websockets": "^11.0.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "socket.io": "^4.8.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.10",
+    "@nestjs/schematics": "^11.0.7",
+    "@nestjs/testing": "^11.1.6",
+    "@types/node": "^24.3.0",
+    "@types/ws": "^8.5.12",
+    "acorn": "^8.19.2",
+    "acorn-walk": "^8.3.5",
+    "esbuild": "^0.25.0",
+    "mediasoup": "^3.26.0",
+    "typescript": "^5.9.2"
+  }
+}

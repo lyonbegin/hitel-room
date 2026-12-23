@@ -1,0 +1,10 @@
+{
+  "name": "hitel-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "폰과 브라우저의 최초 연결 정보만 전달하는 서버",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "ws": "^8.18.0" }
+}
