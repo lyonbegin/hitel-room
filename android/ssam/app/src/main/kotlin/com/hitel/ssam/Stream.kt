@@ -10,14 +10,14 @@ val json=GsonBuilder().disableHtmlEscaping().setStrictness(Strictness.STRICT).cr
 val efforts=listOf("none","low","medium","high","xhigh","max")
 val effortNames=listOf("바로 답변","빠르게","차근차근","자세히","깊이 있게","최대한 자세히")
 fun asUi(t:String)="root = Col([answer])\nanswer = Text("+json.toJson(t)+")"
-data class Output(val source:String,val receipt:Receipt?)
+data class Output(val source:String,val receipt:Receipt?,val card:BookCard?=null,val raw:String="")
 class TutorError(message:String):Exception(message)
 object TutorStream {
-    private val marker=Regex("""(?m)^[\t ]*SSAM_RESULT\b""")
+    private val marker=Regex("""(?m)^[\t ]*SSAM_(RESULT|BOOK)\b""")
     fun visible(raw:String):String {
         val body=marker.find(raw)?.let{raw.take(it.range.first)} ?: raw
         val last=body.substringAfterLast('\n').trimStart()
-        return if(last.isNotEmpty()&&"SSAM_RESULT".startsWith(last))body.dropLast(last.length).trimEnd() else body.trim()
+        return if(last.isNotEmpty()&&listOf("SSAM_RESULT","SSAM_BOOK").any{it.startsWith(last)})body.dropLast(last.length).trimEnd() else body.trim()
     }
     fun read(input:BufferedReader,emit:(String)->Unit):Output {
         val buffer=StringBuilder()
@@ -44,15 +44,18 @@ object TutorStream {
         val raw=buffer.toString()
         val body=visible(raw)
         if(!done||body.isBlank())throw TutorError("답변을 끝까지 받지 못했어요.")
-        val receipt=marker.find(raw)?.let{ mark->runCatching {
-            val o=json.fromJson(raw.substring(mark.range.last+1).trim(),JsonObject::class.java)
+        val marks=marker.findAll(raw).toList()
+        fun tail(kind:String)=marks.indexOfFirst{it.groupValues[1]==kind}.takeIf{it>=0}?.let{i->raw.substring(marks[i].range.last+1,marks.getOrNull(i+1)?.range?.first?:raw.length).trim()}
+        val card=tail("BOOK")?.let{runCatching{json.fromJson(it,BookCard::class.java)}.getOrNull()}
+        val receipt=tail("RESULT")?.let{ text->runCatching {
+            val o=json.fromJson(text,JsonObject::class.java)
             require(listOf("understood","required").all{o.getAsJsonPrimitive(it).isBoolean})
             require(o.getAsJsonPrimitive("progress").isNumber&&o["progress"].asString.matches(Regex("[0-9]+")))
             require(listOf("status","feedback").all{o.getAsJsonPrimitive(it).isString})
             Receipt(o["status"].asString,o["progress"].asInt,o["required"].asBoolean,o["understood"].asBoolean,o["feedback"].asString,
                 o.get("next")?.takeIf{it.isJsonPrimitive}?.asString.orEmpty(),o.get("question")?.takeIf{it.isJsonPrimitive}?.asString.orEmpty())
         }.getOrNull()}
-        return Output(if(Regex("""^root\s*=""").containsMatchIn(body))body else asUi(body),receipt)
+        return Output(if(Regex("""^root\s*=""").containsMatchIn(body))body else asUi(body),receipt,card,body)
     }
 }
 data class Request(val system:String,val turns:List<Turn>,val effort:Int)

@@ -61,6 +61,8 @@ import android.graphics.SurfaceTexture
             Column(Modifier.widthIn(max=310.dp).background(Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
                 if(t.photos.isNotEmpty())Thumbnails(vm,t.photos,false)
                 if(t.text.isNotEmpty())Text(t.text,color=ink,fontSize=16.sp,lineHeight=24.sp)
+                t.place?.split('|')?.takeIf{it.size==3}?.let{(id,n,at)->if(vm.reader.books.any{it.id==id})
+                    Small((n.toInt()+1).toString()+"쪽에서 물어봤어요 ›",green,Modifier.clickable{vm.openBook(BookCard(id,n.toInt()+1,vm.reader.quoteAt(id,n.toInt(),at.toInt())))}.padding(top=5.dp))}
             }
         }
     }else{
@@ -86,6 +88,7 @@ import android.graphics.SurfaceTexture
                         }
                     },onStateUpdate={if(!stream)vm.saveForm(s.id,t.id,render.toJson())})
             }
+            t.card?.let{if(!stream)BookCardView(vm,it)}
         }
     }
 }
@@ -149,6 +152,7 @@ import android.graphics.SurfaceTexture
         Composer(vm,empty,panel){panel=it}
     }
     if(panel in listOf("목록","자료"))LessonSheet(vm,panel){panel=""}
+    if(panel=="책")BookSheet(vm){panel=""}
 }
 
 @Composable private fun PlanCard(vm:TutorModel,s:Session,p:Plan){

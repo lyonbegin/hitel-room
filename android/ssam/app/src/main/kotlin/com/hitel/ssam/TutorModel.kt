@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import java.io.File
 
-enum class Screen { Home, Classes, Tutor, Together, Missions, Explore }
+enum class Screen { Home, Classes, Tutor, Together, Missions, Explore, Reader }
 class TutorModel(app:Application):AndroidViewModel(app) {
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
     private val storage=app.getSharedPreferences("ssam",0)
@@ -18,6 +18,22 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var screen by mutableStateOf(Screen.Home)
         private set
     val explore=Explore(app)
+    val reader by lazy{Reader(this)}
+    // 대화에서 열면 그 대화를, 책장에서 바로 열면 그 책의 대화를 이어 간다
+    fun openBook(c:BookCard){
+        val b=reader.books.find{it.id==c.book}?:return
+        if(busy)return
+        if(screen!=Screen.Reader)reader.from=screen
+        if(screen!=Screen.Tutor&&screen!=Screen.Reader){
+            val id="book-"+b.id
+            val s=book.sessions.find{it.id==id}?:Session(id,b.title)
+            record(book.copy(current=id,sessions=listOf(s)+book.sessions.filterNot{it.id==id}))
+        }
+        if(screen!=Screen.Reader)navigate(Screen.Reader)
+        reader.open(b,c.page-1,c.quote.orEmpty(),c.mode.orEmpty())
+    }
+    fun leaveBook(){reader.close();navigate(reader.from)}
+    fun openChat(){reader.close();navigate(Screen.Tutor)}
     // 자료탐색·학교정보·쌤 찾기 화면 이동
     fun page(name:String){
         val pages=explore.pages
@@ -108,7 +124,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun setEffort(index:Int){record(book.copy(effort=index))}
     fun navigate(next:Screen){
         stop()
-        if(next==Screen.Tutor&&screen!=Screen.Tutor)origin=screen
+        if(next==Screen.Tutor&&screen==Screen.Reader){if(reader.from!=Screen.Tutor)origin=reader.from}
+        else if(next==Screen.Tutor&&screen!=Screen.Tutor)origin=screen
         screen=next;notice="";pulse=0
     }
     fun open(s:Session=Session()){
@@ -156,7 +173,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         updateDay(c.course.id,d)
         open(Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date))
     }
-    private fun instructions(s:Session):String {
+    private fun instructions(s:Session,turn:Turn)=lessonRules(s)+reader.rules(turn.text+" "+(book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.goal.orEmpty()))
+    private fun lessonRules(s:Session):String {
         val p=s.plan
         val row=book.classes.find{it.course.id==s.courseId}
         val d=row?.days?.find{it.thread==s.id}
@@ -182,7 +200,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val backend=injected?:OpenAiTutor(folder)
         val attempt=++serial
         running=backend
-        val request=Request(instructions(s),s.turns+turn,book.effort)
+        val request=Request(instructions(s,turn),s.turns+turn,book.effort)
         fun active()=serial==attempt&&session.id==s.id&&busy
         task=viewModelScope.launch{
             try{
@@ -197,7 +215,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 if(!active())return@launch
-                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source),draft="",photos=emptyList(),partial="",issue="",retry=null)
+                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=reader.check(result.card)),draft="",photos=emptyList(),partial="",issue="",retry=null)
                 val classes=book.classes.map{row->
                     val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
                     if(row.course.id!=s.courseId||d==null||result.receipt==null)row else {

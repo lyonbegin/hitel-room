@@ -10,8 +10,8 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.3.5-tutor"
+        versionCode = 12
+        versionName = "0.4.0-reader"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -38,6 +38,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("com.openui:openui-intelligent-ui:1.3.1")
     implementation("com.google.code.gson:gson:2.13.2")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("app.rive:rive-android:11.17.2")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.09.00"))

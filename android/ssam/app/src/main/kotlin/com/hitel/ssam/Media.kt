@@ -138,6 +138,7 @@ class Voice(val ctx:Context,val vm:TutorModel):RecognitionListener {
             Small("사진을 최대 3장까지 첨부하고 보내기 전에 확인하세요.")
             TextButton({show("");gallery.launch("image/*")},enabled=s.photos.size<3){Text("앨범에서 선택")}
             TextButton({show("");runCatching{camera.launch(uri)}.onFailure{vm.notice="카메라를 열 수 없어요."}},enabled=s.photos.size<3){Text("사진 촬영")}
+            TextButton({show("책")}){Text("내 책 펴기")}
             TextButton({show("자료")}){Text("연습 문항 고르기")}
         }
     },confirmButton={TextButton({show("")}){Text("닫기")}})

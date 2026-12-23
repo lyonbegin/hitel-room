@@ -43,10 +43,11 @@ class MainActivity:ComponentActivity(){
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){
-                BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else vm.navigate(if(vm.screen==Screen.Tutor)vm.origin else Screen.Home)}
+                BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else if(vm.screen==Screen.Reader)vm.leaveBook() else vm.navigate(if(vm.screen==Screen.Tutor)vm.origin else Screen.Home)}
                 Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                     val tutor=vm.screen==Screen.Tutor
-                    Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
+                    if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}
+                    else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
                             Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
@@ -59,11 +60,11 @@ class MainActivity:ComponentActivity(){
             }
         }
     }
-    override fun onStop(){model.save();super.onStop()}
+    override fun onStop(){model.reader.pause();model.save();super.onStop()}
 }
 
 @Composable fun Heading(text:String,size:Int=20){Text(text,fontSize=size.sp,lineHeight=(size+8).sp,fontWeight=FontWeight.Bold,color=ink)}
-@Composable fun Small(text:String,color:Color=gray){Text(text,fontSize=13.sp,lineHeight=19.sp,color=color)}
+@Composable fun Small(text:String,color:Color=gray,modifier:Modifier=Modifier){Text(text,modifier,fontSize=13.sp,lineHeight=19.sp,color=color)}
 @Composable fun Chip(text:String,active:Boolean=false,modifier:Modifier=Modifier,action:()->Unit){
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(if(active)blue else soft).clickable(onClick=action).padding(horizontal=13.dp,vertical=11.dp)){
         Text(text,color=if(active)Color.White else ink,fontSize=14.sp,lineHeight=21.sp,fontWeight=FontWeight.Medium)

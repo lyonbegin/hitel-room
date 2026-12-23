@@ -66,6 +66,6 @@ data class Enrollment(val course:Course,val plan:Plan,val days:List<Day> = empty
     }
     fun save(d:Day)=copy(days=days.filterNot{it.date==d.date}+d)
 }
-data class Turn(val role:String,val text:String,val photos:List<String> = emptyList(),val id:String=uid(),val state:String?=null,val hidden:String="")
+data class Turn(val role:String,val text:String,val photos:List<String> = emptyList(),val id:String=uid(),val state:String?=null,val hidden:String="",val card:BookCard?=null,val place:String?=null)
 data class Session(val id:String=uid(),val name:String="자유 질문",val plan:Plan?=null,val courseId:String="",val date:String="",val turns:List<Turn> = emptyList(),val draft:String="",val photos:List<String> = emptyList(),val partial:String="",val issue:String="",val retry:Turn?=null,val scope:List<String> = emptyList())
 data class Notebook(val sessions:List<Session> = emptyList(),val classes:List<Enrollment> = emptyList(),val effort:Int=1,val current:String="",val grade:String="",val school:String="")

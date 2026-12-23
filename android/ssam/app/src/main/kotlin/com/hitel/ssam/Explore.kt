@@ -315,6 +315,7 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
             Box(Modifier.size(40.dp).clickable{x.menu=true},contentAlignment=Alignment.CenterEnd){Icon24("M3 6h18M3 12h18M3 18h18",webInk,23.dp)}
         }
         LazyColumn(Modifier.fillMaxSize().testTag("page"),contentPadding=PaddingValues(start=16.dp,end=16.dp,top=12.dp,bottom=32.dp)){
+            item{Column{MyFiles(vm)}}
             item{Muted13("설정에서 고른 보유 교재와 학습에 추가한 교재만 모았어요.")}
             item{Row(Modifier.padding(vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 BoxBtn("보유 교재 설정",size=15,height=42.dp){x.profileSheet=true}
