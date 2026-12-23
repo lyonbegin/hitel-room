@@ -32,6 +32,7 @@ def line(t,k):
     m=re.search(r"(?m)^\W*"+k+r"\s*:\s*(.+)$",t);return m and m.group(1).strip() or ""
 model,out=sys.argv[1],pathlib.Path(sys.argv[2]);out.mkdir(exist_ok=True)
 t=time.time()
+pathlib.Path("/tmp/cache").mkdir(exist_ok=True)
 engine=L.Engine(model,backend=L.Backend.CPU(),vision_backend=L.Backend.CPU(),max_num_tokens=8192,cache_dir="/tmp/cache")
 print("load",round(time.time()-t,1),flush=True)
 def ask(system,text,image=None,think=0,limit=1800,temp=.6):
