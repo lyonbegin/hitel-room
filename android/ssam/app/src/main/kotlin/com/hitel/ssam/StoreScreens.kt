@@ -97,7 +97,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
         StoreCover(d,b,Modifier.size(58.dp,80.dp),9);Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
             Text(b.title,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.SemiBold,color=ink,maxLines=2,overflow=TextOverflow.Ellipsis,style=whole)
-            Text(b.line.ifEmpty{m.nick},fontSize=14.sp,lineHeight=20.sp,color=mute,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(b.line.ifEmpty{d.parts(b).joinToString(" · "){(k,v)->k+(v.sumOf{it.second}.let{if(it>1)" $it" else ""})}},fontSize=14.sp,lineHeight=20.sp,color=mute,maxLines=1,overflow=TextOverflow.Ellipsis)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){if(vm.pdfOf(b)!=null)Badge("내 PDF 있음",Color(0xFF8A5A12));Badge(c.short,Color(c.color));Badge(m.name,mute);if(d.size(b)>1)Badge(d.n(d.size(b)),mute)}
         }
         Heart(vm,b)
@@ -165,7 +165,9 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
             Column(Modifier.weight(1f).clickable{if(!on)d.coursesOf(k).let{l->(l.firstOrNull{it.code in setOf("e6","m21","hm1","xmath")}?:l.firstOrNull())?.let{s.stand(it.code)}}}.testTag("level-$k").semantics{selected=on},horizontalAlignment=Alignment.CenterHorizontally){
                 Text(t,Modifier.padding(vertical=10.dp),fontSize=16.sp,fontWeight=if(on)FontWeight.Bold else FontWeight.Medium,color=if(on)ink else mute);Box(Modifier.fillMaxWidth().height(if(on)3.dp else 1.dp).background(if(on)Color(c.color) else hair))}}}
         // 고른 과정이 보이는 자리에서 시작한다
-        LazyRow(Modifier.fillMaxWidth().testTag("lane"),rememberLazyListState((lane.indexOf(c)-1).coerceAtLeast(0)),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){items(lane,key={it.code}){x->Chip(x.short,x==c,"course-${x.code}",Color(x.color)){s.stand(x.code)}}}
+        val rail=remember(c.level){LazyListState((lane.indexOf(c)-1).coerceAtLeast(0))}
+        LaunchedEffect(c.code){val n=lane.indexOf(c);if(rail.layoutInfo.visibleItemsInfo.none{it.index==n&&it.offset>=0&&it.offset+it.size<=rail.layoutInfo.viewportEndOffset})rail.animateScrollToItem((n-1).coerceAtLeast(0))}
+        LazyRow(Modifier.fillMaxWidth().testTag("lane"),rail,contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){items(lane,key={it.code}){x->Chip(x.short,x==c,"course-${x.code}",Color(x.color)){s.stand(x.code)}}}
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("store-page"),list,contentPadding=PaddingValues(bottom=44.dp)){
             if(s.offline)item{Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=12.dp).clip(r16).background(Color(0xFFFFF6DD)).clickable{s.refresh(true)}.testTag("offline").padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(d.text("offline"),Modifier.weight(1f),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFF5A4300));Text("다시",Modifier.padding(start=10.dp),fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color(0xFF5A4300))}}
             d.corners.filter{it.level.isEmpty()||it.level==c.level}.forEachIndexed{i,k->item(key="$i-${k.kind}"){CornerView(vm,d,c,here,k)}}
@@ -200,11 +202,11 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
 }
 @Composable private fun Ride(d:StoreData,c:CourseTag,n:Int,go:()->Unit){
     Box(Modifier.fillMaxWidth().padding(horizontal=16.dp).height(236.dp).clip(RoundedCornerShape(22.dp)).background(Color(c.color)).clickable(onClick=go).testTag("ride")){
-        Canvas(Modifier.align(Alignment.BottomEnd).padding(end=14.dp,bottom=12.dp).size(148.dp)){art(artOf(c),Color.White,sun)}
+        Canvas(Modifier.align(Alignment.BottomEnd).padding(end=14.dp,bottom=12.dp).size(138.dp)){art(artOf(c),Color.White,sun)}
         Column(Modifier.fillMaxSize().padding(22.dp)){
             Text(c.name,fontSize=14.sp,lineHeight=20.sp,fontWeight=FontWeight.SemiBold,color=Color.White.copy(alpha=.9f))
             Text(c.nick,Modifier.padding(top=4.dp).semantics{heading()},fontSize=28.sp,lineHeight=37.sp,fontWeight=FontWeight.ExtraBold,color=Color.White,style=whole)
-            Text(c.line,Modifier.padding(top=6.dp).fillMaxWidth(.62f),fontSize=15.sp,lineHeight=22.sp,color=Color.White.copy(alpha=.92f),style=whole)
+            Text(c.line,Modifier.padding(top=6.dp).fillMaxWidth(.5f),fontSize=15.sp,lineHeight=22.sp,color=Color.White.copy(alpha=.92f),style=whole)
             Spacer(Modifier.weight(1f))
             Text("${d.n(n)} 보러 가기",Modifier.background(Color.White,CircleShape).padding(horizontal=16.dp,vertical=9.dp),fontSize=14.sp,lineHeight=19.sp,fontWeight=FontWeight.Bold,color=Color(c.color))
         }
