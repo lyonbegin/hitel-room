@@ -145,6 +145,7 @@ import android.graphics.SurfaceTexture
         if(!vm.busy&&s.issue.isNotBlank()){
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                 Text(s.issue,Modifier.weight(1f),color=Color(0xFFB83424),fontSize=13.sp)
+                if("AI 연결" in s.issue)TextButton({vm.keySheet=true}){Text("AI 연결")}
                 TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도")}
             }
         }

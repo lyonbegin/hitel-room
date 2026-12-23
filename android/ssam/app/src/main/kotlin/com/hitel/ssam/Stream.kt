@@ -63,7 +63,7 @@ interface TutorBackend {
     fun respond(query:Request,emit:(String)->Unit):Output
     fun cancel(){}
 }
-class OpenAiTutor(private val folder:File):TutorBackend {
+class OpenAiTutor(private val folder:File,private val key:String=""):TutorBackend {
     // This invalid value intentionally keeps all repository builds offline.
     private val token="sk-projzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
     @Volatile private var connection:HttpsURLConnection?=null
@@ -85,7 +85,8 @@ class OpenAiTutor(private val folder:File):TutorBackend {
             "reasoning_effort" to efforts[query.effort],"max_completion_tokens" to 16000))
     }
     override fun respond(query:Request,emit:(String)->Unit):Output {
-        if(!token.startsWith("sk-proj-"))throw TutorError("이 빌드에는 API 키가 없어요.")
+        val token=key.ifBlank{token}
+        if(!DeviceKey.valid(token)||token.startsWith("sk-projz"))throw TutorError("API 키가 없어요. 전체 메뉴의 'AI 연결'에서 넣어 주세요.")
         val data=payload(query).toByteArray()
         val c=URL("https://api.openai.com/v1/chat/completions").openConnection() as HttpsURLConnection
         connection=c

@@ -160,4 +160,17 @@ class ReaderFormatsTest {
         log.append("play took $took\n");File(ui.activity.getExternalFilesDir(null),"voice.txt").writeText(log.toString())
         assertTrue("played $took",took in 1.0..12.0)
     }
+    @Test fun keyIsSavedOnlyOnThisPhone(){
+        val vm=ui.activity.model
+        DeviceKey.clear(app);assertEquals("",DeviceKey.current(app))
+        ui.runOnUiThread{vm.open();vm.edit("안녕하세요");vm.send()}
+        ui.waitUntil(10000){vm.session.issue.contains("AI 연결")}
+        ui.onNodeWithText("AI 연결").performClick()
+        ui.onNodeWithTag("key-input").performTextInput("sk-test-not-a-real-key-000000");capture("rd-key")
+        ui.onNodeWithTag("key-save").performScrollTo().performClick()
+        ui.waitUntil(10000){DeviceKey.load(app).isNotEmpty()}
+        assertEquals("sk-test-not-a-real-key-000000",DeviceKey.current(app))
+        assertFalse(app.getSharedPreferences("ssam_secret",0).all.toString().contains("not-a-real"))
+        DeviceKey.clear(app);assertEquals("",DeviceKey.current(app))
+    }
 }

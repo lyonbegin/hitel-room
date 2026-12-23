@@ -99,6 +99,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var notice by mutableStateOf("")
     var injected:TutorBackend?=null
     private var running:TutorBackend?=null
+    fun tutor()=OpenAiTutor(folder,DeviceKey.current(getApplication()))
+    var keySheet by mutableStateOf(false)
     private var task:Job?=null
     private var saving:Job?=null
     private var serial=0
@@ -197,7 +199,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val s=old.copy(plan=next,draft=turn.text,photos=turn.photos,partial="",retry=turn,issue="전송이 중단됐어요.",
             name=if(old.name=="자유 질문"&&old.turns.isEmpty())turn.text.take(24).ifEmpty{"사진 질문"} else old.name)
         change(s);busy=true;pulse=0
-        val backend=injected?:OpenAiTutor(folder)
+        val backend=injected?:tutor()
         val attempt=++serial
         running=backend
         val request=Request(instructions(s,turn),s.turns+turn,book.effort)

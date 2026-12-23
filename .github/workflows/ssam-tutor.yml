@@ -55,7 +55,9 @@ jobs:
           path: evidence/
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
+    env:
+      HAS_OWNER_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,6 +94,24 @@ jobs:
         with:
           name: ssam-tests
           path: android/ssam/app/build/test-results/
+      # 공개 저장소의 결과물은 남도 받을 수 있으므로 키가 든 APK는 암호화한 것만 올린다
+      - name: Build the owner's APK with their default key
+        if: env.HAS_OWNER_KEY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/feature/ssam-reader-20261223'
+        working-directory: android/ssam
+        env:
+          HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY }}
+        run: |
+          set -euo pipefail
+          printf 'header = "Authorization: Bearer %s"\n' "$HITEL_PHOTO_OPENAI_API_KEY" | curl -s -o /dev/null -w 'key and model check: HTTP %{http_code}\n' -K - https://api.openai.com/v1/models/gpt-6-luna || true
+          gradle --no-daemon --no-build-cache --no-configuration-cache -PssamSide=true :app:clean :app:assembleDebug
+          mkdir -p owner
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in app/build/outputs/apk/debug/app-debug.apk -out owner/SSAM.apk.cms owner-delivery.pem
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_OWNER_KEY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/feature/ssam-reader-20261223'
+        with:
+          name: SSAM-owner-apk
+          path: android/ssam/owner/SSAM.apk.cms
+          retention-days: 1
   emulator:
     needs: android
     runs-on: ubuntu-latest

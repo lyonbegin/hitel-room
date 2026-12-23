@@ -140,6 +140,7 @@ private class PdfPages(file:File){
                     }
                     if(b.kind==BubbleKind.Practice)Act("다시 말하기",strong=true){mic{r.practice()}}
                     if(b.kind==BubbleKind.Talk){
+                        if("AI 연결" in vm.session.issue)Act("AI 연결"){vm.keySheet=true}
                         if(vm.session.issue.isNotEmpty()&&b.mine.isNotBlank())Act("다시 시도",strong=true){r.ask(b.mine)}
                         else Act("대답하기","answer",true){mic{r.talk()}}
                         b.jump?.takeIf{it.page>0}?.let{c->Act("${c.page}쪽 보기","jump"){vm.openBook(c)}}
