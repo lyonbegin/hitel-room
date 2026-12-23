@@ -40,6 +40,8 @@ class MainActivity:ComponentActivity(){
         // devices where the default GPU renderer produces a transparent texture.
         @Suppress("DEPRECATION")
         Rive.init(applicationContext, app.rive.runtime.kotlin.core.RendererType.Canvas)
+        // 앱이 꺼지기 전에 맡겨 둔 새 책 만들기를 이어 간다
+        Remake.wake(this)
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){

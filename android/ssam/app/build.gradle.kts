@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.6.0-reader"
+        versionCode = 16
+        versionName = "0.7.0-reader"
         // -PssamSide=true이면 기존 쌤과 나란히 설치되는 앱으로 만든다
         val side = providers.gradleProperty("ssamSide").orNull == "true"
         if (side) applicationIdSuffix = ".reader"
@@ -24,6 +24,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libc++_shared.so"
+            // Google이 이미 정리해 배포한 라이브러리라 그대로 넣는다
+            keepDebugSymbols += "**/liblitertlm_jni.so"
+        }
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/education").get().asFile)
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/connection").get().asFile)
@@ -68,6 +75,7 @@ dependencies {
     implementation("com.openui:openui-intelligent-ui:1.3.1")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation(files(sherpa))
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.jsoup:jsoup:1.18.3")
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")

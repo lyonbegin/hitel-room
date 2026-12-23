@@ -91,7 +91,9 @@ object Remake {
         if(first||fresh.isNotEmpty())paused=false
         keep();wake(c)
     }
-    fun wake(c:Context){init(c);if(queue.any{it.state=="wait"}&&!paused&&Gemma.now()!=null||GemmaEngine.stand!=null&&queue.any{it.state=="wait"}&&!paused){run();RemakeService.start(c)}}
+    private fun able()=!paused&&queue.any{it.state=="wait"}&&(Gemma.now()!=null||GemmaEngine.stand!=null)
+    fun wake(c:Context){init(c);if(able()){run();RemakeService.start(c)}}
+    fun wakeQuietly(c:Context){init(c);if(able())run()}
     fun pause(){paused=true;status="잠시 멈췄어요.";keep();job?.cancel()}
     fun resume(c:Context){paused=false;problem="";queue=queue.map{if(it.state=="fail")it.copy(state="wait",note="") else it};keep();wake(c)}
     fun drop(book:String,only:MakeJob?=null){
@@ -168,7 +170,7 @@ object Remake {
         }}}
     }.getOrNull()}
     private fun area(all:List<Phrase>,span:IntRange):RectF{
-        val boxes=span.flatMap{all[it].boxes}
+        val boxes=span.flatMap{all.getOrNull(it)?.boxes.orEmpty()}
         if(boxes.isEmpty())return RectF(0f,0f,1f,1f)
         val l=boxes.minOf{it[0]};val r=boxes.maxOf{it[2]};val top=boxes.minOf{it[1]}
         // 문제 옆이나 아래의 그림까지 들어오도록 같은 단의 다음 글 앞까지 넓힌다

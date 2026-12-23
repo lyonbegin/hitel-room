@@ -160,3 +160,50 @@ jobs:
             test.txt
             runtime.txt
             screenshots
+  # 진짜 Gemma 4 E2B 파일을 가상 폰에 넣고 앱 안의 엔진으로 두 쪽을 새로 쓴다
+  gemma:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ssam-android-compile-only
+          path: apk
+      - name: Enable KVM and get the model
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          mkdir -p out
+          curl -fsSL --retry 3 -o gemma-4-E2B-it.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm
+      - name: Rewrite two pages with the real model
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          ram-size: 9216M
+          disk-size: 14G
+          cores: 4
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            adb install -r apk/ssam.apk
+            adb install -r -t apk/tests.apk
+            adb shell mkdir -p /sdcard/Android/data/com.hitel.ssam/files/model
+            adb push gemma-4-E2B-it.litertlm /sdcard/Android/data/com.hitel.ssam/files/model/
+            adb shell am instrument -w -r -e class com.hitel.ssam.RealGemmaTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
+            adb shell logcat -d -s SSAM:V AndroidRuntime:E DEBUG:F libc:F TestRunner:E litert:I | tail -200 > out/runtime.txt
+            adb pull /sdcard/Android/data/com.hitel.ssam/files/real.txt out/ || true
+            adb pull /sdcard/Android/data/com.hitel.ssam/files/real.png out/ || true
+            grep -F 'OK (' test.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-real-gemma
+          path: |
+            test.txt
+            out

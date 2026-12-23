@@ -90,6 +90,12 @@ private class PdfPages(file:File){
             }
         }}){
         if(image==null)CircularProgressIndicator(Modifier.align(Alignment.Center).size(26.dp),color=green,strokeWidth=2.dp)
+        // 우리식으로 다시 쓴 곳에는 문장 끝에 주석 표시를 붙인다
+        val wide=width*zoom;val high=wide*pages.ratios[n]
+        Remake.made[b.id].orEmpty().filter{it.page==n&&!it.blank}.forEach{m->
+            val q=rows.getOrNull(m.core)?.boxes?.firstOrNull()?:listOf(.8f,.01f,.86f,.03f)
+            Box(Modifier.offset((wide*q[2]+4.dp).coerceIn(0.dp,wide-46.dp),(high*q[1]-6.dp).coerceAtLeast(2.dp)).clip(CircleShape).background(Color(0xFFFFF0C2)).border(1.dp,Color(0xFFE2B93B),CircleShape).clickable{r.showMade(m)}.testTag("note${m.page}_${m.at}").padding(horizontal=9.dp,vertical=4.dp)){Text("해설",fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.Bold,color=Color(0xFF7A5B10))}
+        }
     }
 }
 
@@ -132,6 +138,7 @@ private class PdfPages(file:File){
                     if(cut&&!open)Act("더 보기"){open=true}
                     if(b.kind==BubbleKind.Menu){
                         val s=r.focus
+                        if(s!=null)Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",true){r.remakeHere()}
                         Act("무슨 뜻이에요?","meaning"){r.ask("이 문장은 무슨 뜻이에요?")}
                         Act("읽어 주기"){vm.withVoice{r.read(s)}}
                         Act("따라 말하기"){mic{r.practice()}}
@@ -195,6 +202,7 @@ private class PdfPages(file:File){
             IconButton({r.pausePlay();vm.voiceSetup=true}){Icon(Icons.Outlined.RecordVoiceOver,"음성 설정")}
             IconButton({vm.openChat()}){Icon(Icons.Outlined.ChatBubbleOutline,"1:1 쌤 대화")}
         }
+        ViewSwitch(vm,r)
         HorizontalDivider(color=Color(0xFFE3E4E6))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged{view=it}
             .pointerInput(Unit){awaitEachGesture{
@@ -206,7 +214,8 @@ private class PdfPages(file:File){
             }}){
             val wide=maxWidth
             val doc=pages
-            if(doc==null)CircularProgressIndicator(Modifier.align(Alignment.Center),color=green)
+            if(r.view=="made"){MadeBook(vm,r);Box(Modifier.align(Alignment.BottomCenter).padding(bottom=8.dp)){Balloons(vm,r,::mic)}}
+            else if(doc==null)CircularProgressIndicator(Modifier.align(Alignment.Center),color=green)
             else{
                 LaunchedEffect(doc,r.scrollTo){
                     val s=r.scrollTo?:return@LaunchedEffect
@@ -257,6 +266,10 @@ private class PdfPages(file:File){
                     Act("멈춤","pause",true){r.toggle()}
                     Act("‹ 이전"){r.skip(-1)};Act("다음 ›"){r.skip(1)}
                     Text(if(r.mode=="listen")(if(r.preparing)"준비 중" else "듣는 중") else "읽는 중",fontSize=13.sp,color=gray,modifier=Modifier.padding(start=4.dp))
+                }else if(r.view=="made"){
+                    val m=r.madeNow?.let{x->Remake.of(b.id,x.page,x.at)}?:Remake.made[b.id]?.firstOrNull{!it.blank}
+                    if(m!=null)Act(if(r.mode=="made")"이어 읽기" else "새 책 읽어 주기","read-made"){vm.withVoice{if(r.mode=="made")r.carryOn() else r.readMade(m)}}
+                    else Text("새 책이 아직 없어요. 위에서 만들어 보세요.",fontSize=13.sp,color=gray)
                 }else{
                     Act("책 읽어 주기","read"){vm.withVoice{r.read(r.focus)}}
                     Act("팟캐스트로 듣기","listen"){vm.withVoice{r.listen()}}

@@ -103,6 +103,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var keySheet by mutableStateOf(false)
     var voiceGuide by mutableStateOf(false)
     var voiceSetup by mutableStateOf(false)
+    var gemmaSheet by mutableStateOf(false)
+    var makeSheet by mutableStateOf(false)
     private var afterVoice:(()->Unit)?=null
     // 음성이 준비됐으면 바로 하고, 아니면 STT·TTS 안내 창부터 띄운다
     fun withVoice(go:()->Unit){if(Speech.settled)go() else{afterVoice=go;voiceGuide=true}}

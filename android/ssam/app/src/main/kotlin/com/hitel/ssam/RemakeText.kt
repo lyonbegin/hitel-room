@@ -13,7 +13,7 @@ object RemakeText {
     val titles=listOf("왜 중요할까","무엇 때문에 시작됐을까","바탕이 되는 원리","아주 쉽게 풀어 보기","처음으로 돌아오면","멈추고 생각하기","스스로 해 보기")
     private val clues=listOf("왜중요","시작됐","바탕이","풀어보기","돌아오면","생각하기","스스로")
     private val item=Regex("""^\s*(?:문제\s*)?(\d{1,3})\s*[.)]\s*\S""")
-    private val asks=Regex("""구하|구해|\?|？|고르|고른|하시오|하여라|하세요|쓰시오|써라|옳은|알맞은|인가|일까|얼마|몇|_{2,}|①|풀어라|풀이하|증명|나타내|그리시오""")
+    private val asks=Regex("""구하|구해|\?|？|고르|고른|하시오|하여라|하세요|쓰시오|써라|옳은|알맞은|인가|일까|얼마|몇|_{2,}|①|풀어라|푸시오|푸세요|풀이하|증명|나타내|그리시오""")
     /** 문제집 쪽이면 문제마다 [처음 문장, 끝 문장]을 돌려준다. 설명만 있는 쪽이면 비어 있다 */
     fun problems(rows:List<String>):List<IntRange>{
         val starts=rows.indices.filter{item.containsMatchIn(rows[it])}
