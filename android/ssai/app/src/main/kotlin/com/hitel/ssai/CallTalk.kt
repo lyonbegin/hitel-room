@@ -128,7 +128,7 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
     fun route(said:String) {
         if(crewId.isNotEmpty()||video||decision.action!=Action.MENU)return
         val q=clean(said)
-        val digit=Regex("([1-9])번").find(q)?.groupValues?.get(1)?.toInt()?:listOf("일번","이번","삼번","사번","오번","육번","칠번","팔번","구번").indexOf(q)+1
+        val digit=Regex("([1-9])번").find(q)?.groupValues?.get(1)?.toInt()?:(Regex("([일이삼사오육칠팔구])번(이요|요|이에요|으로요?|으로할게요|할게요|입니다)?").matchEntire(q)?.groupValues?.get(1)?.let{"일이삼사오육칠팔구".indexOf(it)+1}?:0)
         options.firstOrNull{it.digit==digit}?.let{take(it);return}
         val scored=options.map{a->
             val p=if(a.video)Profile(name="얼굴 화상 비디오",keywords="영상") else state.crew(a.crewId)!!.live!!.profile
