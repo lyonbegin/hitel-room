@@ -1,0 +1,41 @@
+# 쌤 앱의 해설 지시문을 실제 Gemma 4로 시험한다. 키나 비밀 값은 쓰지 않는다
+name: Gemma prompt lab
+on:
+  push:
+    branches: [feature/ssam-reader-20261223]
+    paths: ['android/ssam/lab/**', 'android/ssam/app/src/main/assets/remake/**', '.github/workflows/gemma-lab.yml']
+permissions:
+  contents: read
+concurrency:
+  group: gemma-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: E2B, repo: litert-community/gemma-4-E2B-it-litert-lm, file: gemma-4-E2B-it.litertlm, commit: 6e5c4f1e395deb959c494953478fa5cec4b8008f}
+          - {name: E4B, repo: litert-community/gemma-4-E4B-it-litert-lm, file: gemma-4-E4B-it.litertlm, commit: 28299f30ee4d43294517a4ac93abd6163412f07f}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          set -euo pipefail
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+          pip install -q litert-lm-api==0.21.0 pillow
+          curl -fsSL --retry 3 -o /tmp/model.litertlm "https://huggingface.co/${{ matrix.repo }}/resolve/${{ matrix.commit }}/${{ matrix.file }}"
+          stat -c %s /tmp/model.litertlm; sha256sum /tmp/model.litertlm; free -g; nproc
+      - run: python android/ssam/lab/gemma_lab.py /tmp/model.litertlm lab-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gemma-lab-${{ matrix.name }}
+          path: lab-out
+          retention-days: 5
