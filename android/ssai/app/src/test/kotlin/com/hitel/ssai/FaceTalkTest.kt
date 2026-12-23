@@ -11,6 +11,10 @@ class FaceTalkTest {
         listOf("02-123-4567","1522-7000","","번호 없음").forEach{assertNull(it,FaceTalk.textable(it))}
         assertTrue(FaceTalk.message("하이텔","https://a/s/b").contains("https://a/s/b"))
     }
+    @Test fun mailAddressIsChecked(){
+        assertEquals("a.b+c@mail.example.co.kr",FaceTalk.mail(" a.b+c@mail.example.co.kr "))
+        listOf("","abc","a@b","a b@c.com","a@c.com?cc=x@y.com","a@c.com,b@d.com").forEach{assertNull(it,FaceTalk.mail(it))}
+    }
     private val sales=Profile(name="예약 AI",work="예약",keywords="예약",hello="안녕하세요. 예약 담당입니다.")
     private val state=AppState(crews=listOf(Crew(id="c",draft=null,live=Version(1,sales),active=true)))
     private val video=Assignment(digit=7,crewId="",method=Method.PHONE,title="영상 상담",video=true)

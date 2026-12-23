@@ -42,6 +42,9 @@ object FacePrefs {
     private fun prefs(c:Context)=c.getSharedPreferences("ssai-call",Context.MODE_PRIVATE)
     /** What the customer sees above the picture. */
     fun name(c:Context)=prefs(c).getString("faceName","").orEmpty()
+    /** The mail address used last, so it need not be typed again. */
+    fun mail(c:Context)=prefs(c).getString("faceMail","").orEmpty()
+    fun setMail(c:Context,to:String)=prefs(c).edit().putString("faceMail",to).apply()
     fun setName(c:Context,name:String)=prefs(c).edit().putString("faceName",name.trim().take(30)).apply()
 }
 
@@ -60,6 +63,9 @@ object FaceTalk {
     }
     /** Only mobile numbers can open a link. */
     fun textable(number:String)=Switchboard.number(number)?.takeIf{it.matches(Regex("01[016789]\\d{7,8}"))||it.startsWith("+")&&!it.startsWith("+82")}
+    /** A plain check; the mail app does the rest. */
+    fun mail(address:String)=address.trim().takeIf{it.matches(Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}"))}
+    fun subject(name:String)="[${name.ifBlank{"영상 상담"}}] 영상 상담 주소"
     fun message(name:String,url:String)="[${name.ifBlank{"영상 상담"}}] 통화하면서 얼굴을 볼 수 있는 주소입니다. 전화는 끊지 마세요.\n$url"
 }
 
@@ -210,6 +216,13 @@ object FaceCall {
     /** Opens the message app with the text ready; the owner presses send. */
     fun compose(context:Context){val s=state?:return
         runCatching{context.startActivity(Intent(Intent.ACTION_SENDTO,Uri.parse("smsto:"+s.number)).putExtra("sms_body",FaceTalk.message(FacePrefs.name(app),s.url)))}}
+    /** Opens the phone's mail app with the address and text ready; the owner presses send there. False when there is no mail app. */
+    fun mail(context:Context,to:String):Boolean {
+        val s=state?:return false
+        FacePrefs.setMail(app,to)
+        val name=FacePrefs.name(app)
+        return runCatching{context.startActivity(Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:"+Uri.encode(to,"@")+"?subject="+Uri.encode(FaceTalk.subject(name))+"&body="+Uri.encode(FaceTalk.message(name,s.url)))))}.isSuccess
+    }
     fun link()=state?.let{FaceTalk.message(FacePrefs.name(app),it.url)}.orEmpty()
     fun wrote(number:String){state=state?.copy(number=FaceTalk.textable(number).orEmpty())}
 

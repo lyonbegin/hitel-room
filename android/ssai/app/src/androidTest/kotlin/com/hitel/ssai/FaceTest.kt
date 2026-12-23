@@ -61,6 +61,8 @@ class FaceTest {
         until("answer",20000){FaceCaptions.lines.any{it.mine&&it.typed}};rest(800);shot("face-talk")
         compose.onNodeWithText("상대방이 보고 있어요").assertExists();compose.onNodeWithTag("face-preview").assertExists()
         compose.onNodeWithText("영상 끝내기").performScrollTo();rest(500);shot("face-live-below")
+        compose.onNodeWithTag("메일 주소").performScrollTo().performTextInput("name@example.com")
+        compose.onNodeWithText("주소를 메일로 보내기").performScrollTo().assertIsDisplayed();rest(500);shot("face-mail")
         compose.onNodeWithText("가면").performScrollTo().performClick();rest(1500);shot("face-mask")
         assertTrue(FaceCall.state?.live==true)
         // The call screen covers SSAI in a real call; the picture has to go on.

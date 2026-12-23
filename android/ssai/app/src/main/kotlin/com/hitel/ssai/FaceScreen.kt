@@ -35,6 +35,14 @@ import com.google.ar.core.ArCoreApk
         if(send&&FaceCall.state?.let{it.number.isNotEmpty()&&it.sent==LinkSent.NO}==true)FaceCall.send()
     }
     var next by remember{mutableStateOf<(()->Unit)?>(null)}
+    var mail by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(FacePrefs.mail(context))}
+    var mailNow by remember{mutableStateOf(false)}
+    fun sendMail(){
+        val to=FaceTalk.mail(mail)
+        if(to==null)notify("메일 주소를 확인해 주세요.") else if(!FaceCall.mail(context,to))notify("메일 앱을 찾지 못했습니다. 주소를 복사하거나 공유해 주세요.")
+    }
+    // Only once the camera runs: Android would not let it start from behind the mail app.
+    LaunchedEffect(face?.live){if(mailNow&&face?.live==true){mailNow=false;sendMail()}}
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){next?.invoke();next=null}
     fun with(vararg p:String,then:()->Unit){
         val missing=p.filterNot{FaceCall.allowed(context,it)}
@@ -56,14 +64,18 @@ import com.google.ar.core.ArCoreApk
         if(face==null){
             var number by remember{mutableStateOf(CallCenter.ownCall.orEmpty())}
             var name by remember{mutableStateOf(FacePrefs.name(context))}
-            DeskInfo("전화로 이야기하면서 상대방에게 내 얼굴을 보여 줍니다. 상대방은 앱 없이 문자로 받은 주소만 누르면 됩니다. 상대방의 얼굴은 받지 않고, 영상은 저장하지 않습니다.")
+            DeskInfo("전화로 이야기하면서 상대방에게 내 얼굴을 보여 줍니다. 상대방은 앱 없이 문자나 메일로 받은 주소만 누르면 됩니다. 상대방의 얼굴은 받지 않고, 영상은 저장하지 않습니다.")
             Input("상대방 휴대폰 번호 (선택)",number,{number=it})
+            Input("상대방 메일 주소 (선택)",mail,{mail=it},placeholder="예) name@example.com")
             Input("상대방에게 보일 이름 (선택)",name,{name=it},placeholder="예) 하이텔 강남점")
             var auto by remember{mutableStateOf(FaceCaptions.auto(context))}
             Check("외국어 손님이면 통화 중에 번역 자막 자동으로 켜기",auto){auto=it;FaceCaptions.setAuto(context,it)}
             Hint("번역 자막을 켜면 통화 녹음이 인식과 번역을 위해 OpenAI로 전송됩니다. 손님 화면에도 알립니다.")
-            Primary("영상 상담 시작"){FacePrefs.setName(context,name);with(Manifest.permission.CAMERA,Manifest.permission.SEND_SMS){begin(number)}}
-            Hint("번호를 적으면 주소를 문자로 바로 보냅니다. 적지 않으면 주소를 복사하거나 공유할 수 있습니다. 통화 중에는 알림이나 받기 화면의 영상 상담을 누르세요.")
+            Primary("영상 상담 시작"){
+                if(mail.isNotBlank()&&FaceTalk.mail(mail)==null)notify("메일 주소를 확인해 주세요.")
+                else{FacePrefs.setName(context,name);mailNow=mail.isNotBlank();with(Manifest.permission.CAMERA,Manifest.permission.SEND_SMS){begin(number)}}
+            }
+            Hint("번호를 적으면 주소를 문자로 바로 보냅니다. 메일 주소를 적으면 내용이 채워진 메일 앱이 열리고, 보내기만 누르면 됩니다. 둘 다 적지 않으면 주소를 복사하거나 공유할 수 있습니다. 통화 중에는 알림이나 받기 화면의 영상 상담을 누르세요.")
         }else{
             Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.fillMaxWidth(.72f).aspectRatio(9f/16f).clip(RoundedCornerShape(22.dp)).background(Color(0xff0c1220)).testTag("face-preview"),contentAlignment=Alignment.Center){
@@ -108,7 +120,10 @@ import com.google.ar.core.ArCoreApk
             DeskCard{
                 DeskRow(face.who,face.sent.label,{DeskBadge(icon=SsaiIcons.Phone)},chevron=false)
                 if(face.number.isNotEmpty())DeskButton(if(face.sent==LinkSent.YES)"문자 다시 보내기" else "주소를 문자로 보내기"){with(Manifest.permission.SEND_SMS){FaceCall.send()}}
-                else DeskInfo("문자를 보낼 수 있는 휴대폰 번호가 없습니다. 주소를 복사하거나 공유해 주세요.")
+                else DeskInfo("문자를 보낼 수 있는 휴대폰 번호가 없습니다. 메일로 보내거나 주소를 복사해 주세요.")
+                Input("메일 주소",mail,{mail=it},placeholder="예) name@example.com")
+                Spacer(Modifier.height(8.dp))
+                DeskButton("주소를 메일로 보내기"){sendMail()}
                 Row(Modifier.padding(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     val soft=Color(0xff26364e);val seam=Color(0xffdce4f0)
                     DeskButton("복사",Modifier.weight(1f),background=Color.White,color=soft,outline=seam){context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("영상 상담",face.url));notify("주소를 복사했습니다.")}
