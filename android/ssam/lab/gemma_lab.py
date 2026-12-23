@@ -4,7 +4,7 @@ from PIL import Image,ImageDraw,ImageFont
 import litert_lm as L
 root=pathlib.Path(__file__).resolve().parents[1]/"app/src/main/assets/remake"
 T={p.stem:p.read_text() for p in root.glob("*.txt")}
-cards=json.loads((root/"cards.json").read_text());levels=json.loads((root/"levels.json").read_text())
+cards=json.loads((root/"cards.json").read_text());levels=json.loads((root/"levels.json").read_text());foreign=json.loads((root/"foreign.json").read_text())
 PAGES=[
 ("quad","solve",["3. 이차방정식 x² + 6x = 16을 만족하는 양수 x의 값을 구하시오."]),
 ("linear","solve",["5. 연필 한 자루의 값은 x원이다. 연필 3자루와 500원짜리 지우개","   한 개를 사고 2300원을 냈다. 연필 한 자루의 값을 구하시오."]),
@@ -50,12 +50,14 @@ level=sys.argv[4] if len(sys.argv)>4 else "easy"
 for name,kind,rows in PAGES:
     if want and name not in want:continue
     text="본문:\n"+"\n".join(f"[{i+1}] {r}" for i,r in enumerate(rows))
-    a,t1=ask(T[kind],text,picture(rows),1500 if kind=="solve" else 0,3000 if kind=="solve" else 900,.3)
+    tongue=kind=="read" and len(re.findall("[a-zA-Z]","".join(rows)))>40
+    a,t1=ask(T[kind]+(foreign["read"] if tongue else ""),text,picture(rows),1500 if kind=="solve" else 0,3000 if kind=="solve" else 900,.3)
     c=card([line(a,"원리"),line(a,"주제")],"\n".join(rows))
     origin="'무엇 때문에 시작됐을까'에는 앱이 먼저 이 글을 보여 준다: 「"+c["origin"]+"」 너는 되풀이하지 말고, 그 고민이 지금 이 내용과 어떻게 이어지는지만 쓴다. 다른 연도나 사람 이름은 쓰지 않는다." if c else "연도, 세기, 역사 속 사람 이름, 나라 이름은 쓰지 않는다. '이런 일이 생길 때'처럼 누구나 겪을 고민으로 시작한다."
     back="앞의 원리로 원래 문제를 다시 보고, 답이 왜 그렇게 되는지" if kind=="solve" else "앞의 원리로 원래 내용을 다시 보면 무엇이 보이는지"
     base="'"+(line(a,"원리") or line(a,"주제"))+"'이 무엇인지, 왜 성립하는지. 눈에 그려지는 쉬운 예 하나와 함께 3~6문장"
-    w,t2=ask(T["write"].replace("{{level}}",levels[level]).replace("{{origin}}",origin).replace("{{back}}",back).replace("{{base}}",base),"정리된 내용:\n"+a+"\n\n원본:\n"+"\n".join(rows))
+    w,t2=ask(T["write"].replace("{{level}}",levels[level]).replace("{{origin}}",origin).replace("{{back}}",back).replace("{{base}}",base)+(foreign["write"] if tongue else ""),"정리된 내용:\n"+a+"\n\n원본:\n"+"\n".join(rows))
+    if "스스로 해 보기" not in w:w+="\n## 스스로 해 보기 (따로)\n"+ask(T["tasks"],"정리된 내용:\n"+a[:1200]+"\n\n해설:\n"+w.split("## 아주 쉽게 풀어 보기")[-1].split("##")[0][:900],None,0,300)[0]
     s,t3=ask(T["show"],"정리된 내용:\n"+a+"\n\n쉽게 풀어 보기:\n"+w.split("## 아주 쉽게 풀어 보기")[-1].split("##")[0],None,0,120,.2)
     r=f"##### {name} card={c and c['name']} {t1}s {t2}s {t3}s\n--- 1\n{a}\n--- 2\n{w}\n--- 3\n{s}\n"
     (out/(name+".md")).write_text(r);print(r,flush=True)

@@ -42,13 +42,15 @@ object Remake {
     private lateinit var texts:Map<String,String>
     private lateinit var cards:List<OriginCard>
     private lateinit var voices:Map<String,String>
+    private lateinit var foreign:Map<String,String>
 
     fun init(c:Context){
         if(ready)return
         ready=true;app=c.applicationContext
         fun read(n:String)=app.assets.open("remake/$n").bufferedReader().use{it.readText()}
-        texts=listOf("read","solve","write","show").associateWith{read("$it.txt")}
+        texts=listOf("read","solve","write","show","tasks").associateWith{read("$it.txt")}
         cards=json.fromJson(read("cards.json"),object:TypeToken<List<OriginCard>>(){}.type)
+        foreign=json.fromJson(read("foreign.json"),object:TypeToken<Map<String,String>>(){}.type)
         voices=json.fromJson(read("levels.json"),object:TypeToken<Map<String,String>>(){}.type)
         val p=prefs();level=p.getString("level","easy")!!;charging=p.getBoolean("charging",false);paused=p.getBoolean("paused",false)
         queue=runCatching{json.fromJson<List<MakeJob>>(p.getString("queue","[]"),object:TypeToken<List<MakeJob>>(){}.type)}.getOrNull().orEmpty().map{if(it.state=="doing")it.copy(state="wait") else it}
@@ -204,6 +206,7 @@ object Remake {
         val source=(if(shared.isEmpty())"" else "함께 쓰는 글: $shared\n")+RemakeText.numbered(part)
         val picture=photo(j.book,j.page,if(j.at>=0&&span.last<all.size)area(all,span) else RectF(0f,0f,1f,1f))
         val where="${j.page+1}쪽"
+        val tongue=!solving&&RemakeText.foreign(part.joinToString(" "))
 
         // 1. 읽고 푼다. 답은 식에 넣어 확인하고, 틀리면 한 번 더 푼다
         var notes="";var proof="";var answer="";var equation=""
@@ -220,7 +223,7 @@ object Remake {
             if(answer.isEmpty()&&RemakeText.field(notes,"주제").isEmpty())throw TutorError("이 문제를 읽지 못했어요.")
         }else{
             status="$where 내용을 읽고 있어요."
-            notes=ask(GemmaAsk(texts["read"]!!,"본문:\n$source",picture,0,900,.3))
+            notes=ask(GemmaAsk(texts["read"]!!+(if(tongue)foreign["read"].orEmpty() else ""),"본문:\n$source",picture,0,900,.3))
             if(j.at<0&&RemakeText.field(notes,"종류").startsWith("기타")){finish(j,Made(j.page,-1,kind="skip",topic="표지나 목차 같은 쪽이라 그대로 두었어요."),began);return}
         }
         val topic=RemakeText.field(notes,"주제").take(40);val principle=RemakeText.field(notes,"원리").take(40)
@@ -229,7 +232,7 @@ object Remake {
         // 2. 뿌리부터 새로 쓴다
         val rules=texts["write"]!!.replace("{{level}}",voices[level].orEmpty()).replace("{{origin}}",RemakeText.origin(card))
             .replace("{{base}}","'${principle.ifEmpty{topic.ifEmpty{"이 내용"}}}'이 무엇인지, 왜 성립하는지. 눈에 그려지는 쉬운 예 하나와 함께 3~6문장")
-            .replace("{{back}}",if(solving)"앞의 원리로 원래 문제를 다시 보고, 답이 왜 그렇게 되는지" else "앞의 원리로 원래 내용을 다시 보면 무엇이 보이는지")
+            .replace("{{back}}",if(solving)"앞의 원리로 원래 문제를 다시 보고, 답이 왜 그렇게 되는지" else "앞의 원리로 원래 내용을 다시 보면 무엇이 보이는지")+(if(tongue)foreign["write"].orEmpty() else "")
         val known=shared+" "+part.joinToString(" ")+" "+card?.origin.orEmpty()
         var best=emptyMap<Int,String>()
         for(turn in 1..2){
@@ -239,6 +242,11 @@ object Remake {
             // 두 번째 글에서는 빠진 부분만 채운다
             best=if(best.isEmpty())got else got+best
             if(best.size>=6&&3 in best)break
+        }
+        if(6 !in best&&best.isNotEmpty()){
+            status="$where 해 볼 거리를 쓰고 있어요."
+            val out=ask(GemmaAsk(texts["tasks"]!!,"정리된 내용:\n"+notes.take(1200)+"\n\n해설:\n"+best[3].orEmpty().take(900),null,0,300,.6))
+            RemakeText.sections("## 스스로 해 보기\n"+out)[6]?.let{Proof.keepKnown(it,known)}?.takeIf{it.isNotBlank()}?.let{best=best+(6 to it)}
         }
         if(best.size<3)throw TutorError("해설을 끝까지 쓰지 못했어요.")
 

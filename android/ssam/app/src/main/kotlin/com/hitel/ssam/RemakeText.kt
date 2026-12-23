@@ -30,6 +30,8 @@ object RemakeText {
         while(end+1<rows.size&&end<at+2&&size+rows[end+1].length<260&&!item.containsMatchIn(rows[end+1])){end++;size+=rows[end].length}
         return at..end
     }
+    /** 영어 지문처럼 한글이 거의 없는 쪽 */
+    fun foreign(s:String)=s.count{it in 'a'..'z'||it in 'A'..'Z'}.let{n->n>40&&n>s.count{it in '가'..'힣'}*3}
     fun numbered(rows:List<String>,limit:Int=3200):String{
         val b=StringBuilder()
         for((i,r) in rows.withIndex()){if(b.length+r.length>limit)break;b.append("[${i+1}] $r\n")}

@@ -123,9 +123,9 @@ object Proof {
     /** 화면에 보일 글: 군더더기 표시를 걷고 수식을 읽기 좋게 바꾼다 */
     fun pretty(text:String):String{
         val up=mapOf('0' to '⁰','1' to '¹','2' to '²','3' to '³','4' to '⁴','5' to '⁵','6' to '⁶','7' to '⁷','8' to '⁸','9' to '⁹','n' to 'ⁿ','-' to '⁻','x' to 'ˣ')
-        return text.replace("**","").replace("$","").replace("`","").replace("\\times","×").replace("\\div","÷").replace("\\cdot","·").replace(Regex("\\\\frac\\{([^{}]+)}\\{([^{}]+)}"),"$1/$2")
+        return text.replace("**","").replace("$","").replace("`","").replace("\\times","×").replace("\\rightarrow","→").replace("\\Rightarrow","→").replace("\\to ","→ ").replace("\\div","÷").replace("\\cdot","·").replace(Regex("\\\\frac\\{([^{}]+)\\}\\{([^{}]+)\\}"),"$1/$2")
             .replace(Regex("\\\\?sqrt\\s*[({]([^(){}]+)[)}]")){m->"√"+m.groupValues[1].let{if(it.all(Char::isDigit)||it.length==1)it else "($it)"}}
-            .replace(Regex("\\^\\{?(-?[0-9nx]{1,3})}?(?![0-9a-z(])")){m->m.groupValues[1].map{up[it]?:it}.joinToString("")}
+            .replace(Regex("\\^\\{?(-?[0-9nx]{1,3})\\}?(?![0-9a-z(])")){m->m.groupValues[1].map{up[it]?:it}.joinToString("")}
             .replace(Regex("(?<=[0-9a-z)²³])\\s?\\*\\s?(?=[0-9(])"),"×").replace(Regex("(?<=[0-9)])\\s?\\*\\s?(?=[a-z])"),"").replace(Regex("(?m)^\\s*[*•]\\s+"),"- ").trim()
     }
 }

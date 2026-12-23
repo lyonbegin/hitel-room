@@ -55,7 +55,7 @@ object Figures {
     /** 한 줄 지시를 읽는다. 도구 이름이나 숫자가 맞지 않으면 null */
     fun read(raw:String):Fig?=raw.lines().firstNotNullOfOrNull{one(it)}
     private fun one(line:String):Fig?{
-        val parts=line.replace("그림:","").replace("**","").split('|').map{it.trim().trim('"','\'','`')}
+        val parts=line.replace("그림:","").replace("**","").replace("$","").split('|').map{it.trim().trim('"','\'','`')}
         val kind=names.find{it==parts[0].substringAfterLast(':').trim().removePrefix("- ")}?:return null
         val a=parts.drop(1).filter{it.isNotEmpty()}
         return check(Fig(kind,a))

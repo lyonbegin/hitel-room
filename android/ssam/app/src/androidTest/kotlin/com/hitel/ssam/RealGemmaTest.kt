@@ -14,11 +14,14 @@ class RealGemmaTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     @Test fun writesWithTheRealModel(){
-        val dir=File(app.getExternalFilesDir(null),"model");val offer=Gemma.offers.find{File(dir,it.file).length()==it.bytes}
-        Assume.assumeTrue("no model",offer!=null)
+        // 시험을 부른 쪽이 모델을 넣어 두었다고 알려 줄 때만 한다
+        Assume.assumeTrue("no model",InstrumentationRegistry.getArguments().getString("gemma")=="yes")
+        val offer=Gemma.offers[0]
+        val pipe=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cat /data/local/tmp/"+offer.file)
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(pipe).use{i->Gemma.file(app,offer).outputStream().use{i.copyTo(it,1 shl 20)}}
+        assertEquals(offer.bytes,Gemma.file(app,offer).length())
         val vm=ui.activity.model
-        ui.runOnUiThread{Remake.init(app);Gemma.load(app,offer!!,Uri.fromFile(File(dir,offer.file)))}
-        ui.waitUntil(300000){Gemma.ready[offer!!.id]==true||Gemma.problem.isNotEmpty()};assertTrue(Gemma.problem.toString(),Gemma.problem.isEmpty())
+        ui.runOnUiThread{Remake.init(app);Gemma.check(app)};assertEquals(offer,Gemma.now())
         val f=File(app.cacheDir,"real.pdf");val doc=PdfDocument();val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=14f;color=Color.BLACK}
         listOf(listOf("1. 이차방정식 x² + 6x = 16을 만족하는","양수 x의 값을 구하시오."),listOf("광합성","식물은 잎의 엽록체에서 빛에너지로 양분을 만든다.","뿌리에서 올라온 물과 공기 중의 이산화 탄소가 쓰인다.","만들어진 산소는 밖으로 나간다.")).forEachIndexed{n,r->val p=doc.startPage(PdfDocument.PageInfo.Builder(420,594,n+1).create());r.forEachIndexed{i,t->p.canvas.drawText(t,36f,80f+i*36,paint)};doc.finishPage(p)}
         f.outputStream().use(doc::writeTo);doc.close()
