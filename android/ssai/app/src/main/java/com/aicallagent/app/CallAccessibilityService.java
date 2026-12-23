@@ -164,6 +164,11 @@ public class CallAccessibilityService extends AccessibilityService {
         return s != null && (s.outgoing.busy() || s.incomingClaimed || Boolean.TRUE.equals(s.readSystemCallActive())
                 || Boolean.TRUE.equals(s.readSystemRinging()));
     }
+    /** The AI is on this call, or is about to take it. */
+    public static boolean holdsCall() {
+        CallAccessibilityService s = liveService;
+        return s != null && (s.outgoing.busy() || s.incomingClaimed);
+    }
     private static CallHost host(CallAccessibilityService service) {
         if (service.host == null) service.host = com.hitel.ssai.CallCenter.host(service);
         return service.host;

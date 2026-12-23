@@ -67,6 +67,7 @@ class MainActivity:ComponentActivity(){
         enableEdgeToEdge()
         // The model keeps the store and running replies across rotation.
         val model by viewModels<SsaiViewModel>()
+        CallCenter.start(this)
         request(intent.takeIf{savedInstanceState==null})
         setContent{MaterialTheme(colorScheme=scheme,typography=ssaiTypography()){
             CompositionLocalProvider(LocalStore provides model.store){SsaiApp(model.store,model.catalog,model.replies)}
@@ -74,7 +75,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);request(intent)}
     private fun request(intent:Intent?){
-        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup","recording","appControl","learn")}?:return
+        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup","recording","appControl","learn","face")}?:return
         requested=Destination(page,intent.getStringExtra("id").orEmpty())
     }
 }
@@ -133,6 +134,7 @@ class Navigation {
     val tab=when(dest.page){
         "home","chatList","receive","crews","chat"->dest.page
         "trial","visitor"->null
+        "face"->"receive"
         "create","mine","createForm","edit","crew","teach","materials","exam","review","improve"->"crews"
         "records"->if(dest.id in listOf("phone","pending"))"receive" else "crews"
         "record"->if(state.records.firstOrNull{it.id==dest.id}?.crewId.isNullOrBlank())"receive" else "crews"
@@ -154,6 +156,7 @@ class Navigation {
                 "key"->KeyScreen(nav,notify)
                 "models"->ModelScreen(nav,notify)
                 "recording"->RecordingScreen(nav,notify)
+                "face"->FaceScreen(nav,dest.id,notify)
                 "appControl"->AppControlScreen(nav,notify)
                 "voice"->VoiceScreen(nav,notify)
                 "learn"->LearnScreen(nav,dest.id,notify)

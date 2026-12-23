@@ -130,7 +130,7 @@ private val Detail=Color(0xff5b697a)
             SsaiDialogue.advisors(s).forEach{(id,p)->ResultItem(p.name,p.work,"","대화"){send(p.name,"advisor",id)}}
         }
         if(t.key=="ars")s.lines.find{it.id==t.target}?.let{line->
-            line.assignments.sortedBy{it.digit}.forEach{a->Option(a.digit.toString()+"번 "+a.title){send(a.title,"menu",a.digit.toString())}}
+            line.assignments.filter{!it.video}.sortedBy{it.digit}.forEach{a->Option(a.digit.toString()+"번 "+a.title){send(a.title,"menu",a.digit.toString())}}
             Option("수신 시험 열기"){nav.go("trial",line.id)}
         }
         if(t.record.isNotBlank())Option("상담 접수 · 기록 확인"){nav.go("record",t.record)}

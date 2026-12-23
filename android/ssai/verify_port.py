@@ -26,3 +26,7 @@ assert 'AI 서버 HTTPS SSE 주소' not in chat and 'store.state.endpoint' not i
 assert 'Discovery.localReply' not in main and 'queued=hasPrompt' in main
 assert 'https://api.openai.com/v1/chat/completions' in backend and 'ssai-api-key.txt' in backend
 assert not list((root/'app/src/main').rglob('ssai-api-key.txt')), 'Never commit the generated credential asset'
+# The connection server stays the owner's hitel-relay; everything else of the video runs on the phone.
+face=(root/'app/src/main/kotlin/com/hitel/ssai/FaceCall.kt').read_text()
+assert 'https://hitel-relay-production.up.railway.app' in face
+assert (root/'app/src/main/assets/face/MINDAR-LICENSE.txt').is_file()

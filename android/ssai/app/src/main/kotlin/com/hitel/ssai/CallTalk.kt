@@ -101,8 +101,12 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
     var troubled=false;private set
     private var troubles=0
     private var context=""
-    private val options=line.assignments.sortedBy{it.digit}.filter{state.crew(it.crewId)?.operational==true}
-    init{if(decision.action==Action.MENU&&options.size==1)crewId=options[0].crewId}
+    private val options=line.assignments.sortedBy{it.digit}.filter{it.video||state.crew(it.crewId)?.operational==true}
+    /** The caller chose to see a person. [link] says what became of the text message with the address. */
+    var video=false;private set
+    var link=LinkSent.NO
+    init{if(decision.action==Action.MENU&&options.size==1&&!options[0].video)take(options[0])}
+    private fun take(a:Assignment){crewId=a.crewId;video=a.video}
     val crew get()=state.crew(crewId)?.takeIf{it.operational}
     val profile get()=crew?.live?.profile
     val pending get()=wantsMessage||wantsHuman||approval||troubled
@@ -122,16 +126,16 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
     }
     private fun clean(s:String)=s.lowercase().replace(Regex("[\\s\\p{P}]"),"")
     fun route(said:String) {
-        if(crewId.isNotEmpty()||decision.action!=Action.MENU)return
+        if(crewId.isNotEmpty()||video||decision.action!=Action.MENU)return
         val q=clean(said)
         val digit=Regex("([1-9])번").find(q)?.groupValues?.get(1)?.toInt()?:listOf("일번","이번","삼번","사번","오번","육번","칠번","팔번","구번").indexOf(q)+1
-        options.firstOrNull{it.digit==digit}?.let{crewId=it.crewId;return}
+        options.firstOrNull{it.digit==digit}?.let{take(it);return}
         val scored=options.map{a->
-            val p=state.crew(a.crewId)!!.live!!.profile
+            val p=if(a.video)Profile(name="얼굴 화상 비디오",keywords="영상") else state.crew(a.crewId)!!.live!!.profile
             val words=(listOf(a.title,p.name)+p.keywords.split(Regex("[,，]"))).flatMap{it.split(" ")}.map(::clean).filter{it.length>1&&it !in listOf("ai","크루","담당")}.distinct()
             a to words.count{it in q}
         }.filter{it.second>0}.sortedByDescending{it.second}
-        if(scored.isNotEmpty()&&(scored.size==1||scored[0].second>scored[1].second))crewId=scored[0].first.crewId
+        if(scored.isNotEmpty()&&(scored.size==1||scored[0].second>scored[1].second))take(scored[0].first)
     }
     private fun facts(p:Profile,said:String):String {
         val keys=said.split(Regex("[\\s,.?!]+")).map(::clean).filter{it.length>1}.map{it.take(2)}
@@ -143,7 +147,7 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
     }
     fun prompt(said:String):String {
         route(said)
-        val take="- 전할 말을 남기겠다고 하면 이름, 용건, 회신 번호를 차례로 받고, 전해도 되는지 확인한 다음 그 답변 끝에 [[MESSAGE]]를 붙이세요.\n"+
+        val take=(if(video)videoRules() else "")+"- 전할 말을 남기겠다고 하면 이름, 용건, 회신 번호를 차례로 받고, 전해도 되는지 확인한 다음 그 답변 끝에 [[MESSAGE]]를 붙이세요.\n"+
             "- 사람과 직접 통화하고 싶다고 하면 지금은 연결할 수 없고 요청을 전하겠다고 말한 뒤 끝에 [[HUMAN]]을 붙이세요.\n"+
             "- 용건이 끝나 상대방이 인사하면 짧게 인사하고 끝에 [[END]]를 붙이세요.\n"+
             "- 모르는 내용은 지어내지 말고 담당자가 확인해야 한다고 말하세요. 예약, 주문, 결제가 확정되었다고 말하지 마세요."
@@ -166,6 +170,10 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
             "\n안내해도 되는 자료:\n"+facts(p,said)+"이번 말에 대한 판정: "+judged+"\n규칙:\n"+take
     }
     private fun manner()=CallTalk.manner
+    private fun videoRules()="- 상대방이 영상 상담을 골랐고, 담당자에게 알림을 보냈습니다. "+when(link){
+        LinkSent.YES,LinkSent.SENDING->"상대방 휴대폰으로 영상 주소를 문자로 보냈습니다. 문자에 있는 주소를 누르면 담당자가 받은 뒤 얼굴이 보인다고 안내하세요. "
+        else->"이 번호로는 문자를 보낼 수 없었습니다. 영상은 어렵고 담당자가 전화로 받을 수 있다고 솔직하게 안내하세요. "}+
+        "전화는 끊지 말라고 하세요. 담당자가 반드시 받는다고 약속하지 마세요. 기다리는 동안 용건을 물어 두고, 담당자가 바로 받지 못하면 용건과 회신 번호를 받아 전하겠다고 하세요. 영상에 나오는 사람은 당신이 아니라 실제 담당자입니다.\n"
     fun heard(s:CallTalk.Spoken){troubles=0;if(s.message)wantsMessage=true;if(s.human)wantsHuman=true}
     fun trouble(code:String):CallTalk.Spoken {
         troubles++

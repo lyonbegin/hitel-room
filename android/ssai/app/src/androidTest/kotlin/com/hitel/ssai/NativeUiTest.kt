@@ -311,7 +311,7 @@ class NativeUiTest {
         compose.onNodeWithTag("chat-input").assertExists()
         compose.onNodeWithText("수학 과외 크루 설정 확인").performScrollTo().performClick()
         compose.onNodeWithText("크루 만들고 번호 설정").performScrollTo().performClick()
-        compose.onNodeWithText("ARS 번호에 크루 연결").assertExists()
+        compose.onNodeWithText("ARS 번호 추가").assertExists()
         compose.onAllNodesWithText("수학 과외 크루").onFirst().assertExists()
         capture("crew-assignment")
     }

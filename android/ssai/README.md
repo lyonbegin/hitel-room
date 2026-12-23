@@ -37,3 +37,14 @@ The app answers and places calls through Samsung's text call on Galaxy phones wi
 - `app/src/main/java/app/hitel/speakeronly` is the owner's recording pipeline from `7fb7c68` with the mode-switch patches of `1f0f4c5`. On the owner's own voice calls `RecordButton` presses Samsung's record button, and the growing recording is turned into text in the `:recording_stt` process. Calls the AI holds never start it.
 - The recogniser sits behind `PcmRecognizer`; return another implementation from `create` to replace it. The current engine's program files are taken from the owner's earlier release by the owner-APK build step only, and its model ZIP is imported on the phone.
 - Nothing here has been verified against a real Samsung call in CI; the emulator only covers the app's own screens.
+
+## Video consultation
+
+The owner talks on the phone as usual and the other person sees the owner's face in a browser, without an app. Sound never goes through WebRTC.
+
+- `face/engine` (Go, Pion) is the connection code of `hitel-phone/engine` (`feature/android-phone-server-20261223`) without the rooms. It runs as a child process (`libssaiface.so`), sends the page in `face/engine/web` over the data channel and forwards the encoded camera picture. The first contact goes through the unchanged `hitel-relay`; nothing else runs on Railway.
+- `FaceCall` starts the engine with a new secret for every call, so the address is new each time and stops working when the call ends. Only the first browser that connects can watch.
+- `FaceCamera` draws the camera for the preview and the encoder. The mask is the ARCore mesh of `4acc40c6`; without Google Play Services for AR the owner's own face stays on.
+- A connection that starts over TURN keeps looking for a direct path and moves to it without a break.
+- A menu number leads to an AI crew or to a video consultation. For the latter the address is sent by text message and the owner is asked to take over. Samsung's text call has to be ended by hand on the call screen; whether every One UI version allows that during a call has not been verified.
+- `face/test/local.sh` and `face/test/nat.sh` check it with a real Chrome, also behind simulated routers. The `[face]` commit tag runs the app in an emulator against a Chrome.

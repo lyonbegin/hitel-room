@@ -10,7 +10,7 @@ fun uid(): String = UUID.randomUUID().toString()
 fun koreaNow(): LocalDateTime = LocalDateTime.now(ZoneId.of("Asia/Seoul"))
 enum class ReceiveWhen(val label: String) { MISSED("부재중"), ALWAYS("항상"), HOURS("지정 시간"), OUTSIDE("지정 시간 외") }
 enum class Method(val label: String) { PHONE("전화로 계속 응대하기"), VISUAL("보이는 ARS로 연결하기") }
-enum class Action(val label: String) { MENU("ARS 안내"), MESSAGE("메시지 접수"), HUMAN("본인 연결 요청"), ANSWER("지정 안내 후 종료"), CREW("크루 연결"), SKIP("대신 받지 않음") }
+enum class Action(val label: String) { MENU("ARS 안내"), MESSAGE("메시지 접수"), HUMAN("본인 연결 요청"), ANSWER("지정 안내 후 종료"), CREW("크루 연결"), VIDEO("영상 상담"), SKIP("대신 받지 않음") }
 enum class Scope(val label: String) { INTERNAL("내부 판단"), EXPLAIN("고객용 설명"), QUOTE("인용"), DENY("사용 금지") }
 enum class Right(val label: String) { ALLOW("허용"), APPROVAL("승인 필요"), DENY("금지") }
 val verbs = listOf("조회", "설명", "접수", "발송", "확정", "취소")
@@ -48,7 +48,8 @@ data class Crew(val id: String = uid(), val draft: Profile? = Profile(), val liv
             passed = false, testDay = "", active = if (live == null) true else active)
     }
 }
-data class Assignment(val id: String = uid(), val digit: Int, val crewId: String, val method: Method, val title: String)
+/** Where a menu number leads: to an AI crew, or, with [video], to a person who shows their face. A crew on a video number only steps in when nobody picks up. */
+data class Assignment(val id: String = uid(), val digit: Int, val crewId: String, val method: Method, val title: String, val video: Boolean = false)
 data class NumberException(val id: String = uid(), val name: String = "", val number: String, val action: Action,
                            val crewId: String = "", val method: Method? = null, val text: String = "", val enabled: Boolean = true)
 data class PhoneLine(val id: String = uid(), val name: String = "내 휴대전화", val number: String = "", val enabled: Boolean = true,
@@ -59,7 +60,7 @@ data class PhoneLine(val id: String = uid(), val name: String = "내 휴대전�
                      /** How long the phone rings before a call counts as missed. */
                      val ringSeconds: Int = 15)
 data class Decision(val action: Action, val crewId: String = "", val method: Method? = null, val text: String = "")
-enum class TrialStep { MENU, SKIP, INVITE, SMS_SENT, SMS_FAILED, CONSULT, MESSAGE, HUMAN, ANSWER, DONE }
+enum class TrialStep { MENU, SKIP, INVITE, SMS_SENT, SMS_FAILED, CONSULT, VIDEO, MESSAGE, HUMAN, ANSWER, DONE }
 data class Trial(val lineId: String, val caller: String, val missed: Boolean, val time: String, val step: TrialStep,
                  val decision: Decision, val phoneEnded: Boolean = false, val recordId: String? = null)
 /** [label] is what the user's bubble shows when [text], the part sent to the model, carries form data. */
@@ -96,7 +97,7 @@ data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(Pho
     fun putLine(line: PhoneLine) = copy(lines = lines.filterNot { it.id == line.id } + line, selectedLineId = line.id)
     fun putCrew(crew: Crew) = copy(crews = crews.filterNot { it.id == crew.id } + crew)
     fun deleteCrew(id: String) = copy(crews = crews.filterNot { it.id == id }, lines = lines.map { l ->
-        l.copy(assignments = l.assignments.filterNot { it.crewId == id }, exceptions = l.exceptions.filterNot { it.crewId == id })
+        l.copy(assignments = l.assignments.filterNot { it.crewId == id && !it.video }.map { if (it.crewId == id) it.copy(crewId = "") else it }, exceptions = l.exceptions.filterNot { it.crewId == id })
     })
     fun putRecord(r: Record) = copy(records = records.filterNot { it.id == r.id } + r)
     fun putChat(c: Chat) = copy(chats = chats.filterNot { it.id == c.id } + c)
@@ -131,11 +132,12 @@ object Switchboard {
     fun choose(s: AppState, l: PhoneLine, digit: Int): Decision {
         if (digit == 0) return Decision(Action.HUMAN)
         val a = l.assignments.firstOrNull { it.digit == digit } ?: return Decision(Action.MESSAGE)
+        if (a.video) return Decision(Action.VIDEO,a.crewId,a.method)
         return if (s.crew(a.crewId)?.operational == true) Decision(Action.CREW,a.crewId,a.method) else Decision(Action.MESSAGE)
     }
     fun assign(s: AppState,l: PhoneLine,a: Assignment): PhoneLine {
         require(a.digit in 1..9) { "1~9번을 선택해 주세요." }
-        require(s.crew(a.crewId)?.operational == true) { "운영 중인 내 크루를 선택해 주세요." }
+        require(a.video && a.crewId.isEmpty() || s.crew(a.crewId)?.operational == true) { "운영 중인 내 크루를 선택해 주세요." }
         require(l.assignments.none { it.digit == a.digit && it.id != a.id }) { "이미 사용 중인 번호입니다." }
         return l.copy(assignments=(l.assignments.filterNot{it.id==a.id}+a).sortedBy{it.digit})
     }
@@ -151,6 +153,7 @@ object Switchboard {
         Action.MENU -> TrialStep.MENU
         Action.SKIP -> TrialStep.SKIP
         Action.CREW -> if(d.method == Method.VISUAL) TrialStep.INVITE else TrialStep.CONSULT
+        Action.VIDEO -> TrialStep.VIDEO
         Action.MESSAGE -> TrialStep.MESSAGE
         Action.HUMAN -> TrialStep.HUMAN
         Action.ANSWER -> TrialStep.ANSWER

@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.5.1-native"
+        versionCode = 10
+        versionName = "0.6.0-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -27,11 +27,14 @@ android {
             pickFirsts += "**/libc++_shared.so"
             // Google ships this library already stripped.
             keepDebugSymbols += "**/liblitertlm_jni.so"
+            // A Go program, not a library: it is run, never loaded.
+            keepDebugSymbols += "**/libssaiface.so"
         }
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/ssai-media").get().asFile)
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/ssai-connection").get().asFile)
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/voice-engine/jni").get().asFile)
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/face-engine/jni").get().asFile)
 }
 // Speech synthesis, renamed so that it cannot collide with the call-recording recogniser.
 val voiceEngine by tasks.registering(Exec::class) {
@@ -40,6 +43,14 @@ val voiceEngine by tasks.registering(Exec::class) {
     inputs.file(script)
     outputs.dir(output)
     commandLine("python3", script.absolutePath, File(gradle.gradleUserHomeDir, "ssai-downloads").absolutePath, output.get().asFile.absolutePath)
+}
+// The WebRTC part (Pion), taken from hitel-phone/engine. It runs as a program of its own; see face/README.md.
+val faceEngine by tasks.registering(Exec::class) {
+    val source = rootProject.file("face/engine")
+    val output = layout.buildDirectory.dir("generated/face-engine/jni")
+    inputs.dir(source)
+    outputs.dir(output)
+    commandLine("bash", rootProject.file("face/build.sh").absolutePath, output.get().asFile.absolutePath)
 }
 val copyMedia by tasks.registering(Sync::class) {
     from(rootProject.file("../../tools/education-ssam-a2ui/home-review/ssai/media")) {
@@ -86,7 +97,7 @@ val prepareCharacter by tasks.registering {
         file.writeBytes(bytes)
     }
 }
-tasks.named("preBuild").configure { dependsOn(preparePhotos, generateConnection, prepareCharacter, voiceEngine) }
+tasks.named("preBuild").configure { dependsOn(preparePhotos, generateConnection, prepareCharacter, voiceEngine, faceEngine) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
@@ -104,6 +115,8 @@ dependencies {
     implementation("com.google.mlkit:genai-text-to-speech:1.0.0-alpha1")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Face mesh for the mask; optional on the phone.
+    implementation("com.google.ar:core:1.46.0")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     testImplementation("junit:junit:4.13.2")

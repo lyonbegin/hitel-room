@@ -67,12 +67,23 @@ import java.time.LocalTime
             }
         }
         OwnCalls.session?.takeIf{it.live}?.let{Spacer(Modifier.height(8.dp));OwnCallCard(it)}
+        FaceCall.state?.let{f->Spacer(Modifier.height(8.dp));DeskCard{DeskRow(if(f.live)"상대방에게 내 얼굴을 보여 주는 중" else "영상 상담 준비됨",f.who,{DeskBadge(icon=Lucide.Camera)}){nav.go("face")}}}
+        if(FaceCall.state==null&&CallCenter.live==null)CallCenter.ownCall?.let{number->
+            Spacer(Modifier.height(8.dp))
+            DeskCard{Column(Modifier.padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Chips{Chip("내 통화")}
+                Label(number.ifBlank{"통화 중"},17f,750)
+                DeskInfo("전화를 끊지 않고 상대방에게 내 얼굴을 보여 줄 수 있습니다. 상대방은 앱이 없어도 됩니다.")
+                DeskButton("영상 상담",icon=Lucide.Camera){nav.go("face","call:"+number)}
+            }}
+        }
         CallCenter.live?.let{call->
             Spacer(Modifier.height(8.dp))
             DeskCard{
                 Column(Modifier.padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                     Chips{Chip(if(call.owner)"직접 통화 중" else call.status.label);Chip(if(call.incoming)"대신 받은 전화" else "대신 건 전화",Tone.GRAY)}
                     Label(call.who,17f,750)
+                    if(FaceCall.state?.fromMenu==true&&!call.owner)DeskButton("얼굴 보이며 이어받기",icon=Lucide.Camera){nav.go("face","menu")}
                     if(call.stuck)DeskInfo("AI가 통화를 이어가지 못하고 있습니다. 통화 화면에서 직접 이어받아 주세요.")
                     call.lines.takeLast(6).forEach{Speech(if(it.role=="user")"상대방" else "AI",it.text,it.role=="user")}
                     DeskInfo("통화 중에는 삼성 통화 화면이 보여야 AI가 듣고 답할 수 있습니다.")
@@ -114,19 +125,18 @@ import java.time.LocalTime
         DeskHeading("ARS 번호 메뉴")
         DeskInfo("지정한 번호를 제외한 모든 전화는 아래 메뉴로 안내합니다. 실제 전화에서는 번호를 누르는 대신 말로 고릅니다.",Modifier.padding(bottom=8.dp))
         DeskCard{
-            if(l.assignments.isEmpty())DeskZero("연결한 크루가 없습니다.","크루 없이도 본인 연결 요청과 메시지 접수가 가능합니다.")
+            if(l.assignments.isEmpty())DeskZero("연결한 번호가 없습니다.","번호마다 AI 콜이나 영상 상담을 연결할 수 있습니다.")
             l.assignments.sortedBy{it.digit}.forEach{a->
-                DeskRow(a.digit.toString()+"번 · "+a.title,a.method.label+(if(s.crew(a.crewId)?.operational==true)"" else " · 응대 불가"),{DeskBadge(a.digit.toString())}){nav.go("assignment",a.id)}
+                DeskRow(a.digit.toString()+"번 · "+a.title,if(a.video)"영상 상담 · 못 받으면 "+(s.crew(a.crewId)?.takeIf{it.operational}?.shown?.name?:"메시지 접수") else "AI 콜 · "+a.method.label+(if(s.crew(a.crewId)?.operational==true)"" else " · 응대 불가"),{DeskBadge(a.digit.toString())}){nav.go("assignment",a.id)}
                 HorizontalDivider(color=Color(0xffedf1f0))
             }
             DeskRow("본인 연결 요청","요청 기록 접수",{DeskBadge("0")},chevron=false)
             val ready=s.crews.any{it.operational}
-            if(ready)DeskButton("번호에 크루 연결",icon=SsaiIcons.Add){nav.go("assignment")}
-            else DeskButton("내 크루 만들기",icon=SsaiIcons.Add){nav.go("create")}
+            DeskButton("번호 추가",icon=SsaiIcons.Add){nav.go("assignment")}
             Spacer(Modifier.height(8.dp))
             if(ready){DeskButton("새 크루 만들기",background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){nav.go("create")};Spacer(Modifier.height(10.dp))}
-            else if(s.crews.isNotEmpty())DeskLink("내 크루에서 운영 설정"){nav.tab("crews")}
-            else Spacer(Modifier.height(4.dp))
+            else if(s.crews.isEmpty()){DeskButton("내 크루 만들기",background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){nav.go("create")};Spacer(Modifier.height(10.dp))}
+            else DeskLink("내 크루에서 운영 설정"){nav.tab("crews")}
         }
         DeskHeading("특정 전화번호 예외","추가"){nav.go("exception")}
         DeskCard{
@@ -145,7 +155,8 @@ import java.time.LocalTime
         DeskLink("추가 전화 경로 설정"){picking=true}
         DeskLink("전화 연결과 권한"){nav.go("phoneSetup")}
         DeskLink("내 통화 글로 남기기"){nav.go("recording")}
-        DeskInfo("실제 응대는 내 휴대전화 경로에 적용됩니다. 문자 발송과 다른 전화로 돌려주기는 지원하지 않습니다. 기록은 이 기기에 저장됩니다.")
+        DeskLink("영상 상담 화면 열기"){nav.go("face")}
+        DeskInfo("실제 응대는 내 휴대전화 경로에 적용됩니다. 다른 전화로 돌려주기는 지원하지 않습니다. 기록은 이 기기에 저장됩니다.")
     }
     if(picking)Sheet("수신 경로 선택",{picking=false}){
         s.lines.forEach{line->ChoiceRow(line.name+" · "+if(line.enabled)line.receiveWhen.label else "응대 꺼짐",if(line.id==l.id)Lucide.Check else null,line.id==l.id){
@@ -185,19 +196,34 @@ import java.time.LocalTime
     var digit by rememberSaveable{mutableIntStateOf(old?.digit?:0)}
     var crewId by rememberSaveable{mutableStateOf(old?.crewId?:id.removePrefix("crew:").takeIf{id.startsWith("crew:")}.orEmpty())}
     var method by rememberSaveable{mutableStateOf(old?.method)}
+    var video by rememberSaveable{mutableStateOf(old?.video==true)}
     var title by rememberSaveable{mutableStateOf(old?.title.orEmpty())}
     var confirm by remember{mutableStateOf(false)}
     val available=s.crews.filter{it.operational}
-    FormSheet(if(old==null)"ARS 번호에 크루 연결" else "ARS 번호 수정",nav){
-        if(available.isEmpty()){Hint("운영 중인 크루가 없습니다. 크루를 만들고 교육 결과를 적용해 주세요.");Primary("내 크루 만들기"){nav.go("create")};return@FormSheet}
+    FormSheet(if(old==null)"ARS 번호 추가" else "ARS 번호 수정",nav){
         Select("ARS 번호",(1..9).filter{n->l.assignments.none{it.digit==n&&it.id!=id}},digit.takeIf{it!=0},{it.toString()+"번"}){digit=it}
-        Select("AI 크루",available,available.firstOrNull{it.id==crewId},{it.live!!.profile.name}){crewId=it.id}
-        Select("연결 방식",Method.entries,method,{it.label}){method=it}
-        Input("ARS 안내 이름 (선택)",title,{title=it})
-        Hint("전화 응대는 통화를 유지합니다. 보이는 ARS는 문자 링크 발송 성공 후에만 통화를 종료합니다.")
-        Primary("번호 연결 저장",digit!=0&&crewId.isNotEmpty()&&method!=null){
-            runCatching{Switchboard.assign(s,l,Assignment(old?.id?:uid(),digit,crewId,method!!,title.ifBlank{s.crew(crewId)?.live?.profile?.name.orEmpty()}))}
-                .onSuccess{updated->store.update{it.putLine(updated)};nav.back()}.onFailure{notify(it.message?:"연결 오류")}
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Label("이 번호를 고르면",14f,650)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Pill("AI 콜",!video){video=false};Pill("영상 상담",video){video=true}}
+        }
+        if(video){
+            Hint("상대방 휴대폰으로 주소를 문자로 보내고 나에게 알립니다. 내가 이어받으면 상대방이 내 얼굴을 보면서 전화로 이야기합니다.")
+            Select("내가 못 받을 때",listOf("")+available.map{it.id},crewId.takeIf{c->c.isEmpty()||available.any{it.id==c}}?:"",{c->available.firstOrNull{it.id==c}?.let{"AI 크루 · "+it.live!!.profile.name}?:"메시지 접수"}){crewId=it}
+            Input("ARS 안내 이름 (선택)",title,{title=it},placeholder="영상 상담")
+            Primary("번호 연결 저장",digit!=0){
+                runCatching{Switchboard.assign(s,l,Assignment(old?.id?:uid(),digit,crewId.takeIf{c->available.any{it.id==c}}.orEmpty(),Method.PHONE,title.ifBlank{"영상 상담"},true))}
+                    .onSuccess{updated->store.update{it.putLine(updated)};nav.back()}.onFailure{notify(it.message?:"연결 오류")}
+            }
+        }else if(available.isEmpty()){Hint("운영 중인 크루가 없습니다. 크루를 만들고 교육 결과를 적용해 주세요.");Primary("내 크루 만들기"){nav.go("create")}}
+        else{
+            Select("AI 크루",available,available.firstOrNull{it.id==crewId},{it.live!!.profile.name}){crewId=it.id}
+            Select("연결 방식",Method.entries,method,{it.label}){method=it}
+            Input("ARS 안내 이름 (선택)",title,{title=it})
+            Hint("전화 응대는 통화를 유지합니다. 보이는 ARS는 문자 링크 발송 성공 후에만 통화를 종료합니다.")
+            Primary("번호 연결 저장",digit!=0&&available.any{it.id==crewId}&&method!=null){
+                runCatching{Switchboard.assign(s,l,Assignment(old?.id?:uid(),digit,crewId,method!!,title.ifBlank{s.crew(crewId)?.live?.profile?.name.orEmpty()}))}
+                    .onSuccess{updated->store.update{it.putLine(updated)};nav.back()}.onFailure{notify(it.message?:"연결 오류")}
+            }
         }
         if(old!=null)Secondary("이 번호 삭제"){confirm=true}
     }
@@ -267,7 +293,7 @@ private fun createRecord(s:AppState,l:PhoneLine,t:Trial):Record {
                     Section("번호로 선택하기")
                     DeskCard{
                         l.assignments.sortedBy{it.digit}.forEach{a->
-                            DeskRow(a.title,a.method.label,{DeskBadge(a.digit.toString())}){route(Switchboard.choose(store.state,l,a.digit),t)}
+                            DeskRow(a.title,if(a.video)"영상 상담" else a.method.label,{DeskBadge(a.digit.toString())}){route(Switchboard.choose(store.state,l,a.digit),t)}
                             HorizontalDivider(color=LineColor)
                         }
                         DeskRow("본인 연결 요청","",{DeskBadge("0")}){route(Decision(Action.HUMAN),t)}
@@ -278,6 +304,12 @@ private fun createRecord(s:AppState,l:PhoneLine,t:Trial):Record {
                 TrialStep.INVITE->{Section("보이는 ARS 문자 발송 시험");Hint("실제 문자를 발송하지 않습니다. 발송 성공 시험 후에만 전화 종료 상태로 바뀝니다.");Primary("문자 발송 성공 시험 · 전화 종료"){trial=Switchboard.sms(t,true)};Secondary("발송 실패 시험 · 전화 유지"){trial=Switchboard.sms(t,false)}}
                 TrialStep.SMS_SENT->{Badge("전화 종료 · 문자 발송 성공 시험");Primary("보이는 ARS 상담 열기"){consult(t)}}
                 TrialStep.SMS_FAILED->{Badge("발송 실패 · 전화 유지");Primary("메시지 접수"){route(Decision(Action.MESSAGE),t)};Secondary("다시 ARS 메뉴"){route(Decision(Action.MENU),t)}}
+                TrialStep.VIDEO->{
+                    Badge("영상 상담 시험");Text("실제 전화에서는 이때 상대방에게 주소가 문자로 가고, 나에게 ‘얼굴 보이며 이어받기’ 알림이 뜹니다.")
+                    Hint("여기서는 문자를 보내지 않습니다. 아래에서 주소를 만들어 다른 기기로 직접 열어 볼 수 있습니다.")
+                    Primary("영상 상담 화면 열기"){nav.go("face")}
+                    Secondary("내가 못 받은 상황 시험"){if(s.crew(t.decision.crewId)?.operational==true)route(Decision(Action.CREW,t.decision.crewId,Method.PHONE),t) else route(Decision(Action.MESSAGE),t)}
+                }
                 TrialStep.CONSULT->{Text(s.crew(t.decision.crewId)?.live?.profile?.name.orEmpty());Badge("전화 유지 · 음성 응대 시험");Primary("크루 상담 시작"){consult(t)}}
                 TrialStep.MESSAGE,TrialStep.HUMAN->{
                     val human=t.step==TrialStep.HUMAN

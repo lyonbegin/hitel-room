@@ -8,7 +8,15 @@
     <uses-permission android:name="android.permission.CALL_PHONE"/>
     <uses-permission android:name="android.permission.READ_CALL_LOG"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Video consultation: the owner's face, and the address by text message. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.SEND_SMS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <queries>
         <package android:name="com.samsung.android.incallui"/>
         <package android:name="com.samsung.android.dialer"/>
@@ -34,6 +42,9 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/call_accessibility"/>
         </service>
         <service android:name="app.hitel.speakeronly.RecordingSttService" android:exported="false" android:process=":recording_stt"/>
+        <service android:name=".FaceService" android:exported="false" android:foregroundServiceType="camera"/>
+        <!-- The mask needs ARCore; the video works without it. -->
+        <meta-data android:name="com.google.ar.core" android:value="optional"/>
         <receiver android:name=".CallActions" android:exported="false"/>
         <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>

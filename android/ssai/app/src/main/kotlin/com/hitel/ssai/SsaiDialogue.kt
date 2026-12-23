@@ -76,7 +76,7 @@ object SsaiDialogue {
         if(t.key=="ars"){
             val line=s.lines.find{it.id==t.target}?:return reply("현재 연결할 수 없습니다.")
             val digit=(value.ifBlank{q.removeSuffix("번")}).toIntOrNull()
-            val item=line.assignments.find{it.digit==digit||q.contains(it.title)&&it.title.isNotEmpty()}
+            val item=line.assignments.filter{!it.video}.find{it.digit==digit||q.contains(it.title)&&it.title.isNotEmpty()}
             return if(item!=null)advisor(item.crewId) else reply("연결할 메뉴 번호를 선택해 주세요.")
         }
         if(t.comparison&&!c.stopped&&c.choiceStatus!="체험 완료"){

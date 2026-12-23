@@ -49,6 +49,11 @@ object CallCenter:CallHost {
     private var caller="";private var callerAt=0L
     private var cloud:CloudReplyEngine?=null
 
+    /** The number of the call the owner is on in person, empty when unknown. Video can be added to it. */
+    var ownCall by mutableStateOf<String?>(null);private set
+    private var offhook=false
+    // The AI needs a moment to take a call; only then is it clear that the owner is talking.
+    private val ownCallCheck=Runnable{if(offhook&&live==null&&!CallAccessibilityService.holdsCall()){ownCall=caller;FaceCall.offer(app,callerName(),caller)}}
     @JvmStatic fun host(context:Context):CallHost {start(context);return this}
     @Synchronized fun start(context:Context) {
         if(started)return
@@ -58,6 +63,10 @@ object CallCenter:CallHost {
         val receiver=object:BroadcastReceiver(){
             @Suppress("DEPRECATION") override fun onReceive(c:Context,i:Intent){
                 if(i.action!=TelephonyManager.ACTION_PHONE_STATE_CHANGED)return
+                when(i.getStringExtra(TelephonyManager.EXTRA_STATE)){
+                    TelephonyManager.EXTRA_STATE_OFFHOOK->if(!offhook){offhook=true;main.postDelayed(ownCallCheck,3500)}
+                    TelephonyManager.EXTRA_STATE_IDLE->{offhook=false;main.removeCallbacks(ownCallCheck);ownCall=null;FaceCall.withdraw(app);FaceCall.close()}
+                }
                 val n=i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
                 if(!n.isNullOrBlank()){caller=n;callerAt=SystemClock.uptimeMillis()}
             }
@@ -179,9 +188,21 @@ object CallCenter:CallHost {
     }
     override fun request(history:List<CallConversation.Message>):ReplyRequest {
         val said=history.lastOrNull()?.content.orEmpty()
+        desk?.let{it.route(said);if(it.video)video(it)}
         val system=desk?.prompt(said)?:CallTalk.outgoingPrompt(offer?:CallOffer())
         // Bytes bound tokens from above; the on-phone model holds 8192 tokens.
         return ReplyRequest.of(system,history,if(CallPrefs.local(app))16000 else 60000)
+    }
+    /** The caller chose the video on the menu: the address goes out by itself and the owner is asked to come. */
+    private fun video(d:CallDesk){
+        val l=live?:return
+        if(FaceCall.state==null){
+            if(d.link!=LinkSent.NO)return
+            val trouble=FaceCall.start(app,l.who,caller,true)
+            if(trouble==null)FaceCall.send()
+            FaceCall.ask(app,l.who)
+        }
+        d.link=FaceCall.state?.takeIf{it.number.isNotEmpty()}?.sent?.takeIf{it!=LinkSent.NO}?:LinkSent.FAILED
     }
     override fun interpret(raw:String):CallHost.Line {
         val s=CallTalk.spoken(raw)
@@ -214,9 +235,11 @@ object CallCenter:CallHost {
         val number=Switchboard.number(caller)
         caller=""
         val who=if(number==null||l.who==CallTalk.pretty(number))l.who else l.who+" · "+CallTalk.pretty(number)
-        val pending=d?.pending==true||l.stuck
+        FaceCall.withdraw(app);FaceCall.close()
+        val missed=d?.video==true&&!l.owner
+        val pending=d?.pending==true||l.stuck||missed
         val r=Record(lineId=from?.id.orEmpty(),crewId=d?.crewId.orEmpty(),crewName=d?.profile?.name.orEmpty(),caller=who,channel=Record.INCOMING,time=began,
-            version=d?.crew?.live?.number?:0,turns=l.lines,status=when{d?.wantsHuman==true->"직접 연락 요청";pending->"확인 필요";else->"응대 완료"},pending=pending,closed=!pending,consent=d?.wantsMessage==true)
+            version=d?.crew?.live?.number?:0,turns=l.lines,status=when{missed->"영상 상담 요청";d?.video==true->"영상 상담";d?.wantsHuman==true->"직접 연락 요청";pending->"확인 필요";else->"응대 완료"},pending=pending,closed=!pending,consent=d?.wantsMessage==true)
         store.update{it.putRecord(r)}
         if(!CallPrefs.local(app)&&l.lines.any{it.role=="user"})worker.execute{
             val text=runCatching{CallAi.complete(app,CallTalk.incomingSummary,listOf("user" to CallTalk.transcript(l.lines,"상대방")),40000)}.getOrNull()?.trim().orEmpty()
@@ -246,6 +269,8 @@ object CallCenter:CallHost {
     override fun engineUnavailable(code:String) {
         if(live==null&&CallPrefs.live(app))notice("","phoneSetup","전화 응대가 멈췄어요",if(code=="KEY")"AI 연결 키를 확인해 주세요." else "통화 모델을 불러오지 못했어요. 설정에서 확인해 주세요.")
     }
+    /** Show the owner first: the call screen comes to the front next, and from behind it no camera can be opened. */
+    fun takeOverWithFace(){FaceCall.show();FaceCall.withdraw(app);takeOver()}
     fun takeOver(){CallAccessibilityService.takeOver();live?.let{show(it.copy(owner=true,stuck=false))}}
     fun hangUp()=CallAccessibilityService.hangUp()
 
@@ -285,6 +310,6 @@ object CallCenter:CallHost {
 class CallActions:BroadcastReceiver(){
     override fun onReceive(context:Context,intent:Intent){
         CallCenter.start(context)
-        when(intent.action){"take"->CallCenter.takeOver();"hang"->CallCenter.hangUp()}
+        when(intent.action){"take"->CallCenter.takeOver();"hang"->CallCenter.hangUp();"face-stop"->FaceCall.close()}
     }
 }

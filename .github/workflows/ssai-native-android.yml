@@ -35,6 +35,10 @@ jobs:
         working-directory: android/ssai
         run: |
           python3 verify_port.py
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: android/ssai/face/engine/go.sum
       # Outputs of the last build, so only changed files are compiled again. Saved before the owner's key is used.
       - uses: actions/cache/restore@v4
         with:
@@ -259,3 +263,45 @@ jobs:
             instrumentation-gemma.txt
             gemma-log.txt
             evidence/*.png
+
+  # The camera of an emulated phone, watched in a real Chrome through the relay.
+  face:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[face]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.configured == 'true' && 'SSAI-native-debug' || 'SSAI-native-compile-only' }}
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: SSAI-native-instrumentation
+          path: test-apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          npm install --no-save --prefix android/ssai/face/test playwright-core@1.56.0
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated -no-snapshot
+          script: |
+            adb install -r apk/SSAI_Native_Debug.apk
+            adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
+            android/ssai/face/test/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SSAI-face-evidence
+          path: |
+            android/ssai/face/test/*.png
+            android/ssai/face/test/*.txt
+            android/ssai/face/test/relay.log
+            android/ssai/face/test/evidence/*.png
