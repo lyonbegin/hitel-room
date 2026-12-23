@@ -30,7 +30,7 @@ import kotlin.math.*
 private val leaf=Color(0xFF00836C)
 private val mute=Color(0xFF5E6873)
 private val hair=Color(0xFFE6EAEC)
-private val soft=Color(0xFFF4F6F7)
+private val pale=Color(0xFFF4F6F7)
 private val sun=Color(0xFFF7D774)
 /** 낱말 중간에서 줄이 바뀌지 않게 한다 */
 private val whole=androidx.compose.ui.text.TextStyle(lineBreak=LineBreak(LineBreak.Strategy.Simple,LineBreak.Strictness.Normal,LineBreak.WordBreak.Phrase))
@@ -83,7 +83,7 @@ private fun DrawScope.art(kind:String,ink:Color,pop:Color){
         if(more.isNotEmpty())Text(more,Modifier.clip(CircleShape).clickable(onClick=go).padding(horizontal=10.dp,vertical=6.dp),fontSize=14.sp,color=mute,fontWeight=FontWeight.Medium)
     }
 }
-@Composable private fun Chip(text:String,on:Boolean,tag:String,color:Color=leaf,go:()->Unit)=Text(text,Modifier.clip(CircleShape).background(if(on)color else soft).clickable(onClick=go).testTag(tag).semantics{selected=on}.padding(horizontal=15.dp,vertical=10.dp),fontSize=15.sp,lineHeight=20.sp,fontWeight=if(on)FontWeight.Bold else FontWeight.Medium,color=if(on)Color.White else ink,maxLines=1)
+@Composable private fun Chip(text:String,on:Boolean,tag:String,color:Color=leaf,go:()->Unit)=Text(text,Modifier.clip(CircleShape).background(if(on)color else pale).clickable(onClick=go).testTag(tag).semantics{selected=on}.padding(horizontal=15.dp,vertical=10.dp),fontSize=15.sp,lineHeight=20.sp,fontWeight=if(on)FontWeight.Bold else FontWeight.Medium,color=if(on)Color.White else ink,maxLines=1)
 @Composable private fun Badge(text:String,color:Color=leaf){Text(text,Modifier.background(color.copy(alpha=.11f),RoundedCornerShape(5.dp)).padding(horizontal=7.dp,vertical=2.dp),fontSize=12.sp,lineHeight=17.sp,fontWeight=FontWeight.SemiBold,color=color,maxLines=1)}
 @Composable private fun Heart(vm:TutorModel,b:StoreBook,modifier:Modifier=Modifier){
     val s=vm.explore.store;val on=b.key in s.likes
@@ -109,7 +109,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
     val keyboard=LocalSoftwareKeyboardController.current
     fun run(){if(q.isNotBlank()){keyboard?.hide();go(q.trim())}}
     BasicTextField(q,{q=it.take(60)},modifier.testTag("store-query"),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(fontSize=16.sp,color=ink),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={run()}),decorationBox={inner->
-        Row(Modifier.fillMaxWidth().height(48.dp).background(soft,CircleShape).padding(start=18.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().height(48.dp).background(pale,CircleShape).padding(start=18.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.weight(1f),contentAlignment=Alignment.CenterStart){if(q.isEmpty())Text(hint,fontSize=15.sp,color=mute,maxLines=1,overflow=TextOverflow.Ellipsis);inner()}
             IconButton({run()},Modifier.testTag("store-search")){Icon(Icons.Outlined.Search,"검색",tint=ink)}
         }})
