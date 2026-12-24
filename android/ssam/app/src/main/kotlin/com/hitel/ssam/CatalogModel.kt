@@ -245,6 +245,7 @@ class Explore(private val app:Application){
     val catalog by lazy{Catalog(app)}
     private val shop=lazy{Store(app)}
     val store by shop
+    val exams=Exams()
     val storeOpen get()=shop.isInitialized()
     val pages=mutableStateListOf<String>()
     var menu by mutableStateOf(false)

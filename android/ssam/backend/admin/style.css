@@ -62,7 +62,7 @@ table{overflow-wrap:break-word}td{min-width:52px}
 .gap{margin-top:20px}.under{margin:12px 0 22px}.end{justify-content:flex-end}.warnt{color:var(--warn)}
 .drop{border:2px dashed var(--line);border-radius:14px;background:var(--card);padding:30px 16px;text-align:center}.drop p{margin-bottom:6px}.drop button{margin-top:8px}.drop.over{border-color:var(--main);background:var(--tint)}
 .pick{margin:0 0 12px}.pick select{width:auto;max-width:190px}
-select.todo{border-color:var(--warn);background:var(--warntint)}
+select.todo,input.todo{border-color:var(--warn);background:var(--warntint)}
 .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
 .row.between>.fname,.row.between>.grow{flex:1 1 0}
 .cmd{margin:14px 0}.cmd p{margin:2px 0}

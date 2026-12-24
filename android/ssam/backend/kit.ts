@@ -35,7 +35,7 @@ export async function body(req: Request, max = 200_000): Promise<any> {
   throw bad("형식이 맞지 않아요");
 }
 
-export const FLAGS = { signup: "회원가입", store: "쌤 책방", together: "함께", mission: "용돈미션", makebook: "새 책 만들기" };
+export const FLAGS = { signup: "회원가입", store: "쌤 책방", exam: "학교 족보", together: "함께", mission: "용돈미션", makebook: "새 책 만들기" };
 const defaults: Record<string, any> = {
   ai: { default_on: true, model: "gpt-6-luna", daily_limit: 100, providers: { openai: true, claude: true, gemini: true, gemma: true } },
   app: { closed: false, closed_note: "", flags: Object.fromEntries(Object.keys(FLAGS).map((k) => [k, true])) },

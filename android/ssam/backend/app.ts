@@ -3,6 +3,7 @@ import { sql, reply, Stop, bad, sha, token, js, text, slow, calm, body, setting,
 import { shelf } from "./store";
 import { coverUrl } from "./covers";
 import { appFile } from "./files";
+import { app as exams } from "./exams";
 
 type Me = { id: string; login: string; name: string; hash: string };
 const DAYS = 90;
@@ -81,6 +82,7 @@ export async function app(req: Request, path: string, ip: string): Promise<Respo
       slow("file:" + ip, 60, 60);
       return reply(await appFile(text(new URL(req.url).searchParams.get("doc"), 100)));
     }
+    case "GET /v1/exams/schools": case "GET /v1/exams": case "GET /v1/exams/file": case "GET /v1/exams/cover": return reply(await exams(at, new URL(req.url).searchParams, ip));
     case "GET /v1/shelf": {
       if (!(await setting("app")).flags.store) throw new Stop(403, "책방이 잠시 쉬고 있어요");
       const s = await shelf();

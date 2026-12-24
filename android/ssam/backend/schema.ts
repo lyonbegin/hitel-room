@@ -47,5 +47,12 @@ create index if not exists uploads_same on ssam.uploads(name,size);
 alter table ssam.books add column if not exists share boolean not null default false;
 create table if not exists ssam.covers(doc text primary key, book_id int not null, rank int not null, key text not null, status text not null default 'sending', note text not null default '', tried int not null default 0, at timestamptz not null default now());
 create index if not exists covers_book on ssam.covers(book_id,status);
+create sequence if not exists ssam.exam_seq;
+-- 학교 족보. status: sending 올리는 중, wait 분류 확인 전, done 목록에 있음. 파일은 버킷의 zocbo/<no>.pdf
+create table if not exists ssam.exams(no text primary key, title text not null default '', school text not null default '', region text not null default '', level text not null default '', grade text not null default '', term text not null default '', kind text not null default '', subject text not null default '', year int, questions int,
+  file_name text not null default '', file_size bigint not null default 0, file_tag text not null default '', cover text not null default '', status text not null default 'sending', visible boolean not null default true, source text not null default '', at timestamptz not null default now());
+create index if not exists exams_school on ssam.exams(school,region,level) where status='done';
+create index if not exists exams_status on ssam.exams(status,at);
+create index if not exists exams_file on ssam.exams(file_name,file_size);
 create table if not exists ssam.upload_tokens(hash text primary key, admin text not null, expires_at timestamptz not null);
 `;

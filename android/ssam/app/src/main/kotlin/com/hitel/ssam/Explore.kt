@@ -61,9 +61,9 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
             "rank"->RankPage(vm)
             "results"->Results(vm)
             "my-books"->MyBooks(vm)
-            "school"->SchoolHome(vm)
-            "school-papers"->SchoolPapers(vm)
-            "exam-detail"->ExamDetail(vm)
+            "school"->if(vm.explore.example)SchoolHome(vm) else if(Cloud.on("exam"))ExamHome(vm) else Resting(vm,"학교 족보",true)
+            "school-papers"->if(vm.explore.example)SchoolPapers(vm) else ExamHome(vm)
+            "exam-detail"->if(vm.explore.example)ExamDetail(vm) else ExamHome(vm)
             "scope"->Scope(vm)
             "exam-compose"->Compose_(vm)
             "academy-detail"->CourseDetail(vm)
@@ -87,7 +87,7 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
             "personal-unit"->PersonalUnit(vm)
             "personal-help"->PersonalHelp(vm)
             "my-class"->MyClass(vm)
-            else->if(page.startsWith("settings"))SettingsScreens(vm,page) else if(page.startsWith("store"))StoreScreens(vm,page) else FindCourses(vm)
+            else->if(page.startsWith("school-of:"))ExamSchoolPage(vm,page.substringAfter(':')) else if(page.startsWith("exam:"))ExamPage(vm,page.substringAfter(':')) else if(page.startsWith("settings"))SettingsScreens(vm,page) else if(page.startsWith("store"))StoreScreens(vm,page) else FindCourses(vm)
         }
     }
 }
@@ -302,7 +302,8 @@ internal fun LazyListScope.shelfBlock(vm:TutorModel,matched:List<KCourse>,subjec
             books.forEach{BookRow(vm,it)}
             if(books.isEmpty())Empty("일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.")
         }}
-        if(s.type=="전체"||s.type==(if(x.example)"학교 시험 족보" else "학교 시험 족보"))item{Block("학교 시험 자료 ${exams.size}개"){
+        if(!x.example&&(s.type=="전체"||s.type=="학교 시험 족보"))item{Block("학교 족보"){TextLink(if(s.query.isBlank())"학교 족보에서 찾기 ›" else "학교 족보에서 '${s.query}' 찾기 ›"){x.exams.query=s.query;vm.page("school")}}}
+        if(x.example&&(s.type=="전체"||s.type=="학교 시험 족보"))item{Block("학교 시험 자료 ${exams.size}개"){
             exams.forEach{PaperRow(vm,it,false)}
             if(exams.isEmpty())Empty("일치하는 자료가 없어요. 검색어나 필터를 바꿔 주세요.")
         }}

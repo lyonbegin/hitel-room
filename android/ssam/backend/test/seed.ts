@@ -19,8 +19,14 @@ await give(BASE, token, [...new Set<string>([docs[0], ...shelf.items.slice(9, 20
 const found = await (await fetch(BASE + "/admin/api/books?q=" + encodeURIComponent(title), { headers: { cookie } })).json() as any;
 const book = found.rows.find((b: any) => b.id === item[1]);
 await adm("PUT", "/books/" + book.id, { ...book, share: true });
+// 학교 족보 몇 장
+const exam = async (path: string, data: unknown) => (await fetch(BASE + "/v1/bulk/exams/" + path, { method: "POST", headers: { authorization: "Bearer " + token }, body: JSON.stringify(data) })).json() as any;
+const papers = [[2025, "2", "기말", "수학", "2"], [2025, "1", "중간", "수학", "2"], [2024, "2", "기말", "수학", "2"], [2025, "1", "중간", "영어", "2"], [2025, "1", "기말", "국어", "3"]].map(([year, term, kind, subject, grade], i) => ({ no: String(15071500 + i), name: `${15071500 + i}.pdf`, size: tinyPdf().length, title: `한빛중 ${year} ${subject}`, school: "한빛중학교", region: "서울", level: "중학교", grade, term, kind, subject, year, questions: 25 }));
+papers.push({ ...papers[0], no: "15071590", name: "15071590.pdf", school: "강서고등학교", level: "고등학교" });
+for (const f of (await exam("sign", { files: papers })).files) await fetch(f.url, { method: "PUT", body: tinyPdf() });
+if ((await exam("done", { nos: papers.map((p) => p.no) })).n !== 6) throw Error("exams");
 await adm("PUT", "/store/text", { key: "name", value: "연동 책방" });
 await adm("POST", "/notices", { title: "연동 공지", body: "서버에서 온 글이에요" });
-await adm("PUT", "/app", { closed: false, flags: { signup: true, store: true, together: false, mission: true, makebook: true } });
+await adm("PUT", "/app", { closed: false, flags: { signup: true, store: true, exam: true, together: false, mission: true, makebook: true } });
 for (let i = 0; ; i++) { const o = await (await fetch(BASE + "/admin/api/store", { headers: { cookie } })).json() as any; if (o.covers.ok > 0 && !o.covers.checking) break; if (i > 300) throw Error("cover"); await Bun.sleep(200); }
 console.log("시험 자료를 넣었어요");

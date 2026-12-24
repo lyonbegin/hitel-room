@@ -110,6 +110,7 @@ const PAGES = {
       o.books ? card("문구", o.texts.map((t) => { const i = h("input", { value: t.value }); return h("div.row", {}, h("div.grow", {}, F(t.key, i)), can("editor") && h("button", { onclick: act(() => api("PUT", "/store/text", { key: t.key, value: i.value }), "저장했어요") }, "저장")); })) : null];
   }],
   files: ["책 파일", filesPage],
+  exams: ["학교 족보", examsPage],
   labels: ["책 이름표", async () => { const o = await api("GET", "/labels"); return [card("", h("p.soft", {}, "고객이 정체불명 책에 붙인 이름표예요. 승인하면 모든 고객의 책방에 반영돼요."), table(["제안한 이름", "분류", "고객", "상태", ""], o.rows.map((r) => [h("div", {}, r.title, h("div.soft.small", {}, "지금: " + (r.now_title || "없음"))), `${r.course_name || r.course} · ${r.subject_name || r.subject}`, r.login || "-", r.status === "open" ? tag("확인 전", "warn") : r.status === "done" ? tag("승인", "ok") : tag("거절"), r.status === "open" && can("editor") && h("div.row", {}, h("button.main", { onclick: act(async () => { await api("PUT", "/labels/" + r.id, { status: "done" }); show(); }, "승인했어요") }, "승인"), h("button", { onclick: act(async () => { await api("PUT", "/labels/" + r.id, { status: "no" }); show(); }, "거절했어요") }, "거절"))])))]; }],
   app: ["앱 버전·기능", async () => {
     const o = await api("GET", "/app"), fs = Object.fromEntries(Object.keys(flags).map((k) => [k, box(o.set.flags[k])])), closed = box(o.set.closed), note = h("input", { value: o.set.closed_note, placeholder: "예) 오후 3시까지 점검해요" });
@@ -169,11 +170,12 @@ function paint(j) {
     bar, h("div.small.soft", {}, j.state === "go" ? `${p}% · ${size(j.sent)} / ${size(j.file.size)}` : [STATE[j.state], j.note].filter(Boolean).join(" · ")));
 }
 const set = (j, state, note = "") => { j.state = state; j.note = note; paint(j); };
-function take(files) {
+const LANE = { books: "/files", exams: "/exams" };
+function take(files, lane = "books") {
   if (!can("editor")) return toast("보기만 할 수 있는 계정이에요");
   for (const f of files) {
-    if (jobs.some((j) => j.file.name === f.name && j.file.size === f.size && !["fail", "stop", "no"].includes(j.state))) continue;
-    const j = { file: f, state: "wait", sent: 0, tries: 0, note: "", el: h("div.job", {}) }; jobs.push(j); paint(j);
+    if (jobs.some((j) => j.lane === lane && j.file.name === f.name && j.file.size === f.size && !["fail", "stop", "no"].includes(j.state))) continue;
+    const j = { lane, file: f, state: "wait", sent: 0, tries: 0, note: "", el: h("div.job", {}) }; jobs.push(j); paint(j);
   }
   trayFolded = false; drawTray(); pump();
 }
@@ -181,11 +183,11 @@ let asking = false;
 /** 임시 주소는 여러 개씩 받고, 파일은 세 개씩 같이 보낸다 */
 async function pump() {
   if (asking) return;
-  const need = jobs.filter((j) => j.state === "wait" && !j.plan).slice(0, 40);
+  const head = jobs.find((j) => j.state === "wait" && !j.plan), need = head ? jobs.filter((j) => j.state === "wait" && !j.plan && j.lane === head.lane).slice(0, 40) : [];
   if (need.length) {
     asking = true;
     try {
-      const o = await api("POST", "/files/sign", { files: need.map((j) => ({ name: j.file.name, size: j.file.size })) });
+      const o = await api("POST", LANE[head.lane] + "/sign", { files: need.map((j) => ({ name: j.file.name, size: j.file.size })) });
       need.forEach((j, i) => { const p = o.files[i]; if (j.state !== "wait") return; if (p.state === "put") j.plan = p; else set(j, p.state === "have" ? "have" : "no", p.note); });
     } catch (e) { need.forEach((j) => j.state === "wait" && set(j, "fail", e.message)); }
     asking = false; drawTray(); onSent?.();
@@ -203,7 +205,7 @@ function send(j) {
   x.onload = async () => {
     if (x.status !== 200) return wrong(`버킷이 ${x.status}로 답했어요`);
     set(j, "end");
-    try { const r = await api("POST", "/files/done", { id: j.plan.id }); set(j, r.status === "done" ? "done" : "check", r.status === "done" ? "문서 " + j.plan.doc : r.note); } catch (e) { return wrong(e.message); }
+    try { const r = await api("POST", LANE[j.lane] + "/done", { id: j.plan.id }); set(j, r.status === "done" ? "done" : "check", r.status === "done" ? (j.lane === "exams" ? "" : "문서 " + j.plan.doc) : r.note); } catch (e) { return wrong(e.message); }
     drawTray(); onSent?.(); pump();
   };
   x.send(j.file);
@@ -291,7 +293,68 @@ async function filesPage() {
   return [!o.ready && h("div.notice", {}, "버킷이 서버에 연결되지 않아 파일을 올릴 수 없어요."), can("editor") && zone, h("div.row.between.under", {}, info, can("editor") && h("button", { onclick: act(commandDialog) }, "대량 올리기 명령")), title, bulk, none, listEl];
 }
 
-const MENU = ["home", "accounts", "devices", "ai", "files", "store", "labels", "app", "notices", "tickets", "errors", "admins", "audit"];
+// ---- 학교 족보: 책 파일과 같은 방식으로 올리고, 확인하고, 관리한다
+const LV = ["초등", "중등", "고등"], tail = (v, t) => (/^\d+$/.test(v || "") ? v + t : v || "");
+const examName = (r) => [r.year && r.year + "년", tail(r.grade, "학년"), tail(r.term, "학기"), r.kind, r.subject].filter(Boolean).join(" ");
+function examForm(r) {
+  const f = { school: h("input", { value: r.school }), region: h("input", { value: r.region, placeholder: "예) 서울" }), level: pick([["", "골라 주세요"], ...LV.map((x) => [x, x]), ...(r.level && !LV.includes(r.level) ? [[r.level, r.level]] : [])], r.level), grade: h("input", { value: r.grade, placeholder: "예) 2" }), term: h("input", { value: r.term, placeholder: "예) 1" }), kind: h("input", { value: r.kind, placeholder: "예) 중간" }), subject: h("input", { value: r.subject }), year: h("input", { type: "number", value: r.year ?? "", placeholder: "예) 2025" }), title: h("input", { value: r.title }) };
+  const el = h("div.two", {}, F("학교", f.school), F("지역", f.region), F("학교 종류", f.level), F("학년", f.grade), F("학기", f.term), F("시험", f.kind), F("과목", f.subject), F("연도", f.year), F("시험지 이름", f.title));
+  const values = () => ({ no: r.no, questions: r.questions, ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])) }), full = () => ["school", "level", "grade", "subject", "year"].every((k) => f[k].value.trim());
+  const mark = () => { for (const k of ["school", "level", "grade", "subject", "year"]) f[k].classList.toggle("todo", !f[k].value.trim()); }; el.addEventListener("input", mark); mark();
+  return { f, el, values, full };
+}
+async function examCommand() {
+  const o = await api("POST", "/files/command", {}); o.url = o.url.replace(/bulk\.py$/, "exams.py");
+  dialog("족보 한꺼번에 올리기", h("p", {}, "족보 DB와 PDF가 있는 컴퓨터에 붙여 넣으세요. PDF가 실제로 있는 시험지만 골라 버킷으로 바로 올려요. 원본은 읽기만 해요."),
+    h("h2.gap", {}, "1. 먼저 10개만 올려 보기"), commands(o, { SSAM_LIMIT: "10" }), h("h2.gap", {}, "2. 모두 올리기"), commands(o),
+    h("ul.small", {}, h("li", {}, "DB는 D:\\SSAM_DB\\ssam.sqlite, PDF는 D:\\ReadFlow_PDF와 Z:\\ReadFlow_PDF에서 찾아요. DB가 거기 없으면 파일을 끌어다 놓으라고 물어봐요."), h("li", {}, "모두 올리기 전에 개수와 전체 용량을 보여 주고 물어봐요. 버킷 요금은 용량만큼 나와요."), h("li", {}, "끊기거나 하루가 지나면 명령을 새로 복사해 다시 실행하세요. 올라간 것은 건너뛰어요.")), secret());
+}
+async function examsPage() {
+  let o = await api("GET", "/exams/state"); const cards = new Map(), edits = can("editor");
+  const input = h("input", { type: "file", multiple: true, accept: ".pdf", hidden: true, onchange: () => { take([...input.files], "exams"); input.value = ""; } });
+  const zone = h("div.drop", {}, h("p", {}, h("b", {}, "시험지 PDF나 폴더를 여기에 끌어다 놓으세요")), h("p.soft.small", {}, "한 개도, 여러 개도 돼요. 이름에 학교, 연도, 학년, 과목이 있으면 분류를 채워 드려요."), h("button.main", { onclick: () => input.click() }, "시험지 고르기"), input);
+  for (const t of ["dragenter", "dragover"]) zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add("over"); });
+  zone.addEventListener("dragleave", (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("over"); });
+  zone.addEventListener("drop", async (e) => { e.preventDefault(); zone.classList.remove("over"); take(await dropped(e.dataTransfer), "exams"); });
+  // 지금 있는 것
+  const now = h("div", {});
+  const cell = (t, v, s) => h("div.card", {}, h("div.soft.small", {}, t), h("div.num", {}, v), s && h("div.soft.small", {}, s));
+  const drawNow = () => now.replaceChildren(h("div.grid", {}, cell("올라온 시험지", n(o.n), o.hidden ? `숨김 ${n(o.hidden)}개` : o.at ? "마지막 " + when(o.at) : ""), cell("학교", n(o.schools)), cell("버킷 용량", size(o.bytes)), cell("PC에서 올릴 수 있는 것", o.pc ? n(o.pc.ready) : "-", o.pc ? `${size(o.pc.bytes)} · ${when(o.pc.at)} 확인` : "올리기 명령을 돌리면 나와요")),
+    o.pc && Object.keys(o.pc.skip).length ? h("p.soft.small", {}, `PC의 시험지 ${n(o.pc.exams)}개 가운데 올리지 않는 것: ` + Object.entries(o.pc.skip).map(([k, v]) => `${k} ${n(v)}개`).join(", ")) : "");
+  // 확인할 것
+  const title = h("h2", {}), bulk = h("div.row.pick", {}), all = box(false), listEl = h("div", {}), chosen = () => [...cards.values()].filter((c) => c.on.checked);
+  const put = async (cs) => { const ok = cs.filter((c) => c.full()); if (!ok.length) throw Error("학교, 학교 종류, 학년, 과목, 연도를 모두 적어 주세요"); const r = await api("POST", "/exams/confirm", { rows: ok.map((c) => c.values()) }); toast(`${n(r.n)}개를 족보에 넣었어요` + (ok.length < cs.length ? `. ${cs.length - ok.length}개는 빈칸을 더 채워 주세요` : "")); await load(); browse.reload(); };
+  const away = (nos, then) => sure("시험지를 지울까요?", `${n(nos.length)}개를 목록과 버킷에서 지워요. 되돌리려면 다시 올려야 해요. PC의 원본은 그대로예요.`, "지우기", async () => { const r = await api("POST", "/exams/drop", { nos }); toast(`${n(r.n)}개를 지웠어요`); await then(); });
+  function count() {
+    const cs = chosen(), fill = (label, k) => { const i = h("input", { placeholder: label + " 모두 바꾸기", "aria-label": "고른 시험지의 " + label, onchange: () => { for (const c of cs) { c.f[k].value = i.value; c.el.dispatchEvent(new Event("input")); } } }); return i; };
+    bulk.hidden = !cards.size;
+    bulk.replaceChildren(h("label.c", {}, all, cs.length ? `${cs.length}개 고름` : "모두 고르기"), ...(cs.length ? [fill("학교", "school"), fill("지역", "region"), fill("과목", "subject"), fill("연도", "year"), h("button", { onclick: () => away(cs.map((c) => c.no), load) }, "지우기"), h("button.main", { onclick: act(() => put(cs)) }, `${cs.length}개 넣기`)] : []));
+  }
+  all.addEventListener("change", () => { for (const c of cards.values()) c.on.checked = all.checked; count(); });
+  function drawWait() {
+    const ids = new Set(o.waiting.map((r) => r.no));
+    for (const [no, c] of cards) if (!ids.has(no)) { c.card.remove(); cards.delete(no); }
+    for (const r of o.waiting) if (!cards.has(r.no)) { const c = { no: r.no, on: box(false), ...examForm(r) }; c.on.setAttribute("aria-label", r.file_name + " 선택"); c.on.addEventListener("change", count);
+      c.card = card("", h("div.row.between", {}, h("label.c.grow", {}, c.on, h("b.fname", { title: r.file_name }, r.file_name)), h("span.small.soft", {}, size(r.size))), c.el, edits && h("div.row.end", {}, h("button", { onclick: () => away([r.no], load) }, "지우기"), h("button.main", { onclick: act(() => put([c])) }, "족보에 넣기"))); cards.set(r.no, c); listEl.append(c.card); }
+    title.textContent = `확인할 시험지 ${n(o.wait)}개`; title.hidden = !cards.size; if (!cards.size) all.checked = false; count();
+  }
+  async function load() { o = await api("GET", "/exams/state"); drawNow(); drawWait(); }
+  // 올라온 목록
+  const names = { region: "지역", level: "학교 종류", grade: "학년", subject: "과목", year: "연도" }, sel = new Map(), act2 = h("div.row.pick", {});
+  const filters = [...Object.entries(names).map(([k, t]) => [k, pick([["", "모든 " + t], ...o.facets[k].filter((x) => x.v).map((x) => [x.v, `${k === "grade" ? tail(x.v, "학년") : x.v} (${n(x.n)})`])], "")]), ["visible", pick([["", "보임·숨김"], ["yes", "보임"], ["no", "숨김"]], "")]];
+  const edit = (r) => { const f = examForm(r), v = box(r.visible), d = dialog("시험지 수정", h("p", {}, h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, `PDF 열기 (${size(r.size)})`), h("span.soft.small", {}, ` · 번호 ${r.no}`)), h("form", { onsubmit: act(async () => { await api("PUT", "/exams/no/" + encodeURIComponent(r.no), { ...f.values(), visible: v.checked }); d.close(); toast("저장했어요"); browse.reload(); }) }, f.el, C("앱에 보이기", v), edits && h("div.row.between", {}, h("button.danger", { type: "button", onclick: () => away([r.no], async () => { d.close(); await load(); browse.reload(); }) }, "지우기"), h("button.main", {}, "저장")))); };
+  const browse = list("/exams", "학교, 시험지 이름, 번호", (rows) => {
+    sel.clear(); const boxes = rows.map((r) => { const b = box(false); b.setAttribute("aria-label", r.school + " " + examName(r) + " 선택"); b.addEventListener("click", (e) => e.stopPropagation()); b.addEventListener("change", () => { b.checked ? sel.set(r.no, r) : sel.delete(r.no); tools(); }); return b; });
+    const every = box(false); every.addEventListener("change", () => { boxes.forEach((b, i) => { b.checked = every.checked; every.checked ? sel.set(rows[i].no, rows[i]) : sel.delete(rows[i].no); }); tools(); });
+    const tools = () => act2.replaceChildren(...(edits && rows.length ? [h("label.c", {}, every, sel.size ? `${sel.size}개 고름` : "이 쪽 모두 고르기"), ...(sel.size ? [h("button", { onclick: act(async () => { await api("POST", "/exams/show", { nos: [...sel.keys()], on: false }); browse.reload(); }, "앱에서 숨겼어요") }, "숨기기"), h("button", { onclick: act(async () => { await api("POST", "/exams/show", { nos: [...sel.keys()], on: true }); browse.reload(); }, "앱에 보여요") }, "보이기"), h("button.danger", { onclick: () => away([...sel.keys()], async () => { await load(); browse.reload(); }) }, "지우기")] : [])] : [])); tools();
+    return h("div", {}, act2, table(["", "학교", "시험", "#문항", "#크기", "상태", "PDF"], rows.map((r, i) => ({ go: () => edit(r), cells: [boxes[i], h("div", {}, r.school, h("div.soft.small", {}, [r.region, r.level].filter(Boolean).join(" · "))), examName(r) || r.title, r.questions ?? "-", size(r.size), r.visible ? tag("보임", "ok") : tag("숨김"), h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, "열기")] })), "조건에 맞는 시험지가 없어요"));
+  }, filters);
+  browse.reload = () => browse.querySelector("form").requestSubmit();
+  onSent = () => load().catch(() => {}); drawNow(); drawWait();
+  return [!o.ready && h("div.notice", {}, "버킷이 서버에 연결되지 않아 파일을 올릴 수 없어요."), now, edits && zone, h("div.row.between.under", {}, h("span.soft.small", {}, "PC의 족보 DB에서 전부 올리려면 명령을 쓰세요."), edits && h("button", { onclick: act(examCommand) }, "한꺼번에 올리기 명령")), title, bulk, listEl, h("h2", {}, "올라온 족보"), browse];
+}
+
+const MENU = ["home", "accounts", "devices", "ai", "files", "store", "exams", "labels", "app", "notices", "tickets", "errors", "admins", "audit"];
 let turn = 0;
 async function show() {
   if (!me) return;

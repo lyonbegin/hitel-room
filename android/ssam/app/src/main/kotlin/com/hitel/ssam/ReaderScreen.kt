@@ -138,7 +138,7 @@ private class PdfPages(file:File){
                     if(cut&&!open)Act("더 보기"){open=true}
                     if(b.kind==BubbleKind.Menu){
                         val s=r.focus
-                        if(s!=null)Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",true){r.remakeHere()}
+                        if(s!=null&&r.book?.from!="exam")Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",true){r.remakeHere()}
                         Act("무슨 뜻이에요?","meaning"){r.ask("이 문장은 무슨 뜻이에요?")}
                         Act("읽어 주기"){vm.withVoice{r.read(s)}}
                         Act("따라 말하기"){mic{r.practice()}}
@@ -202,7 +202,8 @@ private class PdfPages(file:File){
             IconButton({r.pausePlay();vm.voiceSetup=true}){Icon(Icons.Outlined.RecordVoiceOver,"음성 설정")}
             IconButton({vm.openChat()}){Icon(Icons.Outlined.ChatBubbleOutline,"1:1 쌤 대화")}
         }
-        ViewSwitch(vm,r)
+        // 족보는 풀기만 한다. 새 책을 만들지 않는다
+        if(r.book?.from!="exam")ViewSwitch(vm,r)
         HorizontalDivider(color=Color(0xFFE3E4E6))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged{view=it}
             .pointerInput(Unit){awaitEachGesture{

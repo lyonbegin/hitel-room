@@ -4,6 +4,7 @@ import { forget } from "./store";
 import { plan, arrived, waiting, confirm, drop, again, bookFiles } from "./files";
 import { origin } from "./bulk";
 import { tally, uncover } from "./covers";
+import * as exams from "./exams";
 import { signed, bucketOn } from "./bucket";
 
 type Admin = { id: number; login: string; role: "owner" | "editor" | "viewer"; hash: string };
@@ -72,7 +73,7 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
   if (m !== "GET" && path !== "/logout" && path !== "/password") need("editor");
   const id = path.split("/")[2] ?? "";
   const uuid = () => { if (!/^[0-9a-f-]{36}$/.test(id)) throw new Stop(404, "없는 계정이에요"); return id; };
-  const at = m + " " + path.replace(/^(\/(?:accounts|books|sections|labels|notices|tickets|versions|admins))\/[^/]+/, "$1/*");
+  const at = m + " " + path.replace(/^(\/(?:accounts|books|sections|labels|notices|tickets|versions|admins))\/[^/]+/, "$1/*").replace(/^\/exams\/no\/[^/]+/, "/exams/no/*"), examNo = decodeURIComponent(path.split("/")[3] ?? "");
   switch (at) {
     case "POST /logout": await sql`delete from ssam.admin_sessions where hash=${a.hash}`; return reply({ ok: true }, 200, { "set-cookie": cookie("", 0) });
     case "POST /password": {
@@ -206,6 +207,15 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
       await log("대량 올리기 명령 만들기");
       return reply({ token: t, url: origin(req) + "/bulk.py" });
     }
+    // 학교 족보
+    case "GET /exams": return reply(await exams.rows(url.searchParams));
+    case "GET /exams/state": return reply({ ...await exams.state(), waiting: await exams.waiting() });
+    case "POST /exams/sign": return reply({ files: await exams.plan((await body(req)).files, "web") });
+    case "POST /exams/done": return reply(await exams.arrived(text((await body(req)).id, 40)));
+    case "PUT /exams/no/*": { const b = await body(req); await exams.edit(examNo, b); await log("족보 수정", examNo, { school: b.school, title: b.title }); return reply({ ok: true }); }
+    case "POST /exams/confirm": { const l = (await body(req, 1_000_000)).rows; if (!Array.isArray(l) || !l.length || l.length > 200) throw bad("확인할 시험지를 골라 주세요"); for (const r of l) await exams.edit(text(r.no, 40), r); await log("족보 확인", `${l.length}개`); return reply({ ok: true, n: l.length }); }
+    case "POST /exams/drop": { const n = await exams.drop((await body(req)).nos); await log("족보 지우기", `${n}개`); return reply({ ok: true, n }); }
+    case "POST /exams/show": { const b = await body(req), n = await exams.show(b.nos, !!b.on); await log(b.on ? "족보 보이기" : "족보 숨기기", `${n}개`); return reply({ ok: true, n }); }
     case "GET /books/*/files": return reply({ rows: await bookFiles(num(id, 1, 1e9)) });
     case "GET /books": {
       const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "", f = url.searchParams.get("file") ?? "", y = url.searchParams.get("buy") ?? "", v = url.searchParams.get("cover") ?? "";

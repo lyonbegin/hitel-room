@@ -10,7 +10,7 @@ const RANK = "case i.part when '본책' then 0 when '교사용' then 1 else 9 en
 // 표지가 아직 없고, 관리자가 빼지 않았고, 못 연 적 없는 PDF가 있는 책
 const TODO = `from ssam.items i join ssam.books b on b.id=i.book_id where i.file_key is not null and i.file_name ~* '[.]pdf$'
   and ${COVER("b.id")} is null and not exists(select 1 from ssam.covers x where x.book_id=b.id and x.status='off') and not exists(select 1 from ssam.covers x where x.doc=i.document_id and x.status='no')`;
-class Broken extends Error {}
+export class Broken extends Error {}
 let busy = false, more = false;
 /** 표지가 없는 책의 첫 페이지를 뽑는다. 파일이 연결될 때마다, 그리고 10분마다 부른다 */
 export async function look() {
@@ -36,7 +36,7 @@ export async function look() {
   } catch (e) { console.error("covers", (e as Error).message); } finally { busy = false; }
 }
 /** PDF 하나를 잠깐 받아 첫 페이지만 그림으로 바꾼다 */
-async function page(file: string) {
+export async function page(file: string) {
   const at = `/tmp/cover-${token().slice(0, 12)}`, pdf = at + ".pdf", jpg = at + ".jpg";
   try {
     const r = await fetch(signed("GET", file, 900), { signal: AbortSignal.timeout(600000) });

@@ -98,6 +98,20 @@ object Covers{
     }
 }
 
+/** 버킷의 임시 주소에서 파일을 받는다. 끝까지 받지 못하면 실패로 본다 */
+internal fun fetchFile(url:String,size:Long,out:File,tick:(Int)->Unit){
+    val c=URL(url).openConnection() as HttpURLConnection
+    try{
+        c.connectTimeout=10000;c.readTimeout=30000
+        if(c.responseCode!=200)throw CloudError(c.responseCode,"파일을 받지 못했어요 (${c.responseCode}).")
+        var got=0L
+        c.inputStream.use{input->out.outputStream().use{output->
+            val buffer=ByteArray(64*1024)
+            while(true){val n=input.read(buffer);if(n<0)break;output.write(buffer,0,n);got+=n;tick((got*100/size.coerceAtLeast(1)).toInt().coerceAtMost(100))}
+        }}
+        if(got!=size)throw java.io.IOException("short")
+    }finally{c.disconnect()}
+}
 /** 받아 온 책방, 찜한 책, 책에 이어 둔 내 PDF */
 class Store(private val app:Context){
     private val prefs=app.getSharedPreferences("ssam_store",0)
@@ -136,17 +150,7 @@ class Store(private val app:Context){
         val size=o.get("size").asLong;val ext=if(o.get("name").asString.endsWith(".epub",true))"epub" else "pdf"
         dir.deleteRecursively();dir.mkdirs()
         val out=File(dir,item.title.replace(Regex("[^가-힣A-Za-z0-9 ._()-]")," ").trim().take(60).ifEmpty{"책"}+"."+ext)
-        val c=URL(o.get("url").asString).openConnection() as HttpURLConnection
-        try{
-            c.connectTimeout=10000;c.readTimeout=30000
-            if(c.responseCode!=200)throw CloudError(c.responseCode,"파일을 받지 못했어요 (${c.responseCode}).")
-            var got=0L
-            c.inputStream.use{input->out.outputStream().use{output->
-                val buffer=ByteArray(64*1024)
-                while(true){val n=input.read(buffer);if(n<0)break;output.write(buffer,0,n);got+=n;val p=(got*100/size.coerceAtLeast(1)).toInt().coerceAtMost(100);if(getting?.second!=p)getting=item.doc to p}
-            }}
-            if(got!=size)throw java.io.IOException("short")
-        }finally{c.disconnect()}
+        fetchFile(o.get("url").asString,size,out){p->if(getting?.second!=p)getting=item.doc to p}
         return out
     }
     fun stand(code:String){course=code;prefs.edit().putString("course",code).apply();scroll.remove("home")}

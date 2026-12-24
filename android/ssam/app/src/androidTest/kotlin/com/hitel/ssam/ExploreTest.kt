@@ -38,18 +38,19 @@ class ExploreTest {
         open("shelf");capture("xp-shelf")
         ui.onAllNodesWithTag("book").onFirst().performClick();capture("xp-bookdetail")
         open("my-books");capture("xp-mybooks")
+        // 지어낸 시험지는 체험 예시에서만 보인다
+        ui.runOnUiThread{model().explore.example=true}
         open("school");capture("xp-school")
         open("school-papers");capture("xp-papers")
         scroll("paper");ui.onAllNodesWithTag("paper").onFirst().performClick();capture("xp-exam")
         scroll("all");ui.onNodeWithTag("all").performClick()
         scroll("compose");ui.onNodeWithTag("compose").performClick();capture("xp-compose")
-        scroll("tutor");ui.onNodeWithTag("tutor").performClick();capture("xp-material")
-        ui.onNodeWithContentDescription("닫기").performClick()
         open("exam-detail");ui.onNodeWithText("통합 PDF 원문 열기",substring=true).performClick();capture("xp-pdf")
         ui.onNodeWithContentDescription("닫기").performClick()
         open("scope");capture("xp-scope")
         scrollText("전체 선택");tap("전체 선택");scroll("merge");ui.onNodeWithTag("merge").performClick()
         ui.onNodeWithText("수업 자료 조합").assertExists()
+        ui.runOnUiThread{model().explore.example=false};open("school");ui.onNodeWithText("창작 예시",substring=true).assertDoesNotExist()
     }
 
     @Test fun teachersMenuAndProfile(){

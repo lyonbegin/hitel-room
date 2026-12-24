@@ -74,6 +74,15 @@ class CloudTest {
         // 받은 책은 나의 수업의 내 서재에 첫 페이지와 함께 있다
         run{openLearning("library")};ui.waitUntil(20000){ui.onAllNodesWithTag("first-page",true).fetchSemanticsNodes().isNotEmpty()};capture("cl-library")
         assertEquals("store",vm().reader.books.first().from);ui.onAllNodesWithTag("volume-Book").onFirst().performScrollTo().performClick();ui.waitUntil(10000){vm().screen==Screen.Reader};run{leaveBook()};ui.waitForIdle();assertEquals(Screen.Classes,vm().screen)
+        // 학교 족보: 내 학교가 바로 열리고, 시험지를 서재에 넣어 푼다
+        run{navigate(Screen.Home);page("school")};ui.waitUntil(20000){ui.onAllNodesWithTag("exam-paper").fetchSemanticsNodes().size==4};ui.waitUntil(30000){ui.onAllNodesWithTag("exam-cover",true).fetchSemanticsNodes().size>=3};capture("cl-exam-list")
+        ui.onNodeWithTag("exam-subject-수학").performClick();ui.waitForIdle();ui.onAllNodesWithTag("exam-paper").assertCountEquals(3);ui.onAllNodesWithTag("exam-paper").onFirst().performClick()
+        ui.waitUntil(20000){ui.onAllNodesWithTag("exam-cover",true).fetchSemanticsNodes().isNotEmpty()};capture("cl-exam");ui.onNodeWithTag("exam-keep").performScrollTo().performClick()
+        ui.waitUntil(30000){ui.onAllNodesWithTag("exam-open").fetchSemanticsNodes().isNotEmpty()};assertEquals("exam",vm().reader.books.first().from);ui.onNodeWithTag("exam-open").performScrollTo().performClick()
+        ui.waitUntil(10000){vm().screen==Screen.Reader};ui.onNodeWithTag("make",true).assertDoesNotExist();capture("cl-exam-solve");run{leaveBook()}
+        run{openLearning("library")};ui.waitUntil(10000){ui.onAllNodesWithTag("volume-Exam").fetchSemanticsNodes().isNotEmpty()};capture("cl-exam-library")
+        run{navigate(Screen.Home);page("school")};ui.waitUntil(20000){ui.onAllNodesWithTag("exam-other").fetchSemanticsNodes().isNotEmpty()};ui.onNodeWithTag("exam-other").performClick();ui.onNodeWithTag("exam-query").performTextInput("강서")
+        ui.waitUntil(20000){ui.onAllNodesWithTag("exam-school").fetchSemanticsNodes().size==1};capture("cl-exam-search");ui.onNodeWithTag("exam-school").performClick();ui.waitUntil(20000){ui.onAllNodesWithTag("exam-paper").fetchSemanticsNodes().size==1}
         // 문의
         run{navigate(Screen.Home);page("settings-help")};ui.onNodeWithTag("ticket").performScrollTo().performTextInput("연동 문의예요");tap("ticket-go")
         ui.waitUntil(15000){ui.onAllNodesWithText("연동 문의예요").fetchSemanticsNodes().isNotEmpty()};capture("cl-help")

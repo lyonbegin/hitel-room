@@ -11,6 +11,8 @@
 | `store.ts` | 책방 자료 |
 | `files.ts` | 책 파일: 문서 ID 연결, AI 자동 채우기, 확인 |
 | `hand.ts` | GitHub Secrets의 OpenAI 키를 한 번 넘겨받는다(`ssam-server-key.yml`) |
+| `exams.ts` | 학교 족보: 올리기, 분류 확인, 관리, 앱에 내려주기. 파일은 버킷의 `zocbo/<시험지 번호>.pdf` |
+| `bulk/exams.py` | PC의 족보 DB(SQLite)와 PDF를 맞춰 한꺼번에 올리는 프로그램. `/exams.py`로 내려준다 |
 | `covers.ts` | 책 표지: 버킷에 연결된 PDF의 첫 페이지를 서버가 떼어 붙인다(`pdftoppm`). 첫 페이지가 없으면 표지도 없다 |
 | `bucket.ts` | 버킷에 바로 올리는 주소 만들기 |
 | `bulk.ts`, `bulk/` | 대량 올리기 명령이 받아 가는 파이썬 프로그램과 그 API |
