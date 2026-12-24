@@ -66,7 +66,7 @@ class NativeUiTest {
     }
     /** From nothing to a set that has been tried, the way a new owner goes. */
     @Test fun aShopIsSetUpFromATrade(){
-        compose.onNodeWithText("업종 고르기").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("메뉴").performClick();tap("가게 한 벌로 시작하기")
         capture("start-trade")
         compose.onNodeWithText("미용·뷰티").performScrollTo().performClick()
         compose.onNodeWithTag("가게 이름").performTextInput("하늘미용실")
@@ -87,7 +87,6 @@ class NativeUiTest {
         assertTrue(store.state.line().tested);org.junit.Assert.assertEquals("하늘미용실",store.state.shop.name)
         tap("다음");capture("start-on")
         tap("나중에 켤게요")
-        compose.onNodeWithText("가게 한 벌로 시작하기").assertDoesNotExist()
         capture("home-ready")
         compose.onNodeWithTag("nav-receive").performClick();capture("receive-ready");tap("전화 설정");capture("flow")
         tap("첫인사와 자세한 설정");capture("set-detail");tap("쉬는 시간");capture("set-rule")
@@ -117,13 +116,29 @@ class NativeUiTest {
         tap("얼굴 보이며 받기");capture("pic-10-try-face")
         tap("통화 끝");tap("이대로 좋아요");compose.waitUntil(5000){store.state.line().tested}
     }
+    /** The home as it was ported from the web, from top to bottom, and what its cards lead to. */
+    @Test fun theHomeIsTheWebHome(){
+        capture("web-home-1")
+        val list=compose.onNodeWithTag("home-list")
+        listOf("여러 앱을 한 번에","AI 상담사 만나기","사진 한 장으로 물어보세요","나를 대신하는 AI","기기 연결 상태").forEachIndexed{i,t->list.performScrollToNode(hasText(t));capture("web-home-"+(i+2))}
+        list.performScrollToNode(hasText("택시"));compose.onNodeWithText("배달").performClick()
+        compose.waitUntil(10000){store.state.chats.any{it.task?.key=="meal"}};capture("web-home-meal");back()
+        list.performScrollToNode(hasText("여러 앱을 한 번에"));compose.onNodeWithText("무선 헤드폰 최저가").performClick()
+        compose.waitUntil(10000){store.state.chats.any{it.task?.key=="shop"}};capture("web-home-shop")
+        compose.onNodeWithText("빠른 순").performScrollTo().performClick();compose.waitUntil(5000){store.state.chats.any{it.task?.key=="shop"&&it.task!!.other}}
+        compose.onNodeWithTag("nav-home").performClick()
+        list.performScrollToNode(hasText("AI 상담사 만나기"));compose.onAllNodesWithText("강남점 예약 AI").onFirst().performClick()
+        compose.waitUntil(10000){store.state.chats.any{it.task?.key=="ai"}};capture("web-home-advisor");compose.onNodeWithTag("nav-home").performClick()
+        list.performScrollToNode(hasText("이어서 대화하기"));compose.onAllNodesWithText("전체 보기").onFirst().performClick()
+        compose.onNodeWithText("맡긴 일과 대화").assertExists();capture("web-home-chats")
+    }
     /** What a call leaves behind: a card, a question the crew learns from, and the record under it. */
     @Test fun aCallBecomesWork(){
         val turns=listOf(Turn("assistant","안녕하세요. 하늘미용실입니다."),Turn("user","내일 오후 3시에 커트 예약하고 싶은데 강아지 데려가도 되나요?"),Turn("assistant","담당자가 확인하고 연락드리겠습니다."))
         val r=Record(channel=Record.INCOMING,caller="김하늘 · 010-1234-5678",turns=turns,pending=true,summary="내일 오후 3시 커트 예약을 원합니다.",crewName="시술 예약 크루")
         compose.runOnUiThread{store.update{s->Packs.apply(s.copy(shop=Shop(name="하늘미용실",edited=1),start=Start.DONE),Packs.of("미용·뷰티")!!).let{n->
             n.putRecord(r.copy(crewId=n.crews[0].id)).putCard(WorkCard(kind="시술 예약",title="시술 예약 커트 내일 15:00",who="김하늘",number="01012345678",fields=mapOf("시술" to "커트","날짜" to "내일","시각" to "15:00"),questions=listOf("강아지 데려가도 되나요?"),record=r.id,crew=n.crews[0].id,note=r.summary))}}}
-        compose.onNodeWithText("내가 확인할 일 1").assertExists();capture("home-work")
+        compose.onNodeWithContentDescription("메뉴").performClick();compose.onNodeWithText("확인할 일 1개").assertExists();capture("menu-work");tap("내가 확인할 일")
         tap("시술 예약 커트 내일 15:00");capture("work-card")
         compose.onNodeWithTag("손님에게 할 답").performScrollTo().performTextInput("작은 강아지는 괜찮아요.")
         tap("크루에게 알려 주기")

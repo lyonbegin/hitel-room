@@ -357,14 +357,14 @@ private enum class Act{RING,ME,MENU,CREW,SENT,WAIT,FACE,CALLING,SAY,NOTE,TELL,AL
         Act.MENU->View("통화 중",heard,if(at)"번호 안내가 나오고 있어요" else "${sec}초가 지나 번호 안내로 넘어갔어요","손님이 되어 위의 번호를 골라 보세요. 실제로는 말로 고릅니다.",listOf("지금 내가 받기" to {act=Act.ME}))
         Act.SAY->View("통화 중",heard,"적어 둔 말을 읽어 주고 있어요","끝나면 다시 용건을 물어봅니다.",listOf("번호 안내로" to {take(Decision(Action.MENU))},"통화 끝" to {act=Act.DONE}))
         Act.CREW->View(name+"와 통화 중",heard,"크루가 응대하고 있어요","크루가 실제로 어떻게 답하는지는 직접 말해 볼 수 있어요.",listOf("내가 이어받기" to {act=Act.ME},"통화 끝" to {act=Act.DONE}))
-        Act.NOTE->View("통화 중",heard.ifBlank{"용건과 연락받으실 번호를 남겨 주세요."},"용건을 받아 두고 있어요","통화가 끝나면 홈의 확인할 일에 남아요.",listOf("내가 이어받기" to {act=Act.ME},"통화 끝" to {act=Act.DONE}))
+        Act.NOTE->View("통화 중",heard.ifBlank{"용건과 연락받으실 번호를 남겨 주세요."},"용건을 받아 두고 있어요","통화가 끝나면 메뉴의 ‘내가 확인할 일’에 남아요.",listOf("내가 이어받기" to {act=Act.ME},"통화 끝" to {act=Act.DONE}))
         Act.TELL->View("통화 끝",heard,"안내만 하고 끊었어요","",listOf("처음부터" to ::ring))
         Act.ALONE->View("받지 않음","","크루가 받지 않았어요","평소처럼 부재중 전화로 남아요.",listOf("처음부터" to ::ring))
         Act.CALLING->View("통화 중","사장님을 부르고 있습니다. 잠시만 기다려 주세요.","손님이 직접 통화를 원해요","못 받으면 크루가 용건과 번호를 받아 둬요.",listOf("못 받아요" to {heard="";act=Act.NOTE},"내가 이어받기" to {act=Act.ME}))
         Act.SENT->View("통화 중 · 문자가 왔어요","","손님에게 영상 링크를 보냈어요","손님 폰의 문자를 누르거나, 내 폰에서 받아 보세요.",listOf("못 받아요" to {heard="지금은 영상 연결이 어렵습니다. 용건을 먼저 말씀해 주시겠어요?";act=if(s.crew(crew)?.operational==true)Act.CREW else Act.NOTE},"얼굴 보이며 받기" to {act=Act.FACE}))
         Act.WAIT->View("통화 중","담당자를 부르고 있습니다. 잠시만 기다려 주세요.","손님이 링크를 열었어요","손님 화면에는 기다려 달라는 안내가 보여요.",listOf("못 받아요" to {heard="지금은 영상 연결이 어렵습니다. 용건을 먼저 말씀해 주시겠어요?";act=if(s.crew(crew)?.operational==true)Act.CREW else Act.NOTE},"얼굴 보이며 받기" to {act=Act.FACE}))
         Act.FACE->View("통화 중","","손님이 내 얼굴을 보고 있어요","소리는 전화로, 얼굴은 링크로 전해져요.",listOf("영상 끝내기" to {act=Act.ME},"통화 끝" to {act=Act.VIDEO_DONE}))
-        Act.DONE->View("통화 끝","감사합니다. 확인하고 연락드리겠습니다.","업무 카드가 생겨요","홈의 ‘내가 확인할 일’에 보여요.",listOf("처음부터" to ::ring))
+        Act.DONE->View("통화 끝","감사합니다. 확인하고 연락드리겠습니다.","업무 카드가 생겨요","메뉴의 ‘내가 확인할 일’에 보여요.",listOf("처음부터" to ::ring))
         Act.VIDEO_DONE->View("통화 끝","링크는 이제 열리지 않아요.","영상 상담 기록이 남아요","나눈 말과 요약을 기록에서 볼 수 있어요.",listOf("처음부터" to ::ring))
     }
     DeskPage("전화 걸어 보기",nav,emptyList(),0,back=true){Column(Modifier.padding(top=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){

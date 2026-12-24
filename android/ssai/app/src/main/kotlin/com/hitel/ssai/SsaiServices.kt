@@ -31,6 +31,43 @@ private val Detail=Color(0xff5b697a)
 }
 @Composable private fun Note(value:String)=Text(value,fontSize=12.sp,color=Detail,lineHeight=18.sp)
 
+@Composable private fun ResultGroup(content:@Composable ColumnScope.()->Unit){
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)
+        .border(1.dp,LineColor,RoundedCornerShape(22.dp)),content=content)
+}
+@Composable private fun ResultItem(title:String,info:String,price:String,action:String,click:()->Unit){
+    Row(Modifier.fillMaxWidth().clickable(onClick=click).heightIn(min=64.dp).padding(15.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold,fontSize=14.sp,color=Ink);Note(info)}
+        Column(horizontalAlignment=Alignment.End){Text(price,fontWeight=FontWeight.Bold,color=Blue,fontSize=14.sp);Note("$action ›")}
+    }
+}
+@Composable private fun ProgressCard(c:Chat,t:ServiceTask) {
+    val done=c.stopped||c.choiceStatus=="체험 완료"
+    val ready=t.missing.isEmpty()
+    val label=when{c.stopped->"중단됨";done->"체험 완료";c.choice.isNotBlank()->"승인 확인";ready->"결과 준비됨";else->"조건 확인 중"}
+    Column(Modifier.fillMaxWidth().background(Pale,RoundedCornerShape(22.dp)).border(1.dp,LineColor,RoundedCornerShape(22.dp)).padding(15.dp),
+        verticalArrangement=Arrangement.spacedBy(11.dp)){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            Text("한 대화에서 진행",fontSize=14.sp,fontWeight=FontWeight.Bold)
+            Text(label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Blue)
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf("요청 이해",if(ready)"비교·연결 완료" else "조건 확인",if(c.stopped)"요청 중단" else if(done)"후속 처리 완료" else "선택·후속 질문").forEachIndexed{i,name->
+                val ok=i==0||i==1&&ready||i==2&&done
+                val current=!ok&&(i==1||ready)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Box(Modifier.size(23.dp).background(if(ok)Blue else Color.White,CircleShape).border(1.dp,if(ok||current)Blue else LineColor,CircleShape),contentAlignment=Alignment.Center){
+                        Text(if(ok)"✓" else (i+1).toString(),fontSize=11.sp,color=if(ok)Color.White else if(current)Blue else Detail)
+                    }
+                    Text(name,fontSize=11.sp,color=if(current)Blue else Detail,lineHeight=15.sp)
+                }
+            }
+        }
+        Text("기기 안 예시 데이터 · 실제 외부 조회와 실행은 하지 않아요",fontSize=11.sp,color=Detail)
+    }
+}
+
 @Composable fun SsaiServices(c:Chat,store:SsaiStore,nav:Navigation,notify:(String)->Unit,really:()->Unit,send:(String,String,String)->Unit) {
     val ctx=LocalContext.current
     val s=store.state
@@ -58,12 +95,65 @@ private val Detail=Color(0xff5b697a)
         }
         c.call?.let{CallCard(c,it,nav,send)}
         c.job?.let{JobCard(c,it,nav)}
+        if(t.comparison)ProgressCard(c,t)
+        if(c.choiceStatus=="승인 대기"){
+            Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Option("선택 취소"){send("선택 취소","undo","")}
+                Option("승인 체험",primary=true){send("승인 체험","approve","")}
+            }
+        }else if(t.comparison&&!c.stopped&&c.choiceStatus.isEmpty()&&t.missing.isEmpty()){
+            val work=t.key=="work"
+            val rows=remember(t){SsaiDiscovery.results(t).rows}
+            Note("비교 예시  "+t.sources.joinToString(" · "))
+            if(t.key!="table")Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                val a=if(work)"시급 높은 순" else "낮은 금액순"
+                val b=if(work||t.key=="rent")"가까운 순" else "빠른 순"
+                Option(a,!t.other){send(a,"sort","price")}
+                Option(b,t.other){send(b,"sort","other")}
+            }
+            if(rows.isNotEmpty())ResultGroup{
+                rows.forEachIndexed{i,row->
+                    if(i>0)HorizontalDivider(color=LineColor)
+                    ResultItem(row.name,row.detail+if(work)"\n"+row.from else "",won(row.price),t.action){send(row.name+" "+t.action,"choose",i.toString())}
+                }
+            }
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                if(work){
+                    val watch=if(c.watched)"계속 확인 해제" else "이 조건 계속 확인"
+                    Option(watch){send(watch,"watch","")}
+                    if(rows.size>=3)Option("3번 업체 문의 문구"){send("3번 업체 문의 문구","","")}
+                }
+                Option("요청 중단"){send("요청 중단","stop","")}
+            }
+        }
+        if(t.key=="hospital"||t.key=="contacts"){
+            ResultGroup{
+                SsaiDialogue.contacts(s).filter{t.key!="hospital"||"병원" in it.name}.forEach{v->
+                    ResultItem(v.name,v.number,"","연결"){send(v.name,"contact",v.id)}
+                }
+            }
+        }
+        if(t.key=="advisors")ResultGroup{
+            SsaiDialogue.advisors(s).forEach{(id,p)->ResultItem(p.name,p.work,"","대화"){send(p.name,"advisor",id)}}
+        }
+        if(t.key=="ars")s.lines.find{it.id==t.target}?.let{line->
+            line.assignments.filter{it.crewed}.sortedBy{it.digit}.forEach{a->Option(a.digit.toString()+"번 "+a.title){send(a.title,"menu",a.digit.toString())}}
+            Option("수신 시험 열기"){nav.go("trial",line.id)}
+        }
+        if(t.record.isNotBlank())Option("상담 접수 · 기록 확인"){nav.go("record",t.record)}
+        if(t.consent)Option("동의하고 접수 요청",primary=true){send("동의하고 접수 요청","consent","")}
+        val contact=SsaiDialogue.contacts(s).find{it.id==t.target}
         val number=if(t.key=="call")Switchboard.number(t.second) else null
         val first=c.turns.firstOrNull{it.role=="user"}
         FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
             if(number!=null&&c.call?.status?.active!=true)Option("직접 전화하기 · "+t.second){external("tel:"+number)}
-            if(c.favor.isEmpty()&&c.turns.lastOrNull()?.role=="assistant"&&first!=null&&first.photos.isNullOrEmpty()&&first.text.length in 6..300&&s.favors.none{it.text==first.text})Option("부탁으로 저장"){saving=true}
-            if(t.key in listOf("","call")&&q.isNotBlank()&&number==null&&c.turns.lastOrNull{it.role=="user"}?.photos.isNullOrEmpty()&&"Form state:" !in q&&"Context:" !in q){
+            if(contact!=null&&contact.url.isNotBlank())Option("공식 안내 ↗"){external(contact.url)}
+            if(t.target.isNotEmpty()){
+                val label=if(t.target in s.pinned.orEmpty())"즐겨찾기 해제" else "즐겨찾기"
+                Option(label){send(label,"pin","")}
+            }
+            if(c.task==null&&c.favor.isEmpty()&&c.turns.lastOrNull()?.role=="assistant"&&first!=null&&first.photos.isNullOrEmpty()&&first.text.length in 6..300&&s.favors.none{it.text==first.text})Option("부탁으로 저장"){saving=true}
+            if(t.key in listOf("","hospital","contacts","call")&&q.isNotBlank()&&number==null&&c.turns.lastOrNull{it.role=="user"}?.photos.isNullOrEmpty()&&"Form state:" !in q&&"Context:" !in q){
                 val search=Uri.encode((if(t.key=="call")t.first else t.first.ifBlank{q}).take(250))
                 Option("웹에서 보기 ↗"){external("https://search.naver.com/search.naver?query="+search)}
                 Option("지도에서 보기 ↗"){external("https://map.naver.com/p/search/"+search)}

@@ -127,6 +127,9 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
         DeskCard{DeskRow(shop.name.ifBlank{if(shop.personal)"내 정보" else "우리 가게"},if(shop.edited>0&&!shop.personal)listOf(shop.sector,shop.hoursText()).filter{it.isNotBlank()}.joinToString(" · ") else "이름과 영업시간을 한 번만 적으면 모든 크루가 씁니다.",{DeskBadge(icon=Lucide.House,size=44.dp)}){nav.go("shop")}}
         DeskHeading("알림과 관리")
         DeskCard{
+            val open=store.state.cards.count{it.open}
+            DeskRow("내가 확인할 일",if(open>0)"확인할 일 ${open}개" else "크루가 받은 전화에서 생긴 일",{DeskBadge(icon=SsaiIcons.Time)}){nav.go("works")}
+            if(store.state.start!=Start.DONE)DeskRow("가게 한 벌로 시작하기","업종을 고르면 크루와 전화 응대가 준비됩니다",{DeskBadge(icon=SsaiIcons.Bag)}){nav.go("start")}
             val fresh=store.state.notices.count{!it.seen}
             DeskRow("알림",if(fresh>0)"새 알림 ${fresh}개" else "지난 알림",{DeskBadge(icon=SsaiIcons.Bell)}){nav.go("notices")}
             DeskRow("설정","AI, 음성, 통화, 권한",{DeskBadge(icon=Lucide.Settings2)}){nav.go("settings")}
@@ -147,9 +150,9 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
     val c=LocalContext.current
     Page("도움말과 문의",nav){
         listOf(
-            "처음 시작하기" to "홈의 ‘가게 한 벌로 시작하기’에서 업종을 고르면 크루, 응대 세트, 부탁이 준비됩니다. 우리 가게 정보를 적고, 시험 전화를 해 본 뒤 받기에서 켜세요.",
+            "처음 시작하기" to "메뉴의 ‘가게 한 벌로 시작하기’에서 업종을 고르면 크루, 응대 세트, 부탁이 준비됩니다. 우리 가게 정보를 적고, 시험 전화를 해 본 뒤 받기에서 켜세요.",
             "전화는 어떻게 받나요" to "갤럭시의 텍스트 통화를 이용합니다. 통화 중에는 삼성 통화 화면이 보여야 크루가 듣고 답할 수 있습니다. 알림의 ‘내가 이어받기’를 누르면 바로 이어받습니다.",
-            "크루가 모르는 것을 물어보면" to "지어내지 않고 용건을 받아 둡니다. 홈의 확인할 일에서 답을 적어 주면 크루가 배우고 다음부터 직접 답합니다.",
+            "크루가 모르는 것을 물어보면" to "지어내지 않고 용건을 받아 둡니다. 메뉴의 ‘내가 확인할 일’에서 답을 적어 주면 크루가 배우고 다음부터 직접 답합니다.",
             "예약을 확정해 주나요" to "지금은 접수까지만 합니다. 업무 카드에서 캘린더에 넣고, 확인 문자를 열어 직접 보내세요.",
             "내용은 어디에 저장되나요" to "이 휴대폰에만 저장합니다. 고른 AI에는 답을 만드는 데 필요한 말이 전송됩니다. 폰 안의 AI를 고르면 전송하지 않습니다."
         ).forEach{(q,a)->Fold(q){Label(a,14f,400,line=1.7f)}}

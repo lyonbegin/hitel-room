@@ -115,7 +115,18 @@ internal fun responseTurn(output:String):Turn {
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)
         val local=if(photos.isEmpty()&&action!="continue"&&!(action.isEmpty()&&AppCenter.asked(text)))SsaiDialogue.answer(request,store.state,text,action,value) else null
         store.update{old->
-            old.putChat(local?:request)
+            var next=old.putChat(local?:request)
+            val task=local?.task
+            if(task!=null&&action=="pin"){
+                val pins=old.pinned.orEmpty()
+                next=next.copy(pinned=if(task.target in pins)pins-task.target else listOf(task.target)+pins)
+            }
+            if(task!=null&&action=="consent"&&task.record.isNotEmpty()&&c.task?.consent==true){
+                val p=SsaiDialogue.advisors(old).find{it.first==task.target}?.second
+                next=next.putRecord(Record(id=task.record,crewId=task.target,crewName=p?.name.orEmpty(),channel="SSAI 대화",version=task.version,
+                    status="승인 대기",pending=true,consent=true,context=task.context,turns=c.turns,profile=p))
+            }
+            next
         }
         if(composer){state.text="";state.photos=emptyList()}
         if(local==null)runReply()

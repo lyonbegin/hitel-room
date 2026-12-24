@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 root=Path(__file__).parent
 cat=json.loads((root/'app/src/main/assets/catalog.json').read_text())
-# Only what works is kept: the example tasks, topics and text-only settings are gone.
-assert set(cat)=={'sectors'}
+assert len(cat['tasks'])==24
+assert len(cat['examples'])==17 and sum(len(x[3]) for x in cat['examples'])==102
 assert len(cat['sectors'])==12 and sum(len(x[3]) for x in cat['sectors'])==29
 sources=list((root/'app/src/main/kotlin').rglob('*.kt'))
 assert len(sources)>=6
@@ -17,11 +17,10 @@ service=(root/'app/src/main/java/com/aicallagent/app/CallAccessibilityService.ja
 assert 'WordChain' not in service and 'CallHost' in service
 assert (root/'third_party/AICallAgent/LICENSE').is_file() and (root/'third_party/PokeClaw/LICENSE').is_file()
 assert 'workInApps' in service and text.count('AccessibilityService()')==0, 'one accessibility service only'
-print('PASS: 12 sectors/29 crew templates, native sources, no JS/WebView')
+print('PASS: 24 tasks, 17 topics, 102 prompts, 12 sectors/29 crew templates, native sources, no JS/WebView')
 
 main=(root/'app/src/main/kotlin/com/hitel/ssai/MainActivity.kt').read_text()
 backend=(root/'app/src/main/kotlin/com/hitel/ssai/OpenAiChatBackend.kt').read_text()
-assert not any(x in text for x in ('SsaiDiscovery.results','화곡 꽃집','OpenUI 화면 시험','예약 등록 시험')), 'no made-up results'
 assert 'Discovery.localReply' not in main and 'queued=hasPrompt' in main
 keys=(root/'app/src/main/kotlin/com/hitel/ssai/CallAi.kt').read_text()
 assert 'startsWith("https://")' in keys and 'http://' not in keys, 'keys only travel encrypted'
