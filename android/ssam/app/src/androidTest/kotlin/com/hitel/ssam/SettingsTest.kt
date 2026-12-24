@@ -56,7 +56,7 @@ class SettingsTest {
         ui.onNodeWithTag("set-ai").performScrollTo().performClick();ui.onNodeWithTag("effort3").performScrollTo().performClick()
         ui.runOnIdle{assertEquals(3,ui.activity.model.book.effort)}
         ui.onNodeWithTag("ai-claude").performScrollTo().performClick();ui.onNodeWithTag("key-input").performScrollTo().performTextInput("sk-not-claude-000000000000")
-        androidx.test.espresso.Espresso.closeSoftKeyboard();ui.waitForIdle();Thread.sleep(600)
+        ui.runOnUiThread{ui.activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime())};ui.waitForIdle();Thread.sleep(600)
         ui.onNodeWithTag("key-save").performScrollTo().performClick();ui.waitUntil(5000){ui.onAllNodesWithTag("key-note").fetchSemanticsNodes().isNotEmpty()};ui.onNodeWithTag("key-note").performScrollTo().assertExists();capture("set-ai-claude")
         ui.runOnIdle{assertEquals(AiKind.BASE,Ai.kind)}
         assertEquals("",DeviceKey.load(app,"claude"))
