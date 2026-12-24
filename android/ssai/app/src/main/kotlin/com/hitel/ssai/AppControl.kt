@@ -49,7 +49,7 @@ object SkillBook {
     fun stopped(s:Skill)=s.fails>=2||note(s.id).off
     /** The app has been updated since the skill last worked. It may still work. */
     fun changed(s:Skill)=note(s.id).app.let{it.isNotEmpty()&&InstalledApps.version(context,s.pkg).let{v->v.isNotEmpty()&&v!=it}}
-    fun state(s:Skill)=when{stopped(s)->ItemState.OFF;s.steps.isEmpty()->ItemState.DRAFT;s.fails>0||changed(s)->ItemState.CHECK;s.runs==0&&note(s.id).app.isEmpty()->ItemState.TRY;else->ItemState.ON}
+    internal fun state(s:Skill)=when{stopped(s)->ItemState.OFF;s.steps.isEmpty()->ItemState.DRAFT;s.fails>0||changed(s)->ItemState.CHECK;s.runs==0&&note(s.id).app.isEmpty()->ItemState.TRY;else->ItemState.ON}
     private fun here(s:Skill)=note(s.id).copy(app=InstalledApps.version(context,s.pkg),phone=Build.MANUFACTURER+" "+Build.MODEL+" · Android "+Build.VERSION.RELEASE,model=Ai.name(context,AiUse.APPS),trouble="",off=false)
     private var root:File?=null
     private fun file(s:Skill)=File(File(root,SkillFile.folder(s)),"SKILL.md")
