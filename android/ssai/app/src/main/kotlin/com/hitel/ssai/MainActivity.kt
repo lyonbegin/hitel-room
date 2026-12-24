@@ -68,6 +68,7 @@ class MainActivity:ComponentActivity(){
         // The model keeps the store and running replies across rotation.
         val model by viewModels<SsaiViewModel>()
         CallCenter.start(this)
+        LinkCenter.refresh(this)
         request(intent.takeIf{savedInstanceState==null})
         setContent{MaterialTheme(colorScheme=scheme,typography=ssaiTypography()){
             CompositionLocalProvider(LocalStore provides model.store){SsaiApp(model.store,model.catalog,model.replies)}
@@ -143,7 +144,7 @@ class Navigation {
     val tab=when(dest.page){
         "home","works","work"->"home"
         "chat","favors","favor","skills","skill","learn"->"chat"
-        "receive","sets","set","records","record","face"->"receive"
+        "receive","sets","set","records","record","face","links","link"->"receive"
         "crews","create","createForm","edit","crew","crewRecords","teach","materials","exam","review"->"crews"
         else->null
     }
@@ -180,6 +181,8 @@ class Navigation {
                 "skill"->SkillBook.find(dest.id)?.let{SkillScreen(it,nav,startSkill,notify)}?:Missing(nav)
                 "learn"->LearnScreen(nav,dest.id,notify)
                 "receive"->ReceiveScreen(store,nav,notify)
+                "links"->LinksScreen(store,nav,notify)
+                "link"->LinkEditor(store,nav,dest.id,notify)
                 "sets"->SetsScreen(store,nav)
                 "set"->state.lines.firstOrNull{it.id==dest.id}?.let{SetScreen(store,it,nav,notify)}?:Missing(nav)
                 "key"->KeyScreen(nav,dest.id,notify)

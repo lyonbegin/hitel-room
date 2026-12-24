@@ -6,9 +6,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-// 받기 › 기록: every call in one list, whoever took it.
+// 받기 › 모두 보기: every call in one list, whoever took it.
 
-internal fun receiveTabs(nav:Navigation)=listOf<Pair<String,()->Unit>>("지금" to {nav.tab("receive")},"응대 세트" to {nav.tab("sets")},"기록" to {nav.tab("records")})
 private fun recordTitle(r:Record)=r.summary.ifBlank{r.turns.lastOrNull{it.role=="user"}?.let{it.label?:it.text}?:r.status}.take(80)
 private const val corrected="답변을 교정했습니다."
 
@@ -26,7 +25,7 @@ private const val corrected="답변을 교정했습니다."
             else DeskCard{rows.take(200).forEach{RecordRow(it,nav)}}
         }
     }
-    if(crew==null)DeskPage("받기",nav,receiveTabs(nav),2,content=body) else DeskPage(crew.shown.name+" 기록",nav,emptyList(),0,back=true,content=body)
+    if(crew==null)DeskPage("연락 기록",nav,emptyList(),0,back=true,content=body) else DeskPage(crew.shown.name+" 기록",nav,emptyList(),0,back=true,content=body)
 }
 
 @Composable internal fun RecordScreen(store:SsaiStore,record:Record,nav:Navigation,notify:(String)->Unit){

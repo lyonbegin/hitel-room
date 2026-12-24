@@ -186,7 +186,7 @@ private val Detail=Color(0xff5b697a)
         store.update{
             it.putCrew(crew).putChat(c.copy(plan=plan.copy(created=crew.id),awaitingReply=false,queued=false))
         }
-        if(attach){nav.tab("sets");nav.go("set",plan.line);nav.go("assignment",plan.line+"|crew:"+crew.id)}else nav.go("crew",crew.id)
+        if(attach){nav.tab("receive");nav.go("sets");nav.go("set",plan.line);nav.go("assignment",plan.line+"|crew:"+crew.id)}else nav.go("crew",crew.id)
     }
     val line=plan.line.isNotBlank()
     Column(Modifier.fillMaxWidth().border(1.dp,LineColor,RoundedCornerShape(14.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -207,5 +207,5 @@ private val Detail=Color(0xff5b697a)
             Option("시험 전 상태로 저장"){save(false,true)}
         }
     }
-    Option(if(line)"연결하지 않고 응대 세트로" else "크루 목록으로"){nav.tab(if(line)"sets" else "crews")}
+    Option(if(line)"연결하지 않고 응대 세트로" else "크루 목록으로"){if(line){nav.tab("receive");nav.go("sets")}else nav.tab("crews")}
 }

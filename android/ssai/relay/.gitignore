@@ -1,0 +1,6 @@
+node_modules
+index.tsx.tmp
+*.png
+*.txt
+evidence
+__pycache__

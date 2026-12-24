@@ -122,7 +122,7 @@ data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(Pho
                     val shop: Shop = Shop(), val cards: List<WorkCard> = emptyList(), val favors: List<Favor> = emptyList(),
                     val notices: List<Notice> = emptyList(), val holdUntil: Long = 0, val migrated: Int = 0,
                     /** How far the first set-up has come; [Start.DONE] once it is finished or put away. */
-                    val start: Int = 0, val startSector: String = "") {
+                    val start: Int = 0, val startSector: String = "", val links: List<MyLink> = emptyList()) {
     fun putCard(c: WorkCard) = copy(cards = cards.filterNot { it.id == c.id } + c)
     fun putFavor(f: Favor) = copy(favors = favors.filterNot { it.id == f.id } + f)
     fun group(number: String?) = if (number == null) null else contacts.firstOrNull { Switchboard.number(it.number) == number }?.group

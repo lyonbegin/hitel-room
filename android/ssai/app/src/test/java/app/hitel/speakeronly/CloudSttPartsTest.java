@@ -57,4 +57,13 @@ public class CloudSttPartsTest {
       try{new CloudTranscriber(base,"k","").transcribe(new byte[2]);fail();}catch(java.io.IOException e){assertEquals("HTTP 401",e.getMessage());}
     }
   }
+
+  @Test public void callSoundBecomes16kMono(){
+    byte[] in=new byte[480*2*2]; // 10 ms of 48 kHz stereo at a steady level
+    for(int i=0;i<in.length;i+=2){in[i]=(byte)(-300);in[i+1]=(byte)(-300>>8);}
+    byte[] out=CallEars.shrink(in,48000,2);
+    org.junit.Assert.assertEquals(160*2,out.length);
+    for(int i=0;i<out.length;i+=2)org.junit.Assert.assertEquals(-300,(short)((out[i]&255)|(out[i+1]<<8)));
+    org.junit.Assert.assertEquals(320,CallEars.shrink(new byte[882],44100,1).length);
+  }
 }

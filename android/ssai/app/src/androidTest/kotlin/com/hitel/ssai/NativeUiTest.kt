@@ -50,9 +50,9 @@ class NativeUiTest {
         compose.onNodeWithTag("nav-chatList").performClick();menu();capture("action-chat")
         compose.onNodeWithText("부탁").performClick();menu();capture("action-favors")
         compose.onNodeWithText("스킬").performClick();menu();capture("action-skills")
-        compose.onNodeWithTag("nav-receive").performClick();menu();capture("receive-now")
-        compose.onNodeWithText("응대 세트").performClick();menu();capture("receive-sets")
-        compose.onNodeWithText("기록").performClick();menu();capture("receive-records")
+        compose.onNodeWithTag("nav-receive").performClick();menu();compose.onNodeWithText("전화번호로 오면").assertIsDisplayed();compose.onNodeWithText("내 링크로 오면").performScrollTo().assertIsDisplayed();capture("receive-now")
+        compose.onNodeWithText("전화 설정").performScrollTo().performClick();compose.onNodeWithText("다른 응대 세트 보기").performScrollTo().performClick();capture("receive-sets")
+        compose.onNodeWithTag("nav-receive").performClick();compose.onNodeWithText("내 링크 만들기").performScrollTo().performClick();capture("link-new")
         compose.onNodeWithTag("nav-crews").performClick();menu();capture("crews-team")
         compose.onNodeWithText("채용").performClick();menu()
         compose.onNodeWithContentDescription("메뉴").performClick()
@@ -86,8 +86,7 @@ class NativeUiTest {
         tap("나중에 켤게요")
         compose.onNodeWithText("가게 한 벌로 시작하기").assertDoesNotExist()
         capture("home-ready")
-        compose.onNodeWithTag("nav-receive").performClick();compose.onNodeWithText("응대 세트").performClick()
-        tap("미용실 응대");capture("set-detail")
+        compose.onNodeWithTag("nav-receive").performClick();tap("전화 설정");capture("set-detail")
         tap("쉬는 시간");capture("set-rule");compose.onNodeWithContentDescription("닫기").performClick()
         compose.onNodeWithTag("nav-crews").performClick();tap("시술 예약 크루");capture("crew-detail")
     }
@@ -297,7 +296,7 @@ class NativeUiTest {
 
     @Test fun createFromReceive(){
         compose.onNodeWithTag("nav-receive").performClick()
-        compose.onNodeWithText("응대 세트").performClick();tap("기본 응대")
+        tap("전화 설정")
         tap("번호 추가")
         compose.onNodeWithText("크루 채용하기").performScrollTo().performClick()
         compose.onNodeWithTag("crew-template-0-0").performScrollTo().performClick()

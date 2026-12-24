@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.8.0-native"
+        versionCode = 14
+        versionName = "0.9.0-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -117,6 +117,11 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     // Face mesh for the mask; optional on the phone.
     implementation("com.google.ar:core:1.46.0")
+    // Link calls: picture and sound both ways, the signals over a web socket, and the push that makes the phone ring.
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     testImplementation("junit:junit:4.13.2")

@@ -95,4 +95,19 @@ class ShopTest {
         assertEquals(listOf("도착지","방법"),f.slots);assertEquals("서울역까지 버스으로 가는 길 알려 줘",f.fill(mapOf("도착지" to "서울역","방법" to "버스")))
         val g=f.change("길","{도착지} 가는 길");assertEquals(2,g.version);assertEquals(listOf(f.text),g.past)
     }
+    @Test fun aLinkCallBecomesARecordAndItsNoteBecomesWork(){
+        val base=LinkLog("c1","l","인스타그램","vi","ringing",began=5)
+        assertTrue(LinkTalk.keep(AppState(),base).records.isEmpty())
+        val missed=LinkTalk.keep(AppState(),base.copy(state="missed"))
+        assertEquals("받지 못함",missed.records.single().status);assertTrue(missed.records.single().realCall);assertTrue(missed.cards.isEmpty())
+        val note=base.copy(state="missed",contact="카톡 abc, 010-1234-5678",message="Tôi muốn đặt lịch")
+        val left=LinkTalk.keep(missed,note,"예약하고 싶어요")
+        assertEquals(1,left.records.size);assertEquals("예약하고 싶어요",left.cards.single().title);assertEquals("01012345678",left.cards.single().number)
+        assertTrue(left.records.single().turns.single().text.contains("Tôi"))
+        // The same news twice changes nothing, also after the card was dealt with.
+        val done=left.copy(cards=listOf(left.cards.single().with(WorkState.DONE,"끝")))
+        assertEquals(done,LinkTalk.keep(done,note,"예약하고 싶어요"))
+        assertEquals("손님(베트남어) · 인스타그램",LinkTalk.who(note));assertEquals("",LinkTalk.number("mail@example.com"))
+        assertEquals(LinkHours(listOf(1,2),"09:00","18:00"),LinkTalk.hours(Shop(days=listOf(2,1))))
+    }
 }

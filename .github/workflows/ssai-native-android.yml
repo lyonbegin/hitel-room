@@ -264,6 +264,52 @@ jobs:
             gemma-log.txt
             evidence/*.png
 
+  # A customer's Chrome calls the emulated phone through the owner's link.
+  link:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[link]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.configured == 'true' && 'SSAI-native-debug' || 'SSAI-native-compile-only' }}
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: SSAI-native-instrumentation
+          path: test-apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg postgresql > /dev/null
+          npm install --no-save --prefix android/ssai/relay playwright-core@1.56.0
+          ffmpeg -loglevel error -loop 1 -i tools/education-ssam-a2ui/home-review/ssai/media/man.jpg -t 2 -r 15 -vf "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2" -pix_fmt yuv420p /tmp/face.y4m
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PW: ${{ github.workspace }}/android/ssai/relay/x.js
+          FACE: /tmp/face.y4m
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated -no-snapshot
+          script: |
+            adb install -r apk/SSAI_Native_Debug.apk
+            adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
+            android/ssai/relay/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SSAI-link-evidence
+          path: |
+            android/ssai/relay/*.png
+            android/ssai/relay/*.txt
+            android/ssai/relay/evidence/*.png
+
   # The camera of an emulated phone, watched in a real Chrome through the relay.
   face:
     needs: build

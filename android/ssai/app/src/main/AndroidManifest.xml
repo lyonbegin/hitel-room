@@ -13,6 +13,12 @@
     <uses-permission android:name="android.permission.SEND_SMS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- A call through the owner's link rings over the lock screen. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -29,8 +35,8 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
     </queries>
-    <application android:label="SSAI" android:theme="@style/Theme.SSAI"
-        android:allowBackup="false" android:usesCleartextTraffic="false">
+    <application android:name=".SsaiApplication" android:label="SSAI" android:theme="@style/Theme.SSAI"
+        android:allowBackup="false" android:networkSecurityConfig="@xml/network">
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.hitel.ssai.photo" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ssai_photos"/>
         </provider>
@@ -47,6 +53,12 @@
         <!-- The mask needs ARCore; the video works without it. -->
         <meta-data android:name="com.google.ar.core" android:value="optional"/>
         <receiver android:name=".CallActions" android:exported="false"/>
+        <receiver android:name=".LinkActions" android:exported="false"/>
+        <service android:name=".LinkService" android:exported="false" android:foregroundServiceType="camera|microphone"/>
+        <service android:name=".LinkPush" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter></service>
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
+        <activity android:name=".RingActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:showWhenLocked="true" android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" android:screenOrientation="portrait" android:theme="@style/Theme.SSAI.Ring" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

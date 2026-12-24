@@ -33,16 +33,16 @@ import kotlinx.coroutines.withContext
 private val soft=Color(0xff26364e);private val seam=Color(0xffdce4f0)
 internal fun state(l:PhoneLine,active:Boolean,live:Boolean)=when{l.name.isBlank()||l.greeting.isBlank()->ItemState.DRAFT;!l.tested->ItemState.TRY;active&&live->ItemState.ON;else->ItemState.OFF}
 
-/** 받기 › 지금 */
+/** Both ways in, one under the other: the phone number and the owner's links. */
 @Composable fun ReceiveScreen(store:SsaiStore,nav:Navigation,notify:(String)->Unit){
     val s=store.state;val l=s.line();val c=LocalContext.current
     var live by remember{mutableStateOf(CallPrefs.live(c))}
-    var sure by remember{mutableStateOf(false)};var picking by remember{mutableStateOf(false)}
+    var sure by remember{mutableStateOf(false)};var holding by remember{mutableStateOf(false)}
     fun on(){
         if(CallCenter.ready(c)){CallCenter.setLive(c,true);live=true;notify("이제 크루가 전화를 받습니다.")}
         else nav.go(if(CallCenter.needs(c).any{it.key=="model"&&!it.ok}&&Needs.all(c).none{it.must&&!it.ok})"models" else "permissions")
     }
-    DeskPage("받기",nav,receiveTabs(nav),0){
+    DeskPage("받기",nav,emptyList(),0){
         Spacer(Modifier.height(8.dp))
         NeedLine(nav,rememberTrouble(),Needs.page(c))
         OwnCalls.session?.takeIf{it.live}?.let{Spacer(Modifier.height(8.dp));OwnCallCard(it)}
@@ -64,47 +64,43 @@ internal fun state(l:PhoneLine,active:Boolean,live:Boolean)=when{l.name.isBlank(
             }}
         }
         val now=Switchboard.now(s,l,koreaNow());val rule=l.rule(now)
-        Column(Modifier.fillMaxWidth().padding(top=10.dp).background(if(live)Color(0xffe3f6ec) else Color(0xfff1f4fa),RoundedCornerShape(22.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Chips{Chip(if(live)"응대 켜짐" else "응대 꺼짐",if(live)Tone.GREEN else Tone.GRAY);if(live)Chip("지금 · "+now.label,Tone.GRAY)}
-            Label(if(!live)"전화 응대가 꺼져 있어요" else when(rule.by){AnswerBy.AFTER_RING->"${l.ringSeconds}초 동안 안 받으면\n크루가 받아요";AnswerBy.NOW->"전화가 오면\n크루가 바로 받아요";AnswerBy.TAKE->"크루가 용건만 받아 둬요";AnswerBy.TELL->"안내만 하고 끊어요";AnswerBy.OFF->"지금은 크루가 받지 않아요"},22f,780,line=1.35f)
-            DeskInfo(if(live)"응대 세트 · "+l.name+" · "+CallPrefs.engineName(c) else "켜면 이 휴대폰에 오는 전화를 정한 대로 크루가 받습니다.")
-            Spacer(Modifier.height(2.dp))
-            if(live)Plain("전화 응대 끄기"){CallCenter.setLive(c,false);live=false} else DeskButton("전화 응대 켜기",icon=SsaiIcons.Phone){if(l.tested)on() else sure=true}
-        }
-        if(live){
-            DeskHeading("잠깐 맡기기")
-            if(s.holdUntil>System.currentTimeMillis())DeskCard{Column(Modifier.padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Label(clockText(s.holdUntil)+"까지 크루가 바로 받아요",16f,700);Plain("내가 다시 받기"){store.update{it.copy(holdUntil=0)}}
-            }}
-            else{
-                DeskInfo("손이 바쁠 때 누르면 그동안 오는 전화를 크루가 바로 받습니다.",Modifier.padding(bottom=8.dp))
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    fun hold(until:Long)=store.update{it.copy(holdUntil=until)}
-                    listOf("30분" to 30L,"1시간" to 60L).forEach{(n,m)->DeskButton(n,Modifier.weight(1f),background=Color(0xfff1f5ff),color=Blue){hold(System.currentTimeMillis()+m*60_000)}}
-                    DeskButton("오늘 끝까지",Modifier.weight(1.3f),background=Color(0xfff1f5ff),color=Blue){hold(koreaNow().toLocalDate().plusDays(1).atStartOfDay(java.time.ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()-1000)}
-                }
+        val held=s.holdUntil>System.currentTimeMillis()
+        DeskHeading("전화번호로 오면")
+        DeskCard{Column(Modifier.padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Chips{Chip(if(live)"크루가 받는 중" else "크루 꺼짐",if(live)Tone.GREEN else Tone.GRAY);if(live)Chip("지금 · "+now.label,Tone.GRAY)}
+            Label(if(!live)"지금은 크루가 받지 않아요" else when(rule.by){AnswerBy.AFTER_RING->"${l.ringSeconds}초 동안 안 받으면 크루가 받아요";AnswerBy.NOW->"전화가 오면 크루가 바로 받아요";AnswerBy.TAKE->"크루가 용건만 받아 둬요";AnswerBy.TELL->"안내만 하고 끊어요";AnswerBy.OFF->"지금은 크루가 받지 않아요"},18f,750)
+            if(live&&held)DeskInfo(clockText(s.holdUntil)+"까지 크루가 바로 받아요")
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                DeskButton("전화 설정",Modifier.weight(1f),background=Color.White,color=soft,outline=seam){nav.go("set",l.id)}
+                if(live)DeskButton("크루 끄기",Modifier.weight(1f),background=Color.White,color=soft,outline=seam){CallCenter.setLive(c,false);live=false}
+                else DeskButton("크루 켜기",Modifier.weight(1f)){if(l.tested)on() else sure=true}
             }
-        }
+            if(live)DeskLink(if(held)"내가 다시 받기" else "잠깐 맡기기"){if(held)store.update{it.copy(holdUntil=0)} else holding=true}
+        }}
+        LinksCard(store,nav,notify)
         if(FaceCall.state==null&&CallCenter.live==null){
-            DeskHeading("영상 상담")
             val number=CallCenter.ownCall
-            DeskInfo(if(number==null)"상대방에게 주소를 보내면 앱 없이도 내 얼굴을 보며 이야기할 수 있습니다." else number.ifBlank{"통화 중"}+" · 전화를 끊지 않고 내 얼굴을 보여 줄 수 있습니다.",Modifier.padding(bottom=8.dp))
-            DeskButton("영상 상담",icon=Lucide.Camera,background=if(number==null)Color.White else Blue,color=if(number==null)soft else Color.White,outline=if(number==null)seam else null){nav.go("face",if(number==null)"" else "call:"+number)}
+            if(number!=null){Spacer(Modifier.height(12.dp));DeskButton("통화 중인 손님에게 내 얼굴 보여 주기",icon=Lucide.Camera){nav.go("face","call:"+number)}}
+            else DeskLink("전화하면서 얼굴 보여 줄 주소 보내기"){nav.go("face")}
         }
-        DeskHeading("쓰는 응대 세트",if(s.lines.size>1)"바꾸기" else ""){picking=true}
-        DeskCard{DeskRow(l.name,state(l,true,live).label+" · 상황별 응대와 용건 메뉴",{DeskBadge(icon=SsaiIcons.Receive)}){nav.go("set",l.id)}}
-        val last=s.records.filter{it.realCall}.maxByOrNull{it.time}
-        if(last!=null){DeskHeading("마지막 전화","모두 보기"){nav.tab("records")};DeskCard{RecordRow(last,nav)}}
+        val recent=s.records.filter{it.realCall}.sortedByDescending{it.time}.take(4)
+        DeskHeading("최근에 온 연락",if(recent.isEmpty())"" else "모두 보기"){nav.go("records")}
+        DeskCard{if(recent.isEmpty())DeskZero("아직 온 연락이 없습니다.","전화와 영상 상담이 여기에 모입니다.") else recent.forEach{RecordRow(it,nav)}}
     }
-    if(picking)Sheet("쓸 응대 세트",{picking=false}){s.lines.forEach{x->ChoiceRow(x.name+(if(x.tested)"" else " · 시험 필요"),if(x.id==l.id)Lucide.Check else null,x.id==l.id){store.update{it.copy(selectedLineId=x.id)};picking=false}}}
+    if(holding)Sheet("언제까지 맡길까요?",{holding=false}){
+        fun hold(until:Long){store.update{it.copy(holdUntil=until)};holding=false}
+        DeskInfo("그동안 오는 전화를 크루가 바로 받습니다.")
+        listOf("30분" to 30L,"1시간" to 60L).forEach{(n,m)->ChoiceRow(n){hold(System.currentTimeMillis()+m*60_000)}}
+        ChoiceRow("오늘 끝까지"){hold(koreaNow().toLocalDate().plusDays(1).atStartOfDay(java.time.ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()-1000)}
+    }
     if(sure)Confirm("아직 시험하지 않은 세트예요","손님 역할로 한 번 시험해 본 뒤 켜는 것이 좋습니다. 그래도 지금 켤까요?",{sure=false}){on()}
 }
 
-/** 받기 › 응대 세트 */
+/** Several ways to answer, of which one is used at a time. */
 @Composable internal fun SetsScreen(store:SsaiStore,nav:Navigation){
     val s=store.state;val live=CallPrefs.live(LocalContext.current)
     var making by remember{mutableStateOf(false)}
-    DeskPage("받기",nav,receiveTabs(nav),1){
+    DeskPage("응대 세트",nav,emptyList(),0,back=true){
         Spacer(Modifier.height(14.dp))
         DeskInfo("상황마다 전화를 어떻게 받을지 묶어 둔 것입니다. 한 번에 하나만 씁니다.",Modifier.padding(bottom=10.dp))
         DeskCard{s.lines.forEach{l->key(l.id){
@@ -126,11 +122,12 @@ internal fun state(l:PhoneLine,active:Boolean,live:Boolean)=when{l.name.isBlank(
     var delete by remember{mutableStateOf(false)};var old by remember{mutableStateOf(false)}
     DetailPage(l.name,nav,listOf("복사" to {val n=l.copy(id=uid(),name=l.name+" 복사",origin=Origin.MINE,past=null,tested=false,edited=System.currentTimeMillis());store.update{it.putLine(n)};nav.back();nav.go("set",n.id)})+
         (if(l.past.isNullOrEmpty())emptyList() else listOf("이전 버전" to {old=true}))+(if(s.lines.size>1&&!on)listOf("삭제" to {delete=true}) else emptyList())){
-        StateHead(st,l.origin,when(st){ItemState.DRAFT->"이름과 첫인사를 적어 주세요.";ItemState.TRY->"새로 만들었거나 내용이 바뀌었습니다. 손님 역할로 한 번 해 보세요.";ItemState.ON->"지금 이 세트로 전화를 받고 있습니다.";else->if(on)"준비됐습니다. 받기 › 지금에서 켜면 이 세트로 받습니다." else "시험을 마쳤습니다. 쓰려면 아래 버튼을 누르세요."},
+        StateHead(st,l.origin,when(st){ItemState.DRAFT->"이름과 첫인사를 적어 주세요.";ItemState.TRY->"새로 만들었거나 내용이 바뀌었습니다. 손님 역할로 한 번 해 보세요.";ItemState.ON->"지금 이 세트로 전화를 받고 있습니다.";else->if(on)"준비됐습니다. 받기에서 켜면 이 세트로 받습니다." else "시험을 마쳤습니다. 쓰려면 아래 버튼을 누르세요."},
             when(st){ItemState.DRAFT->"이어서 채우기";ItemState.TRY->"시험하기";ItemState.ON->"";else->if(on)"" else "이 세트로 바꾸기"}){
             when(st){ItemState.DRAFT->nav.go("line",l.id);ItemState.TRY->nav.go("trial",l.id);else->{store.update{it.copy(selectedLineId=l.id)};notify("이제 이 세트로 전화를 받습니다.")}}
         }
         if(!on&&st==ItemState.TRY)DeskLink("시험하지 않고 이 세트로 바꾸기"){store.update{it.copy(selectedLineId=l.id)};notify("이 세트로 바꿨습니다.")}
+        if(on)DeskLink("다른 응대 세트 보기"){nav.go("sets")}
         DeskHeading("첫인사","고치기"){nav.go("line",l.id)}
         NoteBox(s.shop.fill(l.greeting))
         DeskHeading("상황별 응대")

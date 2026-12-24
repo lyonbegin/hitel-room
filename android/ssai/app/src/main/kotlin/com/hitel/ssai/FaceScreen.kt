@@ -111,7 +111,7 @@ import com.google.ar.core.ArCoreApk
             if(FaceCall.camera!=null){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Pill("원본 얼굴",!face.mask){FaceCall.face(face.front,false)}
-                    Pill("가면",face.mask){mask(context,notify)}
+                    Pill("가면",face.mask){askMask(context,notify){FaceCall.face(true,true)}}
                     if(!face.mask)Pill(if(face.front)"뒤 카메라로" else "앞 카메라로"){FaceCall.face(!face.front,false)}
                 }
             }
@@ -139,10 +139,10 @@ import com.google.ar.core.ArCoreApk
 @Composable private fun rememberSaveableFlag(id:String)=androidx.compose.runtime.saveable.rememberSaveable(id){mutableStateOf(false)}
 
 /** The mask needs Google's AR service on the phone; without it the owner's own face stays on. */
-private fun mask(context:Context,notify:(String)->Unit){
+internal fun askMask(context:Context,notify:(String)->Unit,use:()->Unit){
     val api=ArCoreApk.getInstance()
     when(runCatching{api.checkAvailability(context)}.getOrNull()){
-        ArCoreApk.Availability.SUPPORTED_INSTALLED->FaceCall.face(true,true)
+        ArCoreApk.Availability.SUPPORTED_INSTALLED->use()
         ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED,ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD->{
             notify("가면을 쓰려면 AR용 Google Play 서비스를 설치해야 합니다.")
             (context as? Activity)?.let{a->runCatching{api.requestInstall(a,true)}}

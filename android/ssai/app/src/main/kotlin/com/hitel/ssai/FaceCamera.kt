@@ -86,6 +86,8 @@ class FaceCamera(private val context:Context,private val listener:Listener) {
         runCatching{Encoder(codec).also{encoder=it;coded=Target(window(it.input),W,H)}}
             .onFailure{Log.e(TAG,"encoder $codec",it);stopEncoder();listener.camera(true,ar!=null,seen,"영상을 보낼 준비를 하지 못했습니다.")}
     }
+    /** Draws for the customer into someone else's surface instead of an encoder of its own. */
+    fun feed(s:Surface)=gl.post{if(!closed)runCatching{coded=Target(window(s),W,H)}.onFailure{Log.e(TAG,"feed",it)}}
     fun key()=gl.post{encoder?.key()}
     fun bitrate(b:Int)=gl.post{encoder?.bitrate(b)}
     fun close()=gl.post{

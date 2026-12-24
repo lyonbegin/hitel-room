@@ -7,4 +7,10 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#294FEB</item>
     </style>
+    <style name="Theme.SSAI.Ring" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E1526</item>
+        <item name="android:statusBarColor">#0E1526</item>
+        <item name="android:navigationBarColor">#0E1526</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
 </resources>
