@@ -61,7 +61,7 @@ class RingActivity:ComponentActivity(){
         setContent{MaterialTheme(colorScheme=darkColorScheme(),typography=ssaiTypography()){
             val s=LinkCall.state
             BackHandler{moveTaskToBack(true)}
-            LaunchedEffect(s==null){if(s==null)finishAndRemoveTask()}
+            LaunchedEffect(s?.id){if(s==null)finishAndRemoveTask() else LinkCall.inFront(this@RingActivity,lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))}
             Box(Modifier.fillMaxSize().background(Night)){when(s?.stage){
                 null->Unit
                 LinkStage.RING,LinkStage.JOINING->Ringing(s,said,::take){LinkCall.decline()}
@@ -71,6 +71,8 @@ class RingActivity:ComponentActivity(){
         }}
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);act(intent)}
+    override fun onResume(){super.onResume();LinkCall.inFront(this,true)}
+    override fun onStop(){super.onStop();LinkCall.inFront(this,false)}
     private fun act(i:Intent){if(i.action=="accept")take()}
     private fun take(){
         val want=listOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.CAMERA).filterNot{FaceCall.allowed(this,it)}
@@ -136,19 +138,19 @@ private fun clock(from:Long):String{val s=((System.currentTimeMillis()-from)/100
     LaunchedEffect(last?.id){shown=last;if(last!=null){delay(5000L+last.text.length*90);shown=null}}
     Box(Modifier.fillMaxSize()){
         if(s.theirs)Theirs(Modifier.fillMaxSize()) else Mine(Modifier.fillMaxSize(),false)
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xb3000000),Color.Transparent))).statusBarsPadding().padding(start=18.dp,end=18.dp,top=12.dp,bottom=30.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xd9000000),Color(0x99000000),Color.Transparent))).statusBarsPadding().padding(start=18.dp,end=18.dp,top=12.dp,bottom=30.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){Label(s.who,16f,700,Color.White,Modifier.weight(1f),lines=1);Label(if(s.joined==0L)"연결하는 중" else now,15f,600,Color.White)}
-            Label(if(s.broken)"연결을 다시 잇는 중입니다" else if(s.theirs)"손님이 얼굴을 켰습니다" else "손님 얼굴은 꺼져 있습니다 · 지금 화면은 손님이 보는 내 모습입니다",13f,450,Quiet)
+            Label(if(s.broken)"연결을 다시 잇는 중입니다" else if(s.theirs)"손님이 얼굴을 켰습니다" else "손님 얼굴 꺼짐 · 손님은 지금 이 화면을 봅니다",13f,450,Quiet)
         }
         if(s.theirs)Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top=74.dp,end=14.dp).size(104.dp,184.dp).clip(RoundedCornerShape(16.dp)).border(1.dp,Color(0x55ffffff),RoundedCornerShape(16.dp))){Mine(Modifier.fillMaxSize(),true)}
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xcc000000)))).navigationBarsPadding().padding(horizontal=10.dp).padding(top=44.dp,bottom=18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xb3000000),Color(0xe6000000)))).navigationBarsPadding().padding(horizontal=10.dp).padding(top=56.dp,bottom=18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
             val note=said.ifEmpty{s.note}
             if(note.isNotEmpty())Label(note,14f,500,Color(0xffffe2b8),align=TextAlign.Center)
             shown?.let{l->Column(Modifier.background(Color(0xcc000000),RoundedCornerShape(14.dp)).padding(horizontal=14.dp,vertical=9.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Label(if(l.mine||l.shown.isBlank())l.text else l.shown,18f,650,Color.White,align=TextAlign.Center)
                 if(l.shown.isNotBlank())Label(if(l.mine)l.shown else l.text,13f,400,Quiet,align=TextAlign.Center)
             }}
-            val dim=Color(0x33ffffff)
+            val dim=Color(0x4dffffff)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                 Round(if(s.muted)"소리 켜기" else "소리 끄기",SsaiIcons.Mic,if(s.muted)Color.White else dim,54,tint=if(s.muted)Night else Color.White){LinkCall.mute()}
                 Round("스피커",Lucide.Volume2,if(s.speaker)Color.White else dim,54,tint=if(s.speaker)Night else Color.White){LinkCall.speaker()}

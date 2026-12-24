@@ -38,7 +38,7 @@ class LinkTest {
         // A rehearsal rings with the same screen and the same bell.
         LinkCall.incoming(c,mapOf("type" to "test","call" to "test-1","title" to "연습","lang" to "ko"))
         until("ring screen"){ringing()!=null};shot("link-ring-practice")
-        assertTrue(c.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any{it.notification.channelId=="link-ring"&&it.notification.flags and android.app.Notification.FLAG_INSISTENT!=0})
+        assertTrue("sound",LinkCall.sounding)
         compose.runOnUiThread{LinkCall.accept()}
         until("over"){LinkCall.state?.stage==LinkStage.OVER};shot("link-practice-done")
         until("closed"){LinkCall.state==null&&ringing()==null}
@@ -64,7 +64,7 @@ class LinkTest {
         val id=ring()
         until("ring screen"){ringing()!=null};shot("call-ring")
         // The bell must still be there after the screen has come up.
-        assertTrue(c.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any{it.notification.channelId=="link-ring"})
+        assertTrue("sound",LinkCall.sounding)
         compose.runOnUiThread{LinkCall.accept()}
         until("connected",60000){LinkCall.state?.joined!=0L&&LinkCall.state?.stage==LinkStage.LIVE};until("camera",30000){LinkCall.state?.live==true}
         shot("call-live");Log.i("LinkTest","LIVE")

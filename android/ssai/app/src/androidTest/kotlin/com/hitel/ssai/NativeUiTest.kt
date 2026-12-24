@@ -240,7 +240,7 @@ class NativeUiTest {
         compose.onNodeWithText("내가 이어받기").performScrollTo().assertIsDisplayed()
         capture("call-live")
         compose.runOnUiThread{CallCenter.preview(null)}
-        compose.onNodeWithText("전화 응대 켜기").performScrollTo().performClick()
+        compose.onNodeWithText("크루 켜기").performScrollTo().performClick()
         compose.onNodeWithText("확인").performClick()
         compose.waitUntil(10000){compose.onAllNodesWithText("접근성에서 SSAI 켜기").fetchSemanticsNodes().isNotEmpty()}
         capture("call-setup")

@@ -110,6 +110,21 @@ object LinkCall {
         // It rings on, as a phone does, until it is answered.
         runCatching{manager(c).notify(RING,b.build().apply{flags=flags or Notification.FLAG_INSISTENT})}.onFailure{Log.w(TAG,"ring",it)}
     }
+    // While the call screen is in front it makes the sound itself, so no banner lies over it.
+    private var bell:android.media.Ringtone?=null
+    val sounding get()=bell!=null||::app.isInitialized&&runCatching{manager(app).activeNotifications.any{it.id==RING}}.getOrDefault(false)
+    @Suppress("DEPRECATION") fun inFront(c:Context,yes:Boolean){
+        if(!yes){if(bell!=null){hush();if(state?.stage==LinkStage.RING)ring(c.applicationContext)};return}
+        if(state?.stage!=LinkStage.RING||bell!=null)return
+        val look=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        val r=runCatching{RingtoneManager.getRingtone(c.applicationContext,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))}.getOrNull()?:return
+        r.audioAttributes=look;if(Build.VERSION.SDK_INT>=28)r.isLooping=true
+        runCatching{r.play()}.onFailure{return}
+        bell=r
+        if(c.getSystemService(AudioManager::class.java).ringerMode!=AudioManager.RINGER_MODE_SILENT)runCatching{c.getSystemService(android.os.Vibrator::class.java).vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0,1000,900),0),look)}
+        manager(c).cancel(RING)
+    }
+    private fun hush(){bell?.let{b->runCatching{b.stop()};runCatching{app.getSystemService(android.os.Vibrator::class.java).cancel()}};bell=null}
     private fun missed(c:Context,id:String,who:String)=tell(c,id,"받지 못한 영상 상담",who)
     /** Said once, and kept in the list of notices. */
     fun tell(c:Context,id:String,title:String,text:String){
@@ -126,7 +141,7 @@ object LinkCall {
     fun accept(){
         val s=state?:return
         if(s.stage!=LinkStage.RING)return
-        manager(app).cancel(RING)
+        manager(app).cancel(RING);hush()
         if(s.practice){state=s.copy(stage=LinkStage.OVER,why="practice");clear();leave(6000);return}
         accepted=true;state=s.copy(stage=LinkStage.JOINING)
         runCatching{ContextCompat.startForegroundService(app,Intent(app,LinkService::class.java))}.onFailure{Log.w(TAG,"service",it)}
@@ -203,6 +218,7 @@ object LinkCall {
         main.postDelayed({LinkCenter.fetch(app)},if(wasLive)6000 else 1500)
     }
     private fun clear(){
+        hush()
         main.removeCallbacks(timeout);accepted=false;joined=false
         ears.forEach{it.close()};ears=emptyList()
         camera?.close();camera=null;picture=null
