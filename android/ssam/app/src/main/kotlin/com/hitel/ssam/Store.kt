@@ -6,6 +6,7 @@ import android.content.*
 import android.net.Uri
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
 import com.google.gson.*
 import kotlinx.coroutines.*
 import java.io.File
@@ -17,7 +18,7 @@ data class SubjectTag(val code:String,val name:String,val nick:String,val line:S
 data class CourseTag(val code:String,val level:String,val short:String,val name:String,val nick:String,val line:String,val color:Long)
 data class MoodTag(val code:String,val name:String,val nick:String,val line:String,val color:Long)
 data class Corner(val kind:String,val title:String,val note:String,val opts:JsonObject,val level:String)
-data class StoreBook(val id:Int,val title:String,val series:String,val subject:String,val course:String,val mood:String,val edition:String,val detail:String,val line:String,val buy:String){val key get()="b$id"}
+data class StoreBook(val id:Int,val title:String,val series:String,val subject:String,val course:String,val mood:String,val edition:String,val detail:String,val line:String,val buy:String,val cover:String=""){val key get()="b$id"}
 data class StoreItem(val doc:String,val book:Int,val title:String,val part:String,val no:Int)
 /** 책 목록을 거르는 조건. 화면 이름에 그대로 적어 뒤로 가기에서도 살아 있게 한다 */
 data class Pick(val level:String="",val course:String="",val subject:String="",val mood:String="",val series:String=""){
@@ -37,7 +38,7 @@ class StoreData(private val o:JsonObject){
     val moods=rows("moods").map{MoodTag(it.s(0),it.s(1),it.s(2),it.s(3),it.color(4))}
     val corners=rows("sections").map{Corner(it.s(0),it.s(1),it.s(2),it[3].takeIf{v->v.isJsonObject}?.asJsonObject?:JsonObject(),it.s(4))}
     val course=courses.associateBy{it.code};val subject=subjects.associateBy{it.code};val mood=moods.associateBy{it.code}
-    val books=rows("books").map{StoreBook(it[0].asInt,it.s(1),it.s(2),it.s(3),it.s(4),it.s(5),it.s(6),it.s(7),it.s(8),it.s(9))}.filter{it.course in course&&it.subject in subject&&it.mood in mood}
+    val books=rows("books").map{StoreBook(it[0].asInt,it.s(1),it.s(2),it.s(3),it.s(4),it.s(5),it.s(6),it.s(7),it.s(8),it.s(9),it.s(10))}.filter{it.course in course&&it.subject in subject&&it.mood in mood}
     val book=books.associateBy{it.id}
     val items=rows("items").map{StoreItem(it.s(0),it[1].asInt,it.s(2),it.s(3),it[4].asInt)}.groupBy{it.book}
     init{require(levels.isNotEmpty()&&courses.isNotEmpty()&&books.isNotEmpty()&&corners.isNotEmpty()){"책방 자료가 비었다"}}
@@ -62,6 +63,30 @@ class StoreData(private val o:JsonObject){
         private val ALIAS=mapOf("hm1" to "수학상","hm2" to "수학하","halg" to "수1수학1","hcal1" to "미적1수2수학2","hcal2" to "미적2미적분","hprob" to "확통","hsci" to "과탐","hsoc" to "사탐")
         fun flat(s:String)=Normalizer.normalize(s.replace("Ⅰ","1").replace("Ⅱ","2"),Normalizer.Form.NFKC).lowercase().filter{it.isLetterOrDigit()}
         fun read(s:String)=StoreData(json.fromJson(s,JsonObject::class.java))
+    }
+}
+
+/** 관리자가 넣은 책 표지. 서버는 잠깐 쓸 주소만 알려 주고 그림은 보관함에서 바로 받는다. 한 번 받은 것은 폰에 둔다 */
+object Covers{
+    private val mem=android.util.LruCache<String,androidx.compose.ui.graphics.ImageBitmap>(60)
+    private val gate=kotlinx.coroutines.sync.Semaphore(4)
+    private val missed=java.util.concurrent.ConcurrentHashMap<String,Long>()
+    fun ready(key:String)=if(key.isEmpty())null else mem.get(key)
+    suspend fun load(c:Context,key:String):androidx.compose.ui.graphics.ImageBitmap?{
+        ready(key)?.let{return it}
+        if(key.isEmpty()||(missed[key]?:0L)>System.currentTimeMillis()-60_000)return null
+        gate.acquire()
+        try{return withContext(Dispatchers.IO){runCatching{
+            val f=File(File(c.cacheDir,"covers").apply{mkdirs()},key.filter{it.isLetterOrDigit()||it=='-'})
+            if(!f.exists()){
+                val u=Cloud.ask("GET","/v1/cover?key="+Uri.encode(key)).get("url").asString
+                val h=URL(u).openConnection() as HttpURLConnection
+                val data=try{h.connectTimeout=10000;h.readTimeout=20000;if(h.responseCode!=200)error("cover ${h.responseCode}");h.inputStream.use{it.readBytes()}}finally{h.disconnect()}
+                val t=File(f.path+".part");t.writeBytes(data);t.renameTo(f)
+            }
+            val b=android.graphics.BitmapFactory.decodeFile(f.path)?:run{f.delete();error("not a picture")}
+            b.asImageBitmap().also{mem.put(key,it)}
+        }.onFailure{missed[key]=System.currentTimeMillis()}.getOrNull()}}finally{gate.release()}
     }
 }
 

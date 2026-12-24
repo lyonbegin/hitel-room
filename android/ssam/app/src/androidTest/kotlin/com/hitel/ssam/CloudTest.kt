@@ -62,6 +62,9 @@ class CloudTest {
         // 책방은 서버의 자료를 보여 준다
         var got=false;run{explore.store.refresh(true){got=true}};ui.waitUntil(20000){got};assertFalse(vm().explore.store.offline);assertEquals("연동 책방",vm().explore.store.data.text("name"))
         run{navigate(Screen.Home);page("books")};ui.onNodeWithText("연동 책방").assertExists();capture("cl-store")
+        // 관리자가 넣은 표지
+        val pic=vm().explore.store.data.books.first{it.cover.isNotEmpty()}
+        run{page("store-book:${pic.id}")};ui.waitUntil(20000){ui.onAllNodesWithTag("cover${pic.id}").fetchSemanticsNodes().isNotEmpty()};capture("cl-cover")
         // 문의
         run{navigate(Screen.Home);page("settings-help")};ui.onNodeWithTag("ticket").performScrollTo().performTextInput("연동 문의예요");tap("ticket-go")
         ui.waitUntil(15000){ui.onAllNodesWithText("연동 문의예요").fetchSemanticsNodes().isNotEmpty()};capture("cl-help")

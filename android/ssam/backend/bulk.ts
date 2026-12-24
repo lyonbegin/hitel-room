@@ -1,5 +1,6 @@
 // 터미널에서 돌리는 대량 올리기: 프로그램(bulk.py)을 내려주고, 하루짜리 열쇠를 가진 프로그램과만 이야기한다
 import { sql, env, reply, Stop, sha, body, slow } from "./kit";
+import { wanted, covers, covered } from "./covers";
 import { plan, arrived, catalog, think } from "./files";
 
 export const origin = (req: Request) => env.PUBLIC_URL ?? (env.RAILWAY_PUBLIC_DOMAIN ? "https://" + env.RAILWAY_PUBLIC_DOMAIN : new URL(req.url).origin);
@@ -15,6 +16,9 @@ export async function bulk(req: Request, path: string) {
   if (req.method !== "POST") throw new Stop(404, "없는 주소예요");
   if (path === "/v1/bulk/sign") { const b = await body(req); return reply({ files: await plan(Array.isArray(b.files) ? b.files : [], "bulk", who.admin) }); }
   if (path === "/v1/bulk/done") { const r = await arrived(Number((await body(req)).id) || 0); if (r.status === "wait") think(); return reply(r); }
+  if (path === "/v1/bulk/covers/plan") return reply(await wanted((await body(req, 3_000_000)).docs));
+  if (path === "/v1/bulk/covers/sign") return reply({ files: await covers((await body(req)).docs) });
+  if (path === "/v1/bulk/covers/done") return reply({ n: await covered((await body(req)).docs) });
   if (path === "/v1/bulk/catalog") { const r = await catalog(await body(req, 8_000_000)); await sql`insert into ssam.audit_logs(admin,action,target) values(${who.admin},'분류표 넣기',${`책 ${r.books}권, 문서 ${r.items}개`})`; return reply(r); }
   throw new Stop(404, "없는 주소예요");
 }

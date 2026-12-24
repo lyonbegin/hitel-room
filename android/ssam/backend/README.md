@@ -11,6 +11,7 @@
 | `store.ts` | 책방 자료 |
 | `files.ts` | 책 파일: 문서 ID 연결, AI 자동 채우기, 확인 |
 | `hand.ts` | GitHub Secrets의 OpenAI 키를 한 번 넘겨받는다(`ssam-server-key.yml`) |
+| `covers.ts` | 책 표지: 관리자 컴퓨터에서 뽑은 첫 장 그림을 받아 AI가 표지인지, 그 책이 맞는지 보고 붙인다. PDF는 받지 않는다 |
 | `bucket.ts` | 버킷에 바로 올리는 주소 만들기 |
 | `bulk.ts`, `bulk/` | 대량 올리기 명령이 받아 가는 파이썬 프로그램과 그 API |
 | `base.json` | 처음 한 번 심는 과목·과정·상황·코너 |

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -63,8 +64,14 @@ private fun DrawScope.art(kind:String,ink:Color,pop:Color){
         else->{for((i,x) in listOf(.1f,.3f,.5f).withIndex())drawRoundRect(if(i==1)pop else ink,p(x,.18f+i*.05f),Size(s*.16f,s*(.7f-i*.05f)),CornerRadius(s*.02f));rotate(-14f,p(.84f,.88f)){drawRoundRect(pop,p(.76f,.24f),Size(s*.16f,s*.64f),CornerRadius(s*.02f))}}
     }
 }
-/** 책 표지: 과정의 색과 그림에 시리즈 이름을 얹어 직접 그린다 */
-@Composable internal fun StoreCover(d:StoreData,b:StoreBook,modifier:Modifier,size:Int=13){
+/** 책 표지: 관리자가 넣은 표지가 있으면 그것을, 없으면 과정의 색과 그림에 시리즈 이름을 얹어 직접 그린다 */
+@Composable internal fun StoreCover(d:StoreData,b:StoreBook,modifier:Modifier,size:Int=13)=key(b.cover){
+    val ctx=LocalContext.current.applicationContext
+    val pic by produceState(Covers.ready(b.cover),b.cover){if(value==null)value=Covers.load(ctx,b.cover)}
+    val p=pic
+    if(p!=null)Image(p,"${b.title} 표지",modifier.shadow(3.dp,RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp)).background(Color.White).testTag("cover${b.id}"),contentScale=ContentScale.Crop) else DrawnCover(d,b,modifier,size)
+}
+@Composable private fun DrawnCover(d:StoreData,b:StoreBook,modifier:Modifier,size:Int){
     val c=d.course.getValue(b.course);val back=Color(c.color)
     Column(modifier.shadow(3.dp,RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp)).background(back).drawBehind{
         val w=this.size.width;val h=this.size.height

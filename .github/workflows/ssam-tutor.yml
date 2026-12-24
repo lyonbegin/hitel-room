@@ -140,6 +140,7 @@ jobs:
           export BUCKET=b S3_ENDPOINT=http://127.0.0.1:3950 S3_KEY=k S3_SECRET=s S3_PATH_STYLE=1 OPENAI_BASE=http://127.0.0.1:3950 ADMIN_LINK=local-link-0123456789-0123456789-abcd OIDC_JWKS=http://127.0.0.1:3950/jwks
           up() { PUBLIC_URL="http://127.0.0.1:$2" DATABASE_URL="postgres://postgres@127.0.0.1:5432/$1" PORT=$2 nohup bun index.ts > "/tmp/$1.log" 2>&1 & for i in $(seq 40); do curl -sf "127.0.0.1:$2/health" && return; sleep .5; done; cat "/tmp/$1.log"; return 1; }
           up checkdb 3901; BASE=http://127.0.0.1:3901 bun test/check.ts
+          nohup bun test/fake.ts 3950 > /tmp/fake.log 2>&1 & sleep 1
           up linkdb 3900; bun test/seed.ts
       - name: Enable KVM
         run: |
@@ -163,6 +164,7 @@ jobs:
             adb install -r -t apk/tests.apk
             adb shell am instrument -w -r com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
             adb reverse tcp:3900 tcp:3900
+            adb reverse tcp:3950 tcp:3950
             adb shell am instrument -w -r -e server http://127.0.0.1:3900 -e class com.hitel.ssam.CloudTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee link.txt
             adb shell logcat -d -s AndroidRuntime:E Rive:E TestRunner:E | tail -200 > runtime.txt
             adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true

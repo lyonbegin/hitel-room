@@ -6,12 +6,13 @@ import { bucketOrigin, bucketOn, allow } from "./bucket";
 import { bulk } from "./bulk";
 import { hand } from "./hand";
 import { sweep, think } from "./files";
+import { look, tidyCovers } from "./covers";
 import { app } from "./app";
 import { admin } from "./admin";
 
 let ready = false;
 const files: Record<string, [string, string]> = { "/admin": ["index.html", "text/html; charset=utf-8"], "/admin/app.js": ["app.js", "text/javascript; charset=utf-8"], "/admin/style.css": ["style.css", "text/css; charset=utf-8"] };
-const guard = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' " + bucketOrigin() + "; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-cache" };
+const guard = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' " + bucketOrigin() + "; img-src 'self' data: " + bucketOrigin() + "; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-cache" };
 
 const server = Bun.serve({
   port: Number(env.PORT ?? 3000), hostname: "0.0.0.0", maxRequestBodySize: 9_000_000,
@@ -47,7 +48,7 @@ if (bucketOn()) {
   const site = env.PUBLIC_URL ?? (env.RAILWAY_PUBLIC_DOMAIN ? "https://" + env.RAILWAY_PUBLIC_DOMAIN : `http://127.0.0.1:${server.port}`);
   allow([site]).then(() => console.log("bucket ready for", site), (e) => console.error("bucket", e.message));
 }
-if (ready) think();
-setInterval(() => { if (ready) sweep().catch((e) => console.error("sweep", e.message)); }, 6 * 3600_000);
+if (ready) { think(); look(); }
+setInterval(() => { if (ready) { sweep().then(tidyCovers).catch((e) => console.error("sweep", e.message)); look(); } }, 6 * 3600_000);
 // 오래된 오류 기록은 90일 뒤에 지운다
 setInterval(() => { if (ready) sql`delete from ssam.error_logs where created_at<now()-interval '90 days'`.catch(() => {}); }, 6 * 3600_000);

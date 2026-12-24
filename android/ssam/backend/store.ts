@@ -11,7 +11,7 @@ export async function shelf() {
     'courses',(select json_agg(json_build_array(code,level,short,name,nick,line,color) order by sort) from ssam.courses),
     'moods',(select json_agg(json_build_array(code,name,nick,line,color) order by sort) from ssam.moods),
     'sections',(select json_agg(json_build_array(kind,title,note,opts,level) order by sort,id) from ssam.sections where visible),
-    'books',(select json_agg(json_build_array(id,title,series,subject,course,mood,edition,detail,line,buy_url) order by id) from ssam.books where visible),
+    'books',(select json_agg(json_build_array(id,title,series,subject,course,mood,edition,detail,line,buy_url,coalesce((select c.key from ssam.covers c where c.book_id=books.id and c.status='ok' order by c.rank,c.doc limit 1),'')) order by id) from ssam.books where visible),
     'items',(select json_agg(json_build_array(i.document_id,i.book_id,i.title,i.part,i.source_no) order by i.book_id,i.source_no) from ssam.items i join ssam.books b on b.id=i.book_id where b.visible)
   )::text body`)[0];
   if (!row.n) return null;

@@ -131,6 +131,84 @@ def main():
     if left:say('  실패: %d개 · 같은 명령을 다시 실행하면 이어서 올려요'%len(left))
     if wait:say('\n확인할 파일은 AI가 분류를 채워 두었어요: '+BASE+'/admin#files')
     if left:sys.exit(1)
-try:main()
+
+# ---- 표지만: PDF는 이 컴퓨터에 그대로 두고 첫 장 그림만 보낸다
+def pdfium():
+    try:import pypdfium2,PIL
+    except ImportError:
+        import subprocess
+        say('PDF 첫 장을 그림으로 바꾸는 도구를 처음 한 번 설치해요. 잠깐만 기다려 주세요.')
+        for more in([],['--user'],['--break-system-packages']):
+            if subprocess.run([sys.executable,'-m','pip','install','-q','--disable-pip-version-check',*more,'pypdfium2','pillow'],stderr=subprocess.DEVNULL).returncode==0:break
+        else:stop('도구를 설치하지 못했어요. python -m pip install pypdfium2 pillow 를 한 번 실행한 뒤 다시 해 주세요.')
+        import site,importlib;u=site.getusersitepackages()
+        if u not in sys.path:sys.path.append(u)
+        importlib.invalidate_caches()
+    import pypdfium2
+    return pypdfium2
+def first(lib,path):
+    import io
+    d=lib.PdfDocument(path)
+    try:
+        p=d[0];w,h=p.get_size()
+        im=p.render(scale=480/max(1,w)).to_pil().convert('RGB')
+        b=io.BytesIO();im.save(b,'JPEG',quality=82);return b.getvalue()
+    finally:d.close()
+def main_covers():
+    global TOKEN
+    TOKEN=os.environ.get('SSAM_TOKEN','').strip()
+    if not TOKEN:stop('관리자 화면에서 명령어를 다시 복사해 주세요.')
+    try:sys.stdout.reconfigure(encoding='utf-8',errors='replace')
+    except Exception:pass
+    say('쌤 책 표지 올리기 · PDF는 올리지 않고 첫 장 그림만 보내요')
+    where=os.environ.get('SSAM_PATH','')
+    if not where:
+        say('PDF가 있는 폴더를 이 창에 끌어다 놓거나 경로를 붙여 넣고 Enter를 누르세요.')
+        try:where=input('> ')
+        except EOFError:where=''
+    where=tidy(where)
+    if not where:stop('폴더를 넣어 주세요.')
+    if os.path.isfile(where):found=[where]
+    elif os.path.isdir(where):found=sorted(os.path.join(d,f) for d,ds,fs in os.walk(where) for f in fs if not f.startswith('.'))
+    else:stop('그런 폴더가 없어요: '+where)
+    by={}
+    for f in found:
+        m=re.search(r'_(N?\d{6,12})(?: ?\(\d+\)| ?- ?복사본)*\.pdf$',unicodedata.normalize('NFC',os.path.basename(f)),re.I)
+        if m:by.setdefault(m.group(1).upper(),f)
+    say('이름 끝에 문서 ID가 있는 PDF %d개를 찾았어요.'%len(by))
+    if not by:stop('이름이 _문서ID.pdf 로 끝나는 파일이 없어요.')
+    r=ask('/v1/bulk/covers/plan',{'docs':list(by)});todo=r['docs']
+    say('목록에 있는 문서 %d개, 본책이 있는 책 %d권. 새로 뽑을 첫 장 %d개.'%(r['known'],r['books'],len(todo)))
+    limit=int(os.environ.get('SSAM_LIMIT') or 0)
+    if limit:todo=todo[:limit];say('이번에는 %d개만 해 볼게요.'%len(todo))
+    if not todo:say('새로 할 것이 없어요.');return
+    lib=pdfium();import tempfile
+    n=0;bad=0;fail=0;tty=sys.stdout.isatty();tmp=tempfile.mkdtemp()
+    try:
+        for i in range(0,len(todo),40):
+            pics={}
+            for d in todo[i:i+40]:
+                try:
+                    data=first(lib,by[d]);q=os.path.join(tmp,d+'.jpg')
+                    with open(q,'wb') as h:h.write(data)
+                    pics[d]=q
+                except Exception:bad+=1
+            if pics:
+                def send(x):
+                    for k in range(3):
+                        try:put(x['url'],pics[x['doc']],os.path.getsize(pics[x['doc']]),lambda _:None);return x['doc']
+                        except Exception:time.sleep(2*(k+1))
+                with ThreadPoolExecutor(6) as pool:done=[x for x in pool.map(send,ask('/v1/bulk/covers/sign',{'docs':list(pics)})['files']) if x]
+                n+=ask('/v1/bulk/covers/done',{'docs':done})['n'] if done else 0;fail+=len(pics)-len(done)
+                for q in pics.values():os.remove(q)
+            t='%d/%d개 · 보낸 그림 %d개'%(min(i+40,len(todo)),len(todo),n)
+            if tty:sys.stdout.write('\r\033[K'+t);sys.stdout.flush()
+            else:say(t)
+    finally:shutil.rmtree(tmp,ignore_errors=True)
+    say('\n\n끝났어요. 첫 장 그림 %d개를 보냈어요.'%n)
+    if bad:say('  열 수 없는 PDF: %d개'%bad)
+    if fail:say('  못 보낸 것: %d개 · 같은 명령을 다시 실행하면 이어서 해요'%fail)
+    say('AI가 표지가 맞는지 확인한 것부터 관리자 화면에 나와요: '+BASE+'/admin#store/covers')
+try:(main_covers if os.environ.get('SSAM_WHAT')=='covers' else main)()
 except KeyboardInterrupt:stop('멈췄어요. 같은 명령을 다시 실행하면 이어서 올려요.')
 except RuntimeError as e:stop(str(e))

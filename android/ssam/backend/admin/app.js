@@ -95,16 +95,17 @@ const PAGES = {
   store: ["책방", async (only) => {
     const o = await api("GET", "/store");
     const names = (rows) => rows.map((r) => [r.code, r.name]);
-    const course = pick([["", "모든 과정"], ...names(o.courses)]), subject = pick([["", "모든 과목"], ...names(o.subjects)]), file = pick([["", "모든 책"], ["yes", "파일이 연결된 책"], ["no", "파일이 없는 책"]]), buy = pick([["", "모든 구매 연결"], ["yes", "직접 연결한 책"], ["no", "교보문고 검색"]]);
+    const course = pick([["", "모든 과정"], ...names(o.courses)]), subject = pick([["", "모든 과목"], ...names(o.subjects)]), file = pick([["", "모든 책"], ["yes", "파일이 연결된 책"], ["no", "파일이 없는 책"]]), buy = pick([["", "모든 구매 연결"], ["yes", "직접 연결한 책"], ["no", "교보문고 검색"]]), cover = pick([["", "표지 모두"], ["yes", "표지 있는 책"], ["no", "표지 없는 책"]]);
+    if (only === "covers") cover.value = "yes";
     if (only === "files") file.value = "yes";
     const edit = (b, load) => {
       const inside = h("div", {}, h("p.soft", {}, "불러오는 중…"));
       const t = h("input", { value: b.title }), se = h("input", { value: b.series }), li = h("input", { value: b.line }), u = h("input", { value: b.buy_url, placeholder: "https://" }), v = box(b.visible), su = pick(names(o.subjects), b.subject), co = pick(names(o.courses), b.course), mo = pick(names(o.moods), b.mood);
-      const d = dialog("책 수정", h("form", { onsubmit: act(async () => { await api("PUT", "/books/" + b.id, { title: t.value, series: se.value, line: li.value, buy_url: u.value, visible: v.checked, subject: su.value, course: co.value, mood: mo.value }); d.close(); load(1); }, "저장했어요") }, F("책 이름", t), F("시리즈", se), F("한 줄 소개", li), F("구매하기 버튼이 여는 주소", u), h("div.row.between", {}, h("span.soft.small", {}, "출판사나 서점의 이 책 페이지 주소를 넣으세요. 비워 두면 교보문고에서 책 이름으로 찾아요."), h("button", { type: "button", onclick: () => window.open(shop(t.value.trim(), u.value.trim()), "_blank", "noopener") }, "열어 보기")), h("div.two", {}, F("과목", su), F("과정", co), F("상황", mo)), C("앱에 보이기", v), can("editor") && h("button.main", {}, "저장")), h("h2.gap", {}, "파일"), inside);
+      const d = dialog("책 수정", b.cover && h("div.row", {}, h("img.cover.big", { src: b.cover, alt: b.title + " 표지" }), can("editor") && h("button", { type: "button", onclick: act(async () => { await api("DELETE", `/books/${b.id}/cover`); d.close(); load(1); }, "표지를 뺐어요") }, "표지 빼기")), h("form", { onsubmit: act(async () => { await api("PUT", "/books/" + b.id, { title: t.value, series: se.value, line: li.value, buy_url: u.value, visible: v.checked, subject: su.value, course: co.value, mood: mo.value }); d.close(); load(1); }, "저장했어요") }, F("책 이름", t), F("시리즈", se), F("한 줄 소개", li), F("구매하기 버튼이 여는 주소", u), h("div.row.between", {}, h("span.soft.small", {}, "출판사나 서점의 이 책 페이지 주소를 넣으세요. 비워 두면 교보문고에서 책 이름으로 찾아요."), h("button", { type: "button", onclick: () => window.open(shop(t.value.trim(), u.value.trim()), "_blank", "noopener") }, "열어 보기")), h("div.two", {}, F("과목", su), F("과정", co), F("상황", mo)), C("앱에 보이기", v), can("editor") && h("button.main", {}, "저장")), h("h2.gap", {}, "파일"), inside);
       api("GET", `/books/${b.id}/files`).then((o) => inside.replaceChildren(table(["문서 ID", "구성", "파일"], o.rows.map((f) => [f.document_id, f.part, f.url ? h("a", { href: f.url }, `${f.file_name} (${size(f.file_size)})`) : h("span.soft", {}, "없음")]))), (e) => toast(e.message));
     };
-    return [card("책방 자료", h("p", {}, `책 ${n(o.books)}권, 문서 ${n(o.items)}개`), h("p.soft.small", {}, "책은 '책 파일' 메뉴에서 파일을 올려 넣어요. 고친 내용은 앱에 1분 안에 반영돼요."), h("a", { href: "#files" }, "책 파일 올리기")),
-      o.books ? h("div", {}, h("h2", {}, "책 목록"), list("/books", "책 이름, 시리즈", (rows, load) => table(["책", "과정", "과목", "#문서", "#파일", "구매하기", "상태"], rows.map((b) => ({ go: () => edit(b, load), cells: [b.title, o.courses.find((c) => c.code === b.course)?.name || b.course, o.subjects.find((c) => c.code === b.subject)?.name || b.subject, n(b.items), b.files ? n(b.files) : h("span.soft", {}, "없음"), h("a", { href: shop(b.title, b.buy_url), target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, b.buy_url ? new URL(b.buy_url).hostname.replace(/^www\./, "") : "교보문고 검색"), b.visible ? tag("보임", "ok") : tag("숨김")] }))), [["file", file], ["buy", buy], ["course", course], ["subject", subject]])) : null,
+    return [card("책방 자료", h("p", {}, `책 ${n(o.books)}권, 문서 ${n(o.items)}개`), h("p.soft.small", {}, "책은 '책 파일' 메뉴에서 파일을 올려 넣어요. 고친 내용은 앱에 1분 안에 반영돼요."), o.books ? h("p", {}, `표지 있는 책 ${n(o.covers.ok)}권` + (o.covers.checking ? ` · AI가 확인 중 ${n(o.covers.checking)}권` : "")) : null, h("div.row", {}, o.books && can("editor") && h("button", { onclick: act(coverDialog) }, "표지 가져오기 명령"), h("a", { href: "#files" }, "책 파일 올리기"))),
+      o.books ? h("div", {}, h("h2", {}, "책 목록"), list("/books", "책 이름, 시리즈", (rows, load) => table(["표지", "책", "과정", "과목", "#문서", "#파일", "구매하기", "상태"], rows.map((b) => ({ go: () => edit(b, load), cells: [b.cover ? h("img.cover", { src: b.cover, alt: "", loading: "lazy" }) : "", b.title, o.courses.find((c) => c.code === b.course)?.name || b.course, o.subjects.find((c) => c.code === b.subject)?.name || b.subject, n(b.items), b.files ? n(b.files) : h("span.soft", {}, "없음"), h("a", { href: shop(b.title, b.buy_url), target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, b.buy_url ? new URL(b.buy_url).hostname.replace(/^www\./, "") : "교보문고 검색"), b.visible ? tag("보임", "ok") : tag("숨김")] }))), [["cover", cover], ["file", file], ["buy", buy], ["course", course], ["subject", subject]])) : null,
       o.books ? card("책방 화면 순서", table(["#순서", "종류", "제목", "덧붙임", "보이기", ""], o.sections.map((s) => { const so = h("input", { type: "number", value: s.sort, "aria-label": "순서" }), t = h("input", { value: s.title, "aria-label": "제목" }), no = h("input", { value: s.note, "aria-label": "덧붙임" }), v = box(s.visible); v.setAttribute("aria-label", "보이기"); return [so, CORNER[s.kind] || s.kind, t, no, v, can("editor") && h("button", { onclick: act(async () => { await api("PUT", "/sections/" + s.id, { sort: so.value, title: t.value, note: no.value, visible: v.checked }); show(); }, "저장했어요") }, "저장")]; }))) : null,
       o.books ? card("문구", o.texts.map((t) => { const i = h("input", { value: t.value }); return h("div.row", {}, h("div.grow", {}, F(t.key, i)), can("editor") && h("button", { onclick: act(() => api("PUT", "/store/text", { key: t.key, value: i.value }), "저장했어요") }, "저장")); })) : null];
   }],
@@ -216,14 +217,23 @@ async function dropped(list) {
   for (const e of ens) await walk(e);
   return out.filter((f) => !f.name.startsWith("."));
 }
-async function commandDialog() {
-  const o = await api("POST", "/files/command", {});
-  const mac = `SSAM_TOKEN=${o.token} python3 -c "$(curl -fsSL ${o.url})"`;
-  const win = `$env:SSAM_TOKEN='${o.token}'; irm ${o.url} -OutFile "$env:TEMP\\ssam_bulk.py"; python "$env:TEMP\\ssam_bulk.py"`;
+/** 터미널 명령을 컴퓨터 종류별로. more는 프로그램에 더 알려 줄 값 */
+function commands(o, more = {}) {
+  const all = { SSAM_TOKEN: o.token, ...more };
+  const mac = Object.entries(all).map(([k, v]) => `${k}=${v}`).join(" ") + ` python3 -c "$(curl -fsSL ${o.url})"`;
+  const win = Object.entries({ SSAM_PATH: "", SSAM_WHAT: "", SSAM_LIMIT: "", ...all }).map(([k, v]) => `$env:${k}='${v}'; `).join("") + `irm ${o.url} -OutFile "$env:TEMP\\ssam_bulk.py"; python "$env:TEMP\\ssam_bulk.py"`;
   const part = (t, sub, c) => h("div.cmd", {}, h("div.row.between", {}, h("b", {}, t), h("button", { onclick: act(() => navigator.clipboard.writeText(c), "복사했어요") }, "복사")), h("p.soft.small", {}, sub), h("pre", { tabindex: 0 }, c));
-  const first = /Win/.test(navigator.platform) ? 1 : 0, both = [part("맥 · 리눅스", "터미널에 붙여 넣으세요.", mac), part("윈도우", "PowerShell에 붙여 넣으세요. 파이썬이 설치되어 있어야 해요.", win)];
-  dialog("대량 올리기 명령", h("p", {}, "책 파일이 있는 컴퓨터에 붙여 넣고, 파일이나 폴더를 끌어다 놓으세요. 파일은 서버를 거치지 않고 버킷으로 바로 가요."), first ? both.reverse() : both,
-    h("ul.small", {}, h("li", {}, "파일 이름 끝이 _문서ID이면 그 책에 바로 연결돼요."), h("li", {}, "ID가 없으면 AI가 분류를 채우고 여기서 확인해요."), h("li", {}, "폴더에 분류표 CSV가 있으면 책과 문서도 함께 넣어요."), h("li", {}, "끊기면 같은 명령을 다시 실행하세요. 이어서 올려요.")), h("p.soft.small", {}, "이 명령어는 하루 동안만 쓸 수 있어요. 다른 사람에게 보여 주지 마세요."));
+  const both = [part("맥 · 리눅스", "터미널에 붙여 넣으세요.", mac), part("윈도우", "PowerShell에 붙여 넣으세요. 파이썬이 설치되어 있어야 해요.", win)];
+  return /Win/.test(navigator.platform) ? both.reverse() : both;
+}
+const secret = () => h("p.soft.small", {}, "이 명령어는 하루 동안만 쓸 수 있어요. 다른 사람에게 보여 주지 마세요.");
+async function commandDialog() {
+  dialog("대량 올리기 명령", h("p", {}, "책 파일이 있는 컴퓨터에 붙여 넣고, 파일이나 폴더를 끌어다 놓으세요. 파일은 서버를 거치지 않고 버킷으로 바로 가요."), commands(await api("POST", "/files/command", {})),
+    h("ul.small", {}, h("li", {}, "파일 이름 끝이 _문서ID이면 그 책에 바로 연결돼요."), h("li", {}, "ID가 없으면 AI가 분류를 채우고 여기서 확인해요."), h("li", {}, "폴더에 분류표 CSV가 있으면 책과 문서도 함께 넣어요."), h("li", {}, "끊기면 같은 명령을 다시 실행하세요. 이어서 올려요.")), secret());
+}
+async function coverDialog() {
+  dialog("표지 가져오기 명령", h("p", {}, "PDF가 있는 컴퓨터에 붙여 넣고 폴더를 끌어다 놓으세요. PDF는 올리지 않고 첫 장 그림만 보내요."), commands(await api("POST", "/files/command", {}), { SSAM_WHAT: "covers" }),
+    h("ul.small", {}, h("li", {}, "파일 이름 끝의 _문서ID로 책을 찾아요."), h("li", {}, "AI가 표지가 맞는지, 그 책이 맞는지 보고 맞는 것만 붙여요."), h("li", {}, "표지가 없는 책은 앱이 그린 표지가 나와요.")), secret());
 }
 async function filesPage() {
   let o = await api("GET", "/files"); const base = await api("GET", "/store"), cards = new Map();

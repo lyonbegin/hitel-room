@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.11.0"
+        versionCode = 21
+        versionName = "0.11.1"
         // -PssamSide=link이면 기존 쌤과 나란히 설치되는 연동 시험용 앱으로 만든다
         val side = providers.gradleProperty("ssamSide").orNull == "link"
         if (side) applicationIdSuffix = ".link"

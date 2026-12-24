@@ -3,6 +3,8 @@ import { sql, env, reply, Stop, bad, sha, token, same, js, text, slow, calm, bod
 import { forget } from "./store";
 import { plan, arrived, waiting, confirm, drop, again, bookFiles } from "./files";
 import { origin } from "./bulk";
+import { tally, uncover } from "./covers";
+import { signed, bucketOn } from "./bucket";
 
 type Admin = { id: number; login: string; role: "owner" | "editor" | "viewer"; hash: string };
 const RANK = { viewer: 0, editor: 1, owner: 2 };
@@ -188,7 +190,7 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
     case "GET /store": {
       const [levels, subjects, courses, moods, sections, texts, n] = await Promise.all([sql`select * from ssam.levels order by sort`, sql`select * from ssam.subjects order by sort`, sql`select * from ssam.courses order by sort`, sql`select * from ssam.moods order by sort`, sql`select * from ssam.sections order by sort,id`, sql`select * from ssam.texts order by key`,
         sql`select (select count(*) from ssam.books)::int books,(select count(*) from ssam.items)::int items`]);
-      return reply({ levels, subjects, courses, moods, sections, texts, ...n[0] });
+      return reply({ levels, subjects, courses, moods, sections, texts, ...n[0], covers: await tally() });
     }
     // 책 파일. 파일 자체는 브라우저와 터미널에서 버킷으로 바로 간다
     case "GET /files": return reply(await waiting());
@@ -206,10 +208,12 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
     }
     case "GET /books/*/files": return reply({ rows: await bookFiles(num(id, 1, 1e9)) });
     case "GET /books": {
-      const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "", f = url.searchParams.get("file") ?? "", y = url.searchParams.get("buy") ?? "";
-      const rows = await sql`select b.*,(select count(*) from ssam.items i where i.book_id=b.id)::int items,(select count(*) from ssam.items i where i.book_id=b.id and i.file_key is not null)::int files,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) and (${f}='' or (${f}='yes')=exists(select 1 from ssam.items i where i.book_id=b.id and i.file_key is not null)) and (${y}='' or (${y}='yes')=(b.buy_url<>'')) order by b.id limit 30 offset ${off}`;
+      const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "", f = url.searchParams.get("file") ?? "", y = url.searchParams.get("buy") ?? "", v = url.searchParams.get("cover") ?? "";
+      const rows = await sql`select b.*,(select c.key from ssam.covers c where c.book_id=b.id and c.status='ok' order by c.rank,c.doc limit 1) cover,(select count(*) from ssam.items i where i.book_id=b.id)::int items,(select count(*) from ssam.items i where i.book_id=b.id and i.file_key is not null)::int files,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) and (${f}='' or (${f}='yes')=exists(select 1 from ssam.items i where i.book_id=b.id and i.file_key is not null)) and (${v}='' or (${v}='yes')=exists(select 1 from ssam.covers c where c.book_id=b.id and c.status='ok')) and (${y}='' or (${y}='yes')=(b.buy_url<>'')) order by b.id limit 30 offset ${off}`;
+      if (bucketOn()) for (const r of rows) if (r.cover) r.cover = signed("GET", r.cover, 900);
       return reply({ rows, page: p, total: rows[0]?.total ?? 0 });
     }
+    case "DELETE /books/*/cover": await uncover(num(id, 1, 1e9)); await log("표지 빼기", id); return reply({ ok: true });
     case "PUT /books/*": {
       const b = await body(req), t = text(b.title, 120); if (!t) throw bad("책 이름을 적어 주세요");
       const r = await sql`update ssam.books set title=${t},series=${text(b.series, 60)},line=${text(b.line, 200)},buy_url=${link(b.buy_url)},visible=${!!b.visible},subject=${String(b.subject)},course=${String(b.course)},mood=${String(b.mood)} where id=${num(id, 1, 1e9)} and exists(select 1 from ssam.subjects where code=${String(b.subject)}) and exists(select 1 from ssam.courses where code=${String(b.course)}) and exists(select 1 from ssam.moods where code=${String(b.mood)}) returning id`;
