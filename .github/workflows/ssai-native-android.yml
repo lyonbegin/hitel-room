@@ -378,13 +378,13 @@ jobs:
           FACE: /tmp/face.y4m
         with:
           api-level: 29
+          # 393 x 786 dp, a little smaller than the Note9 (411 x 846).
+          profile: pixel_3
           arch: x86_64
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated -no-snapshot
           script: |
-            adb shell wm size 1080x2220
-            adb shell wm density 420
             adb install -r apk/SSAI_Native_Debug.apk
             adb install -r -t "$(find test-apk -name '*.apk' -print -quit)"
             android/ssai/relay/emulator.sh || echo LINK FAILED > android/ssai/relay/failed.txt
