@@ -147,7 +147,7 @@ private fun dayOf(t:String)=runCatching{Instant.parse(t).atZone(ZoneId.of("Asia/
     val u=i.update
     if(u!=null&&(u.required||later!=u.code)){
         fun put(){later=u.code;ctx.getSharedPreferences("ssam_account",0).edit().putInt("later",u.code).apply()}
-        AlertDialog({if(!u.required)put()},Modifier.testTag("update"),title={Heading(if(u.required)"업데이트가 필요해요" else "새 버전이 나왔어요")},text={Text(listOf(u.name,u.note).filter{it.isNotEmpty()}.joinToString("\n"))},
+        AlertDialog({if(!u.required)put()},modifier=Modifier.testTag("update"),title={Heading(if(u.required)"업데이트가 필요해요" else "새 버전이 나왔어요")},text={Text(listOf(u.name,u.note).filter{it.isNotEmpty()}.joinToString("\n"))},
             confirmButton={if(u.url.startsWith("https://"))TextButton({runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(u.url)))}.onFailure{vm.notice="인터넷 앱을 열 수 없어요."}}){Text("업데이트")}},
             dismissButton={if(!u.required)TextButton({put()}){Text("나중에")}})
     }

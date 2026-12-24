@@ -10,7 +10,7 @@ import java.io.*
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class Person(val id:String="",val login:String="",val name:String="")
+data class CloudUser(val id:String="",val login:String="",val name:String="")
 data class NewVersion(val code:Int=0,val name:String="",val url:String="",val note:String="",val required:Boolean=false)
 data class CloudNotice(val id:Int=0,val title:String="",val body:String="",val created_at:String="")
 data class CloudInfo(val closed:Boolean=false,val closed_note:String="",val flags:Map<String,Boolean> = emptyMap(),val providers:Map<String,Boolean> = emptyMap(),val notices:List<CloudNotice> = emptyList(),val update:NewVersion?=null)
@@ -26,7 +26,7 @@ object Cloud {
     @Volatile private var token=""
     private var device=""
     private var appName="";private var appCode=0L
-    var person by mutableStateOf<Person?>(null)
+    var person by mutableStateOf<CloudUser?>(null)
         private set
     /** 로그인이 풀렸지만 이 폰의 기록은 그 계정의 것인 상태 */
     var expired by mutableStateOf(false)
@@ -44,7 +44,7 @@ object Cloud {
         appName=pack.versionName.orEmpty()
         appCode=if(Build.VERSION.SDK_INT>=28)pack.longVersionCode else @Suppress("DEPRECATION") pack.versionCode.toLong()
         device=prefs().getString("device",null)?:uid().also{prefs().edit().putString("device",it).commit()}
-        person=runCatching{json.fromJson(prefs().getString("person",null),Person::class.java)}.getOrNull()
+        person=runCatching{json.fromJson(prefs().getString("person",null),CloudUser::class.java)}.getOrNull()
         token=DeviceKey.load(app,"account")
         expired=person!=null&&token.isEmpty()
         info=runCatching{json.fromJson(prefs().getString("info",null),CloudInfo::class.java)}.getOrNull()?:CloudInfo()
@@ -86,11 +86,11 @@ object Cloud {
         runCatching{json.fromJson(o,CloudInfo::class.java)}.getOrNull()?.let{info=it;prefs().edit().putString("info",json.toJson(it)).apply()}
     }
     /** 가입하거나 로그인해서 계정과 토큰을 받는다. 폰의 기록을 바꾸는 일은 People이 한다 */
-    fun enter(join:Boolean,login:String,password:String,name:String):Pair<Person,String>{
+    fun enter(join:Boolean,login:String,password:String,name:String):Pair<CloudUser,String>{
         val o=ask("POST",if(join)"/v1/signup" else "/v1/login",mapOf("login" to login.trim(),"password" to password,"name" to name.trim(),"model" to Build.MANUFACTURER+" "+Build.MODEL,"android" to Build.VERSION.RELEASE,"app" to appName))
-        return json.fromJson(o.get("account"),Person::class.java) to o.get("token").asString
+        return json.fromJson(o.get("account"),CloudUser::class.java) to o.get("token").asString
     }
-    fun settle(p:Person,key:String){
+    fun settle(p:CloudUser,key:String){
         DeviceKey.save(app,key,"account");token=key
         prefs().edit().putString("person",json.toJson(p)).commit();person=p;expired=false;baseKey=null
     }
