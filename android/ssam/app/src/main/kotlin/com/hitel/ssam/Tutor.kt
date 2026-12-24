@@ -139,11 +139,13 @@ import android.graphics.SurfaceTexture
             if(s.plan!=null&&!vm.busy)item{PlanCard(vm,s,s.plan)}
         }
         if(!vm.busy&&s.issue.isNotBlank()){
-            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
-                Text(s.issue,Modifier.weight(1f),color=Color(0xFFB83424),fontSize=13.sp)
-                if("로그인" in s.issue&&!Cloud.signedIn)TextButton({vm.loginSheet=true}){Text("로그인")}
-                if("AI 설정" in s.issue)TextButton({vm.keySheet=true}){Text("AI 설정")}
-                TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도")}
+            Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)){
+                Text(s.issue,Modifier.fillMaxWidth(),color=Color(0xFFB83424),fontSize=13.sp,lineHeight=19.sp)
+                Row{
+                    if("로그인" in s.issue&&!Cloud.signedIn)TextButton({vm.loginSheet=true}){Text("로그인")}
+                    if("AI 설정" in s.issue)TextButton({vm.keySheet=true}){Text("AI 설정")}
+                    TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도")}
+                }
             }
         }
         if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.clickable{vm.notice=""}.padding(horizontal=16.dp),color=gray,fontSize=13.sp)

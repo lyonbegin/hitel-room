@@ -51,7 +51,7 @@ private fun dayOf(t:String)=runCatching{Instant.parse(t).atZone(ZoneId.of("Asia/
                 if(got!=null){
                     val (p,key)=got
                     close()
-                    if(People.mustSwap(ctx,p.id)&&home is MainActivity){home.switchTo(p.id);Cloud.settle(p,key)}
+                    if(People.mustSwap(ctx,p.id)&&home is MainActivity)home.runOnUiThread{home.switchTo(p.id);Cloud.settle(p,key)}
                     else{People.adopt(ctx,p.id);Cloud.settle(p,key);Sync.now(vm);vm.explore.store.refresh(true)}
                 }
                 busy=false
@@ -72,7 +72,10 @@ private fun dayOf(t:String)=runCatching{Instant.parse(t).atZone(ZoneId.of("Asia/
     var busy by remember{mutableStateOf(false)}
     val p=Cloud.person
     LaunchedEffect(Unit){Sync.load(vm)}
-    fun out(forget:String=""){Cloud.leave();if(home is MainActivity)home.switchTo("") else People.swap(ctx,"");if(forget.isNotEmpty())People.forget(ctx,forget)}
+    fun out(forget:String=""){
+        fun go(){Cloud.leave();if(home is MainActivity)home.switchTo("") else People.swap(ctx,"");if(forget.isNotEmpty())People.forget(ctx,forget)}
+        if(home==null)go() else home.runOnUiThread{go()}
+    }
     Column(Modifier.fillMaxWidth().padding(bottom=18.dp)){
         if(p==null||Cloud.expired){
             Para(if(p==null)"로그인하지 않았어요" else "${p.name}님, 다시 로그인해 주세요",17,25,700)
