@@ -1,5 +1,5 @@
 # ---- 학교 족보 한꺼번에 올리기. 원본 DB와 PDF는 읽기만 한다. 앞에는 bulk.py의 공통 부분(ask, say, stop, tidy)이 붙는다
-import hashlib,random,sqlite3
+import hashlib,random,sqlite3,time
 from collections import Counter,defaultdict
 from pathlib import Path
 DB=r'D:\SSAM_DB\ssam.sqlite'
@@ -18,11 +18,18 @@ def read(path):
         if not have:stop('DB에 시험지 표(readflow_exam)가 없어요. 있는 표: '+', '.join(r[0] for r in c.execute("select name from sqlite_master where type='table'")))
         miss=[k for k in NEED if k not in have]
         if miss:stop('DB의 칸이 인수인계서와 달라요. 아무것도 올리지 않았어요.\n없는 칸: %s\n실제 칸: %s\n이 글을 개발 대화에 올려 주세요.'%(', '.join(miss),', '.join(have)))
-        exams={ident(r[0]):dict(zip(NEED,r)) for r in c.execute('select %s from readflow_exam'%','.join('"%s"'%k for k in NEED))}
+        exams={};t=time.time();cap=int(os.environ.get('SSAM_LIMIT') or 0) and 20000
+        say('  DB 크기 %s · 시험지를 읽는 중이에요%s'%(big(os.path.getsize(path)),' (시험 삼아 올릴 때는 앞 2만 개만 봐요)' if cap else ''))
+        for r in c.execute('select %s from readflow_exam%s'%(','.join('"%s"'%k for k in NEED),' limit %d'%cap if cap else '')):
+            exams[ident(r[0])]=dict(zip(NEED,r))
+            if time.time()-t>3:t=time.time();say('  시험지 %d개 읽음…'%len(exams))
         out={}
         o=cols('readflow_pdf_output');want=['exam_no','status','pdf_path','pdf_bytes','pdf_sha256']
         if o:
-            for r in c.execute('select %s from readflow_pdf_output'%','.join('"%s"'%k if k in o else 'null' for k in want)):out[ident(r[0])]=dict(zip(want,r))
+            say('  PDF 변환 기록을 읽는 중이에요…');t=time.time()
+            for r in c.execute('select %s from readflow_pdf_output'%','.join('"%s"'%k if k in o else 'null' for k in want)):
+                if not cap or ident(r[0]) in exams:out[ident(r[0])]=dict(zip(want,r))
+                if time.time()-t>3:t=time.time();say('  변환 기록 %d개 읽음…'%len(out))
         c.close();return exams,out
     except sqlite3.Error as e:stop('DB를 읽지 못했어요: %s\n수집·변환 프로그램이 켜져 있으면 끄고 다시 해 주세요.'%e)
 def scan(dirs,known):
