@@ -24,7 +24,7 @@ async function enter(id: number, more: object = {}, days = 0.5) {
 const page = (u: URL) => { const p = Math.max(1, Number(u.searchParams.get("page")) || 1); return { p, off: (p - 1) * 30 }; };
 const like = (u: URL) => "%" + (u.searchParams.get("q") ?? "").trim().replace(/[\\%_]/g, "\\$&") + "%";
 const num = (x: unknown, lo: number, hi: number) => { const n = Math.floor(Number(x)); if (!Number.isFinite(n) || n < lo || n > hi) throw bad("숫자를 확인해 주세요"); return n; };
-const link = (x: unknown) => { const s = text(x, 500); if (s && !/^https:\/\//.test(s)) throw bad("주소는 https://로 시작해야 해요"); return s; };
+const link = (x: unknown) => { const s = text(x, 500); if (s && (!/^https:\/\//.test(s) || !URL.canParse(s))) throw bad("주소는 https://로 시작해야 해요"); return s; };
 
 export async function admin(req: Request, url: URL, ip: string): Promise<Response> {
   const path = url.pathname.slice("/admin/api".length), m = req.method;
@@ -206,8 +206,8 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
     }
     case "GET /books/*/files": return reply({ rows: await bookFiles(num(id, 1, 1e9)) });
     case "GET /books": {
-      const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "", f = url.searchParams.get("file") ?? "";
-      const rows = await sql`select b.*,(select count(*) from ssam.items i where i.book_id=b.id)::int items,(select count(*) from ssam.items i where i.book_id=b.id and i.file_key is not null)::int files,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) and (${f}='' or (${f}='yes')=exists(select 1 from ssam.items i where i.book_id=b.id and i.file_key is not null)) order by b.id limit 30 offset ${off}`;
+      const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "", f = url.searchParams.get("file") ?? "", y = url.searchParams.get("buy") ?? "";
+      const rows = await sql`select b.*,(select count(*) from ssam.items i where i.book_id=b.id)::int items,(select count(*) from ssam.items i where i.book_id=b.id and i.file_key is not null)::int files,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) and (${f}='' or (${f}='yes')=exists(select 1 from ssam.items i where i.book_id=b.id and i.file_key is not null)) and (${y}='' or (${y}='yes')=(b.buy_url<>'')) order by b.id limit 30 offset ${off}`;
       return reply({ rows, page: p, total: rows[0]?.total ?? 0 });
     }
     case "PUT /books/*": {

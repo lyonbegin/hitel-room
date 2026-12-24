@@ -44,6 +44,8 @@ const C = (label, input) => h("label.c", {}, input, label);
 const box = (checked) => h("input", { type: "checkbox", checked: !!checked });
 const card = (title, ...x) => h("section.card", {}, title && h("h2", {}, title), ...x);
 const tag = (t, c = "") => h("span.tag" + (c && "." + c), {}, t);
+/** 앱의 구매하기 버튼이 여는 곳. 주소가 없으면 교보문고에서 책 이름으로 찾는다 (앱의 shopUrl과 같다) */
+const shop = (title, url) => url || "https://search.kyobobook.co.kr/search?keyword=" + encodeURIComponent(title);
 const pick = (rows, value) => { const s = h("select", {}, rows.map(([v, t]) => h("option", { value: v }, t))); s.value = value ?? ""; return s; };
 function table(heads, rows, none = "아직 없어요") {
   if (!rows.length) return h("p.soft", {}, none);
@@ -93,16 +95,16 @@ const PAGES = {
   store: ["책방", async (only) => {
     const o = await api("GET", "/store");
     const names = (rows) => rows.map((r) => [r.code, r.name]);
-    const course = pick([["", "모든 과정"], ...names(o.courses)]), subject = pick([["", "모든 과목"], ...names(o.subjects)]), file = pick([["", "모든 책"], ["yes", "파일이 연결된 책"], ["no", "파일이 없는 책"]]);
+    const course = pick([["", "모든 과정"], ...names(o.courses)]), subject = pick([["", "모든 과목"], ...names(o.subjects)]), file = pick([["", "모든 책"], ["yes", "파일이 연결된 책"], ["no", "파일이 없는 책"]]), buy = pick([["", "모든 구매 연결"], ["yes", "직접 연결한 책"], ["no", "교보문고 검색"]]);
     if (only === "files") file.value = "yes";
     const edit = (b, load) => {
       const inside = h("div", {}, h("p.soft", {}, "불러오는 중…"));
       const t = h("input", { value: b.title }), se = h("input", { value: b.series }), li = h("input", { value: b.line }), u = h("input", { value: b.buy_url, placeholder: "https://" }), v = box(b.visible), su = pick(names(o.subjects), b.subject), co = pick(names(o.courses), b.course), mo = pick(names(o.moods), b.mood);
-      const d = dialog("책 수정", h("form", { onsubmit: act(async () => { await api("PUT", "/books/" + b.id, { title: t.value, series: se.value, line: li.value, buy_url: u.value, visible: v.checked, subject: su.value, course: co.value, mood: mo.value }); d.close(); load(1); }, "저장했어요") }, F("책 이름", t), F("시리즈", se), F("한 줄 소개", li), F("사는 곳 주소", u), h("div.two", {}, F("과목", su), F("과정", co), F("상황", mo)), C("앱에 보이기", v), can("editor") && h("button.main", {}, "저장")), h("h2.gap", {}, "파일"), inside);
+      const d = dialog("책 수정", h("form", { onsubmit: act(async () => { await api("PUT", "/books/" + b.id, { title: t.value, series: se.value, line: li.value, buy_url: u.value, visible: v.checked, subject: su.value, course: co.value, mood: mo.value }); d.close(); load(1); }, "저장했어요") }, F("책 이름", t), F("시리즈", se), F("한 줄 소개", li), F("구매하기 버튼이 여는 주소", u), h("div.row.between", {}, h("span.soft.small", {}, "출판사나 서점의 이 책 페이지 주소를 넣으세요. 비워 두면 교보문고에서 책 이름으로 찾아요."), h("button", { type: "button", onclick: () => window.open(shop(t.value.trim(), u.value.trim()), "_blank", "noopener") }, "열어 보기")), h("div.two", {}, F("과목", su), F("과정", co), F("상황", mo)), C("앱에 보이기", v), can("editor") && h("button.main", {}, "저장")), h("h2.gap", {}, "파일"), inside);
       api("GET", `/books/${b.id}/files`).then((o) => inside.replaceChildren(table(["문서 ID", "구성", "파일"], o.rows.map((f) => [f.document_id, f.part, f.url ? h("a", { href: f.url }, `${f.file_name} (${size(f.file_size)})`) : h("span.soft", {}, "없음")]))), (e) => toast(e.message));
     };
     return [card("책방 자료", h("p", {}, `책 ${n(o.books)}권, 문서 ${n(o.items)}개`), h("p.soft.small", {}, "책은 '책 파일' 메뉴에서 파일을 올려 넣어요. 고친 내용은 앱에 1분 안에 반영돼요."), h("a", { href: "#files" }, "책 파일 올리기")),
-      o.books ? h("div", {}, h("h2", {}, "책 목록"), list("/books", "책 이름, 시리즈", (rows, load) => table(["책", "과정", "과목", "#문서", "#파일", "상태"], rows.map((b) => ({ go: () => edit(b, load), cells: [b.title, o.courses.find((c) => c.code === b.course)?.name || b.course, o.subjects.find((c) => c.code === b.subject)?.name || b.subject, n(b.items), b.files ? n(b.files) : h("span.soft", {}, "없음"), b.visible ? tag("보임", "ok") : tag("숨김")] }))), [["file", file], ["course", course], ["subject", subject]])) : null,
+      o.books ? h("div", {}, h("h2", {}, "책 목록"), list("/books", "책 이름, 시리즈", (rows, load) => table(["책", "과정", "과목", "#문서", "#파일", "구매하기", "상태"], rows.map((b) => ({ go: () => edit(b, load), cells: [b.title, o.courses.find((c) => c.code === b.course)?.name || b.course, o.subjects.find((c) => c.code === b.subject)?.name || b.subject, n(b.items), b.files ? n(b.files) : h("span.soft", {}, "없음"), h("a", { href: shop(b.title, b.buy_url), target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, b.buy_url ? new URL(b.buy_url).hostname.replace(/^www\./, "") : "교보문고 검색"), b.visible ? tag("보임", "ok") : tag("숨김")] }))), [["file", file], ["buy", buy], ["course", course], ["subject", subject]])) : null,
       o.books ? card("책방 화면 순서", table(["#순서", "종류", "제목", "덧붙임", "보이기", ""], o.sections.map((s) => { const so = h("input", { type: "number", value: s.sort, "aria-label": "순서" }), t = h("input", { value: s.title, "aria-label": "제목" }), no = h("input", { value: s.note, "aria-label": "덧붙임" }), v = box(s.visible); v.setAttribute("aria-label", "보이기"); return [so, CORNER[s.kind] || s.kind, t, no, v, can("editor") && h("button", { onclick: act(async () => { await api("PUT", "/sections/" + s.id, { sort: so.value, title: t.value, note: no.value, visible: v.checked }); show(); }, "저장했어요") }, "저장")]; }))) : null,
       o.books ? card("문구", o.texts.map((t) => { const i = h("input", { value: t.value }); return h("div.row", {}, h("div.grow", {}, F(t.key, i)), can("editor") && h("button", { onclick: act(() => api("PUT", "/store/text", { key: t.key, value: i.value }), "저장했어요") }, "저장")); })) : null];
   }],

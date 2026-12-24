@@ -77,6 +77,8 @@ const got = await a("GET", "/v1/shelf"); eq([got.s, got.o.books.length, got.o.it
 eq((await call("GET", "/v1/shelf", undefined, { authorization: "Bearer " + join.o.token, "if-none-match": got.r.headers.get("etag")! })).s, 304, "바뀐 것 없음");
 const bk = (await adm("GET", "/books?q=")).o.rows[0]; eq((await adm("PUT", "/books/" + bk.id, { ...bk, title: "바꾼 이름" })).s, 200, "책 수정"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === bk.id)[1], "바꾼 이름", "앱에 반영");
 eq((await adm("PUT", "/books/" + bk.id, { ...bk, buy_url: "javascript:alert(1)" })).s, 400, "이상한 주소");
+eq((await adm("PUT", "/books/" + bk.id, { ...bk, title: "바꾼 이름", buy_url: "https://book.example.com/1" })).s, 200, "구매 주소 넣기"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === bk.id)[9], "https://book.example.com/1", "앱에 구매 주소");
+eq([(await adm("GET", "/books?buy=yes")).o.rows.map((x: any) => x.id), (await adm("GET", "/books?buy=no")).o.rows.some((x: any) => x.id === bk.id)], [[bk.id], false], "구매 연결로 거르기");
 const lost = got.o.books.find((x: any) => x[3] === "box"), it = got.o.items.find((x: any) => x[1] === lost[0]);
 eq((await a("POST", "/v1/label", { document_id: it[0], title: "중2 함수", subject: "math", course: "m21" })).o.waiting, true, "이름표 제안"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === lost[0])[1], lost[1], "승인 전에는 그대로");
 eq((await adm("PUT", "/labels/" + (await adm("GET", "/labels")).o.rows[0].id, { status: "done" })).s, 200, "승인"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === lost[0])[1], "중2 함수", "승인 뒤 반영");
