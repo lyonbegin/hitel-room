@@ -13,5 +13,7 @@ for (let n = 0; !code; n++) {
   } catch (e: any) { console.error("코드를 받지 못함:", e.message); }
   if (!code) await Bun.sleep(Math.min(1000 * (n + 1), 10_000));
 }
-await Bun.write("/tmp/relay/index.tsx", code);
-await import("/tmp/relay/index.tsx");
+const at = "/tmp/relay/index.tsx";
+await Bun.write(at, code);
+await import(at);
+export {};
