@@ -2,6 +2,7 @@
 import { sql, env, Stop, bad, js, text, setting, unseal } from "./kit";
 import { signed, head, erase, bucketOn } from "./bucket";
 import { forget } from "./store";
+import { look } from "./covers";
 
 const TYPES = /\.(pdf|epub|hwp|hwpx)$/i;
 const MAX = 5 * 1024 ** 3;
@@ -65,7 +66,7 @@ export async function arrived(id: number) {
     await tx`update ssam.uploads set status='wait',tag=${h.tag},note=${note},sent_at=now() where id=${id}`;
     return { status: "wait", note };
   });
-  if (end.status === "done") forget();
+  if (end.status === "done") { forget(); look(); }
   return end;
 }
 
@@ -145,6 +146,8 @@ export async function confirm(rows: any[]) {
       if (it) {
         // ID로 아는 문서: 분류는 그대로 두고 파일만 바꾼다
         if (it.file_key) old.push(it.file_key);
+        // 파일이 바뀌면 첫 페이지도 새로 뽑는다
+        for (const c of await tx`delete from ssam.covers where doc=${u.doc} and status<>'off' returning key`) if (c.key) old.push(c.key);
         await tx`update ssam.items set file_key=${u.file_key},file_name=${u.name},file_size=${u.size},file_tag=${u.tag},file_at=now() where document_id=${u.doc}`;
       } else {
         const part = PARTS.includes(r.part) ? r.part : "본책", title = text(r.title, 120);
@@ -164,7 +167,7 @@ export async function confirm(rows: any[]) {
     }
     return n;
   });
-  forget();
+  forget(); look();
   for (const k of old) await erase(k).catch((e) => console.error("erase", k, e.message));
   return n;
 }

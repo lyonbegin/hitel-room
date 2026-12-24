@@ -64,25 +64,13 @@ private fun DrawScope.art(kind:String,ink:Color,pop:Color){
         else->{for((i,x) in listOf(.1f,.3f,.5f).withIndex())drawRoundRect(if(i==1)pop else ink,p(x,.18f+i*.05f),Size(s*.16f,s*(.7f-i*.05f)),CornerRadius(s*.02f));rotate(-14f,p(.84f,.88f)){drawRoundRect(pop,p(.76f,.24f),Size(s*.16f,s*.64f),CornerRadius(s*.02f))}}
     }
 }
-/** 책 표지: 관리자가 넣은 표지가 있으면 그것을, 없으면 과정의 색과 그림에 시리즈 이름을 얹어 직접 그린다 */
+/** 책 표지는 서버에 올라온 PDF의 첫 페이지뿐이다. 없으면 그림을 지어내지 않고 없다고 적는다 */
 @Composable internal fun StoreCover(d:StoreData,b:StoreBook,modifier:Modifier,size:Int=13)=key(b.cover){
     val ctx=LocalContext.current.applicationContext
     val pic by produceState(Covers.ready(b.cover),b.cover){if(value==null)value=Covers.load(ctx,b.cover)}
     val p=pic
-    if(p!=null)Image(p,"${b.title} 표지",modifier.shadow(3.dp,RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp)).background(Color.White).testTag("cover${b.id}"),contentScale=ContentScale.Crop) else DrawnCover(d,b,modifier,size)
+    if(p!=null)Image(p,"${b.title} 표지",modifier.shadow(3.dp,RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp)).background(Color.White).testTag("cover${b.id}"),contentScale=ContentScale.Crop) else Column(modifier.clip(RoundedCornerShape(5.dp)).background(pale).border(1.dp,hair,RoundedCornerShape(5.dp)).testTag("nocover${b.id}").padding(4.dp),Arrangement.Center,Alignment.CenterHorizontally){Text(if(b.cover.isEmpty())"첫 페이지\n없음" else "불러오는\n중",fontSize=size.coerceAtMost(14).sp,lineHeight=(size.coerceAtMost(14)*1.4f).sp,color=mute,textAlign=TextAlign.Center)}
 }
-@Composable private fun DrawnCover(d:StoreData,b:StoreBook,modifier:Modifier,size:Int){
-    val c=d.course.getValue(b.course);val back=Color(c.color)
-    Column(modifier.shadow(3.dp,RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp)).background(back).drawBehind{
-        val w=this.size.width;val h=this.size.height
-        translate(w*.3f,h*.5f){scale(.62f,.62f,Offset.Zero){art(artOf(c),Color.White.copy(alpha=.4f),sun.copy(alpha=.9f))}}
-        drawRect(Color.Black.copy(alpha=.16f),Offset.Zero,Size(w*.04f,h))
-    }.padding(start=(size*.8f).dp,end=(size*.45f).dp,top=(size*.75f).dp)){
-        Text(b.series.ifEmpty{b.title},color=Color.White,fontSize=size.sp,lineHeight=(size*1.3f).sp,fontWeight=FontWeight.Bold,maxLines=3,overflow=TextOverflow.Ellipsis,style=whole)
-        if(size>=11&&b.series.isNotEmpty())Text(b.title.removePrefix(b.series).trim(),color=Color.White.copy(alpha=.86f),fontSize=(size*.8f).sp,lineHeight=(size*1.1f).sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-    }
-}
-
 // ---- 공통 부품
 @Composable private fun H(text:String,note:String="",more:String="",go:()->Unit={}){
     Row(Modifier.fillMaxWidth().padding(start=16.dp,end=8.dp,top=36.dp,bottom=13.dp),verticalAlignment=Alignment.Bottom){
@@ -157,13 +145,13 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
 @Composable private fun StoreHome(vm:TutorModel,d:StoreData){
     val s=vm.explore.store;val c=vm.standing(d);val here=Pick(course=c.code)
     val list=remember(c.code){s.scroll.getOrPut("home"){LazyListState()}}
-    val lane=d.coursesOf(c.level)
+    val lane=d.shownCourses(c.level)
     Column(Modifier.fillMaxSize().background(Color.White).testTag("store")){
         TopBar(d.text("name","쌤 책방"),{vm.back()}){Bag(vm)}
         Spacer(Modifier.height(10.dp))
         StoreSearch("",d.text("search"),Modifier.padding(horizontal=16.dp)){vm.page("store-search:$it")}
-        Row(Modifier.fillMaxWidth().padding(start=6.dp,end=6.dp,top=8.dp)){d.levels.forEach{(k,t)->val on=k==c.level
-            Column(Modifier.weight(1f).clickable{if(!on)d.coursesOf(k).let{l->(l.firstOrNull{it.code in setOf("e6","m21","hm1","xmath")}?:l.firstOrNull())?.let{s.stand(it.code)}}}.testTag("level-$k").semantics{selected=on},horizontalAlignment=Alignment.CenterHorizontally){
+        Row(Modifier.fillMaxWidth().padding(start=6.dp,end=6.dp,top=8.dp)){d.shownLevels.forEach{(k,t)->val on=k==c.level
+            Column(Modifier.weight(1f).clickable{if(!on)d.shownCourses(k).let{l->(l.firstOrNull{it.code in setOf("e6","m21","hm1","xmath")}?:l.firstOrNull())?.let{s.stand(it.code)}}}.testTag("level-$k").semantics{selected=on},horizontalAlignment=Alignment.CenterHorizontally){
                 Text(t,Modifier.padding(vertical=10.dp),fontSize=16.sp,fontWeight=if(on)FontWeight.Bold else FontWeight.Medium,color=if(on)ink else mute);Box(Modifier.fillMaxWidth().height(if(on)3.dp else 1.dp).background(if(on)Color(c.color) else hair))}}}
         // 고른 과정이 보이는 자리에서 시작한다
         val rail=remember(c.level){LazyListState((lane.indexOf(c)-1).coerceAtLeast(0))}
@@ -179,7 +167,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
 @Composable private fun CornerView(vm:TutorModel,d:StoreData,c:CourseTag,here:Pick,k:Corner){
     fun max(n:Int)=k.opts["max"]?.asInt?:n
     when(k.kind){
-        "ride"->{val n=d.size(d.list(here));if(n>0)Ride(d,c,n){vm.list(here)} else if(d.books.isNotEmpty())Text("${c.name}에는 아직 올라온 책이 없어요.",Modifier.padding(horizontal=16.dp,vertical=12.dp).testTag("course-empty"),fontSize=15.sp,color=mute)}
+        "ride"->{val n=d.size(d.list(here));if(n>0)Ride(d,c,n){vm.list(here)}}
         "moods"->{val rows=d.moods.map{it to d.size(d.list(here.copy(mood=it.code)))}.filter{it.second>0}.sortedByDescending{it.second}
             var all by rememberSaveable(c.code){mutableStateOf(false)};val show=if(all)rows else rows.take(max(6))
             if(rows.isNotEmpty()){H(k.title,k.note);Moods(d,show){vm.list(here.copy(mood=it))}
@@ -193,7 +181,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
             if(rows.isNotEmpty()){H(k.title,k.note);Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){rows.chunked(2).forEach{two->Column(verticalArrangement=Arrangement.spacedBy(8.dp)){two.forEach{(name,n)->Row(Modifier.clip(CircleShape).border(1.dp,hair,CircleShape).clickable{vm.list(Pick(level=c.level,series=name))}.testTag("series-$name").padding(horizontal=16.dp,vertical=10.dp)){Text(name,fontSize=15.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,color=ink);Text(" $n",fontSize=14.sp,lineHeight=21.sp,color=mute)}}}}}}}
         "shelf"->{val rows=remember(d,c.code){d.list(here)}
             if(rows.isNotEmpty()){H(k.title,k.note,if(rows.size>max(6))"모두 ${comma(rows.size)}권" else ""){vm.list(here)};Column{rows.take(max(6)).forEach{Row1(vm,d,it)}}}}
-        "subjects"->{H(k.title,k.note);Subjects(vm,d)}
+        "subjects"->if(d.books.isNotEmpty()){H(k.title,k.note);Subjects(vm,d)}
         "box"->{val boxes=remember(d){d.list(Pick(subject="box"))}
             if(boxes.isNotEmpty())Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,top=36.dp).clip(r16).background(Color(0xFFF1E8DA)).clickable{vm.open(boxes.random())}.testTag("box").padding(20.dp),verticalAlignment=Alignment.CenterVertically){
                 Canvas(Modifier.size(76.dp)){art("box",Color(0xFF6B5B4B),Color(0xFFE0B36A))};Spacer(Modifier.width(18.dp))
@@ -203,13 +191,12 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
     }
 }
 @Composable private fun Ride(d:StoreData,c:CourseTag,n:Int,go:()->Unit){
-    Box(Modifier.fillMaxWidth().padding(horizontal=16.dp).height(236.dp).clip(RoundedCornerShape(22.dp)).background(Color(c.color)).clickable(onClick=go).testTag("ride")){
-        Canvas(Modifier.align(Alignment.BottomEnd).padding(end=14.dp,bottom=12.dp).size(138.dp)){art(artOf(c),Color.White,sun)}
-        Column(Modifier.fillMaxSize().padding(22.dp)){
+    Box(Modifier.fillMaxWidth().padding(horizontal=16.dp).heightIn(min=150.dp).clip(RoundedCornerShape(22.dp)).background(Color(c.color)).clickable(onClick=go).testTag("ride")){
+        Column(Modifier.fillMaxWidth().padding(22.dp)){
             Text(c.name,fontSize=14.sp,lineHeight=20.sp,fontWeight=FontWeight.SemiBold,color=Color.White.copy(alpha=.9f))
             Text(c.nick,Modifier.padding(top=4.dp).semantics{heading()},fontSize=28.sp,lineHeight=37.sp,fontWeight=FontWeight.ExtraBold,color=Color.White,style=whole)
-            Text(c.line,Modifier.padding(top=6.dp).fillMaxWidth(.5f),fontSize=15.sp,lineHeight=22.sp,color=Color.White.copy(alpha=.92f),style=whole)
-            Spacer(Modifier.weight(1f))
+            Text(c.line,Modifier.padding(top=6.dp).fillMaxWidth(),fontSize=15.sp,lineHeight=22.sp,color=Color.White.copy(alpha=.92f),style=whole)
+            Spacer(Modifier.height(16.dp))
             Text("${d.n(n)} 보러 가기",Modifier.background(Color.White,CircleShape).padding(horizontal=16.dp,vertical=9.dp),fontSize=14.sp,lineHeight=19.sp,fontWeight=FontWeight.Bold,color=Color(c.color))
         }
     }

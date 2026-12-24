@@ -62,8 +62,8 @@ class CloudTest {
         // 책방은 서버의 자료를 보여 준다
         var got=false;run{explore.store.refresh(true){got=true}};ui.waitUntil(20000){got};assertFalse(vm().explore.store.offline);assertEquals("연동 책방",vm().explore.store.data.text("name"))
         run{navigate(Screen.Home);page("books")};ui.onNodeWithText("연동 책방").assertExists();capture("cl-store")
-        // 관리자가 넣은 표지
-        val pic=vm().explore.store.data.books.first{it.cover.isNotEmpty()}
+        // 올라온 PDF의 첫 페이지가 표지다
+        val pic=vm().explore.store.data.let{d->d.books.first{b->b.cover.isNotEmpty()&&d.items[b.id].orEmpty().any{it.get}}}
         run{page("store-book:${pic.id}")};ui.waitUntil(20000){ui.onAllNodesWithTag("cover${pic.id}").fetchSemanticsNodes().isNotEmpty()};capture("cl-cover")
         // 서버에 올라온 파일을 받아 바로 새 책 만들기로 간다
         val doc=vm().explore.store.data.items[pic.id]!!.single{it.get}

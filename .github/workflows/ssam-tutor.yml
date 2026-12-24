@@ -135,6 +135,8 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g bun@1
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          docker build -q -t ssam-server src/android/ssam/backend && docker run --rm ssam-server pdftoppm -v
           psql -c 'create database checkdb' -c 'create database linkdb'
           cd src/android/ssam/backend
           export BUCKET=b S3_ENDPOINT=http://127.0.0.1:3950 S3_KEY=k S3_SECRET=s S3_PATH_STYLE=1 OPENAI_BASE=http://127.0.0.1:3950 ADMIN_LINK=local-link-0123456789-0123456789-abcd OIDC_JWKS=http://127.0.0.1:3950/jwks

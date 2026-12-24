@@ -47,6 +47,12 @@ class StoreData(private val o:JsonObject){
     fun size(b:StoreBook)=items[b.id]?.size?:0
     fun size(l:Collection<StoreBook>)=l.sumOf(::size)
     fun coursesOf(level:String)=courses.filter{it.level==level}
+    /** 목차에는 책이 있는 것만 보인다 */
+    private val filled=books.map{it.course}.toSet()
+    fun shownCourses(level:String)=courses.filter{it.level==level&&it.code in filled}
+    val shownLevels=levels.filter{(k,_)->shownCourses(k).isNotEmpty()}
+    fun shown(code:String)=course[code]?.takeIf{code in filled}
+    fun firstShown(level:String?)=courses.firstOrNull{it.code in filled&&it.level==level}?:courses.firstOrNull{it.code in filled}
     fun list(p:Pick)=books.filter{b->(p.level.isEmpty()||course[b.course]?.level==p.level)&&(p.course.isEmpty()||b.course==p.course)&&(p.subject.isEmpty()||b.subject==p.subject)&&(p.mood.isEmpty()||b.mood==p.mood)&&(p.series.isEmpty()||b.series==p.series)}.sortedByDescending(::size)
     /** 개념 → 유형 → 심화처럼, 상황마다 가장 많이 모인 시리즈를 한 권씩 */
     fun path(p:Pick,moods:List<String>)=moods.mapNotNull{m->list(p.copy(mood=m)).firstOrNull{it.series.isNotEmpty()}}
@@ -68,7 +74,7 @@ class StoreData(private val o:JsonObject){
     }
 }
 
-/** 관리자가 넣은 책 표지. 서버는 잠깐 쓸 주소만 알려 주고 그림은 보관함에서 바로 받는다. 한 번 받은 것은 폰에 둔다 */
+/** 올라온 PDF의 첫 페이지. 서버는 잠깐 쓸 주소만 알려 주고 그림은 보관함에서 바로 받는다. 한 번 받은 것은 폰에 둔다 */
 object Covers{
     private val mem=android.util.LruCache<String,androidx.compose.ui.graphics.ImageBitmap>(60)
     private val gate=kotlinx.coroutines.sync.Semaphore(4)
@@ -224,5 +230,5 @@ fun TutorModel.makeFrom(b:StoreBook,item:StoreItem){
 fun TutorModel.standing(d:StoreData,month:Int=java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)+1):CourseTag{
     val p=profile;val half=if(month in 3..8)"1" else "2"
     val guess=when(p?.level){"초"->"e${p.grade}";"중"->"m${p.grade}$half";"고"->when("${p.grade}"){"1"->"hm$half";"2"->"halg";else->"hcal2"};else->"m21"}
-    return d.course[explore.store.course]?:d.course[guess]?:d.courses.first()
+    return d.shown(explore.store.course)?:d.shown(guess)?:d.firstShown((d.course[explore.store.course]?:d.course[guess])?.level)?:d.courses.first()
 }

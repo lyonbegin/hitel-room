@@ -138,23 +138,13 @@ const run2 = await go(); eq([run2[0], /건너뜀: 2개/.test(run2[1]), /새 문�
 eq((await a("GET", "/v1/shelf")).o.items.some((x: any) => x[0] === "555000111"), false, "분류표에만 있는 문서는 안 보임");
 await link(BASE, cmd.token, ["555000111"]);
 eq((await a("GET", "/v1/shelf")).o.items.find((x: any) => x[0] === "555000111")[3], "정답·해설", "파일을 올리면 보임");
-// 표지만 올리기: PDF는 안 가고 첫 장 그림만 간다. AI가 아니라고 한 것은 안 보인다
-const page1 = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R>>endobj\n4 0 obj<</Length 42>>stream\n1 0 0 rg 30 30 200 300 re f 0 0 1 rg 9 9 9 9 re f\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
-const cdir = (await Bun.$`mktemp -d`.text()).trim(), all = got.o, main1 = (t: RegExp) => { const b = all.books.find((x: any) => t.test(x[1]) && x[3] !== "box" && all.items.some((i: any) => i[1] === x[0] && i[3] === "본책")); return { id: b[0], doc: all.items.find((i: any) => i[1] === b[0] && i[3] === "본책")[0] }; };
-const yes1 = main1(/유형 사냥꾼/), no1 = main1(/끝판왕/), ans = all.items.find((i: any) => i[3] === "정답·해설")[0];
-for (const x of [no1.doc, ans]) await Bun.write(`${cdir}/[책] 이름 (22개정)_${x}.pdf`, page1); await Bun.write(`${cdir}/${yes1.doc}_${yes1.doc}-유형-20251001.pdf`, page1); await Bun.write(`${cdir}/깨진 것_${main1(/하루 셈/).doc}.pdf`, "x");
-const before = store.size, cov = async () => { const p = Bun.spawn(["python3", "-c", await (await fetch(cmd.url)).text()], { env: { ...process.env, SSAM_TOKEN: cmd.token, SSAM_WHAT: "covers", SSAM_PATH: cdir, no_proxy: "127.0.0.1" }, stdout: "pipe", stderr: "pipe" }); const t = (await new Response(p.stdout).text()) + (await new Response(p.stderr).text()); return [await p.exited, t] as const; };
-const c1 = await cov(); if (c1[0]) console.log(c1[1]); eq([c1[0], /첫 장 그림 2개를 보냈어요/.test(c1[1]), /열 수 없는 PDF: 1개/.test(c1[1]), store.size - before, [...store.keys()].filter((k) => k.startsWith("covers/")).length], [0, true, true, 2, 2], "표지 올리기");
-for (let i = 0; i < 40 && (await adm("GET", "/store")).o.covers.checking; i++) await Bun.sleep(150);
-eq([(await adm("GET", "/store")).o.covers.ok, (await adm("GET", "/books?cover=yes")).o.rows.map((x: any) => x.id)], [1, [yes1.id]], "맞는 표지만 붙음");
-const sh = (await a("GET", "/v1/shelf")).o.books, ck = sh.find((x: any) => x[0] === yes1.id)[10]; eq([ck.startsWith("covers/" + yes1.doc), sh.find((x: any) => x[0] === no1.id)[10]], [true, ""], "앱 책방의 표지");
+// 표지: 버킷에 있는 PDF의 첫 페이지만 쓴다. 못 여는 PDF에는 아무 그림도 붙이지 않는다
+const wait4 = async () => { for (let i = 0; i < 400 && (await adm("GET", "/store")).o.covers.checking; i++) await Bun.sleep(150); }; await wait4();
+const all = (await a("GET", "/v1/shelf")).o, junk = new Set([...store].filter(([k, v]) => k.startsWith("books/") && v[0] === 37 && v[1] === 37).map(([k]) => k.split("/")[1])), of = (id: number) => all.items.filter((i: any) => i[1] === id).map((i: any) => i[0]);
+const real = all.books.filter((b: any) => of(b[0]).some((d: string) => !junk.has(d))), dead = all.books.filter((b: any) => of(b[0]).every((d: string) => junk.has(d)));
+eq([real.length > 50, real.every((b: any) => b[10] && of(b[0]).some((d: string) => b[10].startsWith("covers/" + d + "-"))), dead.length > 0, dead.every((b: any) => b[10] === "")], [true, true, true, true], "올라온 PDF의 첫 페이지가 표지"); eq((await adm("GET", "/store")).o.covers.ok, real.length, "표지 수");
+const yes1 = { id: real[0][0] }, ck = real[0][10];
 const cu = (await a("GET", "/v1/cover?key=" + encodeURIComponent(ck))).o.url, jpg = new Uint8Array(await (await fetch(cu)).arrayBuffer()); eq([jpg[0], jpg[1], jpg.length > 500], [0xff, 0xd8, true], "표지 받기"); eq((await a("GET", "/v1/cover?key=books/" + doc + "/1.pdf")).s, 404, "책 파일은 이 주소로 못 받음"); eq((await a0("GET", "/v1/cover?key=" + encodeURIComponent(ck))).s, 200, "표지는 로그인 없이");
-eq(/새로 할 것이 없어요|새로 뽑을 첫 장 1개/.test((await cov())[1]), true, "다시 돌리면 이어서");
-// 책 파일을 올리면 첫 장 표지도 이어서 간다
-{ const udir = (await Bun.$`mktemp -d`.text()).trim(); const doc = "555000333"; await Bun.write(`${udir}/쎈 중3-1_${doc}.pdf`, page1); await Bun.write(`${udir}/분류표.csv`, "\ufeff번호,문서 ID,원문 제목,2022 세부과목,학교급,학년,학기\n1,555000333,쎈 중3-1,수학,중등,3,1\n");
-  const p = Bun.spawn(["python3", "-c", await (await fetch(cmd.url)).text()], { env: { ...process.env, SSAM_TOKEN: cmd.token, SSAM_PATH: udir, no_proxy: "127.0.0.1" }, stdout: "pipe", stderr: "pipe" }), t = (await new Response(p.stdout).text()) + (await new Response(p.stderr).text());
-  if (await p.exited || !/첫 장 표지: 1개/.test(t)) console.log(t);
-  eq([/책에 연결: 1개/.test(t), /첫 장 표지: 1개/.test(t), [...store.keys()].some((k) => k.startsWith("covers/" + doc + "-"))], [true, true, true], "올리면 표지까지"); await Bun.$`rm -rf ${udir}`; } await Bun.$`rm -rf ${cdir}`;
 await adm("DELETE", `/books/${yes1.id}/cover`); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === yes1.id)[10], "", "표지 빼기");
 // 앱 설정, 버전, 공지, 문의, 오류
 await adm("POST", "/versions", { code: 30, name: "1.0", url: "https://example.com/a.apk", required: true }); const cfg = (await a0("GET", "/v1/app")).o; eq([cfg.update.code, cfg.update.required, cfg.providers.gemini], [30, true, false], "업데이트 안내"); eq((await phone("x", "", "30")("GET", "/v1/app")).o.update, null, "최신 앱");

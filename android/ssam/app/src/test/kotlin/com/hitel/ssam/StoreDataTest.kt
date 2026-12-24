@@ -21,6 +21,11 @@ class StoreDataTest {
         assertTrue(d.corners.map{it.kind}.containsAll(listOf("ride","moods","subjects","box")))
         assertEquals(Pick("m","m21","math","type","개념+유형"),Pick.of(Pick("m","m21","math","type","개념+유형").toString()))
     }
+    /** 책이 없는 과정과 학년은 목차에 없다 */
+    @Test fun emptyCoursesAreHidden(){
+        val o=com.google.gson.JsonParser.parseString(File("src/androidTest/assets/sample-shelf.json").readText()).asJsonObject;val keep=com.google.gson.JsonArray();o.getAsJsonArray("books").filter{it.asJsonArray[4].asString=="m31"}.forEach(keep::add);o.add("books",keep);val e=StoreData.read(o.toString())
+        assertEquals(listOf("m"),e.shownLevels.map{it.first});assertEquals(listOf("m31"),e.shownCourses("m").map{it.code});assertTrue(e.shownCourses("h").isEmpty());assertNull(e.shown("m21"));assertEquals("m31",e.firstShown("e")!!.code);assertEquals(d.levels,d.shownLevels)
+    }
     @Test fun pathGoesFromConceptToTop(){
         val steps=d.path(Pick(course="m21"),listOf("concept","type","top"));assertEquals(listOf("concept","type","top"),steps.map{it.mood});assertTrue(steps.all{it.course=="m21"})
     }

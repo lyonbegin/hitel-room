@@ -1,5 +1,6 @@
 // 책방: 앱에 한 벌로 내려주기
 import { sql, js } from "./kit";
+import { COVER } from "./covers";
 // 앱이 열 수 있는 파일(PDF, EPUB)이 버킷에 연결된 문서. 파일 연결은 올라온 것을 버킷에서 확인한 뒤에만 된다
 const OPEN = `file_key is not null and file_name ~* '[.](pdf|epub)$'`;
 let cached: { at: number; body: string; gz: Uint8Array; tag: string } | null = null;
@@ -13,7 +14,7 @@ export async function shelf() {
     'courses',(select json_agg(json_build_array(code,level,short,name,nick,line,color) order by sort) from ssam.courses),
     'moods',(select json_agg(json_build_array(code,name,nick,line,color) order by sort) from ssam.moods),
     'sections',(select json_agg(json_build_array(kind,title,note,opts,level) order by sort,id) from ssam.sections where visible),
-    'books',(select coalesce(json_agg(json_build_array(id,title,series,subject,course,mood,edition,detail,line,buy_url,coalesce((select c.key from ssam.covers c where c.book_id=books.id and c.status='ok' order by c.rank,c.doc limit 1),'')) order by id),'[]') from ssam.books where visible and exists(select 1 from ssam.items i where i.book_id=books.id and ${OPEN})),
+    'books',(select coalesce(json_agg(json_build_array(id,title,series,subject,course,mood,edition,detail,line,buy_url,coalesce(${COVER("books.id")},'')) order by id),'[]') from ssam.books where visible and exists(select 1 from ssam.items i where i.book_id=books.id and ${OPEN})),
     'items',(select coalesce(json_agg(json_build_array(i.document_id,i.book_id,i.title,i.part,i.source_no,case when b.share then 1 else 0 end) order by i.book_id,i.source_no),'[]') from ssam.items i join ssam.books b on b.id=i.book_id where b.visible and ${OPEN})
   )::text body`))[0];
   if (!row.n) return null;
