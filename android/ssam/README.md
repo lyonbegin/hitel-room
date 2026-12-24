@@ -49,9 +49,9 @@
 ## 쌤 책방
 
 - 책, 코너 이름, 별명, 문구, 화면에 나오는 코너의 종류와 순서를 모두 PostgreSQL의 `ssam` 스키마에서 읽는다. SQL을 고치면 앱을 다시 설치하지 않아도 화면이 바뀐다.
-- 서버는 `backend/`(관리 서버)의 `GET /v1/shelf`가 책방 한 벌을, `POST /v1/label`이 정체불명 책의 이름표 제안을 맡는다. 자료는 관리자 화면의 책방에서 `shelf.json`으로 넣고, 이름표는 관리자가 승인해야 모두에게 보인다. 예전 `server/index.tsx`는 이제 앱이 쓰지 않는다.
+- 서버는 `backend/`(관리 서버)의 `GET /v1/shelf`가 책방 한 벌을, `POST /v1/label`이 정체불명 책의 이름표 제안을 맡는다. 자료는 관리자 화면의 책 파일에서 넣고, 이름표는 관리자가 승인해야 모두에게 보인다. 예전 `server/index.tsx`는 이제 앱이 쓰지 않는다.
 - 앱은 `Store.kt`(받기·찜·PDF 연결)와 `StoreScreens.kt`(화면). 로그인하면 받아서 폰에 두고 인터넷이 없을 때 쓴다. 그 전에는 `assets/shelf.json` 견본만 보인다.
-- `tools/build_shelf.py 분류표.csv shelf.json`이 분류표를 책방 자료로 바꾼다. 모든 줄이 과목 하나, 과정 하나, 상황 하나에 반드시 들어간다. 실제 자료는 저장소에 올리지 않는다.
+- `backend/bulk/build_shelf.py`가 분류표를 책방 자료로 바꾼다. 모든 줄이 과목 하나, 과정 하나, 상황 하나에 반드시 들어간다. 실제 자료는 저장소에 올리지 않는다.
 - 코너 종류(`ssam.sections.kind`): ride, moods, path, mine, series, shelf, subjects, box, note(제목과 덧붙임만 있는 안내 띠).
 
 자주 고치는 것:

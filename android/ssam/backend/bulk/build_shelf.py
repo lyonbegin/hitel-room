@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """분류표 CSV를 책방 자료(shelf)로 바꾼다. 모든 줄이 과목 하나, 과정 하나, 상황 하나에 반드시 들어간다.
 
-    python3 tools/build_shelf.py 있는것만.csv shelf.json     # 실제 자료 (저장소에 올리지 않는다)
-    python3 tools/build_shelf.py --sample app/src/main/assets/shelf.json   # 지어낸 책으로 만든 견본
+    python3 backend/bulk/build_shelf.py 있는것만.csv shelf.json     # 실제 자료 (저장소에 올리지 않는다)
+    python3 backend/bulk/build_shelf.py --sample app/src/main/assets/shelf.json   # 지어낸 책으로 만든 견본
 
 코너 이름·별명·문구·화면 순서(texts, levels, subjects, courses, moods, sections)는 처음 한 번 SQL에 넣는 값이고,
 그 뒤로는 SQL이 원본이다. 화면을 바꾸려면 SQL을 고친다.

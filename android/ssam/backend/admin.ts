@@ -1,6 +1,8 @@
 // 관리자 화면이 쓰는 주소들: /admin/api/...
 import { sql, env, reply, Stop, bad, sha, token, same, js, text, slow, calm, body, setting, keep, passRule, loginRule, seal, unseal, today, FLAGS } from "./kit";
-import { fill, forget } from "./store";
+import { forget } from "./store";
+import { plan, arrived, waiting, confirm, drop, again, bookFiles } from "./files";
+import { origin } from "./bulk";
 
 type Admin = { id: number; login: string; role: "owner" | "editor" | "viewer"; hash: string };
 const RANK = { viewer: 0, editor: 1, owner: 2 };
@@ -76,7 +78,7 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
         (select count(*) from ssam.accounts where last_at>now()-interval '24 hours')::int active,(select count(*) from ssam.devices)::int devices,
         (select coalesce(sum(calls),0) from ssam.ai_usage where day=${today()}::date)::int ai,(select coalesce(sum(calls),0) from ssam.ai_usage where day=${today()}::date and provider='base')::int base,
         (select count(*) from ssam.tickets where status='open')::int tickets,(select count(*) from ssam.label_requests where status='open')::int labels,
-        (select count(*) from ssam.error_logs where created_at>now()-interval '24 hours')::int errors,(select count(*) from ssam.books)::int books,
+        (select count(*) from ssam.error_logs where created_at>now()-interval '24 hours')::int errors,(select count(*) from ssam.books)::int books,(select count(*) from ssam.uploads where status='wait')::int files,
         (select count(*) from ssam.ai_default_keys)::int keys,pg_database_size(current_database())::float8 bytes`)[0];
       const days = await sql`select to_char(d,'MM-DD') as day,coalesce(sum(u.calls),0)::int calls from generate_series(${today()}::date-13,${today()}::date,interval '1 day') d left join ssam.ai_usage u on u.day=d::date group by d order by d`;
       return reply({ ...n, days });
@@ -180,10 +182,24 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
         sql`select (select count(*) from ssam.books)::int books,(select count(*) from ssam.items)::int items`]);
       return reply({ levels, subjects, courses, moods, sections, texts, ...n[0] });
     }
-    case "POST /store/import": { need("owner"); const r = await fill(await body(req, 6_000_000)); await log("책방 자료 전체 바꾸기", "", r); return reply({ ok: true, ...r }); }
+    // 책 파일. 파일 자체는 브라우저와 터미널에서 버킷으로 바로 간다
+    case "GET /files": return reply(await waiting());
+    case "POST /files/sign": { const b = await body(req); return reply({ files: await plan(Array.isArray(b.files) ? b.files : [], "web", a.login) }); }
+    case "POST /files/done": return reply(await arrived(num((await body(req)).id, 1, 1e15)));
+    case "POST /files/confirm": { const n = await confirm((await body(req, 1_000_000)).rows); await log("책 파일 확인", `${n}개`); return reply({ ok: true, n }); }
+    case "POST /files/drop": { const b = await body(req), n = await drop(Array.isArray(b.ids) ? b.ids : []); await log("책 파일 빼기", `${n}개`); return reply({ ok: true, n }); }
+    case "POST /files/again": { const b = await body(req); await again(Array.isArray(b.ids) ? b.ids : []); return reply({ ok: true }); }
+    case "POST /files/command": {
+      const t = token();
+      await sql`delete from ssam.upload_tokens where expires_at<now()`;
+      await sql`insert into ssam.upload_tokens values(${sha(t)},${a.login},now()+interval '1 day')`;
+      await log("대량 올리기 명령 만들기");
+      return reply({ token: t, url: origin(req) + "/bulk.py" });
+    }
+    case "GET /books/*/files": return reply({ rows: await bookFiles(num(id, 1, 1e9)) });
     case "GET /books": {
       const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "";
-      const rows = await sql`select b.*,(select count(*) from ssam.items i where i.book_id=b.id)::int items,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) order by b.id limit 30 offset ${off}`;
+      const rows = await sql`select b.*,(select count(*) from ssam.items i where i.book_id=b.id)::int items,(select count(*) from ssam.items i where i.book_id=b.id and i.file_key is not null)::int files,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) order by b.id limit 30 offset ${off}`;
       return reply({ rows, page: p, total: rows[0]?.total ?? 0 });
     }
     case "PUT /books/*": {

@@ -1,4 +1,6 @@
 // 빈 DB(DATABASE_URL)와 서버(BASE)를 상대로 앱과 관리자가 하는 일을 처음부터 끝까지 해 본다. 실제 서비스에는 돌리지 않는다
+import { fake, store, seen, sample } from "./fake";
+import { signed, allow } from "../bucket";
 const BASE = Bun.env.BASE ?? "http://127.0.0.1:3900", SETUP = Bun.env.SETUP_CODE ?? "";
 if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(BASE)) throw Error("시험은 내 컴퓨터의 서버에서만 해요");
 let done = 0;
@@ -10,6 +12,7 @@ async function call(method: string, path: string, data?: unknown, headers: Recor
   return { s: r.status, o: await r.json().catch(() => null) as any, r };
 }
 const adm = (m: string, p: string, d?: unknown) => call(m, "/admin/api" + p, d, { cookie, "x-ssam-admin": "1" });
+const faked = fake(3950);
 const phone = (device: string, token = "", app = "19") => (m: string, p: string, d?: unknown) => call(m, p, d, { "x-ssam-device": device, "x-ssam-app": app, ...(token ? { authorization: "Bearer " + token } : {}) });
 
 eq((await call("GET", "/health")).o, { ready: true }, "준비");
@@ -53,15 +56,51 @@ const c = phone("dev-c", (await phone("dev-c")("POST", "/v1/signup", { login: "l
 eq((await c("POST", "/v1/sync", { since: 0, items: [] })).o.items, [], "남의 기록");
 // 책방
 eq((await a("GET", "/v1/shelf")).s, 409, "빈 책방");
-const shelf = await Bun.file(import.meta.dir + "/../../app/src/main/assets/shelf.json").json();
-eq((await adm("POST", "/store/import", shelf)).o.books, shelf.books.length, "자료 넣기");
+eq((await adm("GET", "/store")).o.courses.length > 30, true, "분류는 처음부터 있음");
+const cmd = (await adm("POST", "/files/command", {})).o; eq(cmd.url, BASE + "/bulk.py", "대량 올리기 주소");
+const { shelf, got: put } = await sample(BASE, cmd.token); eq([put.books, put.items], [shelf.books.length, shelf.items.length], "분류표 넣기");
+eq((await sample(BASE, cmd.token)).got.items, 0, "다시 넣어도 그대로"); eq((await call("POST", "/v1/bulk/sign", { files: [] }, { authorization: "Bearer nope" })).s, 401, "만료된 명령어");
 const got = await a("GET", "/v1/shelf"); eq([got.s, got.o.books.length, got.o.items.length, got.o.texts.name], [200, shelf.books.length, shelf.items.length, "쌤 책방"], "앱이 받는 책방");
 eq((await call("GET", "/v1/shelf", undefined, { authorization: "Bearer " + join.o.token, "if-none-match": got.r.headers.get("etag")! })).s, 304, "바뀐 것 없음");
 const bk = (await adm("GET", "/books?q=")).o.rows[0]; eq((await adm("PUT", "/books/" + bk.id, { ...bk, title: "바꾼 이름" })).s, 200, "책 수정"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === bk.id)[1], "바꾼 이름", "앱에 반영");
 eq((await adm("PUT", "/books/" + bk.id, { ...bk, buy_url: "javascript:alert(1)" })).s, 400, "이상한 주소");
-const lost = shelf.books.find((x: any) => x[3] === "box"), it = shelf.items.find((x: any) => x[1] === lost[0]);
+const lost = got.o.books.find((x: any) => x[3] === "box"), it = got.o.items.find((x: any) => x[1] === lost[0]);
 eq((await a("POST", "/v1/label", { document_id: it[0], title: "중2 함수", subject: "math", course: "m21" })).o.waiting, true, "이름표 제안"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === lost[0])[1], lost[1], "승인 전에는 그대로");
 eq((await adm("PUT", "/labels/" + (await adm("GET", "/labels")).o.rows[0].id, { status: "done" })).s, 200, "승인"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === lost[0])[1], "중2 함수", "승인 뒤 반영");
+// 책 파일: 버킷으로 바로 올리고, ID가 있으면 잇고, 없으면 AI가 채운 것을 확인한다
+Object.assign(Bun.env, { BUCKET: "examplebucket", S3_ENDPOINT: "https://s3.amazonaws.com", S3_KEY: "AKIAIOSFODNN7EXAMPLE", S3_SECRET: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", S3_REGION: "us-east-1" });
+eq(signed("GET", "test.txt", 86400, {}, new Date("2013-05-24T00:00:00Z")).split("Signature=")[1], "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404", "AWS 문서의 서명 예와 같음");
+Object.assign(Bun.env, { BUCKET: "b", S3_ENDPOINT: "http://127.0.0.1:3950", S3_PATH_STYLE: "1" }); await allow([BASE]);
+eq(seen.cors.includes("<AllowedMethod>PUT</AllowedMethod>"), true, "버킷 허락");
+const known = got.o.items[0], doc = known[0], pdf = (n: number) => new Uint8Array(n).fill(37);
+const sign = async (files: any[]) => (await adm("POST", "/files/sign", { files })).o.files;
+const up = async (name: string, data: Uint8Array) => { const p = (await sign([{ name, size: data.length }]))[0]; if (p.state !== "put") return p; await fetch(p.url, { method: "PUT", body: data }); return { ...p, end: (await adm("POST", "/files/done", { id: p.id })).o }; };
+const k1 = await up(`쎈 중2-1_${doc}.pdf`, pdf(1000)); eq([k1.known, k1.doc, k1.end.status, store.has(`books/${doc}/${k1.id}.pdf`)], [true, doc, "done", true], "ID로 바로 연결");
+eq((await up(`쎈 중2-1_${doc}.pdf`, pdf(1000))).state, "have", "다시 올리면 건너뜀");
+eq((await sign([{ name: "a.exe", size: 5 }]))[0].state, "no", "다른 종류의 파일");
+const half = (await sign([{ name: "끊긴 책.pdf", size: 50 }]))[0]; eq((await adm("POST", "/files/done", { id: half.id })).s, 409, "덜 올라온 파일"); eq((await sign([{ name: "끊긴 책.pdf", size: 50 }]))[0].id, half.id, "이어 올리기");
+const m1 = await up("개념원리 공통수학1.pdf", pdf(2000)), m2 = await up("개념원리 공통수학1 정답.pdf", pdf(300)), m3 = await up("무슨 파일_20240305.pdf", pdf(400)), m4 = await up("처음 보는 수학_987654321.pdf", pdf(500));
+eq([m1.doc.slice(0, 1), m1.end.status, m3.doc.slice(0, 1), m4.doc], ["N", "wait", "N", "987654321"], "새 ID, 날짜는 ID가 아님, 모르는 ID는 그대로");
+let list: any; for (let i = 0; i < 40; i++) { list = (await adm("GET", "/files")).o; if (list.rows.every((x: any) => x.guess || x.known)) break; await Bun.sleep(150); }
+const row = (id: number) => list.rows.find((x: any) => x.id === id);
+eq([row(m1.id).guess.course, row(m1.id).guess.sure, row(m2.id).guess.part, row(m3.id).guess.sure], ["hm1", true, "정답·해설", false], "AI가 채움");
+eq([seen.titles.includes("개념원리 공통수학1"), seen.titles.some((t) => t.includes("987654321")), seen.body.response_format.json_schema.strict], [true, false, true], "AI에는 제목만 감");
+eq((await a("GET", "/v1/shelf")).o.books.some((x: any) => x[1] === "개념원리 공통수학1"), false, "확인 전에는 앱에 안 보임");
+const g = (id: number, more = {}) => ({ id, ...row(id).guess, ...more });
+eq((await adm("POST", "/files/confirm", { rows: [g(m3.id, { course: "" })] })).s, 400, "덜 고른 것은 안 됨");
+eq((await adm("POST", "/files/confirm", { rows: [g(m1.id), g(m2.id), g(m4.id, { subject: "sci", course: "m21", mood: "sheet", title: "고친 이름" })] })).o.n, 3, "확인");
+const after = (await a("GET", "/v1/shelf")).o, nb = after.books.filter((x: any) => x[1] === "개념원리 공통수학1"); eq([nb.length, after.items.filter((x: any) => x[1] === nb[0][0]).length], [1, 2], "본책과 정답이 한 권으로"); eq(after.books.find((x: any) => x[1] === "고친 이름")[3], "sci", "고친 분류로 저장");
+eq((await adm("GET", `/books/${nb[0][0]}/files`)).o.rows.filter((x: any) => x.url).length, 2, "책 상세의 파일");
+const again = await up(`쎈 중2-1 새 판_${doc}.pdf`, pdf(1200)); eq([again.end.status, again.end.note.includes("이미 다른 파일")], ["wait", true], "이미 파일이 있는 문서"); await adm("POST", "/files/confirm", { rows: [{ id: again.id }] }); eq([store.has(`books/${doc}/${k1.id}.pdf`), store.has(`books/${doc}/${again.id}.pdf`)], [false, true], "바꾸면 옛 파일은 지움");
+eq((await adm("POST", "/files/drop", { ids: [m3.id, half.id, m1.id] })).o.n, 2, "빼기"); eq([store.has(`books/${m3.doc}/${m3.id}.pdf`), store.has(`books/${m1.doc}/${m1.id}.pdf`)], [false, true], "연결한 파일은 그대로");
+// 터미널 프로그램을 진짜로 돌려 본다
+const dir = (await Bun.$`mktemp -d`.text()).trim(); await Bun.$`mkdir -p ${dir}/중등/안쪽`; const d2 = got.o.items[1][0];
+await Bun.write(`${dir}/중등/책 이름 [1]_${d2}.pdf`, pdf(3_000_000)); await Bun.write(`${dir}/중등/안쪽/블랙라벨 대수.pdf`, pdf(70_000)); await Bun.write(`${dir}/메모.txt`, "x");
+await Bun.write(`${dir}/분류표.csv`, "\ufeff번호,문서 ID,원문 제목,2022 세부과목,학교급,학년,학기\n1,555000111,쎈 중2-1 정답,수학,중등,2,1\n2,555000222,EBS 수능특강 영어,영어,고등,,\n");
+const go = async () => { const p = Bun.spawn(["python3", "-c", await (await fetch(cmd.url)).text()], { env: { ...process.env, SSAM_TOKEN: cmd.token, no_proxy: "127.0.0.1" }, stdin: new Blob([`${dir.replace(/ /g, "\\ ")}\n`]), stdout: "pipe", stderr: "pipe" }); const t = (await new Response(p.stdout).text()) + (await new Response(p.stderr).text()); return [await p.exited, t] as const; };
+const run1 = await go(); if (run1[0]) console.log(run1[1]); eq([run1[0], /새 문서 2개/.test(run1[1]), /책에 연결: 1개/.test(run1[1]), /확인 필요: 1개/.test(run1[1])], [0, true, true, true], "터미널로 올리기");
+const run2 = await go(); eq([run2[0], /건너뜀: 2개/.test(run2[1]), /새 문서 0개/.test(run2[1])], [0, true, true], "같은 명령 다시"); await Bun.$`rm -rf ${dir}`;
+eq((await a("GET", "/v1/shelf")).o.items.find((x: any) => x[0] === "555000111")[3], "정답·해설", "분류표의 문서");
 // 앱 설정, 버전, 공지, 문의, 오류
 await adm("POST", "/versions", { code: 30, name: "1.0", url: "https://example.com/a.apk", required: true }); const cfg = (await a0("GET", "/v1/app")).o; eq([cfg.update.code, cfg.update.required, cfg.providers.gemini], [30, true, false], "업데이트 안내"); eq((await phone("x", "", "30")("GET", "/v1/app")).o.update, null, "최신 앱");
 await adm("POST", "/notices", { title: "안녕", body: "공지" }); eq((await a0("GET", "/v1/app")).o.notices[0].title, "안녕", "공지");
@@ -69,12 +108,13 @@ await a("POST", "/v1/tickets", { body: "질문 있어요" }); await adm("PUT", "
 await a("POST", "/v1/errors", { message: "NullPointer", stack: "at x" }); eq((await adm("GET", "/errors?q=Null")).o.rows[0].login, "kim1", "오류 수집");
 await adm("PUT", "/app", { closed: false, flags: { signup: false, store: true, together: true, mission: true, makebook: true } }); eq((await a0("POST", "/v1/signup", { login: "park3", password: "student-3", name: "박" })).s, 403, "가입 막기");
 // 권한
-await adm("POST", "/admins", { login: "watch", password: "watch-pass-1", role: "viewer" }); const owner = cookie; await adm("POST", "/login", { login: "watch", password: "watch-pass-1" }); eq((await adm("GET", "/accounts")).s, 200, "보기 권한"); eq((await adm("PATCH", "/accounts/" + acc, { status: "blocked" })).s, 403, "보기만"); eq((await adm("PUT", "/ai/key", { key: "sk-test-key-for-check-only-0002" })).s, 403, "키는 소유자만"); cookie = owner;
+await adm("POST", "/admins", { login: "watch", password: "watch-pass-1", role: "viewer" }); const owner = cookie; await adm("POST", "/login", { login: "watch", password: "watch-pass-1" }); eq((await adm("GET", "/accounts")).s, 200, "보기 권한"); eq((await adm("PATCH", "/accounts/" + acc, { status: "blocked" })).s, 403, "보기만"); eq((await adm("PUT", "/ai/key", { key: "sk-test-key-for-check-only-0002" })).s, 403, "키는 소유자만"); eq((await adm("POST", "/files/sign", { files: [] })).s, 403, "올리기는 편집부터"); cookie = owner;
 // 정지, 비밀번호, 로그아웃, 탈퇴
 eq((await a("POST", "/v1/password", { old: "student-1", password: "student-9" })).s, 200, "비밀번호 변경"); eq((await b("GET", "/v1/me")).s, 401, "다른 기기는 로그아웃");
 await adm("PATCH", "/accounts/" + acc, { status: "blocked" }); eq((await a("GET", "/v1/me")).s, 401, "정지하면 끊김"); eq((await a0("POST", "/v1/login", { login: "kim1", password: "student-9" })).o.blocked, true, "정지 안내");
 await c("POST", "/v1/logout", {}); eq((await c("GET", "/v1/me")).s, 401, "로그아웃");
 const c2 = phone("dev-c", (await phone("dev-c")("POST", "/v1/login", { login: "lee2", password: "student-2" })).o.token); eq((await c2("DELETE", "/v1/me", { password: "wrong-one" })).s, 403, "탈퇴 확인"); eq((await c2("DELETE", "/v1/me", { password: "student-2" })).s, 200, "탈퇴"); eq((await phone("dev-c")("POST", "/v1/login", { login: "lee2", password: "student-2" })).s, 401, "탈퇴 뒤");
 for (let i = 0; i < 9; i++) await a0("POST", "/v1/login", { login: "guess", password: "x" }); eq((await a0("POST", "/v1/login", { login: "guess", password: "x" })).s, 429, "계속 두드리면 막음");
+faked.stop(true);
 eq((await adm("GET", "/audit")).o.total > 10, true, "작업 이력"); eq((await adm("GET", "/overview")).s, 200, "대시보드");
 console.log(`확인 ${done}개 모두 통과`);

@@ -137,7 +137,8 @@ jobs:
           npm install -g bun@1
           psql -c 'create database checkdb' -c 'create database linkdb'
           cd src/android/ssam/backend
-          up() { DATABASE_URL="postgres://postgres@127.0.0.1:5432/$1" PORT=$2 nohup bun index.ts > "/tmp/$1.log" 2>&1 & for i in $(seq 40); do curl -sf "127.0.0.1:$2/health" && return; sleep .5; done; cat "/tmp/$1.log"; return 1; }
+          export BUCKET=b S3_ENDPOINT=http://127.0.0.1:3950 S3_KEY=k S3_SECRET=s S3_PATH_STYLE=1 OPENAI_BASE=http://127.0.0.1:3950
+          up() { PUBLIC_URL="http://127.0.0.1:$2" DATABASE_URL="postgres://postgres@127.0.0.1:5432/$1" PORT=$2 nohup bun index.ts > "/tmp/$1.log" 2>&1 & for i in $(seq 40); do curl -sf "127.0.0.1:$2/health" && return; sleep .5; done; cat "/tmp/$1.log"; return 1; }
           up checkdb 3901; BASE=http://127.0.0.1:3901 bun test/check.ts
           up linkdb 3900; bun test/seed.ts
       - name: Enable KVM

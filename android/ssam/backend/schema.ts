@@ -31,3 +31,17 @@ create index if not exists items_book on ssam.items(book_id);
 create index if not exists books_place on ssam.books(course,subject,mood);
 create table if not exists ssam.label_requests(id serial primary key, account_id uuid references ssam.accounts on delete set null, document_id text not null, title text not null, subject text not null, course text not null, status text not null default 'open', at timestamptz not null default now());
 `;
+
+// 책 파일: 버킷에 있는 파일을 문서와 잇는다. 확인을 기다리는 파일은 uploads에만 있고 앱에 보이지 않는다
+export const FILES = `
+alter table ssam.items add column if not exists file_key text;
+alter table ssam.items add column if not exists file_name text not null default '';
+alter table ssam.items add column if not exists file_size bigint;
+alter table ssam.items add column if not exists file_tag text not null default '';
+alter table ssam.items add column if not exists file_at timestamptz;
+create sequence if not exists ssam.doc_seq;
+create table if not exists ssam.uploads(id bigserial primary key, name text not null, size bigint not null, doc text not null, known boolean not null default false, file_key text not null default '', tag text not null default '', status text not null default 'sending', note text not null default '', guess jsonb, tried int not null default 0, source text not null default 'web', by_admin text not null default '', created_at timestamptz not null default now(), sent_at timestamptz);
+create index if not exists uploads_status on ssam.uploads(status,id);
+create index if not exists uploads_same on ssam.uploads(name,size);
+create table if not exists ssam.upload_tokens(hash text primary key, admin text not null, expires_at timestamptz not null);
+`;

@@ -1,0 +1,136 @@
+# ---- 여기부터 올리기. 파일은 쌤 서버를 거치지 않고 버킷으로 바로 간다
+import glob,http.client,os,shutil,ssl,threading,time,urllib.error,urllib.parse,urllib.request
+from concurrent.futures import ThreadPoolExecutor
+BASE='__BASE__'
+KIND=('.pdf','.epub','.hwp','.hwpx')
+def say(*a):print(*a,flush=True)
+def stop(t):say('\n'+t);sys.exit(1)
+def ask(path,data,tries=4):
+    body=json.dumps(data,ensure_ascii=False).encode()
+    for n in range(tries):
+        try:
+            q=urllib.request.Request(BASE+path,body,{'Authorization':'Bearer '+TOKEN,'Content-Type':'application/json','User-Agent':'ssam-bulk'})
+            with urllib.request.urlopen(q,timeout=120) as r:return json.load(r)
+        except urllib.error.HTTPError as e:
+            try:why=json.loads(e.read().decode()).get('error','')
+            except Exception:why=''
+            if e.code in(401,403):stop(why or '명령어가 만료됐어요. 관리자 화면에서 새로 복사해 주세요.')
+            if e.code<500 and e.code!=429 or n==tries-1:raise RuntimeError(why or '서버 오류 %s'%e.code)
+        except urllib.error.URLError as e:
+            if isinstance(e.reason,ssl.SSLCertVerificationError):stop('파이썬이 인증서를 찾지 못해요. 맥에서는 응용 프로그램의 Python 폴더에서 Install Certificates.command를 한 번 실행한 뒤 다시 해 주세요.')
+            if n==tries-1:raise RuntimeError('인터넷 연결을 확인해 주세요')
+        time.sleep(2*(n+1))
+class Part:
+    """보낸 만큼 세면서 파일을 읽는다"""
+    def __init__(s,f,tick):s.f=f;s.tick=tick
+    def read(s,n=-1):
+        b=s.f.read(1<<18 if n is None or n<0 else n);s.tick(len(b));return b
+def put(url,path,size,tick):
+    u=urllib.parse.urlsplit(url)
+    c=(http.client.HTTPSConnection if u.scheme=='https' else http.client.HTTPConnection)(u.netloc,timeout=300)
+    try:
+        with open(path,'rb') as f:
+            c.putrequest('PUT',u.path+'?'+u.query);c.putheader('Content-Length',str(size));c.endheaders()
+            p=Part(f,tick)
+            while True:
+                b=p.read(1<<18)
+                if not b:break
+                c.send(b)
+        r=c.getresponse();t=r.read()
+        if r.status!=200:raise RuntimeError('버킷이 %s로 답했어요'%r.status)
+    finally:c.close()
+def tidy(p):
+    p=p.strip()
+    if p[:1] in'"\'' and p[-1:]==p[:1]:p=p[1:-1]
+    elif os.name!='nt':p=re.sub(r'\\(.)',r'\1',p)
+    if p.startswith('& '):p=tidy(p[2:])
+    return os.path.expanduser(p)
+def table(files):
+    """'문서 ID' 칸이 있는 CSV가 있으면 그것이 분류표다"""
+    for f in files:
+        for enc in('utf-8-sig','cp949'):
+            try:
+                with open(f,encoding=enc,newline='') as h:rows=list(csv.DictReader(h))
+            except(UnicodeDecodeError,csv.Error):continue
+            if rows and all(k in rows[0] for k in('문서 ID','원문 제목','2022 세부과목','학교급','학년','학기','번호')):return f,rows
+            break
+    return None,None
+def size_of(n):return '%.1fGB'%(n/1e9) if n>=1e9 else '%.0fMB'%(n/1e6) if n>=1e6 else '%.0fKB'%(n/1e3)
+def main():
+    global TOKEN
+    TOKEN=os.environ.get('SSAM_TOKEN','').strip()
+    if not TOKEN:stop('관리자 화면에서 명령어를 다시 복사해 주세요.')
+    try:sys.stdout.reconfigure(encoding='utf-8',errors='replace')
+    except Exception:pass
+    where=os.environ.get('SSAM_PATH','')
+    if not where:
+        say('쌤 책 파일 올리기');say('올릴 파일이나 폴더를 이 창에 끌어다 놓고 Enter를 누르세요. 그냥 Enter를 누르면 지금 폴더를 올려요.')
+        try:where=input('> ')
+        except EOFError:where=''
+    where=tidy(where) or '.'
+    if os.path.isfile(where):found=[where]
+    elif os.path.isdir(where):found=sorted(os.path.join(d,f) for d,ds,fs in os.walk(where) for f in fs if not f.startswith('.') and not os.path.relpath(d,where).startswith('.git'))
+    else:stop('그런 파일이나 폴더가 없어요: '+where)
+    csvs=[f for f in found if f.lower().endswith('.csv')]
+    name,rows=table(csvs)
+    if rows:
+        say('\n분류표를 찾았어요: %s (%d줄)'%(os.path.basename(name),len(rows)))
+        books,items=build(rows);r=ask('/v1/bulk/catalog',{'books':books,'items':items})
+        say('  새 책 %d권, 새 문서 %d개를 넣었어요. 이미 있던 문서 %d개는 그대로예요.'%(r['books'],r['items'],r['kept']))
+    files=[f for f in found if f.lower().endswith(KIND)]
+    if not files:
+        if rows:say('\n올릴 책 파일은 없어요. 분류표만 넣었어요.');return
+        stop('올릴 PDF, EPUB, HWP 파일이 없어요.')
+    sizes={f:os.path.getsize(f) for f in files};total=sum(sizes.values())
+    say('\n책 파일 %d개, 모두 %s'%(len(files),size_of(total)))
+    lock=threading.Lock();sent=[0];done=[0];t0=time.time();tty=sys.stdout.isatty()
+    linked=[];wait=[];have=[];refused=[]
+    def line(t):
+        with lock:
+            if tty:sys.stdout.write('\r\033[K')
+            say(t)
+    def tick(n):
+        with lock:
+            sent[0]+=n
+            if tty and time.time()-tick.at>.3:
+                tick.at=time.time();v=sent[0]/max(.1,time.time()-t0)
+                sys.stdout.write('\r\033[K%d/%d개 · %s 보냄 · 초당 %s'%(done[0],len(files),size_of(sent[0]),size_of(v)));sys.stdout.flush()
+    tick.at=0
+    def one(f,p):
+        n=os.path.basename(f)
+        for k in range(4):
+            gone=[0]
+            def t(x):gone[0]+=x;tick(x)
+            try:put(p['url'],f,sizes[f],t);r=ask('/v1/bulk/done',{'id':p['id']});break
+            except Exception as e:
+                tick(-gone[0])
+                if k==3:line('  [실패] %s · %s'%(n,e));return f
+                time.sleep(3*(k+1))
+        done[0]+=1
+        if r['status']=='done':linked.append(n);line('  [연결] %s → %s'%(n,p['doc']))
+        else:wait.append(n);line('  [확인 필요] %s%s'%(n,' · '+r['note'] if r.get('note') else ''))
+    left=files
+    for round_ in range(3):
+        failed=[]
+        for i in range(0,len(left),40):
+            some=left[i:i+40]
+            plans=ask('/v1/bulk/sign',{'files':[{'name':unicodedata.normalize('NFC',os.path.basename(f)),'size':sizes[f]} for f in some]})['files']
+            jobs=[]
+            for f,p in zip(some,plans):
+                if p['state']=='put':jobs.append((f,p));continue
+                done[0]+=1;(have if p['state']=='have' else refused).append(os.path.basename(f))
+                if p['state']=='no':line('  [못 올림] %s · %s'%(os.path.basename(f),p['note']))
+            with ThreadPoolExecutor(4) as pool:failed+=[x for x in pool.map(lambda j:one(*j),jobs) if x]
+        left=failed
+        if not left:break
+        line('실패한 %d개를 다시 해 볼게요.'%len(left))
+    if tty:sys.stdout.write('\r\033[K')
+    say('\n끝났어요.');say('  책에 연결: %d개'%len(linked));say('  확인 필요: %d개'%len(wait))
+    if have:say('  이미 올라가 있어서 건너뜀: %d개'%len(have))
+    if refused:say('  올릴 수 없는 파일: %d개'%len(refused))
+    if left:say('  실패: %d개 · 같은 명령을 다시 실행하면 이어서 올려요'%len(left))
+    if wait:say('\n확인할 파일은 AI가 분류를 채워 두었어요: '+BASE+'/admin#files')
+    if left:sys.exit(1)
+try:main()
+except KeyboardInterrupt:stop('멈췄어요. 같은 명령을 다시 실행하면 이어서 올려요.')
+except RuntimeError as e:stop(str(e))
