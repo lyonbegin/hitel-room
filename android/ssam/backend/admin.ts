@@ -14,12 +14,12 @@ async function who(req: Request): Promise<Admin | null> {
   const r = (await sql`select a.id,a.login,a.role from ssam.admin_sessions s join ssam.admins a on a.id=s.admin_id where s.hash=${sha(t)} and s.expires_at>now()`)[0];
   return r ? { ...r, hash: sha(t) } : null;
 }
-async function enter(id: number, more: object = {}) {
+async function enter(id: number, more: object = {}, days = 0.5) {
   const t = token();
   await sql`delete from ssam.admin_sessions where expires_at<now()`;
-  await sql`insert into ssam.admin_sessions values(${sha(t)},${id},now()+interval '12 hours')`;
+  await sql`insert into ssam.admin_sessions values(${sha(t)},${id},now()+${days}*interval '1 day')`;
   await sql`update ssam.admins set last_at=now() where id=${id}`;
-  return reply({ ok: true, ...more }, 200, { "set-cookie": cookie(t, 43200) });
+  return reply({ ok: true, ...more }, 200, { "set-cookie": cookie(t, days * 86400) });
 }
 const page = (u: URL) => { const p = Math.max(1, Number(u.searchParams.get("page")) || 1); return { p, off: (p - 1) * 30 }; };
 const like = (u: URL) => "%" + (u.searchParams.get("q") ?? "").trim().replace(/[\\%_]/g, "\\$&") + "%";
@@ -33,6 +33,14 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
   if (path === "/state") {
     const a = await who(req), n = (await sql`select count(*)::int n from ssam.admins`)[0].n;
     return reply({ fresh: n === 0, admin: a && { login: a.login, role: a.role }, flags: FLAGS });
+  }
+  // 주인만 아는 링크(/admin#in=ADMIN_LINK)로 들어오면 아이디와 비밀번호 없이 바로 연다
+  if (path === "/enter" && m === "POST") {
+    slow("enter:" + ip, 30, 10);
+    if ((env.ADMIN_LINK ?? "").length < 32 || !same(String((await body(req)).code ?? ""), env.ADMIN_LINK!)) throw new Stop(403, "링크가 맞지 않아요");
+    const pass = await Bun.password.hash(token());
+    await sql`insert into ssam.admins(login,pass,role) select 'admin',${pass},'owner' where not exists(select 1 from ssam.admins where role='owner') on conflict(login) do nothing`;
+    return enter((await sql`select id from ssam.admins where role='owner' order by id limit 1`)[0].id, {}, 365);
   }
   if (path === "/setup" && m === "POST") {
     slow("setup:" + ip, 10, 10);

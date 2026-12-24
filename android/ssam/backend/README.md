@@ -21,6 +21,7 @@
 
 - `DATABASE_URL`: PostgreSQL 주소
 - `SSAM_SECRET`: 기본 AI 키를 잠그는 값(24자 이상). 바꾸면 저장한 키를 다시 넣어야 한다
+- `ADMIN_LINK`: 주인만 아는 값(32자 이상). `/admin#in=값` 링크를 누르면 로그인 없이 소유자로 들어가고, 그 브라우저에서는 1년 동안 `/admin`만 열어도 된다. 값을 바꾸면 예전 링크로는 새로 들어올 수 없다
 - `SETUP_CODE`: 첫 소유자 계정을 만들 때 한 번 쓰는 코드
 - `BUCKET`, `S3_ENDPOINT`, `S3_KEY`, `S3_SECRET`, `S3_REGION`: 책 파일 버킷. Railway에서는 `${{ssam-files.…}}`로 잇는다
 

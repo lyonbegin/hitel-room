@@ -22,6 +22,9 @@ eq((await adm("POST", "/setup", { code: "wrong", login: "boss", password: "test-
 eq((await adm("POST", "/setup", { code: SETUP, login: "boss", password: "test-pass-1" })).s, 200, "소유자 만들기");
 eq((await adm("POST", "/setup", { code: SETUP, login: "boss2", password: "test-pass-1" })).s, 409, "두 번은 안 됨");
 eq((await call("POST", "/admin/api/ai/key", {}, { cookie })).s, 403, "다른 사이트의 요청");
+// 링크로 바로 들어가기
+const own = cookie; cookie = ""; eq((await adm("POST", "/enter", { code: "wrong" })).s, 403, "틀린 링크"); eq((await adm("POST", "/enter", {})).s, 403, "빈 링크"); eq((await adm("GET", "/overview")).s, 401, "링크 없이는 못 봄");
+eq((await adm("POST", "/enter", { code: Bun.env.ADMIN_LINK ?? "local-link-0123456789-0123456789-abcd" })).s, 200, "링크로 들어가기"); eq((await adm("GET", "/state")).o.admin.role, "owner", "바로 소유자"); cookie = own;
 // GitHub Secrets에서 키 넘겨받기: 이 저장소, 이 브랜치, 이 작업의 신분증만 통한다
 const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"]); seen.jwks.keys = [{ ...await crypto.subtle.exportKey("jwk", pair.publicKey), kid: "k1" }];
 const ref = "refs/heads/feature/ssam-reader-20261223", nowS = Math.floor(Date.now() / 1000), claims = { iss: "https://token.actions.githubusercontent.com", aud: "ssam-server", repository: "lyonbegin/hitel-room", ref, workflow_ref: "lyonbegin/hitel-room/.github/workflows/ssam-server-key.yml@" + ref, event_name: "push", nbf: nowS - 5, exp: nowS + 300 };

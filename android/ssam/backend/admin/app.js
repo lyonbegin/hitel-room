@@ -298,13 +298,16 @@ async function show() {
   } catch (e) { if (my === turn && me) main.replaceChildren(h("p.bad", {}, e.message), h("button", { onclick: show }, "다시 불러오기")); }
 }
 async function start() {
-  let s;
+  let s, note = "";
+  // 주인만 아는 링크로 들어왔으면 바로 연다. 값은 주소창과 방문 기록에서 지운다
+  const pass = location.hash.match(/^#in=([\w-]+)$/)?.[1];
+  if (pass) { history.replaceState(null, "", location.pathname); try { await api("POST", "/enter", { code: pass }); } catch (e) { note = e.message; } }
   try { s = await api("GET", "/state"); } catch (e) { return $("root").replaceChildren(h("div.gate", {}, h("p", {}, e.message), h("button", { onclick: start }, "다시 시도"))); }
   flags = s.flags; me = s.admin;
   if (me) return show();
-  const code = h("input", { type: "password", autocomplete: "off" }), l = h("input", { autocomplete: "username", autocapitalize: "none" }), p = h("input", { type: "password", autocomplete: s.fresh ? "new-password" : "current-password" });
-  $("root").replaceChildren(h("div.gate", {}, h("h1", {}, "쌤 관리"), h("p.soft", {}, s.fresh ? "처음 쓰는 서버예요. 소유자 계정을 만들어 주세요. 설치 코드는 Railway의 서버 설정값 SETUP_CODE에 있어요." : "관리자 계정으로 로그인해 주세요."),
-    h("form.card", { onsubmit: act(async () => { await api("POST", s.fresh ? "/setup" : "/login", { code: code.value, login: l.value, password: p.value }); await start(); }) }, s.fresh && F("설치 코드", code), F("아이디", l), F(s.fresh ? "비밀번호 (8자 이상)" : "비밀번호", p), h("button.main", {}, s.fresh ? "소유자 계정 만들기" : "로그인"))));
+  const l = h("input", { autocomplete: "username", autocapitalize: "none" }), p = h("input", { type: "password", autocomplete: "current-password" });
+  $("root").replaceChildren(h("div.gate", {}, h("h1", {}, "쌤 관리"), note && h("p.bad", {}, note), h("p.soft", {}, "관리자 링크를 누르면 바로 들어가요."),
+    !s.fresh && h("form.card", { onsubmit: act(async () => { await api("POST", "/login", { login: l.value, password: p.value }); await start(); }) }, F("아이디", l), F("비밀번호", p), h("button.main", {}, "로그인"))));
 }
-addEventListener("hashchange", show);
+addEventListener("hashchange", () => location.hash.startsWith("#in=") ? start() : show());
 start();
