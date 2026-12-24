@@ -121,7 +121,7 @@ class NativeUiTest {
         capture("web-home-1")
         val list=compose.onNodeWithTag("home-list")
         listOf("여러 앱을 한 번에","AI 상담사 만나기","사진 한 장으로 물어보세요","나를 대신하는 AI","기기 연결 상태").forEachIndexed{i,t->list.performScrollToNode(hasText(t));capture("web-home-"+(i+2))}
-        list.performScrollToNode(hasText("택시"));compose.onNodeWithText("배달").performClick()
+        list.performScrollToNode(hasText("대신 전화"));compose.onAllNodesWithText("배달").onLast().performClick()
         compose.waitUntil(10000){store.state.chats.any{it.task?.key=="meal"}};capture("web-home-meal");back()
         list.performScrollToNode(hasText("여러 앱을 한 번에"));compose.onNodeWithText("무선 헤드폰 최저가").performClick()
         compose.waitUntil(10000){store.state.chats.any{it.task?.key=="shop"}};capture("web-home-shop")
@@ -334,6 +334,31 @@ class NativeUiTest {
         compose.onNodeWithTag("thread-list").performClick()
         compose.onNodeWithText("010-1234-5678").performClick()
         compose.onNodeWithText("무엇을 물어볼까요?",substring=true).assertExists()
+    }
+
+    /** Looking for work the way the home asks for it: compare, sort, choose, undo, choose again, try the approval. */
+    @Test fun jobsAreComparedAndChosen(){
+        compose.onNodeWithTag("nav-chatList").performClick()
+        compose.onNodeWithTag("chat-input").performTextInput("강서구에서 오전 3시간 일할 곳 찾아줘")
+        compose.onNodeWithContentDescription("전송").performClick()
+        compose.activity.runOnUiThread {
+            val imm=compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)
+        }
+        capture("action-jobs")
+        compose.onNodeWithText("가까운 순").performScrollTo().performClick()
+        compose.onNodeWithText("화곡 꽃집").performScrollTo()
+        capture("action-work")
+        compose.onNodeWithText("화곡 꽃집").performClick()
+        compose.onNodeWithText("선택 취소").performScrollTo().performClick()
+        compose.onNodeWithText("화곡 꽃집").performScrollTo().performClick()
+        compose.onNodeWithText("승인 체험").performScrollTo().performClick()
+        compose.onNodeWithText("체험 완료").performScrollTo().assertExists()
+        capture("action-approved")
+        compose.onNodeWithContentDescription("새 대화").performClick()
+        compose.onNodeWithTag("thread-list").performClick()
+        compose.onNodeWithText("강서구에서 오전 3시간 일할 곳 찾아줘").performClick()
+        compose.onNodeWithText("체험 완료").performScrollTo().assertExists()
     }
 
     @Test fun createFromReceive(){
