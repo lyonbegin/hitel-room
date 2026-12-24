@@ -53,7 +53,7 @@ export async function arrived(id: number) {
   if (u.status !== "sending") return { status: u.status, note: u.note };
   const h = await head(u.file_key);
   if (!h || h.size !== u.size) throw new Stop(409, "파일이 끝까지 올라오지 않았어요. 다시 올려 주세요");
-  return await sql.begin(async (tx) => {
+  const end = await sql.begin(async (tx) => {
     const item = (await tx`select document_id,file_key from ssam.items where document_id=${u.doc} for update`)[0];
     if (item && !item.file_key) {
       await tx`update ssam.items set file_key=${u.file_key},file_name=${u.name},file_size=${u.size},file_tag=${h.tag},file_at=now() where document_id=${u.doc}`;
@@ -65,6 +65,8 @@ export async function arrived(id: number) {
     await tx`update ssam.uploads set status='wait',tag=${h.tag},note=${note},sent_at=now() where id=${id}`;
     return { status: "wait", note };
   });
+  if (end.status === "done") forget();
+  return end;
 }
 
 // ---- AI: 파일 제목만 보내고, DB에 있는 분류 안에서만 고르게 한다
@@ -201,6 +203,14 @@ export async function catalog(d: any) {
     return { books, items: rows.length, kept: d.items.length - items.length };
   });
   forget(); return r;
+}
+/** 앱이 받는 책 파일 한 개의 주소. 받기를 허용한 책만, 버킷에 실제로 있을 때만 */
+export async function appFile(doc: string) {
+  const r = (await sql`select i.file_key,i.file_name,i.file_size::float8 size,b.share from ssam.items i join ssam.books b on b.id=i.book_id where i.document_id=${doc} and b.visible and i.file_key is not null`)[0];
+  if (!r || !/[.](pdf|epub)$/i.test(r.file_name)) throw new Stop(404, "올라온 파일이 없는 자료예요");
+  if (!r.share) throw new Stop(403, "아직 앱에서 받을 수 없는 책이에요");
+  if (!await head(r.file_key)) throw new Stop(404, "파일을 찾지 못했어요. 문의해 주세요");
+  return { url: signed("GET", r.file_key, 600), name: r.file_name as string, size: r.size as number };
 }
 export async function bookFiles(id: number) {
   const rows = await sql`select document_id,title,part,file_name,file_size::float8 size,file_key,file_at from ssam.items where book_id=${id} order by source_no`;

@@ -1,19 +1,21 @@
 // 책방: 앱에 한 벌로 내려주기
 import { sql, js } from "./kit";
+// 앱이 열 수 있는 파일(PDF, EPUB)이 버킷에 연결된 문서. 파일 연결은 올라온 것을 버킷에서 확인한 뒤에만 된다
+const OPEN = `file_key is not null and file_name ~* '[.](pdf|epub)$'`;
 let cached: { at: number; body: string; gz: Uint8Array; tag: string } | null = null;
 export const forget = () => { cached = null; };
 export async function shelf() {
   if (cached && Date.now() - cached.at < 60_000) return cached;
-  const row = (await sql`select (select count(*) from ssam.books)::int n, json_build_object(
+  const row = (await sql.unsafe(`select (select count(*) from ssam.books)::int n, json_build_object(
     'texts',(select json_object_agg(key,value order by key) from ssam.texts),
     'levels',(select json_agg(json_build_array(code,name) order by sort) from ssam.levels),
     'subjects',(select json_agg(json_build_array(code,name,nick,line,color,art) order by sort) from ssam.subjects),
     'courses',(select json_agg(json_build_array(code,level,short,name,nick,line,color) order by sort) from ssam.courses),
     'moods',(select json_agg(json_build_array(code,name,nick,line,color) order by sort) from ssam.moods),
     'sections',(select json_agg(json_build_array(kind,title,note,opts,level) order by sort,id) from ssam.sections where visible),
-    'books',(select json_agg(json_build_array(id,title,series,subject,course,mood,edition,detail,line,buy_url,coalesce((select c.key from ssam.covers c where c.book_id=books.id and c.status='ok' order by c.rank,c.doc limit 1),'')) order by id) from ssam.books where visible),
-    'items',(select json_agg(json_build_array(i.document_id,i.book_id,i.title,i.part,i.source_no) order by i.book_id,i.source_no) from ssam.items i join ssam.books b on b.id=i.book_id where b.visible)
-  )::text body`)[0];
+    'books',(select coalesce(json_agg(json_build_array(id,title,series,subject,course,mood,edition,detail,line,buy_url,coalesce((select c.key from ssam.covers c where c.book_id=books.id and c.status='ok' order by c.rank,c.doc limit 1),'')) order by id),'[]') from ssam.books where visible and exists(select 1 from ssam.items i where i.book_id=books.id and ${OPEN})),
+    'items',(select coalesce(json_agg(json_build_array(i.document_id,i.book_id,i.title,i.part,i.source_no,case when b.share then 1 else 0 end) order by i.book_id,i.source_no),'[]') from ssam.items i join ssam.books b on b.id=i.book_id where b.visible and ${OPEN})
+  )::text body`))[0];
   if (!row.n) return null;
   const tag = '"' + new Bun.CryptoHasher("sha256").update(row.body).digest("hex").slice(0, 20) + '"';
   return cached = { at: Date.now(), body: row.body, gz: Bun.gzipSync(new TextEncoder().encode(row.body)), tag };

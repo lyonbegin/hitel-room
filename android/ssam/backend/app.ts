@@ -2,6 +2,7 @@
 import { sql, reply, Stop, bad, sha, token, js, text, slow, calm, body, setting, passRule, loginRule, unseal, today } from "./kit";
 import { shelf } from "./store";
 import { coverUrl } from "./covers";
+import { appFile } from "./files";
 
 type Me = { id: string; login: string; name: string; hash: string };
 const DAYS = 90;
@@ -127,6 +128,11 @@ export async function app(req: Request, path: string, ip: string): Promise<Respo
       return reply(out);
     }
     case "GET /v1/cover": { const u = await coverUrl(new URL(req.url).searchParams.get("key") ?? ""); if (!u) throw new Stop(404, "없는 표지예요"); return reply({ url: u }); }
+    case "GET /v1/file": {
+      if (!(await setting("app")).flags.store) throw new Stop(403, "책방이 잠시 쉬고 있어요");
+      slow("file:" + a.id, 60, 60);
+      return reply(await appFile(text(new URL(req.url).searchParams.get("doc"), 100)));
+    }
     case "GET /v1/shelf": {
       if (!(await setting("app")).flags.store) throw new Stop(403, "책방이 잠시 쉬고 있어요");
       const s = await shelf();

@@ -65,6 +65,12 @@ class CloudTest {
         // 관리자가 넣은 표지
         val pic=vm().explore.store.data.books.first{it.cover.isNotEmpty()}
         run{page("store-book:${pic.id}")};ui.waitUntil(20000){ui.onAllNodesWithTag("cover${pic.id}").fetchSemanticsNodes().isNotEmpty()};capture("cl-cover")
+        // 서버에 올라온 파일을 받아 바로 새 책 만들기로 간다
+        val doc=vm().explore.store.data.items[pic.id]!!.single{it.get}
+        ui.onNodeWithTag("make-mine").performClick()
+        ui.waitUntil(30000){vm().screen==Screen.Reader&&vm().makeSheet};ui.onNodeWithTag("make-go").assertExists();capture("cl-make")
+        assertNotNull(vm().reader.books.find{it.id==vm().explore.store.copies[doc.doc]})
+        run{makeSheet=false;leaveBook()};ui.onNodeWithTag("store-detail").assertExists();ui.onNodeWithText("새 책 열기").assertExists()
         // 문의
         run{navigate(Screen.Home);page("settings-help")};ui.onNodeWithTag("ticket").performScrollTo().performTextInput("연동 문의예요");tap("ticket-go")
         ui.waitUntil(15000){ui.onAllNodesWithText("연동 문의예요").fetchSemanticsNodes().isNotEmpty()};capture("cl-help")

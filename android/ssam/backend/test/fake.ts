@@ -25,6 +25,25 @@ export function fake(port: number) {
     return new Response(req.method === "HEAD" ? null : d, { headers: { ...cors, "content-length": String(d.length), etag: `"${Bun.hash(d)}"` } });
   } });
 }
+/** 글 한 줄이 든 한 쪽짜리 PDF */
+export function tinyPdf(line = "1. x + 3 = 5") {
+  const body = `BT /F1 16 Tf 40 300 Td (${line}) Tj ET`, objs = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>", `<</Length ${body.length}>>stream\n${body}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  let out = "%PDF-1.4\n"; const at = objs.map((o, i) => { const n = out.length; out += `${i + 1} 0 obj${o}endobj\n`; return n; }), x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + at.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("") + `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+  return new TextEncoder().encode(out);
+}
+/** 아는 문서에 PDF를 올려 잇는다 (대량 올리기 API) */
+export async function give(base: string, token: string, docs: string[], data = tinyPdf()) {
+  const ask = async (path: string, x: unknown) => { const r = await fetch(base + "/v1/bulk/" + path, { method: "POST", headers: { authorization: "Bearer " + token }, body: JSON.stringify(x) }); if (!r.ok) throw Error(path + " " + r.status + (await r.text())); return (await r.json()) as any; };
+  for (let i = 0; i < docs.length; i += 100) {
+    const part = docs.slice(i, i + 100);
+    for (const f of (await ask("sign", { files: part.map((d) => ({ name: `자료_${d}.pdf`, size: data.length })) })).files) {
+      if (f.state !== "put") throw Error("give " + JSON.stringify(f));
+      await fetch(f.url, { method: "PUT", body: data });
+      if ((await ask("done", { id: f.id })).status !== "done") throw Error("give done " + f.doc);
+    }
+  }
+}
 /** 견본 책방을 분류표처럼 넣는다 */
 export async function sample(base: string, token: string) {
   const s = await Bun.file(import.meta.dir + "/../../app/src/main/assets/shelf.json").json();

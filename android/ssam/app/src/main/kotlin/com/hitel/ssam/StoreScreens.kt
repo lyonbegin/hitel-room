@@ -171,6 +171,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
         LazyRow(Modifier.fillMaxWidth().testTag("lane"),rail,contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){items(lane,key={it.code}){x->Chip(x.short,x==c,"course-${x.code}",Color(x.color)){s.stand(x.code)}}}
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("store-page"),list,contentPadding=PaddingValues(bottom=44.dp)){
             if(s.offline)item{Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=12.dp).clip(r16).background(Color(0xFFFFF6DD)).clickable{s.refresh(true)}.testTag("offline").padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(d.text("offline"),Modifier.weight(1f),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFF5A4300));Text("다시",Modifier.padding(start=10.dp),fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color(0xFF5A4300))}}
+            if(d.books.isEmpty())item{Text("아직 파일이 올라온 책이 없어요.",Modifier.padding(horizontal=16.dp,vertical=12.dp).testTag("store-empty"),fontSize=15.sp,color=mute)}
             d.corners.filter{it.level.isEmpty()||it.level==c.level}.forEachIndexed{i,k->item(key="$i-${k.kind}"){CornerView(vm,d,c,here,k)}}
         }
     }
@@ -289,6 +290,15 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
     if(ask)AlertDialog({ask=false},title={Heading("가지고 있는 PDF를 이어 주세요")},text={Text("'${b.title}'의 PDF 파일을 고르면, 이 폰 안에서 뿌리부터 다시 쓴 새 책을 만들어요. 내가 산 책의 파일만 써 주세요.")},
         confirmButton={TextButton({ask=false;pick()},Modifier.testTag("link-pick")){Text("PDF 고르기")}},dismissButton={TextButton({ask=false}){Text("나중에")}})
     if(tag)LabelSheet(vm,d,b){tag=false}
+    // 서버에서 바로 받을 수 있는 자료
+    val ready=d.items[b.id].orEmpty().filter{it.get};var choose by remember{mutableStateOf(false)}
+    val getting=s.getting?.takeIf{g->ready.any{it.doc==g.first}}
+    fun have(i:StoreItem)=vm.reader.books.any{it.id==s.copies[i.doc]}
+    if(choose)Sheet("어떤 자료로 만들까요?",{choose=false}){
+        ready.forEach{i->Row(Modifier.fillMaxWidth().clickable{choose=false;vm.makeFrom(b,i)}.testTag("doc-${i.doc}").padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){Text(i.title,fontSize=15.sp,lineHeight=22.sp,color=ink);Text(i.part,fontSize=13.sp,color=mute)}
+            if(have(i))Text("받아 둠",Modifier.padding(start=8.dp),fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=leaf)}}
+    }
     Column(Modifier.fillMaxSize().background(Color.White).testTag("store-detail")){
         Row(Modifier.fillMaxWidth().height(56.dp).background(Color(c.color)).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
             BackButton(Color.White,"store-back"){vm.back()};Spacer(Modifier.weight(1f))
@@ -312,7 +322,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Heart(vm,b)
             if(!box)Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp,hair,RoundedCornerShape(12.dp)).clickable{buy()}.testTag("buy"),contentAlignment=Alignment.Center){Text("서점에서 찾기",fontSize=15.sp,fontWeight=FontWeight.Bold,color=ink)}
-            Box(Modifier.weight(1.2f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{if(pdf!=null)vm.makeMine(pdf) else ask=true}.testTag("make-mine"),contentAlignment=Alignment.Center){Text(if(pdf!=null)"새 책 열기" else "새 책 만들기",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)}
+            Box(Modifier.weight(1.2f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{when{ready.size>1->choose=true;ready.size==1->vm.makeFrom(b,ready[0]);pdf!=null->vm.makeMine(pdf);else->ask=true}}.testTag("make-mine"),contentAlignment=Alignment.Center){Text(when{getting!=null->"받는 중 ${getting.second}%";ready.size==1&&have(ready[0])->"새 책 열기";ready.isEmpty()&&pdf!=null->"새 책 열기";else->"새 책 만들기"},fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)}
         }
     }
 }

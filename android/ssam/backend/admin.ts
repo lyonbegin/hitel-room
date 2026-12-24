@@ -216,9 +216,9 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
     case "DELETE /books/*/cover": await uncover(num(id, 1, 1e9)); await log("표지 빼기", id); return reply({ ok: true });
     case "PUT /books/*": {
       const b = await body(req), t = text(b.title, 120); if (!t) throw bad("책 이름을 적어 주세요");
-      const r = await sql`update ssam.books set title=${t},series=${text(b.series, 60)},line=${text(b.line, 200)},buy_url=${link(b.buy_url)},visible=${!!b.visible},subject=${String(b.subject)},course=${String(b.course)},mood=${String(b.mood)} where id=${num(id, 1, 1e9)} and exists(select 1 from ssam.subjects where code=${String(b.subject)}) and exists(select 1 from ssam.courses where code=${String(b.course)}) and exists(select 1 from ssam.moods where code=${String(b.mood)}) returning id`;
+      const r = await sql`update ssam.books set title=${t},series=${text(b.series, 60)},line=${text(b.line, 200)},buy_url=${link(b.buy_url)},visible=${!!b.visible},share=coalesce(${typeof b.share === "boolean" ? b.share : null}::boolean,share),subject=${String(b.subject)},course=${String(b.course)},mood=${String(b.mood)} where id=${num(id, 1, 1e9)} and exists(select 1 from ssam.subjects where code=${String(b.subject)}) and exists(select 1 from ssam.courses where code=${String(b.course)}) and exists(select 1 from ssam.moods where code=${String(b.mood)}) returning id`;
       if (!r.length) throw bad("책이나 분류를 찾지 못했어요");
-      forget(); await log("책 수정", id, { title: t }); return reply({ ok: true });
+      forget(); await log("책 수정", id, { title: t, ...(typeof b.share === "boolean" ? { share: b.share } : {}) }); return reply({ ok: true });
     }
     case "PUT /sections/*": {
       const b = await body(req);
