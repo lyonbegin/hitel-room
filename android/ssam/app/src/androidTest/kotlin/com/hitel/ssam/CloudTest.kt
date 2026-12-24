@@ -71,6 +71,9 @@ class CloudTest {
         ui.waitUntil(30000){vm().screen==Screen.Reader&&vm().makeSheet};ui.onNodeWithTag("make-go").assertExists();capture("cl-make")
         assertNotNull(vm().reader.books.find{it.id==vm().explore.store.copies[doc.doc]})
         run{makeSheet=false;leaveBook()};ui.onNodeWithTag("store-detail").assertExists();ui.onNodeWithText("새 책 열기").assertExists()
+        // 받은 책은 나의 수업의 내 서재에 첫 페이지와 함께 있다
+        run{openLearning("library")};ui.waitUntil(20000){ui.onAllNodesWithTag("first-page",true).fetchSemanticsNodes().isNotEmpty()};capture("cl-library")
+        assertEquals("store",vm().reader.books.first().from);ui.onAllNodesWithTag("volume-Book").onFirst().performScrollTo().performClick();ui.waitUntil(10000){vm().screen==Screen.Reader};run{leaveBook()};ui.waitForIdle();assertEquals(Screen.Classes,vm().screen)
         // 문의
         run{navigate(Screen.Home);page("settings-help")};ui.onNodeWithTag("ticket").performScrollTo().performTextInput("연동 문의예요");tap("ticket-go")
         ui.waitUntil(15000){ui.onAllNodesWithText("연동 문의예요").fetchSemanticsNodes().isNotEmpty()};capture("cl-help")

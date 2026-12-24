@@ -264,7 +264,7 @@ private fun sized(n:Long)=when{n>=1_000_000_000->"%.1fGB".format(n/1e9);n>=1_000
     Group{
         SetRow("Gemma 모델","space-gemma",at(0)){vm.page("settings-make")}
         SetRow("음성 파일","space-voice",at(1)){vm.page("settings-voice")}
-        SetRow("내 책과 만든 새 책","space-books",at(2)){vm.page("my-books")}
+        SetRow("내 책과 만든 새 책","space-books",at(2)){vm.openLearning("library")}
         SetInfo("대화에 넣은 사진",at(3))
         SetInfo("임시 파일",at(4))
     }

@@ -215,10 +215,10 @@ fun TutorModel.makeFrom(b:StoreBook,item:StoreItem){
     viewModelScope.launch{
         try{
             val file=withContext(Dispatchers.IO){s.download(item,File(getApplication<android.app.Application>().cacheDir,"store-file"))}
-            reader.import(Uri.fromFile(file)){row->
+            reader.import(Uri.fromFile(file),"store"){row->
                 file.delete();s.copied(item.doc,row.id)
                 // 받는 동안 다른 화면으로 갔으면 끌고 오지 않는다
-                if(screen==Screen.Explore&&explore.pages.lastOrNull()=="store-book:${b.id}")makeMine(row) else notice="'${row.title}'을 받았어요."
+                if(screen==Screen.Explore&&explore.pages.lastOrNull()=="store-book:${b.id}")makeMine(row) else notice="'${row.title}'을 내 서재에 넣었어요."
             }
         }catch(e:CancellationException){throw e}
         catch(e:CloudError){notice=e.message.orEmpty()}

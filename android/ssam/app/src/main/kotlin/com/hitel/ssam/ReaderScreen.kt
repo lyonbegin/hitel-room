@@ -298,7 +298,7 @@ private class PdfPages(file:File){
 
 // ---- 1:1 쌤 대화 안의 교재 카드와 책 고르기
 @Composable fun rememberBookPicker(vm:TutorModel,done:(MyBook)->Unit={}):()->Unit{
-    val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)vm.reader.import(uri,done)}
+    val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)vm.reader.import(uri,done=done)}
     return {runCatching{pick.launch(arrayOf("application/pdf","application/epub+zip","application/octet-stream"))}.onFailure{vm.notice="파일 선택 화면을 열 수 없어요."}}
 }
 @Composable fun BookCardView(vm:TutorModel,c:BookCard){

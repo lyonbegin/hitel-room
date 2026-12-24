@@ -22,7 +22,8 @@ import java.io.File
 
 // 상자는 쪽 크기를 1로 둔 왼쪽·위·오른쪽·아래
 data class Phrase(val text:String="",val boxes:List<List<Float>> = emptyList())
-data class MyBook(val id:String=uid(),val title:String="",val pages:Int=0,val page:Int=0,val kind:String="pdf")
+/** from: store는 쌤 책방, exam은 학교 족보, 빈칸은 내가 넣은 파일 */
+data class MyBook(val id:String=uid(),val title:String="",val pages:Int=0,val page:Int=0,val kind:String="pdf",val from:String="")
 data class SavedPhrase(val book:String="",val page:Int=0,val at:Int=0,val text:String="",val day:String=today())
 data class BookCard(val book:String?=null,val page:Int=0,val quote:String?=null,val mode:String?=null,val note:String?=null)
 data class CastLine(val who:String="쌤",val at:Int=0,val text:String="")
@@ -289,7 +290,7 @@ class Reader(private val vm:TutorModel){
     private fun cast(id:String,page:Int)=File(File(root,id),"cast-$page.json")
 
     // ---- 책장
-    fun import(uri:Uri,done:(MyBook)->Unit={}){
+    fun import(uri:Uri,from:String="",done:(MyBook)->Unit={}){
         vm.viewModelScope.launch{
             vm.notice="책을 준비하고 있어요."
             val id=uid()
@@ -305,8 +306,8 @@ class Reader(private val vm:TutorModel){
                         val made=Epub.build(source,dest)
                         index(id).writeText(json.toJson(made.texts.withIndex().associate{it.index to it.value}))
                         contents(id).writeText(json.toJson(made.toc))
-                        MyBook(id,made.title.ifBlank{label},count(dest),kind="epub")
-                    }else MyBook(id,label,count(dest))
+                        MyBook(id,made.title.ifBlank{label},count(dest),kind="epub",from=from)
+                    }else MyBook(id,label,count(dest),from=from)
                 }
                 add(row);vm.notice="";done(row)
             }catch(e:CancellationException){throw e}

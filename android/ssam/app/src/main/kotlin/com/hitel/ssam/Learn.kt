@@ -30,7 +30,7 @@ private val soft2=Color(0xFF5E6764)
 private val cardEdge=Color(0xFFE1E6E4)
 private val lavender=Color(0xFFEDEDFB)
 private val subjectOrder=listOf("수학","영어","국어","과학","사회","정보")
-private val labels=listOf("today" to "오늘의 수업","teachers" to "내 쌤들","plan" to "학습 계획","records" to "학습 기록",
+private val labels=listOf("today" to "오늘의 수업","teachers" to "내 쌤들","plan" to "학습 계획","records" to "학습 기록","library" to "내 서재",
     "review" to "오답 및 복습","notes" to "대화 및 메모","reports" to "부모 일일 보고")
 internal val lessonLoads=listOf("기본","가볍게","집중")
 internal val lessonStyles=listOf("한 번에 한 질문","그림과 예시 중심","개념부터 천천히","응용문제 중심")
@@ -581,7 +581,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
     Box(Modifier.fillMaxSize().background(Color.White)){
         key(g,vm.learn){
             // 위쪽 탭 네 개까지가 첫 화면이다
-            val top=labels.take(4).any{it.first==view}
+            val top=labels.take(5).any{it.first==view}
             Column(Modifier.fillMaxSize()){
             TopBar(if(top)"나의 수업" else labels.find{it.first==view}?.second?:when(view){"teacher"->"쌤 상세";"result"->"수업 기록";"dialogues"->"나의 대화";else->"나의 수업"},if(top)null else {{go(back)}}){
                 if(top)MenuButton{vm.explore.menu=true}
@@ -594,11 +594,12 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
                 val current=if(view=="teacher")"teachers" else if(view in listOf("result","review","reports","notes","dialogues"))"records" else view
                 Box(Modifier.fillMaxWidth().padding(bottom=16.dp)){
                     HorizontalDivider(Modifier.align(Alignment.BottomCenter),thickness=1.dp,color=Color(0xFFE8E9E9))
-                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                        labels.take(4).forEachIndexed{i,(k,s)->
+                    Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                        // 체험 예시에는 내 서재가 없다
+                        (if(g>0)listOf(0,1,2,3) else listOf(0,4,1,2,3)).forEach{i->val (k,s)=labels[i]
                             val on=k==current
-                            Column(Modifier.weight(1f).testTag("lh$i").clickable{go(k)},horizontalAlignment=Alignment.CenterHorizontally){
-                                Box(Modifier.height(42.dp),contentAlignment=Alignment.Center){Word(s,14,21,600,if(on)webAccent else Color(0xFF606467))}
+                            Column(Modifier.weight(s.length+1f).testTag("lh$i").clickable{go(k)},horizontalAlignment=Alignment.CenterHorizontally){
+                                Box(Modifier.height(42.dp),contentAlignment=Alignment.Center){Word(s,13,21,600,if(on)webAccent else Color(0xFF606467))}
                                 Box(Modifier.fillMaxWidth().height(3.dp).background(if(on)webAccent else Color.Transparent))
                             }
                         }
@@ -614,10 +615,11 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
                     "notes"->NotesView()
                     "dialogues"->DialoguesView()
                     "reports"->ReportsView()
+                    "library"->LibraryView(vm)
                     else->TodayView()
                 }
-                Column(Modifier.padding(top=22.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-                    labels.drop(4).chunked(2).forEach{pair->
+                if(view!="library")Column(Modifier.padding(top=22.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                    labels.drop(5).chunked(2).forEach{pair->
                         Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
                             pair.forEach{(k,s)->
                                 Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF4F6F6)).clickable{go(k)},contentAlignment=Alignment.Center){

@@ -95,6 +95,10 @@ class RemakeTest {
         ui.onNodeWithTag("view-book").performClick();ui.waitUntil(10000){vm.reader.view=="book"};ui.runOnUiThread{vm.reader.go(0)};Thread.sleep(800);capture("mk-notes")
         ui.onNodeWithTag("note0_${made[1].at}",useUnmergedTree=true).performClick()
         ui.waitUntil(5000){vm.reader.view=="made"};capture("mk-book2")
+        // 만든 새 책은 내 서재에 따로 있고, 누르면 새 책으로 열린다
+        ui.runOnUiThread{vm.openLearning("library")};ui.waitUntil(10000){ui.onAllNodesWithTag("volume-Made").fetchSemanticsNodes().isNotEmpty()};capture("mk-library")
+        ui.onNodeWithTag("shelf-Made").performClick();ui.onAllNodesWithTag("volume-Book").assertCountEquals(0);ui.onNodeWithTag("volume-Made").performClick()
+        ui.waitUntil(10000){vm.screen==Screen.Reader&&vm.reader.view=="made"}
         // PDF
         val pdf=File(out,"mk-book.pdf");val n=RemakePdf.write(app,row!!.title,made,pdf);assertTrue("$n",n>=5)
         ParcelFileDescriptor.open(pdf,ParcelFileDescriptor.MODE_READ_ONLY).use{fd->PdfRenderer(fd).use{r->assertEquals(n,r.pageCount);repeat(minOf(3,n)){i->r.openPage(i).use{p->val b=Bitmap.createBitmap(p.width*2,p.height*2,Bitmap.Config.ARGB_8888);b.eraseColor(Color.WHITE);p.render(b,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);File(out,"mk-pdf$i.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}}}}}

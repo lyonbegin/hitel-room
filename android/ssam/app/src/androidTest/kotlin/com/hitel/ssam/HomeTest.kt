@@ -77,6 +77,7 @@ class HomeTest {
         ui.onNodeWithTag("nav1").performClick();capture("lh-new")
         ui.onNodeWithTag("add0").performScrollTo().performClick();capture("lh-added")
         ui.onNodeWithTag("lh0").performScrollTo().performClick();capture("lh-today")
+        ui.onNodeWithTag("lh4").performScrollTo().performClick();ui.onNodeWithTag("library-add").assertExists();capture("lh-library")
         ui.onNodeWithTag("lh2").performScrollTo().performClick();capture("lh-myplan")
         ui.onNodeWithTag("nav1").performClick();ui.onNodeWithTag("nav0").performClick()
         scroll("추천 기준");ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")

@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.*
     fun close(){x.menu=false}
     // 홈·나의 수업·1:1 쌤·함께·용돈미션은 하단 바에 있어서 여기에는 넣지 않는다
     val places=listOf<Pair<String,()->Unit>>(
-        "쌤 찾기" to {vm.enter(Filter())},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 교재" to {vm.page("my-books")},"알림" to {vm.page("notifications")})
+        "쌤 찾기" to {vm.enter(Filter())},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 서재" to {vm.openLearning("library")},"알림" to {vm.page("notifications")})
     // 체험 예시를 보는 동안의 메뉴
     val example=listOf<Pair<String,()->Unit>>(
         "체험 종료" to {vm.endExample()},"쌤 과정 전체" to {vm.enter(Filter())},"자료 탐색" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 교재" to {vm.page("my-books")},
