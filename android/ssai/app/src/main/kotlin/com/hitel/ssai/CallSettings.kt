@@ -138,7 +138,7 @@ internal class Stall{
         }
         DeskHeading("앱 조작에 쓸 AI")
         Select("폰 안의 AI",models.map{it.sha256},chosen[AiUse.APPS]?.takeIf{it.isNotEmpty()},::title){pick(listOf(AiUse.APPS),it)}
-        Hint(if(!CallPrefs.localSupported())"폰 안의 AI와 앱 조작은 Android 12 이상에서 쓸 수 있습니다. 이 휴대폰에서는 나머지 기능만 쓸 수 있습니다." else if(models.isEmpty())"다른 앱의 화면은 밖으로 보내지 않으므로 폰 안의 AI만 씁니다. 아래에서 Gemma 4 E2B를 받아 주세요." else AiUse.APPS.detail)
+        Hint(if(models.isEmpty())"다른 앱의 화면은 밖으로 보내지 않으므로 폰 안의 AI만 씁니다. 아래에서 Gemma 4 E2B를 받아 주세요." else AiUse.APPS.detail)
         chosen[AiUse.APPS]?.takeIf{it.isNotEmpty()}?.let{h->models.find{it.sha256==h}}?.let{ModelCatalog.of(it.name)}?.let{if(!it.apps)Hint("앱 조작에는 Gemma 4를 권합니다. 이 AI는 자주 실패할 수 있습니다.")}
         if(chosen.values.filterNot(AiRoute::cloud).distinct().size>1)Hint("용도마다 다른 폰 안 AI를 고르면 바뀔 때마다 불러오는 시간이 걸립니다. 전화 응대를 켜 둔 동안에는 전화용 AI만 켜집니다.")
 

@@ -8,15 +8,9 @@ plugins {
 android {
     namespace = "com.hitel.ssai"
     compileSdk { version = release(37) { minorApiLevel = 0 } }
-    // Only one question is asked of lint: does anything call Android that older phones do not have?
-    lint {
-        checkOnly += "NewApi"
-        abortOnError = false
-        textReport = true
-    }
     defaultConfig {
         applicationId = "com.hitel.ssai"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 36
         versionCode = 16
         versionName = "0.9.2-native"

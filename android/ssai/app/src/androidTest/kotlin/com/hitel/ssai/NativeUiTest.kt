@@ -251,8 +251,7 @@ class NativeUiTest {
         compose.runOnUiThread{requested=Destination("models")}
         compose.waitUntil(10000){compose.onAllNodesWithText("전체에 쓸 AI").fetchSemanticsNodes().isNotEmpty()}
         capture("call-models")
-        if(CallPrefs.localSupported())compose.onNodeWithText("Gemma 4 E2B 받기").performScrollTo().assertIsDisplayed()
-        else compose.onNodeWithText("Android 12 이상에서 쓸 수 있습니다",substring=true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Gemma 4 E2B 받기").performScrollTo().assertIsDisplayed()
         capture("call-models-local")
         org.junit.Assert.assertFalse(CallPrefs.local(compose.activity))
         compose.runOnUiThread{requested=Destination("appSettings")}
