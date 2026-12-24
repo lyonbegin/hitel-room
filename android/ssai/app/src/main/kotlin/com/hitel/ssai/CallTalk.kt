@@ -105,7 +105,7 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
     var troubled=false;private set
     private var troubles=0
     private var context=""
-    private val options=line.assignments.sortedBy{it.digit}.filter{!it.crewed||state.crew(it.crewId)?.operational==true}
+    private val options=line.assignments.sortedBy{(it.digit+9)%10}.filter{!it.crewed||state.crew(it.crewId)?.operational==true}
     /** The caller chose to see a person. [link] says what became of the text message with the address. */
     var video=false;private set
     var link=LinkSent.NO

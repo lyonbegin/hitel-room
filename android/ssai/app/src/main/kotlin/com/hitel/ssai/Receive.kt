@@ -124,7 +124,7 @@ internal fun state(l:PhoneLine,active:Boolean,live:Boolean)=when{l.name.isBlank(
         DeskHeading("첫인사","고치기"){nav.go("line",l.id)}
         NoteBox(s.shop.fill(l.greeting))
         DeskHeading("상황별 응대")
-        DeskCard{Situation.entries.filter{it!=Situation.HOLD}.forEach{x->DeskRow(x.label,told(l,x).substringAfter(' ')){nav.go("flow",l.id+"|"+x.name)}}}
+        DeskCard{Situation.entries.filter{it!=Situation.HOLD}.forEach{x->DeskRow(x.label,plainly(l,x)){nav.go("flow",l.id+"|"+x.name)}}}
         DeskInfo("영업시간과 휴무일은 메뉴 › 우리 가게에서 가져옵니다. 지금은 "+Switchboard.now(s,l,koreaNow()).label+"입니다.")
         DeskHeading("용건 메뉴")
         DeskInfo("손님의 말을 듣고 맞는 크루에게 연결합니다. 손님은 번호를 누르지 않고 말로 고릅니다.")

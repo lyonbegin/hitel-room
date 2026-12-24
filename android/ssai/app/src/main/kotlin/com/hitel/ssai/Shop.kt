@@ -89,7 +89,7 @@ enum class AnswerBy(val label:String,val detail:String){
     AFTER_RING("내가 안 받으면 크루가","정한 시간 동안 울린 뒤에 받습니다."),NOW("처음부터 크루가","전화가 오면 크루가 바로 받습니다."),
     TAKE("접수만","용건과 연락처만 받습니다."),TELL("안내만 하고 끊기","정한 말을 하고 통화를 마칩니다."),OFF("받지 않기","크루가 받지 않고 평소처럼 울립니다.") }
 /** Where a call goes once it is not the owner who picks up. */
-enum class Way(val label:String,val detail:String){MENU("번호 안내","손님이 용건을 골라요"),CREW("크루가 응대","묻고 답하고 접수해요"),VIDEO("영상 상담","내 얼굴 보는 링크를 보내요"),NOTE("용건만 받기","메모하고 끊어요")}
+enum class Way(val label:String,val detail:String){MENU("번호 안내","손님이 용건을 골라요"),CREW("크루가 응대","묻고 답하고 접수해요"),VIDEO("영상 상담","얼굴 보는 링크를 보내요"),NOTE("용건만 받기","메모하고 끊어요")}
 /** [by] is who comes first and [to] where the call goes then. [crew] answers, or steps in when nobody comes to the video. [seconds] of 0 is the set's own. */
 data class SetRule(val by:AnswerBy=AnswerBy.AFTER_RING,val say:String="",val to:Way=Way.MENU,val crew:String="",val seconds:Int=0) {
     /** TAKE is the older way of writing "at once, and only a note". */

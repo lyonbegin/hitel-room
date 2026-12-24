@@ -7,6 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,9 +95,12 @@ private fun situationOf(id:String,s:AppState,l:PhoneLine)=Situation.entries.find
 internal fun shortTitle(p:Profile)=p.job.removeSuffix(" 문의").ifBlank{p.keywords.split(Regex("[,，]")).first().trim()}.ifBlank{p.name}.take(12)
 /** The whole rule in one sentence, the way it would be told to a friend. */
 internal fun told(l:PhoneLine,x:Situation):String {
-    val r=l.rule(x)
     val start=when(x){Situation.OPEN->"영업 중에는";Situation.BUSY->"바쁜 시간에는";Situation.REST->"쉬는 시간에는";Situation.CLOSED->"영업이 끝나면";Situation.HOLIDAY->"휴무일에는";Situation.HOLD->"맡긴 동안에는"}
-    return start+" "+when(r.by){
+    return start+" "+plainly(l,x)
+}
+internal fun plainly(l:PhoneLine,x:Situation):String {
+    val r=l.rule(x)
+    return when(r.by){
         AnswerBy.OFF->"크루가 받지 않고 내 폰만 울려요."
         AnswerBy.TELL->"정한 말만 하고 끊어요."
         else->(if(r.meFirst)"${l.seconds(x)}초 동안 내가 안 받으면 " else "전화가 오면 바로 ")+when(r.way){Way.MENU->"번호 안내가 나와요.";Way.CREW->"크루가 이야기해요.";Way.VIDEO->"영상 링크를 보내고 나를 불러요.";Way.NOTE->"용건만 받아 둬요."}
@@ -110,7 +115,7 @@ internal fun told(l:PhoneLine,x:Situation):String {
             Column(Modifier.weight(1f)){Label("전화번호로 오면",19f,800);Label(if(live)"지금은 ${now.label} · 이렇게 받아요" else "꺼짐 · 평소처럼 내 폰만 울려요",13f,400,Color(0xff4e5a6e))}
             OnOff("전화 대신 받기",live,change=flip)
         }
-        Row(Modifier.alpha(if(live)1f else .4f)){
+        Row(Modifier.alpha(if(live)1f else .6f)){
             Stop(Lucide.Phone,"손님이\n전화")
             if(r.by==AnswerBy.OFF){Onward();Stop(Lucide.Smartphone,"내 폰만\n울려요",full=true)}
             else{
@@ -327,6 +332,7 @@ private fun wayIcon(w:PersonWay)=when(w){PersonWay.FLOW->SsaiIcons.Arrow;PersonW
 }
 
 // ---- 전화 걸어 보기 ----
+@Composable private fun OneLine(all:List<String>,chosen:String,pick:(String)->Unit){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){all.forEach{n->Pill(n,n==chosen,Blue){pick(n)}}}}
 private enum class Act{RING,ME,MENU,CREW,SENT,WAIT,FACE,CALLING,SAY,NOTE,TELL,ALONE,DONE,VIDEO_DONE}
 /** Both phones on one screen. It follows the same rules as a real call, but calls nobody. */
 @Composable internal fun CallTryScreen(store:SsaiStore,nav:Navigation,id:String,notify:(String)->Unit){
@@ -362,10 +368,10 @@ private enum class Act{RING,ME,MENU,CREW,SENT,WAIT,FACE,CALLING,SAY,NOTE,TELL,AL
         Act.VIDEO_DONE->View("통화 끝","링크는 이제 열리지 않아요.","영상 상담 기록이 남아요","나눈 말과 요약을 기록에서 볼 수 있어요.",listOf("처음부터" to ::ring))
     }
     DeskPage("전화 걸어 보기",nav,emptyList(),0,back=true){Column(Modifier.padding(top=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Choices(Situation.entries.filter{it!=Situation.HOLD}.map{it.label},x.label){n->x=Situation.entries.first{it.label==n};ring()}
-        Choices(listOf("처음 온 손님")+Groups.all,who){who=it;ring()}
+        OneLine(Situation.entries.filter{it!=Situation.HOLD}.map{it.label},x.label){n->x=Situation.entries.first{it.label==n};ring()}
+        OneLine(listOf("처음 온 손님")+Groups.all,who){who=it;ring()}
         Label("손님 폰",14f,700,modifier=Modifier.padding(top=4.dp))
-        Column(Modifier.fillMaxWidth().heightIn(min=360.dp).background(Night,RoundedCornerShape(32.dp)).padding(horizontal=18.dp,vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Column(Modifier.fillMaxWidth().heightIn(min=270.dp).background(Night,RoundedCornerShape(32.dp)).padding(horizontal=18.dp,vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
             Column(horizontalAlignment=Alignment.CenterHorizontally){Label(shop,20f,800,Color.White);Label(v.status,13f,400,Mist)}
             if(v.said.isNotEmpty())Box(Modifier.fillMaxWidth().background(Dusk,RoundedCornerShape(16.dp)).padding(14.dp)){Heard(v.said)}
             when(act){
@@ -375,7 +381,7 @@ private enum class Act{RING,ME,MENU,CREW,SENT,WAIT,FACE,CALLING,SAY,NOTE,TELL,AL
                     Label("눌러서 얼굴 보기",14f,700,Color.White,Modifier.fillMaxWidth().background(Blue,RoundedCornerShape(12.dp)).padding(11.dp),align=TextAlign.Center)
                 }
                 Act.FACE->Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xffdce5ff)),contentAlignment=Alignment.BottomCenter){Portrait(FacePrefs.mask(LocalContext.current),Modifier.height(226.dp).width(206.dp))}
-                Act.RING,Act.ALONE,Act.CALLING,Act.WAIT->Box(Modifier.padding(top=30.dp).size(128.dp).background(Dusk,CircleShape),contentAlignment=Alignment.Center){Icon(Lucide.Phone,null,Modifier.size(50.dp),tint=Color(0xff9db2ff))}
+                Act.RING,Act.ALONE,Act.CALLING,Act.WAIT->Box(Modifier.padding(top=14.dp).size(112.dp).background(Dusk,CircleShape),contentAlignment=Alignment.Center){Icon(Lucide.Phone,null,Modifier.size(50.dp),tint=Color(0xff9db2ff))}
                 else->Unit
             }
         }

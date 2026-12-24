@@ -72,7 +72,7 @@ class CallTalkTest {
     @Test fun aNumberCanLeadToTheOwnerOrToWords(){
         val l=line.copy(assignments=line.assignments+Assignment(digit=0,crewId="",method=Method.PHONE,title="사장님 연결",to=Assignment.ME)+Assignment(digit=3,crewId="",method=Method.PHONE,title="위치",to=Assignment.SAY,say="구청역 3번 출구입니다."))
         fun desk()=CallDesk(state,l,Decision(Action.MENU))
-        assertTrue(desk().opening().text.contains("위치는 3번"))
+        assertTrue(desk().opening().text.contains("위치는 3번, 사장님 연결은 0번입니다."))
         val me=desk();me.route("0번이요");assertTrue(me.calling&&me.wantsHuman&&me.pending);assertTrue(me.prompt("네").contains("알림을 보냈습니다"))
         val say=desk();assertTrue(say.prompt("삼번이요").contains("구청역 3번 출구입니다."));assertEquals("",say.crewId)
         assertFalse(say.prompt("고맙습니다").contains("구청역"));say.route("예약하려고요");assertEquals(booking.name,say.crewId)
