@@ -229,11 +229,11 @@ function commands(o, more = {}) {
 const secret = () => h("p.soft.small", {}, "이 명령어는 하루 동안만 쓸 수 있어요. 다른 사람에게 보여 주지 마세요.");
 async function commandDialog() {
   dialog("대량 올리기 명령", h("p", {}, "책 파일이 있는 컴퓨터에 붙여 넣고, 파일이나 폴더를 끌어다 놓으세요. 파일은 서버를 거치지 않고 버킷으로 바로 가요."), commands(await api("POST", "/files/command", {})),
-    h("ul.small", {}, h("li", {}, "파일 이름 끝이 _문서ID이면 그 책에 바로 연결돼요."), h("li", {}, "ID가 없으면 AI가 분류를 채우고 여기서 확인해요."), h("li", {}, "폴더에 분류표 CSV가 있으면 책과 문서도 함께 넣어요."), h("li", {}, "끊기면 같은 명령을 다시 실행하세요. 이어서 올려요.")), secret());
+    h("ul.small", {}, h("li", {}, "파일 이름의 끝이나 맨 앞에 문서 ID가 있으면 그 책에 바로 연결돼요."), h("li", {}, "ID가 없으면 AI가 분류를 채우고 여기서 확인해요."), h("li", {}, "폴더에 분류표 CSV가 있으면 책과 문서도 함께 넣어요."), h("li", {}, "끊기면 같은 명령을 다시 실행하세요. 이어서 올려요.")), secret());
 }
 async function coverDialog() {
   dialog("표지 가져오기 명령", h("p", {}, "PDF가 있는 컴퓨터에 붙여 넣고 폴더를 끌어다 놓으세요. PDF는 올리지 않고 첫 장 그림만 보내요."), commands(await api("POST", "/files/command", {}), { SSAM_WHAT: "covers" }),
-    h("ul.small", {}, h("li", {}, "파일 이름 끝의 _문서ID로 책을 찾아요."), h("li", {}, "AI가 표지가 맞는지, 그 책이 맞는지 보고 맞는 것만 붙여요."), h("li", {}, "표지가 없는 책은 앱이 그린 표지가 나와요.")), secret());
+    h("ul.small", {}, h("li", {}, "파일 이름의 끝이나 맨 앞에 있는 문서 ID로 책을 찾아요."), h("li", {}, "AI가 표지가 맞는지, 그 책이 맞는지 보고 맞는 것만 붙여요."), h("li", {}, "표지가 없는 책은 앱이 그린 표지가 나와요.")), secret());
 }
 async function filesPage() {
   let o = await api("GET", "/files"); const base = await api("GET", "/store"), cards = new Map();

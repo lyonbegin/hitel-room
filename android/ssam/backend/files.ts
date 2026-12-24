@@ -9,13 +9,14 @@ export const PARTS = ["본책", "교사용", "정답·해설", "빠른 정답", 
 export const EDITIONS = ["", "22개정", "15개정", "09개정"];
 const flat = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-/** 파일 이름 끝의 `_문서ID`. 날짜처럼 생긴 여덟 자리는 DB에 있을 때만 ID로 본다 */
+/** 파일 이름 끝의 `_문서ID`, 없으면 맨 앞의 `문서ID_`. 날짜처럼 생긴 여덟 자리와 맨 앞의 번호는 DB에 있을 때만 ID로 본다 */
 export function docOf(name: string) {
   const m = name.replace(/\.[^.]+$/, "").match(/_(\d{5,12}|N\d{6,})(?:\s*\(\d+\)|\s*-?\s*복사본?)?\s*$/);
-  return m ? { id: m[1], date: /^(19|20)\d\d(0[1-9]|1[0-2])([0-2]\d|3[01])$/.test(m[1]) } : null;
+  if (m) return { id: m[1], date: /^(19|20)\d\d(0[1-9]|1[0-2])([0-2]\d|3[01])$/.test(m[1]) };
+  const f = name.match(/^(\d{6,12})[_-]/); return f ? { id: f[1], date: true } : null;
 }
 /** 화면에 보일 이름: 확장자, 문서 ID, 군더더기를 뗀다 */
-export const nice = (name: string) => name.normalize("NFC").replace(/^.*\//, "").replace(/\.[^.]+$/, "").replace(/_(\d{5,12}|N\d{6,})(\s*\(\d+\))?\s*$/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+export const nice = (name: string) => name.normalize("NFC").replace(/^.*\//, "").replace(/\.[^.]+$/, "").replace(/_(\d{5,12}|N\d{6,})(\s*\(\d+\))?\s*$/, "").replace(/^(\d{6,12})[_-](?:\1[_-])?/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
 
 export type Ask = { name: string; size: number };
 /** 파일마다 올릴 곳을 정한다. 이미 올린 것은 다시 올리지 않고, 올리다 만 것은 이어서 한다 */
@@ -32,7 +33,7 @@ export async function plan(asks: Ask[], source: "web" | "bulk", admin: string) {
     if (item?.file_key && item.size === size && item.file_name === name) { out.push({ state: "have", note: "이미 연결된 파일이에요", doc: d!.id }); continue; }
     const same = (await sql`select id,status,doc,file_key,known from ssam.uploads where name=${name} and size=${size} and status in ('sending','wait') order by id desc limit 1`)[0];
     if (same?.status === "wait") { out.push({ state: "have", id: Number(same.id), note: "이미 올라가서 확인을 기다리고 있어요", doc: same.doc }); continue; }
-    if (!d && (await sql`select 1 from ssam.items where file_name=${name} and file_size=${size} limit 1`).length) { out.push({ state: "have", note: "이미 연결된 파일이에요" }); continue; }
+    if (!item && (!d || d.date) && (await sql`select 1 from ssam.items where file_name=${name} and file_size=${size} limit 1`).length) { out.push({ state: "have", note: "이미 연결된 파일이에요" }); continue; }
     let row = same;
     if (!row) {
       const doc = d && (item || !d.date) ? d.id : "N" + String((await sql`select nextval('ssam.doc_seq') n`)[0].n).padStart(6, "0");

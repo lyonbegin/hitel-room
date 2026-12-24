@@ -171,12 +171,15 @@ def main_covers():
     if os.path.isfile(where):found=[where]
     elif os.path.isdir(where):found=sorted(os.path.join(d,f) for d,ds,fs in os.walk(where) for f in fs if not f.startswith('.'))
     else:stop('그런 폴더가 없어요: '+where)
-    by={}
+    by={};pdfs=0
     for f in found:
-        m=re.search(r'_(N?\d{6,12})(?: ?\(\d+\)| ?- ?복사본)*\.pdf$',unicodedata.normalize('NFC',os.path.basename(f)),re.I)
-        if m:by.setdefault(m.group(1).upper(),f)
-    say('이름 끝에 문서 ID가 있는 PDF %d개를 찾았어요.'%len(by))
-    if not by:stop('이름이 _문서ID.pdf 로 끝나는 파일이 없어요.')
+        n=unicodedata.normalize('NFC',os.path.basename(f))
+        if not n.lower().endswith('.pdf'):continue
+        ms=[m.group(1).upper() for m in(re.search(r'_(N?\d{6,12})(?: ?\(\d+\)| ?- ?복사본)*\.pdf$',n,re.I),re.match(r'(\d{6,12})[_-]',n)) if m]
+        for x in ms:by.setdefault(x,f)
+        pdfs+=bool(ms)
+    say('이름에 문서 ID가 있는 PDF %d개를 찾았어요.'%pdfs)
+    if not by:stop('이름에 문서 ID가 있는 PDF가 없어요.')
     r=ask('/v1/bulk/covers/plan',{'docs':list(by)});todo=r['docs']
     say('목록에 있는 문서 %d개, 본책이 있는 책 %d권. 새로 뽑을 첫 장 %d개.'%(r['known'],r['books'],len(todo)))
     limit=int(os.environ.get('SSAM_LIMIT') or 0)

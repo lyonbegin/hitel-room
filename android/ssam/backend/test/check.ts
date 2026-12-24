@@ -93,6 +93,7 @@ const up = async (name: string, data: Uint8Array) => { const p = (await sign([{ 
 const k1 = await up(`쎈 중2-1_${doc}.pdf`, pdf(1000)); eq([k1.known, k1.doc, k1.end.status, store.has(`books/${doc}/${k1.id}.pdf`)], [true, doc, "done", true], "ID로 바로 연결");
 eq((await up(`쎈 중2-1_${doc}.pdf`, pdf(1000))).state, "have", "다시 올리면 건너뜀");
 eq((await sign([{ name: "a.exe", size: 5 }]))[0].state, "no", "다른 종류의 파일");
+const lead = got.o.items[2][0], l1 = (await sign([{ name: `${lead}_${lead}-222쎈중등수학3-1.pdf`, size: 700 }, { name: "123456_모르는 번호.pdf", size: 701 }])); eq([l1[0].doc, l1[0].known, l1[1].doc[0]], [lead, true, "N"], "맨 앞의 ID"); await adm("POST", "/files/drop", { ids: l1.map((x: any) => x.id) });
 const half = (await sign([{ name: "끊긴 책.pdf", size: 50 }]))[0]; eq((await adm("POST", "/files/done", { id: half.id })).s, 409, "덜 올라온 파일"); eq((await sign([{ name: "끊긴 책.pdf", size: 50 }]))[0].id, half.id, "이어 올리기");
 const m1 = await up("개념원리 공통수학1.pdf", pdf(2000)), m2 = await up("개념원리 공통수학1 정답.pdf", pdf(300)), m3 = await up("무슨 파일_20240305.pdf", pdf(400)), m4 = await up("처음 보는 수학_987654321.pdf", pdf(500));
 eq([m1.doc.slice(0, 1), m1.end.status, m3.doc.slice(0, 1), m4.doc], ["N", "wait", "N", "987654321"], "새 ID, 날짜는 ID가 아님, 모르는 ID는 그대로");
@@ -121,7 +122,7 @@ eq((await a("GET", "/v1/shelf")).o.items.find((x: any) => x[0] === "555000111")[
 const page1 = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R>>endobj\n4 0 obj<</Length 42>>stream\n1 0 0 rg 30 30 200 300 re f 0 0 1 rg 9 9 9 9 re f\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
 const cdir = (await Bun.$`mktemp -d`.text()).trim(), all = got.o, main1 = (t: RegExp) => { const b = all.books.find((x: any) => t.test(x[1]) && x[3] !== "box" && all.items.some((i: any) => i[1] === x[0] && i[3] === "본책")); return { id: b[0], doc: all.items.find((i: any) => i[1] === b[0] && i[3] === "본책")[0] }; };
 const yes1 = main1(/유형 사냥꾼/), no1 = main1(/끝판왕/), ans = all.items.find((i: any) => i[3] === "정답·해설")[0];
-for (const x of [yes1.doc, no1.doc, ans]) await Bun.write(`${cdir}/[책] 이름 (22개정)_${x}.pdf`, page1); await Bun.write(`${cdir}/깨진 것_${main1(/하루 셈/).doc}.pdf`, "x");
+for (const x of [no1.doc, ans]) await Bun.write(`${cdir}/[책] 이름 (22개정)_${x}.pdf`, page1); await Bun.write(`${cdir}/${yes1.doc}_${yes1.doc}-유형-20251001.pdf`, page1); await Bun.write(`${cdir}/깨진 것_${main1(/하루 셈/).doc}.pdf`, "x");
 const before = store.size, cov = async () => { const p = Bun.spawn(["python3", "-c", await (await fetch(cmd.url)).text()], { env: { ...process.env, SSAM_TOKEN: cmd.token, SSAM_WHAT: "covers", SSAM_PATH: cdir, no_proxy: "127.0.0.1" }, stdout: "pipe", stderr: "pipe" }); const t = (await new Response(p.stdout).text()) + (await new Response(p.stderr).text()); return [await p.exited, t] as const; };
 const c1 = await cov(); if (c1[0]) console.log(c1[1]); eq([c1[0], /첫 장 그림 2개를 보냈어요/.test(c1[1]), /열 수 없는 PDF: 1개/.test(c1[1]), store.size - before, [...store.keys()].filter((k) => k.startsWith("covers/")).length], [0, true, true, 2, 2], "표지 올리기");
 for (let i = 0; i < 40 && (await adm("GET", "/store")).o.covers.checking; i++) await Bun.sleep(150);

@@ -49,6 +49,6 @@ if (bucketOn()) {
   allow([site]).then(() => console.log("bucket ready for", site), (e) => console.error("bucket", e.message));
 }
 if (ready) { think(); look(); }
-setInterval(() => { if (ready) { sweep().then(tidyCovers).catch((e) => console.error("sweep", e.message)); look(); } }, 6 * 3600_000);
+setInterval(() => { if (ready) { sweep().then(tidyCovers).catch((e) => console.error("sweep", e.message)); look(); } }, 10 * 60_000);
 // 오래된 오류 기록은 90일 뒤에 지운다
 setInterval(() => { if (ready) sql`delete from ssam.error_logs where created_at<now()-interval '90 days'`.catch(() => {}); }, 6 * 3600_000);
