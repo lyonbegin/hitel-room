@@ -292,7 +292,7 @@ internal fun Shop.checked():Shop? {
         (Groups.all+"묶음 없음").forEach{g->
             val some=all.filter{(it.group?:"묶음 없음")==g}
             if(some.isNotEmpty()||g!="묶음 없음"){
-                DeskHeading(g);Groups.detail[g]?.let{DeskInfo(it)}
+                DeskHeading(g);if(g in Groups.all)DeskInfo(store.state.line().way(g).let{it.label+" · "+it.detail})
                 if(some.isNotEmpty())DeskCard{some.forEach{p->DeskRow(p.name,p.number){edit=p}}}
             }
         }

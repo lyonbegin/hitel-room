@@ -175,7 +175,7 @@ object CallCenter:CallHost {
     override fun wantsCall(ringingMs:Long):Boolean {
         if(live!=null||!answersCalls())return false
         val l=phoneLine()
-        return Switchboard.incoming(store.state,l,caller,koreaNow(),ringingMs>=l.ringSeconds*1000L).action!=Action.SKIP
+        return Switchboard.incoming(store.state,l,caller,koreaNow(),ringingMs>=l.seconds(Switchboard.now(store.state,l,koreaNow()))*1000L).action!=Action.SKIP
     }
     override fun begin(incoming:Boolean):CallHost.Line {
         if(!incoming)return CallHost.Line(offer?.let{CallTalk.outgoingOpening(it)}?:"안녕하세요. AI 비서입니다.",false)
@@ -185,12 +185,14 @@ object CallCenter:CallHost {
         desk=d;line=l;began=System.currentTimeMillis();connected=true
         val who=Switchboard.number(caller)?.let{n->store.state.contacts.find{Switchboard.number(it.number)==n}?.name?:l.exceptions.find{Switchboard.number(it.number)==n}?.name?.ifBlank{null}?:CallTalk.pretty(n)}?:"번호 확인 안 됨"
         show(LiveCall(true,who,CallStatus.TALKING))
+        // The address has to be on its way before the first words speak of it.
+        if(d.video)video(d)
         val hello=d.opening()
         return CallHost.Line(hello.text,hello.end)
     }
     override fun request(history:List<CallConversation.Message>):ReplyRequest {
         val said=history.lastOrNull()?.content.orEmpty()
-        desk?.let{it.route(said);if(it.video)video(it)}
+        desk?.let{it.route(said);if(it.video)video(it) else if(it.calling)callOwner()}
         val system=desk?.prompt(said)?:CallTalk.outgoingPrompt(offer?:CallOffer())
         // Bytes bound tokens from above; the on-phone model holds 8192 tokens.
         return ReplyRequest.of(system,history,if(CallPrefs.local(app))16000 else 60000)
@@ -200,11 +202,21 @@ object CallCenter:CallHost {
         val l=live?:return
         if(FaceCall.state==null){
             if(d.link!=LinkSent.NO)return
+            if(FacePrefs.name(app).isBlank())FacePrefs.setName(app,store.state.shop.name)
             val trouble=FaceCall.start(app,l.who,caller,true)
             if(trouble==null)FaceCall.send()
             FaceCall.ask(app,l.who)
         }
         d.link=FaceCall.state?.takeIf{it.number.isNotEmpty()}?.sent?.takeIf{it!=LinkSent.NO}?:LinkSent.FAILED
+    }
+    private var called=false
+    /** The caller asked for the owner: the phone says so at once, with a button to take the call. */
+    private fun callOwner(){
+        if(called)return
+        called=true
+        runCatching{manager().notify(COME,Notification.Builder(app,channel("call-come")).setSmallIcon(android.R.drawable.stat_sys_phone_call).setCategory(Notification.CATEGORY_CALL)
+            .setContentTitle("손님이 직접 통화를 원해요").setContentText(live?.who.orEmpty()).setContentIntent(opens("receive","",5))
+            .addAction(Notification.Action.Builder(null,"내가 이어받기",does("take",2)).build()).build())}
     }
     override fun interpret(raw:String):CallHost.Line {
         val s=CallTalk.spoken(raw)
@@ -316,15 +328,16 @@ object CallCenter:CallHost {
     }
     /** Show the owner first: the call screen comes to the front next, and from behind it no camera can be opened. */
     fun takeOverWithFace(){FaceCall.show();FaceCall.withdraw(app);takeOver()}
-    fun takeOver(){CallAccessibilityService.takeOver();live?.let{show(it.copy(owner=true,stuck=false))}}
+    fun takeOver(){runCatching{manager().cancel(COME)};CallAccessibilityService.takeOver();live?.let{show(it.copy(owner=true,stuck=false))}}
     fun hangUp()=CallAccessibilityService.hangUp()
 
     // ---- Notifications ----
-    private const val LIVE=71;private const val RESULT=72
+    private const val LIVE=71;private const val RESULT=72;private const val COME=75
     private fun manager()=app.getSystemService(NotificationManager::class.java)
     private fun channels(){
         manager().createNotificationChannel(NotificationChannel("call-live","AI 통화 중",NotificationManager.IMPORTANCE_LOW))
         manager().createNotificationChannel(NotificationChannel("call-result","통화 결과",NotificationManager.IMPORTANCE_DEFAULT))
+        manager().createNotificationChannel(NotificationChannel("call-come","직접 통화 요청",NotificationManager.IMPORTANCE_HIGH))
     }
     private fun opens(page:String,id:String,code:Int)=PendingIntent.getActivity(app,code,
         Intent(app,MainActivity::class.java).setAction("open:$page:$id").putExtra("page",page).putExtra("id",id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -344,7 +357,7 @@ object CallCenter:CallHost {
         runCatching{manager().notify(LIVE,n.build())}
     }
     private fun channel(id:String):String{channels();return id}
-    private fun clearNotice(){runCatching{manager().cancel(LIVE)}}
+    private fun clearNotice(){called=false;runCatching{manager().cancel(LIVE);manager().cancel(COME)}}
     private fun notice(id:String,page:String,title:String,text:String,quiet:Boolean=false) {
         store.update{it.notice(Notice(title=title,text=text,page=page,id=id))}
         if(quiet&&!CallPrefs.tellAll(app))return

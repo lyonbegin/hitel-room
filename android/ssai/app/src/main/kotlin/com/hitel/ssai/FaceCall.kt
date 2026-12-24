@@ -45,6 +45,11 @@ object FacePrefs {
     /** The mail address used last, so it need not be typed again. */
     fun mail(c:Context)=prefs(c).getString("faceMail","").orEmpty()
     fun setMail(c:Context,to:String)=prefs(c).edit().putString("faceMail",to).apply()
+    /** How the owner looks when the video begins. */
+    fun mask(c:Context)=prefs(c).getBoolean("faceMask",false)
+    fun setMask(c:Context,on:Boolean)=prefs(c).edit().putBoolean("faceMask",on).apply()
+    fun front(c:Context)=prefs(c).getBoolean("faceFront",true)
+    fun setFront(c:Context,on:Boolean)=prefs(c).edit().putBoolean("faceFront",on).apply()
     fun setName(c:Context,name:String)=prefs(c).edit().putString("faceName",name.trim().take(30)).apply()
 }
 
@@ -105,7 +110,7 @@ object FaceCall {
             .getOrElse{Log.e(TAG,"engine",it);return "영상 상담을 시작하지 못했습니다."}
         run=r
         FaceCaptions.reset(app);redialing=false
-        state=FaceState(who,FaceTalk.textable(number).orEmpty(),relay+"/s/"+FaceTalk.code(secret),fromMenu)
+        state=FaceState(who,FaceTalk.textable(number).orEmpty(),relay+"/s/"+FaceTalk.code(secret),fromMenu,front=FacePrefs.front(app)||FacePrefs.mask(app))
         thread(name="face-out"){
             runCatching{DataOutputStream(r.process.outputStream.buffered(1 shl 16)).use{o->
                 while(r.open){val (type,body)=r.out.poll(500,TimeUnit.MILLISECONDS)?:continue
@@ -187,7 +192,7 @@ object FaceCall {
             }}
         })
         camera=c
-        state?.let{c.use(it.front,false)}
+        state?.let{c.use(it.front,FacePrefs.mask(app))}
         c.start()
         if(codec.isNotEmpty())c.encode(codec)
     }

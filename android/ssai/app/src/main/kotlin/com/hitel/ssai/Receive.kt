@@ -63,20 +63,13 @@ internal fun state(l:PhoneLine,active:Boolean,live:Boolean)=when{l.name.isBlank(
                 }
             }}
         }
-        val now=Switchboard.now(s,l,koreaNow());val rule=l.rule(now)
         val held=s.holdUntil>System.currentTimeMillis()
-        DeskHeading("전화번호로 오면")
-        DeskCard{Column(Modifier.padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Chips{Chip(if(live)"크루가 받는 중" else "크루 꺼짐",if(live)Tone.GREEN else Tone.GRAY);if(live)Chip("지금 · "+now.label,Tone.GRAY)}
-            Label(if(!live)"지금은 크루가 받지 않아요" else when(rule.by){AnswerBy.AFTER_RING->"${l.ringSeconds}초 동안 안 받으면 크루가 받아요";AnswerBy.NOW->"전화가 오면 크루가 바로 받아요";AnswerBy.TAKE->"크루가 용건만 받아 둬요";AnswerBy.TELL->"안내만 하고 끊어요";AnswerBy.OFF->"지금은 크루가 받지 않아요"},18f,750)
-            if(live&&held)DeskInfo(clockText(s.holdUntil)+"까지 크루가 바로 받아요")
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                DeskButton("전화 설정",Modifier.weight(1f),background=Color.White,color=soft,outline=seam){nav.go("set",l.id)}
-                if(live)DeskButton("크루 끄기",Modifier.weight(1f),background=Color.White,color=soft,outline=seam){CallCenter.setLive(c,false);live=false}
-                else DeskButton("크루 켜기",Modifier.weight(1f)){if(l.tested)on() else sure=true}
-            }
-            if(live)DeskLink(if(held)"내가 다시 받기" else "잠깐 맡기기"){if(held)store.update{it.copy(holdUntil=0)} else holding=true}
-        }}
+        Spacer(Modifier.height(8.dp))
+        PhoneCard(store,nav,live){want->if(!want){CallCenter.setLive(c,false);live=false} else if(l.tested)on() else sure=true}
+        if(live)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            if(held)Label(clockText(s.holdUntil)+"까지 크루가 바로 받아요",13f,500,Muted)
+            DeskLink(if(held)"내가 다시 받기" else "잠깐 크루에게 맡기기"){if(held)store.update{it.copy(holdUntil=0)} else holding=true}
+        }
         LinksCard(store,nav,notify)
         if(FaceCall.state==null&&CallCenter.live==null){
             val number=CallCenter.ownCall
@@ -93,7 +86,7 @@ internal fun state(l:PhoneLine,active:Boolean,live:Boolean)=when{l.name.isBlank(
         listOf("30분" to 30L,"1시간" to 60L).forEach{(n,m)->ChoiceRow(n){hold(System.currentTimeMillis()+m*60_000)}}
         ChoiceRow("오늘 끝까지"){hold(koreaNow().toLocalDate().plusDays(1).atStartOfDay(java.time.ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()-1000)}
     }
-    if(sure)Confirm("아직 시험하지 않은 세트예요","손님 역할로 한 번 시험해 본 뒤 켜는 것이 좋습니다. 그래도 지금 켤까요?",{sure=false}){on()}
+    if(sure)Confirm("아직 걸어 보지 않았어요","‘걸어 보기’로 어떻게 받는지 한 번 본 뒤 켜는 것이 좋습니다. 그래도 지금 켤까요?",{sure=false}){on()}
 }
 
 /** Several ways to answer, of which one is used at a time. */
@@ -131,21 +124,18 @@ internal fun state(l:PhoneLine,active:Boolean,live:Boolean)=when{l.name.isBlank(
         DeskHeading("첫인사","고치기"){nav.go("line",l.id)}
         NoteBox(s.shop.fill(l.greeting))
         DeskHeading("상황별 응대")
-        DeskCard{Situation.entries.filter{it!=Situation.HOLD}.forEach{x->
-            val r=l.rule(x)
-            DeskRow(x.label,r.by.label+(if(x==Situation.BUSY)" · "+(if(clock(l.busyFrom)==null)"시간을 정하지 않음" else l.busyFrom+"~"+l.busyTo) else if(x==Situation.REST&&clock(s.shop.restFrom)==null)" · 쉬는 시간을 정하지 않음" else "")){nav.go("rule",l.id+"|"+x.name)}
-        }}
+        DeskCard{Situation.entries.filter{it!=Situation.HOLD}.forEach{x->DeskRow(x.label,told(l,x).substringAfter(' ')){nav.go("flow",l.id+"|"+x.name)}}}
         DeskInfo("영업시간과 휴무일은 메뉴 › 우리 가게에서 가져옵니다. 지금은 "+Switchboard.now(s,l,koreaNow()).label+"입니다.")
         DeskHeading("용건 메뉴")
         DeskInfo("손님의 말을 듣고 맞는 크루에게 연결합니다. 손님은 번호를 누르지 않고 말로 고릅니다.")
         DeskCard{
             if(l.assignments.isEmpty())DeskZero("연결한 크루가 없습니다.","크루가 없으면 용건과 연락처만 받아 둡니다.")
-            l.assignments.sortedBy{it.digit}.forEach{a->DeskRow(a.digit.toString()+"번 · "+a.title,if(a.video)"영상 상담 · 못 받으면 "+(s.crew(a.crewId)?.takeIf{it.operational}?.shown?.name?:"용건 접수") else (s.crew(a.crewId)?.shown?.name.orEmpty())+(if(s.crew(a.crewId)?.operational==true)"" else " · 지금은 일할 수 없음"),{DeskBadge(a.digit.toString())}){nav.go("assignment",l.id+"|"+a.id)}}
+            l.assignments.sortedBy{it.digit}.forEach{a->DeskRow(a.digit.toString()+"번 · "+a.title,if(a.to==Assignment.ME)"나에게 연결" else if(a.to==Assignment.SAY)"“"+a.say.orEmpty().take(40)+"” 안내" else if(a.video)"영상 상담 · 못 받으면 "+(s.crew(a.crewId)?.takeIf{it.operational}?.shown?.name?:"용건 접수") else (s.crew(a.crewId)?.shown?.name.orEmpty())+(if(s.crew(a.crewId)?.operational==true)"" else " · 지금은 일할 수 없음"),{DeskBadge(a.digit.toString())}){if(a.to!=null)nav.go("keypad",l.id+"|"+a.digit) else nav.go("assignment",l.id+"|"+a.id)}}
             DeskButton("번호 추가",icon=SsaiIcons.Add){nav.go("assignment",l.id+"|")};Spacer(Modifier.height(10.dp))
         }
         DeskHeading("누가 전화했는지에 따라")
         DeskCard{
-            DeskRow("연락처 묶음","가까운 사람은 받지 않고, 거래처는 "+(s.crew(l.partner)?.takeIf{it.operational}?.shown?.name?:"용건 메뉴")+"에 연결",{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("people")}
+            DeskRow("사람마다 다르게",Groups.all.joinToString(" · "){it+" "+l.way(it).label},{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("peopleFlow",l.id)}
             l.exceptions.forEach{e->DeskRow(e.name.ifBlank{e.number},e.number+" · "+(s.crew(e.crewId)?.shown?.name?:e.action.label)+(if(e.enabled)"" else " · 꺼짐"),{DeskBadge(icon=SsaiIcons.Phone)}){nav.go("exception",l.id+"|"+e.id)}}
             DeskLink("이 번호만 다르게 받기"){nav.go("exception",l.id+"|")}
         }
@@ -179,10 +169,7 @@ private fun AppState.set(id:String)=lines.firstOrNull{it.id==id.substringBefore(
     FormSheet(x.label,nav){
         Hint(x.detail)
         if(x==Situation.BUSY){TimeRow(from,to,"바쁜 시간 시작","바쁜 시간 끝"){a,b->from=a;to=b};Hint("비워 두면 바쁜 시간이 없습니다.")}
-        Column{AnswerBy.entries.forEach{a->Row(Modifier.fillMaxWidth().heightIn(min=60.dp).clickable(role=Role.RadioButton){r=r.copy(by=a)}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-            RadioButton(r.by==a,null);Spacer(Modifier.width(12.dp));Column{Label(a.label,15f,650,if(r.by==a)Blue else Ink);Label(a.detail,13f,400,Muted)}
-        }}}
-        if(r.by==AnswerBy.TAKE||r.by==AnswerBy.TELL){Input(if(r.by==AnswerBy.TAKE)"먼저 할 말 (선택)" else "안내할 말",r.say,{r=r.copy(say=it.take(300))},true);Hint("{다음 영업}이라고 적으면 다시 여는 날과 시각이 들어갑니다.")}
+        if(r.by==AnswerBy.TELL||r.way==Way.NOTE){Input(if(r.by==AnswerBy.TELL)"안내할 말" else "먼저 할 말 (선택)",r.say,{r=r.copy(say=it.take(300))},true);Hint("{다음 영업}이라고 적으면 다시 여는 날과 시각이 들어갑니다.")}
         Primary("저장"){
             val none=from.isBlank()&&to.isBlank();val a=timeOf(from);val b=timeOf(to)
             if(x==Situation.BUSY&&!none&&(a==null||b==null))notify("시간을 11:30처럼 적어 주세요.")
@@ -249,7 +236,7 @@ private fun AppState.set(id:String)=lines.firstOrNull{it.id==id.substringBefore(
     // The owner did not pick up: that is when a crew is needed at all.
     val d=if(direct.isNotEmpty())Decision(Action.CREW,direct,Method.PHONE) else Switchboard.decide(s,l,"",now,true,group=group)
     fun start(){
-        val k=CallDesk(s,l,d,if(CallPrefs.local(c))900 else 5000);desk=k
+        val k=CallDesk(s,l,d,if(CallPrefs.local(c))900 else 5000);k.link=LinkSent.YES;desk=k
         val hello=k.opening();lines=listOf(Turn("assistant",hello.text));ended=hello.end;fault=""
     }
     fun say(){
@@ -287,7 +274,7 @@ private fun AppState.set(id:String)=lines.firstOrNull{it.id==id.substringBefore(
                 NoteBox(when{
                     d.action==Action.SKIP&&group==Groups.FAMILY->"크루가 받지 않고 평소처럼 울립니다."
                     d.action==Action.SKIP->"이 상황에서는 크루가 받지 않습니다."
-                    l.rule(now).by==AnswerBy.AFTER_RING->"${l.ringSeconds}초 동안 내가 안 받으면 크루가 받습니다."
+                    l.rule(now).by==AnswerBy.AFTER_RING->"${l.seconds(now)}초 동안 내가 안 받으면 크루가 받습니다."
                     else->"크루가 바로 받습니다."})
             }
             if(d.action==Action.SKIP)Primary("이대로 좋아요"){finish(true)} else Primary("전화 걸기"){start()}

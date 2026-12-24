@@ -63,16 +63,13 @@ internal object LinkNeeds {
 @Composable internal fun LinksCard(store:SsaiStore,nav:Navigation,notify:(String)->Unit){
     val c=LocalContext.current;val links=store.state.links
     LaunchedEffect(Unit){LinkCenter.fetch(c)}
-    DeskHeading("내 링크로 오면",if(links.isEmpty())"" else "관리"){nav.go("links")}
-    DeskCard{
-        if(links.isEmpty())Column(Modifier.padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Label("링크를 누르면 내 폰이 울려요",18f,750)
-            DeskInfo("인스타그램, 카카오톡, 틱톡 프로필에 걸어 두세요. 손님은 앱 없이 바로 영상 상담을 겁니다.")
-            DeskButton("내 링크 만들기",icon=SsaiIcons.Add){nav.go("link")}
-        }else{
-            links.take(4).forEach{l->DeskRow(l.title,if(l.on)goes(l) else "꺼 둠",{DeskBadge(icon=Lucide.Camera)}){nav.go("link",l.code)}}
-            DeskLink("새 링크 만들기"){nav.go("link")}
-        }
+    Spacer(Modifier.height(14.dp))
+    Tinted(Color(0xffe6f6ee)){
+        Column{Label("내 링크로 오면",19f,800);Label(if(links.isEmpty())"링크를 누르면 내 폰이 전화처럼 울려요" else "링크 ${links.size}개 · 저마다 정한 화면으로 가요",13f,400,Color(0xff3f5a4c))}
+        if(links.isEmpty())Row{Stop(Lucide.Link,"프로필\n링크 누름",Leaf);Onward();Stop(SsaiIcons.Bell,"내 폰에\n벨과 진동",Leaf);Onward();Stop(Lucide.Video,"얼굴 보며\n상담",Leaf,true)}
+        else Column{links.take(4).forEach{l->Row(Modifier.fillMaxWidth().heightIn(min=46.dp).clickable(role=Role.Button){nav.go("link",l.code)},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Label(l.title,14f,700,modifier=Modifier.weight(1f),lines=1);androidx.compose.material3.Icon(SsaiIcons.Arrow,null,Modifier.size(16.dp),tint=Color(0xff5e7a6b));Label(if(l.on)LinkTalk.cameras[l.camera].orEmpty() else "꺼 둠",14f,700,if(l.on)Leaf else Muted,Modifier.weight(1f),1)}}}
+        if(links.isEmpty())DeskButton("내 링크 만들기",background=Leaf,icon=SsaiIcons.Add){nav.go("link")}
+        else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DeskButton("내 링크 관리",Modifier.weight(1f),background=Leaf){nav.go("links")};DeskButton("새 링크 만들기",Modifier.weight(1f),background=Color.White,color=soft){nav.go("link")}}
     }
     if(links.isNotEmpty()&&(LinkNeeds.left(c).isNotEmpty()||LinkCenter.trouble.isNotEmpty())){Spacer(Modifier.height(8.dp));NeedLine(nav,"내 링크로 온 전화가 울리지 않을 수 있어요","links")}
 }

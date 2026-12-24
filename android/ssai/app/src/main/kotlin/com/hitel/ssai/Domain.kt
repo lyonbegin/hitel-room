@@ -64,7 +64,12 @@ data class Crew(val id: String = uid(), val draft: Profile? = Profile(), val liv
     }
 }
 /** Where a menu number leads: to an AI crew, or, with [video], to a person who shows their face. A crew on a video number only steps in when nobody picks up. */
-data class Assignment(val id: String = uid(), val digit: Int, val crewId: String, val method: Method, val title: String, val video: Boolean = false)
+data class Assignment(val id: String = uid(), val digit: Int, val crewId: String, val method: Method, val title: String, val video: Boolean = false,
+                      /** [ME] rings for the owner, [SAY] reads [say] out. Null for a crew or a video, and in older data. */
+                      val to: String? = null, val say: String? = null) {
+    val crewed get() = !video && to == null
+    companion object { const val ME = "me"; const val SAY = "say" }
+}
 data class NumberException(val id: String = uid(), val name: String = "", val number: String, val action: Action,
                            val crewId: String = "", val method: Method? = null, val text: String = "", val enabled: Boolean = true)
 data class PhoneLine(val id: String = uid(), val name: String = "내 휴대전화", val number: String = "", val enabled: Boolean = true,
@@ -78,9 +83,13 @@ data class PhoneLine(val id: String = uid(), val name: String = "내 휴대전�
                      val rules: Map<String, SetRule>? = null, val busyFrom: String = "", val busyTo: String = "",
                      /** The crew that partners are put through to; empty means the menu. */
                      val partner: String = "",
+                     /** What the owner chose for a group of people, by its name. */
+                     val groups: Map<String, PersonWay>? = null,
                      val origin: String = Origin.MINE, val tested: Boolean = false, val version: Int = 1, val edited: Long = 0,
                      val past: List<PhoneLine>? = null) {
     fun rule(s: Situation) = rules?.get(s.name) ?: SetRule(if (s == Situation.HOLD || s == Situation.BUSY) AnswerBy.NOW else AnswerBy.AFTER_RING)
+    fun seconds(s: Situation) = rule(s).seconds.takeIf { it > 0 } ?: ringSeconds
+    fun way(group: String) = groups?.get(group) ?: when (group) { Groups.FAMILY -> PersonWay.ME; Groups.BLOCK -> PersonWay.REFUSE; Groups.PARTNER -> if (partner.isEmpty()) PersonWay.FLOW else PersonWay.CREW; else -> PersonWay.FLOW }
     /** Any change has to be tried again; the version before it is kept. */
     fun change(next: PhoneLine) = next.copy(tested = false, version = version + 1, edited = System.currentTimeMillis(), past = (past.orEmpty() + copy(past = null)).takeLast(5))
 }
@@ -132,7 +141,7 @@ data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(Pho
     fun notice(n: Notice) = copy(notices = (notices + n).takeLast(100))
     fun putCrew(crew: Crew) = copy(crews = crews.filterNot { it.id == crew.id } + crew)
     fun deleteCrew(id: String) = copy(crews = crews.filterNot { it.id == id }, lines = lines.map { l ->
-        l.copy(assignments = l.assignments.filterNot { it.crewId == id && !it.video }.map { if (it.crewId == id) it.copy(crewId = "") else it }, exceptions = l.exceptions.filterNot { it.crewId == id })
+        l.copy(assignments = l.assignments.filterNot { it.crewId == id && it.crewed }.map { if (it.crewId == id) it.copy(crewId = "") else it }, exceptions = l.exceptions.filterNot { it.crewId == id })
     })
     fun putRecord(r: Record) = copy(records = records.filterNot { it.id == r.id } + r)
     fun putChat(c: Chat) = copy(chats = chats.filterNot { it.id == c.id } + c)
@@ -172,15 +181,24 @@ object Switchboard {
     /** What happens to this caller in this situation. The screens for trying a set ask here too. */
     fun decide(s: AppState, l: PhoneLine, caller: String, now: Situation, missed: Boolean, time: LocalDateTime = koreaNow(), group: String? = s.group(number(caller))): Decision {
         val rule = l.rule(now)
-        if (group == Groups.FAMILY || rule.by == AnswerBy.OFF || rule.by == AnswerBy.AFTER_RING && !missed) return Decision(Action.SKIP)
-        if (group == Groups.BLOCK) return Decision(Action.ANSWER, text = "AI 직원입니다. 이 전화는 받을 수 없습니다. 감사합니다.")
+        val way = if (group == null) PersonWay.FLOW else l.way(group)
+        if (way == PersonWay.ME || rule.by == AnswerBy.OFF) return Decision(Action.SKIP)
+        // What was chosen for a person is done at once; only the usual way waits for the owner.
+        if (rule.by == AnswerBy.AFTER_RING && !missed && (way == PersonWay.FLOW || l.groups?.get(group) == null)) return Decision(Action.SKIP)
+        if (way == PersonWay.REFUSE) return Decision(Action.ANSWER, text = "AI 직원입니다. 이 전화는 받을 수 없습니다. 감사합니다.")
         person(s, l, number(caller))?.let { return it }
-        if (group == Groups.PARTNER && s.crew(l.partner)?.operational == true) return Decision(Action.CREW, l.partner, Method.PHONE)
+        if (way == PersonWay.CREW && s.crew(l.partner)?.operational == true) return Decision(Action.CREW, l.partner, Method.PHONE)
+        if (way == PersonWay.VIDEO) return Decision(Action.VIDEO, rule.crew, Method.PHONE)
         val say = s.shop.fill(rule.say, time)
         return when (rule.by) {
             AnswerBy.TAKE -> Decision(Action.MESSAGE, text = say)
             AnswerBy.TELL -> Decision(Action.ANSWER, text = say.ifBlank { s.shop.fill("지금은 전화를 받을 수 없습니다. {다음 영업} 이후에 다시 걸어 주세요.", time) })
-            else -> Decision(Action.MENU)
+            else -> when (rule.to) {
+                Way.MENU -> Decision(Action.MENU)
+                Way.CREW -> if (s.crew(rule.crew)?.operational == true) Decision(Action.CREW, rule.crew, Method.PHONE) else Decision(Action.MESSAGE, text = say)
+                Way.VIDEO -> Decision(Action.VIDEO, rule.crew, Method.PHONE)
+                Way.NOTE -> Decision(Action.MESSAGE, text = say)
+            }
         }
     }
     /** A number that was given its own answer. */
@@ -192,14 +210,16 @@ object Switchboard {
         }
     }
     fun choose(s: AppState, l: PhoneLine, digit: Int): Decision {
-        if (digit == 0) return Decision(Action.HUMAN)
-        val a = l.assignments.firstOrNull { it.digit == digit } ?: return Decision(Action.MESSAGE)
+        val a = l.assignments.firstOrNull { it.digit == digit } ?: return Decision(if (digit == 0) Action.HUMAN else Action.MESSAGE)
+        if (a.to == Assignment.ME) return Decision(Action.HUMAN)
+        if (a.to == Assignment.SAY) return Decision(Action.ANSWER, text = s.shop.fill(a.say.orEmpty()))
         if (a.video) return Decision(Action.VIDEO,a.crewId,a.method)
         return if (s.crew(a.crewId)?.operational == true) Decision(Action.CREW,a.crewId,a.method) else Decision(Action.MESSAGE)
     }
     fun assign(s: AppState,l: PhoneLine,a: Assignment): PhoneLine {
-        require(a.digit in 1..9) { "1~9번을 선택해 주세요." }
-        require(a.video && a.crewId.isEmpty() || s.crew(a.crewId)?.operational == true) { "운영 중인 내 크루를 선택해 주세요." }
+        require(a.digit in 0..9) { "0~9번을 선택해 주세요." }
+        require(a.to != Assignment.SAY || !a.say.isNullOrBlank()) { "읽어 줄 말을 적어 주세요." }
+        require(!a.crewed && a.crewId.isEmpty() || s.crew(a.crewId)?.operational == true) { "운영 중인 내 크루를 선택해 주세요." }
         require(l.assignments.none { it.digit == a.digit && it.id != a.id }) { "이미 사용 중인 번호입니다." }
         return l.copy(assignments=(l.assignments.filterNot{it.id==a.id}+a).sortedBy{it.digit})
     }

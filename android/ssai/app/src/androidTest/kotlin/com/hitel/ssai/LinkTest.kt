@@ -31,7 +31,7 @@ class LinkTest {
         val links=listOf(MyLink("abcdefgh","인스타그램","face",calls=12),MyLink("bcdefghj","카카오톡 프로필","mask",hours=LinkHours(listOf(1,2,3),"10:00","20:00")),MyLink("cdefghjk","매장 QR","back",on=false))
         compose.runOnUiThread{store.update{it.copy(links=links,shop=Shop(name="하늘미용실",edited=1))}}
         compose.onNodeWithTag("nav-receive").performClick();compose.onNodeWithText("인스타그램").performScrollTo().assertIsDisplayed();shot("receive-links")
-        compose.onNodeWithText("관리").performScrollTo().performClick();shot("links")
+        compose.onNodeWithText("내 링크 관리").performScrollTo().performClick();shot("links")
         compose.onAllNodesWithText("QR")[0].performScrollTo().performClick();compose.onNodeWithTag("qr").assertIsDisplayed();shot("link-qr")
         compose.onNodeWithContentDescription("닫기").performClick()
         compose.onNodeWithText("카카오톡 프로필").performScrollTo().performClick();shot("link-edit")

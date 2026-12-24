@@ -80,7 +80,7 @@ internal object Start{const val DONE=9;val names=listOf("업종","우리 가게"
             else->{
                 val ready=CallCenter.ready(c)
                 Label("이제 켤까요?",22f,780)
-                NoteBox(Situation.entries.filter{it!=Situation.HOLD}.joinToString("\n"){it.label+" · "+s.line().rule(it).by.label})
+                NoteBox(Situation.entries.filter{it!=Situation.HOLD}.joinToString("\n"){told(s.line(),it)})
                 if(ready)Primary("전화 응대 켜기"){CallCenter.setLive(c,true);to(Start.DONE);nav.tab("receive");notify("이제 크루가 전화를 받습니다.")}
                 else{DeskInfo("권한이 남아 있어 아직 켤 수 없습니다.");Primary("권한 확인하기"){to(3)}}
                 Secondary("나중에 켤게요"){to(Start.DONE);nav.tab("home")}

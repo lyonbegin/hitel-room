@@ -38,7 +38,7 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
     var sector by rememberSaveable{mutableIntStateOf(-1)}
     var choosing by remember{mutableStateOf(false)}
     var advanced by rememberSaveable{mutableStateOf(false)}
-    val fromReceive=nav.stack.any{it.page=="set"}
+    val fromReceive=nav.stack.any{it.page in listOf("set","flow","keypad")}
     fun start(){openCrewChat(store,nav,Academy.suggest(work).copy(name="내 크루"))}
     DeskPage("AI 크루",nav,if(fromReceive)emptyList() else crewTabs(nav),1,back=fromReceive){
         Spacer(Modifier.height(20.dp))

@@ -144,7 +144,7 @@ class Navigation {
     val tab=when(dest.page){
         "home","works","work"->"home"
         "chat","favors","favor","skills","skill","learn"->"chat"
-        "receive","sets","set","records","record","face","links","link"->"receive"
+        "receive","flow","keypad","videoSetup","peopleFlow","sets","set","records","record","face","links","link"->"receive"
         "crews","create","createForm","edit","crew","crewRecords","teach","materials","exam","review"->"crews"
         else->null
     }
@@ -183,6 +183,11 @@ class Navigation {
                 "receive"->ReceiveScreen(store,nav,notify)
                 "links"->LinksScreen(store,nav,notify)
                 "link"->LinkEditor(store,nav,dest.id,notify)
+                "flow"->key(dest){FlowScreen(store,nav,dest.id,notify)}
+                "keypad"->key(dest){KeypadScreen(store,nav,dest.id,notify)}
+                "videoSetup"->key(dest){VideoSetupScreen(store,nav,dest.id,notify)}
+                "peopleFlow"->PeopleFlowScreen(store,nav,dest.id,notify)
+                "callTry"->key(dest){CallTryScreen(store,nav,dest.id,notify)}
                 "sets"->SetsScreen(store,nav)
                 "set"->state.lines.firstOrNull{it.id==dest.id}?.let{SetScreen(store,it,nav,notify)}?:Missing(nav)
                 "key"->KeyScreen(nav,dest.id,notify)

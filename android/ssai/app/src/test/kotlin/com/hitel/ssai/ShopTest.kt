@@ -34,6 +34,26 @@ class ShopTest {
         assertEquals(Action.ANSWER,Switchboard.incoming(s,s.line(),"010-3333-4444",at(24,17,30),true).action)
         assertEquals(Action.MENU,Switchboard.incoming(s,s.line(),"010-9999-0000",at(24,17,30),true).action)
     }
+    @Test fun aSituationLeadsWhereTheOwnerPointed(){
+        val crew=Crew(id="c",draft=null,live=Version(1,Profile(name="예약 크루",work="예약")),active=true)
+        fun with(r:SetRule)=state.copy(crews=listOf(crew),lines=listOf(set.copy(rules=set.rules!!+(Situation.OPEN.name to r))))
+        fun ask(s:AppState,missed:Boolean)=Switchboard.incoming(s,s.line(),"",at(24,11),missed)
+        val after=with(SetRule(AnswerBy.AFTER_RING,to=Way.VIDEO,seconds=20))
+        assertEquals(Action.SKIP,ask(after,false).action);assertEquals(Action.VIDEO,ask(after,true).action);assertEquals(20,after.line().seconds(Situation.OPEN));assertEquals(15,after.line().seconds(Situation.BUSY))
+        val direct=CallDesk(after,after.line(),ask(with(SetRule(AnswerBy.NOW,to=Way.VIDEO,crew="c")),false))
+        direct.link=LinkSent.YES;assertTrue(direct.video);assertTrue(direct.opening().text.contains("문자의 주소"));direct.link=LinkSent.FAILED;assertTrue(direct.opening().text.contains("보내지 못해"))
+        assertEquals("c",ask(with(SetRule(AnswerBy.NOW,to=Way.CREW,crew="c")),false).crewId);assertEquals(Action.MESSAGE,ask(with(SetRule(AnswerBy.NOW,to=Way.CREW,crew="gone")),false).action)
+        assertEquals(Action.MESSAGE,ask(with(SetRule(AnswerBy.AFTER_RING,to=Way.NOTE)),true).action)
+        // The older way of writing it reads the same and can be changed.
+        val old=SetRule(AnswerBy.TAKE);assertEquals(Way.NOTE,old.way);assertEquals(SetRule(AnswerBy.AFTER_RING,to=Way.NOTE),old.first(true));assertEquals(Way.MENU,old.go(Way.MENU).way)
+        val read=com.google.gson.Gson().fromJson("{\"by\":\"NOW\",\"say\":\"\"}",SetRule::class.java);assertEquals(Way.MENU,read.way);assertEquals("",read.crew)
+    }
+    @Test fun peopleCanBeSentElsewhere(){
+        val s=state.copy(contacts=listOf(Contact(name="단골",number="01055556666",group=Groups.REGULAR),Contact(name="엄마",number="01011112222",group=Groups.FAMILY)))
+        val l=set.copy(groups=mapOf(Groups.REGULAR to PersonWay.VIDEO,Groups.FAMILY to PersonWay.FLOW));val n=s.copy(lines=listOf(l))
+        assertEquals(Action.VIDEO,Switchboard.incoming(n,l,"01055556666",at(24,11),false).action)
+        assertEquals(Action.SKIP,Switchboard.incoming(n,l,"01011112222",at(24,11),false).action);assertEquals(Action.MENU,Switchboard.incoming(n,l,"01011112222",at(24,11),true).action)
+    }
     @Test fun everyPackCanStartWork(){
         Packs.all.forEach{p->
             val s=Packs.apply(Move.up(AppState()).copy(shop=shop),p)

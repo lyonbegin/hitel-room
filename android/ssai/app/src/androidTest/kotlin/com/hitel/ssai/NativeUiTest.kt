@@ -54,7 +54,7 @@ class NativeUiTest {
         compose.onNodeWithText("부탁").performClick();menu();capture("action-favors")
         compose.onNodeWithText("스킬").performClick();menu();capture("action-skills")
         compose.onNodeWithTag("nav-receive").performClick();menu();compose.onNodeWithText("전화번호로 오면").assertIsDisplayed();compose.onNodeWithText("내 링크로 오면").performScrollTo().assertIsDisplayed();capture("receive-now")
-        compose.onNodeWithText("전화 설정").performScrollTo().performClick();compose.onNodeWithText("다른 응대 세트 보기").performScrollTo().performClick();capture("receive-sets")
+        compose.onNodeWithText("전화 설정").performScrollTo().performClick();tap("첫인사와 자세한 설정");compose.onNodeWithText("다른 응대 세트 보기").performScrollTo().performClick();capture("receive-sets")
         compose.onNodeWithTag("nav-receive").performClick();compose.onNodeWithText("내 링크 만들기").performScrollTo().performClick();capture("link-new")
         compose.onNodeWithTag("nav-crews").performClick();menu();capture("crews-team")
         compose.onNodeWithText("채용").performClick();menu()
@@ -89,9 +89,33 @@ class NativeUiTest {
         tap("나중에 켤게요")
         compose.onNodeWithText("가게 한 벌로 시작하기").assertDoesNotExist()
         capture("home-ready")
-        compose.onNodeWithTag("nav-receive").performClick();tap("전화 설정");capture("set-detail")
-        tap("쉬는 시간");capture("set-rule");compose.onNodeWithContentDescription("닫기").performClick()
+        compose.onNodeWithTag("nav-receive").performClick();capture("receive-ready");tap("전화 설정");capture("flow")
+        tap("첫인사와 자세한 설정");capture("set-detail");tap("쉬는 시간");capture("set-rule")
         compose.onNodeWithTag("nav-crews").performClick();tap("시술 예약 크루");capture("crew-detail")
+    }
+    /** Every way a call can go, chosen on the pictures and then tried on the two phones. */
+    @Test fun aCallIsArrangedOnPictures(){
+        compose.runOnUiThread{store.update{s->Packs.apply(s.copy(shop=Shop(name="하늘미용실",open="00:00",close="00:00",days=listOf(0,1,2,3,4,5,6),edited=1),start=Start.DONE),Packs.of("식당·카페")!!)}}
+        compose.onNodeWithTag("nav-receive").performClick();capture("pic-1-receive")
+        tap("전화 설정");tap("영업 중");capture("pic-2-flow")
+        fun rule()=store.state.line().rule(Situation.OPEN)
+        tap("바로 넘겨요");tap("영상 상담");org.junit.Assert.assertEquals(Way.VIDEO,rule().way);org.junit.Assert.assertFalse(rule().meFirst);capture("pic-3-flow-video")
+        tap("내 폰이 먼저 울려요");compose.onNodeWithContentDescription("길게").performScrollTo().performClick();org.junit.Assert.assertEquals(20,rule().seconds)
+        tap("링크와 내 모습 정하기");capture("pic-4-video");back()
+        tap("번호 안내");tap("번호마다 연결할 곳 정하기")
+        compose.onNodeWithTag("key-2").performScrollTo().performClick();tap("영상 상담")
+        compose.onNodeWithTag("key-0").performScrollTo().performClick();tap("나에게 연결")
+        compose.onNodeWithTag("key-3").performScrollTo().performClick();tap("정한 말 안내")
+        compose.onNodeWithTag("읽어 줄 말").performTextInput("구청역 3번 출구에서 5분입니다.");tap("저장")
+        compose.waitUntil(5000){store.state.line().assignments.map{it.digit}==listOf(0,1,2,3)}
+        compose.onNodeWithTag("key-1").performScrollTo();capture("pic-5-keypad")
+        back();compose.onNodeWithText("사람마다 다르게").performScrollTo().performClick();capture("pic-6-people")
+        tap("단골");tap("바로 영상 상담");org.junit.Assert.assertEquals(PersonWay.VIDEO,store.state.line().way(Groups.REGULAR));back()
+        tap("영업 중");tap("이대로 전화 걸어 보기");capture("pic-7-try-ring")
+        tap("안 받기");capture("pic-8-try-menu")
+        compose.onNodeWithTag("key-2").performScrollTo().performClick();capture("pic-9-try-link")
+        tap("얼굴 보이며 받기");capture("pic-10-try-face")
+        tap("통화 끝");tap("이대로 좋아요");compose.waitUntil(5000){store.state.line().tested}
     }
     /** What a call leaves behind: a card, a question the crew learns from, and the record under it. */
     @Test fun aCallBecomesWork(){
@@ -299,7 +323,7 @@ class NativeUiTest {
 
     @Test fun createFromReceive(){
         compose.onNodeWithTag("nav-receive").performClick()
-        tap("전화 설정")
+        tap("전화 설정");tap("첫인사와 자세한 설정")
         tap("번호 추가")
         compose.onNodeWithText("크루 채용하기").performScrollTo().performClick()
         compose.onNodeWithTag("crew-template-0-0").performScrollTo().performClick()

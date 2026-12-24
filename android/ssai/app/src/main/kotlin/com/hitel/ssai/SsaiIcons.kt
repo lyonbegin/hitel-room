@@ -38,6 +38,13 @@ internal object Lucide {
     val Footprints by lazy{icon("footprints",2f,"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z","M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z","M16 17h4","M4 13h4")}
     val MessageCircle by lazy{icon("message-circle",2f,"M7.9 20A9 9 0 1 0 4 16.1L2 22Z")}
     val More by lazy{icon("more",3f,"M5 12h.01","M12 12h.01","M19 12h.01")}
+    val Keypad by lazy{icon("grip",3f,"M5 5h.01","M12 5h.01","M19 5h.01","M5 12h.01","M12 12h.01","M19 12h.01","M5 19h.01","M12 19h.01","M19 19h.01")}
+    val Bot by lazy{icon("bot",2f,"M12 8V4H8","M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z","M2 14h2","M20 14h2","M15 13v2","M9 13v2")}
+    val Video by lazy{icon("video",2f,"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.870a.5.5 0 0 0-.752-.432L16 10.500","M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z")}
+    val Note by lazy{icon("file-text",2f,"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z","M14 2v4a2 2 0 0 0 2 2h4","M8 13h8","M8 17h8")}
+    val Heart by lazy{icon("heart",2f,"M12 20S3 14 3 8.500A4.500 4.500 0 0 1 12 6a4.500 4.500 0 0 1 9 2.500C21 14 12 20 12 20Z")}
+    val Ban by lazy{icon("ban",2f,"M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z","m5 5 14 14")}
+    val Link by lazy{icon("link",2f,"M10 13a5 5 0 0 0 7.540.540l3-3a5 5 0 0 0-7.070-7.070l-1.720 1.710","M14 11a5 5 0 0 0-7.540-.540l-3 3a5 5 0 0 0 7.070 7.070l1.710-1.710")}
     val Check by lazy{icon("check",2f,"M20 6 9 17l-5-5")}
     val X by lazy{icon("x",2f,"M18 6 6 18","m6 6 12 12")}
 }

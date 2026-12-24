@@ -62,12 +62,21 @@ class CallTalkTest {
     @Test fun callerChoosesByVoice(){
         val desk=CallDesk(state,line,Decision(Action.MENU))
         val hello=desk.opening().text
-        assertTrue(hello.contains("예약, 배송 중"));assertFalse(hello.contains("번호를 선택"));assertTrue(hello.contains("AI"))
+        assertTrue(hello.contains("예약은 1번, 배송은 2번입니다."));assertFalse(hello.contains("번호를 선택"));assertTrue(hello.contains("AI"))
         assertTrue(desk.prompt("안녕하세요").contains("담당 업무: 예약, 배송"));assertEquals("",desk.crewId)
         val p=desk.prompt("예약하려고요")
         assertEquals(booking.name,desk.crewId);assertTrue(p.contains("강남점 예약 AI"))
         val second=CallDesk(state,line,Decision(Action.MENU));second.route("2번이요");assertEquals(order.name,second.crewId)
         val both=CallDesk(state,line,Decision(Action.MENU));both.route("예약이랑 배송이요");assertEquals("",both.crewId)
+    }
+    @Test fun aNumberCanLeadToTheOwnerOrToWords(){
+        val l=line.copy(assignments=line.assignments+Assignment(digit=0,crewId="",method=Method.PHONE,title="사장님 연결",to=Assignment.ME)+Assignment(digit=3,crewId="",method=Method.PHONE,title="위치",to=Assignment.SAY,say="구청역 3번 출구입니다."))
+        fun desk()=CallDesk(state,l,Decision(Action.MENU))
+        assertTrue(desk().opening().text.contains("위치는 3번"))
+        val me=desk();me.route("0번이요");assertTrue(me.calling&&me.wantsHuman&&me.pending);assertTrue(me.prompt("네").contains("알림을 보냈습니다"))
+        val say=desk();assertTrue(say.prompt("삼번이요").contains("구청역 3번 출구입니다."));assertEquals("",say.crewId)
+        assertFalse(say.prompt("고맙습니다").contains("구청역"));say.route("예약하려고요");assertEquals(booking.name,say.crewId)
+        val ten=desk();ten.route("10번 출구 맞나요");assertFalse(ten.calling)
     }
     @Test fun internalMaterialNeverReachesThePrompt(){
         val desk=CallDesk(state,line,Decision(Action.CREW,booking.name,Method.PHONE))

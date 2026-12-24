@@ -21,7 +21,7 @@ data class CrewPlan(val name:String,val owner:String,val work:String,val keyword
         docs=if(facts.isBlank())emptyList() else listOf(Document(title="$name 안내",parts=facts.lines().filter{it.isNotBlank()}.map{Part(it,scope=Scope.QUOTE)})))
 }
 fun openCrewChat(store:SsaiStore,nav:Navigation,p:Profile) {
-    val line=if(nav.stack.any{it.page=="set"})store.state.line().id else ""
+    val line=if(nav.stack.any{it.page in listOf("set","flow","keypad")})store.state.line().id else ""
     val plan=CrewPlan(p.name,p.owner,p.work,p.keywords,p.hello,kind=p.kind,line=line)
     val c=Chat(title=p.name+" 만들기",plan=plan,turns=listOf(Turn("user","이런 문의를 받을 크루를 만들어 줘. "+p.work),
         Turn("assistant","고객에게 어떤 이름으로 인사할까요? 가게 이름이나 선생님 이름을 알려 주세요.")))
