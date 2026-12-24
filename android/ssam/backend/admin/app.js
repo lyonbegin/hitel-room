@@ -90,10 +90,11 @@ const PAGES = {
         C("기본 AI 제공하기", on), h("div.two", {}, F("모델", model), F("한 사람이 하루에 쓸 수 있는 횟수 (0은 제한 없음)", lim)), h("p.soft.small", {}, "고객이 앱에서 고를 수 있는 AI"), Object.entries(ps).map(([k, b]) => C(AI[k], b)), can("editor") && h("button.main", {}, "저장"))),
       card("최근 14일 사용", table(["날짜", "AI", "#답변", "#실패", "#고객"], o.usage.map((u) => [u.day, AI[u.provider] || u.provider, n(u.calls), n(u.failed), n(u.people)])))];
   }],
-  store: ["책방", async () => {
+  store: ["책방", async (only) => {
     const o = await api("GET", "/store");
     const names = (rows) => rows.map((r) => [r.code, r.name]);
-    const course = pick([["", "모든 과정"], ...names(o.courses)]), subject = pick([["", "모든 과목"], ...names(o.subjects)]);
+    const course = pick([["", "모든 과정"], ...names(o.courses)]), subject = pick([["", "모든 과목"], ...names(o.subjects)]), file = pick([["", "모든 책"], ["yes", "파일이 연결된 책"], ["no", "파일이 없는 책"]]);
+    if (only === "files") file.value = "yes";
     const edit = (b, load) => {
       const inside = h("div", {}, h("p.soft", {}, "불러오는 중…"));
       const t = h("input", { value: b.title }), se = h("input", { value: b.series }), li = h("input", { value: b.line }), u = h("input", { value: b.buy_url, placeholder: "https://" }), v = box(b.visible), su = pick(names(o.subjects), b.subject), co = pick(names(o.courses), b.course), mo = pick(names(o.moods), b.mood);
@@ -101,9 +102,9 @@ const PAGES = {
       api("GET", `/books/${b.id}/files`).then((o) => inside.replaceChildren(table(["문서 ID", "구성", "파일"], o.rows.map((f) => [f.document_id, f.part, f.url ? h("a", { href: f.url }, `${f.file_name} (${size(f.file_size)})`) : h("span.soft", {}, "없음")]))), (e) => toast(e.message));
     };
     return [card("책방 자료", h("p", {}, `책 ${n(o.books)}권, 문서 ${n(o.items)}개`), h("p.soft.small", {}, "책은 '책 파일' 메뉴에서 파일을 올려 넣어요. 고친 내용은 앱에 1분 안에 반영돼요."), h("a", { href: "#files" }, "책 파일 올리기")),
+      o.books ? h("div", {}, h("h2", {}, "책 목록"), list("/books", "책 이름, 시리즈", (rows, load) => table(["책", "과정", "과목", "#문서", "#파일", "상태"], rows.map((b) => ({ go: () => edit(b, load), cells: [b.title, o.courses.find((c) => c.code === b.course)?.name || b.course, o.subjects.find((c) => c.code === b.subject)?.name || b.subject, n(b.items), b.files ? n(b.files) : h("span.soft", {}, "없음"), b.visible ? tag("보임", "ok") : tag("숨김")] }))), [["file", file], ["course", course], ["subject", subject]])) : null,
       o.books ? card("책방 화면 순서", table(["#순서", "종류", "제목", "덧붙임", "보이기", ""], o.sections.map((s) => { const so = h("input", { type: "number", value: s.sort, "aria-label": "순서" }), t = h("input", { value: s.title, "aria-label": "제목" }), no = h("input", { value: s.note, "aria-label": "덧붙임" }), v = box(s.visible); v.setAttribute("aria-label", "보이기"); return [so, CORNER[s.kind] || s.kind, t, no, v, can("editor") && h("button", { onclick: act(async () => { await api("PUT", "/sections/" + s.id, { sort: so.value, title: t.value, note: no.value, visible: v.checked }); show(); }, "저장했어요") }, "저장")]; }))) : null,
-      o.books ? card("문구", o.texts.map((t) => { const i = h("input", { value: t.value }); return h("div.row", {}, h("div.grow", {}, F(t.key, i)), can("editor") && h("button", { onclick: act(() => api("PUT", "/store/text", { key: t.key, value: i.value }), "저장했어요") }, "저장")); })) : null,
-      o.books ? h("div", {}, h("h2", {}, "책 목록"), list("/books", "책 이름, 시리즈", (rows, load) => table(["책", "과정", "과목", "#문서", "#파일", "상태"], rows.map((b) => ({ go: () => edit(b, load), cells: [b.title, o.courses.find((c) => c.code === b.course)?.name || b.course, o.subjects.find((c) => c.code === b.subject)?.name || b.subject, n(b.items), b.files ? n(b.files) : h("span.soft", {}, "없음"), b.visible ? tag("보임", "ok") : tag("숨김")] }))), [["course", course], ["subject", subject]])) : null];
+      o.books ? card("문구", o.texts.map((t) => { const i = h("input", { value: t.value }); return h("div.row", {}, h("div.grow", {}, F(t.key, i)), can("editor") && h("button", { onclick: act(() => api("PUT", "/store/text", { key: t.key, value: i.value }), "저장했어요") }, "저장")); })) : null];
   }],
   files: ["책 파일", filesPage],
   labels: ["책 이름표", async () => { const o = await api("GET", "/labels"); return [card("", h("p.soft", {}, "고객이 정체불명 책에 붙인 이름표예요. 승인하면 모든 고객의 책방에 반영돼요."), table(["제안한 이름", "분류", "고객", "상태", ""], o.rows.map((r) => [h("div", {}, r.title, h("div.soft.small", {}, "지금: " + (r.now_title || "없음"))), `${r.course_name || r.course} · ${r.subject_name || r.subject}`, r.login || "-", r.status === "open" ? tag("확인 전", "warn") : r.status === "done" ? tag("승인", "ok") : tag("거절"), r.status === "open" && can("editor") && h("div.row", {}, h("button.main", { onclick: act(async () => { await api("PUT", "/labels/" + r.id, { status: "done" }); show(); }, "승인했어요") }, "승인"), h("button", { onclick: act(async () => { await api("PUT", "/labels/" + r.id, { status: "no" }); show(); }, "거절했어요") }, "거절"))])))]; }],
@@ -270,7 +271,7 @@ async function filesPage() {
     const rows = o.rows.filter((r) => r.status === "wait"), ids = new Set(rows.map((r) => r.id));
     for (const [id, c] of cards) if (!ids.has(id)) { c.el.remove(); cards.delete(id); }
     for (const r of rows) { const old = cards.get(r.id); if (old && (old.ready || (!r.guess && !r.known))) continue; const c = make(r); if (old) { c.on.checked = old.on.checked; old.el.replaceWith(c.el); } else listEl.append(c.el); cards.set(r.id, c); }
-    info.textContent = `파일이 연결된 문서 ${n(o.linked)}개 · 파일이 없는 문서 ${n(o.missing)}개 · 모두 ${size(o.bytes || 0)}`;
+    info.replaceChildren(o.linked ? h("a", { href: "#store/files" }, "연결된 책 보기") : "", `${o.linked ? " · " : ""}파일이 연결된 문서 ${n(o.linked)}개 · 파일이 없는 문서 ${n(o.missing)}개 · 모두 ${size(o.bytes || 0)}`);
     title.textContent = `확인할 파일 ${n(o.wait)}개`; bulk.hidden = !cards.size; if (!cards.size) all.checked = false; count();
     none.hidden = !!cards.size;
   }
@@ -293,7 +294,7 @@ async function show() {
   const btn = h("button", { "aria-expanded": "false", onclick: () => btn.setAttribute("aria-expanded", nav.classList.toggle("open")) }, "메뉴");
   $("root").replaceChildren(h("div.top", {}, "쌤 관리", btn), h("div.shell", {}, nav, main));
   try {
-    const parts = name === "account" ? await account(id) : await PAGES[key][1]();
+    const parts = name === "account" ? await account(id) : await PAGES[key][1](id);
     if (my === turn) main.replaceChildren(h("div.head", {}, h("h1", {}, name === "account" ? "고객 상세" : PAGES[key][0])), ...parts.flat(9).filter(Boolean));
   } catch (e) { if (my === turn && me) main.replaceChildren(h("p.bad", {}, e.message), h("button", { onclick: show }, "다시 불러오기")); }
 }

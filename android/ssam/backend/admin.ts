@@ -206,8 +206,8 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
     }
     case "GET /books/*/files": return reply({ rows: await bookFiles(num(id, 1, 1e9)) });
     case "GET /books": {
-      const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "";
-      const rows = await sql`select b.*,(select count(*) from ssam.items i where i.book_id=b.id)::int items,(select count(*) from ssam.items i where i.book_id=b.id and i.file_key is not null)::int files,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) order by b.id limit 30 offset ${off}`;
+      const { p, off } = page(url), q = like(url), c = url.searchParams.get("course") ?? "", s = url.searchParams.get("subject") ?? "", f = url.searchParams.get("file") ?? "";
+      const rows = await sql`select b.*,(select count(*) from ssam.items i where i.book_id=b.id)::int items,(select count(*) from ssam.items i where i.book_id=b.id and i.file_key is not null)::int files,count(*) over()::int total from ssam.books b where (b.title ilike ${q} or b.series ilike ${q}) and (${c}='' or b.course=${c}) and (${s}='' or b.subject=${s}) and (${f}='' or (${f}='yes')=exists(select 1 from ssam.items i where i.book_id=b.id and i.file_key is not null)) order by b.id limit 30 offset ${off}`;
       return reply({ rows, page: p, total: rows[0]?.total ?? 0 });
     }
     case "PUT /books/*": {

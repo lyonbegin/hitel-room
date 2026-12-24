@@ -104,6 +104,7 @@ eq((await adm("POST", "/files/confirm", { rows: [g(m3.id, { course: "" })] })).s
 eq((await adm("POST", "/files/confirm", { rows: [g(m1.id), g(m2.id), g(m4.id, { subject: "sci", course: "m21", mood: "sheet", title: "고친 이름" })] })).o.n, 3, "확인");
 const after = (await a("GET", "/v1/shelf")).o, nb = after.books.filter((x: any) => x[1] === "개념원리 공통수학1"); eq([nb.length, after.items.filter((x: any) => x[1] === nb[0][0]).length], [1, 2], "본책과 정답이 한 권으로"); eq(after.books.find((x: any) => x[1] === "고친 이름")[3], "sci", "고친 분류로 저장");
 eq((await adm("GET", `/books/${nb[0][0]}/files`)).o.rows.filter((x: any) => x.url).length, 2, "책 상세의 파일");
+const on = (await adm("GET", "/books?file=yes")).o, off = (await adm("GET", "/books?file=no")).o, every = (await adm("GET", "/books")).o.total; eq([on.rows.length > 0 && on.rows.every((x: any) => x.files > 0), off.rows.every((x: any) => x.files === 0), on.total + off.total === every], [true, true, true], "파일이 연결된 책만 보기");
 const again = await up(`쎈 중2-1 새 판_${doc}.pdf`, pdf(1200)); eq([again.end.status, again.end.note.includes("이미 다른 파일")], ["wait", true], "이미 파일이 있는 문서"); await adm("POST", "/files/confirm", { rows: [{ id: again.id }] }); eq([store.has(`books/${doc}/${k1.id}.pdf`), store.has(`books/${doc}/${again.id}.pdf`)], [false, true], "바꾸면 옛 파일은 지움");
 eq((await adm("POST", "/files/drop", { ids: [m3.id, half.id, m1.id] })).o.n, 2, "빼기"); eq([store.has(`books/${m3.doc}/${m3.id}.pdf`), store.has(`books/${m1.doc}/${m1.id}.pdf`)], [false, true], "연결한 파일은 그대로");
 // 터미널 프로그램을 진짜로 돌려 본다
