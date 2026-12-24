@@ -77,7 +77,7 @@ class FaceCamera(private val context:Context,private val listener:Listener) {
     fun use(front:Boolean,mask:Boolean)=gl.post{if(this.front!=front||this.mask!=mask){this.front=front;this.mask=mask;if(wanted)restart()}}
     fun preview(s:Surface?,w:Int=0,h:Int=0)=gl.post{
         if(s==null||s!==screenKey){screen?.let{current(idle);EGL14.eglDestroySurface(egl,it.surface)};screen=null;screenKey=null}
-        if(s!=null&&!closed){val t=screen;if(t!=null){t.w=w;t.h=h} else if(s.isValid)runCatching{screen=Target(window(s),w,h);screenKey=s}}
+        if(s!=null&&!closed){val t=screen;if(t!=null){t.w=w;t.h=h} else if(s.isValid)runCatching{screen=Target(window(s),w,h);screenKey=s}.onFailure{Log.w(TAG,"preview",it)}}
     }
     /** Starts, or restarts, the encoder for what the customer's browser can show. */
     fun encode(codec:String)=gl.post{

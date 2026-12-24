@@ -67,10 +67,10 @@ class LinkTest {
         assertTrue("sound",LinkCall.sounding)
         compose.runOnUiThread{LinkCall.accept()}
         until("connected",60000){LinkCall.state?.joined!=0L&&LinkCall.state?.stage==LinkStage.LIVE};until("camera",30000){LinkCall.state?.live==true}
-        shot("call-live");Log.i("LinkTest","LIVE")
-        until("customer's face",90000){LinkCall.state?.theirs==true&&LinkCall.picture!=null};SystemClock.sleep(2500);shot("call-both")
+        repeat(3){n->SystemClock.sleep(1500);shot("call-live-$n")};Log.i("LinkTest","LIVE")
+        until("customer's face",90000){LinkCall.state?.theirs==true&&LinkCall.picture!=null};repeat(4){n->SystemClock.sleep(2500);shot("call-both-$n")}
         until("customer hides",60000){LinkCall.state?.theirs==false}
-        inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);Log.i("LinkTest","BEHIND");SystemClock.sleep(12000)
+        inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);Log.i("LinkTest","BEHIND");SystemClock.sleep(22000)
         assertEquals(LinkStage.LIVE,LinkCall.state?.stage);assertTrue(LinkCall.state?.live==true)
         compose.runOnUiThread{LinkCall.hang()};Log.i("LinkTest","HUNG")
         until("record",20000){store.state.records.any{it.id=="link-$id"&&it.status=="상담 완료"}}

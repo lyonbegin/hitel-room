@@ -21,7 +21,7 @@ try {
   let m = await flow(); check('폰 얼굴과 소리가 크롬에 나옴', m.w > 100 && m.h > m.w && m.fps > 3 && m.sound > 50, JSON.stringify(m)); await p.screenshot({ path: 'chrome-live.png' });
   await p.click('#cam'); await p.click('#mask'); await p.waitForFunction(() => !document.querySelector('#me').hidden || /가면을 쓸 수 없/.test(document.querySelector('#say').innerText), null, { timeout: 60000 });
   await sleep(4000); const on = await p.locator('#me').isVisible(); check('손님 가면', on); await p.screenshot({ path: 'chrome-mask.png' }); if (!on) { await p.click('#cam'); await p.click('#face'); }
-  await sleep(6000); await p.click('#cam');
+  await sleep(18000); await p.click('#cam');
   await until('BEHIND'); await sleep(4000); m = await flow(); check('SSAI 가 가려져도 통화 유지', m.fps > 3, JSON.stringify(m));
   await step('over'); check('폰이 끊으면 끝남', true);
   await sleep(5000); await p.click('#again'); await step('miss'); await p.fill('#contact', '010-1234-5678'); await p.fill('#text', '내일 커트 예약하고 싶어요'); await p.click('#send'); await step('sent'); check('거절하면 메모를 남김', true);
