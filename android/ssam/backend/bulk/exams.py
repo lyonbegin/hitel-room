@@ -1,5 +1,5 @@
 # ---- 학교 족보 한꺼번에 올리기. 원본 DB와 PDF는 읽기만 한다. 앞에는 bulk.py의 공통 부분(ask, say, stop, tidy)이 붙는다
-import hashlib,random,sqlite3,time
+import hashlib,random,sqlite3
 from collections import Counter,defaultdict
 from pathlib import Path
 DB=r'D:\SSAM_DB\ssam.sqlite'
@@ -10,7 +10,27 @@ def ident(v):
     if isinstance(v,float) and v.is_integer():v=int(v)
     return str('' if v is None else v).strip()
 def big(n):return '%.1fTB'%(n/1e12) if n>=1e12 else '%.1fGB'%(n/1e9) if n>=1e9 else '%.0fMB'%(n/1e6) if n>=1e6 else '%.0fKB'%(n/1e3)
-def read(path):
+def scan(dirs,enough=0):
+    """PDF를 찾는다. 파일 이름이 시험 번호다. 시험 삼아 올릴 때는 필요한 만큼만 찾고 멈춘다"""
+    files=[];t=time.time()
+    for d in dirs:
+        if not os.path.isdir(d):say('  [주의] 폴더가 없거나 연결되지 않았어요: '+d);continue
+        todo=[d]
+        while todo:
+            at=todo.pop()
+            try:
+                with os.scandir(at) as l:
+                    for f in l:
+                        if f.is_dir(follow_symlinks=False):todo.append(f.path);continue
+                        if not f.name.lower().endswith('.pdf'):continue
+                        no=f.name[:-4].strip()
+                        files.append(([no] if no.isdigit() else [no,os.path.basename(at)]+re.findall(r'\d{5,}',f.name),f.path,f.stat().st_size))
+                        if enough and len(files)>=enough:return files
+                        if time.time()-t>3:t=time.time();say('  PDF %d개 찾음…'%len(files))
+            except OSError as e:say('  [주의] 읽지 못한 폴더: %s (%s)'%(at,e))
+    return files
+def look(path,nos,count):
+    """시험 번호로 DB에 물어본다. 번호 색인이 없는 표만 한 번 훑는다"""
     try:
         c=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=30);c.text_factory=lambda b:b.decode('utf-8','replace')
         cols=lambda t:[r[1] for r in c.execute('pragma table_info("%s")'%t)]
@@ -18,34 +38,25 @@ def read(path):
         if not have:stop('DB에 시험지 표(readflow_exam)가 없어요. 있는 표: '+', '.join(r[0] for r in c.execute("select name from sqlite_master where type='table'")))
         miss=[k for k in NEED if k not in have]
         if miss:stop('DB의 칸이 인수인계서와 달라요. 아무것도 올리지 않았어요.\n없는 칸: %s\n실제 칸: %s\n이 글을 개발 대화에 올려 주세요.'%(', '.join(miss),', '.join(have)))
-        exams={};t=time.time();cap=int(os.environ.get('SSAM_LIMIT') or 0) and 20000
-        say('  DB 크기 %s · 시험지를 읽는 중이에요%s'%(big(os.path.getsize(path)),' (시험 삼아 올릴 때는 앞 2만 개만 봐요)' if cap else ''))
-        for r in c.execute('select %s from readflow_exam%s'%(','.join('"%s"'%k for k in NEED),' limit %d'%cap if cap else '')):
-            exams[ident(r[0])]=dict(zip(NEED,r))
-            if time.time()-t>3:t=time.time();say('  시험지 %d개 읽음…'%len(exams))
-        out={}
-        o=cols('readflow_pdf_output');want=['exam_no','status','pdf_path','pdf_bytes','pdf_sha256']
-        if o:
-            say('  PDF 변환 기록을 읽는 중이에요…');t=time.time()
-            for r in c.execute('select %s from readflow_pdf_output'%','.join('"%s"'%k if k in o else 'null' for k in want)):
-                if not cap or ident(r[0]) in exams:out[ident(r[0])]=dict(zip(want,r))
-                if time.time()-t>3:t=time.time();say('  변환 기록 %d개 읽음…'%len(out))
-        c.close();return exams,out
+        def pick(table,want,has,nos):
+            sql='select %s from %s'%(','.join('"%s"'%k if k in has else 'null' for k in want),table);got={};t=time.time()
+            quick='SCAN' not in ' '.join(str(r[-1]) for r in c.execute('explain query plan '+sql+' where exam_no in (?,?)',('1','2')))
+            if not quick:
+                say('  %s 표에는 번호 색인이 없어서 한 번 훑어요. 조금 걸려요.'%table);need=set(nos)
+                for n,r in enumerate(c.execute(sql),1):
+                    if ident(r[0]) in need:got[ident(r[0])]=dict(zip(want,r))
+                    if time.time()-t>3:t=time.time();say('  %d개 살펴봄…'%n)
+                return got
+            for i in range(0,len(nos),250):
+                some=nos[i:i+250];keys=some+[int(x) for x in some if x.isascii() and x.isdigit() and str(int(x))==x and len(x)<19]
+                for r in c.execute(sql+' where exam_no in (%s)'%','.join('?'*len(keys)),keys):got[ident(r[0])]=dict(zip(want,r))
+                if time.time()-t>3:t=time.time();say('  %d/%d개 물어봄…'%(min(i+250,len(nos)),len(nos)))
+            return got
+        exams=pick('readflow_exam',NEED,have,nos);o=cols('readflow_pdf_output')
+        out=pick('readflow_pdf_output',['exam_no','status','pdf_path','pdf_bytes','pdf_sha256'],o,sorted(exams)) if 'exam_no' in o else {}
+        all_=c.execute('select count(*) from readflow_exam').fetchone()[0] if count else len(exams)
+        c.close();return exams,out,all_
     except sqlite3.Error as e:stop('DB를 읽지 못했어요: %s\n수집·변환 프로그램이 켜져 있으면 끄고 다시 해 주세요.'%e)
-def scan(dirs,known):
-    files=defaultdict(list);n=0
-    for d in dirs:
-        if not os.path.isdir(d):say('  [주의] 폴더가 없거나 연결되지 않았어요: '+d);continue
-        for at,_,names in os.walk(d):
-            for f in names:
-                if not f.lower().endswith('.pdf'):continue
-                p=os.path.join(at,f);no=f[:-4]
-                if no not in known:no=os.path.basename(at) if os.path.basename(at) in known else next((x for x in re.findall(r'\d{5,}',f) if x in known),'')
-                try:files[no].append((p,os.path.getsize(p)))
-                except OSError:files[''].append((p,0))
-                n+=1
-                if n%5000==0:say('  PDF %d개 찾는 중…'%n)
-    return files,n
 norm=lambda p:os.path.normcase(os.path.abspath(p))
 def same(l):
     def h(p):
@@ -85,12 +96,19 @@ def main():
         except EOFError:db=''
         if not os.path.isfile(db):stop('DB 파일을 찾지 못했어요.')
     dirs=[d for d in (os.environ.get('SSAM_PDF') or '').split('|') if d] or DIRS
-    say('DB 읽는 중: '+db);exams,out=read(db);say('  시험지 %d개'%len(exams))
-    say('PDF 찾는 중: '+', '.join(dirs));files,n=scan(dirs,exams);say('  PDF %d개'%n)
-    ready=[];why=Counter()
+    limit=int(os.environ.get('SSAM_LIMIT') or 0)
+    say('PDF 찾는 중: '+', '.join(dirs));found=scan(dirs,limit and max(200,limit*20));n=len(found);say('  PDF %d개%s'%(n,' (시험 삼아 올리는 거라 여기까지만 찾았어요)' if limit else ''))
+    if not n:stop('PDF를 하나도 찾지 못했어요.')
+    say('파일 이름의 시험 번호로 DB에 물어보는 중: '+db);exams,out,all_=look(db,sorted({x for f in found for x in f[0]}),not limit);say('  DB에서 찾은 시험지 %d개'%len(exams))
+    files=defaultdict(list);ready=[];why=Counter()
+    for ids,p,s in found:
+        no=next((x for x in ids if x in exams),None)
+        if no:files[no].append((p,s))
+        else:why['DB에 없는 번호']+=1
+    if all_>len(files):why['PDF 없음']=all_-len(files)
     for no,e in exams.items():
         l=files.get(no);o=out.get(no)
-        if not l:why['PDF 없음']+=1;continue
+        if not l:continue
         if o and BAD.search(str(o['status'] or '')):why['변환이 덜 됨']+=1;continue
         if len(l)>1:
             if not same(l):why['번호는 같고 내용이 다름']+=1;continue
@@ -101,13 +119,12 @@ def main():
     total=sum(r[2] for r in ready)
     say('\n올릴 수 있는 시험지 %d개, 모두 %s'%(len(ready),big(total)))
     for k,v in why.most_common():say('  올리지 않음 · %s: %d개'%(k,v))
-    ask('/v1/bulk/exams/pc',{'exams':len(exams),'pdfs':n,'ready':len(ready),'bytes':total,'skip':dict(why)})
+    if not limit:ask('/v1/bulk/exams/pc',{'exams':all_,'pdfs':n,'ready':len(ready),'bytes':total,'skip':dict(why)})
     if not ready:stop('올릴 시험지가 없어요.')
-    limit=int(os.environ.get('SSAM_LIMIT') or 0)
     # 시험 삼아 올릴 때는 시험지가 가장 많은 학교 것을 고른다. 앱에서 한 학교로 확인할 수 있다
     school=lambda r:str(exams[r[0]]['school'])
     if limit:
-        top=Counter(map(school,ready)).most_common(1)[0][0];ready=[r for r in ready if school(r)==top][:limit];say('이번에는 %s 시험지 %d개만 올려요.'%(top,len(ready)))
+        m=Counter(map(school,ready));ready=sorted(ready,key=lambda r:(-m[school(r)],school(r)))[:limit];say('이번에는 %d개만 올려요: %s'%(len(ready),', '.join(dict.fromkeys(map(school,ready)))))
     elif sys.stdin.isatty():
         try:
             if input('\n모두 올릴까요? 올리려면 Enter, 그만두려면 n을 누르세요. ').strip().lower().startswith('n'):stop('올리지 않았어요.')
