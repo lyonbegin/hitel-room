@@ -1,7 +1,7 @@
-// hitel-relay: 하이텔 방 연결 서버 + SSAI 내 링크.
+// FILE: SSAI 서버는 server.tsx, hitel-relay 는 relay.tsx
 // 코드는 lyonbegin/hitel-room 의 정해진 커밋에서 받고, 지문이 맞을 때만 실행한다. 원본: android/ssai/relay/
 const COMMIT = "@@COMMIT", SHA256 = "@@SHA";
-const path = "lyonbegin/hitel-room@@AT" + COMMIT + "/android/ssai/relay/index.tsx";
+const path = "lyonbegin/hitel-room@@AT" + COMMIT + "/android/ssai/relay/@@FILE";
 const places = ["https://raw.githubusercontent.com/" + path.replace("@", "/"), "https://cdn.jsdelivr.net/gh/" + path];
 let code = "";
 for (let n = 0; !code; n++) {

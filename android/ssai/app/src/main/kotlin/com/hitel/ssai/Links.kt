@@ -33,7 +33,7 @@ data class LinkLog(val id:String="",val link:String="",val title:String="",val l
 
 /** What can be decided without a phone. */
 object LinkTalk {
-    const val HOME="https://hitel-relay-production.up.railway.app"
+    const val HOME="https://ssai-production.up.railway.app"
     val cameras=linkedMapOf("face" to "내 얼굴","mask" to "가면 쓴 얼굴","back" to "뒤 카메라 (시술·물건)")
     val languages=linkedMapOf("auto" to "손님 휴대폰 언어대로","ko" to "한국어","en" to "영어","vi" to "베트남어","ja" to "일본어","zh" to "중국어")
     /** Told to the customer once, before anything they say is recognised. */
@@ -57,7 +57,7 @@ object LinkTalk {
     }
 }
 
-/** The app's side of hitel-relay. The owner is known by a secret that is made on this phone and never shown. */
+/** The app's side of the SSAI server. The owner is known by a secret that is made on this phone and never shown. */
 object LinkCenter {
     private const val TAG="SsaiLink"
     /** Tests point this at a relay of their own. */

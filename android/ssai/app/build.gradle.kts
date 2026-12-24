@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.9.0-native"
+        versionCode = 15
+        versionName = "0.9.1-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

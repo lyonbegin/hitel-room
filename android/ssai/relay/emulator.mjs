@@ -4,7 +4,9 @@ import http from 'node:http';
 const { chromium } = createRequire(process.env.PW)('playwright-core');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => execSync('adb logcat -d -s LinkTest:I').toString();
 http.createServer((q, r) => { q.resume(); r.end('{}'); }).listen(4801);
-const relay = spawn('bun', ['index.tsx'], { env: { ...process.env, PORT: 4800, SSAI_DATABASE_URL: 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_PUSH_URL: 'http://localhost:4801' }, stdio: 'inherit' });
+const up = (file, env) => spawn('bun', [file], { env: { ...process.env, ...env }, stdio: 'inherit' });
+const relay2 = up('relay.tsx', { PORT: 4799, SSAI_SERVER: 'http://localhost:4800', SSAI_PUSH_URL: 'http://localhost:4801' });
+const relay = up('server.tsx', { PORT: 4800, SSAI_RELAY: 'http://localhost:4799', SSAI_DATABASE_URL: 'postgres://postgres@127.0.0.1:5544/postgres' });
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, x); };
 const until = async (s, n = 240) => { for (let i = 0; i < n; i++) { if (log().includes(s)) return log(); await sleep(500); } throw new Error('폰이 ' + s + ' 까지 가지 못함'); };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + process.env.FACE, '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
@@ -25,4 +27,4 @@ try {
   await sleep(5000); await p.click('#again'); await step('miss'); await p.fill('#contact', '010-1234-5678'); await p.fill('#text', '내일 커트 예약하고 싶어요'); await p.click('#send'); await step('sent'); check('거절하면 메모를 남김', true);
   await until('DONE');
 } catch (e) { check('시험 중단', false, e.message.slice(0, 300)); await p.screenshot({ path: 'chrome-fail.png' }); }
-await b.close(); relay.kill(); process.exit(bad ? 1 : 0);
+await b.close(); relay.kill(); relay2.kill(); process.exit(bad ? 1 : 0);

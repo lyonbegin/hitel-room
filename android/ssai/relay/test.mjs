@@ -6,14 +6,15 @@ const { chromium } = createRequire(process.env.PW ?? import.meta.url)('playwrigh
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), OUT = process.env.OUT ?? '/tmp/ssai-shots';
 (await import('node:fs')).mkdirSync(OUT, { recursive: true });
 const pushes = []; http.createServer((q, r) => { let b = ''; q.on('data', (x) => (b += x)); q.on('end', () => { pushes.push(JSON.parse(b).message); r.end('{}'); }); }).listen(4801);
-const PORT = 4800, URL0 = 'http://localhost:' + PORT, env = { ...process.env, PORT, SSAI_DATABASE_URL: process.env.DB ?? 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_PUSH_URL: 'http://localhost:4801', SSAI_RING_MS: 6000, STUN_URLS: 'stun:127.0.0.1:3478' };
-let relay; const boot = async () => { relay = spawn('bun', [new URL('index.tsx', import.meta.url).pathname], { env, stdio: ['ignore', 'inherit', 'inherit'] }); for (let i = 0; i < 50; i++) { try { if ((await fetch(URL0 + '/health')).ok) return; } catch {} await sleep(100); } };
+const RP = 4799, relay2 = spawn('bun', [new URL('relay.tsx', import.meta.url).pathname], { env: { ...process.env, PORT: RP, SSAI_SERVER: 'http://localhost:4800', SSAI_PUSH_URL: 'http://localhost:4801', STUN_URLS: 'stun:127.0.0.1:3478' }, stdio: ['ignore', 'inherit', 'inherit'] });
+const PORT = 4800, URL0 = 'http://localhost:' + PORT, env = { ...process.env, PORT, SSAI_DATABASE_URL: process.env.DB ?? 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_RELAY: 'http://localhost:' + RP, SSAI_RING_MS: 6000, STUN_URLS: 'stun:127.0.0.1:3478' };
+let relay; const boot = async () => { relay = spawn('bun', [new URL('server.tsx', import.meta.url).pathname], { env, stdio: ['ignore', 'inherit', 'inherit'] }); for (let i = 0; i < 50; i++) { try { if ((await fetch(URL0 + '/health')).ok) return; } catch {} await sleep(100); } };
 await boot();
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, x); };
 const S = 'a'.repeat(40), S2 = 'b'.repeat(40);
 const api = async (m, p, b, s = S, h = {}) => { const r = await fetch(URL0 + p, { method: m, headers: { authorization: 'Bearer ' + s, 'x-real-ip': String(Math.random()), ...h }, body: b && JSON.stringify(b) }); return { code: r.status, ...(await r.json()) }; };
 const last = async (t, after) => { for (let i = 0; i < 100; i++) { const p = pushes.slice(after).find((x) => x.data.type === t); if (p) return p; await sleep(50); } };
-const health = await api('GET', '/health'); check('DB와 푸시 준비', health.ssai.db && health.ssai.push, JSON.stringify(health));
+await sleep(1500); let health = await api('GET', '/health'); if (!health.ssai.push) { await sleep(5200); health = await api('GET', '/health'); } check('DB와 푸시 준비', health.ssai.db && health.ssai.push, JSON.stringify(health));
 check('등록 전에는 거절', (await api('GET', '/ssai/links')).code === 404 && (await api('GET', '/ssai/links', null, 'short')).code === 401);
 await api('POST', '/ssai/owner', { name: '하늘미용실 <b>', token: 'tok1' }); await api('POST', '/ssai/owner', { name: '다른 가게', token: 'tok2' }, S2);
 const a = (await api('POST', '/ssai/links', { title: '인스타그램', camera: 'mask' })).link; check('링크 만들기', /^[a-z2-7]{8}$/.test(a?.code) && a.camera === 'mask' && a.hours === null, JSON.stringify(a));
@@ -58,4 +59,5 @@ try {
   const r1 = await api('POST', '/ssai/call', { code: c2.code, lang: 'en' }); relay.kill('SIGKILL'); await sleep(300); await boot(); await api('GET', '/health'); check('다시 시작해도 링크와 기록이 남음', (await api('GET', '/ssai/links')).links.length === 1 && (await api('GET', '/ssai/calls?since=0')).calls.find((c) => c.id === r1.call)?.state === 'missed');
   let hits = []; for (let i = 0; i < 8; i++) hits.push((await api('POST', '/ssai/call', { code: 'aaaaaaaa' }, S, { 'x-real-ip': '9.9.9.9' })).code); check('연달아 걸면 막음', hits.at(-1) === 429, hits.join());
 } catch (x) { check('시험 중단', false, x.stack.slice(0, 500)); }
-await b.close(); relay.kill(); console.log(bad ? bad + ' failed' : 'ALL OK'); process.exit(bad ? 1 : 0);
+{ const r = await fetch('http://localhost:' + RP + '/ssai/push', { method: 'POST', headers: { 'x-ssai-sign': 'AAAA' }, body: JSON.stringify({ at: Date.now(), token: 'tok1', data: {}, seconds: 5 }) }); check('서명 없는 푸시는 거절', r.status === 401); const h = await fetch('http://localhost:' + RP + '/s/aaaaaaaaaaaa'); check('원래 연결 서버는 그대로', h.status === 200); }
+await b.close(); relay.kill(); relay2.kill(); console.log(bad ? bad + ' failed' : 'ALL OK'); process.exit(bad ? 1 : 0);

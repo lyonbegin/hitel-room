@@ -1,7 +1,10 @@
 // ---- SSAI: 내 링크로 걸려 오는 영상 상담 ----
 // 링크와 통화 기록만 DB(ssai_ 표)에 둔다. 영상과 소리는 손님과 폰 사이에서만 오가고 여기를 지나가지 않는다.
 const SQLClient = (Bun as any).SQL;
+/** 쉬던 연결이 하필 그때 끊기면 한 번 더 보낸다. 같은 알림이 두 번 가도 폰은 한 번만 울린다. */
+const twice = (url: string, o: any) => fetch(url, o).catch((e) => { if (e.name === "TimeoutError") throw e; return fetch(url, o); });
 const ssai = (() => {
+  const RELAY = env.SSAI_RELAY ?? "https://hitel-relay-production.up.railway.app";
   const RING = Number(env.SSAI_RING_MS ?? 40_000), ABC = "abcdefghijklmnopqrstuvwxyz234567";
   const LANGS = ["auto", "ko", "en", "vi", "ja", "zh"], CAMERAS = ["face", "mask", "back"];
   const client = (tls: any) => new SQLClient(env.SSAI_DATABASE_URL, { max: 4, idleTimeout: 60, connectionTimeout: 10, tls });
@@ -29,44 +32,52 @@ const ssai = (() => {
       await db`create index if not exists ssai_links_owner on ssai_links(owner)`;
       await db`create table if not exists ssai_calls (id text primary key, link text not null references ssai_links(code) on delete cascade, owner text not null references ssai_owners(id) on delete cascade, key text not null, lang text not null default 'ko', state text not null default 'ringing', contact text not null default '', message text not null default '', began timestamptz not null default now(), answered timestamptz, ended timestamptz, edited timestamptz not null default now())`;
       await db`create index if not exists ssai_calls_owner on ssai_calls(owner, edited)`;
+      await db`create table if not exists ssai_server (id int primary key, secret text not null, public text not null)`;
+      await own_key();
       // 서버가 다시 시작되면 울리던 전화는 끝난 것이다.
       await db`update ssai_calls set state = case state when 'ringing' then 'missed' else 'ended' end, ended = now(), edited = now() where state in ('ringing', 'answered')`;
       return true;
     })().catch((e: any) => { console.error("SSAI 표 준비 실패:", e.message); made = null; return false; }));
   };
 
-  // ---- 푸시 ----
-  let account: any = null;
-  try { account = env.FIREBASE_SERVICE_ACCOUNT ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT) : null; } catch { console.error("FIREBASE_SERVICE_ACCOUNT 형식이 올바르지 않습니다"); }
-  let pass = { until: 0, token: "" };
-  async function pushPass() {
-    if (Date.now() < pass.until) return pass.token;
-    const now = Math.floor(Date.now() / 1000), b = (o: any) => Buffer.from(JSON.stringify(o)).toString("base64url");
-    const claim = b({ alg: "RS256", typ: "JWT" }) + "." + b({ iss: account.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 });
-    const jwt = claim + "." + createSign("RSA-SHA256").update(claim).sign(account.private_key, "base64url");
-    const res = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }), signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error("Google 인증 HTTP " + res.status);
-    const o: any = await res.json();
-    pass = { until: Date.now() + (o.expires_in - 600) * 1000, token: o.access_token };
-    return pass.token;
+  // ---- 푸시와 TURN: 열쇠는 hitel-relay 에만 있다. 여기서는 서명한 부탁만 보낸다. ----
+  let signer: { key: CryptoKey; pub: string } | null = null;
+  /** 이 서버의 서명 열쇠. 처음 한 번 만들어 DB에 두고, 공개 쪽만 /ssai/key 로 보여 준다. */
+  async function own_key() {
+    if (signer) return signer;
+    const pair: any = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]), b64 = async (f: "pkcs8" | "spki", k: CryptoKey) => Buffer.from(await crypto.subtle.exportKey(f, k)).toString("base64");
+    await db`insert into ssai_server (id, secret, public) values (1, ${await b64("pkcs8", pair.privateKey)}, ${await b64("spki", pair.publicKey)}) on conflict (id) do nothing`;
+    const row = (await db`select secret, public from ssai_server where id = 1`)[0];
+    return (signer = { key: await crypto.subtle.importKey("pkcs8", Buffer.from(row.secret, "base64"), "Ed25519", false, ["sign"]), pub: row.public });
   }
   /** 폰에 알린다. 보내지 못하면 false. 토큰이 죽었으면 지운다. */
   async function push(owner: string, token: string | null, data: Record<string, string>, seconds: number) {
     if (!token) return false;
     try {
-      const body = JSON.stringify({ message: { token, data, android: { priority: "HIGH", ttl: seconds + "s" } } });
-      if (env.SSAI_PUSH_URL) return (await fetch(env.SSAI_PUSH_URL, { method: "POST", body })).ok; // 시험용
-      if (!account) return false;
-      const res = await fetch("https://fcm.googleapis.com/v1/projects/" + account.project_id + "/messages:send", { method: "POST", headers: { authorization: "Bearer " + (await pushPass()), "content-type": "application/json" }, body, signal: AbortSignal.timeout(8000) });
-      if (res.ok) return true;
-      const why = await res.text();
-      console.error("푸시 실패 HTTP", res.status, why.match(/"errorCode":\s*"(\w+)"/)?.[1] ?? "");
-      if (res.status === 404 || why.includes("UNREGISTERED")) await db`update ssai_owners set token = null where id = ${owner} and token = ${token}`;
+      const body = JSON.stringify({ at: Date.now(), token, data, seconds });
+      const sign = Buffer.from(await crypto.subtle.sign("Ed25519", (await own_key()).key, Buffer.from(body))).toString("base64");
+      const res = await twice(RELAY + "/ssai/push", { method: "POST", headers: { "content-type": "application/json", "x-ssai-sign": sign }, body, signal: AbortSignal.timeout(12_000) });
+      const o: any = await res.json().catch(() => ({}));
+      if (res.ok && o.ok) return true;
+      console.error("푸시 실패 HTTP", res.status, o.error ?? "");
+      if (o.gone) await db`update ssai_owners set token = null where id = ${owner} and token = ${token}`;
     } catch (e: any) { console.error("푸시 실패:", e.message); }
     return false;
   }
-  let pushOk = !!env.SSAI_PUSH_URL;
-  if (account && !pushOk) pushPass().then(() => { pushOk = true; }, (e) => console.error("푸시 준비 실패:", e.message));
+  let seen = { until: 0, ok: false };
+  async function pushReady() {
+    if (Date.now() < seen.until) return seen.ok;
+    try { const o: any = await (await fetch(RELAY + "/health", { signal: AbortSignal.timeout(6000) })).json(); seen = { until: Date.now() + (o.push ? 300_000 : 5000), ok: o.push === true }; }
+    catch { seen = { until: Date.now() + 5000, ok: false }; }
+    return seen.ok;
+  }
+  let ice: { until: number; list: any[] } = { until: 0, list: [] };
+  async function iceServers() {
+    if (Date.now() < ice.until) return ice.list;
+    try { const o: any = await (await fetch(RELAY + "/__hitel/ice", { signal: AbortSignal.timeout(6000) })).json(); if (o.iceServers?.length) ice = { until: Date.now() + 600_000, list: o.iceServers }; }
+    catch (e: any) { console.error("TURN 정보를 받지 못함:", e.message); }
+    return ice.list.length ? ice.list : [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
+  }
 
   // ---- 지금 이어지는 전화 ----
   type Call = { id: string; owner: string; link: any; key: string; lang: string; state: string; guest: any; phone: any; ring?: any; leave: Record<string, any>; token: string | null };
@@ -129,7 +140,7 @@ const ssai = (() => {
       const token = cut(body.token, 1000) || null;
       if (token) await db`update ssai_owners set token = null where token = ${token} and id <> ${id}`;
       await db`insert into ssai_owners (id, name, token) values (${id}, ${cut(body.name, 40)}, ${token}) on conflict (id) do update set name = excluded.name, token = coalesce(excluded.token, ssai_owners.token), seen = now()`;
-      return json({ ok: true, push: pushOk });
+      return json({ ok: true, push: await pushReady() });
     }
     const me = (await db`select * from ssai_owners where id = ${id}`)[0];
     if (!me) return json({ error: "unknown" }, 404);
@@ -171,7 +182,7 @@ const ssai = (() => {
     if (path === "/ssai/test" && req.method === "POST") {
       const wait = Math.min(Math.max(Number(body.seconds) || 0, 0), 20);
       setTimeout(() => push(id, me.token, { type: "test", call: "test-" + word(8), title: "연습", lang: "ko" }, 30), wait * 1000);
-      return json({ ok: !!me.token && pushOk });
+      return json({ ok: !!me.token && (await pushReady()) });
     }
     return json({ error: "not found" }, 404);
   }
@@ -215,11 +226,12 @@ const ssai = (() => {
   }
 
   return {
-    ready, state: async () => ({ db: await ready(), push: pushOk, calls: calls.size }),
+    ready, state: async () => ({ db: await ready(), push: await pushReady(), calls: calls.size }),
     async fetch(req: Request, path: string, server: any): Promise<Response | undefined> {
       if (path === "/ssai/ws") return server.upgrade(req, { data: { code: "", ssai: true } as any }) ? undefined : new Response("websocket only", { status: 426 });
       if (path === "/ssai/link.js") return send(req, LINK_JS);
       if (!(await ready())) return json({ error: "not ready" }, 503);
+      if (path === "/ssai/key") return json({ key: signer!.pub });
       try {
         const m = path.match(/^\/v\/([a-z2-7]{8})\/?$/);
         if (m) return many(req, server, "v", 60) ? json({ error: "busy" }, 429) : await show(req, m[1]);
