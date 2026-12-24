@@ -4,6 +4,7 @@ import { SCHEMA, FILES } from "./schema";
 import { plant } from "./store";
 import { bucketOrigin, bucketOn, allow } from "./bucket";
 import { bulk } from "./bulk";
+import { hand } from "./hand";
 import { sweep, think } from "./files";
 import { app } from "./app";
 import { admin } from "./admin";
@@ -24,6 +25,7 @@ const server = Bun.serve({
       if (path === "/bulk.py" && req.method === "GET") return await bulk(req, path);
       if (!ready) throw new Stop(503, "준비 중이에요");
       url.pathname = path;
+      if (path === "/v1/hand/ai-key") return await hand(req, ip);
       if (path.startsWith("/v1/bulk/")) return await bulk(req, path);
       if (path.startsWith("/v1/")) return await app(req, path, ip);
       if (path.startsWith("/admin/api/")) return await admin(req, url, ip);

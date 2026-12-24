@@ -10,6 +10,7 @@
 | `admin.ts` | 관리자 API. 권한은 보기·편집·소유자, 바꾼 일은 모두 `audit_logs`에 남는다 |
 | `store.ts` | 책방 자료 |
 | `files.ts` | 책 파일: 문서 ID 연결, AI 자동 채우기, 확인 |
+| `hand.ts` | GitHub Secrets의 OpenAI 키를 한 번 넘겨받는다(`ssam-server-key.yml`) |
 | `bucket.ts` | 버킷에 바로 올리는 주소 만들기 |
 | `bulk.ts`, `bulk/` | 대량 올리기 명령이 받아 가는 파이썬 프로그램과 그 API |
 | `base.json` | 처음 한 번 심는 과목·과정·상황·코너 |

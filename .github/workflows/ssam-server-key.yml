@@ -1,0 +1,28 @@
+# GitHub Secrets의 OpenAI 키를 쌤 관리 서버에 한 번 넘긴다. 키는 화면과 파일에 남기지 않는다. 서버에 이미 키가 있으면 바꾸지 않는다
+name: SSAM server key
+on:
+  push:
+    branches: [feature/ssam-reader-20261223]
+    paths: ['.github/workflows/ssam-server-key.yml']
+permissions:
+  id-token: write
+jobs:
+  hand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Hand the key to the server
+        env:
+          KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY }}
+          TO: https://ssam-server-production.up.railway.app/v1/hand/ai-key
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] || { echo "::error::HITEL_PHOTO_OPENAI_API_KEY is empty"; exit 1; }
+          for i in $(seq 20); do
+            jwt=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=ssam-server" | jq -r .value)
+            echo "::add-mask::$jwt"
+            code=$(jq -nc '{key: env.KEY}' | curl -s -o out.json -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s' "$jwt") -H 'Content-Type: application/json' --data-binary @- "$TO" || true)
+            if [ "$code" = 200 ]; then echo "::notice::$(jq -c '{saved,model,openai}' out.json)"; exit 0; fi
+            echo "try $i: $code"; [ "$code" = 401 ] && [ "$i" -gt 12 ] && break; sleep 15
+          done
+          echo "::error::server answered $code"; exit 1

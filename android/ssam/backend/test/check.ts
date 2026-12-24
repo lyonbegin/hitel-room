@@ -22,6 +22,16 @@ eq((await adm("POST", "/setup", { code: "wrong", login: "boss", password: "test-
 eq((await adm("POST", "/setup", { code: SETUP, login: "boss", password: "test-pass-1" })).s, 200, "소유자 만들기");
 eq((await adm("POST", "/setup", { code: SETUP, login: "boss2", password: "test-pass-1" })).s, 409, "두 번은 안 됨");
 eq((await call("POST", "/admin/api/ai/key", {}, { cookie })).s, 403, "다른 사이트의 요청");
+// GitHub Secrets에서 키 넘겨받기: 이 저장소, 이 브랜치, 이 작업의 신분증만 통한다
+const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"]); seen.jwks.keys = [{ ...await crypto.subtle.exportKey("jwk", pair.publicKey), kid: "k1" }];
+const ref = "refs/heads/feature/ssam-reader-20261223", nowS = Math.floor(Date.now() / 1000), claims = { iss: "https://token.actions.githubusercontent.com", aud: "ssam-server", repository: "lyonbegin/hitel-room", ref, workflow_ref: "lyonbegin/hitel-room/.github/workflows/ssam-server-key.yml@" + ref, event_name: "push", nbf: nowS - 5, exp: nowS + 300 };
+const pass = async (x: object, head: object = {}) => { const e = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url"), t = e({ alg: "RS256", kid: "k1", ...head }) + "." + e({ ...claims, ...x }); return t + "." + Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, Buffer.from(t))).toString("base64url"); };
+const give = async (jwt: string, key = "sk-test-from-github-0001") => call("POST", "/v1/hand/ai-key", { key }, { authorization: "Bearer " + jwt }), good = await pass({});
+for (const [x, what] of [[{ repository: "other/repo" }, "다른 저장소"], [{ ref: "refs/heads/x" }, "다른 브랜치"], [{ workflow_ref: "x" }, "다른 작업"], [{ event_name: "pull_request" }, "다른 계기"], [{ aud: "x" }, "다른 받는 곳"], [{ exp: nowS - 5 }, "지난 신분증"]] as const) eq((await give(await pass(x))).s, 401, what);
+eq((await give(good.split(".").map((v, i) => i === 1 ? Buffer.from(JSON.stringify({ ...claims, exp: nowS + 9999 })).toString("base64url") : v).join("."))).s, 401, "고친 신분증"); eq((await give(await pass({}, { alg: "none" }))).s, 401, "서명 없는 신분증"); eq((await give("")).s, 401, "신분증 없음");
+const gave = await give(good); eq([gave.s, gave.o.saved, gave.o.openai, JSON.stringify(gave.o).includes("sk-")], [200, true, 200, false], "키 넘겨받기"); eq((await give(good, "sk-test-from-github-0002")).o.saved, false, "있는 키는 그대로");
+const ai0 = (await adm("GET", "/ai")).o; eq([ai0.keys[0].hint, ai0.set.default_on], ["…0001", false], "처음에는 앱에 안 내려감");
+await adm("DELETE", "/ai/key"); await adm("PUT", "/ai", { ...ai0.set, default_on: true });
 // 고객
 const a0 = phone("dev-a");
 eq((await a0("POST", "/v1/signup", { login: "Kim1", password: "short", name: "김" })).s, 400, "짧은 비밀번호");
