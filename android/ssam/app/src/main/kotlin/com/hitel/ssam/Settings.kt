@@ -193,7 +193,7 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
     var models by remember(k){mutableStateOf(emptyList<String>())}
     fun tell(text:String,ok:Boolean){note=text;good=ok}
     val maker=k.title.removePrefix("내 ")
-    OutlinedTextField(typed,{typed=it.take(400);note=""},Modifier.fillMaxWidth().testTag("key-input"),singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text(if(has)"다른 키로 바꾸기" else "$maker API 키")})
+    OutlinedTextField(typed,{val v=it.take(400);if(v!=typed){typed=v;note=""}},Modifier.fillMaxWidth().testTag("key-input"),singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text(if(has)"다른 키로 바꾸기" else "$maker API 키")})
     Muted13("키는 이 폰 안에 암호화해서 저장하고 ${maker}에 연결할 때만 써요.",Modifier.padding(vertical=8.dp))
     Btn("저장",Modifier.testTag("key-save")){
         val key=DeviceKey.clean(typed)
