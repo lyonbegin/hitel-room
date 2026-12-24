@@ -311,8 +311,8 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
         if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=8.dp),fontSize=14.sp,color=mute)
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Heart(vm,b)
-            if(!box)Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp,hair,RoundedCornerShape(12.dp)).clickable{buy()}.testTag("buy"),contentAlignment=Alignment.Center){Text("서점에서 찾기",fontSize=15.sp,fontWeight=FontWeight.Bold,color=ink)}
-            Box(Modifier.weight(1.2f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{if(pdf!=null)vm.makeMine(pdf) else ask=true}.testTag("make-mine"),contentAlignment=Alignment.Center){Text(if(pdf!=null)"새 책 열기" else "새 책 만들기",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)}
+            if(!box)Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp,hair,RoundedCornerShape(12.dp)).clickable{buy()}.testTag("buy"),contentAlignment=Alignment.Center){Text("책 구매",fontSize=16.sp,fontWeight=FontWeight.Bold,color=ink)}
+            Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{if(pdf!=null)vm.makeMine(pdf) else ask=true}.testTag("make-mine"),contentAlignment=Alignment.Center){Text(if(pdf!=null)"새 책 열기" else "새 책 만들기",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)}
         }
     }
 }
