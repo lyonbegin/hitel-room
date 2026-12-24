@@ -58,7 +58,7 @@ object FaceCaptions {
     private fun prefs(c:Context)=c.getSharedPreferences("ssai-call",Context.MODE_PRIVATE)
     /** What the recogniser needs besides a call: the program that follows the file, the folder and the key. */
     fun missing(c:Context)=when{
-        CallAi.key(c).isBlank()->"AI 연결 키가 필요합니다."
+        CallAi.key(c).isBlank()->"말을 글로 바꾸려면 OpenAI 키가 필요합니다. 설정 › AI에서 연결해 주세요."
         !RecordingStt.engineBundled(c)->"이 APK에는 녹음을 읽는 프로그램이 없습니다."
         OwnCalls.folder(c).isBlank()->"통화 녹음 폴더를 먼저 선택해 주세요."
         !CallAccessibilityService.isServiceConnected()->"접근성에서 SSAI를 켜야 녹음 버튼을 누를 수 있습니다."

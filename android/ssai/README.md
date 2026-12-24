@@ -14,17 +14,15 @@ Native minSdk 26, targetSdk 36, compileSdk 37.
 OpenUI runtime + Intelligent UI 1.3.1 are Maven dependencies; official source:
 https://github.com/thesysdev/openui/tree/main/examples/app-frameworks/jetpack-compose
 
-## Port
-- Four bottom tabs (홈, 액션, 받기, AI 크루); original 24 task entries, 17 categories/102 prompts, 13 settings categories, 12 inbound sectors and 29 crew templates as static JSON; native photo cards using existing project images.
-- Action opens the same Compose chat from the bottom tab and from home. The app verifies the SHA-256 of the original `ssam-v5.riv` asset at build time, then drives the bundled SSAM Reaction state machine from the composer.
-- OpenAI streams directly into the native OpenUI renderer. Conversations retain text, form state, follow-ups and pending retries. Attach up to three images, change reasoning effort, dictate a message or read a reply aloud. Device permissions and installed voice services affect availability.
-- Local example comparisons use the web demo's interaction pattern. Sorting, changes, selection, cancellation and simulated approval stay in the conversation. Links launch a browser or the system dialer. No purchase, booking, dispatch or third-party background search is performed.
-- Receive: phone-only paths, missed/always/scheduled/overnight checks, exact normalized telephone-number exceptions, explicit 1–9 crew assignments, 0 self-connect/message receipt without crews, visual SMS success/failure simulation and call end only after success. No keyword classification of callers.
-- Crew: 29 templates and custom work open Action. The model can revise an editable proposal. The owner confirms creation and can return to Receive with that crew selected. Features include owner-created profiles separate from public sample contacts; draft, education rules, private/public document paragraphs, PDF/TXT/MD text extraction up to 10 MB/80 PDF pages/120k chars, rights, deterministic tests, explicit publish, previous version recovery, pinned conversation version; pause/offline/clone/delete/record management. No model fine-tuning.
-- Individual record, human handoff/approval/registration/notification simulations, notes, local saved contacts and system dial intent.
-- Store: app-private JSON with explicit synchronous commit, no browser storage, no migration of web data. Room migration is deferred before production data. Never enter actual confidential test data.
-- Real call/SMS/DTMF/remote consultation, in-device Gallery inference and real third-party actions are deliberately NOT connected. `PhoneEngine` and `CrewEngine` are integration boundaries. Visual ARS operator-side preview is native; external browser consultation remains separately hosted and will require authenticated service/session links.
-- Differences from exact web parity: platform-native Material layout, partial locale translation, settings detail previews retained but no Android system control, native gallery/camera/recognizer/TTS, QR/share and remote URLs not generated until a real server exists. Existing web source is retained as reference. The existing media and pinned source photos.py are reused at build time; unavailable assets use a native blue card background. Python 3 and curl are required for the original photo packaging script.
+## Structure
+- Four tabs: 홈 (what to check, what was done, favors), 액션 (대화, 부탁, 스킬), 받기 (지금, 응대 세트, 기록), AI 크루 (우리 팀, 채용). `DeskPage` draws every header: tabs carry the menu button, everything inside them a back button. The menu, the settings and rehearsals hide the tabs.
+- `Shop` is what the owner writes once about the shop; `PhoneLine` is a set: one `SetRule` for each `Situation` of the day, the menu of matters, and people. `Switchboard.decide` is used by real calls and by the rehearsal alike.
+- Every call that was taken leaves a `Record` (the words) and a `WorkCard` (what is to be done). Rules fill the card at once; a cloud model improves it when one is chosen. Calendar and text messages are only prefilled, the owner saves and sends.
+- A question a crew could not answer waits on the card. The owner's answer becomes a document of that crew (`Crew.learn`).
+- `Favor` is a saved request with {blanks}; `Chat.dry` asks for a plan and can neither call nor tap. `SkillBook` keeps where a skill worked last and puts it aside after two failures instead of deleting it.
+- `Packs` prepares a trade: a set, crews that pass their own tests, and favors. `Move` brings data of version 0.7 along; the old state stays in the preferences as `before-0.8`.
+- `AiRoute`: the bundled default, or the owner's own key for OpenAI, Claude, Gemini or another address, stored by `DeviceKey` on the phone only. A chosen AI that fails is never replaced by another.
+- Market, sharing, accounts and usage need the server and are not shown yet.
 
 ## Phone calls
 
@@ -33,7 +31,7 @@ The app answers and places calls through Samsung's text call on Galaxy phones wi
 - `app/src/main/java/com/aicallagent` is the call engine from [MKtalk/AICallAgent](https://github.com/MKtalk/AICallAgent) at `222a3c2`, with this repository's `compat/aicallagent` overlays (`2ab0451`) applied and then modified for SSAI: the word game is gone, and what is said comes from `CallHost`. License and notice: `third_party/AICallAgent`.
 - `CallCenter` connects the engine to the switchboard, the crews and the chats. `CallTalk` and `CallDesk` hold the rules that need no phone and are unit tested.
 - A chat answer may end with a `//CALL {...}` line. The app removes it, shows the proposal in the chat, and dials only after the owner's yes to that proposal, typed or tapped.
-- Call model (Settings › AI models): GPT, or a `.litertlm` model on the phone. With an on-phone model the call transcript is not sent to OpenAI.
+- Call model (Settings › AI): one on the internet, or a `.litertlm` model on the phone. With an on-phone model the call transcript is not sent anywhere.
 - `app/src/main/java/app/hitel/speakeronly` is the owner's recording pipeline from `7fb7c68` with the mode-switch patches of `1f0f4c5`. On the owner's own voice calls `RecordButton` presses Samsung's record button, and the growing recording is turned into text in the `:recording_stt` process. Calls the AI holds never start it.
 - The recogniser sits behind `PcmRecognizer`; return another implementation from `create` to replace it. The current engine's program files are taken from the owner's earlier release by the owner-APK build step only, and its model ZIP is imported on the phone.
 - Nothing here has been verified against a real Samsung call in CI; the emulator only covers the app's own screens.
