@@ -214,7 +214,7 @@ class Navigation {
 private val sheetPages=setOf("line","rule","assignment","exception")
 // The sub-screens share these pieces.
 @Composable fun Page(title:String,nav:Navigation,content:@Composable ColumnScope.()->Unit){
-    DeskPage(title,nav,emptyList(),0,back=true){Column(Modifier.padding(top=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp),content=content)}
+    DeskPage(title,nav,emptyList(),0,back=true){Spaced(14.dp,content)}
 }
 @Composable fun Section(title:String,action:String="",onAction:()->Unit={}){
     Row(Modifier.padding(top=6.dp),verticalAlignment=Alignment.CenterVertically){

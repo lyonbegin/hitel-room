@@ -45,7 +45,7 @@ internal enum class Tone(val back:Color,val text:Color){BLUE(Color(0xffeef2ff),C
 /** A sub-screen with a back arrow and an optional chip on the right. */
 @Composable internal fun StudioPage(title:String,nav:Navigation,chip:String="",content:@Composable ColumnScope.()->Unit){
     DeskPage(title,nav,emptyList(),0,back=true,menu=false,right={if(chip.isNotEmpty()){Chip(chip);Spacer(Modifier.width(10.dp))}}){
-        Column(Modifier.padding(top=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+        Spaced(content=content)
     }
 }
 @Composable internal fun CrewContext(name:String,chip:String,tone:Tone=Tone.BLUE){
@@ -106,25 +106,25 @@ internal fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.assignments.any{it.cr
 @Composable fun CrewScreen(store:SsaiStore,crew:Crew,nav:Navigation,notify:(String)->Unit){
     val s=store.state;val p=crew.shown;var delete by remember{mutableStateOf(false)}
     fun save(c:Crew){store.update{it.putCrew(c)}}
-    val st=state(s,crew);val linked=s.lines.filter{l->l.partner==crew.id||l.assignments.any{it.crewId==crew.id}||l.exceptions.any{it.crewId==crew.id}}
+    val st=state(s,crew,CallPrefs.live(LocalContext.current));val linked=s.lines.filter{l->l.partner==crew.id||l.assignments.any{it.crewId==crew.id}||l.exceptions.any{it.crewId==crew.id}}
     val asked=s.cards.filter{it.crew==crew.id&&it.questions.isNotEmpty()}
     DetailPage(p.name.ifBlank{"새 크루"},nav,listOf("복사" to {val copy=Crew(draft=p.copy(name=p.name+" 복사"));save(copy);nav.back();nav.go("crew",copy.id)})+(if(crew.history.isEmpty())emptyList() else listOf("이전 버전" to {nav.go("review",crew.id)}))+listOf("삭제" to {delete=true})){
         DeskInfo(p.work)
         StateHead(st,crew.origin,when(st){
             ItemState.DRAFT->"이름과 맡길 일을 적어 주세요.";ItemState.TRY->"시험을 통과하면 일을 시작할 수 있습니다."
             ItemState.CHECK->if(asked.isNotEmpty())"대답하지 못한 질문이 있습니다. 답을 알려 주면 배웁니다." else "바꾼 내용이 아직 적용되지 않았습니다. 지금은 앞 버전으로 일합니다."
-            ItemState.OFF->if(!crew.active)"잠시 쉬고 있습니다." else "준비됐지만 맡은 전화가 없습니다. 응대 세트의 용건 메뉴에 연결해 주세요."
+            ItemState.OFF->if(!crew.active)"잠시 쉬고 있습니다." else "준비됐지만 맡은 전화가 없습니다. 응대 세트의 용건 메뉴에 연결해 주세요.".takeIf{linked.isEmpty()}?:"준비됐습니다. 받기에서 전화 응대를 켜면 일합니다."
             ItemState.ON->"전화가 오면 일합니다."
-        },when(st){ItemState.DRAFT->"이어서 채우기";ItemState.TRY->"시험하기";ItemState.CHECK->if(asked.isNotEmpty())"질문에 답하기" else "바꾼 내용 확인하기";ItemState.OFF->if(!crew.active)"다시 일 시키기" else "응대 세트에 연결하기";ItemState.ON->"잠시 쉬게 하기"}){
+        },when(st){ItemState.DRAFT->"이어서 채우기";ItemState.TRY->"시험하기";ItemState.CHECK->if(asked.isNotEmpty())"질문에 답하기" else "바꾼 내용 확인하기";ItemState.OFF->if(!crew.active)"다시 일 시키기" else if(linked.isEmpty())"응대 세트에 연결하기" else "받기로 가기";ItemState.ON->"잠시 쉬게 하기"}){
             when(st){
                 ItemState.DRAFT->nav.go("edit",crew.id);ItemState.TRY->nav.go("exam",crew.id);ItemState.CHECK->if(asked.isNotEmpty())nav.go("work",asked.first().id) else nav.go(if(crew.ready())"review" else "exam",crew.id)
-                ItemState.OFF->if(!crew.active)save(crew.copy(active=true)) else{nav.go("set",s.line().id);nav.go("assignment",s.line().id+"|crew:"+crew.id)};ItemState.ON->save(crew.copy(active=false))
+                ItemState.OFF->if(!crew.active)save(crew.copy(active=true)) else if(linked.isNotEmpty())nav.tab("receive") else{nav.go("set",s.line().id);nav.go("assignment",s.line().id+"|crew:"+crew.id)};ItemState.ON->save(crew.copy(active=false))
             }
         }
         NoteBox("수습 · 접수만\n용건과 연락처를 받고, 적어 둔 자료로 안내합니다. 예약 확정, 할인, 환불은 사장님이 합니다.")
         DeskHeading("내용")
         DeskCard{
-            DeskRow("소개와 첫인사",p.hello,{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("edit",crew.id)}
+            DeskRow("소개와 첫인사",s.shop.fill(p.hello),{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("edit",crew.id)}
             DeskRow("가르치기","규칙 ${p.rules.size}개",{DeskBadge(icon=SsaiIcons.Chat)}){nav.go("teach",crew.id)}
             DeskRow("자료","${p.docs.size}개 · 만료 ${p.docs.count{it.until.isNotBlank()&&it.until<LocalDate.now().toString()}}개",{DeskBadge(icon=SsaiIcons.Book)}){nav.go("materials",crew.id)}
         }
@@ -310,7 +310,6 @@ private const val demoLesson="금요일 저녁에는 여섯 명부터 꼭 제게
         Input("기대 답변에 포함할 문구",contains,{contains=it},placeholder="선택 사항")
         Select("기대하는 다음 행동",listOf("승인 요청","안내","확인 필요","차단","접수","추가 질문","확정"),want,{it}){want=it}
         Select("금지할 행동",listOf("확정","접수","승인 요청","안내","없음"),ban,{it}){ban=it}
-        Check("좌석 조회 장애",down){down=it}
         DeskButton("시험 추가 및 실행"){
             if(q.isBlank())notify("시험 질문을 적어 주세요.")
             else{run(p.copy(tests=p.tests+TestCase(q,want,if(ban=="없음")"" else ban,contains,down)));q="";contains=""}

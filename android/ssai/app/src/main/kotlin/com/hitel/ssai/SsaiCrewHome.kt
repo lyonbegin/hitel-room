@@ -133,17 +133,17 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
 }
 
 /** Whether a crew is at work, and what keeps it from working. */
-internal fun state(s:AppState,c:Crew)=when{
+internal fun state(s:AppState,c:Crew,live:Boolean)=when{
     c.shown.name.isBlank()||c.shown.work.isBlank()->ItemState.DRAFT
     c.live==null->ItemState.TRY
     !c.active->ItemState.OFF
     c.draft!=null||s.cards.any{it.crew==c.id&&it.questions.isNotEmpty()}->ItemState.CHECK
-    s.lines.none{l->l.partner==c.id||l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}}->ItemState.OFF
+    s.lines.none{l->l.partner==c.id||l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}}||!live->ItemState.OFF
     else->ItemState.ON
 }
 /** "우리 팀" */
 @Composable fun CrewsScreen(store:SsaiStore,nav:Navigation){
-    val state=store.state
+    val state=store.state;val on=CallPrefs.live(androidx.compose.ui.platform.LocalContext.current)
     DeskPage("AI 크루",nav,crewTabs(nav),0){
         if(state.crews.isEmpty())Column(Modifier.fillMaxWidth().padding(top=70.dp),horizontalAlignment=Alignment.CenterHorizontally){
             Box(Modifier.size(84.dp).background(Color(0xffedf3ff),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){Icon(SsaiIcons.Agent,null,Modifier.size(43.dp),tint=Blue)}
@@ -155,7 +155,7 @@ internal fun state(s:AppState,c:Crew)=when{
             DeskCard{state.crews.forEach{c->key(c.id){
                 val calls=state.records.count{it.crewId==c.id&&it.channel==Record.INCOMING}
                 DeskRow(c.shown.name.ifBlank{"새 크루"},c.shown.work+"\n받은 전화 ${calls}통 · 확인할 일 ${state.cards.count{it.crew==c.id&&it.open}}건",{DeskBadge(icon=SsaiIcons.Agent,size=48.dp)}){nav.go("crew",c.id)}
-                Chips{StateChip(state(state,c));Chip("수습 · 접수만",Tone.GRAY)};Spacer(Modifier.height(12.dp))
+                Chips{StateChip(state(state,c,on));Chip("수습 · 접수만",Tone.GRAY)};Spacer(Modifier.height(12.dp))
             }}}
             Spacer(Modifier.height(12.dp));DeskButton("크루 채용하기",icon=SsaiIcons.Add){nav.tab("create")}
         }

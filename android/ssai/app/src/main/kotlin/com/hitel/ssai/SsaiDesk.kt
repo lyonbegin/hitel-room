@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 private val Seam=Color(0xffe7ebf1)
 private val Quiet=Color(0xff586477)
 
+/** Set where the parts of a page already have space between them. */
+internal val LocalSpaced=compositionLocalOf{false}
+@Composable internal fun Spaced(gap:Dp=12.dp,content:@Composable ColumnScope.()->Unit){CompositionLocalProvider(LocalSpaced provides true){Column(Modifier.padding(top=16.dp),verticalArrangement=Arrangement.spacedBy(gap),content=content)}}
 /** Header, tabs and a scrolling body. */
 @Composable internal fun DeskPage(title:String,nav:Navigation,tabs:List<Pair<String,()->Unit>>,active:Int,
                                   back:Boolean=false,menu:Boolean=!back,link:Pair<String,()->Unit>?=null,right:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
@@ -60,7 +63,8 @@ private val Quiet=Color(0xff586477)
 }
 
 @Composable internal fun DeskHeading(title:String,link:String="",open:()->Unit={}){
-    Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=8.dp).heightIn(min=38.dp),verticalAlignment=Alignment.CenterVertically){
+    val close=LocalSpaced.current
+    Row(Modifier.fillMaxWidth().padding(top=if(close)10.dp else 20.dp,bottom=if(close)0.dp else 8.dp).heightIn(min=if(close)30.dp else 38.dp),verticalAlignment=Alignment.CenterVertically){
         Label(title,18f,750,modifier=Modifier.weight(1f))
         if(link.isNotEmpty())DeskLink(link,open)
     }

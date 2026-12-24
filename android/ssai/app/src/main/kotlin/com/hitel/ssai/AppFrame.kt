@@ -39,7 +39,7 @@ internal enum class ItemState(val label:String,val tone:Tone){DRAFT("준비 중"
 @Composable internal fun DetailPage(title:String,nav:Navigation,more:List<Pair<String,()->Unit>> = emptyList(),content:@Composable ColumnScope.()->Unit){
     var open by remember{mutableStateOf(false)}
     DeskPage(title,nav,emptyList(),0,back=true,right={if(more.isNotEmpty())IconTap(Lucide.More,"더 보기"){open=true}}){
-        Column(Modifier.padding(top=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+        Spaced(content=content)
     }
     if(open)Sheet("더 보기",{open=false}){more.forEach{(name,act)->ChoiceRow(name){open=false;act()}}}
 }

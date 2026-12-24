@@ -84,7 +84,7 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
     val speak=s.voice=="read"
     val status=when{
         hearing->"듣는 중";speak->"답변을 읽고 있어요";s.preparing->"사진 준비 중…"
-        busy->if(answer)"답변을 작성하고 있어요" else "생각 중…";failed->"전송 안 됨";else->"SSAI 체험판"
+        busy->if(answer)"답변을 작성하고 있어요" else "생각 중…";failed->"전송 안 됨";else->""
     }
     val canSend=!s.preparing&&(s.text.isNotBlank()||s.photos.isNotEmpty())
     val level=effortOptions.indexOfFirst{it.first==s.effort}.coerceAtLeast(0)
@@ -93,11 +93,11 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
             Box(Modifier.width(60.dp),contentAlignment=Alignment.Center){
                 if(!welcome&&s.voice.isEmpty())SsaiBuddy(pose,s.panel.isNotEmpty()||s.photos.isNotEmpty(),s.focus||s.text.isNotEmpty(),if(pose==0)40.dp else 46.dp)
             }
-            Text(status,Modifier.weight(1f),fontSize=12.sp,color=Color(0xff007561),lineHeight=15.sp)
+            Text(status,Modifier.weight(1f),fontSize=12.sp,color=Color(0xff294feb),lineHeight=15.sp)
             if(canScroll&&!hearing)IconButton(onClick=onBottom,modifier=Modifier.size(40.dp)){
                 Icon(Icons.Default.ArrowDownward,"맨 아래로",Modifier.size(28.dp).background(Color(0xfff3f5f7),CircleShape).padding(5.dp),tint=Ink)
             }
-            if(reading.isNotEmpty()&&!busy&&!hearing)TextButton(onClick={s.read(reading)},colors=ButtonDefaults.textButtonColors(contentColor=Color(0xff007561))){
+            if(reading.isNotEmpty()&&!busy&&!hearing)TextButton(onClick={s.read(reading)},colors=ButtonDefaults.textButtonColors(contentColor=Color(0xff294feb))){
                 Icon(Icons.Default.VolumeUp,null,Modifier.size(16.dp));Spacer(Modifier.width(5.dp));Text(if(speak)"중지" else "읽어 주기",fontSize=12.sp)
             }
         }
@@ -107,7 +107,7 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
         }
         val shape=RoundedCornerShape(22.dp)
         Column(Modifier.fillMaxWidth()
-            .background(Color.White,shape).border(1.dp,if(s.focus)Color(0xff00836c) else Color(0xffbdbdbd),shape)
+            .background(Color.White,shape).border(1.dp,if(s.focus)Color(0xff294feb) else Color(0xffbdbdbd),shape)
             .padding(start=15.dp,end=12.dp,top=14.dp,bottom=9.dp)){
             if(s.photos.isNotEmpty())Row(Modifier.padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 s.photos.forEachIndexed{i,id->Box{
@@ -120,7 +120,7 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
             }
             BasicTextField(s.text,{s.text=it;s.typing=true;s.fault=""},
                 modifier=Modifier.fillMaxWidth().heightIn(min=26.dp,max=120.dp).onFocusChanged{s.focus=it.isFocused}.testTag("chat-input"),
-                readOnly=hearing,maxLines=5,cursorBrush=SolidColor(Color(0xff00836c)),textStyle=TextStyle(fontFamily=Pretendard,color=Ink,fontSize=16.sp,lineHeight=24.sp),
+                readOnly=hearing,maxLines=5,cursorBrush=SolidColor(Color(0xff294feb)),textStyle=TextStyle(fontFamily=Pretendard,color=Ink,fontSize=16.sp,lineHeight=24.sp),
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                 keyboardActions=KeyboardActions(onSend={if(canSend&&!busy)onSend()}),
                 decorationBox={inner->Box{if(s.text.isEmpty())Text(if(welcome)"SSAI에게 질문하세요…" else "이어서 말씀하세요",color=Color(0xff737681),fontSize=16.sp,lineHeight=24.sp);inner()}})
@@ -132,12 +132,12 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
                     TextButton(onClick={s.endListening()}){Text("녹음 종료")}
                 }else{
                     Box(Modifier.weight(1f).height(44.dp).clickable{s.panel="effort"}.testTag("effort"),contentAlignment=Alignment.CenterStart){
-                        Text("답변　"+effortOptions[level].second,fontSize=12.sp,color=Color(0xff007561),fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text("답변　"+effortOptions[level].second,fontSize=12.sp,color=Color(0xff294feb),fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                     IconButton(onClick={if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)s.listen() else permission.launch(Manifest.permission.RECORD_AUDIO)},enabled=!busy,modifier=Modifier.size(44.dp)){Icon(Icons.Default.Mic,"마이크",Modifier.size(21.dp))}
                     IconButton(onClick={if(s.photos.size==3)s.fault="사진은 3장까지 첨부할 수 있어요." else s.panel="photo"},enabled=!busy&&!s.preparing,modifier=Modifier.size(44.dp)){Icon(Icons.Default.Add,"사진 첨부")}
                     Spacer(Modifier.width(5.dp))
-                    val sendColor=if(busy||canSend)Color(0xff00836c)else Color(0xffd5d9d7)
+                    val sendColor=if(busy||canSend)Color(0xff294feb)else Color(0xffd5d9d7)
                     Box(Modifier.size(44.dp).clip(CircleShape).background(sendColor)
                         .clickable(enabled=busy||canSend,onClick=if(busy)onStop else onSend),contentAlignment=Alignment.Center){
                         Icon(if(busy)Icons.Default.Stop else Icons.Default.ArrowUpward,if(busy)"응답 중지" else "전송",Modifier.size(22.dp),tint=Color.White)

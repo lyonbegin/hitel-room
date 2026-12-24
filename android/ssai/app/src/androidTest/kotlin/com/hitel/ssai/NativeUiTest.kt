@@ -104,7 +104,7 @@ class NativeUiTest {
         compose.waitUntil(5000){store.state.cards.single().questions.isEmpty()}
         assertTrue(store.state.crews.single().live!!.profile.docs.any{d->d.parts.any{"작은 강아지" in it.text}})
         capture("work-card-actions")
-        tap("처리했어요")
+        quiet("배웠습니다. 다음 전화부터 이렇게 답합니다.");tap("처리했어요")
         org.junit.Assert.assertEquals(WorkState.DONE,store.state.cards.single().state);org.junit.Assert.assertFalse(store.state.records.single().pending)
         compose.runOnUiThread{requested=Destination("record",r.id)}
         compose.waitUntil(5000){compose.onAllNodesWithText("나눈 말").fetchSemanticsNodes().isNotEmpty()}
@@ -116,7 +116,7 @@ class NativeUiTest {
         compose.onNodeWithTag("이름").performTextInput("길 찾기");compose.onNodeWithTag("시킬 일").performScrollTo().performTextInput("{도착지}까지 가는 길 알려 줘")
         tap("저장")
         compose.waitUntil(5000){store.state.favors.singleOrNull()?.slots==listOf("도착지")}
-        capture("favor");tap("계획만 보기")
+        capture("favor");quiet("저장했습니다.");tap("계획만 보기")
         compose.onNodeWithTag("도착지").performTextInput("서울역");capture("favor-run")
         compose.onAllNodesWithText("계획만 보기").onLast().performClick()
         compose.waitUntil(10000){store.state.chats.any{it.dry&&it.turns.first().text=="서울역까지 가는 길 알려 줘"}}
@@ -161,6 +161,8 @@ class NativeUiTest {
     }
 
     private fun tap(text:String){compose.onAllNodesWithText(text).onFirst().performScrollTo().performClick()}
+    /** The message at the bottom would otherwise take a tap meant for the button under it. */
+    private fun quiet(text:String)=compose.waitUntil(20000){compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()}
     private fun back(){compose.onNodeWithContentDescription("뒤로").performClick()}
     @Test fun crewAndRecordScreens(){
         val rule=Academy.interpret("금요일 저녁 17시부터 여섯 명 이상이면 꼭 제게 물어보고 예약을 확정해 주세요.")
@@ -207,7 +209,7 @@ class NativeUiTest {
         tap("통화 기록")
         compose.onNodeWithText("강남점 예약 AI 기록").assertExists()
         tap("시험")
-        tap("금요일 저녁 여섯 명 예약할게요")
+        compose.onNodeWithText("금요일 저녁 여섯 명 예약할게요",substring=true).performScrollTo().performClick()
         compose.onNodeWithText("나눈 말").assertExists()
         capture("crew-record")
         compose.onNodeWithTag("nav-chatList").performClick()
@@ -263,7 +265,7 @@ class NativeUiTest {
         compose.waitUntil(10000){compose.onAllNodesWithText("음성 인식 모델").fetchSemanticsNodes().isNotEmpty()}
         capture("call-recording")
         compose.onNodeWithText("내 통화 글로 남기기 켜기").assertDoesNotExist()
-        compose.onNodeWithTag("nav-receive").performClick()
+        compose.runOnUiThread{requested=Destination("receive")}
         compose.runOnUiThread{OwnCalls.preview(OwnCalls.Session("010-1234-5678",0,true,text="네 여보세요\n내일 오후 두 시에 뵙기로 했죠",caption="장소는 지난번이랑",button="녹음 중"))}
         compose.onNodeWithText("장소는 지난번이랑").performScrollTo().assertIsDisplayed()
         capture("call-own-live")

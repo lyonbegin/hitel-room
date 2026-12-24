@@ -77,7 +77,7 @@ private const val machine="SSAM Reaction"
         Row(Modifier.widthIn(max=520.dp).fillMaxWidth().height(71.dp),verticalAlignment=Alignment.CenterVertically){
             listOf("home" to "홈","chat" to "액션","receive" to "받기","crews" to "AI 크루").forEach{(id,label)->
                 val selected=id==page
-                val color=if(selected)Blue else if(id=="chat")Color(0xff314ee9) else Color(0xff647087)
+                val color=if(selected)Blue else Color(0xff647087)
                 Column(Modifier.weight(1f).fillMaxHeight().testTag("nav-"+if(id=="chat")"chatList" else id)
                     .clickable{select(id)},horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.Center){
@@ -86,7 +86,7 @@ private const val machine="SSAM Reaction"
                         else Icon(when(id){"home"->if(selected)SsaiIcons.homeFilled else SsaiIcons.Home;"receive"->SsaiIcons.Receive;else->SsaiIcons.Agent},null,Modifier.size(24.dp),tint=color)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(label,fontSize=13.sp,lineHeight=17.sp,fontWeight=if(selected||id=="chat")FontWeight.Bold else FontWeight.Medium,color=color)
+                    Text(label,fontSize=13.sp,lineHeight=17.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=color)
                 }
             }
         }
