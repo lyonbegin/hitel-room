@@ -1,0 +1,1 @@
+{ "name": "ssam-server", "private": true, "type": "module", "scripts": { "start": "bun index.ts", "test": "bun test/check.ts" } }
