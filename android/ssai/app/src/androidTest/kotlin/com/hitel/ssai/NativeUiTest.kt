@@ -9,6 +9,9 @@ import org.junit.Test
 class NativeUiTest {
     @org.junit.After fun isolatePreview(){compose.activity.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit();DeviceKey.clear(compose.activity)}
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    @get:Rule val failed=object:org.junit.rules.TestWatcher(){override fun failed(e:Throwable,d:org.junit.runner.Description){runCatching{
+        val i=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();i.uiAutomation.takeScreenshot()?.let{b->java.io.File(i.targetContext.getExternalFilesDir(null),"failed-"+d.methodName+".png").outputStream().use{o->b.compress(android.graphics.Bitmap.CompressFormat.PNG,90,o)}}
+    }}}
     @Test fun openUiAndCrewCatalog(){
         compose.onNodeWithTag("nav-crews").performClick()
         compose.onNodeWithText("채용").performClick()

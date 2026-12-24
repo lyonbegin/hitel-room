@@ -93,7 +93,7 @@ private fun jobOf(s:Skill)=jobs.firstOrNull{Regex(it.second).containsMatchIn(s.g
     var incoming by remember{mutableStateOf<Skill?>(null)}
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null)scope.launch{
-            val text=withContext(Dispatchers.IO){runCatching{c.contentResolver.openInputStream(uri)!!.use{it.readNBytes(200_000).decodeToString()}}.getOrNull()}
+            val text=withContext(Dispatchers.IO){runCatching{c.contentResolver.openInputStream(uri)!!.use{s->val b=ByteArray(200_000);var n=0;while(n<b.size){val r=s.read(b,n,b.size-n);if(r<0)break;n+=r};b.decodeToString(0,n)}}.getOrNull()}
             val s=text?.let(SkillFile::read)
             if(s==null)notify("앱 조작 순서가 들어 있는 SKILL.md가 아닙니다.") else incoming=s
         }

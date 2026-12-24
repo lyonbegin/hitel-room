@@ -24,7 +24,7 @@ class LinkTest {
     private fun shot(name:String){compose.waitForIdle();SystemClock.sleep(700);compose.waitForIdle();inst.uiAutomation.takeScreenshot()?.let{b->File(c.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,90,it)}}}
     private fun until(what:String,ms:Long=20000,test:()->Boolean){val end=SystemClock.elapsedRealtime()+ms;while(!test()){compose.waitForIdle();assertTrue(what+" "+LinkCall.state+" "+LinkCenter.trouble,SystemClock.elapsedRealtime()<end);SystemClock.sleep(150)}}
     private fun ringing():Activity? {var a:Activity?=null;inst.runOnMainSync{a=ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull{it is RingActivity}};return a}
-    private fun allow(){listOf("CAMERA","RECORD_AUDIO","POST_NOTIFICATIONS").forEach{inst.uiAutomation.grantRuntimePermission(c.packageName,"android.permission.$it")}}
+    private fun allow(){listOfNotNull("CAMERA","RECORD_AUDIO","POST_NOTIFICATIONS".takeIf{android.os.Build.VERSION.SDK_INT>=33}).forEach{inst.uiAutomation.grantRuntimePermission(c.packageName,"android.permission.$it")}}
     /** What the phone looks like, without a relay. */
     @Test fun screens(){
         allow();LinkCenter.relay="http://127.0.0.1:9"
