@@ -45,6 +45,5 @@ create index if not exists uploads_status on ssam.uploads(status,id);
 create index if not exists uploads_same on ssam.uploads(name,size);
 create table if not exists ssam.covers(doc text primary key, book_id int not null, rank int not null, key text not null, status text not null default 'sending', note text not null default '', tried int not null default 0, at timestamptz not null default now());
 create index if not exists covers_book on ssam.covers(book_id,status);
-create table if not exists ssam.new_books(id bigserial primary key, title text not null, base text not null default '', book_id int references ssam.books on delete set null, key text not null, size bigint not null, units int not null default 0, problems int not null default 0, model text not null default '', status text not null default 'sending', by_admin text not null default '', at timestamptz not null default now());
 create table if not exists ssam.upload_tokens(hash text primary key, admin text not null, expires_at timestamptz not null);
 `;

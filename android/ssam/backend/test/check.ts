@@ -87,11 +87,6 @@ Object.assign(Bun.env, { BUCKET: "examplebucket", S3_ENDPOINT: "https://s3.amazo
 eq(signed("GET", "test.txt", 86400, {}, new Date("2013-05-24T00:00:00Z")).split("Signature=")[1], "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404", "AWS 문서의 서명 예와 같음");
 Object.assign(Bun.env, { BUCKET: "b", S3_ENDPOINT: "http://127.0.0.1:3950", S3_PATH_STYLE: "1" }); await allow([BASE]);
 eq(seen.cors.includes("<AllowedMethod>PUT</AllowedMethod>"), true, "버킷 허락");
-const nw = (path: string, b: any) => call("POST", "/v1/bulk/new/" + path, b, { authorization: "Bearer " + cmd.token });
-const mate = (await nw("find", { q: "바꾼" })).o.rows; eq(mate[0].title, "바꾼 이름", "새 책의 짝 찾기"); eq((await nw("find", { q: "%" })).o.rows.length, 0, "찾기 글자 그대로");
-const nb1 = (await nw("sign", { title: "새 책", size: 900, book: mate[0].id, units: 2, problems: 8, model: "gemma4:12b" })).o; eq([(await nw("done", { id: nb1.id })).s, nb1.key.startsWith("newbooks/")], [409, true], "올리기 전에는 끝나지 않음");
-await fetch(nb1.url, { method: "PUT", body: new Uint8Array(900) }); eq([(await nw("done", { id: nb1.id })).s, (await nw("sign", { title: "", size: 900 })).s, (await nw("sign", { title: "a", size: 900, book: 99999999 })).s, store.has(nb1.key)], [200, 400, 400, true], "새 책 올리기");
-eq((await call("POST", "/v1/bulk/new/sign", { title: "a", size: 900 })).s, 401, "열쇠 없이는 못 올림");
 const known = got.o.items[0], doc = known[0], pdf = (n: number) => new Uint8Array(n).fill(37);
 const sign = async (files: any[]) => (await adm("POST", "/files/sign", { files })).o.files;
 const up = async (name: string, data: Uint8Array) => { const p = (await sign([{ name, size: data.length }]))[0]; if (p.state !== "put") return p; await fetch(p.url, { method: "PUT", body: data }); return { ...p, end: (await adm("POST", "/files/done", { id: p.id })).o }; };
