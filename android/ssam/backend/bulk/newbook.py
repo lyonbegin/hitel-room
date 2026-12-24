@@ -12,7 +12,7 @@ principle: 바탕이 되는 개념이나 원리의 이름. 외국어면 문법�
 facts: 꼭 알아야 할 사실 3~6개.
 types: 이 쪽이 연습시키는 문제의 종류를 일반적인 말로 0~4개. 보기: 완전제곱식으로 바꾸어 이차방정식 풀기.'''
 NB_WRITE='''너는 어려운 내용을 뿌리부터 아주 쉽게 풀어 주는 해설가다. 아래 정리만 보고 학생이 읽을 새 단원을 쓴다. "이것이 왜 필요했을까"에서 출발한다.
-- 한국어 존댓말로, 짧은 문장으로, 옆에서 말해 주듯이 쓴다. 어려운 말은 바로 풀어 준다.
+- 한국어 존댓말(~요)로 처음부터 끝까지, 짧은 문장으로, 옆에서 말해 주듯이 쓴다. 어려운 말은 바로 풀어 준다.
 - 정리에 있는 사실이 틀려지지 않게 한다. 예와 숫자와 상황은 네가 새로 만든다. 계산은 정확해야 한다.
 - 연도, 역사 속 사람 이름은 쓰지 않는다. 별표, 표, 이모지, LaTeX는 쓰지 않는다. 식은 x^2 + 6x = 16, 3 × 4 = 12, sqrt(3), 3/4 처럼 쓴다.
 title: 단원 이름. why: 이것을 알면 무엇이 달라지는지 2~4문장. start: 어떤 고민에서 이것이 필요해졌는지 2~4문장. idea: 무엇이고 왜 성립하는지 쉬운 예와 함께 4~7문장.
@@ -20,6 +20,7 @@ steps: 새로 만든 예 하나를 한 걸음씩 푼 것 3~6개. pitfall: 자주
 NB_ASK='''너는 학생이 풀 새 문제를 짓는 선생님이다. 아래 정리에 나온 개념으로 새 문제 {n}개를 쉬운 것부터 만든다.
 - 상황, 숫자, 문장을 모두 네가 새로 짓는다. 그림이나 표나 지문이 없어도 글만으로 풀 수 있어야 한다. 외국어면 예문도 새로 짓는다.
 - 답은 하나로 정해져야 하고, 계산이 깔끔하게 떨어지는 숫자를 쓴다. 한국어로 쓰고 식은 x^2, sqrt(3), 3/4 처럼 쓴다. LaTeX와 별표는 쓰지 않는다.
+문제와 풀이는 모두 존댓말(~세요, ~예요)로 쓴다. 영어 문장의 뜻만 묻지 말고 빈칸 채우기나 바꿔 쓰기처럼 답이 하나인 문제를 낸다.
 question: 문제. solution: 한 줄에 한 걸음씩 2~6걸음. answer: 마지막 답만 짧게.'''
 NB_SOLVE='문제를 정확하게 푼다. 천천히 계산하고 답을 문제에 다시 넣어 맞는지 확인한다. work: 짧은 풀이. ok: 답이 하나로 정해지고 문제에 빠진 조건이 없으면 true. answer: 마지막 답만 짧게.'
 def nb_obj(**p):return {'type':'object','properties':p,'required':list(p)}
@@ -127,6 +128,13 @@ def nb_answers(a,b):
     x,y=nums(a),nums(b)
     return x==y if x and y else None
 
+NB_SLIP=re.compile(r'잘못 (?:들|썼|계산|말)|다시 (?:해 ?볼|계산해 ?볼|써 ?볼|들어 ?볼)|잠깐,|아니네요|실수했|정정')
+def nb_polite(rows):
+    """존댓말로 썼는가"""
+    e=[x.strip(' "\'”’)') for t in rows for x in re.split(r'(?<=[.!?])\s+',str(t)) if re.search('[가-힣]',x)]
+    return not e or sum(bool(re.search(r'(?:요|니다|니까|죠|세요)[.!?]*$',x)) for x in e)>=len(e)*.75
+NB_CHECK='학생용 해설을 검토하는 엄격한 선생님이다. 예시를 직접 계산해 본다. ok: 사실과 계산과 예시가 모두 맞고 앞뒤가 이어지면 true. why: 틀린 곳을 짧게. 없으면 빈 글.'
+
 # -- 책 만들기
 def nb_pages(lib,path,span):
     d=lib.PdfDocument(path)
@@ -152,19 +160,26 @@ def nb_groups(notes):
     return list(out.values())
 def nb_unit(model,g,src,count):
     text='단원의 원리: %s\n종류: %s\n알아야 할 것:\n%s\n연습할 문제의 종류:\n%s'%(g['name'],g['kind'],'\n'.join('- '+x for x in g['facts']),'\n'.join('- '+x for x in g['types']) or '- 개념 확인')
-    best=None;more=''
+    best=None;score=9;more=''
     for turn in range(3):
         try:u=nb_ask(model,NB_WRITE,text+more,NB_UNIT,heat=.6,seed=turn+1)
         except ValueError:continue
         u['steps']=[re.sub(r'^\s*\d+[.)]\s*','',str(x)) for x in u['steps'] if str(x).strip()]
         body=[str(u[k]) for k in('title','why','start','idea','pitfall','think')]+u['steps']
         bad=[x for x in body if src.same(x)];off=nb_wrong('\n'.join(body))
-        if not bad and not off and len(u['idea'])>60 and len(u['steps'])>1:best=u;break
-        if not off and (best is None):best=u
-        more='\n\n주의: 앞서 쓴 글에 %s. 표현과 예를 완전히 바꾸어 다시 쓴다.'%('틀린 계산이 있었다: '+', '.join(off[:3]) if off else '흔한 문장과 똑같은 곳이 있었다')
+        slip=any(NB_SLIP.search(x) for x in body);rude=not nb_polite(body[1:]);why=''
+        if not(bad or off or slip or rude):
+            try:c=nb_ask(model,NB_CHECK,'\n'.join(body),nb_obj(why=NB_S,ok=NB_B),heat=.1,seed=turn+40);why='' if c['ok'] is True else str(c['why'])[:200] or '맞지 않는 예시'
+            except ValueError:pass
+        # 예시가 틀린 글은 끝까지 고쳐지지 않으면 예시를 빼고 싣는다
+        u['weak']=bool(off or slip or why);now=3*bool(off)+2*(slip or bool(why))+rude+bool(bad)
+        if len(u['idea'])>60 and len(u['steps'])>1 and now<score:best,score=u,now
+        if not score:break
+        more='\n\n주의: 앞서 쓴 글에 문제가 있었다: %s. 표현과 예를 완전히 바꾸어 다시 쓴다. 쓰기 전에 예시를 끝까지 계산해 보고, 맞는 것만 쓴다.'%('틀린 계산 '+', '.join(off[:3]) if off else '쓰다가 스스로 고친 흔적' if slip else '반말. 모든 문장을 "~요"나 "~니다"로 끝낸다' if rude else why or '흔한 문장과 똑같은 곳')
     if not best:return None
     for k in('why','start','idea','pitfall','think'):best[k]=src.keep(best[k])
-    best['steps']=[x for x in best['steps'] if not src.same(x)]
+    best['steps']=[] if best.pop('weak') else [x for x in best['steps'] if not src.same(x)]
+    if any(nb_wrong(best[k]) for k in('why','start','idea','pitfall','think')):return None
     if src.same(best['title']):best['title']=g['name']
     if len(best['idea'])<40:return None
     best['problems']=[];seen=set();drop={'겹침':0,'오답':0}
@@ -206,7 +221,7 @@ def nb_rich(s):
     s=re.sub(r'\*\*|`|\$','',str(s)).replace('\\times','×').replace('\\div','÷')
     s=re.sub(r'\\?frac\{([^{}]+)\}\{([^{}]+)\}',r'\1/\2',s);s=re.sub(r'\\?sqrt\s*[({]([^(){}]+)[)}]',lambda m:'√'+(m[1] if len(m[1])==1 or m[1].isdigit() else '(%s)'%m[1]),s)
     s=escape(s);s=re.sub(r'\^\(([^()]{1,8})\)|\^\{([^{}]{1,8})\}|\^(-?\w{1,3})',lambda m:'<super>%s</super>'%(m[1] or m[2] or m[3]),s)
-    return re.sub(r'(?<=[\d)])\s*\*\s*(?=[\d(])',' × ',s).replace('\n','<br/>')
+    return re.sub(r'(?<=[\w)])\s*\*\s*(?=[\w(])',' × ',s).replace('\n','<br/>')
 def nb_pdf(path,title,base,model,units):
     from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,PageBreak,KeepTogether
     from reportlab.lib.styles import ParagraphStyle
