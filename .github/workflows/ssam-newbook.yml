@@ -13,7 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-nanum
-      - run: curl -fsSL https://ollama.com/install.sh | sh && sleep 5 && ollama --version
+      - run: |
+          curl -fsSL https://ollama.com/install.sh | sh > install.txt 2>&1
+          nohup ollama serve > ollama.txt 2>&1 &
+          sleep 6; curl -fsS http://127.0.0.1:11434/api/version
       - run: python3 android/ssam/backend/test/newbook_real.py out
         env:
           SSAM_GEMMA: gemma4:e4b
