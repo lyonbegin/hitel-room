@@ -11,7 +11,6 @@ import org.junit.Assert.*
 import org.junit.rules.ExternalResource
 import java.io.File
 import java.net.*
-import java.util.zip.GZIPInputStream
 import kotlin.concurrent.thread
 
 // 쌤 책방: 과정 고르기 → 상황 → 책 → 찜 → 과목 → 검색 → 내 PDF 잇기 → 새 책, 그리고 서버에서 받아 화면이 바뀌는지
@@ -64,7 +63,7 @@ class StoreTest {
         ui.runOnUiThread{vm.reader.remove(row!!.id)};ui.onNodeWithText("새 책 만들기").assertExists()
         assertTrue(s.shopUrl(own).startsWith("https://search.kyobobook.co.kr/search?keyword="));assertEquals("https://a.b/c",s.shopUrl(own.copy(buy="https://a.b/c")))
     }
-    /** 가짜 서버: 처음엔 비어 있고, 앱이 넣은 자료를 고쳐서 돌려준다 */
+    /** 가짜 서버: 처음엔 비어 있고, 관리자가 자료를 넣은 뒤에는 그 내용이 보인다 */
     @Test fun serverDecidesTheScreen(){
         val vm=ui.activity.model;val s=vm.explore.store;var shelf="";var tag=1;val seen=java.util.Collections.synchronizedList(mutableListOf<String>())
         val door=ServerSocket(0,20,InetAddress.getByName("127.0.0.1"))
@@ -73,8 +72,7 @@ class StoreTest {
             val first=line();val head=generateSequence{line()}.takeWhile{it.isNotEmpty()}.associate{it.substringBefore(':').lowercase() to it.substringAfter(':').trim()}
             val body=ByteArray(head["content-length"]?.toInt()?:0).also{b->var n=0;while(n<b.size){val r=i.read(b,n,b.size-n);if(r<0)break;n+=r}};seen+=first.substringBeforeLast(' ')
             fun say(code:String,t:String)=k.getOutputStream().let{o->val b=t.encodeToByteArray();o.write("HTTP/1.1 $code\r\nETag: \"$tag\"\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".encodeToByteArray());o.write(b);o.flush()}
-            when{head["x-ssam-key"]!="k"->say("401 No","{}")
-                first.startsWith("POST /v1/import")->{shelf=GZIPInputStream(body.inputStream()).readBytes().decodeToString().replace("일차함수 롤러코스터","서버가 바꾼 이름").replace("[\"moods\",","[\"note\",\"시험 끝나면 떡볶이\",\"SQL에서 온 말\",{},\"\"],[\"moods\",");say("200 OK","{\"ok\":true}")}
+            when{head["authorization"]!="Bearer k"->say("401 No","{}")
                 first.startsWith("POST /v1/label")->{tag++;say("200 OK","{\"ok\":true}")}
                 shelf.isEmpty()->say("409 Empty","{\"empty\":true}")
                 head["if-none-match"]=="\"$tag\""->k.getOutputStream().write("HTTP/1.1 304 Not Modified\r\nETag: \"$tag\"\r\nConnection: close\r\n\r\n".encodeToByteArray())
@@ -83,7 +81,10 @@ class StoreTest {
         fun ask(){var ok=false;ui.runOnUiThread{s.refresh(true){ok=true}};ui.waitUntil(15000){ok}}
         ui.runOnUiThread{s.stand("m21");vm.page("books")};ui.onNodeWithText("일차함수 롤러코스터").assertExists()
         s.server="http://127.0.0.1:${door.localPort}" to "k";ask()
-        assertEquals(listOf("GET /v1/shelf","POST /v1/import","GET /v1/shelf"),seen.toList());assertFalse(s.offline)
+        assertEquals(listOf("GET /v1/shelf"),seen.toList());assertFalse(s.offline);ui.onNodeWithText("일차함수 롤러코스터").assertExists()
+        val liked=s.data.books.first{it.course=="m21"};ui.runOnUiThread{s.like(liked)}
+        shelf=app.assets.open("shelf.json").use{it.readBytes()}.decodeToString().replace("일차함수 롤러코스터","서버가 바꾼 이름").replace("[\"moods\",","[\"note\",\"시험 끝나면 떡볶이\",\"SQL에서 온 말\",{},\"\"],[\"moods\",");ask()
+        assertTrue(s.data.books.first{it.title==liked.title&&it.course=="m21"}.key in s.likes)
         ui.onNodeWithText("서버가 바꾼 이름").assertExists();page().performScrollToNode(hasText("시험 끝나면 떡볶이"));capture("st-server")
         seen.clear();ask();assertEquals(listOf("GET /v1/shelf"),seen.toList());assertFalse(s.offline)
         val box=s.data.list(Pick(subject="box")).first();var said:String?=null;ui.runOnUiThread{s.label(box,"중2 함수","math","m21"){said=it}};ui.waitUntil(15000){said!=null};assertEquals("",said)

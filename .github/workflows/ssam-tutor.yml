@@ -56,8 +56,6 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      HAS_OWNER_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,33 +92,54 @@ jobs:
         with:
           name: ssam-tests
           path: android/ssam/app/build/test-results/
-      # 공개 저장소의 결과물은 남도 받을 수 있으므로 키가 든 APK는 암호화한 것만 올린다
-      - name: Build the owner's APK with their default key
-        if: env.HAS_OWNER_KEY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/feature/ssam-reader-20261223'
+      # 기존 쌤과 나란히 설치되는 연동 시험용 앱. 앱에는 어떤 키도 들어 있지 않다
+      - name: Build the side-by-side link app
         working-directory: android/ssam
-        env:
-          HITEL_PHOTO_OPENAI_API_KEY: ${{ secrets.HITEL_PHOTO_OPENAI_API_KEY }}
         run: |
           set -euo pipefail
-          printf 'header = "Authorization: Bearer %s"\n' "$HITEL_PHOTO_OPENAI_API_KEY" | curl -s -o /dev/null -w 'key and model check: HTTP %{http_code}\n' -K - https://api.openai.com/v1/models/gpt-6-luna || true
-          gradle --no-daemon --no-build-cache --no-configuration-cache -PssamSide=true :app:clean :app:assembleDebug
-          mkdir -p owner
-          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in app/build/outputs/apk/debug/app-debug.apk -out owner/SSAM.apk.cms owner-delivery.pem
+          gradle --no-daemon --build-cache --console=plain -PssamSide=link :app:assembleDebug
+          mkdir -p link
+          cp app/build/outputs/apk/debug/app-debug.apk link/ssam-link.apk
       - uses: actions/upload-artifact@v4
-        if: env.HAS_OWNER_KEY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/feature/ssam-reader-20261223'
         with:
-          name: SSAM-owner-apk
-          path: android/ssam/owner/SSAM.apk.cms
-          retention-days: 1
+          name: ssam-link-apk
+          path: android/ssam/link/ssam-link.apk
+          retention-days: 14
   emulator:
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: src
       - uses: actions/download-artifact@v4
         with:
           name: ssam-android-compile-only
           path: apk
+      - name: Check the server, then start one with sample data for the app
+        env:
+          SETUP_CODE: local-setup
+          SSAM_SECRET: local-test-secret-0123456789
+          INSECURE_COOKIE: '1'
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+        run: |
+          set -euo pipefail
+          npm install -g bun@1
+          psql -c 'create database checkdb' -c 'create database linkdb'
+          cd src/android/ssam/backend
+          up() { DATABASE_URL="postgres://postgres@127.0.0.1:5432/$1" PORT=$2 nohup bun index.ts > "/tmp/$1.log" 2>&1 & for i in $(seq 40); do curl -sf "127.0.0.1:$2/health" && return; sleep .5; done; cat "/tmp/$1.log"; return 1; }
+          up checkdb 3901; BASE=http://127.0.0.1:3901 bun test/check.ts
+          up linkdb 3900; bun test/seed.ts
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -142,22 +161,25 @@ jobs:
             adb install -r apk/ssam.apk
             adb install -r -t apk/tests.apk
             adb shell am instrument -w -r com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
+            adb reverse tcp:3900 tcp:3900
+            adb shell am instrument -w -r -e server http://127.0.0.1:3900 -e class com.hitel.ssam.CloudTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee link.txt
             adb shell logcat -d -s AndroidRuntime:E Rive:E TestRunner:E | tail -200 > runtime.txt
             adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true
             adb shell am start -W -n com.hitel.ssam/.MainActivity
             sleep 3
             adb exec-out screencap -p > screenshots/restart.png
-            grep -F 'OK (' test.txt
+            grep -F 'OK (' test.txt && grep -F 'OK (1 test)' link.txt
       - name: Show failing tests
         if: failure()
         run: |
-          grep -E "Error in |Error:|Exception:|Tests run" test.txt | head -9 | sed 's/^/::error::/'
+          grep -E "Error in |Error:|Exception:|Tests run" test.txt link.txt | head -9 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ssam-emulator
           path: |
             test.txt
+            link.txt
             runtime.txt
             screenshots
   # 진짜 Gemma 4 E2B 파일을 가상 폰에 넣고 앱 안의 엔진으로 두 쪽을 새로 쓴다

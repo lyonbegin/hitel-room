@@ -53,7 +53,7 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
     key(page,vm.explore.pages.size){
         when(page){
             // 체험 예시는 예전 자료 탐색을 그대로 보여 준다
-            "books"->if(vm.explore.example)Discover(vm) else StoreScreens(vm,"store")
+            "books"->if(vm.explore.example)Discover(vm) else if(Cloud.on("store"))StoreScreens(vm,"store") else Resting(vm,"쌤 책방",true)
             "materials"->Discover(vm)
             "shelf"->Shelf(vm)
             "book-detail"->BookDetail(vm)

@@ -13,7 +13,7 @@ import javax.net.ssl.HttpsURLConnection
 
 /** cloud: 내 키를 넣어 쓰는 것. model: '자동'일 때 쓰는 모델 */
 enum class AiKind(val id:String,val title:String,val detail:String,val model:String="",val cloud:Boolean=false,val prefix:String=""){
-    BASE("base","쌤 기본 제공","설정하지 않아도 바로 쓸 수 있어요.","gpt-6-luna"),
+    BASE("base","쌤 기본 제공","로그인하면 바로 쓸 수 있어요.","gpt-6-luna"),
     OPENAI("openai","내 OpenAI","내 API 키로 써요.","gpt-6-luna",true,"sk-"),
     CLAUDE("claude","내 Claude","내 API 키로 써요.","claude-sonnet-5-6",true,"sk-ant-"),
     GEMINI("gemini","내 Gemini","내 API 키로 써요.","gemini-3.8-flash",true),
@@ -39,12 +39,13 @@ object Ai {
     fun chooseModel(c:Context,k:AiKind,model:String){picked[k]=model;prefs(c).edit().putString("model-"+k.id,model).apply()}
     fun tutor(c:Context,folder:File):TutorBackend{
         check(c)
-        return when(kind){
-            AiKind.BASE->OpenAiTutor(folder,DeviceKey.bundled(c),kind)
+        if(!Cloud.offers(kind))return Refuse("지금은 ${kind.title}를 쓸 수 없어요. AI 설정에서 다른 AI를 골라 주세요.")
+        return Counted(kind.id,when(kind){
+            AiKind.BASE->BaseTutor(folder)
             AiKind.OPENAI,AiKind.GEMINI->OpenAiTutor(folder,DeviceKey.load(c,kind.id),kind,model(kind))
             AiKind.CLAUDE->ClaudeTutor(folder,DeviceKey.load(c,kind.id),model(kind))
             AiKind.GEMMA->{Gemma.check(c);GemmaTutor(c.applicationContext,folder)}
-        }
+        })
     }
 
     /** 이 키로 쓸 수 있는 모델 이름. 목록만 물어보므로 요금이 들지 않는다 */
@@ -84,6 +85,28 @@ fun aiProblem(k:AiKind,code:Int,asking:Boolean=false)=when(code){
     404->"고른 모델을 찾지 못했어요. AI 설정에서 다른 모델을 골라 주세요."
     429->"이용 한도에 도달했어요. 잠시 후 다시 시도해 주세요."
     else->"연결 오류 ($code). 다시 시도해 주세요."
+}
+private class Refuse(private val why:String):TutorBackend{override fun respond(query:Request,emit:(String)->Unit):Output=throw TutorError(why)}
+/** 관리 화면에서 볼 수 있게 몇 번 답했는지만 알린다. 대화 내용은 보내지 않는다 */
+private class Counted(private val id:String,private val real:TutorBackend):TutorBackend{
+    @Volatile private var stopped=false
+    override fun cancel(){stopped=true;real.cancel()}
+    override fun respond(query:Request,emit:(String)->Unit):Output{
+        var ok=false
+        try{return real.respond(query,emit).also{ok=true}}finally{if(!stopped)Cloud.used(id,ok)}
+    }
+}
+/** 쌤 기본 제공: 관리 서버에 둔 OpenAI 키를 받아서 쓴다 */
+class BaseTutor(private val folder:File):TutorBackend{
+    @Volatile private var real:TutorBackend?=null
+    override fun cancel(){real?.cancel()}
+    override fun respond(query:Request,emit:(String)->Unit):Output{
+        if(!Cloud.signedIn)throw TutorError("쌤 기본 제공 AI는 로그인하면 쓸 수 있어요. 로그인하거나 AI 설정에서 내 키를 넣어 주세요.")
+        val k=try{Cloud.baseKey()}catch(e:CloudError){throw TutorError(e.message.orEmpty())}catch(e:IOException){throw TutorError("쌤 서버에 연결하지 못했어요. 인터넷을 확인해 주세요.")}
+        try{return OpenAiTutor(folder,k.key,AiKind.BASE,k.model).also{real=it}.respond(query,emit)}
+        // 관리자가 키를 바꿨을 수 있으니 다음에는 새로 받는다
+        catch(e:TutorError){Cloud.forgetKey();throw e}
+    }
 }
 internal fun photoData(folder:File,name:String):String=Base64.getEncoder().encodeToString(File(folder,name).readBytes())
 

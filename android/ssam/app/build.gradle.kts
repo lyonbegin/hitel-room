@@ -12,12 +12,12 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.10.0-reader"
-        // -PssamSide=true이면 기존 쌤과 나란히 설치되는 앱으로 만든다
-        val side = providers.gradleProperty("ssamSide").orNull == "true"
-        if (side) applicationIdSuffix = ".reader"
-        manifestPlaceholders["appLabel"] = if (side) "쌤 0.5" else "쌤"
+        versionCode = 20
+        versionName = "0.11.0"
+        // -PssamSide=link이면 기존 쌤과 나란히 설치되는 연동 시험용 앱으로 만든다
+        val side = providers.gradleProperty("ssamSide").orNull == "link"
+        if (side) applicationIdSuffix = ".link"
+        manifestPlaceholders["appLabel"] = if (side) "쌤 연동" else "쌤"
         ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a","x86_64") }
         testInstrumentationRunner = "com.hitel.ssam.SsamRunner"
     }
@@ -33,7 +33,6 @@ android {
         }
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/education").get().asFile)
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/connection").get().asFile)
 }
 // Maven에 없는 공식 Sherpa-ONNX 라이브러리를 고정된 값과 대조해 받는다
 val sherpa = file("libs/sherpa-onnx-2.0.3.aar").also { f ->
@@ -53,18 +52,7 @@ val educationAssets by tasks.registering(Exec::class) {
     outputs.dir(dest)
     commandLine("node","prepare.mjs",dest.get().asFile.absolutePath)
 }
-// 싸이와 같은 방식: 빌드 환경의 키를 기본값으로 넣는다. 없으면 빈 값으로 빌드하고 앱에서 직접 넣는다
-val apiCredential = providers.environmentVariable("HITEL_PHOTO_OPENAI_API_KEY")
-val generateConnection by tasks.registering {
-    val destination = layout.buildDirectory.dir("generated/connection")
-    outputs.dir(destination)
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
-    doLast {
-        destination.get().file("ssam-api-key.txt").asFile.apply { parentFile.mkdirs(); writeText(apiCredential.orNull?.trim().orEmpty()) }
-    }
-}
-tasks.named("preBuild").configure { dependsOn(educationAssets, generateConnection) }
+tasks.named("preBuild").configure { dependsOn(educationAssets) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")

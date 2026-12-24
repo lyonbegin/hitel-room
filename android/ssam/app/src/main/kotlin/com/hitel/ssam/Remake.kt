@@ -57,6 +57,8 @@ object Remake {
         names.putAll(runCatching{json.fromJson<Map<String,String>>(p.getString("names","{}"),object:TypeToken<Map<String,String>>(){}.type)}.getOrNull().orEmpty())
         Gemma.check(app)
     }
+    /** 다른 계정으로 바꿀 때: 하던 일을 멈추고 처음부터 다시 읽는다 */
+    fun reset(){job?.cancel();job=null;ready=false;queue=emptyList();made.clear();names.clear();paused=false;problem="";status=""}
     private fun prefs()=app.getSharedPreferences("ssam_remake",0)
     private fun keep(){prefs().edit().putString("queue",json.toJson(queue)).putString("names",json.toJson(names.toMap())).putBoolean("paused",paused).apply()}
     private fun home(book:String)=File(app.filesDir,"books/$book")

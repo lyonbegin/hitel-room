@@ -40,6 +40,7 @@ class MainActivity:ComponentActivity(){
         // devices where the default GPU renderer produces a transparent texture.
         @Suppress("DEPRECATION")
         Rive.init(applicationContext, app.rive.runtime.kotlin.core.RendererType.Canvas)
+        Cloud.init(this)
         // 앱이 꺼지기 전에 맡겨 둔 새 책 만들기를 이어 간다
         Remake.wake(this)
         setContent {
@@ -52,17 +53,26 @@ class MainActivity:ComponentActivity(){
                     else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
-                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else Home(vm);Screen.Together->Together(vm);Screen.Missions->Missions(vm);Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
-                            if(vm.screen!=Screen.Missions)WeekNav(vm)
+                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else Home(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
+                            if(vm.screen!=Screen.Missions||!Cloud.on("mission"))WeekNav(vm)
                         }
                     }
                     Overlays(vm)
                     ReminderClock(vm)
+                    CloudGate(vm)
                 }
             }
         }
     }
-    override fun onStop(){if(!model.reader.active)model.reader.pause();model.save();super.onStop()}
+    override fun onStop(){if(!model.reader.active)model.reader.pause();model.save();if(!model.gone)Sync.now(model);super.onStop()}
+    /** 로그인·로그아웃으로 주인이 바뀌면 폰의 기록을 갈아 끼우고 화면을 새로 연다 */
+    fun switchTo(who:String){
+        val old=model
+        old.save();old.gone=true;Remake.reset()
+        viewModelStore.clear()
+        People.swap(applicationContext,who)
+        recreate()
+    }
 }
 
 @Composable fun Heading(text:String,size:Int=20){Text(text,fontSize=size.sp,lineHeight=(size+8).sp,fontWeight=FontWeight.Bold,color=ink)}

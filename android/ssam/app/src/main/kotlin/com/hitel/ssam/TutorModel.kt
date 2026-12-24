@@ -9,6 +9,9 @@ import java.io.File
 
 enum class Screen { Home, Classes, Tutor, Together, Missions, Explore, Reader }
 class TutorModel(app:Application):AndroidViewModel(app) {
+    init{Cloud.init(app)}
+    /** 다른 계정으로 바뀌어 더는 쓰지 않는 화면 자료. 폰에 다시 적지 않는다 */
+    var gone=false
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
     private val storage=app.getSharedPreferences("ssam",0)
     val data=app.assets.open("education.json").bufferedReader().use{json.fromJson(it,Education::class.java)}
@@ -108,6 +111,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var voiceSetup by mutableStateOf(false)
     var gemmaSheet by mutableStateOf(false)
     var makeSheet by mutableStateOf(false)
+    var loginSheet by mutableStateOf(false)
     private var afterVoice:(()->Unit)?=null
     // 음성이 준비됐으면 바로 하고, 아니면 STT·TTS 안내 창부터 띄운다
     fun withVoice(go:()->Unit){if(Speech.settled)go() else{afterVoice=go;voiceGuide=true}}
@@ -116,11 +120,14 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     private var task:Job?=null
     private var saving:Job?=null
     private var serial=0
-    fun save(){storage.edit().putString("study",json.toJson(book)).apply()}
+    fun save(){if(!gone)storage.edit().putString("study",json.toJson(book)).apply()}
     private fun record(state:Notebook,fast:Boolean=false){
         book=state;saving?.cancel()
         if(fast)saving=viewModelScope.launch{delay(350);save()} else save()
+        Sync.soon(this)
     }
+    /** 다른 폰에서 온 기록을 받아들인다 */
+    fun take(change:(Notebook)->Notebook){book=change(book);save()}
     fun change(s:Session,fast:Boolean=false){
         if(s.id!=book.current)return
         record(book.copy(sessions=book.sessions.map{if(it.id==s.id)s else it}),fast)

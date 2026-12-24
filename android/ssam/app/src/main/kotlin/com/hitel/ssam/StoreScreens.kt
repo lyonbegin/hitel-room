@@ -332,6 +332,6 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
         FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){d.levels.forEach{(k,t)->Chip(t,level==k,"label-l-$k",leaf){level=k;course=""}}}
         if(level.isNotEmpty())FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){d.coursesOf(level).filter{it.code!="xbox"}.forEach{x->Chip(x.short,course==x.code,"label-c-${x.code}",ink){course=x.code}}}
         if(say.isNotEmpty())Text(say,fontSize=14.sp,lineHeight=20.sp,color=Color(0xFFB5483A))
-        Button({busy=true;vm.explore.store.label(b,name.trim(),subject,course){busy=false;say=it;if(it.isEmpty()){close();vm.back()}}},Modifier.fillMaxWidth().height(50.dp).testTag("label-go"),enabled=!busy&&name.isNotBlank()&&subject.isNotEmpty()&&course.isNotEmpty(),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(leaf)){Text(if(busy)"보내는 중" else "제자리로 보내기",fontSize=16.sp,fontWeight=FontWeight.Bold)}
+        Button({busy=true;vm.explore.store.label(b,name.trim(),subject,course){busy=false;say=it;if(it.isEmpty()){close();vm.back();vm.notice="이름표를 보냈어요. 확인이 끝나면 책방에 반영돼요."}}},Modifier.fillMaxWidth().height(50.dp).testTag("label-go"),enabled=!busy&&name.isNotBlank()&&subject.isNotEmpty()&&course.isNotEmpty(),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(leaf)){Text(if(busy)"보내는 중" else "제자리로 보내기",fontSize=16.sp,fontWeight=FontWeight.Bold)}
     }}
 }

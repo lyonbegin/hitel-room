@@ -133,7 +133,7 @@ private val warn=Color(0xFFB3261E)
         }
         Spacer(Modifier.weight(1f))
         if(r.view=="made"&&n>0){val save=rememberSave(vm,b);Act("PDF"){save()};Spacer(Modifier.width(6.dp))}
-        Act("우리식으로 만들기","make",true){vm.makeSheet=true}
+        if(Cloud.on("makebook"))Act("우리식으로 만들기","make",true){vm.makeSheet=true}
     }
     Progress(vm,b)
 }

@@ -30,6 +30,7 @@ private object SetIcon{
     const val STYLE="M4 6h16M4 12h10M4 18h13"
     const val BOOK="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 9h6M9 13h6"
     const val BELL="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6"
+    const val TALK="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"
     const val DISK="M4 5h16v6H4zM4 13h16v6H4zM7 8h2M7 16h2"
     const val INFO="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v0.1"
 }
@@ -88,6 +89,8 @@ private fun one(content:@Composable ColumnScope.()->Unit):LazyListScope.()->Unit
         "settings-voice-tone"->Page(vm,"목소리와 속도",content=one{VoiceParts(vm,"tone")})
         "settings-study"->Page(vm,"수업 방식",content=one{StudyPart()})
         "settings-make"->Page(vm,"새 책 만들기",content=one{MakePart()})
+        "settings-password"->Page(vm,"비밀번호 바꾸기",content=one{PasswordPart(vm)})
+        "settings-help"->Page(vm,"공지와 문의",content=one{HelpPart(vm)})
         "settings-storage"->Page(vm,"저장 공간",content=one{StoragePart(vm)})
         "settings-about"->Page(vm,"앱 정보",content=one{AboutPart()})
         else->Page(vm,"설정",content=one{MainPart(vm)})
@@ -100,7 +103,7 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
     val ctx=LocalContext.current
     val base=remember{loadHub(ctx).base}
     val cfg=vm.demo.cfg
-    Group{SetRow("내 계정","set-account",(vm.book.school+" "+vm.book.grade).trim().ifEmpty{"학교·학년 설정"},"학교·학년, 관심 과목, 보유 교재",SetIcon.PERSON){vm.page("settings-account")}}
+    Group{SetRow("내 계정","set-account",Cloud.person?.let{if(Cloud.expired)"다시 로그인" else it.name}?:"로그인","학교·학년, 관심 과목, 보유 교재",SetIcon.PERSON){vm.page("settings-account")}}
     Group("쌤"){
         SetRow("AI","set-ai",Ai.kind.title,icon=SetIcon.SPARK){vm.page("settings-ai")}
         SetRow("음성","set-voice",Speech.tts?.title?:"고르지 않음",icon=SetIcon.MIC){vm.page("settings-voice")}
@@ -108,6 +111,7 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
         SetRow("새 책 만들기","set-make",Gemma.now()?.title?:"모델 없음",icon=SetIcon.BOOK){vm.page("settings-make")}
     }
     Group("앱"){
+        SetRow("공지와 문의","set-help",icon=SetIcon.TALK){vm.page("settings-help")}
         SetRow("알림","set-alarm",if(cfg.daily)cfg.time else "꺼짐",icon=SetIcon.BELL){vm.page("reminder-settings")}
         SetRow("저장 공간","set-storage",icon=SetIcon.DISK){vm.page("settings-storage")}
         SetRow("앱 정보","set-about",version(ctx),icon=SetIcon.INFO){vm.page("settings-about")}
@@ -117,6 +121,7 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
 // ---- 내 계정
 @Composable private fun AccountPart(vm:TutorModel){
     val x=vm.explore
+    SignedPart(vm)
     Group{
         SetRow("학교·학년","account-school",(vm.book.school+" "+vm.book.grade).trim().ifEmpty{"설정하지 않음"}){x.profileSheet=true}
         SetRow("관심 과목","account-interest",x.catalog.interests.find{it.first==x.kept.academy}?.second?:"선택 안 함"){vm.page("settings-interest")}
@@ -153,9 +158,9 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
     LaunchedEffect(Unit){Ai.check(ctx);Gemma.check(ctx);look()}
     Column{
         Para("1:1 쌤이 쓸 AI",16,24,700,modifier=Modifier.padding(bottom=6.dp))
-        AiKind.entries.forEach{k->
+        AiKind.entries.filter{Cloud.offers(it)||Ai.kind==it}.forEach{k->
             val on=Ai.kind==k
-            val state=when{on->"사용 중";k.cloud->if(k in saved)"키 있음" else "키 추가";k==AiKind.GEMMA->Gemma.now()?.title?:"모델 받기";else->""}
+            val state=when{on->"사용 중";k.cloud->if(k in saved)"키 있음" else "키 추가";k==AiKind.GEMMA->Gemma.now()?.title?:"모델 받기";else->if(Cloud.signedIn)"" else "로그인 필요"}
             fun tap(){
                 when{
                     k==AiKind.GEMMA->{open=null;if(Gemma.now()==null)vm.gemmaSheet=true else Ai.choose(ctx,k)}
@@ -264,7 +269,7 @@ private fun sized(n:Long)=when{n>=1_000_000_000->"%.1fGB".format(n/1e9);n>=1_000
         SetInfo("임시 파일",at(4))
     }
     BoxBtn("임시 파일 지우기",Modifier.testTag("space-clear"),size=15,height=44.dp){scope.launch{withContext(Dispatchers.IO){spare.forEach{it.deleteRecursively()}};look()}}
-    Muted13("책과 대화는 이 폰에만 저장돼요. 앱을 지우면 함께 사라져요.",Modifier.padding(top=14.dp))
+    Muted13("책 파일, 만든 새 책, 사진은 이 폰에만 저장돼요. 앱을 지우면 사라져요. 대화와 수업은 로그인하면 서버에도 저장돼요.",Modifier.padding(top=14.dp))
 }
 
 // ---- 앱 정보

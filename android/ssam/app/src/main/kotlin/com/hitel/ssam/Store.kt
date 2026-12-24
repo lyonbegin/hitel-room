@@ -12,13 +12,12 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.Normalizer
-import java.util.zip.GZIPOutputStream
 
 data class SubjectTag(val code:String,val name:String,val nick:String,val line:String,val color:Long,val art:String)
 data class CourseTag(val code:String,val level:String,val short:String,val name:String,val nick:String,val line:String,val color:Long)
 data class MoodTag(val code:String,val name:String,val nick:String,val line:String,val color:Long)
 data class Corner(val kind:String,val title:String,val note:String,val opts:JsonObject,val level:String)
-data class StoreBook(val id:Int,val title:String,val series:String,val subject:String,val course:String,val mood:String,val edition:String,val detail:String,val line:String,val buy:String){val key get()="$course|$title"}
+data class StoreBook(val id:Int,val title:String,val series:String,val subject:String,val course:String,val mood:String,val edition:String,val detail:String,val line:String,val buy:String){val key get()="b$id"}
 data class StoreItem(val doc:String,val book:Int,val title:String,val part:String,val no:Int)
 /** 책 목록을 거르는 조건. 화면 이름에 그대로 적어 뒤로 가기에서도 살아 있게 한다 */
 data class Pick(val level:String="",val course:String="",val subject:String="",val mood:String="",val series:String=""){
@@ -72,8 +71,9 @@ class Store(private val app:Context){
     private val home=File(app.filesDir,"store")
     private val kept=File(home,"shelf.json")
     private fun bundle()=app.assets.open("shelf.json").use{it.readBytes()}
-    /** 서버 주소와 열쇠. 저장소에는 없고 주인의 앱에만 들어간다 */
-    var server:Pair<String,String>?=runCatching{app.assets.open("server.json").reader().use{json.fromJson(it,JsonObject::class.java)}.let{it["url"].asString.trimEnd('/') to it["key"].asString}}.getOrNull()
+    /** 시험에서만 쓰는 다른 서버: 주소와 토큰 */
+    var server:Pair<String,String>?=null
+    private val linked get()=server!=null||Cloud.signedIn
     var data by mutableStateOf(runCatching{StoreData.read(kept.readText())}.getOrElse{StoreData.read(bundle().decodeToString())})
         private set
     var offline by mutableStateOf(false)
@@ -95,41 +95,51 @@ class Store(private val app:Context){
     fun unlink(b:StoreBook){links=links-b.key;prefs.edit().remove("pdf-"+b.key).apply()}
     fun shopUrl(b:StoreBook)=b.buy.takeIf{it.startsWith("https://")}?:("https://search.kyobobook.co.kr/search?keyword="+Uri.encode(b.title))
 
-    private fun call(path:String,body:ByteArray?=null,tag:String=""):Triple<Int,String,String>{
-        val (url,key)=server!!
+    private fun call(method:String,path:String,body:Any?=null,tag:String=""):Triple<Int,String,String>{
+        val (url,key)=server?:return Cloud.call(method,path,body,tag)
         val c=URL(url+path).openConnection() as HttpURLConnection
         try{
-            c.connectTimeout=8000;c.readTimeout=30000;c.setRequestProperty("x-ssam-key",key);if(tag.isNotEmpty())c.setRequestProperty("If-None-Match",tag)
-            if(body!=null){c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/octet-stream");c.setFixedLengthStreamingMode(body.size);c.outputStream.use{it.write(body)}}
+            c.requestMethod=method;c.connectTimeout=8000;c.readTimeout=30000;c.setRequestProperty("Authorization","Bearer $key");if(tag.isNotEmpty())c.setRequestProperty("If-None-Match",tag)
+            if(body!=null){val data=json.toJson(body).encodeToByteArray();c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(data.size);c.outputStream.use{it.write(data)}}
             val code=c.responseCode
             return Triple(code,(if(code<400)c.inputStream else c.errorStream)?.use{it.readBytes().decodeToString()}.orEmpty(),c.getHeaderField("ETag").orEmpty())
         }finally{c.disconnect()}
     }
     private fun fetch():StoreData?{
-        val tag=if(kept.exists())prefs.getString("tag","").orEmpty() else ""
-        var r=call("/v1/shelf",tag=tag)
-        // 서버가 아직 비어 있으면 앱에 든 자료를 한 번 넣는다
-        if(r.first==409&&"empty" in r.second){val z=java.io.ByteArrayOutputStream();GZIPOutputStream(z).use{it.write(bundle())};call("/v1/import",z.toByteArray());r=call("/v1/shelf")}
-        if(r.first==304)return null
+        val r=call("GET","/v1/shelf",tag=if(kept.exists())prefs.getString("tag","").orEmpty() else "")
+        // 관리자가 아직 자료를 넣지 않았으면 앱에 든 견본을 그대로 보여 준다
+        if(r.first==304||r.first==409&&"empty" in r.second)return null
         check(r.first==200){"책방 서버 ${r.first}"}
         val d=StoreData.read(r.second);home.mkdirs();File(home,"shelf.tmp").let{it.writeText(r.second);check(it.renameTo(kept))};prefs.edit().putString("tag",r.third).apply();return d
     }
+    /** 찜과 PDF 연결은 책 번호로 남긴다. 예전 버전의 '과정|제목'과, 견본에서 고른 것은 이름으로 찾아 옮긴다 */
+    private fun move(old:StoreData?,now:StoreData){
+        val names=now.books.associateBy{it.course+"|"+it.title}
+        fun to(k:String)=if('|' in k)names[k]?.key?:k else if(old==null)k else old.book[k.drop(1).toIntOrNull()?:-1]?.let{names[it.course+"|"+it.title]?.key}?:k
+        val l=likes.map(::to).toSet();val m=links.mapKeys{to(it.key)}
+        if(l==likes&&m==links)return
+        val e=prefs.edit().putStringSet("likes",l);links.keys.forEach{e.remove("pdf-$it")};m.forEach{(k,v)->e.putString("pdf-$k",v)};e.apply()
+        likes=l;links=m
+    }
+    init{move(null,data)}
+    fun takeLikes(v:Set<String>){likes=v;prefs.edit().putStringSet("likes",v).apply()}
     /** 책방을 열 때마다 새 내용이 있는지 본다. 1분 안에는 다시 묻지 않는다 */
     fun refresh(force:Boolean=false,done:()->Unit={}){
-        if(server==null||busy||(!force&&System.currentTimeMillis()-asked<60_000)){done();return}
+        if(!linked||busy||(!force&&System.currentTimeMillis()-asked<60_000)){done();return}
         busy=true;asked=System.currentTimeMillis()
         scope.launch{
-            try{withContext(Dispatchers.IO){fetch()}?.let{data=it};offline=false}catch(e:CancellationException){throw e}catch(e:Exception){offline=true;asked=0}
+            val sample=!kept.exists()
+            try{withContext(Dispatchers.IO){fetch()}?.let{move(if(sample)data else null,it);data=it};offline=false}catch(e:CancellationException){throw e}catch(e:Exception){offline=true;asked=0}
             finally{busy=false;done()}
         }
     }
-    /** 정체불명 책에 이름표를 붙인다. 서버의 SQL이 바뀌고 새 책방을 다시 받는다 */
+    /** 정체불명 책의 이름표를 제안한다. 관리자가 확인하면 모두의 책방이 바뀐다 */
     fun label(b:StoreBook,title:String,subject:String,course:String,done:(String)->Unit){
         val doc=data.items[b.id]?.firstOrNull()?.doc
-        if(server==null||doc==null){done("서버에 이어져 있을 때 이름표를 붙일 수 있어요.");return}
+        if(!linked||doc==null){done("로그인하면 이름표를 붙일 수 있어요.");return}
         scope.launch{
-            val r=withContext(Dispatchers.IO){runCatching{call("/v1/label",json.toJson(mapOf("document_id" to doc,"title" to title,"subject" to subject,"course" to course)).encodeToByteArray())}.getOrNull()}
-            when{r?.first==200->refresh(true){done("")};r==null->done("인터넷 연결을 확인해 주세요.");else->done(runCatching{json.fromJson(r.second,JsonObject::class.java)["error"].asString}.getOrDefault("이름표를 붙이지 못했어요."))}
+            val r=withContext(Dispatchers.IO){runCatching{call("POST","/v1/label",mapOf("document_id" to doc,"title" to title,"subject" to subject,"course" to course))}.getOrNull()}
+            when{r?.first==200->done("");r==null->done("인터넷 연결을 확인해 주세요.");else->done(runCatching{json.fromJson(r.second,JsonObject::class.java)["error"].asString}.getOrDefault("이름표를 붙이지 못했어요."))}
         }
     }
 }

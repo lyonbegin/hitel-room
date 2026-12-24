@@ -160,6 +160,7 @@ import androidx.compose.ui.unit.*
     if(x.menu)MainMenu(vm)
     if(x.profileSheet)ProfileSheet(vm)
     if(vm.keySheet)Sheet("AI 설정",{vm.keySheet=false}){AiSettings(vm)}
+    if(vm.loginSheet)LoginSheet(vm){vm.loginSheet=false}
     if(vm.voiceSetup)VoiceSetup(vm){vm.voiceSetup=false}
     if(vm.makeSheet&&vm.screen==Screen.Reader)MakeSheet(vm){vm.makeSheet=false}
     if(vm.gemmaSheet)GemmaSheet(vm){vm.gemmaSheet=false}

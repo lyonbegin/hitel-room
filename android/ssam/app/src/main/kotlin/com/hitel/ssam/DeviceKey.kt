@@ -19,10 +19,6 @@ internal object DeviceKey {
     private const val prefs="ssam_secret"
     private fun slot(id:String)=if(id=="openai")"key" else "key-"+id
     fun clean(input:String)=input.filterNot{it.isWhitespace()}
-    fun valid(key:String)=key.startsWith("sk-")&&key.length>=20&&key.none{it.isWhitespace()}
-    /** The default OpenAI key that was put in when the app was compiled. Used only when nothing else is chosen. */
-    fun bundled(context:Context)=runCatching{context.assets.open("ssam-api-key.txt").bufferedReader().use{it.readText().trim()}}.getOrDefault("").takeIf(::valid).orEmpty()
-
     private fun secret():SecretKey {
         val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
         (store.getKey(alias,null) as? SecretKey)?.let{return it}
