@@ -74,6 +74,22 @@ export async function app(req: Request, path: string, ip: string): Promise<Respo
       await sql`insert into ssam.error_logs(device_id,account_id,app_name,phone,message,stack) values(${device(req)},${who},${text(b.app, 40)},${text(b.phone, 100)},${text(b.message, 500) || "알 수 없음"},${text(b.stack, 8000)})`;
       return reply({ ok: true });
     }
+    // 책방은 누구나 본다: 목록, 표지, 받기를 허용한 책 파일은 로그인을 묻지 않는다
+    case "GET /v1/cover": { const u = await coverUrl(new URL(req.url).searchParams.get("key") ?? ""); if (!u) throw new Stop(404, "없는 표지예요"); return reply({ url: u }); }
+    case "GET /v1/file": {
+      if (!(await setting("app")).flags.store) throw new Stop(403, "책방이 잠시 쉬고 있어요");
+      slow("file:" + ip, 60, 60);
+      return reply(await appFile(text(new URL(req.url).searchParams.get("doc"), 100)));
+    }
+    case "GET /v1/shelf": {
+      if (!(await setting("app")).flags.store) throw new Stop(403, "책방이 잠시 쉬고 있어요");
+      const s = await shelf();
+      if (!s) return reply({ empty: true }, 409);
+      const h: Record<string, string> = { etag: s.tag, "cache-control": "no-cache", "content-type": "application/json; charset=utf-8", vary: "accept-encoding" };
+      if (req.headers.get("if-none-match") === s.tag) return new Response(null, { status: 304, headers: h });
+      if ((req.headers.get("accept-encoding") ?? "").includes("gzip")) return new Response(s.gz, { headers: { ...h, "content-encoding": "gzip" } });
+      return new Response(s.body, { headers: h });
+    }
   }
   const a = await me(req);
   switch (at) {
@@ -126,21 +142,6 @@ export async function app(req: Request, path: string, ip: string): Promise<Respo
         return { rev, items: got.filter((g: any) => !mine.has(g.kind + "\n" + g.id)) };
       });
       return reply(out);
-    }
-    case "GET /v1/cover": { const u = await coverUrl(new URL(req.url).searchParams.get("key") ?? ""); if (!u) throw new Stop(404, "없는 표지예요"); return reply({ url: u }); }
-    case "GET /v1/file": {
-      if (!(await setting("app")).flags.store) throw new Stop(403, "책방이 잠시 쉬고 있어요");
-      slow("file:" + a.id, 60, 60);
-      return reply(await appFile(text(new URL(req.url).searchParams.get("doc"), 100)));
-    }
-    case "GET /v1/shelf": {
-      if (!(await setting("app")).flags.store) throw new Stop(403, "책방이 잠시 쉬고 있어요");
-      const s = await shelf();
-      if (!s) return reply({ empty: true }, 409);
-      const h: Record<string, string> = { etag: s.tag, "cache-control": "no-cache", "content-type": "application/json; charset=utf-8", vary: "accept-encoding" };
-      if (req.headers.get("if-none-match") === s.tag) return new Response(null, { status: 304, headers: h });
-      if ((req.headers.get("accept-encoding") ?? "").includes("gzip")) return new Response(s.gz, { headers: { ...h, "content-encoding": "gzip" } });
-      return new Response(s.body, { headers: h });
     }
     // 책 이름표는 모두의 책방을 바꾸므로 제안만 받고 관리자가 확인한다
     case "POST /v1/label": {

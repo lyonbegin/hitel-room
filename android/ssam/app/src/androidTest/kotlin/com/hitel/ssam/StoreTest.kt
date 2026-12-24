@@ -18,10 +18,12 @@ class StoreTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
     @get:Rule(order=0) val cleanup=object:ExternalResource(){
         fun clear(){listOf("ssam","ssam_extra","ssam_reader","ssam_remake","ssam_store").forEach{app.getSharedPreferences(it,0).edit().clear().commit()};File(app.filesDir,"books").deleteRecursively();File(app.filesDir,"store").deleteRecursively()}
-        override fun before(){clear()}
-        override fun after(){clear()}
+        private val base=Cloud.base
+        override fun before(){clear();Cloud.base=""}
+        override fun after(){clear();Cloud.base=base}
     }
     @get:Rule(order=1) val ui=createAndroidComposeRule<MainActivity>()
+    private fun sample()=InstrumentationRegistry.getInstrumentation().context.assets.open("sample-shelf.json").use{it.readBytes()}.decodeToString()
     private fun capture(name:String){
         ui.waitForIdle();Thread.sleep(1000)
         val b=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -32,6 +34,7 @@ class StoreTest {
     private fun to(tag:String){page().performScrollToNode(hasTestTag(tag))}
     @Test fun browseTheStoreAndMakeMyBook(){
         val vm=ui.activity.model;val s=vm.explore.store
+        val door=serve{sample()};s.server=door to "k";var ok=false;ui.runOnUiThread{s.refresh(true){ok=true}};ui.waitUntil(15000){ok};assertFalse(s.offline)
         ui.onNodeWithText("쌤 책방").performClick();ui.onNodeWithTag("store").assertExists();ui.runOnUiThread{s.stand("m21")}
         ui.onNodeWithText("일차함수 롤러코스터").assertExists();capture("st-home1")
         page().performScrollToIndex(2);capture("st-home2");page().performScrollToIndex(4);capture("st-home3");page().performScrollToIndex(6);capture("st-home4");page().performScrollToIndex(7);capture("st-home5")
@@ -63,6 +66,11 @@ class StoreTest {
         ui.runOnUiThread{vm.reader.remove(row!!.id)};ui.onNodeWithText("새 책 만들기").assertExists()
         assertTrue(s.shopUrl(own).startsWith("https://search.kyobobook.co.kr/search?keyword="));assertEquals("https://a.b/c",s.shopUrl(own.copy(buy="https://a.b/c")))
     }
+    private fun serve(shelf:()->String):String{
+        val door=ServerSocket(0,20,InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon=true){while(true)runCatching{door.accept().use{k->val r=k.getInputStream().bufferedReader();while(r.readLine().orEmpty().isNotEmpty()){};val b=shelf().encodeToByteArray();k.getOutputStream().let{o->o.write("HTTP/1.1 200 OK\r\nETag: \"s\"\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".encodeToByteArray());o.write(b);o.flush()}}}}
+        return "http://127.0.0.1:${door.localPort}"
+    }
     /** 가짜 서버: 처음엔 비어 있고, 관리자가 자료를 넣은 뒤에는 그 내용이 보인다 */
     @Test fun serverDecidesTheScreen(){
         val vm=ui.activity.model;val s=vm.explore.store;var shelf="";var tag=1;val seen=java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -79,11 +87,12 @@ class StoreTest {
                 else->say("200 OK",shelf)}
         }}}
         fun ask(){var ok=false;ui.runOnUiThread{s.refresh(true){ok=true}};ui.waitUntil(15000){ok}}
-        ui.runOnUiThread{s.stand("m21");vm.page("books")};ui.onNodeWithText("일차함수 롤러코스터").assertExists()
+        ui.runOnUiThread{s.stand("m21");vm.page("books")};ui.onNodeWithTag("store-empty").assertExists();ui.onNodeWithText("일차함수 롤러코스터").assertDoesNotExist();capture("st-empty")
         s.server="http://127.0.0.1:${door.localPort}" to "k";ask()
-        assertEquals(listOf("GET /v1/shelf"),seen.toList());assertFalse(s.offline);ui.onNodeWithText("일차함수 롤러코스터").assertExists()
+        assertEquals(listOf("GET /v1/shelf"),seen.toList());assertFalse(s.offline);ui.onNodeWithTag("store-empty").assertExists();assertTrue(s.data.books.isEmpty())
+        shelf=sample();tag++;ask();ui.onNodeWithText("일차함수 롤러코스터").assertExists()
         val liked=s.data.books.first{it.course=="m21"};ui.runOnUiThread{s.like(liked)}
-        shelf=app.assets.open("shelf.json").use{it.readBytes()}.decodeToString().replace("일차함수 롤러코스터","서버가 바꾼 이름").replace("[\"moods\",","[\"note\",\"시험 끝나면 떡볶이\",\"SQL에서 온 말\",{},\"\"],[\"moods\",");ask()
+        tag++;shelf=sample().replace("일차함수 롤러코스터","서버가 바꾼 이름").replace("[\"moods\",","[\"note\",\"시험 끝나면 떡볶이\",\"SQL에서 온 말\",{},\"\"],[\"moods\",");ask()
         assertTrue(s.data.books.first{it.title==liked.title&&it.course=="m21"}.key in s.likes)
         ui.onNodeWithText("서버가 바꾼 이름").assertExists();page().performScrollToNode(hasText("시험 끝나면 떡볶이"));capture("st-server")
         seen.clear();ask();assertEquals(listOf("GET /v1/shelf"),seen.toList());assertFalse(s.offline)

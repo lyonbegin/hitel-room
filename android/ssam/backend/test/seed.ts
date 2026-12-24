@@ -14,7 +14,7 @@ const { token } = await (await fetch(BASE + "/admin/api/files/command", { method
 await sample(BASE, token);
 // 표지 하나 (가짜 버킷과 가짜 AI가 켜져 있어야 한다)
 const bulk = async (path: string, data: unknown) => (await fetch(BASE + "/v1/bulk/covers/" + path, { method: "POST", headers: { authorization: "Bearer " + token }, body: JSON.stringify(data) })).json() as any;
-const shelf = await Bun.file(import.meta.dir + "/../../app/src/main/assets/shelf.json").json(), docs = (await bulk("plan", { docs: shelf.items.slice(0, 9).map((i: any) => i[0]) })).docs.slice(0, 1);
+const shelf = await Bun.file(import.meta.dir + "/../../app/src/androidTest/assets/sample-shelf.json").json(), docs = (await bulk("plan", { docs: shelf.items.slice(0, 9).map((i: any) => i[0]) })).docs.slice(0, 1);
 for (const f of (await bulk("sign", { docs })).files) await fetch(f.url, { method: "PUT", body: Bun.file(import.meta.dir + "/cover.jpg") });
 if ((await bulk("done", { docs })).n !== 1) throw Error("cover");
 // 표지 있는 책에는 파일을 잇고 받기를 허용한다. 다른 몇 권은 파일만 잇는다

@@ -83,10 +83,11 @@ const got = await a("GET", "/v1/shelf"); eq([got.s, got.o.books.length, got.o.it
 eq((await call("GET", "/v1/shelf", undefined, { authorization: "Bearer " + join.o.token, "if-none-match": got.r.headers.get("etag")! })).s, 304, "바뀐 것 없음");
 // 앱에서 파일 받기: 로그인, 그리고 관리자가 허용한 책만
 const pick = got.o.items[0], file = "/v1/file?doc=" + pick[0];
-eq([pick[5], (await a("GET", file)).s], [0, 403], "처음에는 받기가 꺼져 있음"); eq((await a0("GET", file)).s, 401, "로그인 안 하면 파일 없음");
+eq([pick[5], (await a("GET", file)).s], [0, 403], "처음에는 받기가 꺼져 있음"); eq((await a0("GET", file)).s, 403, "로그인 안 해도 허용 안 한 책은 못 받음");
 const owned = (await adm("GET", "/books?q=" + encodeURIComponent(got.o.books.find((x: any) => x[0] === pick[1])[1]))).o.rows.find((x: any) => x.id === pick[1]);
 eq((await adm("PUT", "/books/" + owned.id, { ...owned, share: true })).s, 200, "받기 허용");
 eq((await a("GET", "/v1/shelf")).o.items.find((x: any) => x[0] === pick[0])[5], 1, "앱에 받을 수 있다고 알림");
+eq((await a0("GET", "/v1/shelf")).o.items.length, filled.length, "책방은 로그인 없이"); eq((await a0("GET", file)).s, 200, "허용한 책은 로그인 없이"); eq((await a0("POST", "/v1/label", {})).s, 401, "이름표 제안은 로그인");
 const f = await a("GET", file), bytes = new Uint8Array(await (await fetch(f.o.url)).arrayBuffer()); eq([f.s, bytes.length, bytes.length === f.o.size, f.o.name.endsWith(".pdf")], [200, tinyPdf().length, true, true], "파일 받기");
 eq((await adm("PUT", "/books/" + owned.id, { ...owned, share: undefined })).s, 200, "허용 칸 없이 고쳐도"); eq((await a("GET", file)).s, 200, "허용은 그대로");
 const lose = [...store.keys()].find((k) => k.startsWith(`books/${pick[0]}/`))!, keepIt = store.get(lose)!; store.delete(lose); eq((await a("GET", file)).s, 404, "버킷에 없으면 못 받음"); store.set(lose, keepIt);
@@ -147,8 +148,13 @@ const c1 = await cov(); if (c1[0]) console.log(c1[1]); eq([c1[0], /첫 장 그�
 for (let i = 0; i < 40 && (await adm("GET", "/store")).o.covers.checking; i++) await Bun.sleep(150);
 eq([(await adm("GET", "/store")).o.covers.ok, (await adm("GET", "/books?cover=yes")).o.rows.map((x: any) => x.id)], [1, [yes1.id]], "맞는 표지만 붙음");
 const sh = (await a("GET", "/v1/shelf")).o.books, ck = sh.find((x: any) => x[0] === yes1.id)[10]; eq([ck.startsWith("covers/" + yes1.doc), sh.find((x: any) => x[0] === no1.id)[10]], [true, ""], "앱 책방의 표지");
-const cu = (await a("GET", "/v1/cover?key=" + encodeURIComponent(ck))).o.url, jpg = new Uint8Array(await (await fetch(cu)).arrayBuffer()); eq([jpg[0], jpg[1], jpg.length > 500], [0xff, 0xd8, true], "표지 받기"); eq((await a("GET", "/v1/cover?key=books/" + doc + "/1.pdf")).s, 404, "책 파일은 이 주소로 못 받음"); eq((await a0("GET", "/v1/cover?key=" + encodeURIComponent(ck))).s, 401, "로그인 안 하면 표지도 없음");
-eq(/새로 할 것이 없어요|새로 뽑을 첫 장 1개/.test((await cov())[1]), true, "다시 돌리면 이어서"); await Bun.$`rm -rf ${cdir}`;
+const cu = (await a("GET", "/v1/cover?key=" + encodeURIComponent(ck))).o.url, jpg = new Uint8Array(await (await fetch(cu)).arrayBuffer()); eq([jpg[0], jpg[1], jpg.length > 500], [0xff, 0xd8, true], "표지 받기"); eq((await a("GET", "/v1/cover?key=books/" + doc + "/1.pdf")).s, 404, "책 파일은 이 주소로 못 받음"); eq((await a0("GET", "/v1/cover?key=" + encodeURIComponent(ck))).s, 200, "표지는 로그인 없이");
+eq(/새로 할 것이 없어요|새로 뽑을 첫 장 1개/.test((await cov())[1]), true, "다시 돌리면 이어서");
+// 책 파일을 올리면 첫 장 표지도 이어서 간다
+{ const udir = (await Bun.$`mktemp -d`.text()).trim(); const doc = "555000333"; await Bun.write(`${udir}/쎈 중3-1_${doc}.pdf`, page1); await Bun.write(`${udir}/분류표.csv`, "\ufeff번호,문서 ID,원문 제목,2022 세부과목,학교급,학년,학기\n1,555000333,쎈 중3-1,수학,중등,3,1\n");
+  const p = Bun.spawn(["python3", "-c", await (await fetch(cmd.url)).text()], { env: { ...process.env, SSAM_TOKEN: cmd.token, SSAM_PATH: udir, no_proxy: "127.0.0.1" }, stdout: "pipe", stderr: "pipe" }), t = (await new Response(p.stdout).text()) + (await new Response(p.stderr).text());
+  if (await p.exited || !/첫 장 표지: 1개/.test(t)) console.log(t);
+  eq([/책에 연결: 1개/.test(t), /첫 장 표지: 1개/.test(t), [...store.keys()].some((k) => k.startsWith("covers/" + doc + "-"))], [true, true, true], "올리면 표지까지"); await Bun.$`rm -rf ${udir}`; } await Bun.$`rm -rf ${cdir}`;
 await adm("DELETE", `/books/${yes1.id}/cover`); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === yes1.id)[10], "", "표지 빼기");
 // 앱 설정, 버전, 공지, 문의, 오류
 await adm("POST", "/versions", { code: 30, name: "1.0", url: "https://example.com/a.apk", required: true }); const cfg = (await a0("GET", "/v1/app")).o; eq([cfg.update.code, cfg.update.required, cfg.providers.gemini], [30, true, false], "업데이트 안내"); eq((await phone("x", "", "30")("GET", "/v1/app")).o.update, null, "최신 앱");

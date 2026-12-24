@@ -84,7 +84,7 @@ def main():
     sizes={f:os.path.getsize(f) for f in files};total=sum(sizes.values())
     say('\n책 파일 %d개, 모두 %s'%(len(files),size_of(total)))
     lock=threading.Lock();sent=[0];done=[0];t0=time.time();tty=sys.stdout.isatty()
-    linked=[];wait=[];have=[];refused=[]
+    linked=[];wait=[];have=[];refused=[];faces={};drawn=[0]
     def line(t):
         with lock:
             if tty:sys.stdout.write('\r\033[K')
@@ -107,7 +107,10 @@ def main():
                 if k==3:line('  [실패] %s · %s'%(n,e));return f
                 time.sleep(3*(k+1))
         done[0]+=1
-        if r['status']=='done':linked.append(n);line('  [연결] %s → %s'%(n,p['doc']))
+        if r['status']=='done':
+            linked.append(n)
+            if f.lower().endswith('.pdf'):faces[p['doc']]=f
+            line('  [연결] %s → %s'%(n,p['doc']))
         else:wait.append(n);line('  [확인 필요] %s%s'%(n,' · '+r['note'] if r.get('note') else ''))
     left=files
     for round_ in range(3):
@@ -119,13 +122,18 @@ def main():
             for f,p in zip(some,plans):
                 if p['state']=='put':jobs.append((f,p));continue
                 done[0]+=1;(have if p['state']=='have' else refused).append(os.path.basename(f))
+                if p['state']=='have' and f.lower().endswith('.pdf'):faces[p['doc']]=f
                 if p['state']=='no':line('  [못 올림] %s · %s'%(os.path.basename(f),p['note']))
             with ThreadPoolExecutor(4) as pool:failed+=[x for x in pool.map(lambda j:one(*j),jobs) if x]
+            if faces:
+                try:drawn[0]+=send_covers(dict(faces))[0]
+                except(Exception,SystemExit) as e:line('  [표지] 이번 묶음은 건너뛰었어요. 책 파일은 그대로 올라갔어요. %s'%e)
+                faces.clear()
         left=failed
         if not left:break
         line('실패한 %d개를 다시 해 볼게요.'%len(left))
     if tty:sys.stdout.write('\r\033[K')
-    say('\n끝났어요.');say('  책에 연결: %d개'%len(linked));say('  확인 필요: %d개'%len(wait))
+    say('\n끝났어요.');say('  책에 연결: %d개'%len(linked));say('  확인 필요: %d개'%len(wait));say('  첫 장 표지: %d개'%drawn[0])
     if have:say('  이미 올라가 있어서 건너뜀: %d개'%len(have))
     if refused:say('  올릴 수 없는 파일: %d개'%len(refused))
     if left:say('  실패: %d개 · 같은 명령을 다시 실행하면 이어서 올려요'%len(left))
@@ -154,6 +162,32 @@ def first(lib,path):
         im=p.render(scale=480/max(1,w)).to_pil().convert('RGB')
         b=io.BytesIO();im.save(b,'JPEG',quality=82);return b.getvalue()
     finally:d.close()
+def send_covers(by,show=None,todo=None):
+    """문서 ID → PDF에서 첫 장을 뽑아 보낸다. 표지가 필요한 책인지는 서버가 고른다"""
+    if todo is None:todo=ask('/v1/bulk/covers/plan',{'docs':list(by)})['docs']
+    if not todo:return 0,0,0
+    import tempfile
+    lib=pdfium();n=bad=fail=0;tmp=tempfile.mkdtemp()
+    try:
+        for i in range(0,len(todo),40):
+            pics={}
+            for d in todo[i:i+40]:
+                try:
+                    data=first(lib,by[d]);q=os.path.join(tmp,d+'.jpg')
+                    with open(q,'wb') as h:h.write(data)
+                    pics[d]=q
+                except Exception:bad+=1
+            if pics:
+                def send(x):
+                    for k in range(3):
+                        try:put(x['url'],pics[x['doc']],os.path.getsize(pics[x['doc']]),lambda _:None);return x['doc']
+                        except Exception:time.sleep(2*(k+1))
+                with ThreadPoolExecutor(6) as pool:done=[x for x in pool.map(send,ask('/v1/bulk/covers/sign',{'docs':list(pics)})['files']) if x]
+                n+=ask('/v1/bulk/covers/done',{'docs':done})['n'] if done else 0;fail+=len(pics)-len(done)
+                for q in pics.values():os.remove(q)
+            if show:show(min(i+40,len(todo)),len(todo),n)
+    finally:shutil.rmtree(tmp,ignore_errors=True)
+    return n,bad,fail
 def main_covers():
     global TOKEN
     TOKEN=os.environ.get('SSAM_TOKEN','').strip()
@@ -185,29 +219,12 @@ def main_covers():
     limit=int(os.environ.get('SSAM_LIMIT') or 0)
     if limit:todo=todo[:limit];say('이번에는 %d개만 해 볼게요.'%len(todo))
     if not todo:say('새로 할 것이 없어요.');return
-    lib=pdfium();import tempfile
-    n=0;bad=0;fail=0;tty=sys.stdout.isatty();tmp=tempfile.mkdtemp()
-    try:
-        for i in range(0,len(todo),40):
-            pics={}
-            for d in todo[i:i+40]:
-                try:
-                    data=first(lib,by[d]);q=os.path.join(tmp,d+'.jpg')
-                    with open(q,'wb') as h:h.write(data)
-                    pics[d]=q
-                except Exception:bad+=1
-            if pics:
-                def send(x):
-                    for k in range(3):
-                        try:put(x['url'],pics[x['doc']],os.path.getsize(pics[x['doc']]),lambda _:None);return x['doc']
-                        except Exception:time.sleep(2*(k+1))
-                with ThreadPoolExecutor(6) as pool:done=[x for x in pool.map(send,ask('/v1/bulk/covers/sign',{'docs':list(pics)})['files']) if x]
-                n+=ask('/v1/bulk/covers/done',{'docs':done})['n'] if done else 0;fail+=len(pics)-len(done)
-                for q in pics.values():os.remove(q)
-            t='%d/%d개 · 보낸 그림 %d개'%(min(i+40,len(todo)),len(todo),n)
-            if tty:sys.stdout.write('\r\033[K'+t);sys.stdout.flush()
-            else:say(t)
-    finally:shutil.rmtree(tmp,ignore_errors=True)
+    tty=sys.stdout.isatty()
+    def show(a,b,n):
+        t='%d/%d개 · 보낸 그림 %d개'%(a,b,n)
+        if tty:sys.stdout.write('\r\033[K'+t);sys.stdout.flush()
+        else:say(t)
+    n,bad,fail=send_covers(by,show,todo)
     say('\n\n끝났어요. 첫 장 그림 %d개를 보냈어요.'%n)
     if bad:say('  열 수 없는 PDF: %d개'%bad)
     if fail:say('  못 보낸 것: %d개 · 같은 명령을 다시 실행하면 이어서 해요'%fail)

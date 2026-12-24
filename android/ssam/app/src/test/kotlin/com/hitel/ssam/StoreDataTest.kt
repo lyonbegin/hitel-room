@@ -6,7 +6,9 @@ import java.io.File
 
 // 책방 자료의 모양과 "모든 자료가 어딘가에 있다"를 확인한다. STORE_FILE을 주면 그 파일로 확인한다
 class StoreDataTest {
-    private val d=StoreData.read(File(System.getenv("STORE_FILE")?:"src/main/assets/shelf.json").readText())
+    private val d=StoreData.read(File(System.getenv("STORE_FILE")?:"src/androidTest/assets/sample-shelf.json").readText())
+    /** 앱에는 지어낸 책을 넣지 않는다. 책은 서버에서만 온다 */
+    @Test fun theAppCarriesNoBooks(){val e=StoreData.read(File("src/main/assets/shelf.json").readText());assertTrue(e.books.isEmpty());assertTrue(e.items.isEmpty());assertEquals(d.courses,e.courses)}
     private val total=d.items.values.sumOf{it.size}
     @Test fun everyItemHasAPlace(){
         assertEquals(total,d.size(d.books));assertTrue(d.books.all{d.size(it)>0&&it.title.isNotBlank()})

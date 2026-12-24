@@ -170,8 +170,8 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
         LaunchedEffect(c.code){val n=lane.indexOf(c);if(rail.layoutInfo.visibleItemsInfo.none{it.index==n&&it.offset>=0&&it.offset+it.size<=rail.layoutInfo.viewportEndOffset})rail.animateScrollToItem((n-1).coerceAtLeast(0))}
         LazyRow(Modifier.fillMaxWidth().testTag("lane"),rail,contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){items(lane,key={it.code}){x->Chip(x.short,x==c,"course-${x.code}",Color(x.color)){s.stand(x.code)}}}
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("store-page"),list,contentPadding=PaddingValues(bottom=44.dp)){
-            if(s.offline)item{Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=12.dp).clip(r16).background(Color(0xFFFFF6DD)).clickable{s.refresh(true)}.testTag("offline").padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(d.text("offline"),Modifier.weight(1f),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFF5A4300));Text("다시",Modifier.padding(start=10.dp),fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color(0xFF5A4300))}}
-            if(d.books.isEmpty())item{Text("아직 파일이 올라온 책이 없어요.",Modifier.padding(horizontal=16.dp,vertical=12.dp).testTag("store-empty"),fontSize=15.sp,color=mute)}
+            if(s.offline)item{Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=12.dp).clip(r16).background(Color(0xFFFFF6DD)).clickable{s.refresh(true)}.testTag("offline").padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(if(d.books.isEmpty())"책방을 불러오지 못했어요. 인터넷 연결을 확인해 주세요." else d.text("offline"),Modifier.weight(1f),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFF5A4300));Text("다시",Modifier.padding(start=10.dp),fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color(0xFF5A4300))}}
+            if(d.books.isEmpty()&&!s.offline)item{Text(if(s.busy)"책방을 불러오는 중이에요." else "아직 파일이 올라온 책이 없어요.",Modifier.padding(horizontal=16.dp,vertical=12.dp).testTag("store-empty"),fontSize=15.sp,color=mute)}
             d.corners.filter{it.level.isEmpty()||it.level==c.level}.forEachIndexed{i,k->item(key="$i-${k.kind}"){CornerView(vm,d,c,here,k)}}
         }
     }
@@ -179,7 +179,7 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
 @Composable private fun CornerView(vm:TutorModel,d:StoreData,c:CourseTag,here:Pick,k:Corner){
     fun max(n:Int)=k.opts["max"]?.asInt?:n
     when(k.kind){
-        "ride"->Ride(d,c,d.size(d.list(here))){vm.list(here)}
+        "ride"->{val n=d.size(d.list(here));if(n>0)Ride(d,c,n){vm.list(here)} else if(d.books.isNotEmpty())Text("${c.name}에는 아직 올라온 책이 없어요.",Modifier.padding(horizontal=16.dp,vertical=12.dp).testTag("course-empty"),fontSize=15.sp,color=mute)}
         "moods"->{val rows=d.moods.map{it to d.size(d.list(here.copy(mood=it.code)))}.filter{it.second>0}.sortedByDescending{it.second}
             var all by rememberSaveable(c.code){mutableStateOf(false)};val show=if(all)rows else rows.take(max(6))
             if(rows.isNotEmpty()){H(k.title,k.note);Moods(d,show){vm.list(here.copy(mood=it))}

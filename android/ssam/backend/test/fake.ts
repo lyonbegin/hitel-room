@@ -46,7 +46,7 @@ export async function give(base: string, token: string, docs: string[], data = t
 }
 /** 견본 책방을 분류표처럼 넣는다 */
 export async function sample(base: string, token: string) {
-  const s = await Bun.file(import.meta.dir + "/../../app/src/main/assets/shelf.json").json();
+  const s = await Bun.file(import.meta.dir + "/../../app/src/androidTest/assets/sample-shelf.json").json();
   const r = await fetch(base + "/v1/bulk/catalog", { method: "POST", headers: { authorization: "Bearer " + token }, body: JSON.stringify({ books: s.books, items: s.items }) });
   if (!r.ok) throw Error("sample " + r.status + (await r.text()));
   return { shelf: s, got: (await r.json()) as any };
