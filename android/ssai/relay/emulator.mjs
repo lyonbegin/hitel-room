@@ -7,9 +7,9 @@ http.createServer((q, r) => { q.resume(); r.end('{}'); }).listen(4801);
 const relay = spawn('bun', ['index.tsx'], { env: { ...process.env, PORT: 4800, SSAI_DATABASE_URL: 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_DATABASE_TLS: 'off', SSAI_PUSH_URL: 'http://localhost:4801' }, stdio: 'inherit' });
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, x); };
 const until = async (s, n = 240) => { for (let i = 0; i < n; i++) { if (log().includes(s)) return log(); await sleep(500); } throw new Error('폰이 ' + s + ' 까지 가지 못함'); };
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + process.env.FACE, '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + process.env.FACE, '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const p = await (await b.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 780 } })).newPage();
-p.on('console', (m) => console.log('  손님:', m.text().slice(0, 300))); p.on('pageerror', (e) => { bad++; console.log('FAIL', e.message); });
+p.on('console', (m) => /^[WI]\d{4}|^INFO|^Graph/.test(m.text()) || console.log('  손님:', m.text().slice(0, 300))); p.on('pageerror', (e) => { bad++; console.log('FAIL', e.message); });
 const step = (s, t = 60000) => p.waitForFunction((s) => __ssai.step === s, s, { timeout: t });
 const flow = () => p.evaluate(async () => { const v = document.querySelector('#big'), n = () => v.getVideoPlaybackQuality().totalVideoFrames, a = n(); await new Promise((r) => setTimeout(r, 4000)); let s = 0; (await __ssai.pc.getStats()).forEach((x) => { if (x.type === 'inbound-rtp' && x.kind === 'audio') s = x.packetsReceived; }); return { w: v.videoWidth, h: v.videoHeight, fps: (n() - a) / 4, sound: s }; });
 try {

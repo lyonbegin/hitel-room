@@ -61,7 +61,7 @@ class RingActivity:ComponentActivity(){
         setContent{MaterialTheme(colorScheme=darkColorScheme(),typography=ssaiTypography()){
             val s=LinkCall.state
             BackHandler{moveTaskToBack(true)}
-            LaunchedEffect(s?.stage,s==null){if(s==null)finishAndRemoveTask() else if(!s.active){delay(if(s.practice)6000 else 2500);LinkCall.closed();finishAndRemoveTask()}}
+            LaunchedEffect(s==null){if(s==null)finishAndRemoveTask()}
             Box(Modifier.fillMaxSize().background(Night)){when(s?.stage){
                 null->Unit
                 LinkStage.RING,LinkStage.JOINING->Ringing(s,said,::take){LinkCall.decline()}
@@ -99,9 +99,9 @@ private fun clock(from:Long):String{val s=((System.currentTimeMillis()-from)/100
         Label(said.ifEmpty{if(s.stage==LinkStage.JOINING)"연결하는 중" else if(s.practice)"" else "받으면 손님에게 "+(when(s.camera){"mask"->"가면 쓴 얼굴이";"back"->"뒤 카메라 화면이";else->"내 얼굴이"})+" 보입니다"},15f,500,if(said.isEmpty())Quiet else Color(0xffffc9b8),align=TextAlign.Center)
         Spacer(Modifier.height(30.dp))
         if(s.stage==LinkStage.RING)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-            Round("거절",SsaiIcons.Phone,Color(0xffdd3d35),78,135f,open=decline)
-            Round("받기",SsaiIcons.Phone,Color(0xff1fa35b),78,0f,open=take)
-        }else Round("끊기",SsaiIcons.Phone,Color(0xffdd3d35),78,135f){LinkCall.hang()}
+            Round("거절",Lucide.Phone,Color(0xffdd3d35),78,135f,open=decline)
+            Round("받기",Lucide.Phone,Color(0xff1fa35b),78,0f,open=take)
+        }else Round("끊기",Lucide.Phone,Color(0xffdd3d35),78,135f){LinkCall.hang()}
     }
 }
 @Composable private fun Round(name:String,icon:ImageVector,color:Color,size:Int,turn:Float=0f,tint:Color=Color.White,open:()->Unit){
@@ -157,7 +157,7 @@ private fun clock(from:Long):String{val s=((System.currentTimeMillis()-from)/100
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                 Round("가면",SsaiIcons.Profile,if(s.camera=="mask")Color.White else dim,54,tint=if(s.camera=="mask")Night else Color.White){if(s.camera=="mask")LinkCall.look("face") else askMask(context,{said=it}){LinkCall.look("mask")}}
                 Round(if(s.camera=="back")"앞 카메라" else "뒤 카메라",Lucide.Camera,dim,54){LinkCall.look(if(s.camera=="back")"face" else "back")}
-                Round("끊기",SsaiIcons.Phone,Color(0xffdd3d35),54,135f){LinkCall.hang()}
+                Round("끊기",Lucide.Phone,Color(0xffdd3d35),54,135f){LinkCall.hang()}
             }
         }
     }

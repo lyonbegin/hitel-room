@@ -21,13 +21,13 @@ class LinkTest {
     private val inst=InstrumentationRegistry.getInstrumentation()
     private val c get()=inst.targetContext
     private val store get()=SsaiStore.get(c)
-    private fun shot(name:String){SystemClock.sleep(700);inst.uiAutomation.takeScreenshot()?.let{b->File(c.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,90,it)}}}
-    private fun until(what:String,ms:Long=20000,test:()->Boolean){val end=SystemClock.elapsedRealtime()+ms;while(!test()){assertTrue(what+" "+LinkCall.state+" "+LinkCenter.trouble,SystemClock.elapsedRealtime()<end);SystemClock.sleep(150)}}
+    private fun shot(name:String){compose.waitForIdle();SystemClock.sleep(700);compose.waitForIdle();inst.uiAutomation.takeScreenshot()?.let{b->File(c.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,90,it)}}}
+    private fun until(what:String,ms:Long=20000,test:()->Boolean){val end=SystemClock.elapsedRealtime()+ms;while(!test()){compose.waitForIdle();assertTrue(what+" "+LinkCall.state+" "+LinkCenter.trouble,SystemClock.elapsedRealtime()<end);SystemClock.sleep(150)}}
     private fun ringing():Activity? {var a:Activity?=null;inst.runOnMainSync{a=ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull{it is RingActivity}};return a}
     private fun allow(){listOf("CAMERA","RECORD_AUDIO","POST_NOTIFICATIONS").forEach{inst.uiAutomation.grantRuntimePermission(c.packageName,"android.permission.$it")}}
     /** What the phone looks like, without a relay. */
     @Test fun screens(){
-        allow()
+        allow();LinkCenter.relay="http://127.0.0.1:9"
         val links=listOf(MyLink("abcdefgh","인스타그램","face",calls=12),MyLink("bcdefghj","카카오톡 프로필","mask",hours=LinkHours(listOf(1,2,3),"10:00","20:00")),MyLink("cdefghjk","매장 QR","back",on=false))
         compose.runOnUiThread{store.update{it.copy(links=links,shop=Shop(name="하늘미용실",edited=1))}}
         compose.onNodeWithTag("nav-receive").performClick();compose.onNodeWithText("인스타그램").performScrollTo().assertIsDisplayed();shot("receive-links")

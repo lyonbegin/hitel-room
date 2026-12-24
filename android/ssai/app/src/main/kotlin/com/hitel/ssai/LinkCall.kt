@@ -127,7 +127,7 @@ object LinkCall {
         val s=state?:return
         if(s.stage!=LinkStage.RING)return
         manager(app).cancel(RING)
-        if(s.practice){state=s.copy(stage=LinkStage.OVER,why="practice");clear();return}
+        if(s.practice){state=s.copy(stage=LinkStage.OVER,why="practice");clear();leave(6000);return}
         accepted=true;state=s.copy(stage=LinkStage.JOINING)
         runCatching{ContextCompat.startForegroundService(app,Intent(app,LinkService::class.java))}.onFailure{Log.w(TAG,"service",it)}
         if(joined)send("accept")
@@ -143,7 +143,8 @@ object LinkCall {
         state=s.copy(captions=on,note="")
         if(on)listen(s.lang) else{ears.forEach{it.close()};ears=emptyList()}
     }
-    fun closed(){if(state?.active==false)state=null}
+    /** The end is shown for a moment, also when nobody looks at the screen just then. */
+    private fun leave(ms:Long){val id=state?.id;main.postDelayed({if(state?.id==id&&state?.active==false)state=null},ms)}
 
     // ---- The relay carries only the signals ----
     private fun send(type:String,fill:JsonObject.()->Unit={}){ws?.send(JsonObject().apply{addProperty("type",type);fill()}.toString())}
@@ -195,7 +196,7 @@ object LinkCall {
         state=s.copy(stage=LinkStage.OVER,why=why,live=false,theirs=false)
         manager(app).cancel(RING)
         val wasLive=s.stage==LinkStage.LIVE
-        clear()
+        clear();leave(if(s.practice)6000 else 2500)
         if(s.practice)return
         if(wasLive)keep(s) else if(why=="missed"||why=="cancelled")missed(app,s.id,s.who)
         // The relay writes the end down a moment later; notes left after the call come the same way.
@@ -214,7 +215,7 @@ object LinkCall {
         val c=app;val store=SsaiStore.get(c);val id=LinkTalk.recordId(s.id)
         // The last sentence is still being recognised.
         main.postDelayed({
-            val lines=state?.takeIf{it.id==s.id}?.lines?:late.takeIf{it.first==s.id}?.second?:s.lines
+            val lines=late.takeIf{it.first==s.id}?.second?:s.lines
             store.update{it.putRecord((it.records.find{r->r.id==id}?:Record(id=id,lineId=it.line().id,crewName="영상 상담",caller=s.who,channel=Record.VIDEO,time=s.began,status="상담 완료",closed=true)).let{r->r.copy(turns=lines.map(CaptionTalk::turn)+r.turns)})}
             if(lines.isNotEmpty()&&!CallPrefs.local(c))worker.execute{
                 val text=runCatching{CallAi.complete(c,CallTalk.videoSummary,listOf("user" to lines.joinToString("\n"){(if(it.mine)"주인: " else "고객: ")+CaptionTalk.turn(it).text}),40000).trim()}.getOrDefault("")
@@ -233,7 +234,9 @@ object LinkCall {
                 val to=if(!foreign)"" else runCatching{CallAi.complete(app,if(mine)CaptionTalk.one("한국어",lang) else CaptionTalk.one(lang,"한국어"),listOf("user" to text),15000).trim()}.getOrDefault("")
                 main.post{
                     val line=FaceLine(mine,text,to)
-                    if(state?.id==id){edit{it.copy(lines=(it.lines+line).takeLast(400),note="")};late=id to state!!.lines;if(mine&&state?.active==true)send("caption"){addProperty("text",(to.ifBlank{text}).take(600))}}
+                    // The last words may be recognised after the call, when its screen is already gone.
+                    late=id to ((if(late.first==id)late.second else emptyList())+line).takeLast(400)
+                    if(state?.id==id){edit{it.copy(lines=late.second,note="")};if(mine&&state?.active==true)send("caption"){addProperty("text",(to.ifBlank{text}).take(600))}}
                 }
             }}
             override fun failed(why:String){main.post{if(state?.id==id)edit{it.copy(note="자막을 만들지 못했습니다. 통화는 계속됩니다.")}}}
