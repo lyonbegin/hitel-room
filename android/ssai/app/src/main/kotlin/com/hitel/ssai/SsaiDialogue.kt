@@ -21,7 +21,7 @@ data class CrewPlan(val name:String,val owner:String,val work:String,val keyword
         docs=if(facts.isBlank())emptyList() else listOf(Document(title="$name 안내",parts=facts.lines().filter{it.isNotBlank()}.map{Part(it,scope=Scope.QUOTE)})))
 }
 fun openCrewChat(store:SsaiStore,nav:Navigation,p:Profile) {
-    val line=if(nav.stack.any{it.page=="receive"})store.state.line().id else ""
+    val line=if(nav.stack.any{it.page=="set"})store.state.line().id else ""
     val plan=CrewPlan(p.name,p.owner,p.work,p.keywords,p.hello,kind=p.kind,line=line)
     val c=Chat(title=p.name+" 만들기",plan=plan,turns=listOf(Turn("user","이런 문의를 받을 크루를 만들어 줘. "+p.work),
         Turn("assistant","고객에게 어떤 이름으로 인사할까요? 가게 이름이나 선생님 이름을 알려 주세요.")))
@@ -31,92 +31,28 @@ fun openCrewChat(store:SsaiStore,nav:Navigation,p:Profile) {
 
 object SsaiDialogue {
     fun phone(q:String)=Regex("""(?:\+82[- ]?|0)\d{1,2}[- ]?\d{3,4}[- ]?\d{4}|\b1[568]\d{2}-?\d{4}\b""").find(q)?.value?.let{Switchboard.number(it)}
-    fun contacts(s:AppState)=publicContacts+s.contacts
-    fun advisors(s:AppState)=sampleProfiles.mapIndexed{i,p->"sample$i" to p}+s.crews.filter{it.listed&&it.operational}.map{it.id to it.live!!.profile}
-    fun describe(t:ServiceTask):String {
-        if(t.missing.isNotEmpty())return t.missing
-        if(t.key=="call")return t.first+"\n무엇을 물어볼까요?"
-        val result=SsaiDiscovery.results(t)
-        val intro=t.conditions+"\n"+if(t.key=="work")"${t.sources.size}곳의 예시 공고 중 ${result.rows.size}건 일치 · 중복 ${result.removed}건 통합 · 마감 ${result.closed}건 제외" else "${result.rows.size}개 예시를 비교했어요."
-        val row=result.rows.firstOrNull()?:return "$intro\n조건에 맞는 결과가 없어요. 조건을 바꿔 볼까요?"
-        val lead=when{t.other->if(t.key=="work"||t.key=="rent")"가장 가까운 곳" else "가장 빠른 곳";t.key=="work"->"최고 시급";else->"최저 금액"}
-        return "$intro\n"+lead+"은 "+row.name+"("+won(row.price)+")입니다."
-    }
-    // Null delegates to the same streaming OpenAI thread. Only button events authorize approval.
+    fun contacts(s:AppState)=s.contacts.filter{it.group!=Groups.BLOCK}
+    // Null hands the words to the model. Only a call to a known number is prepared without it.
     fun answer(c:Chat,s:AppState,q:String,action:String="",value:String=""):Chat? {
-        if(c.plan!=null)return null
+        if(c.plan!=null||c.dry)return null
         // Once a call is part of the conversation, what the owner says needs the whole context.
-        if(c.call!=null&&action.isEmpty()&&c.choiceStatus!="승인 대기")return null
+        if(c.call!=null&&action.isEmpty())return null
         val t=c.task?:ServiceTask()
         fun reply(text:String,base:Chat=c)=base.copy(turns=c.turns+Turn("assistant",text),awaitingReply=false,queued=false,pendingEffort=null,pendingPhoto=null)
-        fun show(next:ServiceTask,base:Chat=c)=reply(describe(next),base.copy(task=next))
-        fun advisor(id:String):Chat {
-            val crew=s.crew(id)
-            val p=advisors(s).firstOrNull{it.first==id}?.second?:crew?.takeIf{it.operational}?.live?.profile?:return reply("지금은 상담할 수 없어요.")
-            return reply(p.name+" · "+p.hello,c.copy(task=ServiceTask("ai",target=id,version=crew?.live?.number?:0)))
-        }
-        if(action=="pin")return reply(if(t.target in s.pinned.orEmpty())"즐겨찾기에서 해제했어요." else "즐겨찾기에 저장했어요.")
-        if(action=="consent"&&t.consent)return reply("이 기기의 상담 기록에 요청을 남겼어요. 아직 확정되지 않았어요.",c.copy(task=t.copy(consent=false,record=uid())))
-        if(c.choiceStatus=="승인 대기"){
-            return when{
-                action=="undo"||Regex("취소|다시 선택").containsMatchIn(q)->reply("선택을 취소했어요.",c.copy(choice="",choiceStatus=""))
-                action=="approve"->reply("승인 체험을 마쳤어요. 실제 발신, 배차, 결제, 예약은 이뤄지지 않았어요.",c.copy(choiceStatus="체험 완료",watched=false))
-                else->reply("선택하신 요청은 승인 대기 중이에요. "+c.choice)
-            }
-        }
-        if(t.key=="ai"){
-            val crew=s.crew(t.target)
-            val p=if(crew!=null&&crew.operational)(crew.history+listOfNotNull(crew.live)).find{it.number==t.version}?.profile
-                else advisors(s).find{it.first==t.target}?.second
-            if(p==null)return reply("지금은 상담할 수 없어요.")
-            val context=if(t.followUp)t.context+" "+q else q
-            val result=Academy.answer(p,context)
-            return reply(p.name+" · "+result.reply,c.copy(task=t.copy(context=context,consent=result.action in listOf("접수","승인 요청"),followUp=result.action=="추가 질문")))
-        }
-        if(t.key=="ars"){
-            val line=s.lines.find{it.id==t.target}?:return reply("현재 연결할 수 없습니다.")
-            val digit=(value.ifBlank{q.removeSuffix("번")}).toIntOrNull()
-            val item=line.assignments.filter{!it.video}.find{it.digit==digit||q.contains(it.title)&&it.title.isNotEmpty()}
-            return if(item!=null)advisor(item.crewId) else reply("연결할 메뉴 번호를 선택해 주세요.")
-        }
-        if(t.comparison&&!c.stopped&&c.choiceStatus!="체험 완료"){
-            if(action=="stop")return reply("이 요청을 중단했어요.",c.copy(stopped=true,watched=false))
-            if(action=="watch")return reply(if(c.watched)"계속 확인을 해제했어요." else "홈에 이 조건을 저장했어요. 실시간 알림은 연결되지 않았어요.",c.copy(watched=!c.watched))
-            val rank=Regex("(첫|두|세|네|다섯|\\d+)\\s*(?:번째|번|째)").find(q)?.groupValues?.get(1)
-            if((rank!=null||action=="choose")&&t.missing.isEmpty()){
-                val index=if(action=="choose")value.toIntOrNull()?:-1 else (rank?.toIntOrNull()?:listOf("","첫","두","세","네","다섯").indexOf(rank))-1
-                val row=SsaiDiscovery.results(t).rows.getOrNull(index)?:return reply("어떤 곳인지 목록에서 선택해 주세요.")
-                if(action!="choose"&&Regex("전화|문의|물어").containsMatchIn(q))return reply(row.name+"에 문의할 내용을 정리했어요.\n“안녕하세요. "+(if(t.key=="work")"아직 채용 중인가요? "+t.conditions+" 조건으로 지원하고 싶습니다." else t.conditions+" 조건으로 가능할까요?")+"”")
-                val choice=row.name+" · "+won(row.price)+" · "+t.action
-                return reply(choice+"\n승인 대기 · 실제로 실행되지는 않아요.",c.copy(choice=choice,choiceStatus="승인 대기"))
-            }
-            if(action=="sort"||Regex("가까운|빠른|저렴|시급 높은").containsMatchIn(q))return show(t.copy(other=if(action=="sort")value=="other" else Regex("가까운|빠른").containsMatchIn(q)))
-            val next=SsaiDiscovery.change(t,q)
-            if(next!=null||"계속" in q)return show(next?:t,c.copy(watched=c.watched||"계속" in q))
-        }
-        val person=advisors(s).find{(id,p)->(action=="advisor"&&id==value)||q.contains(p.name)}
-        if(person!=null)return advisor(person.first)
-        s.lines.find{q==it.name+" 보이는 ARS"}?.let{return reply(it.greeting,c.copy(task=ServiceTask("ars",target=it.id)))}
-        val contact=contacts(s).find{it.name.isNotEmpty()&&it.name in q||it.id=="gangseo"&&"강서구청" in q||action=="contact"&&it.id==value}
-        if(contact!=null)return reply(contact.name+" · "+contact.number+"\n무엇을 물어볼까요?",c.copy(task=ServiceTask("call",contact.name,contact.number,target=contact.id)))
+        fun ask(next:ServiceTask)=reply(next.missing.ifEmpty{next.first+"\n무엇을 물어볼까요?"},c.copy(task=next))
+        val contact=contacts(s).find{it.name.length>1&&it.name in q&&Regex("전화|문의|물어|연락").containsMatchIn(q)}
+        if(contact!=null&&q.length<=contact.name.length+12)return ask(ServiceTask("call",contact.name,contact.number,target=contact.id))
         val number=phone(q)
         if(number!=null){
             // A number that comes with a request, or answers an earlier one, is for the model, which has the context.
             if(t.key=="call"&&t.first.isNotBlank()||q.length>number.length+12)return null
-            return show(ServiceTask("call",number,number))
+            return ask(ServiceTask("call",number,number))
         }
         if(t.key=="call"&&t.first.isNotBlank()){
             val to=CallTalk.callable(t.second)?:return null
             val offer=CallOffer(name=if(t.first==to)"" else t.first,number=to,goal=q,turn=c.turns.size)
             return reply(CallTalk.question(offer),c.copy(call=offer))
         }
-        if("병원" in q||q in listOf("전화번호","연락처","주변 업체","상담사","AI 상담사")){
-            val key=when{"병원" in q->"hospital";"상담사" in q->"advisors";else->"contacts"}
-            return reply("연결할 곳을 선택하거나 이름을 말씀해 주세요.",c.copy(task=ServiceTask(key,q)))
-        }
-        if(t.key=="call"&&t.first.isBlank())return show(t.copy(first=q))
-        val kind=SsaiDiscovery.kind(q)
-        if(kind.isBlank()||t.comparison&&kind==t.key&&!c.stopped&&c.choiceStatus.isEmpty())return null
-        return show(SsaiDiscovery.new(kind,q,s.area),c.copy(stopped=false,choice="",choiceStatus="",watched=kind=="work"&&Regex("계속|매일|새로").containsMatchIn(q)))
+        return null
     }
 }

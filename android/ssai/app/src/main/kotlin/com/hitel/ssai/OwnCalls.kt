@@ -136,14 +136,15 @@ object OwnCalls {
             if(!OwnCalls.start(context,uri.toString(),false,name){r->tested=r.text.ifBlank{"인식된 말이 없습니다.\n"+r.status}})notify("지금은 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.")
         }
     }
-    Page("내 통화 글로 남기기",nav){
+    Page("통화와 녹음",nav){
+        DeskHeading("내 통화 글로 남기기")
         DeskInfo("내가 직접 하는 통화가 연결되면 삼성 전화의 녹음 버튼을 자동으로 누르고, 녹음 파일을 바로 읽어 글로 바꿉니다. AI가 받거나 거는 전화는 텍스트 통화가 이미 글로 바꿔 주므로 여기서 다루지 않습니다.")
         DeskCard{
             DeskRow("음성 인식 엔진",if(engine)"IXIO 엔진이 들어 있습니다." else "이 APK에는 엔진이 없습니다.",{DeskBadge(if(engine)"✓" else "!")},chevron=false)
             DeskRow("음성 인식 모델",if(importing)"가져오는 중입니다. 잠시 기다려 주세요." else if(model)"준비되었습니다. 누르면 다시 가져옵니다." else "IXIO STT 모델 ZIP을 선택해 주세요.",{DeskBadge(if(model)"✓" else "!")}){if(!importing&&s==null)pickModel.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}
             DeskRow("통화 녹음 폴더",if(folder.isBlank())"내장 저장공간의 Recordings › Call 폴더를 선택해 주세요." else Uri.decode(folder).substringAfterLast(':').ifBlank{"선택됨"},{DeskBadge(if(folder.isNotBlank())"✓" else "!")}){if(s==null)pickFolder.launch(null)}
             val access=CallAccessibilityService.isServiceConnected()
-            DeskRow("접근성에서 SSAI 켜기",if(access)"녹음 버튼을 누를 수 있습니다." else "전화 연결 화면에서 켜 주세요.",{DeskBadge(if(access)"✓" else "!")}){nav.go("phoneSetup")}
+            DeskRow("접근성에서 SSAI 켜기",if(access)"녹음 버튼을 누를 수 있습니다." else "권한 점검에서 켜 주세요.",{DeskBadge(if(access)"✓" else "!")}){nav.go("permissions")}
         }
         val ready=engine&&model&&folder.isNotBlank()
         if(ready||on)Primary(if(on)"내 통화 글로 남기기 끄기" else "내 통화 글로 남기기 켜기"){on=!on;OwnCalls.setEnabled(context,on)}

@@ -55,7 +55,7 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
         s.job=scope.launch {
             try {
                 val output=StringBuilder()
-                backend.reply(request.turns,request.pendingPhoto,request.pendingEffort?:"low",request.plan){s.abort.set(it)}.collect{delta->
+                backend.reply(if(request.dry)request.turns.dropLast(1)+request.turns.last().let{it.copy(text=it.text+"\n\n(지금은 실행하지 않고 계획만 봅니다. 무엇을 어떤 순서로 할지, 필요한 정보와 확인받을 일이 무엇인지만 짧게 알려 주세요. //CALL이나 //APP 줄은 붙이지 마세요.)")} else request.turns,request.pendingPhoto,request.pendingEffort?:"low",request.plan){s.abort.set(it)}.collect{delta->
                     output.append(delta)
                     if(request.plan==null&&generation==s.generation)s.stream=output.toString()
                 }
@@ -63,8 +63,10 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
                 if(generation!=s.generation)return@launch
                 if(output.isBlank())throw java.io.IOException("AI 답변이 비어 있어요.")
                 val proposal=request.plan?.propose(output.toString())
-                val (text,asked)=if(proposal==null)CallTalk.split(AppTalk.split(output.toString()).first)else output.toString() to null
-                val jobs=if(proposal==null&&asked==null)AppTalk.split(output.toString()).second else emptyList()
+                val (text,offered)=if(proposal==null)CallTalk.split(AppTalk.split(output.toString()).first)else output.toString() to null
+                // A plan never leads to a call or a tap, whatever the model wrote.
+                val asked=offered.takeIf{!request.dry}
+                val jobs=if(proposal==null&&asked==null&&!request.dry)AppTalk.split(output.toString()).second else emptyList()
                 val answer=when{
                     proposal!=null->Turn("assistant",proposal.second)
                     text.isBlank()&&asked!=null->Turn("assistant",CallTalk.question(CallTalk.verified(asked,request,SsaiDialogue.contacts(store.state))))

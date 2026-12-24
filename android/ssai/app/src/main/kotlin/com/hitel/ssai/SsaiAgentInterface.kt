@@ -33,7 +33,7 @@ internal fun responseTurn(output:String):Turn {
     val source=program(CallTalk.split(AppTalk.split(output).first).first)
     return Turn("assistant",source,openUi=Regex("^root\\s*=").containsMatchIn(source))
 }
-@Composable internal fun ChatScreen(store:SsaiStore,replies:ReplyController,chat:Chat,nav:Navigation,notify:(String)->Unit) {
+@Composable internal fun ChatScreen(store:SsaiStore,replies:ReplyController,chat:Chat,nav:Navigation,really:(Chat)->Unit,notify:(String)->Unit) {
     val ctx=LocalContext.current
     val focusManager=androidx.compose.ui.platform.LocalFocusManager.current
     val scope=rememberCoroutineScope()
@@ -102,7 +102,7 @@ internal fun responseTurn(output:String):Turn {
             if(handled){if(composer)state.text="";return}
         }
         // Learned word for word before: no model is asked, the work starts at once.
-        val learned=if(photos.isEmpty()&&action.isEmpty()&&c.plan==null)AppCenter.recall(text) else null
+        val learned=if(photos.isEmpty()&&action.isEmpty()&&c.plan==null&&!c.dry)AppCenter.recall(text) else null
         if(learned!=null){
             update{AppCenter.offer(it,text,learned).copy(title=if(c.turns.isEmpty())text else c.title,turns=c.turns+Turn("user",text)+Turn("assistant",AppTalk.opening(learned,true)),
                 awaitingReply=false,queued=false,updated=System.currentTimeMillis(),draft=if(composer)null else it.draft)}
@@ -115,18 +115,7 @@ internal fun responseTurn(output:String):Turn {
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)
         val local=if(photos.isEmpty()&&action!="continue"&&!(action.isEmpty()&&AppCenter.asked(text)))SsaiDialogue.answer(request,store.state,text,action,value) else null
         store.update{old->
-            var next=old.putChat(local?:request)
-            val task=local?.task
-            if(task!=null&&action=="pin"){
-                val pins=old.pinned.orEmpty()
-                next=next.copy(pinned=if(task.target in pins)pins-task.target else listOf(task.target)+pins)
-            }
-            if(task!=null&&action=="consent"&&task.record.isNotEmpty()&&c.task?.consent==true){
-                val p=SsaiDialogue.advisors(old).find{it.first==task.target}?.second
-                next=next.putRecord(Record(id=task.record,crewId=task.target,crewName=p?.name.orEmpty(),channel="SSAI 대화",version=task.version,
-                    status="승인 대기",pending=true,consent=true,context=task.context,turns=c.turns,profile=p))
-            }
-            next
+            old.putChat(local?:request)
         }
         if(composer){state.text="";state.photos=emptyList()}
         if(local==null)runReply()
@@ -149,20 +138,17 @@ internal fun responseTurn(output:String):Turn {
     val reading=chat.turns.lastOrNull()?.takeIf{it.role=="assistant"}?.let{readable(it)}.orEmpty()
     Box(Modifier.fillMaxSize().imePadding(),contentAlignment=Alignment.TopCenter){
         Column(Modifier.widthIn(max=480.dp).fillMaxSize().background(Color.White)){
-            Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal=12.dp)){
-                IconButton(onClick=nav::back,modifier=Modifier.align(Alignment.CenterStart)){Icon(Icons.Default.ChevronLeft,"뒤로")}
-                Text("SSAI",Modifier.align(Alignment.Center),fontSize=19.sp,fontWeight=FontWeight.Bold,color=Color(0xff171717))
-                Row(Modifier.align(Alignment.CenterEnd),verticalAlignment=Alignment.CenterVertically){
-                    IconButton(onClick={
-                        if(!welcome||state.text.isNotBlank()||state.photos.isNotEmpty()){
-                            saveDraft()
-                            val next=Chat(title="새 대화");store.update{it.putChat(next)};nav.replaceChat(next.id)
-                        }else state.panel=""
-                    }){Icon(Icons.Default.Add,"새 대화")}
-                    Box(Modifier.size(44.dp).clickable{state.panel="list"}.testTag("thread-list"),contentAlignment=Alignment.Center){Text("목록",fontSize=14.sp)}
+            Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(start=20.dp,end=8.dp),verticalAlignment=Alignment.CenterVertically){
+                Label("액션",22f,800,modifier=Modifier.weight(1f))
+                IconTap(SsaiIcons.Add,"새 대화"){
+                    if(!welcome||state.text.isNotBlank()||state.photos.isNotEmpty()){
+                        saveDraft()
+                        val next=Chat(title="새 대화");store.update{it.putChat(next)};nav.replaceChat(next.id)
+                    }else state.panel=""
                 }
+                MenuTap(nav)
             }
-            HorizontalDivider(color=Color(0xffe3e3e3))
+            DeskTabs(actionTabs(nav){},0,"지난 대화" to {state.panel="list"})
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
                 val availableHeight=maxHeight;val small=availableHeight<290.dp
                 if(!welcome){
@@ -176,12 +162,12 @@ internal fun responseTurn(output:String):Turn {
                             }
                         }
                         if(!busy&&(!failed||chat.plan!=null))item(key="services"){
-                            SsaiServices(chat,store,nav,notify){q,a,v->submit(q,a,v)}
+                            SsaiServices(chat,store,nav,notify,{really(chat)}){q,a,v->submit(q,a,v)}
                         }
                     }
                 }
                 if(welcome||activeVoice){
-                    Column(Modifier.align(if(activeVoice)Alignment.BottomCenter else Alignment.Center).background(Color.White,RoundedCornerShape(20.dp)),horizontalAlignment=Alignment.CenterHorizontally){
+                    Column(Modifier.align(if(activeVoice)Alignment.BottomCenter else Alignment.Center).background(Color.White,RoundedCornerShape(22.dp)),horizontalAlignment=Alignment.CenterHorizontally){
                         SsaiBuddy(pose,state.panel.isNotBlank()||state.photos.isNotEmpty(),state.focus||state.text.isNotBlank(),
                             when{small->64.dp;activeVoice->90.dp;else->138.dp})
                         if(activeVoice)VoiceMeter(state.level)else if(availableHeight>102.dp){

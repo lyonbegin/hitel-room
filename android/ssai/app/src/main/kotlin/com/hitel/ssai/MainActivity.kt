@@ -75,7 +75,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);request(intent)}
     private fun request(intent:Intent?){
-        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","receive","phoneSetup","recording","appControl","learn","face")}?:return
+        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","work","receive","permissions","recording","models","skills","learn","face")}?:return
         requested=Destination(page,intent.getStringExtra("id").orEmpty())
     }
 }
@@ -87,11 +87,11 @@ class Navigation {
     var stack by mutableStateOf(listOf(Destination("home")));private set
     val current get()=stack.last()
     fun go(page:String,id:String=""){val d=Destination(page,id);if(current!=d)stack=stack+d}
-    fun tab(page:String){stack=listOf(Destination(page))}
+    fun tab(page:String,id:String=""){stack=listOf(Destination(page,id))}
     fun replaceChat(id:String){stack=stack.dropLast(1)+Destination("chat",id)}
     /** Moves between sibling tabs of one screen without growing the back stack. */
     fun swap(page:String,id:String=""){
-        val siblings=listOf(listOf("create","mine","records"),listOf("teach","materials","exam","review"))
+        val siblings=listOf(listOf("teach","materials","exam","review"))
         if(siblings.any{current.page in it&&page in it})stack=stack.dropLast(1)
         go(page,id)
     }
@@ -109,64 +109,89 @@ class Navigation {
     val state=store.state
     val snack=remember{SnackbarHostState()};val coroutine=rememberCoroutineScope()
     val notify:(String)->Unit={coroutine.launch{snack.showSnackbar(it)}}
-    val openChat:(String)->Unit={prompt->
+    val ask:Ask={prompt,favor,dry->
         val hasPrompt=prompt.isNotBlank()
         val chat=Chat(title=prompt.ifBlank{"새 대화"},
             turns=if(hasPrompt)listOf(Turn("user",prompt))else emptyList(),
-            awaitingReply=hasPrompt,queued=hasPrompt)
-        val learned=if(hasPrompt)AppCenter.recall(prompt) else null
+            awaitingReply=hasPrompt,queued=hasPrompt,dry=dry,favor=favor)
+        val learned=if(hasPrompt&&!dry)AppCenter.recall(prompt) else null
         val next=when{
             learned!=null->AppCenter.offer(chat,prompt,learned).copy(turns=chat.turns+Turn("assistant",AppTalk.opening(learned,true)),awaitingReply=false,queued=false)
             hasPrompt&&!AppCenter.asked(prompt)->SsaiDialogue.answer(chat,store.state,prompt)?:chat
             else->chat
         }
         store.update{it.putChat(next)}
-        nav.go("chat",next.id)
+        // A new conversation is where the action tab begins; one that was started elsewhere leads back there.
+        if(hasPrompt)nav.go("chat",next.id) else nav.tab("chat",next.id)
         if(learned!=null)AppCenter.begin(next.id)
     }
+    val startSkill:(Skill,Map<String,String>)->Unit={s,values->
+        val said=AppTalk.fill(s.goal,values)
+        val job=AppJob(app=s.app,pkg=s.pkg,goal=s.goal,values=values,answer=s.answer,skill=s.id,said=said)
+        val chat=AppCenter.offer(Chat(title=said,turns=listOf(Turn("user",said),Turn("assistant",AppTalk.opening(job,true)))),said,job)
+        store.update{it.putChat(chat)};nav.go("chat",chat.id);AppCenter.begin(chat.id)
+    }
+    val newChat={ask("","",false)}
     LaunchedEffect(requested){
         val d=requested?:return@LaunchedEffect
         requested=null
-        if(d.page=="receive")nav.tab("receive") else if(d.page!="chat"||store.state.chats.any{it.id==d.id})nav.go(d.page,d.id)
+        if(d.page in listOf("receive","skills","home"))nav.tab(d.page)
+        else if(d.page!="chat"||store.state.chats.any{it.id==d.id})nav.go(d.page,d.id)
     }
     BackHandler(enabled=top.page!="home"||nav.stack.size>1){nav.back()}
-    // As on the web, the bottom bar stays on every screen except the ones a caller or visitor sees.
+    // The bar stays on the tabs and on what is inside them. The menu, the settings and rehearsals are outside.
     val tab=when(dest.page){
-        "home","chatList","receive","crews","chat"->dest.page
-        "trial","visitor"->null
-        "face"->"receive"
-        "create","mine","createForm","edit","crew","teach","materials","exam","review","improve"->"crews"
-        "records"->if(dest.id in listOf("phone","pending"))"receive" else "crews"
-        "record"->if(state.records.firstOrNull{it.id==dest.id}?.crewId.isNullOrBlank())"receive" else "crews"
-        else->"home"
+        "home","works","work"->"home"
+        "chat","favors","favor","skills","skill","learn"->"chat"
+        "receive","sets","set","records","record","face"->"receive"
+        "crews","create","createForm","edit","crew","crewRecords","teach","materials","exam","review"->"crews"
+        else->null
     }
     Scaffold(containerColor=Color.White,snackbarHost={SnackbarHost(snack)},bottomBar={
         if(tab!=null) ActionNav(tab){id->
             if(id=="chat"){
-                if(dest.page!="chat")openChat("")
+                if(dest.page!="chat")ask("","",false)
             }else nav.tab(id)
         }
     }){insets->
         Surface(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets),color=Color.White){
             when(dest.page){
-                "home"->saved.SaveableStateProvider("home"){HomeScreen(state,catalog,nav,openChat){c->store.update{it.putChat(c)};nav.go("chat",c.id)}}
-                "chatList"->ChatListScreen(store,nav,openChat)
-                "chat"->state.chats.firstOrNull{it.id==dest.id}?.let{key(it.id){ChatScreen(store,replies,it,nav,notify)}}?:Missing(nav)
-                "receive"->ReceiveScreen(store,nav)
-                "key"->KeyScreen(nav,notify)
+                "home"->saved.SaveableStateProvider("home"){HomeScreen(store,nav,ask)}
+                "works"->WorksScreen(store,nav)
+                "work"->state.cards.firstOrNull{it.id==dest.id}?.let{key(it.id){WorkScreen(store,it,nav,notify)}}?:Missing(nav)
+                "start"->StartScreen(store,nav,notify)
+                "menu"->MenuScreen(store,nav)
+                "shop"->ShopScreen(store,nav,notify)
+                "people"->PeopleScreen(store,nav,notify)
+                "notices"->NoticesScreen(store,nav)
+                "help"->HelpScreen(nav)
+                "settings"->SettingsScreen(nav)
+                "appSettings"->AppSettingsScreen(nav)
+                "noticeSettings"->NoticeSettingsScreen(nav)
+                "permissions"->PermissionScreen(nav,notify)
+                "data"->DataScreen(store,nav,notify)
+                "chat"->state.chats.firstOrNull{it.id==dest.id}?.let{key(it.id){ChatScreen(store,replies,it,nav,{c->
+                    val said=c.turns.first{t->t.role=="user"}.text
+                    store.update{s->s.favors.find{f->f.id==c.favor}?.let{f->s.putFavor(f.copy(runs=f.runs+1,used=System.currentTimeMillis()))}?:s}
+                    ask(said,c.favor,false)},notify)}}?:Missing(nav)
+                "favors"->FavorsScreen(store,nav,ask,newChat)
+                "favor"->state.favors.firstOrNull{it.id==dest.id}?.let{key(it.id){FavorScreen(store,it,nav,ask,notify)}}?:Missing(nav)
+                "skills"->SkillsScreen(nav,newChat,notify)
+                "skill"->SkillBook.find(dest.id)?.let{SkillScreen(it,nav,startSkill,notify)}?:Missing(nav)
+                "learn"->LearnScreen(nav,dest.id,notify)
+                "receive"->ReceiveScreen(store,nav,notify)
+                "sets"->SetsScreen(store,nav)
+                "set"->state.lines.firstOrNull{it.id==dest.id}?.let{SetScreen(store,it,nav,notify)}?:Missing(nav)
+                "key"->KeyScreen(nav,dest.id,notify)
                 "models"->ModelScreen(nav,notify)
                 "recording"->RecordingScreen(nav,notify)
-                "face"->FaceScreen(nav,dest.id,notify)
-                "appControl"->AppControlScreen(nav,notify)
                 "voice"->VoiceScreen(nav,notify)
-                "learn"->LearnScreen(nav,dest.id,notify)
-                "phoneSetup"->PhoneSetupScreen(nav,notify)
+                "face"->FaceScreen(nav,dest.id,notify)
                 "trial"->TrialScreen(store,nav,dest.id,notify)
-                "records"->RecordsScreen(store,nav,dest.id)
-                "improve"->ImproveScreen(store,nav)
+                "records"->RecordsScreen(store,nav,"")
+                "crewRecords"->RecordsScreen(store,nav,dest.id)
                 "record"->state.records.firstOrNull{it.id==dest.id}?.let{RecordScreen(store,it,nav,notify)}?:Missing(nav)
-                "crews"->if(state.crews.isEmpty())CrewBuilderScreen(store,catalog,nav,notify) else CrewsScreen(store,nav)
-                "mine"->CrewsScreen(store,nav)
+                "crews"->CrewsScreen(store,nav)
                 "create"->CrewBuilderScreen(store,catalog,nav,notify)
                 "createForm"->CrewEditor(store,nav,null,notify)
                 "edit"->state.crew(dest.id)?.let{CrewEditor(store,nav,it,notify)}?:Missing(nav)
@@ -175,38 +200,21 @@ class Navigation {
                 "materials"->state.crew(dest.id)?.let{MaterialsScreen(store,it,nav,notify)}?:Missing(nav)
                 "exam"->state.crew(dest.id)?.let{ExamScreen(store,it,nav,notify)}?:Missing(nav)
                 "review"->state.crew(dest.id)?.let{ReviewScreen(store,it,nav,notify)}?:Missing(nav)
-                "visitor"->state.crew(dest.id)?.let{VisitorScreen(store,it,nav,notify)}?:Missing(nav)
-                "settings"->SettingsScreen(store,catalog,nav,notify)
-                "setting"->SettingScreen(store,catalog,nav,dest.id,notify)
-                "directory"->DirectoryScreen(store,nav,dest.id,openChat,notify)
-                "apps"->AppsScreen(store,catalog,nav,openChat,notify)
-                "topics"->AllTopics(catalog,nav,openChat)
                 else->Missing(nav)
             }
             when(top.page){
                 "line"->key(top){LineEditor(store,nav,top.id,notify)}
+                "rule"->key(top){RuleEditor(store,nav,top.id,notify)}
                 "assignment"->key(top){AssignmentEditor(store,nav,top.id,notify)}
                 "exception"->key(top){ExceptionEditor(store,nav,top.id,notify)}
             }
         }
     }
 }
-private val sheetPages=setOf("line","assignment","exception")
-// The sub-screens share these pieces; their sizes and colours follow the web app's forms (desk.css).
-@Composable fun Header(title:String,nav:Navigation,back:Boolean=true,actions:@Composable RowScope.()->Unit={}){
-    Row(Modifier.fillMaxWidth().drawBehind{drawLine(LineColor,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}
-        .heightIn(min=60.dp).padding(start=if(back)8.dp else 20.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically){
-        if(back)IconTap(SsaiIcons.Back,"뒤로",action=nav::back)
-        Label(title,22f,800,modifier=Modifier.weight(1f).padding(start=if(back)2.dp else 0.dp))
-        actions()
-    }
-}
-@Composable fun Page(title:String,nav:Navigation,back:Boolean=true,actions:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxSize()){
-        Header(title,nav,back,actions)
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=16.dp),
-            verticalArrangement=Arrangement.spacedBy(14.dp)){content();Spacer(Modifier.height(14.dp))}
-    }
+private val sheetPages=setOf("line","rule","assignment","exception")
+// The sub-screens share these pieces.
+@Composable fun Page(title:String,nav:Navigation,content:@Composable ColumnScope.()->Unit){
+    DeskPage(title,nav,emptyList(),0,back=true){Column(Modifier.padding(top=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp),content=content)}
 }
 @Composable fun Section(title:String,action:String="",onAction:()->Unit={}){
     Row(Modifier.padding(top=6.dp),verticalAlignment=Alignment.CenterVertically){
@@ -215,27 +223,18 @@ private val sheetPages=setOf("line","assignment","exception")
     }
 }
 @Composable fun CardBlock(content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().border(1.dp,LineColor,RoundedCornerShape(17.dp)).padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+    Column(Modifier.fillMaxWidth().border(1.dp,LineColor,RoundedCornerShape(14.dp)).padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
 }
 @Composable fun Hint(text:String){Label(text,13f,400,Muted,line=1.55f)}
-@Composable fun Badge(text:String){Surface(color=Color(0xFFEEF2FF),shape=RoundedCornerShape(8.dp)){Label(text,12f,650,Blue,Modifier.padding(horizontal=9.dp,vertical=4.dp))}}
+@Composable fun Badge(text:String)=Chip(text)
 @Composable fun RowItem(title:String,subtitle:String="",icon:ImageVector=Icons.Default.ChevronRight,action:()->Unit){
     Column{
         DeskRow(title,subtitle,if(icon==Icons.Default.ChevronRight)null else ({DeskBadge(icon=icon,size=40.dp)}),open=action)
         HorizontalDivider(color=LineColor)
     }
 }
-@Composable fun Primary(label:String,enabled:Boolean=true,action:()->Unit){
-    Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=46.dp),shape=RoundedCornerShape(16.dp)){
-        Text(label,fontSize=14.sp,fontWeight=FontWeight(650),textAlign=TextAlign.Center)
-    }
-}
-@Composable fun Secondary(label:String,enabled:Boolean=true,action:()->Unit){
-    OutlinedButton(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=46.dp),shape=RoundedCornerShape(16.dp),
-        border=BorderStroke(1.dp,Color(0xFFDCE4F0)),colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(0xFF26364E))){
-        Text(label,fontSize=14.sp,fontWeight=FontWeight(650),textAlign=TextAlign.Center)
-    }
-}
+@Composable fun Primary(label:String,enabled:Boolean=true,action:()->Unit)=DeskButton(label,enabled=enabled,open=action)
+@Composable fun Secondary(label:String,enabled:Boolean=true,action:()->Unit)=DeskButton(label,background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0),enabled=enabled,open=action)
 private val FieldLine=Color(0xFFCCD6E5)
 /** A labelled box like the web's form fields. [secret] hides the text and keeps the keyboard from learning it. */
 @Composable fun Input(label:String,value:String,change:(String)->Unit,multi:Boolean=false,placeholder:String="",secret:Boolean=false){

@@ -26,32 +26,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The three tabs shared by the crew screens. */
-internal fun crewTabs(nav:Navigation)=listOf<Pair<String,()->Unit>>(
-    "크루 만들기" to {nav.swap("create")},"내 크루" to {nav.swap("mine")},"응대 기록" to {nav.swap("records","crew")})
+/** The inner menu of the crew tab. */
+internal fun crewTabs(nav:Navigation)=listOf<Pair<String,()->Unit>>("우리 팀" to {nav.tab("crews")},"채용" to {nav.tab("create")})
 
 private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.name+" 크루",keywords=t.keywords,
     kind=when{"보험" in t.name->"보험";"은행" in t.name->"기타";else->t.kind})
 
-/** "크루 만들기": describe the calls to hand over, or start from an example. */
+/** "채용": describe the calls to hand over, or start from an example. */
 @Composable fun CrewBuilderScreen(store:SsaiStore,catalog:Catalog,nav:Navigation,notify:(String)->Unit){
     var work by rememberSaveable{mutableStateOf("")}
     var sector by rememberSaveable{mutableIntStateOf(-1)}
     var choosing by remember{mutableStateOf(false)}
     var advanced by rememberSaveable{mutableStateOf(false)}
-    val fromReceive=nav.stack.any{it.page=="receive"}
+    val fromReceive=nav.stack.any{it.page=="set"}
     fun start(){openCrewChat(store,nav,Academy.suggest(work).copy(name="내 크루"))}
-    DeskPage("AI 크루",nav,crewTabs(nav),0){
+    DeskPage("AI 크루",nav,if(fromReceive)emptyList() else crewTabs(nav),1,back=fromReceive){
         Spacer(Modifier.height(20.dp))
         if(fromReceive)Row(Modifier.fillMaxWidth().padding(bottom=18.dp).background(Color(0xffeef3ff),RoundedCornerShape(14.dp)).padding(horizontal=13.dp,vertical=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Icon(SsaiIcons.Receive,null,Modifier.size(20.dp),tint=Color(0xff274ddb))
             Label(store.state.line().name,14f,700,Color(0xff274ddb),Modifier.weight(1f))
-            DeskLink("받기로 돌아가기"){nav.tab("receive")}
         }
         Label("어떤 문의를 대신 받을까요?",22f,800,Color(0xff142138))
-        Label("고객의 전화와 채팅에 응대할 내 크루를 만드세요.",14f,400,Color(0xff58677e),Modifier.padding(top=6.dp,bottom=15.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min=60.dp).border(1.dp,Color(0xffccd6e5),RoundedCornerShape(20.dp)).padding(start=14.dp,end=8.dp),
+        Label("맡길 일을 말하면 그 일을 할 크루를 만듭니다.",14f,400,Color(0xff58677e),Modifier.padding(top=6.dp,bottom=15.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min=60.dp).border(1.dp,Color(0xffccd6e5),RoundedCornerShape(22.dp)).padding(start=14.dp,end=8.dp),
             verticalAlignment=Alignment.CenterVertically){
             BasicTextField(work,{work=it.take(300)},Modifier.weight(1f).padding(end=8.dp).testTag("crew-work"),
                 textStyle=TextStyle(fontFamily=Pretendard,color=Ink,fontSize=16.sp),cursorBrush=SolidColor(Blue),maxLines=4,
@@ -61,12 +59,23 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
                 Icon(SsaiIcons.Arrow,"액션에서 내 크루 만들기",Modifier.size(20.dp),tint=Color.White)
             }
         }
+        val team=Packs.all.filter{it.sector==store.state.shop.sector}.ifEmpty{Packs.all}.flatMap{p->p.crews.map{p to it}}
+        if(!fromReceive){
+            DeskHeading("SSAI 추천 크루")
+            DeskCard{team.forEach{(p,k)->
+                val has=store.state.crews.any{it.shown.name==k.profile.name}
+                DeskRow(k.profile.name,p.sector+" · "+k.profile.work,{DeskBadge(icon=SsaiIcons.Agent)},!has){
+                    if(has)store.state.crews.first{it.shown.name==k.profile.name}.let{nav.go("crew",it.id)}
+                    else{store.update{Packs.apply(it,p,set=false,favors=false)};store.state.crews.find{it.shown.name==k.profile.name}?.let{nav.go("crew",it.id)};notify("채용했습니다. 응대 세트의 용건 메뉴에 연결하면 전화를 받습니다.")}
+                }
+            }}
+        }
         if(sector==-1){
             val width=LocalConfiguration.current.screenWidthDp.coerceAtMost(520)-36
             LazyRow(Modifier.padding(top=20.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 itemsIndexed(catalog.sectors.take(4)){i,s->
                     val t=s.templates.first()
-                    Box(Modifier.width((width*.89f).dp).height((width*.89f/1.78f).coerceAtLeast(175f).dp).clip(RoundedCornerShape(20.dp)).background(Color(0xff283e66))
+                    Box(Modifier.width((width*.89f).dp).height((width*.89f/1.78f).coerceAtLeast(175f).dp).clip(RoundedCornerShape(22.dp)).background(Color(0xff283e66))
                         .testTag("crew-featured-$i").clickable{openCrewChat(store,nav,templateProfile(t))}){
                         Photo(t.photo,Modifier.matchParentSize())
                         Box(Modifier.matchParentSize().background(Brush.verticalGradient(.07f to Color.Transparent,1f to Color(0xde061125))))
@@ -83,7 +92,7 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
         }
         Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
             Label("업종별 응대 예시",18f,750,modifier=Modifier.weight(1f))
-            Row(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(10.dp)).clickable{choosing=true},verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(8.dp)).clickable{choosing=true},verticalAlignment=Alignment.CenterVertically){
                 Label("전체 업종",13f,600,Blue);Spacer(Modifier.width(5.dp));Icon(SsaiIcons.Grid,null,Modifier.size(17.dp),tint=Blue)
             }
         }
@@ -97,7 +106,7 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
                 s.templates.forEachIndexed{j,t->
                     Row(Modifier.fillMaxWidth().heightIn(min=70.dp).testTag("crew-template-$i-$j").clickable{openCrewChat(store,nav,templateProfile(t))}.padding(vertical=13.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        if(j==0)Box(Modifier.size(68.dp,72.dp).clip(RoundedCornerShape(15.dp))){Photo(t.photo,Modifier.matchParentSize())}
+                        if(j==0)Box(Modifier.size(68.dp,72.dp).clip(RoundedCornerShape(14.dp))){Photo(t.photo,Modifier.matchParentSize())}
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                             Label(t.name+" 크루 만들기",16f,700)
                             Label(t.work,13f,400,Color(0xff5a6981),line=1.45f)
@@ -109,12 +118,12 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
             }
         }
         if(!fromReceive){
-            Column(Modifier.fillMaxWidth().padding(top=24.dp).border(1.dp,LineColor,RoundedCornerShape(13.dp)).padding(horizontal=12.dp)){
+            Column(Modifier.fillMaxWidth().padding(top=24.dp).border(1.dp,LineColor,RoundedCornerShape(14.dp)).padding(horizontal=12.dp)){
                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{advanced=!advanced},verticalAlignment=Alignment.CenterVertically){
                     Label("고급 설정",14f,650,modifier=Modifier.weight(1f))
                     Icon(SsaiIcons.Down,if(advanced)"접기" else "펼치기",Modifier.size(17.dp),tint=Muted)
                 }
-                if(advanced)DeskRow("직접 입력해 초안 만들기","프로필과 권한을 직접 설정해요.",{DeskBadge(icon=SsaiIcons.Edit)}){nav.go("createForm")}
+                if(advanced)DeskRow("직접 적어서 만들기","이름, 할 일, 첫인사를 직접 적습니다.",{DeskBadge(icon=SsaiIcons.Edit)}){nav.go("createForm")}
             }
         }
     }
@@ -123,46 +132,32 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
     }
 }
 
-/** "내 크루" */
+/** Whether a crew is at work, and what keeps it from working. */
+internal fun state(s:AppState,c:Crew)=when{
+    c.shown.name.isBlank()||c.shown.work.isBlank()->ItemState.DRAFT
+    c.live==null->ItemState.TRY
+    !c.active->ItemState.OFF
+    c.draft!=null||s.cards.any{it.crew==c.id&&it.questions.isNotEmpty()}->ItemState.CHECK
+    s.lines.none{l->l.partner==c.id||l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}}->ItemState.OFF
+    else->ItemState.ON
+}
+/** "우리 팀" */
 @Composable fun CrewsScreen(store:SsaiStore,nav:Navigation){
-    var filter by rememberSaveable{mutableStateOf("전체")}
     val state=store.state
-    DeskPage("AI 크루",nav,crewTabs(nav),1,right={
-        if(state.crews.isNotEmpty())Row(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(16.dp)).background(Blue).clickable{nav.go("create")}.padding(horizontal=12.dp),
-            verticalAlignment=Alignment.CenterVertically){
-            Icon(SsaiIcons.Add,null,Modifier.size(17.dp),tint=Color.White);Spacer(Modifier.width(5.dp));Label("크루 만들기",14f,650,Color.White)
-        }
-    }){
-        if(state.crews.isEmpty()){
-            val top=(LocalConfiguration.current.screenHeightDp*.11f).coerceIn(48f,100f).dp
-            Column(Modifier.fillMaxWidth().padding(top=top),horizontalAlignment=Alignment.CenterHorizontally){
-                Box(Modifier.size(84.dp).background(Color(0xffedf3ff),RoundedCornerShape(30.dp)),contentAlignment=Alignment.Center){
-                    Icon(SsaiIcons.Agent,null,Modifier.size(43.dp),tint=Blue)
-                }
-                Label("아직 만든 크루가 없어요",21f,750,modifier=Modifier.padding(top=22.dp),align=TextAlign.Center)
-                Label("전화와 채팅으로 고객 문의를 받을\n첫 크루를 만들어 보세요.",15f,400,Muted,Modifier.padding(top=9.dp,bottom=22.dp),line=1.6f,align=TextAlign.Center)
-                DeskButton("내 크루 만들기",Modifier.width(240.dp),SsaiIcons.Add){nav.swap("create")}
-            }
+    DeskPage("AI 크루",nav,crewTabs(nav),0){
+        if(state.crews.isEmpty())Column(Modifier.fillMaxWidth().padding(top=70.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Box(Modifier.size(84.dp).background(Color(0xffedf3ff),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){Icon(SsaiIcons.Agent,null,Modifier.size(43.dp),tint=Blue)}
+            Label("아직 채용한 크루가 없어요",21f,750,modifier=Modifier.padding(top=22.dp),align=TextAlign.Center)
+            Label("손님 전화를 받아 줄\n첫 크루를 채용해 보세요.",15f,400,Muted,Modifier.padding(top=9.dp,bottom=22.dp),line=1.6f,align=TextAlign.Center)
+            DeskButton("크루 채용하기",Modifier.width(240.dp),SsaiIcons.Add){nav.tab("create")}
         }else{
-            Row(Modifier.padding(vertical=12.dp).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                listOf("전체","운영 중","초안","일시정지","미연결").forEach{f->Pill(f,filter==f,Blue){filter=f}}
-            }
-            val shown=state.crews.filter{c->when(filter){"운영 중"->c.operational;"초안"->c.draft!=null;"일시정지"->c.live!=null&&!c.active;"미연결"->state.lines.none{l->l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}};else->true}}
-            shown.forEach{c->
-                DeskCard(Modifier.padding(bottom=12.dp)){
-                    DeskRow(c.shown.name.ifBlank{"새 크루"},c.shown.work,{DeskBadge(icon=SsaiIcons.Agent,size=48.dp)}){nav.go("crew",c.id)}
-                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        Chip(crewLabel(c),if(c.active)Tone.BLUE else Tone.GRAY)
-                        if(c.draft!=null)Chip(crewStatus(c),Tone.ORANGE)
-                    }
-                    DeskInfo(routes(state,c)+"\n미완료 ${state.records.count{it.crewId==c.id&&it.pending}}건",Modifier.padding(top=8.dp))
-                    Row(Modifier.padding(top=12.dp,bottom=11.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        DeskButton("가르치기",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){nav.go("teach",c.id)}
-                        DeskButton("자료 ${c.shown.docs.size}개",Modifier.weight(1f),background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){nav.go("materials",c.id)}
-                    }
-                }
-            }
-            if(shown.isEmpty()){DeskZero("이 조건에 맞는 크루가 없어요.");DeskButton("전체 보기",background=Color.White,color=Color(0xff26364e),outline=Color(0xffdce4f0)){filter="전체"}}
+            Spacer(Modifier.height(14.dp))
+            DeskCard{state.crews.forEach{c->key(c.id){
+                val calls=state.records.count{it.crewId==c.id&&it.channel==Record.INCOMING}
+                DeskRow(c.shown.name.ifBlank{"새 크루"},c.shown.work+"\n받은 전화 ${calls}통 · 확인할 일 ${state.cards.count{it.crew==c.id&&it.open}}건",{DeskBadge(icon=SsaiIcons.Agent,size=48.dp)}){nav.go("crew",c.id)}
+                Chips{StateChip(state(state,c));Chip("수습 · 접수만",Tone.GRAY)};Spacer(Modifier.height(12.dp))
+            }}}
+            Spacer(Modifier.height(12.dp));DeskButton("크루 채용하기",icon=SsaiIcons.Add){nav.tab("create")}
         }
     }
 }

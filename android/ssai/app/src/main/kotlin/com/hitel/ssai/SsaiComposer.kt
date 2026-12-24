@@ -105,7 +105,7 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
             Text(s.fault.ifEmpty{error.ifBlank{"답변을 받지 못했어요. 질문과 사진은 보관했어요."}},Modifier.weight(1f),fontSize=13.sp,lineHeight=17.sp,color=Color(0xff873c37))
             if(failed)TextButton(onClick=onRetry){Text("재시도")}else IconButton(onClick={s.fault=""}){Icon(Icons.Default.Close,"알림 닫기")}
         }
-        val shape=RoundedCornerShape(18.dp)
+        val shape=RoundedCornerShape(22.dp)
         Column(Modifier.fillMaxWidth()
             .background(Color.White,shape).border(1.dp,if(s.focus)Color(0xff00836c) else Color(0xffbdbdbd),shape)
             .padding(start=15.dp,end=12.dp,top=14.dp,bottom=9.dp)){

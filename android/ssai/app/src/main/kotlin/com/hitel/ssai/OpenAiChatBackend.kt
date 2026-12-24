@@ -68,14 +68,13 @@ internal class OpenAiChatBackend(context: Context):ChatReplier {
     private val assets = context.assets
     private val app = context.applicationContext
     override fun reply(turns: List<Turn>, photo: String?, effort: String, plan:CrewPlan?, onOpen:(()->Unit)->Unit): Flow<String> = flow {
-        val bundled=assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}
-        val key=DeviceKey.resolve(DeviceKey.load(app),bundled)
-        if(key.isBlank())throw IOException("AI 키가 없어요. 설정 › AI 연결 키에서 입력해 주세요.")
-        val prompt=plan?.prompt()?:(assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+AppTalk.known(SkillBook.skills))
+        // The default is the key bundled as ssai-api-key.txt; see [AiRoute].
+        val route=AiRoute.of(app,AiUse.CHAT)?:throw IOException("고른 AI를 쓸 수 없어요. 설정 › AI에서 확인해 주세요.")
+        val prompt=plan?.prompt()?:(assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+AppTalk.known(SkillBook.usable))
         // A photo that was removed from the device is left out instead of failing the whole conversation.
         val withImages=turns.map{t->if(t.photos.isNullOrEmpty())t else t.copy(photos=t.photos.mapNotNull{runCatching{photoData(app,it)}.getOrNull()})}
-        val body=ActionProtocol.payload(prompt,withImages,photo,effort).toByteArray(Charsets.UTF_8)
-        val connection=URL(ActionProtocol.endpoint).openConnection() as HttpURLConnection
+        val body=route.fit(ActionProtocol.payload(prompt,withImages,photo,effort)).toByteArray(Charsets.UTF_8)
+        val connection=URL(route.url).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects=false
         onOpen{connection.disconnect()}
         try {
@@ -85,7 +84,7 @@ internal class OpenAiChatBackend(context: Context):ChatReplier {
             connection.readTimeout=120000
             connection.setRequestProperty("Content-Type","application/json")
             connection.setRequestProperty("Accept","text/event-stream")
-            connection.setRequestProperty("Authorization","Bearer "+key)
+            connection.setRequestProperty("Authorization","Bearer "+route.key)
             connection.setFixedLengthStreamingMode(body.size)
             connection.outputStream.use{it.write(body)}
             val status=connection.responseCode

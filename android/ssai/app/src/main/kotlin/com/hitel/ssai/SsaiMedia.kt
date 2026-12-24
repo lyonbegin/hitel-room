@@ -48,7 +48,7 @@ internal fun photoData(ctx:Context,id:String)="data:image/jpeg;base64,"+Base64.e
 @Composable internal fun PhotoThumb(id:String){
     val ctx=LocalContext.current
     val bitmap=remember(id){runCatching{BitmapFactory.decodeFile(photoFile(ctx,id).path,BitmapFactory.Options().apply{inSampleSize=4})?.asImageBitmap()}.getOrNull()}
-    if(bitmap!=null)Image(bitmap,"첨부 사진",Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
+    if(bitmap!=null)Image(bitmap,"첨부 사진",Modifier.size(68.dp).clip(RoundedCornerShape(14.dp)),contentScale=ContentScale.Crop)
 }
 
 internal val effortOptions=listOf("none" to "바로 답변","low" to "빠르게","medium" to "차근차근","high" to "자세히","xhigh" to "깊이 있게","max" to "최대한 자세히")

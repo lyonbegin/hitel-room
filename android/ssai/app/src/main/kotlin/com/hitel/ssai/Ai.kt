@@ -43,26 +43,27 @@ object ModelCatalog {
     fun warning(c:Context,o:ModelOffer)=memory(c).let{if(it<o.ram)"이 휴대폰 메모리("+it+"GB)로는 부족할 수 있습니다. "+o.ram+"GB 이상을 권합니다." else ""}
 }
 
-/** Routes each use to GPT or to a model on the phone. */
+/** Routes each use to an AI on the internet or to a model on the phone. */
 object Ai {
     private fun prefs(c:Context)=c.getSharedPreferences("ssai-models",Context.MODE_PRIVATE)
     private fun runtime(c:Context)=if(CallPrefs.localSupported())runCatching{LocalModelRuntime.get(c)}.getOrNull() else null
-    /** The chosen model's hash; empty means GPT. */
+    /** The chosen model's hash, an own key as "own:…", or empty for the default AI. */
     fun choice(c:Context,use:AiUse):String {
-        if(use==AiUse.CALL)return if(CallPrefs.local(c))runtime(c)?.models()?.firstOrNull{it.active}?.sha256.orEmpty() else ""
         val hash=prefs(c).getString(use.key,"").orEmpty()
+        if(use==AiUse.CALL)return if(CallPrefs.local(c))runtime(c)?.models()?.firstOrNull{it.active}?.sha256.orEmpty() else hash.takeIf{AiRoute.provider(it)!=null}.orEmpty()
         if(use==AiUse.APPS){
             // Screens of other apps stay on the phone, so there is no GPT here. Without a choice the best stored model is taken.
             val all=runtime(c)?.models().orEmpty()
             return (all.find{it.sha256==hash}?:all.filter{ModelCatalog.of(it.name)?.apps==true}.minByOrNull{it.bytes}?:all.maxByOrNull{it.bytes})?.sha256.orEmpty()
         }
-        return if(CallPrefs.localSupported())hash else ""
+        return if(CallPrefs.localSupported()||AiRoute.provider(hash)!=null)hash else ""
     }
     /** For calls the model is swapped in the engine itself. False while a call or another task holds it. */
     fun choose(c:Context,use:AiUse,hash:String):Boolean {
         if(use!=AiUse.CALL){prefs(c).edit().putString(use.key,hash).apply();return true}
         val r=runtime(c)
-        if(hash.isNotEmpty()){
+        if(AiRoute.cloud(hash)){prefs(c).edit().putString(use.key,hash).apply();CallPrefs.setLocal(c,false);return true}
+        run{
             r?:return false
             if(r.models().none{it.active&&it.sha256==hash}&&!r.selectModel(hash))return false
         }
@@ -75,9 +76,9 @@ object Ai {
         lost.forEach{if(it==AiUse.CALL)CallPrefs.setLocal(c,false) else choose(c,it,"")}
         return lost.map{it.title}
     }
-    private fun entry(c:Context,use:AiUse)=choice(c,use).takeIf{it.isNotEmpty()}?.let{h->runtime(c)?.models()?.find{it.sha256==h}}
-    fun name(c:Context,use:AiUse)=if(choice(c,use).isEmpty())(if(use==AiUse.APPS)"받은 모델 없음" else "GPT") else entry(c,use)?.let{ModelCatalog.title(it.name)}?:"모델을 다시 골라 주세요"
-    fun ready(c:Context,use:AiUse)=if(choice(c,use).isEmpty())use!=AiUse.APPS&&CallAi.key(c).isNotBlank() else entry(c,use)!=null
+    private fun entry(c:Context,use:AiUse)=choice(c,use).takeIf{!AiRoute.cloud(it)}?.let{h->runtime(c)?.models()?.find{it.sha256==h}}
+    fun name(c:Context,use:AiUse)=if(AiRoute.cloud(choice(c,use)))(if(use==AiUse.APPS)"받은 모델 없음" else AiRoute.name(c,choice(c,use))) else entry(c,use)?.let{ModelCatalog.title(it.name)}?:"모델을 다시 골라 주세요"
+    fun ready(c:Context,use:AiUse)=if(AiRoute.cloud(choice(c,use)))use!=AiUse.APPS&&AiRoute.ready(c,use) else entry(c,use)!=null
     /** How many UTF-8 bytes a request may hold. Bytes bound tokens from above only for Latin text; Korean takes about three per syllable. */
     fun window(c:Context,use:AiUse):Int {
         val e=entry(c,use)?:return 60000
@@ -85,19 +86,19 @@ object Ai {
         return tokens*2+tokens/4
     }
     private val worker=Executors.newCachedThreadPool()
-    private suspend fun cloud(c:Context,system:String,user:String):String=suspendCancellableCoroutine{k->
+    private suspend fun cloud(c:Context,use:AiUse,system:String,user:String):String=suspendCancellableCoroutine{k->
         var drop:(()->Unit)?=null
         k.invokeOnCancellation{worker.execute{runCatching{drop?.invoke()}}}
         worker.execute{
-            val r=runCatching{CallAi.complete(c,system,listOf("user" to user),45000){drop=it}}
-            if(k.isActive)r.fold({k.resume(it)},{k.resumeWithException(IOException(when((it as? CallAiException)?.code){"KEY"->"AI 연결 키를 확인해 주세요.";"RATE"->"AI 요청이 잠시 많아요. 잠시 후 다시 해 주세요.";else->"AI에 연결하지 못했어요. 인터넷을 확인해 주세요."}))})
+            val r=runCatching{CallAi.complete(c,system,listOf("user" to user),45000,use){drop=it}}
+            if(k.isActive)r.fold({k.resume(it)},{k.resumeWithException(IOException(when((it as? CallAiException)?.code){"KEY"->"설정 › AI에서 쓸 AI를 확인해 주세요.";"RATE"->"AI 요청이 잠시 많아요. 잠시 후 다시 해 주세요.";else->"AI에 연결하지 못했어요. 인터넷을 확인해 주세요."}))})
         }
     }
     suspend fun local(c:Context,hash:String,system:String,lines:List<Pair<String,String>>,limit:Int,tokens:Int,seconds:Int,tools:List<String> = emptyList()):String {
         val r=runtime(c)?:throw IOException("이 휴대폰에서는 폰 안의 모델을 쓸 수 없어요.")
         val history=lines.map{CallConversation.Message(it.first,it.second)}
         val request=try{if(tools.isEmpty())ReplyRequest.roomy(system,history,limit,tokens) else ReplyRequest.withTools(system,history,limit,tokens,tools)}
-            catch(e:IllegalArgumentException){throw IOException("이 모델에는 내용이 너무 길어요. 더 큰 모델이나 GPT를 골라 주세요.")}
+            catch(e:IllegalArgumentException){throw IOException("이 모델에는 내용이 너무 길어요. 더 큰 모델이나 다른 AI를 골라 주세요.")}
         repeat(40){
             val result=suspendCancellableCoroutine<Pair<String,String>?>{k->
                 k.invokeOnCancellation{r.cancelAsk()}
@@ -108,8 +109,8 @@ object Ai {
             if(result!=null){
                 if(result.second.isEmpty())return result.first
                 throw IOException(when(result.second){
-                    "HELD"->"전화 응대가 폰 안의 다른 모델을 쓰고 있어요. 같은 모델이나 GPT로 바꾸거나 응대를 잠시 꺼 주세요."
-                    "MISSING_MODEL"->"고른 모델이 폰에 없어요. 설정 › AI 모델에서 다시 골라 주세요.";"MEMORY"->"메모리가 부족해요. 더 작은 모델을 써 주세요."
+                    "HELD"->"전화 응대가 폰 안의 다른 모델을 쓰고 있어요. 같은 모델이나 다른 AI로 바꾸거나 응대를 잠시 꺼 주세요."
+                    "MISSING_MODEL"->"고른 모델이 폰에 없어요. 설정 › AI에서 다시 골라 주세요.";"MEMORY"->"메모리가 부족해요. 더 작은 모델을 써 주세요."
                     "TIMEOUT"->"폰 안의 모델이 너무 오래 걸려 멈췄어요.";"CANCELLED"->"전화가 와서 폰 안의 모델을 잠시 양보했어요. 다시 해 주세요."
                     "LOAD_FAILED"->"모델을 불러오지 못했어요. 실행 방식이나 모델을 바꿔 주세요.";else->"폰 안의 모델이 답을 만들지 못했어요."})
             }
@@ -120,10 +121,10 @@ object Ai {
     suspend fun think(c:Context,use:AiUse,system:String,user:String,tools:List<String> = emptyList()):String {
         val hash=choice(c,use)
         if(use==AiUse.APPS){
-            if(hash.isEmpty())throw IOException("앱을 조작할 폰 안의 모델이 없어요. 설정 › AI 모델에서 Gemma 4를 받아 주세요.")
+            if(hash.isEmpty())throw IOException("앱을 조작할 폰 안의 모델이 없어요. 설정 › AI에서 Gemma 4를 받아 주세요.")
             return local(c,hash,system,listOf("user" to user),window(c,use),if(tools.isEmpty())700 else 220,240,tools)
         }
-        return if(hash.isEmpty())cloud(c,system,user) else local(c,hash,system,listOf("user" to user),window(c,use),400,180)
+        return if(AiRoute.cloud(hash))cloud(c,use,system,user) else local(c,hash,system,listOf("user" to user),window(c,use),400,180)
     }
 }
 
@@ -132,11 +133,13 @@ internal class ChosenChatBackend(private val context:Context):ChatReplier {
     private val cloud=OpenAiChatBackend(context)
     override fun reply(turns:List<Turn>,photo:String?,effort:String,plan:CrewPlan?,onOpen:(()->Unit)->Unit):Flow<String> {
         val hash=Ai.choice(context,AiUse.CHAT)
-        // Photos and the crew builder need GPT. The model page says so.
-        if(hash.isEmpty()||plan!=null||photo!=null||turns.lastOrNull()?.photos?.isNotEmpty()==true)return cloud.reply(turns,photo,effort,plan,onOpen)
+        if(AiRoute.cloud(hash))return cloud.reply(turns,photo,effort,plan,onOpen)
         return flow{
+            // Words the owner keeps on the phone are not sent out without asking, not even once.
+            if(photo!=null||turns.lastOrNull()?.photos?.isNotEmpty()==true)throw IOException("폰 안의 AI는 사진을 볼 수 없어요. 설정 › AI에서 다른 AI를 골라 주세요.")
+            if(plan!=null)throw IOException("폰 안의 AI로는 대화로 크루를 만들 수 없어요. 아래 설정 확인에서 직접 적거나 설정 › AI에서 다른 AI를 골라 주세요.")
             val lines=turns.filter{it.role in listOf("user","assistant")&&it.text.isNotBlank()}.takeLast(20).map{it.role to readable(it)}
-            emit(Ai.local(context,hash,plain+AppTalk.instruction+AppTalk.known(SkillBook.skills),lines,Ai.window(context,AiUse.CHAT),700,180))
+            emit(Ai.local(context,hash,plain+AppTalk.instruction+AppTalk.known(SkillBook.usable),lines,Ai.window(context,AiUse.CHAT),700,180))
         }
     }
     private val plain="당신은 휴대폰 안에서 일하는 한국어 비서 SSAI입니다. 존댓말로 짧고 정확하게 답하고 모르는 것은 모른다고 하세요. 꾸밈 기호는 쓰지 마세요.\n"+

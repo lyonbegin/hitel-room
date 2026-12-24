@@ -39,11 +39,25 @@ import kotlinx.coroutines.*
 object SkillBook {
     var skills by mutableStateOf<List<Skill>>(emptyList());private set
     private data class Use(val runs:Int=0,val fails:Int=0,val learnedMs:Long=0,val lastMs:Long=0,val created:Long=0,val used:Long=0)
+    /** Where a skill came from and what it was last seen working with. */
+    data class Note(val origin:String=Origin.MINE,val app:String="",val phone:String="",val model:String="",val trouble:String="",val off:Boolean=false)
+    var notes by mutableStateOf<Map<String,Note>>(emptyMap());private set
+    fun note(id:String)=notes[id]?:Note()
+    private lateinit var context:Context
+    /** Skills that may be run: two failures in a row, or the owner, put one aside. */
+    val usable get()=skills.filter{!stopped(it)}
+    fun stopped(s:Skill)=s.fails>=2||note(s.id).off
+    /** The app has been updated since the skill last worked. It may still work. */
+    fun changed(s:Skill)=note(s.id).app.let{it.isNotEmpty()&&InstalledApps.version(context,s.pkg).let{v->v.isNotEmpty()&&v!=it}}
+    fun state(s:Skill)=when{stopped(s)->ItemState.OFF;s.steps.isEmpty()->ItemState.DRAFT;s.fails>0||changed(s)->ItemState.CHECK;s.runs==0&&note(s.id).app.isEmpty()->ItemState.TRY;else->ItemState.ON}
+    private fun here(s:Skill)=note(s.id).copy(app=InstalledApps.version(context,s.pkg),phone=Build.MANUFACTURER+" "+Build.MODEL+" · Android "+Build.VERSION.RELEASE,model=Ai.name(context,AiUse.APPS),trouble="",off=false)
     private var root:File?=null
     private fun file(s:Skill)=File(File(root,SkillFile.folder(s)),"SKILL.md")
     @Synchronized fun open(c:Context) {
         if(root!=null)return
+        context=c.applicationContext
         root=File(c.filesDir,"skills").apply{mkdirs()}
+        notes=runCatching{Gson().fromJson<Map<String,Note>>(File(root,"notes.json").readText(),object:TypeToken<Map<String,Note>>(){}.type)}.getOrNull().orEmpty()
         val uses=runCatching{Gson().fromJson<Map<String,Use>>(File(root,"use.json").readText(),object:TypeToken<Map<String,Use>>(){}.type)}.getOrNull().orEmpty()
         skills=root!!.listFiles().orEmpty().filter{it.isDirectory}.mapNotNull{runCatching{SkillFile.read(File(it,"SKILL.md").readText())}.getOrNull()}
             .map{s->uses[s.id]?.let{u->s.copy(runs=u.runs,fails=u.fails,learnedMs=u.learnedMs,lastMs=u.lastMs,created=u.created,used=u.used)}?:s}.sortedByDescending{it.used}
@@ -54,6 +68,7 @@ object SkillBook {
             old.delete()
         }
     }
+    @Synchronized private fun put(id:String,n:Note?){notes=if(n==null)notes-id else notes+(id to n);runCatching{File(root,"notes.json").writeText(Gson().toJson(notes))}}
     private fun note(){runCatching{File(root,"use.json").writeText(Gson().toJson(skills.associate{it.id to Use(it.runs,it.fails,it.learnedMs,it.lastMs,it.created,it.used)}))}}
     @Synchronized private fun save(s:Skill) {
         val before=find(s.id)
@@ -62,19 +77,20 @@ object SkillBook {
         skills=(skills.filterNot{it.id==s.id}+s).sortedByDescending{it.used};note()
     }
     fun find(id:String)=skills.find{it.id==id}
-    fun of(pkg:String)=skills.filter{it.pkg==pkg&&it.steps.isNotEmpty()}
+    fun of(pkg:String)=usable.filter{it.pkg==pkg&&it.steps.isNotEmpty()}
     /** The skill for a job: the one that was named, or one that says exactly the same. */
-    fun match(j:AppJob)=find(j.skill)?.takeIf{it.slots.toSet()==j.values.keys}?:of(j.pkg).find{it.slots.toSet()==j.values.keys&&AppTalk.squash(it.goal)==AppTalk.squash(j.goal)}
-    fun learned(s:Skill,ms:Long)=save(s.copy(runs=s.runs+1,fails=0,lastMs=ms,used=System.currentTimeMillis()))
+    fun match(j:AppJob)=find(j.skill)?.takeIf{!stopped(it)&&it.slots.toSet()==j.values.keys}?:of(j.pkg).find{it.slots.toSet()==j.values.keys&&AppTalk.squash(it.goal)==AppTalk.squash(j.goal)}
+    fun learned(s:Skill,ms:Long){put(s.id,here(s));save(s.copy(runs=s.runs+1,fails=0,lastMs=ms,used=System.currentTimeMillis()))}
     /** Keeps a practised skill. One with the same steps or the same job is replaced, not doubled. */
-    fun keep(s:Skill):Skill {
+    fun keep(s:Skill,origin:String=Origin.MINE):Skill {
         val same=skills.find{it.pkg==s.pkg&&(it.steps==s.steps||AppTalk.squash(it.goal)==AppTalk.squash(s.goal))}
         val next=if(same==null)s else s.copy(id=same.id,runs=same.runs,used=same.used,created=same.created,lastMs=same.lastMs,version=same.version+1,phrases=(same.phrases.filter{p->AppTalk.slots(p).toSet()==s.slots.toSet()}+s.phrases).distinct().takeLast(12))
-        save(next);return next
+        save(next);put(next.id,if(origin==Origin.TAKEN)Note(origin) else here(next));return next
     }
-    /** After two failures in a row the skill is put aside, so the next run works the job out again. */
-    fun failed(id:String){find(id)?.let{if(it.fails>=1)forget(id) else save(it.copy(fails=it.fails+1))}}
-    @Synchronized fun forget(id:String){find(id)?.let{file(it).parentFile?.deleteRecursively()};skills=skills.filterNot{it.id==id};note()}
+    /** After two failures in a row the skill is put aside, so the next run works the job out again. It is not deleted. */
+    fun failed(id:String,why:String=""){find(id)?.let{put(id,note(id).copy(trouble=why.take(300)));save(it.copy(fails=it.fails+1))}}
+    fun use(id:String,on:Boolean){find(id)?.let{put(id,note(id).copy(off=!on));if(on&&it.fails>0)save(it.copy(fails=1))}}
+    @Synchronized fun forget(id:String){find(id)?.let{file(it).parentFile?.deleteRecursively()};skills=skills.filterNot{it.id==id};put(id,null);note()}
     fun text(s:Skill)=SkillFile.write(s)
 }
 
@@ -110,6 +126,7 @@ internal object InstalledApps {
         return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0).map{Entry(it.activityInfo.packageName,it.loadLabel(pm).toString())}
             .filter{it.pkg!=c.packageName}.distinctBy{it.pkg}.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale.KOREAN)){it.label})
     }
+    fun version(c:Context,pkg:String)=runCatching{c.packageManager.getPackageInfo(pkg,0).versionName.orEmpty()}.getOrDefault("")
     fun label(c:Context,pkg:String)=runCatching{c.packageManager.let{it.getApplicationLabel(it.getApplicationInfo(pkg,0)).toString()}}.getOrDefault(pkg)
     fun has(c:Context,pkg:String)=pkg.isNotBlank()&&c.packageManager.getLaunchIntentForPackage(pkg)!=null
     @Synchronized fun forget(){at=0;cache=emptyList()}
@@ -371,7 +388,7 @@ object AppCenter {
     fun ready(c:Context)=needs(c).all{it.ok||it.key=="model"}
 
     /** A skill that this sentence asks for word by word. No AI is involved. Null sends the sentence on as usual. */
-    fun recall(said:String):AppJob? = if(!started||!ready(app)||live!=null)null else AppTalk.recall(said,SkillBook.skills.filter{it.steps.isNotEmpty()&&InstalledApps.has(app,it.pkg.ifBlank{InstalledApps.find(app,it.app).orEmpty()})})
+    fun recall(said:String):AppJob? = if(!started||!ready(app)||live!=null)null else AppTalk.recall(said,SkillBook.usable.filter{it.steps.isNotEmpty()&&InstalledApps.has(app,it.pkg.ifBlank{InstalledApps.find(app,it.app).orEmpty()})})
     fun asked(said:String)=started&&InstalledApps.asked(app,said)
     /** Puts jobs into the chat, ready to be started one after another. */
     fun offer(c:Chat,said:String,jobs:List<AppJob>)=if(jobs.isEmpty())c else jobs.map{it.copy(said=if(jobs.size==1)said else "",status=JobStatus.WAITING)}.let{c.copy(job=it[0],jobs=it.drop(1))}
@@ -436,7 +453,7 @@ object AppCenter {
     private fun finish(chatId:String,job:AppJob,skill:Skill?,r:Outcome) {
         live=null;work=null
         CallAccessibilityService.workInApps(false)
-        if(r.skill!=null)SkillBook.learned(r.skill,r.ms) else if(skill!=null&&r.status==JobStatus.FAILED)SkillBook.failed(skill.id)
+        if(r.skill!=null)SkillBook.learned(r.skill,r.ms) else if(skill!=null&&r.status==JobStatus.FAILED)SkillBook.failed(skill.id,r.text)
         change(chatId){it.copy(status=r.status,steps=r.steps,replay=r.replay,thinks=r.thinks,ms=r.ms,skill=r.skill?.id?:it.skill)}
         say(chatId,r.text)
         val next=store.state.chats.find{it.id==chatId}?.jobs.orEmpty()

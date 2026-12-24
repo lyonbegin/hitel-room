@@ -9,12 +9,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -26,7 +28,7 @@ private val Quiet=Color(0xff586477)
 
 /** Header, tabs and a scrolling body. */
 @Composable internal fun DeskPage(title:String,nav:Navigation,tabs:List<Pair<String,()->Unit>>,active:Int,
-                                  back:Boolean=false,menu:Boolean=true,right:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
+                                  back:Boolean=false,menu:Boolean=!back,link:Pair<String,()->Unit>?=null,right:@Composable RowScope.()->Unit={},content:@Composable ColumnScope.()->Unit){
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
         Column(Modifier.widthIn(max=520.dp).fillMaxSize()){
             Row(Modifier.fillMaxWidth().drawBehind{drawLine(Seam,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}
@@ -34,9 +36,18 @@ private val Quiet=Color(0xff586477)
                 if(back)IconTap(SsaiIcons.Back,"뒤로",action=nav::back)
                 Label(title,22f,800,modifier=Modifier.weight(1f))
                 right()
-                if(menu)IconTap(SsaiIcons.Menu,"설정"){nav.go("settings")}
+                if(menu)MenuTap(nav)
             }
-            if(tabs.isNotEmpty())Row(Modifier.fillMaxWidth().drawBehind{drawLine(Seam,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}.padding(horizontal=20.dp),
+            if(tabs.isNotEmpty())DeskTabs(tabs,active,link)
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp)){
+                content();Spacer(Modifier.height(22.dp))
+            }
+        }
+    }
+}
+/** The inner menu of a tab, with room for one plain link at its end. */
+@Composable internal fun DeskTabs(tabs:List<Pair<String,()->Unit>>,active:Int,link:Pair<String,()->Unit>?=null){
+            Row(Modifier.fillMaxWidth().drawBehind{drawLine(Seam,Offset(0f,size.height),Offset(size.width,size.height),1.dp.toPx())}.padding(horizontal=20.dp),
                 horizontalArrangement=Arrangement.spacedBy(23.dp)){
                 tabs.forEachIndexed{i,(name,open)->
                     Box(Modifier.height(44.dp).width(IntrinsicSize.Max).semantics{selected=i==active}.clickable(role=Role.Tab){if(i!=active)open()},contentAlignment=Alignment.Center){
@@ -44,12 +55,8 @@ private val Quiet=Color(0xff586477)
                         if(i==active)Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Blue,RoundedCornerShape(3.dp)))
                     }
                 }
+                if(link!=null){Spacer(Modifier.weight(1f));Box(Modifier.height(44.dp).testTag("thread-list").clickable(role=Role.Button,onClick=link.second),contentAlignment=Alignment.Center){Label(link.first,13f,600,Quiet,lines=1)}}
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp)){
-                content();Spacer(Modifier.height(22.dp))
-            }
-        }
-    }
 }
 
 @Composable internal fun DeskHeading(title:String,link:String="",open:()->Unit={}){
@@ -59,16 +66,16 @@ private val Quiet=Color(0xff586477)
     }
 }
 @Composable internal fun DeskLink(text:String,open:()->Unit){
-    Box(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick=open).padding(horizontal=2.dp),contentAlignment=Alignment.CenterStart){
+    Box(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick=open).padding(horizontal=2.dp),contentAlignment=Alignment.CenterStart){
         Label(text,13f,600,Blue)
     }
 }
 @Composable internal fun DeskInfo(text:String,modifier:Modifier=Modifier){Label(text,13f,400,Quiet,modifier,line=1.55f)}
 @Composable internal fun DeskCard(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
-    Column(modifier.fillMaxWidth().border(1.dp,Seam,RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=4.dp),content=content)
+    Column(modifier.fillMaxWidth().border(1.dp,Seam,RoundedCornerShape(22.dp)).padding(horizontal=14.dp,vertical=4.dp),content=content)
 }
 @Composable internal fun DeskZero(title:String,detail:String=""){
-    Column(Modifier.fillMaxWidth().padding(vertical=13.dp).background(Color(0xfff1f4fa),RoundedCornerShape(16.dp)).padding(horizontal=12.dp,vertical=25.dp),
+    Column(Modifier.fillMaxWidth().padding(vertical=13.dp).background(Color(0xfff1f4fa),RoundedCornerShape(14.dp)).padding(horizontal=12.dp,vertical=25.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
         Label(title,15f,700,align=androidx.compose.ui.text.style.TextAlign.Center)
         if(detail.isNotEmpty())Label(detail,13f,400,Quiet,align=androidx.compose.ui.text.style.TextAlign.Center)
@@ -95,10 +102,10 @@ private val Quiet=Color(0xff586477)
 
 /** The web app's button styles: filled, soft or outlined. */
 @Composable internal fun DeskButton(text:String,modifier:Modifier=Modifier.fillMaxWidth(),icon:ImageVector?=null,background:Color=Blue,color:Color=Color.White,
-                                    outline:Color?=null,open:()->Unit){
-    val shape=RoundedCornerShape(16.dp)
-    Row(modifier.heightIn(min=46.dp).clip(shape).background(background).then(if(outline==null)Modifier else Modifier.border(1.dp,outline,shape))
-        .clickable(role=Role.Button,onClick=open).padding(horizontal=10.dp,vertical=9.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                                    outline:Color?=null,enabled:Boolean=true,open:()->Unit){
+    val shape=RoundedCornerShape(14.dp)
+    Row(modifier.heightIn(min=48.dp).alpha(if(enabled)1f else .4f).clip(shape).background(background).then(if(outline==null)Modifier else Modifier.border(1.dp,outline,shape))
+        .clickable(enabled,role=Role.Button,onClick=open).padding(horizontal=10.dp,vertical=9.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
         if(icon!=null){Icon(icon,null,Modifier.size(19.dp),tint=color);Spacer(Modifier.width(6.dp))}
         Label(text,14f,650,color,align=androidx.compose.ui.text.style.TextAlign.Center)
     }

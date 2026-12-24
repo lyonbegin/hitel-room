@@ -33,35 +33,32 @@ class SsaiStore private constructor(private val context: Context) {
         }
         gson.fromJson(tree,AppState::class.java)
     }
-        .getOrNull()?.takeIf{it.schema==1&&it.lines.isNotEmpty()}?:AppState()
+        .getOrNull()?.takeIf{it.schema==1&&it.lines.isNotEmpty()}.let{old->
+            if(old==null||old.migrated>=Move.now)return@let old?:Move.up(AppState())
+            // What version 0.7 wrote stays on the phone as it was.
+            val next=Move.up(old)
+            prefs.edit().putString("before-0.8",prefs.getString("state",null)).putString("state",gson.toJson(next)).apply()
+            // Its switch for the whole line is gone: a line that was off must not begin to answer.
+            if((old.lines.firstOrNull{it.id=="mobile"}?:old.lines.first()).enabled.not())CallPrefs.setLive(context,false)
+            next
+        }
     fun update(block:(AppState)->AppState) {
         val next=block(state)
         // apply() keeps the disk write off the main thread; readers see the new value at once.
         prefs.edit().putString("state",gson.toJson(next)).apply()
         state=next
     }
-    fun reset(){CallCenter.setLive(context,false);update{AppState()};java.io.File(context.filesDir,"ssai-photos").deleteRecursively()}
+    /** Everything the app keeps about the shop, for the owner to save elsewhere. Keys are not part of it. */
+    fun export():String=com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(state)
+    fun reset(){CallCenter.setLive(context,false);update{Move.up(AppState())};java.io.File(context.filesDir,"ssai-photos").deleteRecursively()}
 }
-data class Topic(val name:String,val photo:String,val icon:String,val prompts:List<String>)
-data class Task(val topic:String,val icon:String,val name:String,val prompt:String,val follow:String)
-data class SettingSection(val name:String,val description:String,val details:List<SettingDetail>)
 data class CrewTemplate(val name:String,val work:String,val keywords:String,val kind:String,val photo:String)
 data class Sector(val name:String,val templates:List<CrewTemplate>)
-data class SettingDetail(val name:String,val items:List<String>,val description:String)
 class Catalog(context: Context) {
     private val data=JsonParser.parseString(context.assets.open("catalog.json").bufferedReader().use{it.readText()}).asJsonObject
-    val topics=data.getAsJsonArray("examples").map{ e->val a=e.asJsonArray;Topic(a[0].asString,a[1].asString,a[2].asString,a[3].asJsonArray.map{it.asString})}
     val sectors=data.getAsJsonArray("sectors").map{ e->val a=e.asJsonArray
         Sector(a[0].asString,a[3].asJsonArray.map{row->val t=row.asJsonArray;CrewTemplate(t[0].asString,t[1].asString,t[2].asString,a[2].asString,a[1].asString)})}
-    val tasks=data.getAsJsonArray("tasks").map{ e->val a=e.asJsonArray;Task(a[0].asString,a[1].asString,a[2].asString,a[3].asString,a[4].asString)}
-    val settings=data.getAsJsonArray("settings").map{ e->val a=e.asJsonArray;SettingSection(a[0].asString,a[1].asString,a[2].asJsonArray.map{r->val b=r.asJsonArray;SettingDetail(b[0].asString,b[1].asJsonArray.map{it.asString},b[2].asString)})}
 }
-val publicContacts=listOf(Contact("gangseo","서울 강서구청","02-2600-6114","https://www.gangseo.seoul.kr/index"),Contact("ewha","이대서울병원","1522-7000","https://seoul.eumc.ac.kr/guide/reservationInfo.do"))
-val sampleProfiles=listOf(
-    Profile(name="강남점 예약 AI",kind="매장",work="테이블 예약과 단체 방문 문의",hello="안녕하세요. 강남점 예약 AI입니다."),
-    Profile(name="부산점 주문 AI",kind="매장",work="상품 주문과 배송 일정 문의"),
-    Profile(name="주식 자료 AI",kind="주식",work="기업별 공시와 리서치 자료 안내"),
-    Profile(name="보험 안내 AI",kind="보험",work="상품 약관과 서류 준비 안내"))
 fun extractDocument(context:Context,uri:Uri,title:String):Document {
     val resolver=context.contentResolver
     val mime=resolver.getType(uri).orEmpty()

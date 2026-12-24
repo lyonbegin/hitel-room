@@ -59,6 +59,7 @@ object CallCenter:CallHost {
         if(started)return
         started=true
         app=context.applicationContext
+        AiRoute.move(app)
         // Only the phone app's own state change is trusted for the caller's number; it needs the call log permission.
         val receiver=object:BroadcastReceiver(){
             @Suppress("DEPRECATION") override fun onReceive(c:Context,i:Intent){
@@ -86,9 +87,9 @@ object CallCenter:CallHost {
             Need("phone","삼성 전화를 기본 전화 앱으로 사용","갤럭시의 텍스트 통화로 응대합니다. Android 12 이상이 필요합니다.",Build.VERSION.SDK_INT>=31&&CallAccessibilityService.isSamsungPhone(app)),
             Need("permission","전화 권한","전화 상태 확인, 받기와 끊기, 걸기에 사용합니다.",listOf(Manifest.permission.READ_PHONE_STATE,Manifest.permission.ANSWER_PHONE_CALLS,Manifest.permission.CALL_PHONE).all(::granted)),
             Need("access","접근성에서 SSAI 켜기","삼성 통화 화면에서 텍스트 통화를 누르고 글을 입력하는 데 사용합니다.",CallAccessibilityService.isServiceConnected()),
-            Need("model","통화 모델 준비",if(local)"폰에 있는 모델이 필요합니다." else "GPT에 연결할 키가 필요합니다.",
-                if(local)runCatching{LocalModelRuntime.get(app).hasModel()}.getOrDefault(false) else CallAi.key(app).isNotBlank()),
-            Need("number","발신 번호 확인 (선택)","번호별 예외 처리와 기록에 사용합니다. 허용하지 않으면 모든 전화를 같은 방식으로 받습니다.",granted(Manifest.permission.READ_CALL_LOG),false),
+            Need("model","전화에 쓸 AI",if(local)"폰에 있는 모델이 필요합니다." else "설정 › AI에서 쓸 AI를 확인해 주세요.",
+                if(local)runCatching{LocalModelRuntime.get(app).hasModel()}.getOrDefault(false) else AiRoute.ready(app,AiUse.CALL)),
+            Need("number","발신 번호 확인 (선택)","누가 전화했는지에 따라 다르게 받고 기록에 남깁니다. 허용하지 않으면 모든 전화를 같은 방식으로 받습니다.",granted(Manifest.permission.READ_CALL_LOG),false),
             Need("notice","알림 (선택)","통화 중 이어받기 버튼과 결과를 알립니다.",Build.VERSION.SDK_INT<33||granted("android.permission.POST_NOTIFICATIONS"),false))
     }
     fun ready(context:Context)=needs(context).none{it.required&&!it.ok}
@@ -136,7 +137,7 @@ object CallCenter:CallHost {
         val heard=l.lines.any{it.role=="user"}
         val done=connected&&heard
         val record=Record(crewName="대신 전화",caller=o.who,channel=Record.OUTGOING,time=began,turns=l.lines,status=if(done)"통화 완료" else "연결 안 됨",closed=done,pending=false,context=o.goal)
-        store.update{it.putRecord(record)}
+        store.update{s->s.putRecord(record).let{n->if(!done)n else n.putCard(WorkCard(kind="확인 전화",title=o.who+"에 전화함",who=o.who,number=o.number,state=WorkState.DONE,from=Record.OUTGOING,record=record.id,chat=l.chatId,note=o.goal))}}
         change(l.chatId){it.copy(status=if(done)CallStatus.DONE else CallStatus.FAILED,lines=l.lines,ended=ended,recordId=record.id)}
         if(!done){
             reply(l.chatId,if(connected)"전화는 연결됐지만 상대방의 답을 듣지 못했어요. 다시 걸까요?" else "전화가 연결되지 않았어요. 다시 걸까요?",o.copy(id=uid(),status=CallStatus.OFFERED,lines=emptyList(),started=0,ended=0,recordId=""))
@@ -147,6 +148,7 @@ object CallCenter:CallHost {
             val raw=runCatching{CallAi.complete(app,CallTalk.outgoingSummary,listOf("user" to "용건: ${o.goal}\n상대: ${o.who} (${o.number})\n기록:\n"+CallTalk.transcript(l.lines,o.who)),40000)}.getOrNull()
             val (text,next)=CallTalk.split(raw.orEmpty())
             main.post{
+                if(text.isNotBlank())store.update{s->s.cards.find{it.record==record.id}?.let{s.putCard(it.copy(note=text))}?:s}
                 val clean=text.ifBlank{"통화가 끝났어요. 요약은 만들지 못했어요. 아래 통화 내용을 확인해 주세요."}
                 store.update{s->s.records.find{it.id==record.id}?.let{s.putRecord(it.copy(summary=clean))}?:s}
                 reply(l.chatId,clean,next?.copy(name=o.name.ifBlank{next.name},number=o.number))
@@ -167,7 +169,7 @@ object CallCenter:CallHost {
 
     // ---- Calls the AI takes ----
     override fun engine():ReplyEngine=if(CallPrefs.local(app))LocalModelRuntime.get(app) else cloud?:CloudReplyEngine(app).also{cloud=it}
-    private fun phoneLine()=store.state.lines.let{l->l.firstOrNull{it.id=="mobile"}?:l.first()}
+    private fun phoneLine()=store.state.line()
     override fun answersCalls()=CallPrefs.live(app)&&phoneLine().enabled
     override fun ringing(){if(SystemClock.uptimeMillis()-callerAt>5000)caller=""}
     override fun wantsCall(ringingMs:Long):Boolean {
@@ -241,15 +243,26 @@ object CallCenter:CallHost {
         val pending=d?.pending==true||l.stuck||missed
         val r=Record(lineId=from?.id.orEmpty(),crewId=d?.crewId.orEmpty(),crewName=d?.profile?.name.orEmpty(),caller=who,channel=Record.INCOMING,time=began,
             version=d?.crew?.live?.number?:0,turns=l.lines+talk,status=when{missed->"영상 상담 요청";d?.video==true->"영상 상담";d?.wantsHuman==true->"직접 연락 요청";pending->"확인 필요";else->"응대 완료"},pending=pending,closed=!pending,consent=d?.wantsMessage==true)
-        store.update{it.putRecord(r)}
+        val card=Work.card(r,number.orEmpty(),d?.profile?.job.orEmpty())
+        store.update{s->s.putRecord(r).let{n->if(card==null)n else n.putCard(card)}}
         taken=if(l.owner)r.id else ""
         // The last words are still being recognised and translated; they are added when they are ready.
         if(l.owner&&d?.video==true&&FaceCall.state==null)FaceCaptions.finish{said->if(said.size>talk.size)store.update{s->s.records.find{it.id==r.id}?.let{s.putRecord(it.copy(turns=it.turns+said.drop(talk.size).map(CaptionTalk::turn)))}?:s}}
         if(!CallPrefs.local(app)&&(l.lines+talk).any{it.role=="user"})worker.execute{
-            val text=runCatching{CallAi.complete(app,CallTalk.incomingSummary,listOf("user" to CallTalk.transcript(l.lines+talk,"상대방")),40000)}.getOrNull()?.trim().orEmpty()
-            if(text.isNotBlank())main.post{store.update{s->s.records.find{it.id==r.id}?.let{s.putRecord(it.copy(summary=text.take(600)))}?:s}}
+            val text=runCatching{CallAi.complete(app,Work.instruction(koreaNow().toLocalDate()),listOf("user" to CallTalk.transcript(l.lines+talk,"상대방")),40000)}.getOrNull()?.trim().orEmpty()
+            val read=Work.read(text)
+            // A plain answer is still a usable summary; a broken form is not.
+            val summary=read?.summary?.ifBlank{null}?:text.takeIf{'{' !in it}.orEmpty().take(600)
+            if(read!=null||summary.isNotBlank())main.post{
+                store.update{s->
+                    val told=s.records.find{it.id==r.id}?.let{s.putRecord(it.copy(summary=summary))}?:s
+                    if(read==null)told else told.cards.find{it.record==r.id}?.let{told.putCard(Work.better(it,read))}?:told
+                }
+                if(read?.urgent==true)notice(card?.id.orEmpty(),"work","급한 전화가 왔어요",summary.take(80))
+            }
         }
-        notice(r.id,"record",if(pending)"확인할 전화가 있어요" else "AI가 전화를 받았어요",who)
+        if(card!=null)notice(card.id,"work",if(pending)"확인할 전화가 있어요" else "크루가 전화를 받았어요",who,!pending)
+        else notice(r.id,"record","크루가 전화를 받았어요",who,true)
         main.post{CallAccessibilityService.sync()}
     }
     // ---- Calls the owner makes in person ----
@@ -299,7 +312,7 @@ object CallCenter:CallHost {
     override fun ownCallEnded(){OwnCalls.finish();caller=""}
     override fun recordButton(code:String){OwnCalls.button(code);if(FaceCaptions.on&&FaceCall.state!=null&&code in listOf("RECORDING","NOT_FOUND","UNCONFIRMED"))FaceCall.front(app)}
     override fun engineUnavailable(code:String) {
-        if(live==null&&CallPrefs.live(app))notice("","phoneSetup","전화 응대가 멈췄어요",if(code=="KEY")"AI 연결 키를 확인해 주세요." else "통화 모델을 불러오지 못했어요. 설정에서 확인해 주세요.")
+        if(live==null&&CallPrefs.live(app))notice("","permissions","전화 응대가 멈췄어요",if(code=="KEY")"AI 연결 키를 확인해 주세요." else "통화 모델을 불러오지 못했어요. 설정에서 확인해 주세요.")
     }
     /** Show the owner first: the call screen comes to the front next, and from behind it no camera can be opened. */
     fun takeOverWithFace(){FaceCall.show();FaceCall.withdraw(app);takeOver()}
@@ -332,7 +345,9 @@ object CallCenter:CallHost {
     }
     private fun channel(id:String):String{channels();return id}
     private fun clearNotice(){runCatching{manager().cancel(LIVE)}}
-    private fun notice(id:String,page:String,title:String,text:String) {
+    private fun notice(id:String,page:String,title:String,text:String,quiet:Boolean=false) {
+        store.update{it.notice(Notice(title=title,text=text,page=page,id=id))}
+        if(quiet&&!CallPrefs.tellAll(app))return
         runCatching{manager().notify(RESULT,Notification.Builder(app,channel("call-result")).setSmallIcon(android.R.drawable.stat_sys_phone_call).setAutoCancel(true)
             .setContentTitle(title).setContentText(text).setContentIntent(opens(page,id,4)).build())}
     }

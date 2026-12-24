@@ -71,16 +71,21 @@ internal fun ssaiTypography():Typography {
 
 /** A rounded filter chip: dark or blue when chosen. */
 @Composable fun Pill(text:String,chosen:Boolean=false,chosenColor:Color=Color(0xff182339),action:()->Unit) {
-    Box(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(25.dp)).background(if(chosen)chosenColor else Color(0xfff2f5fa))
+    Box(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(22.dp)).background(if(chosen)chosenColor else Color(0xfff2f5fa))
         .clickable(onClick=action).padding(horizontal=15.dp),contentAlignment=Alignment.Center){
         Label(text,14f,630,if(chosen)Color.White else Color(0xff485269),lines=1)
     }
 }
 
+/** One day of the week, as wide as its cell. */
+@Composable fun DayDot(text:String,on:Boolean,modifier:Modifier,action:()->Unit) {
+    Box(modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp)).background(if(on)Blue else Color(0xfff1f4fa)).clickable(role=Role.Checkbox,onClick=action),contentAlignment=Alignment.Center){Label(text,14f,650,if(on)Color.White else Muted)}
+}
+
 /** A soft, full-width-in-its-cell button with an optional icon. */
 @Composable fun SoftButton(text:String,modifier:Modifier=Modifier,icon:ImageVector?=null,size:Float=15f,background:Color=Color(0xfff3f6fb),
                            color:Color=Ink,iconTint:Color=Blue,min:Dp=54.dp,action:()->Unit) {
-    Row(modifier.heightIn(min=min).clip(RoundedCornerShape(16.dp)).background(background).clickable(onClick=action).padding(horizontal=10.dp,vertical=8.dp),
+    Row(modifier.heightIn(min=min).clip(RoundedCornerShape(14.dp)).background(background).clickable(onClick=action).padding(horizontal=10.dp,vertical=8.dp),
         horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
         if(icon!=null){Icon(icon,null,Modifier.size(19.dp),tint=iconTint);Spacer(Modifier.width(7.dp))}
         Label(text,size,640,color,align=androidx.compose.ui.text.style.TextAlign.Center)

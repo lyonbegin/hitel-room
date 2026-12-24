@@ -109,17 +109,17 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
     init{if(decision.action==Action.MENU&&options.size==1&&!options[0].video)take(options[0])}
     private fun take(a:Assignment){crewId=a.crewId;video=a.video}
     val crew get()=state.crew(crewId)?.takeIf{it.operational}
-    val profile get()=crew?.live?.profile
+    val profile get()=crew?.live?.profile?.at(state.shop)
     val pending get()=wantsMessage||wantsHuman||approval||troubled
 
     /** The caller must learn at once that an AI is speaking. */
     private fun honest(text:String)=if(Regex("AI|에이아이|인공지능").containsMatchIn(text))text else "AI가 대신 받은 전화입니다. $text"
     fun opening():CallTalk.Spoken {
         // A caller on a text call cannot press keys, so the choice is spoken.
-        val hello=line.greeting.replace(Regex("[^.!?]*번호[^.!?]*(선택|눌러)[^.!?]*[.!?]?"),"").trim().ifBlank{"안녕하세요. AI가 대신 전화를 받고 있습니다."}
+        val hello=state.shop.fill(line.greeting).replace(Regex("[^.!?]*번호[^.!?]*(선택|눌러)[^.!?]*[.!?]?"),"").trim().ifBlank{"안녕하세요. AI가 대신 전화를 받고 있습니다."}
         return when(decision.action){
             Action.ANSWER->CallTalk.Spoken(CallTalk.spoken(honest(decision.text)).text,end=true)
-            Action.MESSAGE->CallTalk.Spoken(honest(hello)+" 용건과 연락받으실 번호를 남겨 주시면 전해 드리겠습니다.")
+            Action.MESSAGE->CallTalk.Spoken(honest(hello)+(if(decision.text.isBlank())"" else " "+decision.text)+" 용건과 연락받으실 번호를 남겨 주시면 전해 드리겠습니다.")
             Action.HUMAN->CallTalk.Spoken(honest(hello)+" 지금은 바로 연결이 어려워 연결 요청을 전해 드리겠습니다. 어떤 일로 전화하셨나요?")
             else->profile?.let{CallTalk.Spoken(honest(it.hello))}?:CallTalk.Spoken(honest(hello)+" "+
                 if(options.isEmpty())"어떤 일로 전화하셨나요?" else options.joinToString(", "){it.title}+" 중 어떤 일로 전화하셨나요?")
@@ -154,7 +154,7 @@ class CallDesk(private val state:AppState,private val line:PhoneLine,private val
             "- 모르는 내용은 지어내지 말고 담당자가 확인해야 한다고 말하세요. 예약, 주문, 결제가 확정되었다고 말하지 마세요."
         val p=profile
         if(p==null)return manner()+"당신은 주인을 대신해 전화를 받은 AI입니다. 용건을 듣고 정리해 전하는 것이 일입니다.\n"+
-            (if(options.isEmpty())"" else "연결할 수 있는 담당 업무: "+options.joinToString(", "){it.title}+". 어느 업무인지 분명하지 않으면 이 중에서 고르도록 물어보세요.\n")+"규칙:\n"+take
+            (if(options.isEmpty())"" else "연결할 수 있는 담당 업무: "+options.joinToString(", "){it.title}+". 어느 업무인지 분명하지 않으면 이 중에서 고르도록 물어보세요.\n")+(state.shop.document()?.let{"안내해도 되는 자료:\n"+facts(Profile(docs=listOf(it)),said)}.orEmpty())+"규칙:\n"+take
         context=(if(context.length>300)context.takeLast(300) else context)+" "+said
         val verdict=Academy.answer(p,context.trim()).let{r->if(r.action=="확인 필요")Academy.answer(p,said) else r}
         if(verdict.action in listOf("접수","승인 요청","확정"))approval=true

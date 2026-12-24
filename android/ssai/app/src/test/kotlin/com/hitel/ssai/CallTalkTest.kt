@@ -42,7 +42,7 @@ class CallTalkTest {
         assertTrue(CallTalk.outgoingOpening(CallOffer(goal="x")).contains("AI"))
     }
     @Test fun knownContactLeadsToAProposalInTheChat(){
-        val state=AppState()
+        val state=AppState(contacts=listOf(Contact(name="이대서울병원",number="1522-7000")))
         val first=Chat(title="",turns=listOf(Turn("user","이대서울병원 전화")))
         val asked=SsaiDialogue.answer(first,state,"이대서울병원 전화")!!
         val next=asked.copy(turns=asked.turns+Turn("user","토요일 진료하는지 물어봐 줘"))

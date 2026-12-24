@@ -23,7 +23,7 @@ class FaceTest {
         val store=androidx.lifecycle.ViewModelProvider(compose.activity)[SsaiViewModel::class.java].store
         val crew=Crew(id="c",draft=null,live=Version(1,Profile(name="강남점 예약 AI",work="예약")),active=true)
         compose.runOnUiThread{store.update{it.putCrew(crew).putLine(it.line().copy(assignments=listOf(Assignment(digit=1,crewId="c",method=Method.PHONE,title="예약 문의"))))}}
-        compose.onNodeWithTag("nav-receive").performClick()
+        compose.runOnUiThread{requested=Destination("set",store.state.line().id)};compose.waitUntil(5000){compose.onAllNodesWithText("번호 추가").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithText("번호 추가").performScrollTo().performClick()
         rest(700);shot("number-ai")
         compose.onNodeWithText("영상 상담").performClick()
@@ -33,7 +33,7 @@ class FaceTest {
         compose.waitUntil(5000){store.state.line().assignments.any{it.digit==7&&it.video}}
         compose.onNodeWithText("7번 · 영상 상담").performScrollTo().assertIsDisplayed();rest(500);shot("number-list")
         compose.runOnUiThread{CallCenter.preview(LiveCall(true,"010-1234-5678",CallStatus.TALKING,listOf(Turn("assistant","안녕하세요."),Turn("user","7번 영상 상담이요"))));FaceCall.preview(FaceState("010-1234-5678","01012345678","https://example/s/abc",fromMenu=true,relay=true,sent=LinkSent.YES))}
-        compose.onNodeWithText("얼굴 보이며 이어받기").performScrollTo().assertIsDisplayed();rest(500);shot("call-waiting")
+        compose.onNodeWithTag("nav-receive").performClick();compose.onNodeWithText("얼굴 보이며 이어받기").performScrollTo().assertIsDisplayed();rest(500);shot("call-waiting")
         compose.runOnUiThread{CallCenter.preview(CallCenter.live!!.copy(owner=true));FaceCall.preview(FaceCall.state!!.copy(voice="FAILED",viewer=true,playing=true));requested=Destination("face")
             FaceCaptions.preview(listOf(FaceLine(false,"How much is it for two nights?","이틀 묵으면 얼마예요?"),FaceLine(true,"이틀에 십팔만 원입니다.","It is 180,000 won for two nights."),FaceLine(false,"Can I pay by card?","카드로 낼 수 있나요?",true)),"en")}
         compose.waitUntil(5000){compose.onAllNodesWithText("끊고 다시 걸기").fetchSemanticsNodes().isNotEmpty()}

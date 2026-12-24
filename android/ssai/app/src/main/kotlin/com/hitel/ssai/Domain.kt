@@ -32,15 +32,30 @@ data class Profile(val name: String = "", val work: String = "", val owner: Stri
                    val style: String = "정중하고 간결하게", val ask: String = "", val instruction: String = "",
                    val rights: List<Right> = listOf(Right.ALLOW, Right.ALLOW, Right.APPROVAL, Right.DENY, Right.DENY, Right.DENY),
                    val media: List<String> = listOf("채팅", "음성", "자료"), val docs: List<Document> = emptyList(),
-                   val rules: List<Rule> = emptyList(), val tests: List<TestCase> = emptyList())
+                   val rules: List<Rule> = emptyList(), val tests: List<TestCase> = emptyList(),
+                   /** The kind of work card its calls usually end in. */
+                   val job: String = "") {
+    /** With what the owner wrote about the shop, so that it need not be repeated for each crew. */
+    fun at(shop: Shop) = copy(hello = shop.fill(hello), owner = owner.ifBlank { shop.name }, docs = docs + listOfNotNull(shop.document()))
+}
 data class Version(val number: Int, val profile: Profile)
 data class Crew(val id: String = uid(), val draft: Profile? = Profile(), val live: Version? = null,
                 val history: List<Version> = emptyList(), val testDay: String = "", val passed: Boolean = false,
-                val active: Boolean = false, val offline: Boolean = false, val listed: Boolean = false) {
+                val active: Boolean = false, val offline: Boolean = false, val listed: Boolean = false,
+                val origin: String = Origin.MINE) {
     val shown get() = draft ?: live?.profile ?: Profile()
     val operational get() = active && !offline && live != null
     fun edit(p: Profile) = copy(draft = p, passed = false, testDay = "")
     fun tested() = copy(passed = draft?.let { Academy.suite(it).all { t -> t.pass } } == true, testDay = koreaNow().toLocalDate().toString())
+    /** The owner's own answer to a question it could not answer. It works at once when the tests still pass, else it waits in the draft. */
+    fun learn(question: String, answer: String): Crew {
+        fun Profile.with(): Profile { val old = docs.find { it.id == "answers" }; val part = Part("$question → $answer", scope = Scope.QUOTE)
+            return copy(docs = docs.filterNot { it.id == "answers" } + (old?.copy(parts = old.parts.filterNot { it.text.startsWith("$question → ") } + part) ?: Document(id = "answers", title = "사장님 답변", parts = listOf(part)))) }
+        val now = live?.profile?.with()
+        val fits = now != null && Academy.suite(now).all { it.pass }
+        return copy(live = if (fits) Version(live!!.number + 1, now!!) else live, history = if (fits) listOf(live!!) + history else history,
+            draft = draft?.with() ?: if (fits) null else live?.profile?.with(), passed = if (fits) passed else false)
+    }
     fun ready() = draft != null && passed && testDay == koreaNow().toLocalDate().toString() && Academy.suite(draft).all { it.pass }
     fun publish(): Crew {
         if (!ready()) return this
@@ -55,10 +70,20 @@ data class NumberException(val id: String = uid(), val name: String = "", val nu
 data class PhoneLine(val id: String = uid(), val name: String = "내 휴대전화", val number: String = "", val enabled: Boolean = true,
                      val receiveWhen: ReceiveWhen = ReceiveWhen.MISSED, val days: List<Int> = listOf(1,2,3,4,5),
                      val start: String = "09:00", val end: String = "18:00",
-                     val greeting: String = "안녕하세요. AI가 대신 전화를 받고 있습니다. 원하시는 번호를 선택해 주세요.",
+                     val greeting: String = "안녕하세요. {가게}입니다. AI 직원이 대신 받았습니다.",
                      val assignments: List<Assignment> = emptyList(), val exceptions: List<NumberException> = emptyList(),
                      /** How long the phone rings before a call counts as missed. */
-                     val ringSeconds: Int = 15)
+                     val ringSeconds: Int = 15,
+                     /** How calls are taken in each situation of the day. Null only in data from before version 0.8. */
+                     val rules: Map<String, SetRule>? = null, val busyFrom: String = "", val busyTo: String = "",
+                     /** The crew that partners are put through to; empty means the menu. */
+                     val partner: String = "",
+                     val origin: String = Origin.MINE, val tested: Boolean = false, val version: Int = 1, val edited: Long = 0,
+                     val past: List<PhoneLine>? = null) {
+    fun rule(s: Situation) = rules?.get(s.name) ?: SetRule(if (s == Situation.HOLD || s == Situation.BUSY) AnswerBy.NOW else AnswerBy.AFTER_RING)
+    /** Any change has to be tried again; the version before it is kept. */
+    fun change(next: PhoneLine) = next.copy(tested = false, version = version + 1, edited = System.currentTimeMillis(), past = (past.orEmpty() + copy(past = null)).takeLast(5))
+}
 data class Decision(val action: Action, val crewId: String = "", val method: Method? = null, val text: String = "")
 enum class TrialStep { MENU, SKIP, INVITE, SMS_SENT, SMS_FAILED, CONSULT, VIDEO, MESSAGE, HUMAN, ANSWER, DONE }
 data class Trial(val lineId: String, val caller: String, val missed: Boolean, val time: String, val step: TrialStep,
@@ -74,7 +99,7 @@ data class Record(val id: String = uid(), val lineId: String = "", val crewId: S
                   val context: String = "", val handler: String = "AI", val summary: String = "") {
     /** A call that really took place, as opposed to a rehearsal on this phone. */
     val realCall get() = channel == INCOMING || channel == OUTGOING || channel == OWN || channel == VIDEO
-    companion object { const val INCOMING = "대신 받은 전화"; const val OUTGOING = "대신 건 전화"; const val OWN = "내가 한 통화"; const val VIDEO = "영상 상담" }
+    companion object { const val INCOMING = "대신 받은 전화"; const val OUTGOING = "대신 건 전화"; const val OWN = "내가 한 통화"; const val VIDEO = "영상 상담"; const val TRIAL = "시험 전화" }
 }
 data class Chat(val id: String = uid(), val title: String, val turns: List<Turn> = emptyList(),
                 val updated: Long = System.currentTimeMillis(), val watched: Boolean = false, val stopped: Boolean = false,
@@ -84,23 +109,40 @@ data class Chat(val id: String = uid(), val title: String, val turns: List<Turn>
                 val task: ServiceTask? = null, val plan: CrewPlan? = null, val draft: String? = null,
                 val draftPhotos: List<String>? = null, val photoPanel: Boolean = false, val voiceStart: Boolean = false,
                 val call: CallOffer? = null, val past: List<CallOffer>? = null,
-                val job: AppJob? = null, val jobs: List<AppJob>? = null)
-data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "")
+                val job: AppJob? = null, val jobs: List<AppJob>? = null,
+                /** Only a plan is wanted: nothing may be called or pressed. */
+                val dry: Boolean = false, val favor: String = "")
+data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "", val group: String? = null)
 data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(PhoneLine(id = "mobile")),
                     val selectedLineId: String = "mobile", val crews: List<Crew> = emptyList(),
                     val records: List<Record> = emptyList(), val chats: List<Chat> = emptyList(),
                     val contacts: List<Contact> = emptyList(), val role: String = "개인",
                     val permissions: Map<String,String> = emptyMap(), val language: String = "한국어",
-                    val area: String = "강서구", val declinedInstall: Boolean = false, val pinned: List<String>? = null) {
+                    val area: String = "강서구", val declinedInstall: Boolean = false, val pinned: List<String>? = null,
+                    val shop: Shop = Shop(), val cards: List<WorkCard> = emptyList(), val favors: List<Favor> = emptyList(),
+                    val notices: List<Notice> = emptyList(), val holdUntil: Long = 0, val migrated: Int = 0,
+                    /** How far the first set-up has come; [Start.DONE] once it is finished or put away. */
+                    val start: Int = 0, val startSector: String = "") {
+    fun putCard(c: WorkCard) = copy(cards = cards.filterNot { it.id == c.id } + c)
+    fun putFavor(f: Favor) = copy(favors = favors.filterNot { it.id == f.id } + f)
+    fun group(number: String?) = if (number == null) null else contacts.firstOrNull { Switchboard.number(it.number) == number }?.group
     fun line() = lines.firstOrNull { it.id == selectedLineId } ?: lines.first()
     fun crew(id: String) = crews.firstOrNull { it.id == id }
-    fun putLine(line: PhoneLine) = copy(lines = lines.filterNot { it.id == line.id } + line, selectedLineId = line.id)
+    fun putLine(line: PhoneLine) = copy(lines = if (lines.any { it.id == line.id }) lines.map { if (it.id == line.id) line else it } else lines + line)
+    fun notice(n: Notice) = copy(notices = (notices + n).takeLast(100))
     fun putCrew(crew: Crew) = copy(crews = crews.filterNot { it.id == crew.id } + crew)
     fun deleteCrew(id: String) = copy(crews = crews.filterNot { it.id == id }, lines = lines.map { l ->
         l.copy(assignments = l.assignments.filterNot { it.crewId == id && !it.video }.map { if (it.crewId == id) it.copy(crewId = "") else it }, exceptions = l.exceptions.filterNot { it.crewId == id })
     })
     fun putRecord(r: Record) = copy(records = records.filterNot { it.id == r.id } + r)
     fun putChat(c: Chat) = copy(chats = chats.filterNot { it.id == c.id } + c)
+}
+
+/** The owner's answer goes to the crew that was asked, and the question leaves the card. */
+fun AppState.answer(card: WorkCard, question: String, reply: String): AppState {
+    val left = card.questions - question
+    val next = putCard(card.copy(questions = left, log = card.log + "“$question”에 답을 알려 줬어요.", edited = System.currentTimeMillis()))
+    return next.crew(card.crew)?.let { next.putCrew(it.learn(question, reply)) } ?: next
 }
 
 object Switchboard {
@@ -120,11 +162,31 @@ object Switchboard {
         val live = day in line.days && if (night) t >= start || t < end else t >= start && t < end
         return if (line.receiveWhen == ReceiveWhen.HOURS) live else !live
     }
+    fun now(s: AppState, l: PhoneLine, time: LocalDateTime) =
+        if (s.holdUntil > time.atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli()) Situation.HOLD else s.shop.situation(l, time)
     fun incoming(s: AppState, l: PhoneLine, caller: String, time: LocalDateTime, missed: Boolean): Decision {
+        if (l.rules != null) return if (l.enabled) decide(s, l, caller, now(s, l, time), missed, time) else Decision(Action.SKIP)
         if (!allowed(l, time, missed)) return Decision(Action.SKIP)
-        val n = number(caller)
+        return person(s, l, number(caller)) ?: Decision(Action.MENU)
+    }
+    /** What happens to this caller in this situation. The screens for trying a set ask here too. */
+    fun decide(s: AppState, l: PhoneLine, caller: String, now: Situation, missed: Boolean, time: LocalDateTime = koreaNow(), group: String? = s.group(number(caller))): Decision {
+        val rule = l.rule(now)
+        if (group == Groups.FAMILY || rule.by == AnswerBy.OFF || rule.by == AnswerBy.AFTER_RING && !missed) return Decision(Action.SKIP)
+        if (group == Groups.BLOCK) return Decision(Action.ANSWER, text = "AI 직원입니다. 이 전화는 받을 수 없습니다. 감사합니다.")
+        person(s, l, number(caller))?.let { return it }
+        if (group == Groups.PARTNER && s.crew(l.partner)?.operational == true) return Decision(Action.CREW, l.partner, Method.PHONE)
+        val say = s.shop.fill(rule.say, time)
+        return when (rule.by) {
+            AnswerBy.TAKE -> Decision(Action.MESSAGE, text = say)
+            AnswerBy.TELL -> Decision(Action.ANSWER, text = say.ifBlank { s.shop.fill("지금은 전화를 받을 수 없습니다. {다음 영업} 이후에 다시 걸어 주세요.", time) })
+            else -> Decision(Action.MENU)
+        }
+    }
+    /** A number that was given its own answer. */
+    private fun person(s: AppState, l: PhoneLine, n: String?): Decision? {
         val e = if (n == null) null else l.exceptions.firstOrNull { it.enabled && number(it.number) == n }
-        return if (e == null) Decision(Action.MENU) else when (e.action) {
+        return if (e == null) null else when (e.action) {
             Action.CREW -> if (s.crew(e.crewId)?.operational == true && e.method != null) Decision(Action.CREW,e.crewId,e.method) else Decision(Action.MESSAGE)
             else -> Decision(e.action,text=e.text)
         }
@@ -232,7 +294,7 @@ object Academy {
         if(booking&&down)return hold("좌석 조회 연결 끊김")
         if(named!=null)return apply(named)
         if(booking){
-            val missing=when{parsed.day.isEmpty()->"예약일";parsed.at.isEmpty()->"시각";parsed.count==0->"인원";else->null}
+            val missing=when{parsed.day.isEmpty()->"예약일";parsed.at.isEmpty()->"시각";parsed.count==0&&(p.ask.isBlank()||"인원" in p.ask)->"인원";else->null}
             if(missing!=null)return Result("추가 질문","$missing 정보를 알려 주세요.","필수 입력값 확인")
             val rule=p.rules.firstOrNull { it.booking&&(it.day=="매일"||it.day==parsed.day||(it.day=="평일"&&parsed.day in "월화수목금"))&&parsed.at>=it.at&&(if(it.max)parsed.count<=it.count else parsed.count>=it.count)&&(it.exception.isEmpty()||!q.contains(it.exception)) }
             if(rule!=null)return apply(rule)
@@ -245,7 +307,7 @@ object Academy {
             val value=if(part.scope==Scope.EXPLAIN)part.summary else part.text
             if(value.isBlank())return@mapIndexedNotNull null
             val plain=clean(d.title+" "+part.text)
-            val score=if(price)if(Regex("가격|요금|금액|원").containsMatchIn(plain))1 else 0 else keys.count{plain.contains(it)||plain.contains(it.take(2))}
+            val score=if(price)if(Regex("가격|요금|금액|비용|\\d(원|만|천)").containsMatchIn(plain))1 else 0 else keys.count{plain.contains(it)||plain.contains(it.take(2))}
             if(score>0)Hit(score,value,"${d.title} ${part.page}쪽 ${i+1}문단")else null
         }}.sortedByDescending{it.score}
         if(hits.isEmpty())return hold("사용 가능한 답변 근거 없음")
