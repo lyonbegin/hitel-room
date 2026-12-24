@@ -235,6 +235,10 @@ async function coverDialog() {
   dialog("표지 가져오기 명령", h("p", {}, "PDF가 있는 컴퓨터에 붙여 넣고 폴더를 끌어다 놓으세요. PDF는 올리지 않고 첫 장 그림만 보내요."), commands(await api("POST", "/files/command", {}), { SSAM_WHAT: "covers" }),
     h("ul.small", {}, h("li", {}, "파일 이름의 끝이나 맨 앞에 있는 문서 ID로 책을 찾아요."), h("li", {}, "AI가 표지가 맞는지, 그 책이 맞는지 보고 맞는 것만 붙여요."), h("li", {}, "표지가 없는 책은 앱이 그린 표지가 나와요.")), secret());
 }
+async function newBookDialog() {
+  dialog("새 책 만들기 명령", h("p", {}, "직접 산 책을 스캔한 PDF가 있는 컴퓨터에 붙여 넣으세요. 그 컴퓨터의 Gemma가 새 책을 쓰고, 다 만든 새 책만 버킷에 올려요."), commands(await api("POST", "/files/command", {}), { SSAM_WHAT: "newbook" }),
+    h("ul.small", {}, h("li", {}, "처음 한 번 ollama.com/download 에서 Ollama를 설치해야 해요."), h("li", {}, "원본과 겹치는 글이나 답이 안 맞는 문제는 빼요."), h("li", {}, "끊기면 같은 명령을 다시 실행하세요. 이어서 만들어요.")), secret());
+}
 async function filesPage() {
   let o = await api("GET", "/files"); const base = await api("GET", "/store"), cards = new Map();
   const input = h("input", { type: "file", multiple: true, accept: ".pdf,.epub,.hwp,.hwpx", hidden: true, onchange: () => { take([...input.files]); input.value = ""; } });
@@ -292,7 +296,7 @@ async function filesPage() {
   const tick = async () => { if (!zone.isConnected) { onSent = null; return; } if (o.rows.some((r) => r.status === "sending" || (r.status === "wait" && !r.guess && !r.known))) await load().catch(() => {}); setTimeout(tick, 2500); };
   setTimeout(tick, 2500); onSent = () => load().catch(() => {});
   draw();
-  return [!o.ready && h("div.notice", {}, "버킷이 서버에 연결되지 않아 파일을 올릴 수 없어요."), can("editor") && zone, h("div.row.between.under", {}, info, can("editor") && h("button", { onclick: act(commandDialog) }, "대량 올리기 명령")), title, bulk, none, listEl];
+  return [!o.ready && h("div.notice", {}, "버킷이 서버에 연결되지 않아 파일을 올릴 수 없어요."), can("editor") && zone, h("div.row.between.under", {}, info, can("editor") && h("div.row", {}, h("button", { onclick: act(newBookDialog) }, "새 책 만들기 명령"), h("button", { onclick: act(commandDialog) }, "대량 올리기 명령"))), title, bulk, none, listEl];
 }
 
 const MENU = ["home", "accounts", "devices", "ai", "files", "store", "labels", "app", "notices", "tickets", "errors", "admins", "audit"];

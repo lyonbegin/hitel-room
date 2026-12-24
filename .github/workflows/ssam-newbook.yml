@@ -1,0 +1,25 @@
+name: ssam newbook
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/ssam-reader-20261223]
+    paths: [android/ssam/backend/bulk/newbook.py, android/ssam/backend/test/newbook_real.py, .github/workflows/ssam-newbook.yml]
+permissions:
+  contents: read
+jobs:
+  gemma:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-nanum
+      - run: curl -fsSL https://ollama.com/install.sh | sh && sleep 5 && ollama --version
+      - run: python3 android/ssam/backend/test/newbook_real.py out
+        env:
+          SSAM_GEMMA: gemma4:e4b
+          SSAM_PROBLEMS: "3"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-newbook
+          path: out

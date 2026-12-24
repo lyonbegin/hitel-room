@@ -212,6 +212,6 @@ def main_covers():
     if bad:say('  열 수 없는 PDF: %d개'%bad)
     if fail:say('  못 보낸 것: %d개 · 같은 명령을 다시 실행하면 이어서 해요'%fail)
     say('AI가 표지가 맞는지 확인한 것부터 관리자 화면에 나와요: '+BASE+'/admin#store/covers')
-try:(main_covers if os.environ.get('SSAM_WHAT')=='covers' else main)()
+try:{'covers':main_covers,'newbook':main_new}.get(os.environ.get('SSAM_WHAT'),main)()
 except KeyboardInterrupt:stop('멈췄어요. 같은 명령을 다시 실행하면 이어서 올려요.')
 except RuntimeError as e:stop(str(e))
