@@ -286,7 +286,9 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get install -y -qq fonts-noto-cjk ffmpeg postgresql > /dev/null
           npm install --no-save --prefix android/ssai/relay playwright-core@1.56.0
-          ffmpeg -loglevel error -loop 1 -i tools/education-ssam-a2ui/home-review/ssai/media/man.jpg -t 2 -r 15 -vf "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2" -pix_fmt yuv420p /tmp/face.y4m
+          # A public-domain NASA portrait, for the mask in the customer's browser.
+          pip install -q scikit-image && python3 -c "from skimage import data,io; io.imsave('/tmp/face.png',data.astronaut())"
+          ffmpeg -loglevel error -loop 1 -i /tmp/face.png -t 2 -r 15 -vf "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2" -pix_fmt yuv420p /tmp/face.y4m
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           PW: ${{ github.workspace }}/android/ssai/relay/x.js

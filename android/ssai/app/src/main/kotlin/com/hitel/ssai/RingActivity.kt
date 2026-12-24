@@ -99,8 +99,8 @@ private fun clock(from:Long):String{val s=((System.currentTimeMillis()-from)/100
         Label(said.ifEmpty{if(s.stage==LinkStage.JOINING)"연결하는 중" else if(s.practice)"" else "받으면 손님에게 "+(when(s.camera){"mask"->"가면 쓴 얼굴이";"back"->"뒤 카메라 화면이";else->"내 얼굴이"})+" 보입니다"},15f,500,if(said.isEmpty())Quiet else Color(0xffffc9b8),align=TextAlign.Center)
         Spacer(Modifier.height(30.dp))
         if(s.stage==LinkStage.RING)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-            Round("거절",SsaiIcons.Phone,Color(0xffdd3d35),78,135f,decline)
-            Round("받기",SsaiIcons.Phone,Color(0xff1fa35b),78,0f,take)
+            Round("거절",SsaiIcons.Phone,Color(0xffdd3d35),78,135f,open=decline)
+            Round("받기",SsaiIcons.Phone,Color(0xff1fa35b),78,0f,open=take)
         }else Round("끊기",SsaiIcons.Phone,Color(0xffdd3d35),78,135f){LinkCall.hang()}
     }
 }
