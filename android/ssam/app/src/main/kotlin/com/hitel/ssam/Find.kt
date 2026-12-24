@@ -325,8 +325,6 @@ private fun termName(v:String)=when(v){"전체"->v;"1"->"1학기";"2"->"2학기"
                         BoxBtn(if(d.id==chosen?.id)"선택 중" else "교재 선택",Modifier.testTag("pick")){x.filter=f.copy(book=d.id)}
                         Spacer(Modifier.width(11.dp))
                         TextLink("연결 과정 ›",size=13){x.docSheet=index}
-                        Spacer(Modifier.weight(1f))
-                        TextLink("Scribd ↗",size=13){runCatching{uri.openUri("https://www.scribd.com/document/"+d.id)}}
                     }
                     Line3()
                 }
@@ -384,7 +382,6 @@ private fun termName(v:String)=when(v){"전체"->v;"1"->"1학기";"2"->"2학기"
 @Composable fun DocSheet(vm:TutorModel,index:Int){
     val x=vm.explore;val catalog=x.catalog;val d=catalog.docs[index]
     val ids=catalog.linkedCourses(index)
-    val uri=LocalUriHandler.current
     var source by remember(index){mutableStateOf(false)}
     Sheet("교재와 연결된 과정",{x.docSheet=-1}){
         Row(verticalAlignment=Alignment.CenterVertically){
@@ -393,7 +390,6 @@ private fun termName(v:String)=when(v){"전체"->v;"1"->"1학기";"2"->"2학기"
             Spacer(Modifier.width(12.dp))
             Column{Para(d.shown(),17,25,700);Muted13(listOf(d.type,d.edition).filter{it.isNotEmpty()}.joinToString(" · "),Modifier.padding(top=10.dp))}
         }
-        TextLink("Scribd 문서 정보 ↗",Modifier.padding(top=8.dp),13){runCatching{uri.openUri("https://www.scribd.com/document/"+d.id)}}
         Muted13("제목과 분류에 따른 연결 후보입니다. 원문과 판본을 확인해 주세요.",Modifier.padding(vertical=12.dp))
         Box(Modifier.heightIn(min=44.dp).fillMaxWidth().clickable{source=!source},contentAlignment=Alignment.CenterStart){Word("원본 자료 정보",12,22,400,webMuted)}
         if(source){Muted13("원본명 · "+d.title);Muted13("문서 번호 · "+d.id)}
