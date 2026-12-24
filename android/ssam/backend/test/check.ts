@@ -68,7 +68,7 @@ const lost = got.o.books.find((x: any) => x[3] === "box"), it = got.o.items.find
 eq((await a("POST", "/v1/label", { document_id: it[0], title: "중2 함수", subject: "math", course: "m21" })).o.waiting, true, "이름표 제안"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === lost[0])[1], lost[1], "승인 전에는 그대로");
 eq((await adm("PUT", "/labels/" + (await adm("GET", "/labels")).o.rows[0].id, { status: "done" })).s, 200, "승인"); eq((await a("GET", "/v1/shelf")).o.books.find((x: any) => x[0] === lost[0])[1], "중2 함수", "승인 뒤 반영");
 // 책 파일: 버킷으로 바로 올리고, ID가 있으면 잇고, 없으면 AI가 채운 것을 확인한다
-Object.assign(Bun.env, { BUCKET: "examplebucket", S3_ENDPOINT: "https://s3.amazonaws.com", S3_KEY: "AKIAIOSFODNN7EXAMPLE", S3_SECRET: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", S3_REGION: "us-east-1" });
+Object.assign(Bun.env, { BUCKET: "examplebucket", S3_ENDPOINT: "https://s3.amazonaws.com", S3_KEY: "AKIAIOSFODNN7EXAMPLE", S3_SECRET: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", S3_REGION: "us-east-1", S3_PATH_STYLE: "" });
 eq(signed("GET", "test.txt", 86400, {}, new Date("2013-05-24T00:00:00Z")).split("Signature=")[1], "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404", "AWS 문서의 서명 예와 같음");
 Object.assign(Bun.env, { BUCKET: "b", S3_ENDPOINT: "http://127.0.0.1:3950", S3_PATH_STYLE: "1" }); await allow([BASE]);
 eq(seen.cors.includes("<AllowedMethod>PUT</AllowedMethod>"), true, "버킷 허락");
