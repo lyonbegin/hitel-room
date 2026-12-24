@@ -315,7 +315,16 @@ const SQLClient = (Bun as any).SQL;
 const ssai = (() => {
   const RING = Number(env.SSAI_RING_MS ?? 40_000), ABC = "abcdefghijklmnopqrstuvwxyz234567";
   const LANGS = ["auto", "ko", "en", "vi", "ja", "zh"], CAMERAS = ["face", "mask", "back"];
-  const db = env.SSAI_DATABASE_URL ? new SQLClient(env.SSAI_DATABASE_URL, { max: 4, idleTimeout: 60, connectionTimeout: 10, tls: env.SSAI_DATABASE_TLS === "off" ? false : { rejectUnauthorized: false } }) : null;
+  const client = (tls: any) => new SQLClient(env.SSAI_DATABASE_URL, { max: 4, idleTimeout: 60, connectionTimeout: 10, tls });
+  let db: any = env.SSAI_DATABASE_URL ? client(env.SSAI_DATABASE_TLS === "off" ? false : { rejectUnauthorized: false }) : null;
+  /** 암호화 접속을 먼저 쓰고, 서버가 지원하지 않을 때만 그냥 접속한다. */
+  async function meet() {
+    try { await db`select 1`; } catch (e: any) {
+      if (env.SSAI_DATABASE_TLS || !/TLS|SSL/i.test(e.code + " " + e.message)) throw e;
+      console.log("DB가 암호화 접속을 지원하지 않아 그냥 접속합니다");
+      db.close?.().catch(() => {}); db = client(false); await db`select 1`;
+    }
+  }
   const sha = (s: string) => createHash("sha256").update(s).digest("hex");
   const word = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => ABC[b & 31]).join("");
   const cut = (v: any, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -325,6 +334,7 @@ const ssai = (() => {
   const ready = () => {
     if (!db) return Promise.resolve(false);
     return (made ??= (async () => {
+      await meet();
       await db`create table if not exists ssai_owners (id text primary key, name text not null default '', token text, created timestamptz not null default now(), seen timestamptz not null default now())`;
       await db`create table if not exists ssai_links (code text primary key, owner text not null references ssai_owners(id) on delete cascade, title text not null, camera text not null default 'face', lang text not null default 'auto', hours jsonb, say text not null default '', active boolean not null default true, removed boolean not null default false, created timestamptz not null default now(), edited timestamptz not null default now())`;
       await db`create index if not exists ssai_links_owner on ssai_links(owner)`;

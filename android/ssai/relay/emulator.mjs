@@ -4,7 +4,7 @@ import http from 'node:http';
 const { chromium } = createRequire(process.env.PW)('playwright-core');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => execSync('adb logcat -d -s LinkTest:I').toString();
 http.createServer((q, r) => { q.resume(); r.end('{}'); }).listen(4801);
-const relay = spawn('bun', ['index.tsx'], { env: { ...process.env, PORT: 4800, SSAI_DATABASE_URL: 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_DATABASE_TLS: 'off', SSAI_PUSH_URL: 'http://localhost:4801' }, stdio: 'inherit' });
+const relay = spawn('bun', ['index.tsx'], { env: { ...process.env, PORT: 4800, SSAI_DATABASE_URL: 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_PUSH_URL: 'http://localhost:4801' }, stdio: 'inherit' });
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, x); };
 const until = async (s, n = 240) => { for (let i = 0; i < n; i++) { if (log().includes(s)) return log(); await sleep(500); } throw new Error('폰이 ' + s + ' 까지 가지 못함'); };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + process.env.FACE, '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns'] });

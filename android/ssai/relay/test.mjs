@@ -6,7 +6,7 @@ const { chromium } = createRequire(process.env.PW ?? import.meta.url)('playwrigh
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), OUT = process.env.OUT ?? '/tmp/ssai-shots';
 (await import('node:fs')).mkdirSync(OUT, { recursive: true });
 const pushes = []; http.createServer((q, r) => { let b = ''; q.on('data', (x) => (b += x)); q.on('end', () => { pushes.push(JSON.parse(b).message); r.end('{}'); }); }).listen(4801);
-const PORT = 4800, URL0 = 'http://localhost:' + PORT, env = { ...process.env, PORT, SSAI_DATABASE_URL: process.env.DB ?? 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_DATABASE_TLS: 'off', SSAI_PUSH_URL: 'http://localhost:4801', SSAI_RING_MS: 6000, STUN_URLS: 'stun:127.0.0.1:3478' };
+const PORT = 4800, URL0 = 'http://localhost:' + PORT, env = { ...process.env, PORT, SSAI_DATABASE_URL: process.env.DB ?? 'postgres://postgres@127.0.0.1:5544/postgres', SSAI_PUSH_URL: 'http://localhost:4801', SSAI_RING_MS: 6000, STUN_URLS: 'stun:127.0.0.1:3478' };
 let relay; const boot = async () => { relay = spawn('bun', [new URL('index.tsx', import.meta.url).pathname], { env, stdio: ['ignore', 'inherit', 'inherit'] }); for (let i = 0; i < 50; i++) { try { if ((await fetch(URL0 + '/health')).ok) return; } catch {} await sleep(100); } };
 await boot();
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, x); };
@@ -44,7 +44,7 @@ try {
   await o.send({ type: 'hang' }); await step(g, 'over'); check('폰이 끊으면 손님도 끝남', true); await g.screenshot({ path: OUT + '/7-over.png' });
   // The customer hangs up while it rings, then nobody answers and a note is left.
   n = pushes.length; await g.click('#again'); p = await last('call', n); o = await phone(p.data.call); await o.got('call'); await step(g, 'ring'); await g.click('#call'); const over = await o.got('over'); check('손님이 그만두면 벨이 멈춤', over.state === 'cancelled' && !!(await last('gone', n)));
-  n = pushes.length; g = await guest('vi-VN', '/v/' + a.code); check('베트남어', (await g.locator('#cap').innerText()) === 'Gọi'); await g.click('#call'); await step(g, 'miss'); check('안 받으면 메모 화면', await g.locator('#memo').isVisible()); check('폰에 부재중', (await last('gone', n))?.data.state === 'missed'); await g.screenshot({ path: OUT + '/8-missed.png' });
+  n = pushes.length; g = await guest('vi-VN', '/v/' + a.code); check('베트남어', (await g.locator('#cap').innerText()) === 'Gọi'); await g.click('#call'); await step(g, 'miss'); check('안 받으면 메모 화면', await g.locator('#memo').isVisible()); const lost = await last('gone', n); check('폰에 부재중', lost?.data.state === 'missed', JSON.stringify(lost?.data) + pushes.length + '/' + n); await g.screenshot({ path: OUT + '/8-missed.png' });
   await g.fill('#contact', '010-1234-5678'); await g.fill('#text', 'Tôi muốn đặt lịch'); await g.click('#send'); await step(g, 'sent'); await g.screenshot({ path: OUT + '/9-sent.png' }); check('메모 푸시에는 내용이 없음', JSON.stringify((await last('message', n))?.data).includes('Tôi') === false);
   n = pushes.length; g = await guest('ja-JP', '/v/' + a.code); await g.click('#call'); p = await last('call', n); o = await phone(p.data.call); await o.got('call'); await o.send({ type: 'decline' }); await step(g, 'miss'); check('거절', true);
   const x = await phone(p.data.call); check('끝난 전화에는 못 들어감', (await x.got('over')).state === 'gone');
