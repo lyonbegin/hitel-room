@@ -1,4 +1,5 @@
 package com.hitel.ssai
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import android.content.Context
@@ -123,13 +124,18 @@ class NativeUiTest {
         listOf("여러 앱을 한 번에","AI 상담사 만나기","사진 한 장으로 물어보세요","나를 대신하는 AI","기기 연결 상태").forEachIndexed{i,t->list.performScrollToNode(hasText(t));capture("web-home-"+(i+2))}
         list.performScrollToNode(hasText("대신 전화"));compose.onAllNodesWithText("배달").onLast().performClick()
         compose.waitUntil(10000){store.state.chats.any{it.task?.key=="meal"}};capture("web-home-meal");compose.onNodeWithTag("nav-home").performClick()
-        list.performScrollToNode(hasText("여러 앱을 한 번에"));compose.onNodeWithText("무선 헤드폰 최저가").performClick()
+        // A heading can come to rest at the bottom edge; lift it so that the cards under it can be touched.
+        fun reveal(heading:String){
+            list.performScrollToNode(hasText("대신 전화"));list.performScrollToNode(hasText(heading))
+            list.performTouchInput{swipe(Offset(width/2f,height*.75f),Offset(width/2f,height*.4f),1000)};compose.waitForIdle()
+        }
+        reveal("여러 앱을 한 번에");compose.onNodeWithText("무선 헤드폰 최저가").performClick()
         compose.waitUntil(10000){store.state.chats.any{it.task?.key=="shop"}};capture("web-home-shop")
         compose.onNodeWithText("빠른 순").performScrollTo().performClick();compose.waitUntil(5000){store.state.chats.any{it.task?.key=="shop"&&it.task!!.other}}
         compose.onNodeWithTag("nav-home").performClick()
-        list.performScrollToNode(hasText("AI 상담사 만나기"));compose.onAllNodesWithText("강남점 예약 AI").onFirst().performClick()
+        reveal("AI 상담사 만나기");compose.onAllNodesWithText("강남점 예약 AI").onFirst().performClick()
         compose.waitUntil(10000){store.state.chats.any{it.task?.key=="ai"}};capture("web-home-advisor");compose.onNodeWithTag("nav-home").performClick()
-        list.performScrollToNode(hasText("이어서 대화하기"));compose.onAllNodesWithText("전체 보기").onFirst().performClick()
+        list.performScrollToNode(hasText("대신 전화"));list.performScrollToNode(hasText("이어서 대화하기"));compose.onAllNodesWithText("전체 보기").onFirst().performClick()
         compose.onNodeWithText("맡긴 일과 대화").assertExists();capture("web-home-chats")
     }
     /** What a call leaves behind: a card, a question the crew learns from, and the record under it. */
