@@ -13,12 +13,13 @@ adb logcat -d -s SpaceGemma:V | tail -5
 js(){ adb shell "am start -n $P/.MainActivity --es js '$1'" > /dev/null; }
 # drawing is stopped so that the processor is left to Gemma; the clock, the rules and the questions run as they are
 js 'T_.stop();document.getElementById("a0")?.click();[1,12].forEach(s=>{T_.met(s);T_.send(s,1)});let L=5;setInterval(()=>{T_.adv(Date.now());for(const c of T_.S().c)if(c.n>0&&c.m.ask&&L>0){L--;T_.lend(c.s)}},200)'
-for i in $(seq 1 6); do sleep 180; js 'console.log("N "+T_.AI.n+" bad "+T_.AI.bad+" late "+T_.AI.late+" ms "+Math.round(T_.AI.ms)+" pcs "+T_.S().b[1])'; done
+for i in $(seq 1 6); do sleep 180; js 'console.log("N "+T_.AI.n+" bad "+T_.AI.bad+" late "+T_.AI.late+" ms "+Math.round(T_.AI.ms)+" pcs "+T_.S().b[1])'; sleep 1; adb logcat -d -v brief -s SpaceGemma:I SpaceWeb:I | grep -E 'answer|"N |ERROR|N [0-9]' | tail -4 | cut -c1-300; done
 js 'T_.start();T_.go(1)'; sleep 40; adb exec-out screencap -p > 2-play.png
 js 'T_.view(T_.AI.say?.s??0)'; sleep 40; adb exec-out screencap -p > 3-one.png
 js 'T_.stop();T_.diary().split("\n").forEach(l=>console.log("D "+l))'; sleep 8
 js 'console.log("STORY "+T_.story(T_.S().c[0],T_.menu(T_.S().c[0])))'; sleep 3
 adb logcat -d -v brief -s SpaceGemma:V SpaceWeb:V AndroidRuntime:E > log.txt
+echo "=== LOG"; grep -v "SpaceWeb.*INFO.*three" log.txt | cut -c1-1200; echo "=== END"
 grep -c "answer" log.txt; grep "SpaceWeb.*N " log.txt | tail -6
 adb logcat -d -b crash > crash.txt; test ! -s crash.txt || head -40 crash.txt
 test "$(grep -c 'SpaceGemma.*answer.*|' log.txt)" -ge 5
