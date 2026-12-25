@@ -125,6 +125,7 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
         Spacer(Modifier.height(14.dp))
         NeedLine(nav,trouble,Needs.page(c))
         DeskCard{DeskRow(shop.name.ifBlank{if(shop.personal)"내 정보" else "우리 가게"},if(shop.edited>0&&!shop.personal)listOf(shop.sector,shop.hoursText()).filter{it.isNotBlank()}.joinToString(" · ") else "이름과 영업시간을 한 번만 적으면 모든 크루가 씁니다.",{DeskBadge(icon=Lucide.House,size=44.dp)}){nav.go("shop")}}
+        Spacer(Modifier.height(10.dp))
         DeskCard{DeskRow(Desk.account?.name?:"로그인",Desk.account?.login?:"가게와 크루를 서버에 보관하고 스킬을 나눕니다",{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("account")}}
         DeskHeading("알림과 관리")
         DeskCard{

@@ -17,6 +17,7 @@ import org.junit.Test
 /** The app and the real server's desk. relay/desk.mjs plays the administrator. */
 class DeskTest {
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    @get:Rule val failed=object:org.junit.rules.TestWatcher(){override fun failed(e:Throwable,d:org.junit.runner.Description){runCatching{inst.uiAutomation.takeScreenshot()?.let{b->File(c.getExternalFilesDir(null),"desk-failed.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,90,it)}}}}}
     private val inst=InstrumentationRegistry.getInstrumentation()
     private val c:Context=inst.targetContext
     private val store get()=SsaiStore.get(c)
@@ -26,7 +27,9 @@ class DeskTest {
     /** Asks the desk again and again, as opening the app does, until it has said so. */
     private fun until(what:String,again:Boolean=true,test:()->Boolean){val end=SystemClock.elapsedRealtime()+40000;while(!test()){assertTrue(what,SystemClock.elapsedRealtime()<end);if(again)Desk.hello(c,true);Thread.sleep(500)}}
     private fun tap(text:String)=compose.onAllNodesWithText(text).onFirst().performScrollTo().performClick()
-    private fun keys(){compose.runOnUiThread{(compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)};compose.waitForIdle()}
+    private fun keys(){compose.runOnUiThread{(compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)};compose.waitForIdle();Thread.sleep(900);until("not busy",false){!Desk.busy}}
+    /** Messages at the bottom would take a tap meant for a button under them. */
+    private fun quiet()=until("messages gone",false){listOf("가입했습니다.","서버에 보관했습니다.","가져왔습니다.","보냈습니다.").all{compose.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()}}
     private fun back()=compose.onNodeWithContentDescription("뒤로").performClick()
     private fun clear(){main{HomeFeed.reset(c)};Desk.forget(c);SkillBook.skills.forEach{SkillBook.forget(it.id)};c.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
     @After fun tidy(){LinkCenter.relay=home;main{clearLater()}}
@@ -49,12 +52,12 @@ class DeskTest {
         main{store.update{it.copy(shop=it.shop.copy(name="다른 이름"))}};tap("보관한 것 가져오기");compose.onNodeWithText("확인").performClick()
         until("brought",false){store.state.shop.name=="하늘미용실"};assertEquals(1,store.state.contacts.size);back()
         // A question and its answer.
-        tap("도움말과 문의");compose.onNodeWithTag("문의 내용").performScrollTo().performTextInput("택시 부르기가 도착지에서 멈춰요");keys();tap("보내기")
+        tap("도움말과 문의");compose.onNodeWithTag("문의 내용").performScrollTo().performTextInput("택시 부르기가 도착지에서 멈춰요");keys();quiet();tap("보내기");until("sent",false){compose.onAllNodesWithText("답변을 기다리는 중",substring=true).fetchSemanticsNodes().isNotEmpty()}
         until("the answer"){store.state.notices.any{it.text=="고쳤습니다. 다시 해 보세요."}};back();tap("알림");shot("desk-5-notices");tap("문의에 답이 왔어요");compose.onNodeWithText("고쳤습니다. 다시 해 보세요.").assertExists();back();back();back()
         // A skill that worked here is shared, checked by the administrator, and comes to every phone.
         val goal="{출발지}에서 {도착지}까지 택시 부르기"
         val s=Skill(app="카카오 T",pkg="com.kakao.taxi",goal=goal,phrases=listOf("마곡역에서 김포공항까지 택시 불러 줘","{출발지}에서 {도착지}까지 택시 불러 줘"),slots=listOf("출발지","도착지"),steps=listOf(SkillStep("open",text="카카오 T"),SkillStep("tap",Mark(label="어디로 갈까요?"))))
-        main{SkillBook.learned(s,1000)};compose.onNodeWithTag("nav-chat").performClick();tap("스킬");tap(goal);tap("다른 사람과 공유하기");shot("desk-6-share");compose.onNodeWithText("공유 신청").performClick()
+        main{SkillBook.learned(s,1000)};compose.onNodeWithTag("nav-chat").performClick();tap("스킬");quiet();tap(goal);tap("다른 사람과 공유하기");shot("desk-6-share");compose.onNodeWithText("공유 신청").performClick()
         val end=SystemClock.elapsedRealtime()+40000
         while(HomeFeed.doc.skills.none{it.id=="taxi"&&it.shared=="shared"}){assertTrue("published",SystemClock.elapsedRealtime()<end);main{runBlocking{}};runBlocking(kotlinx.coroutines.Dispatchers.Main){HomeFeed.refresh(c,true)};Thread.sleep(500)}
         main{SkillBook.forget(s.id)};runBlocking(kotlinx.coroutines.Dispatchers.Main){assertTrue(HomeFeed.take(HomeFeed.doc.skills.first{it.id=="taxi"}))}
