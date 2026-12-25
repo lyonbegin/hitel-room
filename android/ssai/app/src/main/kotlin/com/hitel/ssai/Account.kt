@@ -11,6 +11,10 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -28,7 +32,7 @@ import java.util.concurrent.Executors
 
 // 계정, 앱 버전, 공지, 문의, 스킬 공유. 무엇을 알리고 막을지는 관리 서버가 정하고, 폰은 받아서 보여 준다.
 
-data class Account(val login:String="",val name:String="")
+data class Account(val login:String="",val name:String="",val google:Boolean=false)
 data class AppUpdate(val code:Int=0,val name:String="",val url:String="",val note:String="",val required:Boolean=false)
 data class Inquiry(val id:Int=0,val body:String="",val reply:String="",val at:Long=0)
 data class SharedSkill(val id:Int=0,val app:String="",val goal:String="",val status:String="",val note:String=""){val said get()=when(status){"yes"->"공개됨";"no"->"돌려받음"+(if(note.isBlank())"" else " · "+note);else->"확인을 기다리는 중"}}
@@ -119,7 +123,11 @@ internal object Desk {
     }
     fun signUp(c:Context,login:String,password:String,name:String,done:(String)->Unit)=enter(c,"/ssai/signup",mapOf("login" to login,"password" to password,"name" to name),done)
     fun signIn(c:Context,login:String,password:String,done:(String)->Unit)=enter(c,"/ssai/login",mapOf("login" to login,"password" to password),done)
+    /** What Google signs has to carry this phone's number, so that a token taken from one phone is worth nothing on another. */
+    internal fun number(c:Context):String{LinkCenter.quietly(c);return java.security.MessageDigest.getInstance("SHA-256").digest(("ssai-owner:"+LinkCenter.secret(c)).toByteArray()).joinToString(""){"%02x".format(it)}}
+    fun google(c:Context,token:String,done:(String)->Unit)=enter(c,"/ssai/google",mapOf("token" to token),done)
     fun signOut(c:Context,done:(String)->Unit)=work(c,{r:Boolean?,why->if(r==true)set(c,null);done(why)}){LinkCenter.api(c,"POST","/ssai/logout",emptyMap<String,String>());true}
+    fun leaveGoogle(c:Context,token:String,done:(String)->Unit)=work(c,{r:Boolean?,why->if(r==true)set(c,null);done(why)}){LinkCenter.api(c,"POST","/ssai/leave",mapOf("google" to token));true}
     fun leave(c:Context,password:String,done:(String)->Unit)=work(c,{r:Boolean?,why->if(r==true)set(c,null);done(why)}){LinkCenter.api(c,"POST","/ssai/leave",mapOf("password" to password));true}
     fun password(c:Context,old:String,new:String,done:(String)->Unit)=work(c,{_:Boolean?,why->done(why)}){LinkCenter.api(c,"POST","/ssai/password",mapOf("old" to old,"password" to new));true}
 
@@ -184,7 +192,7 @@ internal object Desk {
     var bring by remember{mutableStateOf(false)};var out by remember{mutableStateOf(false)};var change by remember{mutableStateOf(false)};var leave by remember{mutableStateOf(false)}
     LaunchedEffect(me.login){Desk.kept(c){k,_->kept=k};Desk.shares(c){mine=it}}
     Page("계정",nav){
-        DeskCard{DeskRow(me.name,me.login,{DeskBadge(icon=SsaiIcons.Profile,size=44.dp)},false)}
+        DeskCard{DeskRow(me.name,me.login+(if(me.google)" · 구글 로그인" else ""),{DeskBadge(icon=SsaiIcons.Profile,size=44.dp)},false)}
         DeskHeading("서버에 보관")
         DeskInfo("우리 가게, 크루(가르친 자료 포함), 응대 세트, 부탁을 서버에 보관해 두면 다른 폰에서 가져올 수 있습니다. 통화 기록, 대화, 손님 번호는 보내지 않습니다.")
         kept?.let{DeskInfo(if(it.at==0L)"아직 보관한 것이 없습니다." else "마지막 보관 · "+timeText(it.at)+" · "+it.phone)}
@@ -194,7 +202,7 @@ internal object Desk {
         if(mine.isEmpty())DeskInfo("아직 없습니다. 스킬 화면에서 ‘다른 사람과 공유하기’를 누르면 확인을 거쳐 공개됩니다.")
         else DeskCard{mine.forEach{DeskRow(it.goal,it.app+" · "+it.said,chevron=false)}}
         DeskHeading("계정 관리")
-        Plain("비밀번호 바꾸기"){change=true}
+        if(!me.google){GoogleButton("구글 계정 연결하기",notify){t->Desk.google(c,t){why->notify(why.ifEmpty{"구글 계정을 연결했습니다."})}};Plain("비밀번호 바꾸기"){change=true}}
         Plain("로그아웃"){out=true}
         Danger("계정 탈퇴"){leave=true}
     }
@@ -205,8 +213,9 @@ internal object Desk {
         var p by remember{mutableStateOf("")}
         Sheet("계정 탈퇴",{leave=false}){Column(Modifier.padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
             DeskInfo("서버에 보관한 내용과 문의가 지워지고 되돌릴 수 없습니다. 이 폰에 있는 내용은 남습니다.")
-            Input("지금 비밀번호",p,{p=it},secret=true)
-            Danger("탈퇴하기"){Desk.leave(c,p){why->notify(why.ifEmpty{"탈퇴했습니다."});if(why.isEmpty())leave=false}}
+            if(me.google)GoogleButton("구글로 확인하고 탈퇴하기",notify){t->Desk.leaveGoogle(c,t){why->notify(why.ifEmpty{"탈퇴했습니다."});if(why.isEmpty())leave=false}}
+            else Input("지금 비밀번호",p,{p=it},secret=true)
+            if(!me.google)Danger("탈퇴하기"){Desk.leave(c,p){why->notify(why.ifEmpty{"탈퇴했습니다."});if(why.isEmpty())leave=false}}
         }}
     }
 }
@@ -219,9 +228,15 @@ internal object Desk {
 }
 @Composable private fun SignScreen(nav:Navigation,notify:(String)->Unit){
     val c=LocalContext.current
-    var join by remember{mutableStateOf(false)};var id by remember{mutableStateOf("")};var pass by remember{mutableStateOf("")};var name by remember{mutableStateOf("")}
+    var own by remember{mutableStateOf(false)};var join by remember{mutableStateOf(false)};var id by remember{mutableStateOf("")};var pass by remember{mutableStateOf("")};var name by remember{mutableStateOf("")}
     Page(if(join)"회원가입" else "로그인",nav){
         DeskInfo("로그인하지 않아도 전화 받기와 액션은 그대로 쓸 수 있습니다. 로그인하면 가게와 크루를 서버에 보관하고, 배운 스킬을 다른 사람과 나눌 수 있습니다.")
+        if(!own){
+            GoogleButton("Google로 계속하기",notify){t->Desk.google(c,t){why->notify(why.ifEmpty{"로그인했습니다."})}}
+            DeskInfo("처음이면 바로 가입됩니다. 구글에서 이름과 이메일만 받습니다.")
+            DeskLink("아이디와 비밀번호로 로그인"){own=true}
+            return@Page
+        }
         if(join)Input("이름",name,{name=it.take(30)})
         Input("아이디",id,{id=it.trim().take(60)},placeholder="영문 소문자와 숫자 4자 이상")
         Input("비밀번호",pass,{pass=it.take(100)},placeholder=if(join)"8자 이상" else "",secret=true)
@@ -229,6 +244,15 @@ internal object Desk {
         val end:(String)->Unit={why->if(why.isEmpty()){pass="";notify(if(join)"가입했습니다." else "로그인했습니다.")} else notify(why)}
         Primary(if(join)"가입하기" else "로그인하기",ready){if(join)Desk.signUp(c,id,pass,name.trim(),end) else Desk.signIn(c,id,pass,end)}
         if(join||Desk.on("signup"))Plain(if(join)"이미 계정이 있어요" else "처음이에요. 가입할게요"){join=!join}
+    }
+}
+/** White, with the four-colour G, as Google asks of such a button. */
+@Composable internal fun GoogleButton(text:String,notify:(String)->Unit,done:(String)->Unit){
+    val c=LocalContext.current;val scope=rememberCoroutineScope();var open by remember{mutableStateOf(false)}
+    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp,Color(0xff747775),RoundedCornerShape(14.dp)).clickable(!open&&!Desk.busy,role=androidx.compose.ui.semantics.Role.Button){
+        scope.launch{open=true;try{val (t,why)=GoogleSign.token(c as android.app.Activity,Desk.number(c));if(t.isNotEmpty())done(t) else if(why.isNotEmpty())notify(why)}finally{open=false}}
+    }.padding(horizontal=14.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.google_g),null,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Label(text,15f,650,Color(0xff1f1f1f))
     }
 }
 /** One notice from the desk, whole. */

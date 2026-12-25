@@ -29,11 +29,34 @@ const ssaiManage = (() => {
     if (++h.n > max) throw new Stop(429, "잠시 후 다시 시도해 주세요");
   }
   const FLAGS: Record<string, string> = { signup: "회원가입", share: "스킬 공유 신청", ask: "문의 보내기" };
+  /** 구글이 준 신분증을 구글의 공개 열쇠로 확인한다. 우리 Firebase 프로젝트의 앱이, 바로 이 폰에서 받은 것만 통한다. */
+  const PROJECT = env.SSAI_GOOGLE_PROJECT ?? "852479918652", KEYS = env.SSAI_GOOGLE_KEYS ?? "https://www.googleapis.com/oauth2/v3/certs";
+  let certs: { until: number; keys: any[] } = { until: 0, keys: [] };
+  async function google(raw: any, owner: string) {
+    const no = new Stop(401, "구글 로그인을 확인하지 못했어요. 다시 해 주세요"), [h, p, s] = String(raw ?? "").split(".");
+    if (!s || String(raw).length > 5000) throw no;
+    let head: any, o: any; try { head = JSON.parse(Buffer.from(h, "base64url").toString()); o = JSON.parse(Buffer.from(p, "base64url").toString()); } catch { throw no; }
+    if (head.alg !== "RS256") throw no;
+    let jwk = certs.keys.find((k) => k.kid === head.kid);
+    if (!jwk || Date.now() > certs.until) {
+      slow("google-keys", 30, 1);
+      const r = await fetch(KEYS, { signal: AbortSignal.timeout(8000) }).catch(() => null); if (!r?.ok) throw new Stop(503, "구글에 연결하지 못했어요. 잠시 후 다시 해 주세요");
+      certs = { until: Date.now() + 3600_000, keys: ((await r.json()) as any).keys }; jwk = certs.keys.find((k) => k.kid === head.kid);
+    }
+    if (!jwk) throw no;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, Buffer.from(s, "base64url"), Buffer.from(h + "." + p)))) throw no;
+    const now = Date.now() / 1000;
+    if (!["https://accounts.google.com", "accounts.google.com"].includes(o.iss) || typeof o.aud !== "string" || !o.aud.startsWith(PROJECT + "-") || !(o.exp > now - 60) || !(o.iat < now + 300) || o.nonce !== owner || !/^\d{5,30}$/.test(o.sub ?? "")) throw no;
+    return { sub: o.sub as string, email: o.email_verified === true ? text(o.email, 100).toLowerCase() : "", name: text(o.name, 30) || "구글 사용자" };
+  }
   let blank: Promise<string> | null = null;
   const fake = () => (blank ??= Bun.password.hash("없는 계정일 때도 같은 시간이 걸리게 한다"));
 
   async function tables(db: any) {
     await db`create table if not exists ssai_accounts (id uuid primary key default gen_random_uuid(), login text not null unique, pass text not null, name text not null default '', status text not null default 'active', memo text not null default '', created timestamptz not null default now(), last timestamptz)`;
+    await db`alter table ssai_accounts add column if not exists google text unique`;
+    await db`alter table ssai_accounts add column if not exists email text not null default ''`;
     await db`alter table ssai_owners add column if not exists account uuid references ssai_accounts(id) on delete set null`;
     for (const c of ["model", "android", "app_name"]) await db.unsafe(`alter table ssai_owners add column if not exists ${c} text not null default ''`);
     await db`alter table ssai_owners add column if not exists app_code int not null default 0`;
@@ -63,7 +86,7 @@ const ssaiManage = (() => {
   const settings = async (db: any) => { const v = parse((await db`select value from ssai_settings where key = 'app'`)[0]?.value) ?? {}; return { closed: !!v.closed, closed_note: v.closed_note ?? "", flags: Object.fromEntries(Object.keys(FLAGS).map((k) => [k, v.flags?.[k] !== false])) as Record<string, boolean> }; };
 
   // ---- 앱 ----
-  const mine = new Set(["/ssai/hello", "/ssai/signup", "/ssai/login", "/ssai/logout", "/ssai/password", "/ssai/leave", "/ssai/backup", "/ssai/tickets", "/ssai/errors", "/ssai/skills/share", "/ssai/skills/result", "/ssai/skills/mine"]);
+  const mine = new Set(["/ssai/hello", "/ssai/signup", "/ssai/login", "/ssai/google", "/ssai/logout", "/ssai/password", "/ssai/leave", "/ssai/backup", "/ssai/tickets", "/ssai/errors", "/ssai/skills/share", "/ssai/skills/result", "/ssai/skills/mine"]);
   const kinds = new Set(["open", "link", "search", "shortcut", "tap", "hold", "type", "enter", "scroll", "back", "home"]);
   /** 올린 스킬을 기계가 먼저 본다. 개인정보로 보이는 것과 돈을 다루는 앱은 받지 않는다. */
   function inspect(file: string) {
@@ -75,8 +98,10 @@ const ssaiManage = (() => {
     if (/(\+?82[- ]?|0)1[016789][- .]?\d{3,4}[- .]?\d{4}|[\w.+-]+@[\w-]+\.[a-z]{2,}|\d{6}-?[1-4]\d{6}/i.test(part!)) throw bad("전화번호나 이메일처럼 보이는 글이 들어 있어요. 빈칸으로 바꾼 뒤 공유해 주세요");
     return { app, pkg, goal, answer: o.answer === true, steps: o.steps };
   }
+  /** 앱에 보이는 계정. 구글 계정은 아이디 대신 이메일을 보여 준다. */
+  const card = (a: any) => ({ login: a.google && a.email ? a.email : a.login, name: a.name, google: !!a.google });
   async function app(db: any, req: Request, path: string, owner: string, ip: string): Promise<Response> {
-    const at = req.method + " " + path, seen = async () => (await db`select o.account, a.login, a.name, a.status, o.app_name, o.model from ssai_owners o left join ssai_accounts a on a.id = o.account where o.id = ${owner}`)[0];
+    const at = req.method + " " + path, seen = async () => (await db`select o.account, a.login, a.name, a.status, a.google, a.email, o.app_name, o.model from ssai_owners o left join ssai_accounts a on a.id = o.account where o.id = ${owner}`)[0];
     if (at === "POST /ssai/errors") {
       slow("err:" + ip, 30, 10); const b = await body(req, 60_000);
       await db`insert into ssai_errors (owner, app_name, phone, message, stack) values (${owner}, ${text(b.app, 40)}, ${text(b.phone, 100)}, ${text(b.message, 300) || "알 수 없음"}, ${text(b.stack, 6000)})`;
@@ -90,11 +115,11 @@ const ssaiManage = (() => {
       const rows = await db`select code, name, url, note, required from ssai_versions where shown and code > ${code} order by code desc`;
       const notices = await db`select id, title, body, extract(epoch from created)::bigint as at from ssai_notices where shown order by id desc limit 20`;
       const replies = await db`select id, body, reply, extract(epoch from replied)::bigint as at from ssai_tickets where replied is not null and (owner = ${owner} or account = ${me.account ?? null}) order by id desc limit 20`;
-      return json({ ...set, account: me.account ? { login: me.login, name: me.name } : null, notices: notices.map((n: any) => ({ ...n, at: Number(n.at) })), replies: replies.map((n: any) => ({ ...n, at: Number(n.at) })), update: rows[0] ? { ...rows[0], required: rows.some((r: any) => r.required) } : null });
+      return json({ ...set, account: me.account ? card(me) : null, notices: notices.map((n: any) => ({ ...n, at: Number(n.at) })), replies: replies.map((n: any) => ({ ...n, at: Number(n.at) })), update: rows[0] ? { ...rows[0], required: rows.some((r: any) => r.required) } : null });
     }
     const me = await seen();
     if (!me) throw new Stop(409, "앱을 다시 열어 주세요");
-    const enter = async (id: string) => { await db`update ssai_owners set account = ${id}, seen = now() where id = ${owner}`; await db`update ssai_accounts set last = now() where id = ${id}`; const a = (await db`select login, name from ssai_accounts where id = ${id}`)[0]; return json({ account: { ...a } }); };
+    const enter = async (id: string) => { await db`update ssai_owners set account = ${id}, seen = now() where id = ${owner}`; await db`update ssai_accounts set last = now() where id = ${id}`; return json({ account: card((await db`select login, name, google, email from ssai_accounts where id = ${id}`)[0]) }); };
     if (at === "POST /ssai/signup") {
       if (!(await settings(db)).flags.signup) throw new Stop(403, "지금은 새로 가입할 수 없어요");
       slow("signup:" + ip, 10, 60);
@@ -109,6 +134,15 @@ const ssaiManage = (() => {
       if (!a || !ok) throw new Stop(401, "아이디나 비밀번호가 맞지 않아요");
       if (a.status !== "active") throw new Stop(403, "이용이 멈춘 계정이에요. 문의해 주세요");
       hits.delete(k); return enter(a.id);
+    }
+    if (at === "POST /ssai/google") {
+      slow("google:" + ip, 30, 10); const g = await google((await body(req, 8000)).token, owner), has = (await db`select id, status from ssai_accounts where google = ${g.sub}`)[0];
+      if (has) { if (has.status !== "active") throw new Stop(403, "이용이 멈춘 계정이에요. 문의해 주세요"); await db`update ssai_accounts set email = ${g.email} where id = ${has.id}`; return enter(has.id); }
+      // 아이디로 로그인해 둔 폰이면 그 계정에 구글을 잇는다. 이메일이 같다는 이유만으로 남의 계정에 잇지 않는다.
+      if (me.account && me.status === "active" && !me.google) { await db`update ssai_accounts set google = ${g.sub}, email = ${g.email} where id = ${me.account} and google is null`; return enter(me.account); }
+      if (!(await settings(db)).flags.signup) throw new Stop(403, "지금은 새로 가입할 수 없어요");
+      const r = (await db`insert into ssai_accounts (login, pass, name, google, email) values (${"g-" + g.sub}, ${await Bun.password.hash(token())}, ${g.name}, ${g.sub}, ${g.email}) on conflict do nothing returning id`)[0] ?? (await db`select id from ssai_accounts where google = ${g.sub}`)[0];
+      return enter(r.id);
     }
     if (at === "GET /ssai/tickets") { const rows = await db`select id, body, reply, extract(epoch from created)::bigint as at from ssai_tickets where owner = ${owner} or account = ${me.account ?? null} order by id desc limit 30`; return json({ rows: rows.map((r: any) => ({ ...r, at: Number(r.at) })) }); }
     if (at === "POST /ssai/tickets") {
@@ -131,7 +165,7 @@ const ssaiManage = (() => {
       await db`update ssai_accounts set pass = ${await Bun.password.hash(passRule(b.password))} where id = ${me.account}`;
       await db`update ssai_owners set account = null where account = ${me.account} and id <> ${owner}`; return json({ ok: true });
     }
-    if (at === "POST /ssai/leave") { await check((await body(req, 4000)).password); await db`delete from ssai_accounts where id = ${me.account}`; return json({ ok: true }); }
+    if (at === "POST /ssai/leave") { const b = await body(req, 8000); if (b.google && me.google) { if ((await google(b.google, owner)).sub !== me.google) throw new Stop(403, "지금 로그인한 구글 계정이 아니에요"); } else await check(b.password); await db`delete from ssai_accounts where id = ${me.account}`; return json({ ok: true }); }
     if (at === "GET /ssai/backup") { const r = (await db`select data, phone, extract(epoch from at)::bigint as at from ssai_backups where account = ${me.account}`)[0]; return json(r ? { data: parse(r.data), phone: r.phone, at: Number(r.at) } : { data: null }); }
     if (at === "POST /ssai/backup") {
       slow("back:" + me.account, 20, 60); const b = await body(req, 2_000_000); if (!b.data || typeof b.data !== "object") throw bad("형식이 맞지 않아요");
@@ -221,9 +255,9 @@ const ssaiManage = (() => {
         const broken = await db`select s.id, s.title, sum(r.good)::int good, sum(r.failed)::int failed from ssai_runs r join ssai_skills s on s.id = r.skill where s.shared <> 'stopped' group by s.id having sum(r.failed) >= 3 and sum(r.failed) > sum(r.good)`;
         return done({ ...n, days: all(days), broken: all(broken) });
       }
-      case "GET /accounts": return paged(await db`select a.id, a.login, a.name, a.status, a.created, a.last, (select count(*) from ssai_owners o where o.account = a.id)::int devices, count(*) over() total from ssai_accounts a where a.login ilike ${q} or a.name ilike ${q} order by a.created desc limit 30 offset ${off}`);
+      case "GET /accounts": return paged(await db`select a.id, a.login, a.name, a.status, a.email, a.google is not null as google, a.created, a.last, (select count(*) from ssai_owners o where o.account = a.id)::int devices, count(*) over() total from ssai_accounts a where a.login ilike ${q} or a.name ilike ${q} or a.email ilike ${q} order by a.created desc limit 30 offset ${off}`);
       case "GET /accounts/*": {
-        const r = (await db`select id, login, name, status, memo, created, last from ssai_accounts where id = ${uuid()}`)[0]; if (!r) throw new Stop(404, "없는 계정이에요");
+        const r = (await db`select id, login, name, status, memo, email, google is not null as google, created, last from ssai_accounts where id = ${uuid()}`)[0]; if (!r) throw new Stop(404, "없는 계정이에요");
         // 통화 내용은 서버에 없고, 관리자에게는 개수만 보인다.
         return done({ ...r, devices: all(await db`select left(id, 8) as id, model, android, app_name, seen, (select count(*) from ssai_links l where l.owner = o.id and not l.removed)::int links, (select count(*) from ssai_calls c where c.owner = o.id)::int calls from ssai_owners o where account = ${id} order by seen desc`), shares: all(await db`select id, app, goal, status, created from ssai_shares where account = ${id} order by id desc limit 20`), tickets: all(await db`select id, body, reply, created from ssai_tickets where account = ${id} order by id desc limit 10`), backup: (await db`select at, phone from ssai_backups where account = ${id}`)[0] ?? null });
       }
@@ -236,7 +270,7 @@ const ssaiManage = (() => {
       case "POST /accounts/*/password": { const b = await body(req), r = await db`update ssai_accounts set pass = ${await Bun.password.hash(passRule(b.password))} where id = ${uuid()} returning id`; if (!r[0]) throw new Stop(404, "없는 계정이에요"); await db`update ssai_owners set account = null where account = ${id}`; await log("고객 비밀번호 재설정", id); return done(); }
       case "POST /accounts/*/signout": await db`update ssai_owners set account = null where account = ${uuid()}`; await log("모든 기기 로그아웃", id); return done();
       case "DELETE /accounts/*": { need("owner"); const r = (await db`delete from ssai_accounts where id = ${uuid()} returning login`)[0]; if (!r) throw new Stop(404, "없는 계정이에요"); await log("계정 삭제", r.login); return done(); }
-      case "GET /devices": return paged(await db`select left(o.id, 8) as id, o.name as shop, o.model, o.android, o.app_name, o.app_code, o.created, o.seen, o.token is not null as push, a.login, a.id as account, count(*) over() total from ssai_owners o left join ssai_accounts a on a.id = o.account where o.model ilike ${q} or a.login ilike ${q} or o.app_name ilike ${q} or o.name ilike ${q} order by o.seen desc limit 30 offset ${off}`);
+      case "GET /devices": return paged(await db`select left(o.id, 8) as id, o.name as shop, o.model, o.android, o.app_name, o.app_code, o.created, o.seen, o.token is not null as push, coalesce(nullif(a.email, ''), a.login) as login, a.id as account, count(*) over() total from ssai_owners o left join ssai_accounts a on a.id = o.account where o.model ilike ${q} or a.login ilike ${q} or a.email ilike ${q} or o.app_name ilike ${q} or o.name ilike ${q} order by o.seen desc limit 30 offset ${off}`);
       case "GET /app": return done({ set: await settings(db), versions: all(await db`select v.*, (select count(*) from ssai_owners o where o.app_code = v.code)::int devices from ssai_versions v order by code desc`) });
       case "PUT /app": { const b = await body(req), v = { closed: !!b.closed, closed_note: text(b.closed_note, 300), flags: Object.fromEntries(Object.keys(FLAGS).map((k) => [k, !!b.flags?.[k]])) }; await db`insert into ssai_settings values ('app', ${js(v)}::text::jsonb) on conflict (key) do update set value = excluded.value`; await log("앱 설정 변경", "", v); return done(); }
       case "POST /versions": {
@@ -254,7 +288,7 @@ const ssaiManage = (() => {
         return done({ sent });
       }
       case "DELETE /notices/*": await db`delete from ssai_notices where id = ${num(id, 1, 1e9)}`; await log("공지 삭제", id); return done();
-      case "GET /tickets": return done({ rows: all(await db`select t.id, t.body, t.reply, t.app_name, t.created, t.replied, t.account, a.login, a.name, o.model from ssai_tickets t join ssai_owners o on o.id = t.owner left join ssai_accounts a on a.id = t.account order by (t.replied is null) desc, t.id desc limit 100`) });
+      case "GET /tickets": return done({ rows: all(await db`select t.id, t.body, t.reply, t.app_name, t.created, t.replied, t.account, coalesce(nullif(a.email, ''), a.login) as login, a.name, o.model from ssai_tickets t join ssai_owners o on o.id = t.owner left join ssai_accounts a on a.id = t.account order by (t.replied is null) desc, t.id desc limit 100`) });
       case "PUT /tickets/*": { const t = text((await body(req)).reply, 2000); if (!t) throw bad("답변을 적어 주세요"); await db`update ssai_tickets set reply = ${t}, replied = now() where id = ${num(id, 1, 1e9)}`; await log("문의 답변", id); return done(); }
       case "GET /errors": return paged(await db`select id, app_name, phone, message, stack, created, count(*) over() total from ssai_errors where message ilike ${q} or app_name ilike ${q} or phone ilike ${q} order by id desc limit 30 offset ${off}`);
       // 스킬
@@ -280,7 +314,7 @@ const ssaiManage = (() => {
         await db`update ssai_skills set shared = ${to}, edited = now() where id = ${id}`; await log({ none: "스킬 공유 끄기", shared: "스킬 공유", stopped: "스킬 중지" }[to]!, id); changed(); return done();
       }
       case "DELETE /skills/*": { const u = await usedBy(db, id); if (u.length) throw bad("홈에서 쓰는 스킬이에요. 먼저 홈의 카드에서 빼 주세요: " + u.join(", ")); await db`delete from ssai_skills where id = ${id}`; await log("스킬 삭제", id); changed(); return done(); }
-      case "GET /shares": return done({ rows: all(await db`select s.id, s.app, s.package, s.goal, s.file, s.app_version, s.phone, s.status, s.note, s.skill, s.created, a.login from ssai_shares s left join ssai_accounts a on a.id = s.account order by (s.status = 'wait') desc, s.id desc limit 100`) });
+      case "GET /shares": return done({ rows: all(await db`select s.id, s.app, s.package, s.goal, s.file, s.app_version, s.phone, s.status, s.note, s.skill, s.created, coalesce(nullif(a.email, ''), a.login) as login from ssai_shares s left join ssai_accounts a on a.id = s.account order by (s.status = 'wait') desc, s.id desc limit 100`) });
       case "POST /shares/*": {
         const b = await body(req), s = (await db`select * from ssai_shares where id = ${num(id, 1, 1e9)}`)[0]; if (!s) throw new Stop(404, "없는 신청이에요"); if (s.status !== "wait") throw new Stop(409, "이미 처리했어요");
         if (!b.ok) { const why = text(b.note, 300); if (!why) throw bad("돌려보내는 까닭을 적어 주세요"); await db`update ssai_shares set status = 'no', note = ${why} where id = ${s.id}`; await log("스킬 돌려보냄", s.id, { why }); return done(); }

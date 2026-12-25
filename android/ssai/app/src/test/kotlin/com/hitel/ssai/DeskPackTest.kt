@@ -25,4 +25,9 @@ class DeskPackTest {
         val d=HomeDoc.read("""{"sections":[],"sectors":[["교육","study","교육",[["수학 과외","안내","과외"]]],["깨짐"]]}""")
         assertEquals("수학 과외",d.sectors.single().templates.single().name)
     }
+    @Test fun theGoogleClientIsFoundWhenItIsThere(){
+        fun raw(o:String)="""{"client":[{"client_info":{"android_client_info":{"package_name":"other"}},"oauth_client":[]},{"client_info":{"android_client_info":{"package_name":"com.hitel.ssai"}},"oauth_client":[$o]}]}"""
+        assertEquals("",GoogleSign.client(raw(""),"com.hitel.ssai"));assertEquals("",GoogleSign.client("x","com.hitel.ssai"))
+        assertEquals("852479918652-w",GoogleSign.client(raw("""{"client_id":"852479918652-a","client_type":1},{"client_id":"852479918652-w","client_type":3}"""),"com.hitel.ssai"))
+    }
 }

@@ -29,10 +29,10 @@ class DeskTest {
     private fun tap(text:String){val n=compose.onAllNodesWithText(text).onFirst();runCatching{n.performScrollTo()};n.performClick()}
     private fun keys(){compose.runOnUiThread{(compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)};compose.waitForIdle();Thread.sleep(900);until("not busy",false){!Desk.busy}}
     /** Messages at the bottom would take a tap meant for a button under them. */
-    private fun quiet()=compose.waitUntil(40000){listOf("가입했습니다.","서버에 보관했습니다.","가져왔습니다.","보냈습니다.").all{compose.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()}}
+    private fun quiet()=compose.waitUntil(40000){listOf("로그인했습니다.","서버에 보관했습니다.","가져왔습니다.","보냈습니다.").all{compose.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()}}
     private fun back()=compose.onNodeWithContentDescription("뒤로").performClick()
     private fun clear(){main{HomeFeed.reset(c)};Desk.forget(c);SkillBook.skills.forEach{SkillBook.forget(it.id)};c.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
-    @After fun tidy(){LinkCenter.relay=home;main{clearLater()}}
+    @After fun tidy(){GoogleSign.fake=null;LinkCenter.relay=home;main{clearLater()}}
     private fun clearLater(){Desk.forget(c)}
 
     @Test fun thePhoneFollowsTheDesk(){
@@ -43,9 +43,10 @@ class DeskTest {
         compose.onNodeWithText("나중에").performClick();compose.onNodeWithText("나중에").assertDoesNotExist()
         until("the notice"){store.state.notices.any{it.title=="연말 안내"}}
         // An account, made on the phone.
-        compose.onNodeWithContentDescription("메뉴").performClick();shot("desk-2-menu");tap("로그인");tap("처음이에요. 가입할게요")
-        compose.onNodeWithTag("이름").performTextInput("김사장");compose.onNodeWithTag("아이디").performTextInput("sajang");compose.onNodeWithTag("비밀번호").performTextInput("test-pw-1");keys();shot("desk-3-join")
-        tap("가입하기");until("signed in",false){Desk.account?.login=="sajang"}
+        compose.onNodeWithContentDescription("메뉴").performClick();shot("desk-2-menu");tap("로그인");shot("desk-3-sign")
+        // A Google of our own signs for this phone; the server checks it like the real one.
+        GoogleSign.fake={n->kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){java.net.URL(desk.replace("4802","4803")+"/token?nonce="+n).readText()}}
+        tap("Google로 계속하기");until("signed in",false){Desk.account?.login=="sajang@gmail.com"&&Desk.account!!.google}
         // The shop is kept on the server and brought back.
         main{store.update{it.copy(shop=it.shop.copy(name="하늘미용실",edited=1),contacts=listOf(Contact(name="단골",number="010-1234-5678")))}}
         tap("지금 내용 보관하기");until("kept",false){compose.onAllNodesWithText("보관한 것 가져오기").fetchSemanticsNodes().isNotEmpty()};shot("desk-4-account")
