@@ -26,6 +26,7 @@ class DeskTest {
     /** Asks the desk again and again, as opening the app does, until it has said so. */
     private fun until(what:String,again:Boolean=true,test:()->Boolean){val end=SystemClock.elapsedRealtime()+40000;while(!test()){assertTrue(what,SystemClock.elapsedRealtime()<end);if(again)Desk.hello(c,true);Thread.sleep(500)}}
     private fun tap(text:String)=compose.onAllNodesWithText(text).onFirst().performScrollTo().performClick()
+    private fun keys(){compose.runOnUiThread{(compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)};compose.waitForIdle()}
     private fun back()=compose.onNodeWithContentDescription("뒤로").performClick()
     private fun clear(){main{HomeFeed.reset(c)};Desk.forget(c);SkillBook.skills.forEach{SkillBook.forget(it.id)};c.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
     @After fun tidy(){LinkCenter.relay=home;main{clearLater()}}
@@ -40,7 +41,7 @@ class DeskTest {
         until("the notice"){store.state.notices.any{it.title=="연말 안내"}}
         // An account, made on the phone.
         compose.onNodeWithContentDescription("메뉴").performClick();shot("desk-2-menu");tap("로그인");tap("처음이에요. 가입할게요")
-        compose.onNodeWithTag("이름").performTextInput("김사장");compose.onNodeWithTag("아이디").performTextInput("sajang");compose.onNodeWithTag("비밀번호").performTextInput("test-pw-1");shot("desk-3-join")
+        compose.onNodeWithTag("이름").performTextInput("김사장");compose.onNodeWithTag("아이디").performTextInput("sajang");compose.onNodeWithTag("비밀번호").performTextInput("test-pw-1");keys();shot("desk-3-join")
         tap("가입하기");until("signed in",false){Desk.account?.login=="sajang"}
         // The shop is kept on the server and brought back.
         main{store.update{it.copy(shop=it.shop.copy(name="하늘미용실",edited=1),contacts=listOf(Contact(name="단골",number="010-1234-5678")))}}
@@ -48,7 +49,7 @@ class DeskTest {
         main{store.update{it.copy(shop=it.shop.copy(name="다른 이름"))}};tap("보관한 것 가져오기");compose.onNodeWithText("확인").performClick()
         until("brought",false){store.state.shop.name=="하늘미용실"};assertEquals(1,store.state.contacts.size);back()
         // A question and its answer.
-        tap("도움말과 문의");compose.onNodeWithTag("문의 내용").performScrollTo().performTextInput("택시 부르기가 도착지에서 멈춰요");androidx.test.espresso.Espresso.closeSoftKeyboard();tap("보내기")
+        tap("도움말과 문의");compose.onNodeWithTag("문의 내용").performScrollTo().performTextInput("택시 부르기가 도착지에서 멈춰요");keys();tap("보내기")
         until("the answer"){store.state.notices.any{it.text=="고쳤습니다. 다시 해 보세요."}};back();tap("알림");shot("desk-5-notices");tap("문의에 답이 왔어요");compose.onNodeWithText("고쳤습니다. 다시 해 보세요.").assertExists();back();back();back()
         // A skill that worked here is shared, checked by the administrator, and comes to every phone.
         val goal="{출발지}에서 {도착지}까지 택시 부르기"

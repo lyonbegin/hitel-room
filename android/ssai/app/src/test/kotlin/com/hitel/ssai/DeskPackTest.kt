@@ -6,7 +6,7 @@ import org.junit.Test
 
 class DeskPackTest {
     private val s=AppState(shop=Shop(name="하늘미용실"),crews=listOf(Crew(draft=Profile(name="예약 크루"))),contacts=listOf(Contact(name="단골",number="010-1234-5678")),
-        lines=listOf(PhoneLine(id="mobile",exceptions=listOf(NumberException(number="010-9999-8888")))),chats=listOf(Chat(title="비밀 대화")))
+        lines=listOf(PhoneLine(id="mobile",exceptions=listOf(NumberException(number="010-9999-8888",action=Action.HUMAN)))),chats=listOf(Chat(title="비밀 대화")))
     @Test fun onlyTheShopLeavesThePhone(){
         val raw=Gson().toJson(Desk.pack(s))
         listOf("010-1234-5678","010-9999-8888","비밀 대화","단골").forEach{assertFalse(it,raw.contains(it))}
