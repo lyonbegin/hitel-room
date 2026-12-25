@@ -36,8 +36,7 @@ class HomeFeedTest {
         val b=text.toByteArray();s.getOutputStream().apply{write(("HTTP/1.1 $code\r\nETag: \"${body.hashCode()}\"\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n").toByteArray());write(b);flush()}
     }}}
     private val relay=LinkCenter.relay
-    private fun fresh(){File(c.filesDir,"home.json").delete();c.getSharedPreferences("ssai-home",Context.MODE_PRIVATE).edit().clear().commit()}
-    @After fun tidy(){LinkCenter.relay=relay;socket.close();fresh();DeviceKey.clear(c);AppPrefs.setEnabled(c,false);SkillBook.skills.forEach{SkillBook.forget(it.id)}
+    @After fun tidy(){LinkCenter.relay=relay;socket.close();InstrumentationRegistry.getInstrumentation().runOnMainSync{HomeFeed.reset(c)};DeviceKey.clear(c);AppPrefs.setEnabled(c,false);SkillBook.skills.forEach{SkillBook.forget(it.id)}
         c.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
 
     @Test fun theServerDecidesTheHomeAndItsSkills(){
@@ -55,7 +54,7 @@ class HomeFeedTest {
         compose.onNodeWithText("연말에 하면 좋은 일").assertDoesNotExist()
         LinkCenter.relay="http://127.0.0.1:"+socket.localPort
         runBlocking{HomeFeed.refresh(c,true)}
-        compose.waitForIdle();compose.onNodeWithText("연말에 하면 좋은 일").assertExists();compose.onNodeWithText("새로 공유된 스킬").assertExists();shot("home-from-server")
+        compose.waitForIdle();Thread.sleep(800);compose.onNodeWithText("연말에 하면 좋은 일").assertExists();compose.onNodeWithText("새로 공유된 스킬").assertExists();shot("home-from-server")
         // Asked again, nothing is sent again; and what came is there without a server.
         runBlocking{HomeFeed.refresh(c,true)};assertEquals(2,asked.count{it=="/ssai/home"});assertTrue(HomeDoc.read(File(c.filesDir,"home.json").readText()).sections.any{it.id=="season"})
         AppCenter.brain={object:Brain{override suspend fun think(system:String,user:String):String{throw AssertionError("no AI expected\n$user")}}}

@@ -99,6 +99,8 @@ internal object HomeFeed {
             HomeDoc.read(c.assets.open("home.json").bufferedReader().use{it.readText()})
         }
     }
+    /** Back to the home that came with the app, as on a new phone. */
+    internal fun reset(c:Context){file?.delete();prefs(c).edit().clear().commit();file=null;asked=0;start(c)}
     /** Asks whether the home has changed. Whatever goes wrong, the one that is there stays. */
     suspend fun refresh(c:Context,now:Boolean=false)=one.withLock{
         val at=System.currentTimeMillis()
