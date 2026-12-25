@@ -48,3 +48,7 @@ The owner talks on the phone as usual and the other person sees the owner's face
 - `face/test/local.sh` and `face/test/nat.sh` check it with a real Chrome, also behind simulated routers. The `[face]` commit tag runs the app in an emulator against a Chrome.
 - Captions for a foreign customer: Samsung's recording of the call is cut at pauses, recognised by OpenAI in any language (`CloudStt`), split by speaker through the two languages and translated (`FaceCaptions`). The customer's page says that the call is transcribed. Both sides can also write. None of this runs when the customer's language is Korean.
 - With the `[quick]` commit tag CI skips the emulator run of all screens.
+
+## Signing
+
+Every APK given to the owner since 0.5.1 is signed with one certificate, SHA-256 `e2f22bf2c76fcffb9aed3227a5b31cde22caa8f9eff4f3bde6f0f3361baf5e47`. Always sign with `sign.sh`, which refuses any other. Never create a new key: the phone would ask the owner to delete the app and its data. The key itself is not in this repository; the owner keeps the backup.
