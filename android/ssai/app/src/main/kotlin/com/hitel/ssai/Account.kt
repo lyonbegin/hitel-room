@@ -123,7 +123,7 @@ internal object Desk {
     }
     fun signUp(c:Context,login:String,password:String,name:String,done:(String)->Unit)=enter(c,"/ssai/signup",mapOf("login" to login,"password" to password,"name" to name),done)
     fun signIn(c:Context,login:String,password:String,done:(String)->Unit)=enter(c,"/ssai/login",mapOf("login" to login,"password" to password),done)
-    /** What Google signs has to carry this phone's number, so that a token taken from one phone is worth nothing on another. */
+    /** This phone's number at the desk. */
     internal fun number(c:Context):String{LinkCenter.quietly(c);return java.security.MessageDigest.getInstance("SHA-256").digest(("ssai-owner:"+LinkCenter.secret(c)).toByteArray()).joinToString(""){"%02x".format(it)}}
     fun google(c:Context,token:String,done:(String)->Unit)=enter(c,"/ssai/google",mapOf("token" to token),done)
     /** An address that opens the desk once, for the phone's own browser. */
@@ -251,8 +251,11 @@ internal object Desk {
 /** White, with the four-colour G, as Google asks of such a button. */
 @Composable internal fun GoogleButton(text:String,notify:(String)->Unit,done:(String)->Unit){
     val c=LocalContext.current;val scope=rememberCoroutineScope();var open by remember{mutableStateOf(false)}
+    val end:(Pair<String,String>)->Unit={(t,why)->open=false;if(t.isNotEmpty())done(t) else if(why.isNotEmpty())notify(why)}
+    val list=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){end(GoogleSign.read(it.data))}
     Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp,Color(0xff747775),RoundedCornerShape(14.dp)).clickable(!open&&!Desk.busy,role=androidx.compose.ui.semantics.Role.Button){
-        scope.launch{open=true;try{val (t,why)=GoogleSign.token(c as android.app.Activity,Desk.number(c));if(t.isNotEmpty())done(t) else if(why.isNotEmpty())notify(why)}finally{open=false}}
+        open=true
+        val fake=GoogleSign.fake;if(fake!=null)scope.launch{end(fake(Desk.number(c)) to "")} else GoogleSign.start(c,{list.launch(it)}){end("" to it)}
     }.padding(horizontal=14.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.google_g),null,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Label(text,15f,650,Color(0xff1f1f1f))
     }

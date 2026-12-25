@@ -1,15 +1,11 @@
 package com.hitel.ssai
 
-import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.util.Log
-import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
@@ -26,21 +22,27 @@ internal object GoogleSign {
     fun client(c:Context)=found?:runCatching{c.assets.open("google-services.json").bufferedReader().use{it.readText()}}.getOrNull()?.let{client(it,c.packageName)}.orEmpty().also{found=it}
     /** Tests put their own Google here. */
     internal var fake:(suspend (String)->String)?=null
-    fun ready(c:Context)=fake!=null||client(c).isNotEmpty()
-    /** The signed token, or why there is none; both empty when the owner closed the sheet. [nonce] ties the token to this phone. */
-    suspend fun token(a:Activity,nonce:String):Pair<String,String> {
-        fake?.let{return it(nonce) to ""}
-        val id=client(a);if(id.isEmpty())return "" to "이 APK에는 구글 로그인 설정이 들어 있지 않습니다."
-        return try{
-            val r=CredentialManager.create(a).getCredential(a,GetCredentialRequest.Builder().addCredentialOption(GetSignInWithGoogleOption.Builder(id).setNonce(nonce).build()).build())
-            val k=r.credential
-            if(k is CustomCredential&&k.type==GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)GoogleIdTokenCredential.createFrom(k.data).idToken to "" else "" to "구글 계정을 받지 못했습니다."
-        }catch(e:GetCredentialCancellationException){
-            Log.i("GoogleSign","cancelled: "+e.message)
-            // Play services also says "cancelled" when the certificate is not registered in the project.
-            "" to if(e.message?.contains("[16]")==true)"구글 로그인을 마치지 못했습니다. 계정을 다시 고르거나, 계속되면 Firebase의 인증서 지문을 확인해 주세요." else ""
-        }catch(e:NoCredentialException){"" to "이 휴대폰에 구글 계정이 없습니다. 휴대폰 설정에서 계정을 추가해 주세요."}
-        catch(e:kotlinx.coroutines.CancellationException){throw e}
-        catch(e:Exception){Log.w("GoogleSign","failed",e);"" to if(e.message?.contains("28444")==true)"Firebase에 이 앱의 인증서 지문이 등록되지 않았습니다." else "구글 로그인을 열지 못했습니다. Google Play 서비스와 인터넷을 확인해 주세요."}
+    /**
+     * The phone's own list of Google accounts, the way most apps sign in. The newer sheet of Credential Manager is not used: on the owner's phone it
+     * said that there was no network while every other app signed in.
+     */
+    private fun ask(c:Context,id:String)=GoogleSignIn.getClient(c,GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).requestIdToken(id).requestEmail().build())
+    /** Opens the list. An account chosen before is let go first, so that another one can be chosen. */
+    fun start(c:Context,open:(Intent)->Unit,no:(String)->Unit){
+        val id=client(c);if(id.isEmpty()){no("이 APK에는 구글 로그인 설정이 들어 있지 않습니다.");return}
+        val g=ask(c,id);g.signOut().addOnCompleteListener{runCatching{open(g.signInIntent)}.onFailure{e->Log.w("GoogleSign","not opened",e);no("구글 계정 목록을 열지 못했습니다.")}}
+    }
+    /** The signed token, or why there is none; both empty when the owner closed the list. */
+    fun read(data:Intent?):Pair<String,String> = try{
+        val t=GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException::class.java).idToken.orEmpty()
+        t to if(t.isEmpty())"구글에서 로그인 정보를 받지 못했습니다." else ""
+    }catch(e:ApiException){Log.w("GoogleSign","failed "+e.statusCode,e);"" to why(e.statusCode)}
+    /** The number stays in the words, so that a picture of the screen tells what happened. */
+    fun why(code:Int)=when(code){
+        12501->""
+        7->"구글에 연결하지 못했습니다. 다시 눌러 주세요. (번호 7)"
+        10->"구글에 등록된 앱 정보와 맞지 않습니다. (번호 10)"
+        12502->"구글 로그인이 이미 열려 있습니다. (번호 12502)"
+        else->"구글 로그인을 마치지 못했습니다. (번호 $code)"
     }
 }

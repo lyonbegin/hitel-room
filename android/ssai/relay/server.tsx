@@ -46,7 +46,7 @@ const ssaiManage = (() => {
     if (++h.n > max) throw new Stop(429, "잠시 후 다시 시도해 주세요");
   }
   const FLAGS: Record<string, string> = { signup: "회원가입", share: "스킬 공유 신청", ask: "문의 보내기" };
-  /** 구글이 준 신분증을 구글의 공개 열쇠로 확인한다. 우리 Firebase 프로젝트의 앱이, 바로 이 폰에서 받은 것만 통한다. */
+  /** 구글이 준 신분증을 구글의 공개 열쇠로 확인한다. 우리 Firebase 프로젝트의 앱이 받은 것만 통하고, 폰 번호가 적혀 있으면 그 폰이어야 한다. */
   const PROJECT = env.SSAI_GOOGLE_PROJECT ?? "852479918652", KEYS = env.SSAI_GOOGLE_KEYS ?? "https://www.googleapis.com/oauth2/v3/certs";
   let certs: { until: number; keys: any[] } = { until: 0, keys: [] };
   async function google(raw: any, owner: string) {
@@ -64,7 +64,7 @@ const ssaiManage = (() => {
     const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
     if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, Buffer.from(s, "base64url"), Buffer.from(h + "." + p)))) throw no;
     const now = Date.now() / 1000;
-    if (!["https://accounts.google.com", "accounts.google.com"].includes(o.iss) || typeof o.aud !== "string" || !o.aud.startsWith(PROJECT + "-") || !(o.exp > now - 60) || !(o.iat < now + 300) || o.nonce !== owner || !/^\d{5,30}$/.test(o.sub ?? "")) throw no;
+    if (!["https://accounts.google.com", "accounts.google.com"].includes(o.iss) || typeof o.aud !== "string" || !o.aud.startsWith(PROJECT + "-") || !(o.exp > now - 60) || !(o.iat < now + 300) || (o.nonce !== undefined && o.nonce !== owner) || !/^\d{5,30}$/.test(o.sub ?? "")) throw no;
     return { sub: o.sub as string, email: o.email_verified === true ? text(o.email, 100).toLowerCase() : "", name: text(o.name, 30) || "구글 사용자" };
   }
   let blank: Promise<string> | null = null;

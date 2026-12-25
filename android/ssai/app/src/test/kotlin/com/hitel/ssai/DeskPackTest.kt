@@ -21,6 +21,7 @@ class DeskPackTest {
         val e=RuntimeException("김하늘 010-1234-5678",IllegalStateException("비밀"))
         assertEquals("java.lang.IllegalStateException",Desk.fault(e));assertFalse(Desk.trace(e).contains("김하늘"));assertFalse(Desk.trace(e).contains("비밀"))
     }
+    @Test fun whyGoogleDidNotAnswer(){assertEquals("",GoogleSign.why(12501));assertTrue(GoogleSign.why(10).contains("10"));assertTrue(GoogleSign.why(8).contains("8"))}
     @Test fun theServersTradesAreRead(){
         val d=HomeDoc.read("""{"sections":[],"sectors":[["교육","study","교육",[["수학 과외","안내","과외"]]],["깨짐"]]}""")
         assertEquals("수학 과외",d.sectors.single().templates.single().name)

@@ -55,4 +55,4 @@ Every APK given to the owner since 0.5.1 is signed with one certificate, SHA-256
 
 ## Google sign-in
 
-`GoogleSign.kt` uses the web client named in the owner's `google-services.json` (put into the APK when it is packed, like the push set-up). The Firebase project needs Google sign-in turned on and the SHA-1 of the signing certificate above. The server checks Google's signature, the project number and that the token was made for this phone.
+`GoogleSign.kt` uses the web client named in the owner's `google-services.json` (put into the APK when it is packed, like the push set-up). The Firebase project needs Google sign-in turned on and the SHA-1 of the signing certificate above. The server checks Google's signature, the project number and the time. The app uses the classic account list (`play-services-auth`), not Credential Manager, whose sheet refused to open on the owner's phone.

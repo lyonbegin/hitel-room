@@ -32,7 +32,7 @@ try {
   // 구글 로그인
   await app('POST', '/hello', { model: 'SM-A546', code: 21 }, C); const g = (o, k) => app('POST', '/google', { token: idToken(o, k) }, C);
   check('가짜 구글 신분증은 모두 거절', (await Promise.all([g({}, other.privateKey), g({ aud: '111-x.apps.googleusercontent.com' }), g({ exp: 1 }), g({ iss: 'https://evil.com' }), g({ nonce: device(A) }), app('POST', '/google', { token: 'a.b.c' }, C)])).every((r) => r.code === 401));
-  let ga = await g(); check('구글로 가입과 로그인', ga.account?.name === '박사장' && ga.account.google && ga.account.login === 'boss@gmail.com', ga); check('다시 해도 같은 계정', (await g()).code === 200 && sql("select count(*) from ssai_accounts where google is not null") === '1');
+  let ga = await g(); check('구글로 가입과 로그인', ga.account?.name === '박사장' && ga.account.google && ga.account.login === 'boss@gmail.com', ga); check('폰 번호가 없는 신분증도 같은 계정', (await g({ nonce: undefined })).code === 200 && sql("select count(*) from ssai_accounts where google is not null") === '1');
   check('구글 계정은 비밀번호로 못 들어감', (await app('POST', '/login', { login: 'g-1234567890', password: '' }, C)).code === 401); check('아이디 계정에 구글 잇기', (await app('POST', '/google', { token: idToken({ sub: '999999', email: 'k@gmail.com', nonce: device(A) }) }, A)).account?.name === '김사장'); check('관리자는 이메일로 찾음', (await adm('GET', '/accounts?q=boss')).rows[0]?.google === true);
   check('남의 신분증으로는 탈퇴 안 됨', (await app('POST', '/leave', { google: idToken({ sub: '777777' }) }, C)).code === 403); check('구글로 확인하고 탈퇴', (await app('POST', '/leave', { google: idToken() }, C)).code === 200);
   // 버전, 기능, 공지, 문의, 오류
