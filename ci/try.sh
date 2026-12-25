@@ -12,8 +12,9 @@ for i in $(seq 1 60); do adb logcat -d -s SpaceGemma:I | grep -q "ready in" && b
 adb logcat -d -s SpaceGemma:V | tail -5
 js(){ adb shell "am start -n $P/.MainActivity --es js '$1'" > /dev/null; }
 # drawing is stopped so that the processor is left to Gemma; the clock, the rules and the questions run as they are
+js 'const g=gemma;window.gemma=(i,t,e,m)=>{const r=T_.AI.cur;g(i,t,e,m);const a=r&&T_.AI.ans.get(r.s);console.log("PICK "+(m/1000).toFixed(1)+" ["+(a&&a.s)+"] <= "+t)}'
 js 'T_.stop();document.getElementById("a0")?.click();[1,12].forEach(s=>{T_.met(s);T_.send(s,1)});let L=5;setInterval(()=>{T_.adv(Date.now());for(const c of T_.S().c)if(c.n>0&&c.m.ask&&L>0){L--;T_.lend(c.s)}},200)'
-for i in $(seq 1 6); do sleep 180; js 'console.log("N "+T_.AI.n+" bad "+T_.AI.bad+" late "+T_.AI.late+" ms "+Math.round(T_.AI.ms)+" pcs "+T_.S().b[1])'; sleep 1; adb logcat -d -v brief -s SpaceGemma:I SpaceWeb:I | grep -E 'answer|"N |ERROR|N [0-9]' | tail -4 | cut -c1-300; done
+for i in $(seq 1 5); do sleep 180; js 'console.log("N "+T_.AI.n+" bad "+T_.AI.bad+" late "+T_.AI.late+" ms "+Math.round(T_.AI.ms)+" pcs "+T_.S().b[1])'; sleep 1; adb logcat -d -v brief -s SpaceGemma:I SpaceWeb:I | grep -E 'answer|"N |ERROR|N [0-9]' | tail -3 | cut -c1-300; done
 js 'T_.start();T_.go(1)'; sleep 40; adb exec-out screencap -p > 2-play.png
 js 'T_.view(T_.AI.say?.s??0)'; sleep 40; adb exec-out screencap -p > 3-one.png
 js 'T_.stop();T_.diary().split("\n").forEach(l=>console.log("D "+l))'; sleep 8

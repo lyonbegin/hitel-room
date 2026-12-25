@@ -79,7 +79,7 @@ public final class MainActivity extends Activity implements Gemma.Out {
     }
     private void inset(WindowInsets insets) {
         int top = Math.round(insets.getInsetsIgnoringVisibility(WindowInsets.Type.displayCutout()).top / getResources().getDisplayMetrics().density);
-        web.evaluateJavascript("document.documentElement.style.setProperty('--st','" + top + "px')", null);
+        web.evaluateJavascript("document.documentElement&&document.documentElement.style.setProperty('--st','" + top + "px')", null);
     }
     private static WebResourceResponse none() { return new WebResourceResponse("text/plain", "utf-8", 404, "None", null, new ByteArrayInputStream(new byte[0])); }
     private WebResourceResponse file(String path) {

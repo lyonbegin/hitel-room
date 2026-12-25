@@ -21,7 +21,9 @@ jobs:
           "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
           gradle --no-daemon -Pabi=x86_64 :app:assembleDebug
           gradle --no-daemon -Pabi=arm64-v8a :app:assembleRelease
-          mkdir -p phone/tools/lib64 emu; cp app/build/outputs/apk/debug/app-debug.apk emu/
+          mkdir -p phone/tools/lib64 emu try; cp app/build/outputs/apk/debug/app-debug.apk emu/
+          # Installable as it is, straight from this page. Its key lives only for this one build.
+          gradle --no-daemon -Pabi=arm64-v8a :app:assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk try/space-game-try.apk
           cp app/build/outputs/apk/release/*.apk phone/space-unsigned.apk
           cp "$sdk/build-tools/36.0.0/lib/apksigner.jar" "$sdk/build-tools/36.0.0/zipalign" phone/tools/; cp -a "$sdk/build-tools/36.0.0/lib64/." phone/tools/lib64/
           "$sdk/build-tools/36.0.0/aapt" dump badging phone/space-unsigned.apk | head -20; ls -l phone emu
@@ -29,6 +31,8 @@ jobs:
         with: { name: phone, path: phone }
       - uses: actions/upload-artifact@v4
         with: { name: emu, path: emu }
+      - uses: actions/upload-artifact@v4
+        with: { name: space-game-try, path: try }
   gemma:
     needs: build
     if: "!contains(github.event.head_commit.message, '[quick]')"
