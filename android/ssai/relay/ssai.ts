@@ -34,6 +34,7 @@ const ssai = (() => {
       await db`create index if not exists ssai_calls_owner on ssai_calls(owner, edited)`;
       await db`create table if not exists ssai_server (id int primary key, secret text not null, public text not null)`;
       await ssaiHome.tables(db);
+      await ssaiManage.tables(db);
       await own_key();
       // 서버가 다시 시작되면 울리던 전화는 끝난 것이다.
       await db`update ssai_calls set state = case state when 'ringing' then 'missed' else 'ended' end, ended = now(), edited = now() where state in ('ringing', 'answered')`;
@@ -227,7 +228,7 @@ const ssai = (() => {
   }
 
   return {
-    ready, state: async () => ({ db: await ready(), push: await pushReady(), calls: calls.size }),
+    ready, tidy: () => { if (made) ssaiManage.tidy(db).catch(() => {}); }, state: async () => ({ db: await ready(), push: await pushReady(), calls: calls.size }),
     async fetch(req: Request, path: string, server: any): Promise<Response | undefined> {
       if (path === "/ssai/ws") return server.upgrade(req, { data: { code: "", ssai: true } as any }) ? undefined : new Response("websocket only", { status: 426 });
       if (path === "/ssai/link.js") return send(req, LINK_JS);
@@ -239,6 +240,13 @@ const ssai = (() => {
         if (path === "/ssai/call" && req.method === "POST") { if (many(req, server, "c", 6)) return json({ error: "wait" }, 429); const b = await read(req); return b ? await dial(b) : json({ error: "bad request" }, 400); }
         if (path === "/ssai/message" && req.method === "POST") { if (many(req, server, "m", 5)) return json({ error: "wait" }, 429); const b = await read(req); return b ? await leave(b) : json({ error: "bad request" }, 400); }
         if (path === "/ssai/home" && req.method === "GET") return many(req, server, "h", 60) ? json({ error: "wait" }, 429) : send(req, await ssaiHome.make(db));
+        const ip = req.headers.get("x-real-ip") ?? server.requestIP(req)?.address ?? "";
+        if (path.startsWith("/admin/api/")) return many(req, server, "a", 300) ? json({ error: "잠시 후 다시 시도해 주세요" }, 429) : await ssaiManage.admin(db, req, new URL(req.url), ip, push, ssaiHome.fresh);
+        if (ssaiManage.mine.has(path)) {
+          const id = ownerId((req.headers.get("authorization") ?? "").replace(/^Bearer /, ""));
+          if (!id) return json({ error: "auth" }, 401);
+          return many(req, server, "p", 120) ? json({ error: "잠시 후 다시 시도해 주세요" }, 429) : await ssaiManage.app(db, req, path, id, ip);
+        }
         const skill = path.match(/^\/ssai\/skills\/([a-z0-9-]{1,40})$/);
         if (skill && req.method === "GET") return many(req, server, "h", 60) ? json({ error: "wait" }, 429) : await ssaiHome.file(db, skill[1]);
         if (many(req, server, "o", 120)) return json({ error: "wait" }, 429);

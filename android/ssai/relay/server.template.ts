@@ -20,11 +20,13 @@ const server = Bun.serve({
   port: Number(env.PORT ?? 3000),
   hostname: "0.0.0.0",
   idleTimeout: 60,
-  maxRequestBodySize: 128 * 1024,
+  maxRequestBodySize: 2_100_000,
   async fetch(req, server) {
-    const path = new URL(req.url).pathname;
+    const path = new URL(req.url).pathname.replace(/(.)\/+$/, "$1");
     if (path === "/health") return json({ ok: true, ssai: await ssai.state() });
-    if (path.startsWith("/ssai/") || path.startsWith("/v/")) return ssai.fetch(req, path, server);
+    if (path === "/") return new Response(null, { status: 302, headers: { location: "/admin" } });
+    if (ssaiManage.pages[path] && req.method === "GET") return ssaiManage.show(req, path);
+    if (path.startsWith("/admin/api/") || path.startsWith("/ssai/") || path.startsWith("/v/")) return ssai.fetch(req, path, server);
     return json({ error: "not found" }, 404);
   },
   websocket: {
@@ -37,3 +39,4 @@ const server = Bun.serve({
 });
 console.log("SSAI 서버 시작 :" + server.port);
 ssai.ready();
+setInterval(() => ssai.tidy(), 6 * 3600_000);

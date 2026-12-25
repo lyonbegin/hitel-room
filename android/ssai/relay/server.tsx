@@ -15,6 +15,352 @@ function send(req: Request, p: any) {
 }
 const json = (body: any, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
+// ---- 관리: 계정, 기기, 앱 버전, 공지, 문의, 오류, 스킬 심사와 성공률, 크루, 홈을 관리자가 고친다. ----
+// 앱은 폰마다 만든 비밀값(links와 같은 것)으로 자기 기기를 알리고, 로그인하면 그 기기가 계정에 붙는다.
+const ADMIN: Record<string, any> = { "/admin": page(gunzipSync(Buffer.from("H4sIAAAAAAAC/1VRMVIDMQzs8wrjOpcbOoaxb4aSOi9QbIUT8VkeW3chHa+houRV8AmcOwihkrUrrXdH5sazk1NC1csQupU5FxUgPll9YN2ZHsF3ZkAB5XrIBcXqUfbNnf5BIwxo9UR4TJxFK8dRMNapI3nprceJHDZzs6ZIQhCa4iCgvf0vkXnHUq4EIlP0+FKnAsWDyhispspq1WfcW+1B4H5daSEJ2G23D4/q8+P16+3dtAt0tVjkFLD0iPK73oIfKLYzsXGlVKF2TrsyO/anzniaFPmzMZYzWfs/UBhKlUqceMJs9QBxhKBV5pqs/gYy1iyQCZpAU4USBxK86BSXKYkq2V2cQEqb59nGQtbHYqRdbvMNm60L9awBAAA=", "base64")).toString(), "text/html; charset=utf-8"), "/admin/app.js": page(gunzipSync(Buffer.from("H4sIAAAAAAAC/719e3Mcx3Xv//oUw7Hi2rGWy4cfFYOmWbRExbqxJZcpV+peeBMMdgfABoud9cwAJIMgBYmQA0t0REWkBMkgA0eUSSV0LkRBMnjD+Fbdj+I/sYvvcM/vnNM9PbOzeFC61+USsT09Pd2nT5/3OX3qlHf58sWXvL2d1cHvHg7v3vT2P7g1+GSn4Q22fzO8s+rt7a5S6+DNW97g3x4M3rlpGn67Obh/wxusfUSPBm/dq3V6vSj54as//tHwzpo3fHd7eH/VG95+U54Gz/iLaeSlWdJpZf65Z1pxL828Z73zXq3TDrzz3/facWtxIepljdkou9SN8OcPrr3UxuNzz8ws9lpZJ+55c7UsnK17/STup3Wv0WjMd9pp4C0/43ky5GQvXIj4SaubNml86t9I+91OVvMbflD3Imqz32olUZhF+rkaXvX+/u89v91Z8umrnteZ8Wo0TqMb9WazucCLaNQwTV9Gx/Menvxt3OnVfE+6z8QJ9Zd5zNe9paYXz3ivTP9t1Moa9IGkE6U1njq+srwSyMTlM0ve+fNeb7HbxTP8OO/NhN00CrCwrNNbjM7ZvvONNAuTLP2rTjZX8+OeH2BqYbt9aYk+86NOmkW0F+jW7bSi2lla9lIgr0c0JI8x6S+F3cXIr3t+ay5qzUdt/NnupOF0l/5uNjq9VnexTTOex+iT8wDmkjNI1Eij7GJGq5pezKIa1suzzpLFyLvg+b43oV9dKYKmBahg3xoz3TCrfZeGZzh7JxQAX/+6hx8WALS0fj/qtWutRi9uR69e6+MDLRr/Mn29N1trBfydJMoWk55HgFp5phtlHm8SRqx79KXZlH4tr9S9mMbiPw0atkL8riWMh7Vlb6kTXYmSCe80YUu7k8X05xl67UoPjWe9lWByIWokcTdqet+ncQ7tP5k0zad++sqPLuHb5qk//OWN4eYWnSc/f9nf/6fd4f13qMWM7A8+29nb3fY9mjNWlnUWouTcM6e+8Q1v+P7O4Hfb3nD7v7zh5trw/ZuDt9c86j68s0N/DX57xxvcf4BH3nD3c3rsDe6sDT/coTPpfeNUfrCyOEyzWkYYqQcJsHu25nM7YTdtQhZdzZ4nXCQUw7k6x7sWNRbCjBAorfkT/bgfL0XJSQBYUHKu045+Iq01HiOdi684Da1uFCav0mLiRfo4FkWN/C99gdDLPKrx1pTGq3vfOn36NL2w8kyYXuu1PLuYsN+pLUTZXNwmUhFmc3WvHWahnDaALwG2ZMk1Wiw+FF4JO5k3E9E6av6psL3Q6Z2iIXzvOX172TOjzUVhO0rSCWryr55M07Bzkvv7tEdnfKY7NXyL8JN6tARaJzPCWPQgNKYDGWKOp/42pXPrrRASEyHwCC2n4/a1CU9f/m+XX3m5kTJ2d2au1WT6E95irx3NdHpRm5DwHJ+rFqBP38rmkviKdylJ4qTmD9c2B4+AC4Qd23uPtvdvb4AaD/7tP/ffWx++tzP88JZv3ufNji0UkgYmVgsaPLACvgZaZehhAuKTLaZ82L91+gyO60IUMJD0vJ3zmD5hhwvzIqQbvrXpEevY+8Pu8M7u/u0db/jRk+HarjMjfONE0ojng8LLcSPCv0yfh3e39h4TJj/cHW5t7m0Tn7l+Z+/RE7uynBbEoAU4JoP1tcHHO8zF3v5geHvdwxh/2N37bKvu4efg5gYxPY9ODR3HwcdPqPEGnSs9JgKlsAXEr830CJ/iXsSgEcyrRUu890mUZtwMTIuWLjT6SQSS/EI0Ey52swuNGk9OhpumwdAnXZxe6GRZxGuroaW1mCT01qthQszwQoNYmHAcArj/g5+9+uorL/uEI9FSsSPhB4BvN2o68KYbhqB7QphzxJc5OOjfKyxCTrcsU2gD/33OADahzVLkq/HmSyciBxGdiln0XPEIVcNuF1+rmg9Td+y5JcRX5pgy1wSGtYwW2YuueC8Qj6a2Rhb/KG6F3Uipvj8fn/zLn/o4niAZ/4PmR2fsYtoJT10mqtGlJ9eIvFDb2ZPtzmwno4YFOpFz1NIj/k+iiA/KcK3wey5eLL1CvDeLnCY6ewRq/yQQTebNk77Kk355cWGaiNNV7OXpcVO2L76IF7vhdEQsqtPrL8rCiQpxW2MGiyPSQA1pP+zpL34WmBfMUM8fPFRLX+ZHZgzz7nR8FW+rHGBe5K4CXqJfEyonUF9q064T3okT+icokuWnSZu3sZN1RRa7asZMI6bQDXTRGXEvEBF6PHfWbQz0XTMunQMelj5P//q+HZRgg0MCgk1iBA1Foh793Qp0MDtCv9OaZ1YfXyHxkQUgOa56HCAi8Cy7NE+dCvoSk+vXapN0PrKm+Wrcx0oYPjwQSTsef4xIpZc2uA0iE/97AQKRPTzpOTDynPfiRNTAWlL5XN3rETJjjcPba8P7rxEZ/6UhbkxahEZiYkYy1ZFpXv1GGs+Yyff40Ob0kJ6TcNu4koT9HLf4+85PzMT5mZi/MUGBhEGubPJ0U8jS10CR6NVGD3If/WE2kshJvxuSFEpd6tg0/K/OYiQGB9cbAXRS2JRW1O1iY5KG/EUnKzmXLyhpzMb8bfwhH8eMtXkZ0O0Q27zK8llMQi3hwAQ/xs/56FqbZLEJpmIsY1CLLOkSMe/EBzqhM3FCYdZ1mZDMtEUnSmHB4JnsNMsgaRuQGJi2GENWAAdwJ4sG7U7YjWeLpyZXbNqCmtIp3x3sJgGuMR1lV6Kolz8YOUrURoJ6Roev2+nNM95aaAibb5N2E6dRjcURYtb/DpEzyE+hRz1GlAyf36HhzBhJtEDyWQ1rtHoWdtkI8W08YEHwx3E77NZyntIugCNdTCIDDIieSrTq3mxchksRcjgDZu30XuDCKYePwqId9majpAgN4vM15euKiMIigQTncihhDz2HHttBD4ft8A8PSPD3yxjQJ8ZJko4uURdICifEjh+TJEo4d7VGqgX/3Yo6XZKKsjgLu94p75ung+Bc6ZhXIgZTS5CIRrpA3FkfTKly/+xyzwwarOxtb04FdZnB970zSqTHgJJXbdj7hBc3sBrve+dZFyoCgwCpj096ZxQiJHhtrflBmdlNPbssXVdojc8uYyorU8GhnyW9DF0P+PJz5ssQSu/IXngiKw63/0iY7w0fk3hIguC//RdZOTaoBf+HsHl3Xawhn0C7cpWoLh2KmqgMc50efb2dhFcgdCQg5pNNF29JrTEneonXSov6hbSMMN6UxJgWKCpT0rm424ZSKJ/ww6QTnmQc9KWNObH5TDcOcUIclO7TzzMFAptL/1Cc/L+49KrPgMdKVi4AWuefXVbBph+A/p5Z+fovqC3qtUgf/9lPX3o+XugTpyEbyi+E8QUrUwRhLFxZJ5kHUmGdU19/dnl+pfrt1L4dqGXFx7YQrAwbeX6u022TzFsDaGkvhV1ilUE9Pz/8mw8oIMHTIAPEpRAazaSdSVpFzeZAECw5w0C1M4FoP/pjlJ060gy10JcWGiT6tpUOiHxvOcwy8ZiiWgBSYsYmJkOj/KLuwi6fcBnx+eQwtjKdjlkeXHlGpZ2f/PCVV18Ra8PMDBmCYG54/eHg4c7wrXv09vRiCssCKYpv4mcrnOEej3f2/2nDZxtbe7GVoen6a/v/vM6y8QJ3YdsEnatep8W2iXeGv4H9IkvCpaiLDu8/3H/vV9SSZotQav29zz4ffLFKDeFiFqMD2Q9JDdt+4LNphj/ym5uDj3bxDmR3NKxtDj9Ew0KYzEfc5a3N4d2PMbU5kfWJYpCxkhp6ndk59Bhs39v7dJvsmPxaz05F7Cv9sM+6O+vHH2ONhFRhh80w6xvyFvGlPga6f08+dSXszpPkjjV8+gcce0Dw7g22xKhMORdnMeQTqCqXo6ymBj+SI9IabwG2poPOTid/moRZOrNdEr7jeewFbQDpICGkZxKvQ9LI4rjtzSadNsMdiglZ3bqEnouE5imtry+AIKm2B8qAv7o0Tgp7FtH2JJPH0MVJPYu72CDqStpML+2QIIW1+cY46uGk6ZJ+dPG/M9pkMQnMjCRfrA1vP/H2r/8eFHH/tW0yDm8P1tYFYEnWWsy429sfkE49uEumhu1b0PK3V4GagHOL0H1CyDwJsmtkBLixSntHlgnpkc6FCeg3Ids6vekRxkARv7npEXbuv/5Qdp0ALUg8vE/2rMc7g3c3gYlEP+ht2e3Bvzwk3f1Tb/B4be/zm3kniGeykWQzAO2+f4NbE+AjVqSj7t+mT/LWg7TgGRrukU3ti9X9668p2cd0orjfZY3zJbI/vDZ4a2fI0+yJzkl2jcFnq8pLsMBe2M8nP9x8glUOHsJoocY9iGrdyFkg+DG+vH99dXjnCSMj6dt8nNaGv/w1GepvsxFlyxv+dnvv0x1RVjGlwesbsGEQjIdvbRGMgbgXX4K226GtICPjNTk9w0c7nuytg9CXf3jxp2Kk7PExm/RlM9hOsn/7AYvxzXzLzPPBTX4Uz/NDwp2+PB3ee4esT3g0TXpFM/9Q2o0znInabEzSBgjcJEma+CFGxYvdbu3Uz5drk3+9vNJ8Lvj5yqnZoCk0cYG7L0yeaVqkTchKwIMRSRH7wSyxoBmSwacg1MwGK6f4XzQGK4NHZAJa+5RmPgXh3NGzIAtYg0SctNNcua9dTJLwWqOT8r9ovOBdhbw/4bHC7+dvEmhCvLgkeGSURgikeFRUG1k7FOMhOrPawn9Y86Adl/hUn2c0Q7ii/EQtmcKS2HJIx4FkTXQxx3tqaoqtlfy+HxDgzJOf9+gZtZxuBg1+mlt27KCTTWZMZhIvvHLpsvAVkugZep/CDi1IDO1C8J9EXCC5fSJijOl/e50MlKAE+RFRUsKEvEA/spCJMtvwpAVCEE7C7u7eoxue+0RlJvJSwTklbRFUOeY7bwy2PvaGH6wNPsLxT1tkxu/ygSEr+kPpPB1CXvQH/3yPppBzvf0P1uXUOkcF8ILsUNgQR6ary37JM8HcNNcYWXZAh1x26BgzDcunVnOZzeXtSQB/MiXHV6/dBNLJn/SlBhjlhQaLgvIA2CZ/yaOw1yIQN0k46RI8aj8gnhCFPSNqTXiinJ97hqVgAJBp3+PdBh2VXQ9E5Q4Rlfs3eVe3Xtu/e8Pbe3QdTkI8p46GrMH9sEuCdaMgHuM0vdiJum2IaPNWn+vGvVlXMiY3kheTvwnCO59oOidAngzGFVduxUO8TOcFZ0r6nYVxriBEm2NGahIfNLadV7jL7Csi+tEHyZwp8miuWb0I8xNbN42ZtUgTlgJri5kE69j7/PdE4UH8hhuv6V+DR1v7b+4OXn+A30rQMoMWtObaEpkR6pbo4Bet9GrAQjkDbcWrPbucrQRTBccXv5q/d5XgUovFcXcVUGmTWYtoJJqC3ATo6p+kKVVskBAw10aGjmpE4w8wXNnsdahEbWR8Z3JG6i9N0QW6ziRlHS2fLyQCnbCLQTMh7NrQ9NBBKXPBZzqXZcSNT52CwrmYdMt6l6IMxrngmWEmmEgXVDA7jlcj9jHcescbbjxkd5yKKEwEA6BcPQfc5KTPCKF9hOc0mf6DAYqcQ/Q5hgtF0KMv7LFfF6F+ss9Hv499nPS/waNZeqtUr0kjygKogzdhlyF7BX/T1bM0oxdrfmGyPgOE0Qo94HJrs1X+BA2W65V0OgBiPY/FnmaH4cKlb59zzrW1i8ojmhx9TNoaZCJfqAEJtNM5cMZ8F8mU6mKItOo5PBDvaKqENvjO+CMvfczBtTDBEwVVs+RJImeRClYkm014kMKIMtY9lXDvr/Ijll0hMw8erxN9LJDDtqIuaPd8h0yKB5sHcthD9c2Bz6ZUeQAFgaxhDfxL6EFcmx9Wqc/AtZwe0xT8NLzGxMkuj6j44HWm90CXNuypZAACbEjKpsVJnIhfrzw6bbav5nYZjgpYMZZfD1MVzF40hG9Zn5jF9GIsUiDD6jTxTlXbSSUCAi02+Kl7tLQ7jzwvZ2aeujPlnIcFcsX7P3/w8DcbC1emcILMOOfsDI5Ax5bNazlWG0Qn4uBhdtyosR7n8t/nTUjITBIvXNKwEJaFa4XVyvznzWoNlWQBOSgusY5vgpgyqWPSyfYRawKR/+VWixlsOyF9Lnl0o9moZ6wYU4K4BCgWRNjiho03qliaiybZlVhfqmHHLohUj79lonRkyfDlTnfZBQ3HYTj8vAqXTHe7wCNy8Jr7IvlaK5j5vDLzIBhjFFZp0ppcSvbEZUZkSNLk4ejUvTPqOD2BZuObUZLF59LZGGP3VCpBJOKJGHLMhq0UTouM5n3P+xaOoWKKNn7fO63GWccoeujUhVCcZ62L/sI7POyEjk4qAZ8dAeLEYWiL7pW4yRjprTRLa3cWRSxJgQCa+vqGN/g1Ec+7/8gxLxP2obZYsDxv6DR087VtMhpsQQ0ghcDaFWq1gsgInztR81pb2AdNZfoIIst0wzg5iR+1LT8CTXNYkhkzx69pYBZ5Qpom0qkseUt4FHtWFDJGlFvMDL8RC4ZnTBt3P54AdGSBdUUaYjvrm9ClXP4Cq2RaC5OEbBIcFKf+ETVKh/MRrIysvJw5e1TeQ/ayXs75x3AW+qbgQMeKtcslN1aUhWSCcrwSiwuko1zLrf6Y8oolQA36i6dPQ7IF2q+RgYcYLazxJD4F/gpkYY7uWaAQHRtewJhS5bbK4tnZrkvOOd6hwcFhdJROYBQOapHROHgCA4kTq6DjWYdTIMDFHOuHeUrKpzNnlSc6FWcVIDVkBl6TOryZbiNoD3T4c7JFDoXZXIPSGhx9Ah3mNxhcj+fJCh9OaUrPHWtKt9cGdzfKszqI7OaTc6b1Pe/sIdMSglz6uqWzgTQFeWBlB9QtSuew8XqqTRM2XyMHBRdWcrcli/ew3hQmx2frgjfposcxKTTG6y+mcxSUSMPjyCLsjedjRary+jiK9TnPz6mEHzSFC/NKbe8iqZHj+fKlv2LDjrG1LgvRENWnk0UL1Da5LIqh6kPoieAQch9go2K8lHJQDcLbVpqYk7XQHj6eAAP2FzbgcojYvY2xI4uRdsywtjN3tRZgp7e0J3FpiOhaNE0jF1eYalARTPn4SeokRKHO37GLTn2ppVma9WA+PAk18S4fDEyYnPIv6a8qABTiSDS45kXyP9WSKqVimqMo4Iwn9Z7/FtOREHxRFzi+WFQ3Mf9zBIS2WGO/28hLosAUMANG1lyvmK7jccZ0dl6UPkCbAyNgc5dQclKeYV/fvrX3v9c54px8CDdWjSHp/YcU9xKIGMCW+9JYeWSitiqy+WAT2sSG8/FT7MUZB0IP777Dxqzb62QPHB1YPjduEMUZHmfzfaxIh5NF+lUis2PAmIb/0tpfMCAwC6Ptv6aGSbIbGDRDQPD+Lz+H1WCSIrySWdvzEZkSmirOHiLlG18ExetbrY9VPZ0SyT3tWGX0wOJT4EgDQGKO4RfDHE1QCAcmww4Pv27woxBQDuxx1s78MocmpAYJW/NFQh78bi3fdEU3+9tuN41ZGsMSVng59998gq3Am2ZDHXTOcUXGdxp02zFluz88PI4nBge+/g7+GQjS7OgrGm/EHjd5te5d5Z2x8CXeUgFgewxdaJpVuoDNp18NZQdV3YAgX31iQV1FRNpnpkY8k0loxL51m5mtZU8IJmyjD+kNKyAXiBgYYXlv4NEYQ9nZyTG6IXijSGnVLv+1SxdfPPvii+wuY5/i185+59uXLr2gwdRFhsSceYRw5shT+OC36X2ShA879gVYCmIVYKkU34GmdnoqaBZhULWU0RmDKR5I/opLYMfmgeigXSoWQFMJ8uZ2nB8PxWZnVTrtAobI1Hi31bspYo11fI0sDv5Vv5inUGU0cFbBBgjxcdBagqNaD8wA1nJgPGZ1v3Cwr6rlclS709AVBjnMJ9t/BK0llwlxvF892X9nk3kcuVXWt+BPISofQPgY5QQAJdPCd3dzf7gxI7v2Y2tA4okYg5ko6aqcq3wKWJ4xPikhUKmxlKWOpSzNLWXNwAnRN9RSZITxuMXOZYtb0w15IX9UN+HeWUO0VP3pWCdBa/HM4QaHMNOsAMKnp9X5mcj+354JIHrTacZyDxIJlRxUi7o0PkUD2hjbubONWRvu6w8f/btabt04DmeD2mTpwPJMgEdN8/Maaj7Q3yXrsZHyHLGOI4IWowJrbx/ElWsjsdhs0zU4U3KUTWpMfSeoK+5gW7SxLe8ER/RJaXf6ooa5GWNrwVio8hIHBTIa8mneXh1u7ZLbx7MIzV6qoOZy+nYlo3c2nL/PIcqOGmI5Jkc+vWONWpVc4HTRFyhanYkEu/gX4rGnDuLOnvQ5OGQTRn5m9IWAV8enUBkc6J9CChay07BxFJVaClClsxWTOn9N98xgEGVCQIA85wyPWGoN6l9C3CsBZ3Ha9Y8XY+vYY16OXXWsLZTHoY1LAQ/lxKyOvIcv4ZvaJ8wfenNJNDPBIdzPocNK3abgFac/TYEW1lbWwC9+HcmB9HpnAZHaxQhNf/g5ZT898c58i/xGHpzCFFQk8UP0kD43CjiiyG00whymQFyhcJ+pIlOrF98sG96mlU+qQY/snml2jeJD5iLEzmELdGiKs6VdDLxveH9+GnaEP/NLYcUKPdOdcnTMq4H6SKcRwPBnlPpIat7PF0+fDk9DfeM1iLFdQGjcbXGDQ4lSx4zNexlnZMQxFkEn2EmMwSYo6a2t4aPfw4wuocsyFMcus22Q0yYa3hSjSFjYXOnqi0nqrYd0uo29xFqY4wbpdPNRb9TQPjJDGuLe/o0HiBAe3P8n1iN5omzhNxOhz9bzQXmnLLaXJgcacQoIMQ0PkBhFp5UZw/2PeCeijbMx8hKnGzNkT6XcHZKZpoJ8/ifiBh3UtAN5dNy8B+9+ShFtHOqBuDmKB6XAMEyak07QKJmEbwx+vU3tFLqgGjIvdfOBJnojhAqQ9isgTeKEgFlG9+STDpxtnEvHZkkQYahRZNnW3vYdDwFvW7cRXEc7HLZa8WIvAxv1zd8IWAZNRlTXR0+85wQXxJbH3isdjoO4dZx2tERQ4GH0T4wCB8RHDzQ8ifLYdzx5SdGLAqk7S5E7ppXHGPsMgxeZjUe00XEuhrZtdL2Oovi35RXHE2xmZY+R1b4weOtz9jlTDuSdDe1Nu0qRstxd/8z7O+u6s8E7Pdy4J1GwPZNcyW/KX/mLBRJFqP0aWRn0JYR64R3JsZ7a+3R3sHWPxn1gesuChTYIyTKjvvADz9o1qMv0tSwC5TkTfQdJcy92rkbt2ukA9OfHP3DwBNygdgAJZTUxUR16pYnXDIpIoGIRnVymN8nR+5T/m6MUhwUSVt26VfesGaJm4/kkb2sy71UwV3DY9HWwVv9rFu98iAt332Dh5/46ogTu/4qDRT78BBJ8OQWKBIPZ2JiDa91Ycocbc2E6h+wwnSpTiYSohEIXSyU7dDzb6SEPSsTqQtquL2gMvYvy5kSw+fATUsff0QhOUHJ5snXbCd7EXlPCVX5ykLFJDVJHoZ03IPkiaIpf1QRXytJBZ2QbchrDiW1Bk7dLx+bdMlCr2qb8yKLf8F/fQB6v3S1EDj66UXcoWuXOyZuy0+skB5E+hhFYIPIL7/oyIv/Fsz/mFiaGbIEM1462oforKGzrAuVMdCUL+vYNcvttmAAibHHYaycxcQs8Pikt/f7fIM1CwmDlt7jWauYnHlMoGXj36cZ3G98GqhO14NcRDu+MxjjFv20OtxMVrHufUrqR7L3ZU/oKBwJbgEKEJtgP3vz4+JIneImGfMQNjgqcGRNT4QbicwGIEc80XMFchmIWMQIBW+c4T6utfuJU0raA2TASY0aINDTNf4PGgkCI5A+OWeQKE8U8xjHZPT1WOSR4mytHmIDFhmycBAc7/sET+gRify8cY/9YathyJiNRa9jm74htbHHs6wiLq3zbxs7xAJmBCYsV0PYShR35PqNfLHYShh7jt7Qi9a/n1Pcw4Q4j+XwGAFZsIGwH3fYmyoKEzbsppdyMy+RjhPrJK5cFo4yExC/jkxNeS/S/uirivdD8JqjYgBTBCSKU5qdZL467RgxwVDPyS9O5hpMp7WYRogN770BztohGfuxUafBWKiwdpIqa9T9a39/YJXSTJTxPk4cJqaXxOoYX9cJAWi7+5C85MQClfdyIP3mKqOtVEnq2WHenNgRYqPiHcggPTZy2PNp78vuCWEgWXWSJsJEKdOnueiEUIyk4exfIDWklZ161puAVdQNl+C4ptjnOBWUOUWkg56hwYgVaAQ90XKrjMHj9P8S7c6A8+94WS7F8RDSsRJ4y3KD6y9JUsQApMtxEvlYSAv71DRGyXCEAfCIXzIUoLQlREpyv6/HFvwapDK/eJy63vmE5Mqrs6JEyzFzcV2VGvv5g7/GqcPAlh4NTslDNl8oz4uQ4JG6h5KPGocPceQfkeAaH5ddqfDXyezn+yagchJD3Vynna+/xDQLtBUlCFECsOFuEDKw7T2B0IfhP4bt4q0JUKJz2Fy796NKrlwrnndmsANw9hroYO2igfKECUP2RfGKD1pVwCip1oJJwK3zRGz7Z1EyHsZRNRhZa9rOcOTIVY/Y0of/mxMhhWxNMvQzpYh44cQAXNfWrZgwXZf7ZzFmp+QjHegWjtKzBJw++RqkCg8JFiDLd3iAJfvD2E0vujvDB52uGZ1OTOjttjIVDtLZu7j0y/lwpfKRoYrk6qGSx18Pdvc9ZwRFuVrXtB5IwR/XohtdipLNMInkkj5c9psDDll+aSciWslJlIMmAdQVOcfCDlDo1txZQc4sGcBKrxLnoT/i1yfDk350++d2TlGPlU4pVoNEfsJvWJMXqsKHYuo6Rfn4lH4Wt684gzkoBTwhtBeASIaWCANc0SZKLvuA/JFbQuaST+l0ySX3zO9G3oSC+dPkVtfQGWuSMLKdnTo98hIt9aMRMIcqYC0yRebpFbCZqP99F7gSKT+lO9FRaSYS0qrxZJb1RaSZYUlRsSjTLwMap1kcdVGNeJL+8+1qnPUYyg6JXLZgNN9YnADtUvdFc2xZhEqXyS4wK0vlk8MkQR8lGgzRQ9EY8Zb7hTyABRxJYT7MBmAqdfdMuJhTJMD7e+9+y7087UcsjUiHvJUeMXl9HzhHEQUpYnZRgluaRRUEbFQ1vFlbrZi1wNEEWF5qCIrTID6TOgvxlWrW2mXeJHEi5PA0nc4fIA7PzU29Xx9IpJF1D2pkMoMKN7cKPXeWfPOYI32sbog6ATNgoHxVEUX3HyqaMrDbjAolybfppuYLUJJM5jxFbTazyOIL/vpaO/Ef4R4xZzcb1CMWXFUlygZFowRQe7tZNXcoPP4Fcy6vM6buUuROKHveCMZKy6eRZLwrP6PUtj2NIP9xmNvTmRqCB7XjntTtwy0o3dsmOG5zWBS+KCIrOeMbc9q9vkI0KIwNJAvcdSDlsWUHIsDhvi/FbjjVR6KUrc5QaDxaqeY9WXNqIEi3FshAUKzl9raCvdtqiY48yGNTkxGM3/HP6Gsd/uq15/GeV1gV8PkWOQZUO8bWVghjmzpe4iJNuJG3zxkHo6vkUwDjiyQV1uNpkp60G1MA1l1MUQ0nIuHlj8O49wSfeKMrQg0VsPjiKiLfsng5sTk3OI0iqnMR5c670KMI9ag5ZmRnRQia1f5MPCftSbQyrKVoyojCVK0DxWSGLL9JXof3A6Max4uUQuwbMcsPHUgavIKntPb6V2/i5vCT0xBuOBjSKnwcDDNvJcxsBvOt6cRCv7M3qSrK3ck0u0cR/fU9kCJpRmHSvcQ9lyNxH//6+6dXiwMcCTS6V9pgmG908k90TKguATfLn6V/5CpHiBlXYYHLsa80xFyIYBwfukIo5iPsu+woldnskMpgrLFH3k1rD5k/vPfIPKIojAd0KUDemu/w5G5c99ov2g0+crfIq8pQxF/1TAiMUylKOylYFO/Xz3inK2Ef5CQDUYeTBAdWKJgsMH7tIkCZlkf4igrNCSPsP8uMM/5iqa9lKlcwEWQJ9qSizrfwDWnJhjAJfxuRLIz6G1TfPosaFoq5NCMGYos1cP4iVXMr95acGf+StjXXxSlBQVNLLNXec0LtrRp8fgfkRFXUmSAnvnuDmBbZk04E3STbGwe0gr4B4JBr4eOo98sIrdHuXMGkhAFHs76/SvLgg59tkc9qxNm4jVGjxz8dPyNkEYvWn1Y2yPPCn1Q/YXPPamtQWbfhPYSZgBmWlqwMNBNzqKH7CuNnmbbx5x1T61H3ICmhWShxGqa53tyBPwbSUJw6b2jJVLJtGiWap7kdgKmi0hD1SAbsWDN/1MVk/lTmnVWk/1hlmFuzr/GSnxXECRyg3cOUNMYPxXE3Amkz3BM1WRW8+rWbyTMbss+AYnrLcm17ykxVCGpJGXkKuMmIkkRg6GLntpIyXRXOs6MTSVnANlclEfb1NfkE89N73eZQY9jxD36ZtvUV26ifq1DevBCAF1U+apo6g2I+yg2KdsIV5YqgrXPX7L6rbIhx1W4xVRENHEXW9E9x+oG8idHwT3LM/tmOfgn5Rrq1S4aXw4kZ0NVygOjwNsXyN1XnPjSqSPM8LWo0k9yzwzy9ukaXxqdwKZlSobay+GXmXJpiyIGF6MDryDyM3lNS3su9BYTHh9fVwHNeRcCT16kUxt7u+A26k2Jb91++xIMiPSNshOqSp4qT3/OYGChYpvTUBclIPBIGvHB2Cj/Sf3g3g25NpyqutMH08yEp3lEQrpg6sdnF9eOBSqkReE08FH0yNtVI0AlM3S/+s6d8CjK3/OV0UsodvCAELhRKHavEv4LwrAVkwlUELRQBm/TBXGL+kVV8pAqZWNOyfMN84phgg+kRZBDBLPjZrBvDs8fmqbPcHAULHzUlD0dArwTk5v/cknOcp2L5G+Ryi0zkBFHdvwrSx//a2EaKYtXI0l4afrZmiJFyrZwf9+ISyFjj8gBKUtinqgUqp34ajjMQmE2q3ATmMBqPnMGfgnIvkIeIWfy339TnqYFHTuFBhQ1guWPdGPOMVdk2+z+CD3OdcbRrl4mHWIPyd0+KKuDJ37eAvKDzfv8nFpOTyBDL+EKYO3vq971gjdUfK5OjgCrwqNZRjcLD7NgJHYO5psIlVAIpvXItS+4LZlwdlRx+kZhKMaSuvr1kvYTDObWqCQhBbKnKMesc0QERpER0szgZIGlxTcMX8ygNC9q+v7//jjkT3cHSV9ilFCHHgnCmbRe1cGat+hJRwIqc3ONxLq9ZZZQXrSiILah6QYc0BG8Wz7gDn9V3dXom6TTR6Ia+VUbFXuJikTEnK6b1PHYUgR9/KqDzEvLERGWHTiUzQOPHMkQVcAUDx4wiRBEZMLwcNZOOxhqKhPjC+dFLhzC9S3u7wHQqD/7nLJIF4FFENChSyxIhIBWw+THvY386Ov4Y/Viiw9McUOa2Ad1W11S8FdA5MMeEdRD3GwNg5agUw0xvVPvASCu4YFqUWWpxhl7SUDXlSo3CDtWQEWebxxW4YXc6W6NBdEa70xa3ho01EXJJR+im4EteMBFuy+pqppivk3HEYJrYKRpUrrqBZiNmfKkuhnHuVP45L51TkwiAqzRpV81qtBasqE3gKp6IrYuoWEOreYiGs6WgFJtGL6ZQt9y/CCVmvyPEM43LTzc5xH0icY4XTkCdxVC+YZWLy1pFcYO+/QR4GI5Mwv5C5HZ8QjXc8md0/zPeEq0MqvUy6FfyPoV66Iwx4rRUiYnBHV9BpCHw7DQX9cZWdPOkocfPHFGIHpJHZvLHEOAzyam2aOHasEm1Becx5oVZ5bBAFon5+c7j5W4kpVWxGfVZS0ST2FAKaJE5WGXlMHiIG5mozak0h3weZbKW0arfBtyC8MsO9iad1xmQngwVIMZkaJ7Aj2giFzoe37wZGAw8OdcPlKYBKdGyGGW953o5EOZ6B2XiDCE4ud2X+X/E5kIWVLluTrSr9DD2BTr7UzWYH3/2bTjZm4I9Jw8P46sqh9yeM4YKyrooc6djhIkd24FCZYQEZGTz/lzf8lPTpT3Lo86KFykuF4lzSN6BnrmLVVD4HvrsPTsC6Y5lzhPbJPJbcIZNiSGxx/dg8H0mDh3ObeNGKPRqV9iU1Vse87Zi1jxeKxiCp0lOTp9VTlXQe0Yr8FYSZMRh05AJvKOqrkgCUmtrNNAfknvz++JKBDuQfNQY6GxtuLNcA5SbB6TyumOOZJAKnOoJYDIh4phHFVbHEYnST5br2PtPy7vZh8XbFHS9foAW4LI0z/hk4gYcuufa/pYL9ryjTG9fwdMltnDqsdRGVgPqHhRbL5Vx9p4zZlPJMUfKRp4PAfUo2WEFeqAn4fcJeYEe+lWLZZXZrsJmD6bRES6bBDq/vIDECYXrjWIa1V/GdiIL06El+oN11tmyoqYtnpNcbivDs1ThOl4tuXn/ty1sXLXU0q3BoIlLBBrdvHEge1X1wTNI3kkTzVcTkJk8fkysngi/BGyGEusJjU0I9AP//KKETcFs84UVKqHlynBBtUumqzvkY+mfT7M452ayHGr8cYsgkLmFvGnJjs+Klqq5/nqM+Pqc7BZyPHckO5fq3TBLShYoczarcI8+YiJycIbb5oPY0O40r8oDGXzJkzEacxGSNSHlO0hiLEUsTAFEnD4MXWFTZv/hB0ZIWFG6FSgxHKWLYhacy3/ysgAgFSwJv6ngLjUy0TGFFeclG7ByjFM0FiVl1yaMvja6tgXVEnpg5Ua6saRBRTuURjBFyZjgqv2CC0NMluaQm98smnFbl82naKRdKRzc3d6/u2US9PIevVjxmRUQvnbjDzYuJubjyKOhbQtiiUbQSfUtGSjIt0kWEcpUpXGZsNqW4/9+OJEUGWs6+BH0GURnsJtsOF9KKbGfu9H6KLDseBHxjpDg6+1hjOF35WkyOfKp04qqho083ZkMFM+7Z/FXSZU/apzxG4oQ6yOXHfl56gYud6XGt21uSuVVEh7p7nzLqn5sxgroWZT7e/PR61dIce1e+9EKrxI/8AnZ7xUxlgvHeFzcIXSrTTytEE+tc1HRgXEBNv/j2apU8QsnWHRXC9CUWtOnGa/lxLL+fXVOVMGHndHz3HyPn0RyAzUKCTXGBZcB/Cbe/4+eXk4NXeX0UA5Y78AUFrAe/rpVCkjEsQiZ0BCO+iyFdNeI82iDPMFzzg+1V4/b/c15mQVqmrhalkmC8+Gz1yKL3m3Nm3G+gjuMfd4+nS1XB0TlNyx7f9kL/GYVk74oDO9sDSSRX7J+4epU5LkpMPjgUlqJ4uIvymX4oXK+vHwzU3pWg6p62HC5FCTRcbHc4RwjWtvfFNLn18bjiBOjMVMAgbd2T96orE7yHG7IL/U2dy/elCAEpe1zEyihqFRnsk8rRwozlMMZvkSURYsVKAd8/7XBOME2XYbkR2igfAFYsdfGDnIOXMptMPykqw+cY/K1Q8NTGbZBBUYI28mKnY+OW0jFxS1L+rML1nIVXOydbIgcckFTTGvs9G7+WmzdCw+jyOBBjiOVpXLUVrbgYG95ET7KyXRB7ezb2a2VLymyeta5+6LBn09vDXkoMcsSWchyHRaoOC0pUh7elcP2kY4FJTbiVRkg4EVeFIJsvZ4FJx1lgNKASBpjUNcCkBwRgVXhduZRBWO2DRS2pkNLDZ21nBi71r3CGVIdwiaEmaSz2JHKQAVZOq+EqMeJrHbylubDmwjxELfznTSVxY4w1un5hNNTnoHBJAwzLW6uT0Y8QVDbiZ+awqfAIHodgxDEtAWkCBopD43QENebDEb08/GJzQD6T+6srxAUH//LEqa44q7nrj7apCAWLJXf+S68khIEJ9Ws+eqKiSO8oxiSqsiZoWSRLNVq3Q43Sg8J8FdKBEDGOwxwfERxw6Fjd3MCTxeAU80bNUZ4DNEf+Hdc4lav4uOiykdigLJvHjGjylJeYn4YqmQ7l/dN5/ubkWbn5SWJXDpLd9BROmfVSWf/2ijjfp/jaCb1KkOa0MiLNyZfc4naTRUtQReEsrer1p9XHpp6SkVuOF7qj1DQoBfamNrC3aFmwFHZssE3ODFRdZPovF76IrB7mF77Qs+BCw2qarNxvwghp1My0AXWItUwhbIvI9rYclRVWJ77+3W2mD599xnU9nb4rFKM/JfteFJaf3ghZwZuL9kgDQ1NZXLAQV5twDA//hYtS9Qm0vPyyFK68yBSPqICTU+AEqEkkikl20qIXt9eqQtZsbLqGmTTd6Z0vTw+TYq5fz6++5GSDG25yg1xjagptlFIYJEKGH67msXuyOXy150GTRFrDyCxPFE66hZ02jAJPLuUsAm/ctGBx/2Qd7PmzrbqDT4P1G3QlCR6j9N17vyLoFWvB8aBy+2cFSMuTtTCVVzgS8Z9X3c3VwgEjsHGY3+DWNvsKnmxydRMn+4MH5REVdsfwDOZgK+mw6VMbxIuUHxdAV/Hg1K/ON3FpmUVd9gEzuvPM+BTR/RM22i79qqPtdEC+XmJsuJKD9iZslG8Pe3vbFKO7+BJbsuQCPZQFh8HyE65NS1HlJjVRA17R+OEoGdA6kBqnKuG3iqYmgmxrJFK1AMaR6lQIz/gM5ZohKYyvOyPPcyMru7focus7G7Dq4RQhQs4Y9xyffG7dKdQZy0uSSZIMG3p+hbs2B289IPJQsPzwVbuNZLFX9kQ5kZxO/S65ENr+rkwpEfvkotonT+Z1vUj/a4rqOiLxqLegJPOMMy1qgb1c6uFskGp1JpZUEegxC9FCbFSZuIFfcBMjP5PLdcUmYPOEU+COpMcrX4FZss/X4dp7gEWmufjq8z+sWhApb0cWVmyxQSuuFEsUPp3UQnJGnHts4txjk8PrQmV5P+ubHKkHGIz6AKakoJ+RReLc5A2xo2yczLuxtZH7sNBCxR/JGL7YZ6c00YZH7A8hFSJ/QzoAAVfEAc3d1I9MPdl8TlXVzfXN42WYyeNZpHjfbRwQ/mtUO6DfBP/XUeQOSrxx8mkWIjW75RbfT26R5OLVCnHocKiJ6xh6i+L7IepIwW30lJmizPNyPKlgu1LWy4oOnlzsrjjLbJLRqiBdOAM6xFyGtk7ECiLNfiyR6qSAlhE+5B1iMr+5TrminDI6bjSHBW2tURkeEsDegeVLdMM8dyIPHuN7W1gUMwHKhRXI+owwIWq2HqSD0EgI1IQ7kinEiewkafUrVKADPy1gV5i7CcLeuH0+igF2Kidrqq11ZnuU/DSl9aMLnsxD9qd0Gor9Cz2PNP3ayI1yppBDwS47vPtwuHZPUqqf3hA9AgfDGVhxdSz6V6otOtV256PYkftXxp73gi05v9escvEFiJY9IMcJCrGHeySR25JjOrdygHasxLZhqDm8QB/dQL6R4zQ+Usa3IyqKlRqnE9dn51qGOQPHdSSVRJEKMdxyaCuIj3wL8SoFgdwU+nuKMrNfswWWKWWwVNm4st6srWPtVoyfbDt1YiHCtUdKw7atF9s2oY67Lelsa7qr/NfWuq5jlI/NvG61I9dKRO6WhuO6wVSSkYZ4Kl6D5GGUbiOhCRqTCiuPx8ydSr+i3CkFQGrlmzIMbOCQLQRpgt5MxI4TPsbL1WgRvdFC1pvpxWyZhmfQroyNZ9EpZYUpNfNr/H586eWfoUAV5ztMyt0hzWbdVsDmVrfQtVNN2YQ0SX/ZRNwxhlJ2vlvY3JQkx+1UCAc2b3y4Q4grX+CcbN8EP+bFxbUn1WMipHljUzobv6kvTq5mkxYky3np5csvvXCJLybUSU+U5q9SMyEYqfw4/PKsWTc32k468zb+BtOZnzQRFIjrQ1loP++dPjdi1hV7+bJegHOCxDiV8XN/h+aMdNoorla0q2ta4hm5vlSK+pkbhfge+gUkKT73HAak4xlF8MPIynnUJoeeg9nh0QX+h9xBhLp8u4f0wW0MONL5hTHiDSq+dSZ/i4Zs0ij5CsBmRGNyGM6Icj/4Yp1MPwhDAbm/986fVn/nuxfD9cIlGYT+YJ5SqjQjoi/Lvb/a8R2/gsb580cuX6aYd+kJ+ACpNTOHKsbMazrO5GzlFR8oRbNo1C7Y/OcLt4LP6f1FgCiksEYsdu9w5PaPeVMlR4NBfHNZmb7ap5ghvCo18Eusk1ZPkgDJCLC/0LnmKjo+rhEVMUD3ADuQMxFTMSgqXXtSdqqSlmeiMtSWzMEd1MbRHZxpmfN3EPbjS4H+KRpfDj5LfaynY6nnpHacE3NRFONcZJjOFKMcYU5gGl0ld3GbZF6CNrsfR3Pz6eWqmEj7Zr0EZLnX1wBZpyZoxlN6tkbXo8WZH4xUMDGerbhfhYB1zCTPF0rnImsCognU+dzIojNy9C7b65ITLnSpp08AzGfwbJOtJRPa5pzGM/xE7hFfkJonoAkBf2LcrHG5qWMJOGOuxmHvhZSX47mMv4mab/ZqsaGjxjcfl76PYwaSN24WfaeMSWSi6YKxuiaoqS1lBq3NUBS9ZIemM+pYE5RjEgxSnZpAf64Tfr4ovEl90tqpv/4aoc9i/7wpTvrsKfKpEJAFwFz815sjzCGXjFnW5QyWMTnR4KB2XFLk5lh/z/d5nGMPQ3BkfAGmahM6FAlnpTho4Xbpo4EVIHLhiuqEb6+pnkCz5sK5SLaUsvd6pFMJ61Cks4zNKfKoddcOCQYkn1KiJPyASIljRwqmDZt4WDTOjQ3S65/9SoL0ZNWzUm0O/j8xAB5z/+xxLLM0HtBecGhWicg0RkvdBAxWG7WvS3yXljmnCnqeE8hmwsFY3XL0QnZ4b93muzete0RaxHB+Z0erwrMz5de3crOP1cd8J/Ha3M51oFKNtfWdUqr9sxpT4GVzZJPyLkEoJEH3nZuFuXJ6uMQ3SNxCZQI3zrYt3F8/POSO9XMZqcTB3DA6E8vgARIk3lOU7gfIGvp3jrj6VlFR14C7o0TaFfro1gHM6HF2fA58bih0CiWW8WYUX0quGDtMIXCYtp8xSSu14n5AsRwYRIAb89176AwQ5E41mYD52NHRYYyUoWkcX9EGVm/LgQlC1m5owzpGammBr5TvDiwJ+VxK8K86GX1DGQ+nFhjWNaEkFV8w03/m/wLs+lJfhKkAAA==", "base64")).toString(), "text/javascript; charset=utf-8"), "/admin/style.css": page(gunzipSync(Buffer.from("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", "base64")).toString(), "text/css; charset=utf-8") };
+const SECTORS: any = JSON.parse(gunzipSync(Buffer.from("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", "base64")).toString()).sectors;
+class Stop extends Error { constructor(public status: number, message: string) { super(message); } }
+const ssaiManage = (() => {
+  const bad = (m: string) => new Stop(400, m), sha = (s: string) => createHash("sha256").update(s).digest("hex");
+  const token = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+  const text = (x: any, max: number) => String(x ?? "").trim().slice(0, max), js = (x: any) => JSON.stringify(x ?? null);
+  const parse = (v: any) => (typeof v === "string" ? JSON.parse(v) : v);
+  const num = (x: any, lo: number, hi: number) => { const n = Math.floor(Number(x)); if (!Number.isFinite(n) || n < lo || n > hi) throw bad("숫자를 확인해 주세요"); return n; };
+  const link = (x: any) => { const s = text(x, 500); if (s && (!/^https:\/\//.test(s) || !URL.canParse(s))) throw bad("주소는 https://로 시작해야 해요"); return s; };
+  const passRule = (p: any) => { if (typeof p !== "string" || p.length < 8 || p.length > 100) throw bad("비밀번호는 8자 이상이어야 해요"); return p; };
+  const loginRule = (s: any) => { const v = String(s ?? "").trim().toLowerCase(); if (!/^[a-z0-9][a-z0-9._@+-]{3,59}$/.test(v)) throw bad("아이디는 영문 소문자와 숫자로 4자 이상이어야 해요"); return v; };
+  const day = (x: any) => { const s = text(x, 10); if (!s) return null; if (!/^\d{4}-\d\d-\d\d$/.test(s) || isNaN(+new Date(s))) throw bad("날짜를 확인해 주세요"); return s; };
+  const slots = (goal: string) => [...goal.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
+  const squash = (s: string) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
+  async function body(req: Request, max = 200_000): Promise<any> {
+    if (Number(req.headers.get("content-length") ?? 0) > max) throw new Stop(413, "보낸 자료가 너무 커요");
+    const raw = await req.text(); if (raw.length > max) throw new Stop(413, "보낸 자료가 너무 커요");
+    try { const o = JSON.parse(raw); if (o && typeof o === "object") return o; } catch {}
+    throw bad("형식이 맞지 않아요");
+  }
+  const hits = new Map<string, { n: number; until: number }>();
+  function slow(key: string, max: number, minutes: number) {
+    const now = Date.now(), h = hits.get(key);
+    if (hits.size > 20000) for (const [k, v] of hits) if (v.until < now) hits.delete(k);
+    if (!h || h.until < now) { hits.set(key, { n: 1, until: now + minutes * 60000 }); return; }
+    if (++h.n > max) throw new Stop(429, "잠시 후 다시 시도해 주세요");
+  }
+  const FLAGS: Record<string, string> = { signup: "회원가입", share: "스킬 공유 신청", ask: "문의 보내기" };
+  let blank: Promise<string> | null = null;
+  const fake = () => (blank ??= Bun.password.hash("없는 계정일 때도 같은 시간이 걸리게 한다"));
+
+  async function tables(db: any) {
+    await db`create table if not exists ssai_accounts (id uuid primary key default gen_random_uuid(), login text not null unique, pass text not null, name text not null default '', status text not null default 'active', memo text not null default '', created timestamptz not null default now(), last timestamptz)`;
+    await db`alter table ssai_owners add column if not exists account uuid references ssai_accounts(id) on delete set null`;
+    for (const c of ["model", "android", "app_name"]) await db.unsafe(`alter table ssai_owners add column if not exists ${c} text not null default ''`);
+    await db`alter table ssai_owners add column if not exists app_code int not null default 0`;
+    await db`create index if not exists ssai_owners_account on ssai_owners(account)`;
+    await db`create table if not exists ssai_backups (account uuid primary key references ssai_accounts(id) on delete cascade, data jsonb not null, phone text not null default '', at timestamptz not null default now())`;
+    await db`create table if not exists ssai_settings (key text primary key, value jsonb not null)`;
+    await db`create table if not exists ssai_versions (code int primary key, name text not null, url text not null default '', note text not null default '', required boolean not null default false, shown boolean not null default true, created timestamptz not null default now())`;
+    await db`create table if not exists ssai_notices (id serial primary key, title text not null, body text not null default '', shown boolean not null default true, created timestamptz not null default now())`;
+    await db`create table if not exists ssai_tickets (id serial primary key, owner text not null references ssai_owners(id) on delete cascade, account uuid references ssai_accounts(id) on delete cascade, body text not null, reply text not null default '', app_name text not null default '', created timestamptz not null default now(), replied timestamptz)`;
+    await db`create table if not exists ssai_errors (id bigserial primary key, owner text not null default '', app_name text not null default '', phone text not null default '', message text not null, stack text not null default '', created timestamptz not null default now())`;
+    // 고객이 공유하겠다고 올린 스킬. 관리자가 확인하고 공개해야 다른 사람에게 내려간다.
+    await db`create table if not exists ssai_shares (id serial primary key, account uuid references ssai_accounts(id) on delete set null, app text not null, package text not null, goal text not null, file text not null, app_version text not null default '', phone text not null default '', status text not null default 'wait', note text not null default '', skill text, created timestamptz not null default now())`;
+    await db`create table if not exists ssai_runs (skill text not null references ssai_skills(id) on delete cascade, app_version text not null, phone text not null, good int not null default 0, failed int not null default 0, stuck text not null default '', at timestamptz not null default now(), primary key (skill, app_version, phone))`;
+    await db`create table if not exists ssai_admins (id serial primary key, login text not null unique, pass text not null, role text not null default 'viewer', created timestamptz not null default now(), last timestamptz)`;
+    await db`create table if not exists ssai_admin_sessions (hash text primary key, admin int not null references ssai_admins(id) on delete cascade, until timestamptz not null)`;
+    await db`create table if not exists ssai_audit (id bigserial primary key, admin text not null, action text not null, target text not null default '', detail jsonb not null default '{}', at timestamptz not null default now())`;
+    await setup(db);
+  }
+  /** 관리자가 한 명도 없을 때만, 첫 계정을 만드는 일회용 코드를 로그에 적는다. 하루 뒤나 계정을 만든 뒤에는 쓸 수 없다. */
+  let first = { hash: "", until: 0 };
+  async function setup(db: any) {
+    if (Number((await db`select count(*) as n from ssai_admins`)[0].n)) return;
+    const code = env.SSAI_SETUP_CODE || token().slice(0, 24);
+    first = { hash: sha(code), until: Date.now() + 86400_000 };
+    if (!env.SSAI_SETUP_CODE) console.log("관리자가 아직 없습니다. 첫 관리자 만들기: /admin#setup=" + code);
+  }
+  const settings = async (db: any) => { const v = parse((await db`select value from ssai_settings where key = 'app'`)[0]?.value) ?? {}; return { closed: !!v.closed, closed_note: v.closed_note ?? "", flags: Object.fromEntries(Object.keys(FLAGS).map((k) => [k, v.flags?.[k] !== false])) as Record<string, boolean> }; };
+
+  // ---- 앱 ----
+  const mine = new Set(["/ssai/hello", "/ssai/signup", "/ssai/login", "/ssai/logout", "/ssai/password", "/ssai/leave", "/ssai/backup", "/ssai/tickets", "/ssai/errors", "/ssai/skills/share", "/ssai/skills/result", "/ssai/skills/mine"]);
+  const kinds = new Set(["open", "link", "search", "shortcut", "tap", "hold", "type", "enter", "scroll", "back", "home"]);
+  /** 올린 스킬을 기계가 먼저 본다. 개인정보로 보이는 것과 돈을 다루는 앱은 받지 않는다. */
+  function inspect(file: string) {
+    const part = file.split("```ssai-steps")[1]?.split("\n```")[0], pkg = file.match(/^\s*package:\s*([\w.]+)\s*$/m)?.[1] ?? "";
+    let o: any; try { o = JSON.parse(part ?? ""); } catch { throw bad("앱 조작 순서가 들어 있는 스킬이 아니에요"); }
+    const goal = text(o.goal, 300), app = text(o.app, 60);
+    if (!app || !goal || !/^[A-Za-z]\w*(\.\w+)+$/.test(pkg) || !Array.isArray(o.steps) || !o.steps.length || o.steps.length > 40 || !o.steps.every((s: any) => kinds.has(s?.kind))) throw bad("스킬 내용이 맞지 않아요");
+    if (/bank|card|wallet|securities|toss|kakaopay|payco|authenticator|\bpass\b|은행|증권|카드|페이$/i.test(pkg + " " + app)) throw bad("은행, 결제, 인증 앱의 스킬은 공유할 수 없어요");
+    if (/(\+?82[- ]?|0)1[016789][- .]?\d{3,4}[- .]?\d{4}|[\w.+-]+@[\w-]+\.[a-z]{2,}|\d{6}-?[1-4]\d{6}/i.test(part!)) throw bad("전화번호나 이메일처럼 보이는 글이 들어 있어요. 빈칸으로 바꾼 뒤 공유해 주세요");
+    return { app, pkg, goal, answer: o.answer === true, steps: o.steps };
+  }
+  async function app(db: any, req: Request, path: string, owner: string, ip: string): Promise<Response> {
+    const at = req.method + " " + path, seen = async () => (await db`select o.account, a.login, a.name, a.status, o.app_name, o.model from ssai_owners o left join ssai_accounts a on a.id = o.account where o.id = ${owner}`)[0];
+    if (at === "POST /ssai/errors") {
+      slow("err:" + ip, 30, 10); const b = await body(req, 60_000);
+      await db`insert into ssai_errors (owner, app_name, phone, message, stack) values (${owner}, ${text(b.app, 40)}, ${text(b.phone, 100)}, ${text(b.message, 300) || "알 수 없음"}, ${text(b.stack, 6000)})`;
+      return json({ ok: true });
+    }
+    if (at === "POST /ssai/hello") {
+      const b = await body(req, 4000), code = Math.max(0, Math.min(1e6, Number(b.code) || 0));
+      await db`insert into ssai_owners (id, model, android, app_code, app_name) values (${owner}, ${text(b.model, 80)}, ${text(b.android, 20)}, ${code}, ${text(b.app, 40)}) on conflict (id) do update set model = excluded.model, android = excluded.android, app_code = excluded.app_code, app_name = excluded.app_name, seen = now()`;
+      const me = await seen(), set = await settings(db);
+      if (me.account) await db`update ssai_accounts set last = now() where id = ${me.account}`;
+      const rows = await db`select code, name, url, note, required from ssai_versions where shown and code > ${code} order by code desc`;
+      const notices = await db`select id, title, body, extract(epoch from created)::bigint as at from ssai_notices where shown order by id desc limit 20`;
+      const replies = await db`select id, body, reply, extract(epoch from replied)::bigint as at from ssai_tickets where replied is not null and (owner = ${owner} or account = ${me.account ?? null}) order by id desc limit 20`;
+      return json({ ...set, account: me.account ? { login: me.login, name: me.name } : null, notices: notices.map((n: any) => ({ ...n, at: Number(n.at) })), replies: replies.map((n: any) => ({ ...n, at: Number(n.at) })), update: rows[0] ? { ...rows[0], required: rows.some((r: any) => r.required) } : null });
+    }
+    const me = await seen();
+    if (!me) throw new Stop(409, "앱을 다시 열어 주세요");
+    const enter = async (id: string) => { await db`update ssai_owners set account = ${id}, seen = now() where id = ${owner}`; await db`update ssai_accounts set last = now() where id = ${id}`; const a = (await db`select login, name from ssai_accounts where id = ${id}`)[0]; return json({ account: { ...a } }); };
+    if (at === "POST /ssai/signup") {
+      if (!(await settings(db)).flags.signup) throw new Stop(403, "지금은 새로 가입할 수 없어요");
+      slow("signup:" + ip, 10, 60);
+      const b = await body(req, 4000), login = loginRule(b.login), pass = passRule(b.password), name = text(b.name, 30); if (!name) throw bad("이름을 적어 주세요");
+      const r = (await db`insert into ssai_accounts (login, pass, name) values (${login}, ${await Bun.password.hash(pass)}, ${name}) on conflict (login) do nothing returning id`)[0];
+      if (!r) throw new Stop(409, "이미 있는 아이디예요");
+      return enter(r.id);
+    }
+    if (at === "POST /ssai/login") {
+      const b = await body(req, 4000), login = String(b.login ?? "").trim().toLowerCase().slice(0, 60), k = "login:" + login + ":" + ip; slow(k, 8, 10); slow("login:" + ip, 60, 10);
+      const a = (await db`select id, pass, status from ssai_accounts where login = ${login}`)[0], ok = await Bun.password.verify(String(b.password ?? ""), a?.pass ?? (await fake()));
+      if (!a || !ok) throw new Stop(401, "아이디나 비밀번호가 맞지 않아요");
+      if (a.status !== "active") throw new Stop(403, "이용이 멈춘 계정이에요. 문의해 주세요");
+      hits.delete(k); return enter(a.id);
+    }
+    if (at === "GET /ssai/tickets") { const rows = await db`select id, body, reply, extract(epoch from created)::bigint as at from ssai_tickets where owner = ${owner} or account = ${me.account ?? null} order by id desc limit 30`; return json({ rows: rows.map((r: any) => ({ ...r, at: Number(r.at) })) }); }
+    if (at === "POST /ssai/tickets") {
+      if (!(await settings(db)).flags.ask) throw new Stop(403, "지금은 문의를 받을 수 없어요");
+      slow("ask:" + owner, 5, 60); const b = await body(req, 10_000), t = text(b.body, 2000); if (!t) throw bad("내용을 적어 주세요");
+      await db`insert into ssai_tickets (owner, account, body, app_name) values (${owner}, ${me.account ?? null}, ${t}, ${me.app_name})`; return json({ ok: true });
+    }
+    // 동의한 폰만 보낸다: 스킬 번호, 성공 여부, 막힌 단계의 번호, 앱 버전, 기종
+    if (at === "POST /ssai/skills/result") {
+      slow("run:" + owner, 60, 10); const b = await body(req, 2000), id = text(b.skill, 40), good = b.ok === true ? 1 : 0;
+      if (!(await db`select 1 from ssai_skills where id = ${id}`)[0]) throw new Stop(404, "없는 스킬이에요");
+      await db`insert into ssai_runs (skill, app_version, phone, good, failed, stuck) values (${id}, ${text(b.version, 40)}, ${me.model}, ${good}, ${1 - good}, ${good ? "" : text(b.step, 40)}) on conflict (skill, app_version, phone) do update set good = ssai_runs.good + ${good}, failed = ssai_runs.failed + ${1 - good}, stuck = case when ${good} = 1 then ssai_runs.stuck else excluded.stuck end, at = now()`;
+      return json({ ok: true });
+    }
+    if (!me.account || me.status !== "active") throw new Stop(401, "로그인이 필요해요");
+    if (at === "POST /ssai/logout") { await db`update ssai_owners set account = null where id = ${owner}`; return json({ ok: true }); }
+    const check = async (p: any) => { slow("pass:" + me.account, 8, 10); if (!(await Bun.password.verify(String(p ?? ""), (await db`select pass from ssai_accounts where id = ${me.account}`)[0].pass))) throw new Stop(403, "지금 비밀번호가 맞지 않아요"); };
+    if (at === "POST /ssai/password") {
+      const b = await body(req, 4000); await check(b.old);
+      await db`update ssai_accounts set pass = ${await Bun.password.hash(passRule(b.password))} where id = ${me.account}`;
+      await db`update ssai_owners set account = null where account = ${me.account} and id <> ${owner}`; return json({ ok: true });
+    }
+    if (at === "POST /ssai/leave") { await check((await body(req, 4000)).password); await db`delete from ssai_accounts where id = ${me.account}`; return json({ ok: true }); }
+    if (at === "GET /ssai/backup") { const r = (await db`select data, phone, extract(epoch from at)::bigint as at from ssai_backups where account = ${me.account}`)[0]; return json(r ? { data: parse(r.data), phone: r.phone, at: Number(r.at) } : { data: null }); }
+    if (at === "POST /ssai/backup") {
+      slow("back:" + me.account, 20, 60); const b = await body(req, 2_000_000); if (!b.data || typeof b.data !== "object") throw bad("형식이 맞지 않아요");
+      await db`insert into ssai_backups (account, data, phone) values (${me.account}, ${js(b.data)}::text::jsonb, ${me.model}) on conflict (account) do update set data = excluded.data, phone = excluded.phone, at = now()`; return json({ ok: true });
+    }
+    if (at === "GET /ssai/skills/mine") return json({ rows: (await db`select id, app, goal, status, note from ssai_shares where account = ${me.account} order by id desc limit 50`).map((r: any) => ({ ...r })) });
+    if (at === "POST /ssai/skills/share") {
+      if (!(await settings(db)).flags.share) throw new Stop(403, "지금은 공유 신청을 받지 않아요");
+      slow("share:" + me.account, 20, 60); const b = await body(req, 150_000), file = String(b.file ?? "").slice(0, 100_000), s = inspect(file);
+      await db`delete from ssai_shares where account = ${me.account} and status = 'wait' and package = ${s.pkg} and goal = ${s.goal}`;
+      await db`insert into ssai_shares (account, app, package, goal, file, app_version, phone) values (${me.account}, ${s.app}, ${s.pkg}, ${s.goal}, ${file}, ${text(b.version, 40)}, ${me.model})`; return json({ ok: true });
+    }
+    throw new Stop(404, "없는 주소예요");
+  }
+
+  // ---- 관리자 ----
+  const RANK: Record<string, number> = { viewer: 0, editor: 1, owner: 2 };
+  const cookie = (v: string, age: number) => `ssai_admin=${v}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${age}${env.SSAI_INSECURE_COOKIE ? "" : "; Secure"}`;
+  const done = (x: any = {}, h: Record<string, string> = {}) => Response.json({ ok: true, ...x }, { headers: { "cache-control": "no-store", ...h } });
+  async function enter(db: any, id: number) {
+    const t = token(); await db`delete from ssai_admin_sessions where until < now()`;
+    await db`insert into ssai_admin_sessions values (${sha(t)}, ${id}, now() + interval '30 days')`; await db`update ssai_admins set last = now() where id = ${id}`;
+    return done({}, { "set-cookie": cookie(t, 30 * 86400) });
+  }
+  const KINDS = ["topics", "shortcuts", "recent", "shared", "photos", "compare", "heading", "hero", "rows", "people", "near", "snaps", "tiles", "watch", "mine", "directory"];
+  /** 홈 칸 하나를 저장하기 전에, 없는 스킬이나 빈칸이 안 맞는 카드가 없는지 본다. */
+  async function section(db: any, kind: string, b: any) {
+    if (!KINDS.includes(kind)) throw bad("없는 모양이에요");
+    if (!b || typeof b !== "object" || Array.isArray(b) || js(b).length > 100_000) throw bad("칸 내용을 확인해 주세요");
+    delete b.id; delete b.kind;
+    const skills = new Map((await db`select id, goal, title from ssai_skills`).map((s: any) => [s.id, s]));
+    const walk = (v: any) => {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (!v || typeof v !== "object") return;
+      if (typeof v.photo === "string" && v.photo && !/^[a-z0-9-]{1,40}$/.test(v.photo)) link(v.photo);
+      if (Array.isArray(v.use)) for (const u of v.use) {
+        const s: any = skills.get(u?.skill); if (!s) throw bad("없는 스킬이 연결돼 있어요: " + u?.skill);
+        const want = slots(s.goal), got = Object.keys(u.values ?? {});
+        if (want.length !== got.length || want.some((k) => !text(u.values[k], 200))) throw bad(`‘${s.title}’ 스킬의 빈칸을 모두 채워 주세요: ${want.join(", ")}`);
+      }
+      Object.values(v).forEach(walk);
+    };
+    walk(b); return b;
+  }
+  /** 이 스킬을 쓰는 홈 칸들 */
+  const usedBy = async (db: any, id: string) => (await db`select id, body from ssai_home`).filter((r: any) => js(parse(r.body)).includes(`"skill":${js(id)}`)).map((r: any) => r.id);
+
+  async function admin(db: any, req: Request, url: URL, ip: string, push: (owner: string, token: string | null, data: Record<string, string>, seconds: number) => Promise<boolean>, changed: () => void): Promise<Response> {
+    const path = url.pathname.slice("/admin/api".length).replace(/\/+$/, ""), m = req.method;
+    if (m !== "GET" && req.headers.get("x-ssai-admin") !== "1") throw new Stop(403, "허용되지 않은 요청이에요");
+    const key = (req.headers.get("cookie") ?? "").match(/ssai_admin=([\w-]+)/)?.[1];
+    const a = key ? (await db`select a.id, a.login, a.role from ssai_admin_sessions s join ssai_admins a on a.id = s.admin where s.hash = ${sha(key)} and s.until > now()`)[0] : null;
+    if (path === "/state") return done({ fresh: !Number((await db`select count(*) as n from ssai_admins`)[0].n), admin: a && { login: a.login, role: a.role }, flags: FLAGS });
+    if (path === "/setup" && m === "POST") {
+      slow("setup:" + ip, 10, 10); const b = await body(req, 4000);
+      if (!first.hash || Date.now() > first.until || sha(String(b.code ?? "").trim()) !== first.hash) throw new Stop(403, "첫 설정 주소가 지났거나 맞지 않아요");
+      const login = loginRule(b.login), pass = await Bun.password.hash(passRule(b.password));
+      const id = await db.begin(async (t: any) => { await t`lock table ssai_admins in exclusive mode`; if ((await t`select 1 from ssai_admins limit 1`)[0]) throw new Stop(409, "이미 관리자가 있어요. 로그인해 주세요"); return (await t`insert into ssai_admins (login, pass, role) values (${login}, ${pass}, 'owner') returning id`)[0].id; });
+      first = { hash: "", until: 0 }; return enter(db, id);
+    }
+    if (path === "/login" && m === "POST") {
+      const b = await body(req, 4000), login = String(b.login ?? "").trim().toLowerCase().slice(0, 60), k = "admin:" + login + ":" + ip; slow(k, 6, 15); slow("admin:" + ip, 30, 15);
+      const r = (await db`select id, pass from ssai_admins where login = ${login}`)[0], ok = await Bun.password.verify(String(b.password ?? ""), r?.pass ?? (await fake()));
+      if (!r || !ok) throw new Stop(401, "아이디나 비밀번호가 맞지 않아요"); hits.delete(k); return enter(db, r.id);
+    }
+    if (!a) throw new Stop(401, "로그인이 필요해요");
+    const need = (r: string) => { if (RANK[a.role] < RANK[r]) throw new Stop(403, r === "owner" ? "소유자만 할 수 있어요" : "보기만 할 수 있는 계정이에요"); };
+    const log = (action: string, target: any = "", detail: any = {}) => db`insert into ssai_audit (admin, action, target, detail) values (${a.login}, ${action}, ${String(target)}, ${js(detail)}::text::jsonb)`;
+    if (m !== "GET" && path !== "/logout" && path !== "/password") need("editor");
+    const id = decodeURIComponent(path.split("/")[2] ?? ""), at = m + " " + path.replace(/^(\/(?:accounts|notices|tickets|versions|admins|shares|skills|apps|home|sectors))\/[^/]+/, "$1/*");
+    const uuid = () => { if (!/^[0-9a-f-]{36}$/.test(id)) throw new Stop(404, "없는 계정이에요"); return id; };
+    const slug = (x: any) => { const s = text(x, 40); if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(s)) throw bad("번호는 영문 소문자, 숫자, -로 적어 주세요"); return s; };
+    const p = Math.max(1, Number(url.searchParams.get("page")) || 1), off = (p - 1) * 30, q = "%" + (url.searchParams.get("q") ?? "").trim().replace(/[\\%_]/g, "\\$&") + "%";
+    const paged = (rows: any) => done({ rows: rows.map((r: any) => ({ ...r })), page: p, total: Number(rows[0]?.total ?? 0) }), all = (rows: any) => rows.map((r: any) => ({ ...r }));
+    switch (at) {
+      case "POST /logout": await db`delete from ssai_admin_sessions where hash = ${sha(key!)}`; return done({}, { "set-cookie": cookie("", 0) });
+      case "POST /password": {
+        slow("apass:" + a.id, 8, 10); const b = await body(req, 4000);
+        if (!(await Bun.password.verify(String(b.old ?? ""), (await db`select pass from ssai_admins where id = ${a.id}`)[0].pass))) throw new Stop(403, "지금 비밀번호가 맞지 않아요");
+        await db`update ssai_admins set pass = ${await Bun.password.hash(passRule(b.password))} where id = ${a.id}`; await db`delete from ssai_admin_sessions where admin = ${a.id} and hash <> ${sha(key!)}`; await log("내 비밀번호 변경"); return done();
+      }
+      case "GET /overview": {
+        const n = (await db`select (select count(*) from ssai_accounts)::int accounts, (select count(*) from ssai_accounts where created > now() - interval '7 days')::int fresh, (select count(*) from ssai_owners)::int devices, (select count(*) from ssai_owners where seen > now() - interval '24 hours')::int active,
+          (select count(*) from ssai_shares where status = 'wait')::int shares, (select count(*) from ssai_tickets where replied is null)::int tickets, (select count(*) from ssai_errors where created > now() - interval '24 hours')::int errors, (select count(*) from ssai_skills)::int skills, (select count(*) from ssai_skills where shared = 'shared')::int shared,
+          (select count(*) from ssai_links where not removed)::int links, (select count(*) from ssai_calls)::int calls, (select count(*) from ssai_versions)::int versions, pg_database_size(current_database())::float8 bytes`)[0];
+        const days = await db`select to_char(d, 'MM-DD') as day, count(c.id)::int calls from generate_series((now() at time zone 'Asia/Seoul')::date - 13, (now() at time zone 'Asia/Seoul')::date, interval '1 day') d left join ssai_calls c on (c.began at time zone 'Asia/Seoul')::date = d::date group by d order by d`;
+        const broken = await db`select s.id, s.title, sum(r.good)::int good, sum(r.failed)::int failed from ssai_runs r join ssai_skills s on s.id = r.skill where s.shared <> 'stopped' group by s.id having sum(r.failed) >= 3 and sum(r.failed) > sum(r.good)`;
+        return done({ ...n, days: all(days), broken: all(broken) });
+      }
+      case "GET /accounts": return paged(await db`select a.id, a.login, a.name, a.status, a.created, a.last, (select count(*) from ssai_owners o where o.account = a.id)::int devices, count(*) over() total from ssai_accounts a where a.login ilike ${q} or a.name ilike ${q} order by a.created desc limit 30 offset ${off}`);
+      case "GET /accounts/*": {
+        const r = (await db`select id, login, name, status, memo, created, last from ssai_accounts where id = ${uuid()}`)[0]; if (!r) throw new Stop(404, "없는 계정이에요");
+        // 통화 내용은 서버에 없고, 관리자에게는 개수만 보인다.
+        return done({ ...r, devices: all(await db`select left(id, 8) as id, model, android, app_name, seen, (select count(*) from ssai_links l where l.owner = o.id and not l.removed)::int links, (select count(*) from ssai_calls c where c.owner = o.id)::int calls from ssai_owners o where account = ${id} order by seen desc`), shares: all(await db`select id, app, goal, status, created from ssai_shares where account = ${id} order by id desc limit 20`), tickets: all(await db`select id, body, reply, created from ssai_tickets where account = ${id} order by id desc limit 10`), backup: (await db`select at, phone from ssai_backups where account = ${id}`)[0] ?? null });
+      }
+      case "PATCH /accounts/*": {
+        const b = await body(req), old = (await db`select name, status, memo from ssai_accounts where id = ${uuid()}`)[0]; if (!old) throw new Stop(404, "없는 계정이에요");
+        const v: any = { name: "name" in b ? text(b.name, 30) : old.name, status: "status" in b ? (b.status === "blocked" ? "blocked" : "active") : old.status, memo: "memo" in b ? text(b.memo, 1000) : old.memo };
+        await db`update ssai_accounts set name = ${v.name}, status = ${v.status}, memo = ${v.memo} where id = ${id}`; if (v.status === "blocked") await db`update ssai_owners set account = null where account = ${id}`;
+        await log("계정 수정", id, Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== old[k]))); return done();
+      }
+      case "POST /accounts/*/password": { const b = await body(req), r = await db`update ssai_accounts set pass = ${await Bun.password.hash(passRule(b.password))} where id = ${uuid()} returning id`; if (!r[0]) throw new Stop(404, "없는 계정이에요"); await db`update ssai_owners set account = null where account = ${id}`; await log("고객 비밀번호 재설정", id); return done(); }
+      case "POST /accounts/*/signout": await db`update ssai_owners set account = null where account = ${uuid()}`; await log("모든 기기 로그아웃", id); return done();
+      case "DELETE /accounts/*": { need("owner"); const r = (await db`delete from ssai_accounts where id = ${uuid()} returning login`)[0]; if (!r) throw new Stop(404, "없는 계정이에요"); await log("계정 삭제", r.login); return done(); }
+      case "GET /devices": return paged(await db`select left(o.id, 8) as id, o.name as shop, o.model, o.android, o.app_name, o.app_code, o.created, o.seen, o.token is not null as push, a.login, a.id as account, count(*) over() total from ssai_owners o left join ssai_accounts a on a.id = o.account where o.model ilike ${q} or a.login ilike ${q} or o.app_name ilike ${q} or o.name ilike ${q} order by o.seen desc limit 30 offset ${off}`);
+      case "GET /app": return done({ set: await settings(db), versions: all(await db`select v.*, (select count(*) from ssai_owners o where o.app_code = v.code)::int devices from ssai_versions v order by code desc`) });
+      case "PUT /app": { const b = await body(req), v = { closed: !!b.closed, closed_note: text(b.closed_note, 300), flags: Object.fromEntries(Object.keys(FLAGS).map((k) => [k, !!b.flags?.[k]])) }; await db`insert into ssai_settings values ('app', ${js(v)}::text::jsonb) on conflict (key) do update set value = excluded.value`; await log("앱 설정 변경", "", v); return done(); }
+      case "POST /versions": {
+        const b = await body(req), c = num(b.code, 1, 1e6), name = text(b.name, 40), u = link(b.url); if (!name) throw bad("버전 이름을 적어 주세요"); if (b.required && !u) throw bad("꼭 해야 하는 업데이트에는 받을 주소가 필요해요");
+        await db`insert into ssai_versions (code, name, url, note, required, shown) values (${c}, ${name}, ${u}, ${text(b.note, 1000)}, ${!!b.required}, ${b.shown !== false}) on conflict (code) do update set name = excluded.name, url = excluded.url, note = excluded.note, required = excluded.required, shown = excluded.shown`; await log("앱 버전 저장", c, { name, required: !!b.required }); return done();
+      }
+      case "DELETE /versions/*": await db`delete from ssai_versions where code = ${num(id, 1, 1e6)}`; await log("앱 버전 삭제", id); return done();
+      case "GET /notices": return done({ rows: all(await db`select * from ssai_notices order by id desc limit 100`) });
+      case "POST /notices": case "PUT /notices/*": {
+        const b = await body(req), t = text(b.title, 100), s = text(b.body, 3000), shown = b.shown !== false; if (!t) throw bad("제목을 적어 주세요");
+        if (m === "POST") await db`insert into ssai_notices (title, body, shown) values (${t}, ${s}, ${shown})`; else await db`update ssai_notices set title = ${t}, body = ${s}, shown = ${shown} where id = ${num(id, 1, 1e9)}`;
+        await log(m === "POST" ? "공지 등록" : "공지 수정", t);
+        let sent = 0;
+        if (b.push && shown) { need("owner"); slow("push", 5, 60); const to = await db`select id, token from ssai_owners where token is not null and app_code >= 20`; for (let i = 0; i < to.length; i += 20) sent += (await Promise.all(to.slice(i, i + 20).map((o: any) => push(o.id, o.token, { type: "notice", title: t.slice(0, 100), text: s.slice(0, 300) }, 86400)))).filter(Boolean).length; await log("공지 알림 보냄", t, { sent }); }
+        return done({ sent });
+      }
+      case "DELETE /notices/*": await db`delete from ssai_notices where id = ${num(id, 1, 1e9)}`; await log("공지 삭제", id); return done();
+      case "GET /tickets": return done({ rows: all(await db`select t.id, t.body, t.reply, t.app_name, t.created, t.replied, t.account, a.login, a.name, o.model from ssai_tickets t join ssai_owners o on o.id = t.owner left join ssai_accounts a on a.id = t.account order by (t.replied is null) desc, t.id desc limit 100`) });
+      case "PUT /tickets/*": { const t = text((await body(req)).reply, 2000); if (!t) throw bad("답변을 적어 주세요"); await db`update ssai_tickets set reply = ${t}, replied = now() where id = ${num(id, 1, 1e9)}`; await log("문의 답변", id); return done(); }
+      case "GET /errors": return paged(await db`select id, app_name, phone, message, stack, created, count(*) over() total from ssai_errors where message ilike ${q} or app_name ilike ${q} or phone ilike ${q} order by id desc limit 30 offset ${off}`);
+      // 스킬
+      case "GET /skills": return done({ apps: all(await db`select p.*, (select count(*) from ssai_skills s where s.app = p.id)::int skills from ssai_apps p order by name`), rows: all(await db`select s.id, s.place, s.category, s.app, p.name as app_name, p.package, s.title, s.goal, s.answer, s.shared, s.file <> '' as has, s.edited, coalesce(sum(r.good), 0)::int good, coalesce(sum(r.failed), 0)::int failed from ssai_skills s join ssai_apps p on p.id = s.app left join ssai_runs r on r.skill = s.id group by s.id, p.id order by s.place, s.id`) });
+      case "GET /skills/*": { const s = (await db`select * from ssai_skills where id = ${id}`)[0]; if (!s) throw new Stop(404, "없는 스킬이에요"); return done({ ...s, used: await usedBy(db, id), runs: all(await db`select app_version, phone, good, failed, stuck, at from ssai_runs where skill = ${id} order by at desc limit 50`) }); }
+      case "POST /skills": case "PUT /skills/*": {
+        const b = await body(req), sid = m === "POST" ? slug(b.id) : id, old = (await db`select goal, app, shared, file from ssai_skills where id = ${sid}`)[0];
+        if (m === "POST" ? old : !old) throw new Stop(m === "POST" ? 409 : 404, m === "POST" ? "이미 있는 번호예요" : "없는 스킬이에요");
+        const v = { category: text(b.category, 20), app: text(b.app, 40), title: text(b.title, 60), goal: text(b.goal, 300), answer: !!b.answer, place: num(b.place ?? 1000, 0, 1e6) };
+        if (!v.category || !v.title || !v.goal) throw bad("분류, 이름, 할 일을 적어 주세요");
+        if (!(await db`select 1 from ssai_apps where id = ${v.app}`)[0]) throw bad("앱을 골라 주세요");
+        if (new Set(slots(v.goal)).size !== slots(v.goal).length) throw bad("같은 빈칸을 두 번 쓸 수 없어요");
+        if (old && slots(old.goal).sort().join() !== slots(v.goal).sort().join()) { const u = await usedBy(db, sid); if (u.length) throw bad("홈에서 쓰는 스킬이라 빈칸 이름을 바꿀 수 없어요. 먼저 홈의 카드에서 빼 주세요: " + u.join(", ")); }
+        // 할 일이나 앱이 달라지면 배운 순서가 맞지 않으므로 공유를 거둔다.
+        const same = old && squash(old.goal) === squash(v.goal) && old.app === v.app;
+        await db`insert into ssai_skills (id, place, category, app, title, goal, answer) values (${sid}, ${v.place}, ${v.category}, ${v.app}, ${v.title}, ${v.goal}, ${v.answer}) on conflict (id) do update set place = excluded.place, category = excluded.category, app = excluded.app, title = excluded.title, goal = excluded.goal, answer = excluded.answer, edited = now()`;
+        if (old && !same) await db`update ssai_skills set shared = 'none', file = '' where id = ${sid}`;
+        await log("스킬 저장", sid, v); changed(); return done({ unshared: !!old && !same && old.shared === "shared" });
+      }
+      case "POST /skills/*/share": {
+        const to = text((await body(req)).shared, 10), s = (await db`select file from ssai_skills where id = ${id}`)[0]; if (!s) throw new Stop(404, "없는 스킬이에요");
+        if (!["none", "shared", "stopped"].includes(to)) throw bad("상태를 확인해 주세요"); if (to === "shared" && !s.file) throw bad("아직 배운 순서가 없어요. 고객이 올린 스킬을 심사에서 공개하면 공유돼요");
+        await db`update ssai_skills set shared = ${to}, edited = now() where id = ${id}`; await log({ none: "스킬 공유 끄기", shared: "스킬 공유", stopped: "스킬 중지" }[to]!, id); changed(); return done();
+      }
+      case "DELETE /skills/*": { const u = await usedBy(db, id); if (u.length) throw bad("홈에서 쓰는 스킬이에요. 먼저 홈의 카드에서 빼 주세요: " + u.join(", ")); await db`delete from ssai_skills where id = ${id}`; await log("스킬 삭제", id); changed(); return done(); }
+      case "GET /shares": return done({ rows: all(await db`select s.id, s.app, s.package, s.goal, s.file, s.app_version, s.phone, s.status, s.note, s.skill, s.created, a.login from ssai_shares s left join ssai_accounts a on a.id = s.account order by (s.status = 'wait') desc, s.id desc limit 100`) });
+      case "POST /shares/*": {
+        const b = await body(req), s = (await db`select * from ssai_shares where id = ${num(id, 1, 1e9)}`)[0]; if (!s) throw new Stop(404, "없는 신청이에요"); if (s.status !== "wait") throw new Stop(409, "이미 처리했어요");
+        if (!b.ok) { const why = text(b.note, 300); if (!why) throw bad("돌려보내는 까닭을 적어 주세요"); await db`update ssai_shares set status = 'no', note = ${why} where id = ${s.id}`; await log("스킬 돌려보냄", s.id, { why }); return done(); }
+        inspect(s.file);
+        // 같은 앱의 같은 일은 하나로 합친다.
+        const sid = await db.begin(async (t: any) => {
+          const rows = await t`select s.id, s.goal, p.id as app, p.name, p.package from ssai_skills s join ssai_apps p on p.id = s.app`;
+          let k = rows.find((r: any) => squash(r.goal) === squash(s.goal) && (r.package ? r.package === s.package : squash(r.name) === squash(s.app))), pid = k?.app, one = k?.id;
+          if (k && !k.package) await t`update ssai_apps set package = ${s.package} where id = ${pid}`;
+          if (!k) {
+            pid = (await t`select id from ssai_apps where package = ${s.package}`)[0]?.id;
+            if (!pid) { pid = "app-" + sha(s.package).slice(0, 10); await t`insert into ssai_apps values (${pid}, ${s.app}, ${s.package}) on conflict (id) do nothing`; }
+            one = "s-" + s.id; await t`insert into ssai_skills (id, place, category, app, title, goal, answer) values (${one}, 1000, ${text(b.category, 20) || "그 밖"}, ${pid}, ${text(b.title, 60) || s.goal.slice(0, 60)}, ${s.goal}, ${JSON.parse(s.file.split("```ssai-steps")[1].split("\n```")[0]).answer === true})`;
+          }
+          await t`update ssai_skills set file = ${s.file}, shared = 'shared', edited = now() where id = ${one}`; await t`delete from ssai_runs where skill = ${one}`;
+          await t`update ssai_shares set status = 'yes', skill = ${one} where id = ${s.id}`; return one;
+        });
+        await log("스킬 공개", sid, { share: s.id }); changed(); return done({ skill: sid });
+      }
+      case "POST /apps": case "PUT /apps/*": {
+        const b = await body(req), pid = m === "POST" ? slug(b.id) : id, name = text(b.name, 40), pkg = text(b.package, 120); if (!name) throw bad("앱 이름을 적어 주세요"); if (pkg && !/^[A-Za-z]\w*(\.\w+)+$/.test(pkg)) throw bad("패키지 이름을 확인해 주세요");
+        const has = (await db`select package from ssai_apps where id = ${pid}`)[0]; if (m === "POST" ? has : !has) throw new Stop(409, m === "POST" ? "이미 있는 번호예요" : "없는 앱이에요");
+        await db`insert into ssai_apps values (${pid}, ${name}, ${pkg}) on conflict (id) do update set name = excluded.name, package = excluded.package`; await log("앱 저장", pid, { name, package: pkg }); changed(); return done();
+      }
+      case "DELETE /apps/*": { if ((await db`select 1 from ssai_skills where app = ${id} limit 1`)[0]) throw bad("이 앱을 쓰는 스킬이 있어요"); await db`delete from ssai_apps where id = ${id}`; await log("앱 삭제", id); changed(); return done(); }
+      // 홈
+      case "GET /home": return done({ rows: (await db`select id, place, kind, shown, to_char(starts, 'YYYY-MM-DD') as starts, to_char(ends, 'YYYY-MM-DD') as ends, body, edited from ssai_home order by place, id`).map((r: any) => ({ ...r, body: parse(r.body) })), skills: all(await db`select s.id, s.title, s.goal, p.name as app from ssai_skills s join ssai_apps p on p.id = s.app order by s.place, s.id`) });
+      case "POST /home/*": {
+        const ids = (await body(req)).ids; if (!Array.isArray(ids)) throw bad("순서를 확인해 주세요"); const now = (await db`select id from ssai_home`).map((r: any) => r.id);
+        if (ids.length !== now.length || new Set(ids).size !== ids.length || ids.some((x: any) => !now.includes(x))) throw new Stop(409, "다른 사람이 홈을 고쳤어요. 다시 불러와 주세요");
+        await db.begin(async (t: any) => { for (const [i, x] of ids.entries()) await t`update ssai_home set place = ${(i + 1) * 10} where id = ${x}`; }); await log("홈 순서 변경"); changed(); return done();
+      }
+      case "POST /home": case "PUT /home/*": {
+        const b = await body(req), hid = m === "POST" ? slug(b.id) : id, old = (await db`select kind from ssai_home where id = ${hid}`)[0]; if (m === "POST" ? old : !old) throw new Stop(409, m === "POST" ? "이미 있는 번호예요" : "없는 칸이에요");
+        const kind = old?.kind ?? text(b.kind, 20), v = await section(db, kind, b.body), s = day(b.starts), e = day(b.ends); if (s && e && s > e) throw bad("끝나는 날이 시작하는 날보다 빨라요");
+        if (m === "POST") await db`insert into ssai_home (id, place, kind, shown, starts, ends, body) values (${hid}, ${num(b.place ?? 5, 0, 1e6)}, ${kind}, ${b.shown !== false}, ${s}::date, ${e}::date, ${js(v)}::text::jsonb)`;
+        else await db`update ssai_home set shown = ${b.shown !== false}, starts = ${s}::date, ends = ${e}::date, body = ${js(v)}::text::jsonb, edited = now() where id = ${hid}`;
+        await log(m === "POST" ? "홈 칸 추가" : "홈 칸 수정", hid); changed(); return done();
+      }
+      case "DELETE /home/*": { if ((await db`select kind from ssai_home where id = ${id}`)[0]?.kind === "topics") throw bad("분야 칸은 지울 수 없어요. 숨기기를 써 주세요"); await db`delete from ssai_home where id = ${id}`; await log("홈 칸 삭제", id); changed(); return done(); }
+      // 채용 화면의 추천 크루
+      case "GET /sectors": return done({ rows: (await db`select * from ssai_sectors order by place, id`).map((r: any) => ({ ...r, crews: parse(r.crews) })) });
+      case "POST /sectors": case "PUT /sectors/*": {
+        const b = await body(req), name = text(b.name, 30); if (!name) throw bad("업종 이름을 적어 주세요"); const crews = (Array.isArray(b.crews) ? b.crews : []).map((c: any) => [text(c[0], 40), text(c[1], 200), text(c[2], 200)]); if (!crews.length || crews.length > 20 || crews.some((c: any) => !c[0] || !c[1])) throw bad("크루의 이름과 하는 일을 적어 주세요");
+        const v = { photo: text(b.photo, 40) || "shop", kind: text(b.kind, 20) || "매장", shown: b.shown !== false, place: num(b.place ?? 1000, 0, 1e6) }; if (!/^[a-z0-9-]+$/.test(v.photo)) throw bad("사진을 골라 주세요");
+        if (m === "POST") await db`insert into ssai_sectors (place, name, photo, kind, shown, crews) values (${v.place}, ${name}, ${v.photo}, ${v.kind}, ${v.shown}, ${js(crews)}::text::jsonb)`; else await db`update ssai_sectors set place = ${v.place}, name = ${name}, photo = ${v.photo}, kind = ${v.kind}, shown = ${v.shown}, crews = ${js(crews)}::text::jsonb where id = ${num(id, 1, 1e9)}`;
+        await log("추천 크루 저장", name); changed(); return done();
+      }
+      case "DELETE /sectors/*": await db`delete from ssai_sectors where id = ${num(id, 1, 1e9)}`; await log("추천 크루 삭제", id); changed(); return done();
+      case "GET /admins": return done({ rows: all(await db`select id, login, role, created, last from ssai_admins order by id`) });
+      case "POST /admins": { need("owner"); const b = await body(req), login = loginRule(b.login), role = b.role in RANK ? b.role : "viewer"; const r = await db`insert into ssai_admins (login, pass, role) values (${login}, ${await Bun.password.hash(passRule(b.password))}, ${role}) on conflict (login) do nothing returning id`; if (!r[0]) throw new Stop(409, "이미 있는 아이디예요"); await log("관리자 추가", login, { role }); return done(); }
+      case "DELETE /admins/*": { need("owner"); const n = num(id, 1, 1e9); if (n === a.id) throw bad("내 계정은 지울 수 없어요"); const r = (await db`delete from ssai_admins where id = ${n} returning login`)[0]; await log("관리자 삭제", r?.login ?? id); return done(); }
+      case "GET /audit": return paged(await db`select *, count(*) over() total from ssai_audit where admin ilike ${q} or action ilike ${q} or target ilike ${q} order by id desc limit 30 offset ${off}`);
+    }
+    throw new Stop(404, "없는 주소예요");
+  }
+  const guard = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: https:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", "x-frame-options": "DENY" };
+  function show(req: Request, path: string) { const r = send(req, ADMIN[path]); for (const [k, v] of Object.entries(guard)) r.headers.set(k, v); return r; }
+  /** 약속한 거절은 이유와 함께, 나머지 오류는 이유를 숨기고 알린다. */
+  const safe = async (run: () => Promise<Response>) => { try { return await run(); } catch (e: any) { if (e instanceof Stop) return json({ error: e.message }, e.status); console.error("관리 오류:", e.message); return json({ error: "잠깐 문제가 생겼어요" }, 500); } };
+  return { tables, mine, app: (...x: Parameters<typeof app>) => safe(() => app(...x)), admin: (...x: Parameters<typeof admin>) => safe(() => admin(...x)), pages: ADMIN, show, tidy: (db: any) => db`delete from ssai_errors where created < now() - interval '90 days'` };
+})();
+
 // ---- 홈: 무엇을 어떤 모양으로 몇 번째에 보일지, 누르면 어떤 스킬로 이어질지, 그 스킬이 공유되어 있는지를 DB가 정한다. ----
 // 앱은 GET /ssai/home 으로 받아 그대로 그린다. 첫 내용은 앱에 예비로 든 것과 같은 home.json 이고, 표가 비어 있을 때만 넣는다.
 const SEED: any = JSON.parse(gunzipSync(Buffer.from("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", "base64")).toString());
@@ -26,6 +372,12 @@ const ssaiHome = (() => {
     // shared: none 아직 없음, shared 공유됨(file 을 내려준다), stopped 문제가 있어 멈춤
     await db`create table if not exists ssai_skills (id text primary key, place int not null default 0, category text not null, app text not null references ssai_apps(id), title text not null, goal text not null, answer boolean not null default true, shared text not null default 'none' check (shared in ('none', 'shared', 'stopped')), file text not null default '', edited timestamptz not null default now())`;
     await db`create table if not exists ssai_home (id text primary key, place int not null, kind text not null, shown boolean not null default true, starts date, ends date, body jsonb not null, edited timestamptz not null default now())`;
+    // 채용 화면의 추천 크루: 업종마다 [이름, 하는 일, 찾는 말]
+    await db`create table if not exists ssai_sectors (id serial primary key, place int not null, name text not null, photo text not null, kind text not null, shown boolean not null default true, crews jsonb not null)`;
+    await db.begin(async (t: any) => {
+      await t`lock table ssai_sectors in exclusive mode`;
+      if (!Number((await t`select count(*) as n from ssai_sectors`)[0].n)) for (const [i, [name, photo, kind, crews]] of SECTORS.entries()) await t`insert into ssai_sectors (place, name, photo, kind, crews) values (${(i + 1) * 10}, ${name}, ${photo}, ${kind}, ${JSON.stringify(crews)}::text::jsonb)`;
+    });
     await db.begin(async (t: any) => {
       await t`lock table ssai_home in exclusive mode`;
       if (Number((await t`select count(*) as n from ssai_home`)[0].n)) return;
@@ -39,7 +391,8 @@ const ssaiHome = (() => {
     const apps = await db`select id, name, package from ssai_apps order by id`;
     const skills = await db`select id, category, app, title, goal, answer, shared, extract(epoch from edited)::bigint as edited from ssai_skills order by place, id`;
     const rows = await db`select id, kind, body from ssai_home where shown and (starts is null or starts <= (now() at time zone 'Asia/Seoul')::date) and (ends is null or ends >= (now() at time zone 'Asia/Seoul')::date) order by place, id`;
-    const doc = { apps: apps.map((a: any) => ({ ...a })), skills: skills.map((s: any) => ({ ...s, edited: Number(s.edited) })), sections: rows.map((r: any) => ({ id: r.id, kind: r.kind, ...parse(r.body) })) };
+    const sectors = await db`select name, photo, kind, crews from ssai_sectors where shown order by place, id`;
+    const doc = { apps: apps.map((a: any) => ({ ...a })), skills: skills.map((s: any) => ({ ...s, edited: Number(s.edited) })), sections: rows.map((r: any) => ({ id: r.id, kind: r.kind, ...parse(r.body) })), sectors: sectors.map((s: any) => [s.name, s.photo, s.kind, parse(s.crews)]) };
     const p = page(JSON.stringify(doc), "application/json; charset=utf-8");
     kept = { until: Date.now() + Number(env.SSAI_HOME_KEEP_MS ?? 20_000), page: p };
     return p;
@@ -48,7 +401,7 @@ const ssaiHome = (() => {
     const r = (await db`select file from ssai_skills where id = ${id} and shared = 'shared' and file <> ''`)[0];
     return r ? new Response(r.file, { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff" } }) : json({ error: "not shared" }, 404);
   }
-  return { tables, make, file };
+  return { tables, make, file, fresh: () => { kept = null; } };
 })();
 
 // ---- SSAI: 내 링크로 걸려 오는 영상 상담 ----
@@ -87,6 +440,7 @@ const ssai = (() => {
       await db`create index if not exists ssai_calls_owner on ssai_calls(owner, edited)`;
       await db`create table if not exists ssai_server (id int primary key, secret text not null, public text not null)`;
       await ssaiHome.tables(db);
+      await ssaiManage.tables(db);
       await own_key();
       // 서버가 다시 시작되면 울리던 전화는 끝난 것이다.
       await db`update ssai_calls set state = case state when 'ringing' then 'missed' else 'ended' end, ended = now(), edited = now() where state in ('ringing', 'answered')`;
@@ -280,7 +634,7 @@ const ssai = (() => {
   }
 
   return {
-    ready, state: async () => ({ db: await ready(), push: await pushReady(), calls: calls.size }),
+    ready, tidy: () => { if (made) ssaiManage.tidy(db).catch(() => {}); }, state: async () => ({ db: await ready(), push: await pushReady(), calls: calls.size }),
     async fetch(req: Request, path: string, server: any): Promise<Response | undefined> {
       if (path === "/ssai/ws") return server.upgrade(req, { data: { code: "", ssai: true } as any }) ? undefined : new Response("websocket only", { status: 426 });
       if (path === "/ssai/link.js") return send(req, LINK_JS);
@@ -292,6 +646,13 @@ const ssai = (() => {
         if (path === "/ssai/call" && req.method === "POST") { if (many(req, server, "c", 6)) return json({ error: "wait" }, 429); const b = await read(req); return b ? await dial(b) : json({ error: "bad request" }, 400); }
         if (path === "/ssai/message" && req.method === "POST") { if (many(req, server, "m", 5)) return json({ error: "wait" }, 429); const b = await read(req); return b ? await leave(b) : json({ error: "bad request" }, 400); }
         if (path === "/ssai/home" && req.method === "GET") return many(req, server, "h", 60) ? json({ error: "wait" }, 429) : send(req, await ssaiHome.make(db));
+        const ip = req.headers.get("x-real-ip") ?? server.requestIP(req)?.address ?? "";
+        if (path.startsWith("/admin/api/")) return many(req, server, "a", 300) ? json({ error: "잠시 후 다시 시도해 주세요" }, 429) : await ssaiManage.admin(db, req, new URL(req.url), ip, push, ssaiHome.fresh);
+        if (ssaiManage.mine.has(path)) {
+          const id = ownerId((req.headers.get("authorization") ?? "").replace(/^Bearer /, ""));
+          if (!id) return json({ error: "auth" }, 401);
+          return many(req, server, "p", 120) ? json({ error: "잠시 후 다시 시도해 주세요" }, 429) : await ssaiManage.app(db, req, path, id, ip);
+        }
         const skill = path.match(/^\/ssai\/skills\/([a-z0-9-]{1,40})$/);
         if (skill && req.method === "GET") return many(req, server, "h", 60) ? json({ error: "wait" }, 429) : await ssaiHome.file(db, skill[1]);
         if (many(req, server, "o", 120)) return json({ error: "wait" }, 429);
@@ -347,11 +708,13 @@ const server = Bun.serve({
   port: Number(env.PORT ?? 3000),
   hostname: "0.0.0.0",
   idleTimeout: 60,
-  maxRequestBodySize: 128 * 1024,
+  maxRequestBodySize: 2_100_000,
   async fetch(req, server) {
-    const path = new URL(req.url).pathname;
+    const path = new URL(req.url).pathname.replace(/(.)\/+$/, "$1");
     if (path === "/health") return json({ ok: true, ssai: await ssai.state() });
-    if (path.startsWith("/ssai/") || path.startsWith("/v/")) return ssai.fetch(req, path, server);
+    if (path === "/") return new Response(null, { status: 302, headers: { location: "/admin" } });
+    if (ssaiManage.pages[path] && req.method === "GET") return ssaiManage.show(req, path);
+    if (path.startsWith("/admin/api/") || path.startsWith("/ssai/") || path.startsWith("/v/")) return ssai.fetch(req, path, server);
     return json({ error: "not found" }, 404);
   },
   websocket: {
@@ -364,3 +727,4 @@ const server = Bun.serve({
 });
 console.log("SSAI 서버 시작 :" + server.port);
 ssai.ready();
+setInterval(() => ssai.tidy(), 6 * 3600_000);
