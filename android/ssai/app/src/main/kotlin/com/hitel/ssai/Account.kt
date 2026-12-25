@@ -30,7 +30,7 @@ import java.util.concurrent.Executors
 
 data class Account(val login:String="",val name:String="")
 data class AppUpdate(val code:Int=0,val name:String="",val url:String="",val note:String="",val required:Boolean=false)
-data class Ask(val id:Int=0,val body:String="",val reply:String="",val at:Long=0)
+data class Inquiry(val id:Int=0,val body:String="",val reply:String="",val at:Long=0)
 data class SharedSkill(val id:Int=0,val app:String="",val goal:String="",val status:String="",val note:String=""){val said get()=when(status){"yes"->"공개됨";"no"->"돌려받음"+(if(note.isBlank())"" else " · "+note);else->"확인을 기다리는 중"}}
 
 /** What the desk says about this phone. Everything the phone does by itself goes on without it. */
@@ -135,7 +135,7 @@ internal object Desk {
 
     // ---- Asking and sharing ----
     fun ask(c:Context,text:String,done:(String)->Unit)=work(c,{_:Boolean?,why->done(why)}){LinkCenter.api(c,"POST","/ssai/tickets",mapOf("body" to text));true}
-    fun asks(c:Context,done:(List<Ask>)->Unit)=work(c,{r:List<Ask>?,_->done(r.orEmpty())}){LinkCenter.api(c,"GET","/ssai/tickets").getAsJsonArray("rows").map{gson.fromJson(it,Ask::class.java)}}
+    fun asks(c:Context,done:(List<Inquiry>)->Unit)=work(c,{r:List<Inquiry>?,_->done(r.orEmpty())}){LinkCenter.api(c,"GET","/ssai/tickets").getAsJsonArray("rows").map{gson.fromJson(it,Inquiry::class.java)}}
     fun shares(c:Context,done:(List<SharedSkill>)->Unit)=work(c,{r:List<SharedSkill>?,_->done(r.orEmpty())}){LinkCenter.api(c,"GET","/ssai/skills/mine").getAsJsonArray("rows").map{gson.fromJson(it,SharedSkill::class.java)}}
     /** What would be sent: the steps, without the sentences the owner said, which can hold names and places. */
     internal fun clean(s:Skill)=SkillFile.write(s.copy(phrases=s.phrases.filter{AppTalk.slots(it).toSet()==s.slots.toSet()&&s.slots.isNotEmpty()}.takeLast(3)))
@@ -239,7 +239,7 @@ internal object Desk {
 }
 @Composable internal fun AskBlock(notify:(String)->Unit){
     val c=LocalContext.current
-    var text by remember{mutableStateOf("")};var past by remember{mutableStateOf<List<Ask>>(emptyList())}
+    var text by remember{mutableStateOf("")};var past by remember{mutableStateOf<List<Inquiry>>(emptyList())}
     LaunchedEffect(Unit){Desk.asks(c){past=it}}
     DeskHeading("문의하기")
     if(Desk.on("ask")){

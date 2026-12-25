@@ -59,7 +59,7 @@ internal data class HomeDoc(val skills:List<HomeSkill> = emptyList(),val section
             val skills=o.list("skills").mapNotNull{s->val app=apps[s.text("app")]
                 if(app==null||s.text("id").isBlank()||s.text("goal").isBlank())null else HomeSkill(s.text("id"),s.text("category"),app.first,app.second,s.text("title"),s.text("goal"),s.flag("answer"),s.text("shared").ifBlank{"none"},s.number("edited"))}
             val sections=o.list("sections").mapNotNull{runCatching{section(it)}.onFailure{e->Log.w("HomeFeed","section",e)}.getOrNull()}.filter{it.id.isNotBlank()&&it.kind in kinds}.distinctBy{it.id}
-            val sectors=o.get("sectors")?.takeIf{it.isJsonArray}?.asJsonArray.orEmpty().mapNotNull{runCatching{Sector.read(it.asJsonArray)}.getOrNull()}.filter{it.templates.isNotEmpty()}
+            val sectors=o.get("sectors")?.takeIf{it.isJsonArray}?.asJsonArray?.toList().orEmpty().mapNotNull{runCatching{Sector.read(it.asJsonArray)}.getOrNull()}.filter{it.templates.isNotEmpty()}
             return HomeDoc(skills,sections,sectors)
         }
         val kinds=setOf("topics","shortcuts","recent","shared","photos","compare","heading","hero","rows","people","near","snaps","tiles","watch","mine","directory")
