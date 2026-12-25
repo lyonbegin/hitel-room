@@ -29,7 +29,7 @@ class DeskTest {
     private fun tap(text:String)=compose.onAllNodesWithText(text).onFirst().performScrollTo().performClick()
     private fun keys(){compose.runOnUiThread{(compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)};compose.waitForIdle();Thread.sleep(900);until("not busy",false){!Desk.busy}}
     /** Messages at the bottom would take a tap meant for a button under them. */
-    private fun quiet()=until("messages gone",false){listOf("가입했습니다.","서버에 보관했습니다.","가져왔습니다.","보냈습니다.").all{compose.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()}}
+    private fun quiet()=compose.waitUntil(40000){listOf("가입했습니다.","서버에 보관했습니다.","가져왔습니다.","보냈습니다.").all{compose.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()}}
     private fun back()=compose.onNodeWithContentDescription("뒤로").performClick()
     private fun clear(){main{HomeFeed.reset(c)};Desk.forget(c);SkillBook.skills.forEach{SkillBook.forget(it.id)};c.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).edit().clear().commit()}
     @After fun tidy(){LinkCenter.relay=home;main{clearLater()}}
