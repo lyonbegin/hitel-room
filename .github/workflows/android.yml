@@ -44,6 +44,7 @@ jobs:
         with: { name: emu, path: apk }
       - run: |
           set -euo pipefail
+          pip install -q pillow
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
           curl -fL --retry 3 -o gemma.litertlm "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm?download=true"
           test "$(stat -c %s gemma.litertlm)" = 2588147712
