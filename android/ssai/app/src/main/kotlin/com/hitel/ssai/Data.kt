@@ -52,16 +52,12 @@ class SsaiStore private constructor(private val context: Context) {
     fun export():String=com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(state)
     fun reset(){CallCenter.setLive(context,false);update{Move.up(AppState())};java.io.File(context.filesDir,"ssai-photos").deleteRecursively()}
 }
-data class Topic(val name:String,val photo:String,val icon:String,val prompts:List<String>)
-data class Task(val topic:String,val icon:String,val name:String,val prompt:String,val follow:String)
 data class CrewTemplate(val name:String,val work:String,val keywords:String,val kind:String,val photo:String)
 data class Sector(val name:String,val templates:List<CrewTemplate>)
 class Catalog(context: Context) {
     private val data=JsonParser.parseString(context.assets.open("catalog.json").bufferedReader().use{it.readText()}).asJsonObject
-    val topics=data.getAsJsonArray("examples").map{ e->val a=e.asJsonArray;Topic(a[0].asString,a[1].asString,a[2].asString,a[3].asJsonArray.map{it.asString})}
     val sectors=data.getAsJsonArray("sectors").map{ e->val a=e.asJsonArray
         Sector(a[0].asString,a[3].asJsonArray.map{row->val t=row.asJsonArray;CrewTemplate(t[0].asString,t[1].asString,t[2].asString,a[2].asString,a[1].asString)})}
-    val tasks=data.getAsJsonArray("tasks").map{ e->val a=e.asJsonArray;Task(a[0].asString,a[1].asString,a[2].asString,a[3].asString,a[4].asString)}
 }
 val publicContacts=listOf(Contact("gangseo","서울 강서구청","02-2600-6114","https://www.gangseo.seoul.kr/index"),Contact("ewha","이대서울병원","1522-7000","https://seoul.eumc.ac.kr/guide/reservationInfo.do"))
 val sampleProfiles=listOf(

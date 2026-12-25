@@ -2,8 +2,9 @@ import json
 from pathlib import Path
 root=Path(__file__).parent
 cat=json.loads((root/'app/src/main/assets/catalog.json').read_text())
-assert len(cat['tasks'])==24
-assert len(cat['examples'])==17 and sum(len(x[3]) for x in cat['examples'])==102
+home=json.loads((root/'app/src/main/assets/home.json').read_text())
+topics=home['sections'][0]['topics']
+assert len(topics)==17 and sum(len(t['items']) for t in topics)==102
 assert len(cat['sectors'])==12 and sum(len(x[3]) for x in cat['sectors'])==29
 sources=list((root/'app/src/main/kotlin').rglob('*.kt'))
 assert len(sources)>=6
@@ -17,7 +18,7 @@ service=(root/'app/src/main/java/com/aicallagent/app/CallAccessibilityService.ja
 assert 'WordChain' not in service and 'CallHost' in service
 assert (root/'third_party/AICallAgent/LICENSE').is_file() and (root/'third_party/PokeClaw/LICENSE').is_file()
 assert 'workInApps' in service and text.count('AccessibilityService()')==0, 'one accessibility service only'
-print('PASS: 24 tasks, 17 topics, 102 prompts, 12 sectors/29 crew templates, native sources, no JS/WebView')
+print('PASS: 17 topics, 102 prompts, 12 sectors/29 crew templates, native sources, no JS/WebView')
 
 main=(root/'app/src/main/kotlin/com/hitel/ssai/MainActivity.kt').read_text()
 backend=(root/'app/src/main/kotlin/com/hitel/ssai/OpenAiChatBackend.kt').read_text()

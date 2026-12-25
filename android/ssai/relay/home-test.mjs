@@ -1,0 +1,21 @@
+// The home comes from the tables: seeded once, changed in the database, seen by the app.
+import { spawn } from 'node:child_process'; import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs';
+const DB = process.env.DB ?? 'postgres://postgres@127.0.0.1:5544/postgres', PORT = 4810, U = 'http://localhost:' + PORT, sleep = (n) => new Promise((r) => setTimeout(r, n));
+const sql = (q) => execFileSync('psql', [DB, '-Atc', q]).toString().trim(); let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, x); };
+const boot = async () => { const p = spawn('bun', [new URL('server.tsx', import.meta.url).pathname], { env: { ...process.env, PORT, SSAI_DATABASE_URL: DB, SSAI_RELAY: 'http://localhost:1', SSAI_HOME_KEEP_MS: '0' }, stdio: ['ignore', 'inherit', 'inherit'] }); for (let i = 0; i < 60; i++) { try { if ((await fetch(U + '/ssai/home')).ok) break; } catch {} await sleep(100); } return p; };
+const get = async (h = {}) => { const r = await fetch(U + '/ssai/home', { headers: h }); return { code: r.status, tag: r.headers.get('etag'), doc: r.status === 200 ? await r.json() : null }; };
+sql('drop table if exists ssai_home, ssai_skills, ssai_apps'); const seed = JSON.parse(readFileSync(new URL('../app/src/main/assets/home.json', import.meta.url)));
+let p = await boot(), a = await get();
+const same = (x, y) => JSON.stringify(sort(x)) === JSON.stringify(sort(y)), sort = (v) => (Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v);
+check('첫 내용은 지금 홈 그대로', same(a.doc.sections, seed.sections), a.doc.sections.length + '칸'); check('스킬은 아직 공유 전', a.doc.skills.length === seed.skills.length && a.doc.skills.every((s) => s.shared === 'none'));
+check('바뀌지 않으면 다시 보내지 않음', (await get({ 'if-none-match': a.tag })).code === 304);
+sql(`update ssai_home set shown=false where id='snap'`); sql(`update ssai_home set place=5 where id='compare'`); sql(`update ssai_home set body=jsonb_set(body,'{title}','"연말 비교"') where id='compare'`);
+sql(`insert into ssai_home(id,place,kind,body,starts,ends) values ('old',1,'heading','{"title":"지난 시즌"}','2020-01-01','2020-02-01'),('now',1,'heading','{"title":"시즌"}','2020-01-01','2099-01-01'),('later',1,'heading','{"title":"다음"}','2099-01-01',null)`);
+let b = (await get({ 'if-none-match': a.tag })).doc; const ids = b.sections.map((s) => s.id);
+check('DB에서 숨기고 옮기고 고치면 바로 반영', !ids.includes('snap') && ids.indexOf('compare') < ids.indexOf('topics') && b.sections.find((s) => s.id === 'compare').title === '연말 비교'); check('시즌은 기간 안에서만', ids.includes('now') && !ids.includes('old') && !ids.includes('later'));
+check('공유 전 스킬은 파일이 없음', (await fetch(U + '/ssai/skills/taxi')).status === 404);
+sql(`update ssai_skills set shared='shared', file='---\nname: x' where id='taxi'`); const f = await fetch(U + '/ssai/skills/taxi'); check('공유하면 상태와 파일이 나옴', f.status === 200 && (await f.text()).startsWith('---') && (await get()).doc.skills.find((s) => s.id === 'taxi').shared === 'shared');
+sql(`update ssai_skills set shared='stopped' where id='taxi'`); check('멈추면 못 받음', (await fetch(U + '/ssai/skills/taxi')).status === 404);
+p.kill(); await sleep(300); p = await boot(); b = (await get()).doc; check('다시 켜도 고친 것을 덮어쓰지 않음', b.sections.find((s) => s.id === 'compare').title === '연말 비교' && !b.sections.some((s) => s.id === 'snap'));
+check('다른 표는 그대로', Number(sql(`select count(*) from information_schema.tables where table_name in ('ssai_owners','ssai_links','ssai_calls','ssai_server')`)) === 4);
+p.kill(); console.log(bad ? bad + ' failed' : 'ALL OK'); process.exit(bad ? 1 : 0);

@@ -115,5 +115,5 @@ internal class SsaiViewModel(application:Application):AndroidViewModel(applicati
     val store=SsaiStore.get(application).also{it.reload()}
     val catalog=Catalog(application)
     val replies=ReplyController(store,SsaiBackends.create(application),viewModelScope)
-    init{CallCenter.start(application);AppCenter.start(application)}
+    init{HomeFeed.start(application);CallCenter.start(application);AppCenter.start(application)}
 }

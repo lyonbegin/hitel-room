@@ -33,6 +33,7 @@ const ssai = (() => {
       await db`create table if not exists ssai_calls (id text primary key, link text not null references ssai_links(code) on delete cascade, owner text not null references ssai_owners(id) on delete cascade, key text not null, lang text not null default 'ko', state text not null default 'ringing', contact text not null default '', message text not null default '', began timestamptz not null default now(), answered timestamptz, ended timestamptz, edited timestamptz not null default now())`;
       await db`create index if not exists ssai_calls_owner on ssai_calls(owner, edited)`;
       await db`create table if not exists ssai_server (id int primary key, secret text not null, public text not null)`;
+      await ssaiHome.tables(db);
       await own_key();
       // 서버가 다시 시작되면 울리던 전화는 끝난 것이다.
       await db`update ssai_calls set state = case state when 'ringing' then 'missed' else 'ended' end, ended = now(), edited = now() where state in ('ringing', 'answered')`;
@@ -237,6 +238,9 @@ const ssai = (() => {
         if (m) return many(req, server, "v", 60) ? json({ error: "busy" }, 429) : await show(req, m[1]);
         if (path === "/ssai/call" && req.method === "POST") { if (many(req, server, "c", 6)) return json({ error: "wait" }, 429); const b = await read(req); return b ? await dial(b) : json({ error: "bad request" }, 400); }
         if (path === "/ssai/message" && req.method === "POST") { if (many(req, server, "m", 5)) return json({ error: "wait" }, 429); const b = await read(req); return b ? await leave(b) : json({ error: "bad request" }, 400); }
+        if (path === "/ssai/home" && req.method === "GET") return many(req, server, "h", 60) ? json({ error: "wait" }, 429) : send(req, await ssaiHome.make(db));
+        const skill = path.match(/^\/ssai\/skills\/([a-z0-9-]{1,40})$/);
+        if (skill && req.method === "GET") return many(req, server, "h", 60) ? json({ error: "wait" }, 429) : await ssaiHome.file(db, skill[1]);
         if (many(req, server, "o", 120)) return json({ error: "wait" }, 429);
         return await own(req, path);
       } catch (e: any) { console.error("SSAI 오류:", e.message); return json({ error: "server" }, 500); }

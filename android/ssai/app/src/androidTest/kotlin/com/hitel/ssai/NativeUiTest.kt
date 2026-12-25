@@ -123,15 +123,14 @@ class NativeUiTest {
         val list=compose.onNodeWithTag("home-list")
         listOf("여러 앱을 한 번에","AI 상담사 만나기","사진 한 장으로 물어보세요","나를 대신하는 AI","기기 연결 상태").forEachIndexed{i,t->list.performScrollToNode(hasText(t));capture("web-home-"+(i+2))}
         list.performScrollToNode(hasText("대신 전화"));compose.onAllNodesWithText("배달").onLast().performClick()
-        compose.waitUntil(10000){store.state.chats.any{it.task?.key=="meal"}};capture("web-home-meal");compose.onNodeWithTag("nav-home").performClick()
+        compose.waitUntil(10000){store.state.chats.any{it.job?.app=="배달의민족"&&it.jobs?.map{j->j.app}==listOf("요기요")}};capture("web-home-meal");compose.onNodeWithTag("nav-home").performClick()
         // A heading can come to rest at the bottom edge; lift it so that the cards under it can be touched.
         fun reveal(heading:String){
             list.performScrollToNode(hasText("대신 전화"));list.performScrollToNode(hasText(heading))
             list.performTouchInput{swipe(Offset(width/2f,height*.75f),Offset(width/2f,height*.4f),1000)};compose.waitForIdle()
         }
         reveal("여러 앱을 한 번에");compose.onNodeWithText("무선 헤드폰 최저가").performClick()
-        compose.waitUntil(10000){store.state.chats.any{it.task?.key=="shop"}};capture("web-home-shop")
-        compose.onNodeWithText("빠른 순").performScrollTo().performClick();compose.waitUntil(5000){store.state.chats.any{it.task?.key=="shop"&&it.task!!.other}}
+        compose.waitUntil(10000){store.state.chats.any{it.job?.app=="G마켓"&&it.job!!.values["상품"]=="무선 헤드폰"}};compose.onNodeWithTag("job-card").assertExists();capture("web-home-shop")
         compose.onNodeWithTag("nav-home").performClick()
         reveal("AI 상담사 만나기");compose.onAllNodesWithText("강남점 예약 AI").onFirst().performClick()
         compose.waitUntil(10000){store.state.chats.any{it.task?.key=="ai"}};capture("web-home-advisor");compose.onNodeWithTag("nav-home").performClick()
@@ -342,29 +341,13 @@ class NativeUiTest {
         compose.onNodeWithText("무엇을 물어볼까요?",substring=true).assertExists()
     }
 
-    /** Looking for work the way the home asks for it: compare, sort, choose, undo, choose again, try the approval. */
-    @Test fun jobsAreComparedAndChosen(){
-        compose.onNodeWithTag("nav-chatList").performClick()
-        compose.onNodeWithTag("chat-input").performTextInput("강서구에서 오전 3시간 일할 곳 찾아줘")
-        compose.onNodeWithContentDescription("전송").performClick()
-        compose.activity.runOnUiThread {
-            val imm=compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-            imm.hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)
-        }
-        capture("action-jobs")
-        compose.onNodeWithText("가까운 순").performScrollTo().performClick()
-        compose.onNodeWithText("화곡 꽃집").performScrollTo()
-        capture("action-work")
-        compose.onNodeWithText("화곡 꽃집").performClick()
-        compose.onNodeWithText("선택 취소").performScrollTo().performClick()
-        compose.onNodeWithText("화곡 꽃집").performScrollTo().performClick()
-        compose.onNodeWithText("승인 체험").performScrollTo().performClick()
-        compose.onNodeWithText("체험 완료").performScrollTo().assertExists()
-        capture("action-approved")
-        compose.onNodeWithContentDescription("새 대화").performClick()
-        compose.onNodeWithTag("thread-list").performClick()
-        compose.onNodeWithText("강서구에서 오전 3시간 일할 곳 찾아줘").performClick()
-        compose.onNodeWithText("체험 완료").performScrollTo().assertExists()
+    /** The same words typed by hand reach the same skills as the card on the home. */
+    @Test fun jobsAreLookedUpInTheApps(){
+        compose.onNodeWithTag("home-input").performTextInput("강서구에서 오전 3시간 일할 곳 찾아줘")
+        compose.onNodeWithContentDescription("액션 보내기").performClick()
+        compose.waitUntil(10000){store.state.chats.any{it.job?.app=="알바몬"&&it.jobs?.singleOrNull()?.app=="당근"}}
+        compose.onNodeWithTag("job-card").assertExists();capture("action-jobs")
+        compose.onNodeWithText("화곡 꽃집").assertDoesNotExist()
     }
 
     @Test fun createFromReceive(){

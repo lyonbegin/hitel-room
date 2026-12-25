@@ -39,36 +39,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-/** The twelve banner stories of the web home: topic, title, button. */
-private val features=listOf(
-    Triple(0,"오전 세 시간,\n나에게 맞는 일자리","구직 앱 6곳 비교"),
-    Triple(3,"같은 헤드폰,\n어디가 제일 쌀까?","배송비까지 비교"),
-    Triple(4,"마곡역 근처,\n한 달에 얼마 들까?","관리비까지 비교"),
-    Triple(2,"치킨 한 마리,\n배달비까지 얼마지?","배달 앱 비교"),
-    Triple(1,"마곡역에서\n김포공항까지","택시 요금 비교"),
-    Triple(5,"병원 예약,\n어디로 전화하지?","예약 문의"),
-    Triple(6,"주말에 제주로\n떠나 볼까?","항공권 알아보기"),
-    Triple(10,"이사 가기 전,\n청소부터 알아볼까?","견적 비교"),
-    Triple(8,"우리 동네 영어 학원,\n수강료가 궁금해","수업 알아보기"),
-    Triple(11,"목적지 근처,\n주차는 어디에?","주차 요금 비교"),
-    Triple(15,"단체석이 있는지\n대신 물어봐 줘","전화 문의"),
-    Triple(16,"새 일자리가 뜨면\n다시 확인해 줘","관심 조건 저장"))
-
 private val languages=listOf("한국어","English","Tiếng Việt")
 
-@Composable fun HomeScreen(state:AppState,catalog:Catalog,nav:Navigation,openChat:(String)->Unit,startAction:(Chat)->Unit){
+@Composable fun HomeScreen(state:AppState,nav:Navigation,openChat:(String)->Unit,openJobs:(String,List<AppJob>)->Unit,startAction:(Chat)->Unit){
     var q by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableIntStateOf(-1)}
     var sheet by rememberSaveable{mutableStateOf("")}
     var lang by rememberSaveable(state.language){mutableIntStateOf(languages.indexOf(state.language).coerceAtLeast(0))}
     fun t(ko:String,en:String,vi:String)=when(lang){1->en;2->vi;else->ko}
     val context=LocalContext.current
+    // What stands on the home is the server's; what it stands next to, the chats and the crews, is this phone's.
+    val doc=HomeFeed.doc
+    LaunchedEffect(Unit){while(true){HomeFeed.refresh(context);kotlinx.coroutines.delay(300_000)}}
+    val topic=doc.topics.getOrNull(category)
     val kind=VoicePrefs.tts(context)
     val mouth=remember(kind){Mouths.create(context,kind)}
     var reading by remember{mutableStateOf(false)}
     DisposableEffect(mouth){onDispose{mouth.close()}}
     val list=rememberLazyListState()
     val scope=rememberCoroutineScope()
+    val hour=koreaNow().hour
+    val sections=doc.sections.filter{it.on(lang,hour)&&when(it.kind){
+        "recent"->state.chats.any{c->c.turns.isNotEmpty()}
+        "shared"->doc.skills.any{s->s.shared=="shared"&&!HomeFeed.mine(s)}
+        else->true
+    }&&(topic==null||it.kind !in listOf("shortcuts","recent","shared","photos","compare")&&it.id!="call-heading")}
     // Jumps leave room for the composer that stays at the top.
     val underComposer=-with(androidx.compose.ui.platform.LocalDensity.current){83.dp.roundToPx()}
     val width=LocalConfiguration.current.screenWidthDp.coerceAtMost(480)
@@ -76,7 +71,6 @@ private val languages=listOf("한국어","English","Tiếng Việt")
     val vw={percent:Float,min:Float,max:Float->(width*percent/100f).coerceIn(min,max)}
 
     fun photo(prompt:String){startAction(Chat(title=prompt,draft=prompt,photoPanel=true))}
-    fun sample(i:Int,j:Int){val prompt=catalog.topics[i].prompts[j];if(i==13)photo(prompt)else openChat(prompt)}
     fun composerSend(){
         if(q.isBlank())startAction(Chat(title="음성 질문",voiceStart=true))else openChat(q)
         q=""
@@ -84,12 +78,31 @@ private val languages=listOf("한국어","English","Tiếng Việt")
     fun readAloud(){
         if(reading){mouth.stop();reading=false;return}
         val words=when{
-            lang==0&&category<0->"무엇을 해 드릴까요? "+catalog.topics.joinToString(", "){it.name}
-            lang==0->catalog.topics[category].prompts.joinToString(". ")
+            lang==0&&topic==null->"무엇을 해 드릴까요? "+doc.topics.joinToString(", "){it.name}
+            lang==0->topic!!.items.joinToString(". "){it.say[0]}
             else->t("","How can I help?","Tôi có thể giúp gì?")
         }
         reading=true
         mouth.speak(words,listOf("ko-KR","en-US","vi-VN")[lang]){reading=false}
+    }
+    fun jump(kind:String){val at=sections.indexOfFirst{it.kind==kind};if(at>=0)scope.launch{list.animateScrollToItem(at+2,underComposer)}}
+    fun act(d:HomeDo){
+        val say=d.say[lang]
+        when{
+            d.go.startsWith("#")->jump(d.go.drop(1))
+            d.go.isNotEmpty()->when(val page=d.go.substringBefore('/')){
+                "receive","crews","skills"->nav.tab(page)
+                "directory","topics","learn","skill","links"->nav.go(page,d.go.substringAfter('/',""))
+                else->Unit
+            }
+            d.photo->photo(say)
+            say.isNotBlank()->openChat(say)
+        }
+    }
+    fun near(area:String,what:String,skill:String){
+        val say="$area $what 위치와 연락처를 지도에서 찾아줘"
+        val s=doc.skill(skill)?.takeIf{AppTalk.slots(it.goal).size==1}
+        if(s==null)openChat(say) else openJobs(say,listOf(s.job(mapOf(AppTalk.slots(s.goal)[0] to "$area $what"))))
     }
     val chats=state.chats.filter{it.turns.isNotEmpty()}.sortedByDescending{it.updated}
 
@@ -120,200 +133,169 @@ private val languages=listOf("한국어","English","Tiếng Việt")
             fun section(key:String,top:Dp=14.dp,content:@Composable ColumnScope.()->Unit){
                 item(key=key){Column(Modifier.fillMaxWidth().padding(start=pad,end=pad,top=top),content=content)}
             }
-            if(lang==0){
-                // The first item after the composer; the directory buttons scroll back to it.
-                section("tabs",2.dp){
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                        item{Pill("추천",category==-1){category=-1}}
-                        itemsIndexed(catalog.topics){i,topic->Pill(topic.name,category==i){category=i}}
-                    }
-                }
-                section("topic"){
-                    if(category<0)Deck(catalog,vw){i->sample(i,0)}
-                    else{
-                        val topic=catalog.topics[category]
-                        Banner(topic.photo,topic.name,topic.prompts.first(),"액션으로 시작",190.dp,24f){sample(category,0)}
-                        Spacer(Modifier.height(8.dp))
-                        topic.prompts.forEachIndexed{j,p->if(j>0)RequestRow(p){sample(category,j)}}
-                    }
-                }
-                if(category<0)section("shortcuts",17.dp){
-                    Row(Modifier.fillMaxWidth()){
-                        Shortcut("대신 전화",SsaiIcons.Phone,Color(0xffeaf2ff),Color(0xff265eed)){openChat("나 대신 전화해서 물어봐 줘.")}
-                        Shortcut("AI 상담",SsaiIcons.Star,Color(0xfff1edff),Color(0xff7151eb)){nav.go("directory","ai")}
-                        Shortcut("택시",SsaiIcons.Train,Color(0xfffff4d9),Color(0xffac6400)){sample(1,0)}
-                        Shortcut("배달",SsaiIcons.Food,Color(0xffffede7),Color(0xffcd5221)){sample(2,0)}
-                        Shortcut("전체",SsaiIcons.Grid,Color(0xfff2f4f7),Color(0xff394560)){
-                            scope.launch{val at=list.layoutInfo.totalItemsCount-2;if(at>=0)list.animateScrollToItem(at,underComposer)}
+            sections.forEach{s->
+                val gap=if(s.top>=0)s.top.dp else when(s.kind){"topics"->2.dp;"shortcuts"->17.dp;"recent"->28.dp;"hero","tiles"->14.dp;"rows"->8.dp;else->30.dp}
+                section(s.id,gap){when(s.kind){
+                    "topics"->{
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                            item{Pill("추천",topic==null){category=-1}}
+                            itemsIndexed(s.topics){i,t->Pill(t.name,category==i){category=i}}
                         }
-                    }
-                }
-                if(chats.isNotEmpty())section("recent",28.dp){
-                    Heading("이어서 대화하기","전체 보기"){nav.go("chatList")}
-                    Spacer(Modifier.height(12.dp))
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                        itemsIndexed(chats.take(5)){_,c->
-                            val status=when{c.stopped->"중단";c.choiceStatus.isNotEmpty()->c.choiceStatus;c.task?.comparison==true->"비교 중";else->"대화 중"}
-                            Column(Modifier.width((width*.6f).dp).heightIn(min=124.dp).clip(RoundedCornerShape(19.dp)).background(Color(0xfff2f5fc))
-                                .clickable{nav.go("chat",c.id)}.padding(17.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-                                Label(status,13f,650,Color(0xff204fce))
-                                Label(c.title,16f,700,lines=2)
-                                Label(timeText(c.updated),12f,400,Color(0xff586580))
+                        Spacer(Modifier.height(14.dp))
+                        if(topic==null)Deck(s,vw,::act)
+                        else{
+                            Banner(topic.photo,topic.name,topic.items[0].say[0],"액션으로 시작",190.dp,24f){act(topic.items[0])}
+                            Spacer(Modifier.height(8.dp))
+                            topic.items.drop(1).forEach{d->RequestRow(d.say[0]){act(d)}}
+                        }
+                        if(topic!=null)chats.firstOrNull()?.let{last->
+                            Spacer(Modifier.height(18.dp))
+                            Row(Modifier.fillMaxWidth().heightIn(min=55.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xfff0f4ff))
+                                .clickable{nav.go("chat",last.id)}.padding(horizontal=15.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+                                Icon(Lucide.History,null,Modifier.size(19.dp),tint=Color(0xff223f94));Spacer(Modifier.width(11.dp))
+                                Label("이어서",15f,610,Color(0xff223f94));Spacer(Modifier.width(11.dp))
+                                Label(last.title,15f,510,Color(0xff4b5870),Modifier.weight(1f),lines=1)
                             }
                         }
                     }
-                }
-                section("daily",30.dp){
-                    val hour=koreaNow().hour
-                    val night=hour<6||hour>=18
-                    Heading(if(night)"이 시간에 필요할 때" else "오늘, 이런 일은 어때요?")
-                    Spacer(Modifier.height(12.dp))
-                    val items=if(night)listOf(Daily(1,0,"집에 가는 택시"),Daily(2,1,"오늘의 야식"),Daily(5,1,"문 연 약국"),Daily(10,3,"모임 예약","cafe"))
-                        else listOf(Daily(0,0,"동네 일자리"),Daily(5,0,"병원 예약"),Daily(3,0,"최저가 비교"),Daily(1,0,"택시 부르기"))
-                    Column(verticalArrangement=Arrangement.spacedBy(11.dp)){
-                        items.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(11.dp)){
-                            pair.forEach{d->Mini(d.photo.ifEmpty{catalog.topics[d.topic].photo},d.label,Modifier.weight(1f).height(164.dp)){sample(d.topic,d.prompt)}}
-                        }}
-                    }
-                }
-                section("compare",30.dp){
-                    Heading("여러 앱을 한 번에",note="비교 예시")
-                    Spacer(Modifier.height(12.dp))
-                    val rows=listOf(Triple(3,"무선 헤드폰 최저가","shop"),Triple(4,"마곡역 원룸 월세","rent"),Triple(0,"오전 세 시간 일자리","work"),Triple(2,"배달비 포함 주문 금액","meal"))
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                        itemsIndexed(rows){n,(topic,label,key)->
-                            val sources=remember(key){SsaiDiscovery.new(key,"","").sources}
-                            val colors=if(n%2==0)listOf(Color(0xffe9efff),Color(0xffeef8ff))else listOf(Color(0xffefecff),Color(0xfff8f4ff))
-                            Column(Modifier.width((width*.77f).dp).clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(colors))
-                                .clickable{sample(topic,0)}.padding(17.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-                                Label(label,18f,700)
-                                Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-                                    sources.take(3).forEach{Box(Modifier.background(Color.White,RoundedCornerShape(10.dp)).padding(horizontal=8.dp,vertical=9.dp)){Label(it,13f,700,lines=1)}}
-                                    if(sources.size>3)Label("+"+(sources.size-3),13f,500)
+                    "shortcuts"->Row(Modifier.fillMaxWidth()){s.items.take(5).forEach{i->Shortcut(i.label[lang],homeIcon(i.icon),paint(i.back,0xfff2f4f7),paint(i.tint,0xff394560)){act(i.act)}}}
+                    "recent"->{
+                        Heading(s.title[lang],"전체 보기"){nav.go("chatList")}
+                        Spacer(Modifier.height(12.dp))
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            itemsIndexed(chats.take(5)){_,c->
+                                val status=when{c.stopped->"중단";c.job!=null->c.job.app+" · "+c.job.status.label;c.choiceStatus.isNotEmpty()->c.choiceStatus;else->"대화 중"}
+                                Column(Modifier.width((width*.6f).dp).heightIn(min=124.dp).clip(RoundedCornerShape(19.dp)).background(Color(0xfff2f5fc))
+                                    .clickable{nav.go("chat",c.id)}.padding(17.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                                    Label(status,13f,650,Color(0xff204fce))
+                                    Label(c.title,16f,700,lines=2)
+                                    Label(timeText(c.updated),12f,400,Color(0xff586580))
                                 }
-                                Row(verticalAlignment=Alignment.CenterVertically){Label("비교해 줘",13f,650,Color(0xff204fce));Icon(SsaiIcons.Next,null,Modifier.size(15.dp),tint=Color(0xff204fce))}
                             }
                         }
                     }
-                }
-                section("call-heading",30.dp){Heading("대신 전화로 물어볼게요")}
-            }else{
-                chats.firstOrNull()?.let{last->section("resume",4.dp){
-                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xfff0f4ff))
-                        .clickable{nav.go("chat",last.id)}.padding(horizontal=15.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
-                        Icon(Lucide.History,null,Modifier.size(19.dp),tint=Color(0xff223f94));Spacer(Modifier.width(11.dp))
-                        Label(t("이어서","Resume","Tiếp tục"),15f,610,Color(0xff223f94));Spacer(Modifier.width(11.dp))
-                        Label(last.title,15f,510,Color(0xff4b5870),Modifier.weight(1f),lines=1)
+                    "shared"->{
+                        Heading(s.title[lang])
+                        doc.skills.filter{it.shared=="shared"&&!HomeFeed.mine(it)}.sortedByDescending{it.edited}.take(5).forEach{k->
+                            var taking by remember(k.id){mutableStateOf("")}
+                            ListLine(k.title,k.app+" · "+taking.ifEmpty{"누르면 받아요"},SsaiIcons.Down){scope.launch{taking="받는 중";if(!HomeFeed.take(k))taking="지금은 받을 수 없어요"}}
+                        }
+                    }
+                    "photos"->{
+                        Heading(s.title[lang])
+                        Spacer(Modifier.height(12.dp))
+                        Column(verticalArrangement=Arrangement.spacedBy(11.dp)){
+                            s.items.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(11.dp)){
+                                pair.forEach{d->Mini(d.photo,d.label[lang],Modifier.weight(1f).height(164.dp)){act(d.act)}}
+                                if(pair.size==1)Spacer(Modifier.weight(1f))
+                            }}
+                        }
+                    }
+                    "compare"->{
+                        Heading(s.title[lang],note=s.note)
+                        Spacer(Modifier.height(12.dp))
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            itemsIndexed(s.items){n,i->
+                                val apps=doc.uses(i.act).map{it.first.app}.distinct()
+                                val colors=if(n%2==0)listOf(Color(0xffe9efff),Color(0xffeef8ff))else listOf(Color(0xffefecff),Color(0xfff8f4ff))
+                                Column(Modifier.width((width*.77f).dp).clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(colors))
+                                    .clickable{act(i.act)}.padding(17.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+                                    Label(i.label[lang],18f,700)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+                                        apps.take(3).forEach{Box(Modifier.background(Color.White,RoundedCornerShape(10.dp)).padding(horizontal=8.dp,vertical=9.dp)){Label(it,13f,700,lines=1)}}
+                                        if(apps.size>3)Label("+"+(apps.size-3),13f,500)
+                                    }
+                                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                        Label(i.button[lang].ifEmpty{"시작하기"},13f,650,Color(0xff204fce));Icon(SsaiIcons.Next,null,Modifier.size(15.dp),tint=Color(0xff204fce))
+                                        Spacer(Modifier.weight(1f));Label(HomeFeed.state(i.act),12f,600,Color(0xff586580),lines=1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "heading"->Heading(s.title[lang])
+                    "hero"->{
+                        val large=s.size=="large"
+                        Hero(s.photo,homeIcon(s.icon),s.eyebrow[lang],s.title[lang],if(lang!=0)(if(large)26f else 24f) else if(large)vw(7.8f,28f,33f) else 28.5f,
+                            if(large)vw(66f,245f,279f).dp else 219.dp,if(s.focus=="end")Alignment.CenterEnd else Alignment.Center,{act(s.act)},
+                            s.items.take(2).map{i->HeroAction(homeIcon(i.icon),i.label[lang]){act(i.act)}})
+                    }
+                    "rows"->{if(!s.title.isEmpty)Heading(s.title[lang]);s.asks.forEach{d->RequestRow(d.say[lang]){act(d)}}}
+                    "people"->{
+                        Heading(s.title[lang],"전체 보기"){nav.go("directory","ai")}
+                        Spacer(Modifier.height(12.dp))
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            itemsIndexed(SsaiDialogue.advisors(state)){i,(_,p)->
+                                Column(Modifier.width(143.dp).heightIn(min=156.dp).border(1.dp,Color(0xffe1e7f3),RoundedCornerShape(19.dp)).clip(RoundedCornerShape(19.dp))
+                                    .clickable{openChat(p.name+"와 상담할래")}.padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                                    Box(Modifier.size(46.dp).background(if(i%2==0)Color(0xffe6efff)else Color(0xffddf7eb),CircleShape),contentAlignment=Alignment.Center){
+                                        Label(p.name.take(1),19f,700,if(i%2==0)Color(0xff3258e5)else Color(0xff08796e))
+                                    }
+                                    Spacer(Modifier.height(5.dp))
+                                    Label(p.name,15f,700,lines=2)
+                                    Label(p.kind+" · "+p.work,13f,400,Color(0xff5f6e89),lines=2)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(11.dp)){
+                            SoftButton("보이는 ARS",Modifier.weight(1f)){nav.go("directory","ars")}
+                            SoftButton("저장한 연락처",Modifier.weight(1f)){nav.go("directory","saved")}
+                        }
+                    }
+                    "near"->{
+                        val area=state.area
+                        Heading(s.title[lang],area){sheet="area"}
+                        Spacer(Modifier.height(12.dp))
+                        MapCard("$area 지도에서 찾기"){near(area,"주변",s.skill)}
+                        Spacer(Modifier.height(13.dp))
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)){itemsIndexed(s.words){_,x->Pill(x){near(area,x,s.skill)}}}
+                        Spacer(Modifier.height(6.dp))
+                        if(area=="강서구")publicContacts.forEach{c->
+                            ListLine(c.name,c.number,SsaiIcons.Phone){openChat(c.name+"에 문의하고 싶어")}
+                        }
+                    }
+                    "snaps"->{
+                        Heading(s.title[lang])
+                        Spacer(Modifier.height(12.dp))
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            itemsIndexed(s.items){_,i->Mini(i.photo,i.label[lang],Modifier.width((width*.4f).dp).height(171.dp)){act(i.act)}}
+                        }
+                    }
+                    "tiles"->{
+                        val height=vw(52f,189f,224f).dp
+                        Column(verticalArrangement=Arrangement.spacedBy(13.dp)){s.items.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(13.dp)){
+                            pair.forEach{i->Tile(i.photo,homeIcon(i.icon),i.label[lang],Modifier.weight(1f).height(height)){act(i.act)}}
+                            if(pair.size==1)Spacer(Modifier.weight(1f))
+                        }}}
+                    }
+                    "watch"->{
+                        val watched=state.chats.filter{it.watched&&!it.stopped}
+                        Heading(s.title[lang],s.link){val at=doc.topics.indexOfFirst{it.name==s.topic};if(at>=0){category=at;jump("topics")}}
+                        watched.take(4).forEach{c->ListLine(c.title,c.job?.let{it.app+" · "+it.status.label}?:c.task?.conditions?.ifBlank{null}?:"저장한 조건",SsaiIcons.Next){nav.go("chat",c.id)}}
+                        if(watched.isEmpty())s.asks.forEach{d->RequestRow(d.say[lang]){act(d)}}
+                        Spacer(Modifier.height(10.dp))
+                        if(s.note.isNotEmpty())Label(s.note,13f,400,Color(0xff5f6e89))
+                    }
+                    "mine"->{
+                        Heading(s.title[lang])
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(11.dp)){
+                            SoftButton("받기",Modifier.weight(1f),SsaiIcons.Receive){nav.tab("receive")}
+                            SoftButton("AI 크루",Modifier.weight(1f),SsaiIcons.Agent){nav.tab("crews")}
+                        }
+                    }
+                    "directory"->{
+                        Heading(s.title[lang],note="${doc.topics.size}개 분야 · ${doc.topics.sumOf{it.items.size}}가지 요청")
+                        Spacer(Modifier.height(12.dp))
+                        Column(Modifier.testTag("home-directory"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                            doc.topics.withIndex().chunked(3).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                                row.forEach{(i,t)->SoftButton(t.name,Modifier.weight(1f),SsaiIcons.named(t.icon),14f,min=53.dp){category=i;jump("topics")}}
+                                repeat(3-row.size){Spacer(Modifier.weight(1f))}
+                            }}
+                        }
                     }
                 }}
-            }
-            section("language",12.dp){
-                Hero("phone",Lucide.Languages,t("전화 통역","Phone calls","Gọi điện"),t("말이 잘\n안 통할 때","Across\nlanguages","Bất đồng\nngôn ngữ"),
-                    if(lang==0)28.5f else 24f,219.dp,Alignment.Center,
-                    {openChat(t("내가 직접 통화할게. 서로 말하는 내용을 통역해 줘.","I’ll do the talking. Interpret both sides of the call.","Tôi sẽ nói trực tiếp. Hãy phiên dịch hai chiều giúp tôi."))},
-                    HeroAction(Lucide.Languages,t("통역해 줘","Interpret","Phiên dịch")){openChat(t("내가 직접 통화할게. 서로 말하는 내용을 통역해 줘.","I’ll do the talking. Interpret both sides of the call.","Tôi sẽ nói trực tiếp. Hãy phiên dịch hai chiều giúp tôi."))},
-                    HeroAction(Lucide.Phone,t("대신 걸어줘","Call for me","Gọi giúp tôi")){openChat(t("나 대신 전화해서 물어봐 줘.","Make a call and ask for me.","Gọi điện hỏi giúp tôi."))})
-            }
-            if(lang==0){
-                section("call-rows",8.dp){catalog.topics[15].prompts.take(5).forEachIndexed{j,p->RequestRow(p){sample(15,j)}}}
-                section("people",30.dp){
-                    Heading("AI 상담사 만나기","전체 보기"){nav.go("directory","ai")}
-                    Spacer(Modifier.height(12.dp))
-                    val people=SsaiDialogue.advisors(state)
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                        itemsIndexed(people){i,(_,p)->
-                            Column(Modifier.width(143.dp).heightIn(min=156.dp).border(1.dp,Color(0xffe1e7f3),RoundedCornerShape(19.dp)).clip(RoundedCornerShape(19.dp))
-                                .clickable{openChat(p.name+"와 상담할래")}.padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                                Box(Modifier.size(46.dp).background(if(i%2==0)Color(0xffe6efff)else Color(0xffddf7eb),CircleShape),contentAlignment=Alignment.Center){
-                                    Label(p.name.take(1),19f,700,if(i%2==0)Color(0xff3258e5)else Color(0xff08796e))
-                                }
-                                Spacer(Modifier.height(5.dp))
-                                Label(p.name,15f,700,lines=2)
-                                Label(p.kind+" · "+p.work,13f,400,Color(0xff5f6e89),lines=2)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement=Arrangement.spacedBy(11.dp)){
-                        SoftButton("보이는 ARS",Modifier.weight(1f)){nav.go("directory","ars")}
-                        SoftButton("저장한 연락처",Modifier.weight(1f)){nav.go("directory","saved")}
-                    }
-                }
-                section("near",30.dp){
-                    val area=state.area
-                    Heading("주변 업체와 기관",area){sheet="area"}
-                    Spacer(Modifier.height(12.dp))
-                    fun near(what:String)=openChat("$area $what 위치와 연락처를 지도에서 찾아줘")
-                    MapCard("$area 지도에서 찾기"){near("주변")}
-                    Spacer(Modifier.height(13.dp))
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)){itemsIndexed(listOf("병원","약국","맛집","관공서","수리점")){_,x->Pill(x){near(x)}}}
-                    Spacer(Modifier.height(6.dp))
-                    if(area=="강서구")publicContacts.forEach{c->
-                        ListLine(c.name,c.number,SsaiIcons.Phone){openChat(c.name+"에 문의하고 싶어")}
-                    }
-                }
-                section("snap",30.dp){
-                    Heading("사진 한 장으로 물어보세요")
-                    Spacer(Modifier.height(12.dp))
-                    val cards=listOf("메뉴판 번역" to "market","같은 상품 찾기" to "product","수리점 찾기" to "repair","고지서 읽기" to "papers","표지판 읽기" to "seoul","영수증 정리" to "cafe")
-                    LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                        itemsIndexed(cards){j,(label,image)->Mini(image,label,Modifier.width((width*.4f).dp).height(171.dp)){sample(13,j)}}
-                    }
-                }
-                section("travel-heading",30.dp){Heading("여행과 한국 생활")}
-            }
-            section("air",12.dp){
-                val route=t("인천공항에서 숙소까지 가는 길 알려줘.","Show me how to get from Incheon Airport to my hotel.","Chỉ đường từ sân bay Incheon về chỗ ở cho tôi.")
-                Hero("man",Lucide.PlaneLanding,t("인천공항","Incheon Airport","Sân bay Incheon"),t("숙소까지\n어떻게 가지?","How to get\nto my hotel?","Đường về\nkhách sạn"),
-                    if(lang==0)vw(7.4f,26f,32f) else 24f,vw(66f,245f,279f).dp,Alignment.CenterEnd,{openChat(route)},
-                    HeroAction(Lucide.Map,t("길 찾아줘","Directions","Chỉ đường")){openChat(route)},
-                    HeroAction(Lucide.CarFront,t("택시 불러줘","Get a taxi","Gọi taxi")){openChat(t("인천공항에서 숙소까지 택시 불러줘.","Get me a taxi from Incheon Airport to my hotel.","Gọi taxi từ sân bay Incheon về chỗ ở cho tôi."))})
-            }
-            section("tiles"){
-                val height=vw(52f,189f,224f).dp
-                Row(horizontalArrangement=Arrangement.spacedBy(13.dp)){
-                    Tile("home",Lucide.House,t("집에 가는 길","Take me\nhome","Đường về nhà"),Modifier.weight(1f).height(height)){openChat(t("집에 가고 싶어.","I want to go home.","Tôi muốn về nhà."))}
-                    Tile("night",Lucide.Utensils,t("숙소에서 야식","Late-night\ndelivery","Ăn khuya ở\nkhách sạn"),Modifier.weight(1f).height(height)){openChat(t("숙소에서 먹을 야식 배달 알아봐 줘.","Help me find a late-night meal for delivery to my hotel.","Tìm món ăn khuya giao đến chỗ tôi ở."))}
-                }
-                Spacer(Modifier.height(13.dp))
-                Row(horizontalArrangement=Arrangement.spacedBy(13.dp)){
-                    Tile("market",Lucide.ScanLine,t("낯선 메뉴판","Read the\nmenu","Đọc giúp tôi\nthực đơn"),Modifier.weight(1f).height(height)){photo(t("이 메뉴판을 내 언어로 읽어줘.","Read this menu in my language.","Đọc thực đơn này bằng ngôn ngữ của tôi."))}
-                    Tile("bus",Lucide.BusFront,t("막차가 끊겼나?","Last bus\nhome?","Còn chuyến\ncuối không?"),Modifier.weight(1f).height(height)){openChat(t("집 가는 막차가 남았는지 알아봐 줘.","Check if I can still catch the last bus home.","Kiểm tra xem tôi còn kịp chuyến xe cuối về nhà không."))}
-                }
-            }
-            section("korea"){
-                val apps=t("한국 생활에 필요한 앱을 준비해 줘.","Help me set up the apps I need in Korea.","Giúp tôi chuẩn bị ứng dụng cần thiết ở Hàn Quốc.")
-                Hero("seoul",Lucide.MapPin,t("한국 생활","Life in Korea","Sống ở Hàn Quốc"),t("한국이\n처음이라면","New to\nKorea?","Mới đến\nHàn Quốc?"),
-                    if(lang==0)vw(8.25f,30f,35f) else 27f,vw(66f,245f,279f).dp,Alignment.Center,{openChat(apps)},
-                    HeroAction(Lucide.Smartphone,t("앱 준비해 줘","Set up apps","Ứng dụng")){openChat(apps)},
-                    HeroAction(Lucide.Footprints,t("동네 둘러보기","Explore","Đi dạo")){openChat(t("오늘 저녁에 산책할 곳 찾아줘.","Find a place for an evening walk.","Tìm chỗ đi dạo tối nay."))})
-            }
-            if(lang==0){
-                section("watch",30.dp){
-                    val watched=state.chats.filter{it.watched&&!it.stopped}
-                    Heading("계속 확인할 조건","조건 추가"){category=16;scope.launch{list.animateScrollToItem(2,underComposer)}}
-                    watched.take(4).forEach{c->ListLine(c.title,c.task?.conditions?.ifBlank{null}?:"저장한 조건",SsaiIcons.Next){nav.go("chat",c.id)}}
-                    if(watched.isEmpty())listOf(0,3,4).forEach{j->RequestRow(catalog.topics[16].prompts[j]){sample(16,j)}}
-                    Spacer(Modifier.height(10.dp))
-                    Label("홈에 저장한 조건은 대화에서 다시 확인해요. 실시간 알림은 연결되지 않았어요.",13f,400,Color(0xff5f6e89))
-                    Spacer(Modifier.height(28.dp))
-                    Heading("나를 대신하는 AI")
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement=Arrangement.spacedBy(11.dp)){
-                        SoftButton("받기",Modifier.weight(1f),SsaiIcons.Receive){nav.tab("receive")}
-                        SoftButton("AI 크루",Modifier.weight(1f),SsaiIcons.Agent){nav.tab("crews")}
-                    }
-                }
-                section("directory",30.dp){
-                    Heading("전체 분야",note="17개 분야 · 102가지 요청")
-                    Spacer(Modifier.height(12.dp))
-                    Column(Modifier.testTag("home-directory"),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                        catalog.topics.withIndex().chunked(3).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                            row.forEach{(i,topic)->SoftButton(topic.name,Modifier.weight(1f),SsaiIcons.named(topic.icon),14f,min=53.dp){category=i;scope.launch{list.animateScrollToItem(2,underComposer)}}}
-                            repeat(3-row.size){Spacer(Modifier.weight(1f))}
-                        }}
-                    }
-                }
             }
             section("footer",20.dp){
                 Row(Modifier.fillMaxWidth().padding(bottom=24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
@@ -339,14 +321,14 @@ private val languages=listOf("한국어","English","Tiếng Việt")
         "setup"->Sheet(t("기기 연결 상태","Device status","Thiết bị"),close){
             Hint(t("음성 입력과 읽어 주기는 기기 지원과 권한이 필요해요.","Speech features depend on device support and permissions.","Âm thanh cần quyền và hỗ trợ của thiết bị."))
             Spacer(Modifier.height(10.dp))
-            Hint(t("앱 설치, 계정, 결제, 통화는 연결되지 않았어요.","App installation, accounts, payments and calling are disconnected.","Chưa kết nối cài đặt ứng dụng, tài khoản, thanh toán hoặc gọi điện."))
+            Hint(t("다른 앱에서 일하려면 앱 조작을 켜고 접근성에서 SSAI를 켜 주세요. 결제는 언제나 직접 눌러요.","To work in other apps, turn on app control and SSAI in Accessibility. You always press pay yourself.","Để làm việc trong ứng dụng khác, hãy bật điều khiển ứng dụng và SSAI trong Trợ năng. Bạn luôn tự bấm thanh toán."))
             Spacer(Modifier.height(14.dp))
             SoftButton(t("전체 업무","All tasks","Tất cả"),Modifier.fillMaxWidth()){sheet="";nav.go("topics")}
             Spacer(Modifier.height(8.dp))
             SoftButton(t("설정 열기","Settings","Cài đặt"),Modifier.fillMaxWidth()){sheet="";nav.go("settings")}
         }
         "about"->Sheet(t("SSAI 홈 시안","SSAI home preview","Bản xem thử SSAI"),close){
-            Hint(t("장면을 선택하면 해당 요청으로 대화가 시작돼요. 예약·결제 같은 외부 서비스는 연결되지 않은 체험판입니다.","Tap a scene to start a chat. Calling, booking and payments are not connected in this preview.","Chọn một tình huống để bắt đầu trò chuyện. Bản xem thử chưa kết nối gọi điện, đặt chỗ hay thanh toán."))
+            Hint(t("장면을 누르면 그 부탁으로 시작해요. 필요한 앱은 이 폰에서 열어 확인하고, 결제는 직접 눌러요.","Tap a scene to start. The apps it needs are opened on this phone, and you press pay yourself.","Chạm vào một cảnh để bắt đầu. Ứng dụng cần thiết được mở trên điện thoại này và bạn tự bấm thanh toán."))
             ChoiceRow("Unsplash · "+t("사진 출처","Photo credits","Nguồn ảnh")){uri.openUri("https://unsplash.com/license")}
             ChoiceRow("Pretendard · SIL OFL 1.1"){uri.openUri("https://github.com/orioncactus/pretendard")}
             ChoiceRow("Lucide · ISC"){uri.openUri("https://lucide.dev/license")}
@@ -365,7 +347,10 @@ private val languages=listOf("한국어","English","Tiếng Việt")
     }
 }
 
-private data class Daily(val topic:Int,val prompt:Int,val label:String,val photo:String="")
+/** Colours and icons come as words. One that is not known gets a plain stand-in. */
+private fun paint(hex:String,other:Long)=if(Regex("#[0-9A-Fa-f]{6}").matches(hex))Color(0xff000000L or hex.drop(1).toLong(16)) else Color(other)
+private fun homeIcon(name:String):ImageVector=when(name){"languages"->Lucide.Languages;"plane"->Lucide.PlaneLanding;"map"->Lucide.Map;"car"->Lucide.CarFront;"house"->Lucide.House;"utensils"->Lucide.Utensils;"scan"->Lucide.ScanLine
+    "bus"->Lucide.BusFront;"pin"->Lucide.MapPin;"smartphone"->Lucide.Smartphone;"walk"->Lucide.Footprints;"heart"->Lucide.Heart;"video"->Lucide.Video;"globe"->Lucide.Globe2;else->SsaiIcons.named(name)}
 private data class HeroAction(val icon:ImageVector,val label:String,val action:()->Unit)
 
 @Composable private fun HomeComposer(value:String,change:(String)->Unit,placeholder:String,camera:()->Unit,send:()->Unit){
@@ -386,15 +371,17 @@ private data class HeroAction(val icon:ImageVector,val label:String,val action:(
     }
 }
 
-@Composable private fun Deck(catalog:Catalog,vw:(Float,Float,Float)->Float,open:(Int)->Unit){
+@Composable private fun Deck(s:HomeSection,vw:(Float,Float,Float)->Float,open:(HomeDo)->Unit){
+    val features=s.deck.filter{it.topic in s.topics.indices}
+    if(features.isEmpty())return
     val pager=rememberPagerState{features.size}
     val scope=rememberCoroutineScope()
     fun move(by:Int){scope.launch{pager.animateScrollToPage((pager.currentPage+by+features.size)%features.size)}}
     Box{
         HorizontalPager(pager,pageSpacing=12.dp,modifier=Modifier.testTag("home-deck")){n->
-            val (i,title,action)=features[n]
-            val topic=catalog.topics[i]
-            Banner(topic.photo,topic.name,title,action,vw(61f,225f,268f).dp,vw(7f,25f,32f),"${n+1} / ${features.size}"){open(i)}
+            val f=features[n%features.size]
+            val topic=s.topics[f.topic]
+            Banner(topic.photo,topic.name,f.title,f.button,vw(61f,225f,268f).dp,vw(7f,25f,32f),"${n+1} / ${features.size}"){open(f.act)}
         }
         Row(Modifier.align(Alignment.BottomEnd).padding(end=16.dp,bottom=23.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             listOf(Triple(SsaiIcons.Back,"이전 추천",-1),Triple(SsaiIcons.Next,"다음 추천",1)).forEach{(icon,label,by)->
@@ -464,7 +451,7 @@ private data class HeroAction(val icon:ImageVector,val label:String,val action:(
     }
 }
 
-@Composable private fun Hero(photo:String,icon:ImageVector,eyebrow:String,title:String,size:Float,height:Dp,focus:Alignment,open:()->Unit,first:HeroAction,second:HeroAction){
+@Composable private fun Hero(photo:String,icon:ImageVector,eyebrow:String,title:String,size:Float,height:Dp,focus:Alignment,open:()->Unit,actions:List<HeroAction>){
     Box(Modifier.fillMaxWidth().heightIn(min=height).clip(RoundedCornerShape(25.dp)).background(Color(0xff202020)).clickable(onClick=open)){
         Photo(photo,Modifier.matchParentSize(),focus)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color(0xa60b132a),.72f to Color.Transparent)))
@@ -475,7 +462,7 @@ private data class HeroAction(val icon:ImageVector,val label:String,val action:(
                 Label(title,size,735,Color.White,line=1.13f)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                listOf(first,second).forEachIndexed{i,a->
+                actions.forEachIndexed{i,a->
                     val solid=i==0
                     val shape=RoundedCornerShape(16.dp)
                     Row(Modifier.weight(1f).heightIn(min=48.dp).clip(shape).background(if(solid)Color.White else Color(0x95202330))

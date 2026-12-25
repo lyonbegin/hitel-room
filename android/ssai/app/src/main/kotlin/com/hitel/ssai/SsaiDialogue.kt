@@ -115,8 +115,7 @@ object SsaiDialogue {
             return reply("연결할 곳을 선택하거나 이름을 말씀해 주세요.",c.copy(task=ServiceTask(key,q)))
         }
         if(t.key=="call"&&t.first.isBlank())return show(t.copy(first=q))
-        val kind=SsaiDiscovery.kind(q)
-        if(kind.isBlank()||t.comparison&&kind==t.key&&!c.stopped&&c.choiceStatus.isEmpty())return null
-        return show(SsaiDiscovery.new(kind,q,s.area),c.copy(stopped=false,choice="",choiceStatus="",watched=kind=="work"&&Regex("계속|매일|새로").containsMatchIn(q)))
+        // Jobs, food, prices and rooms are looked up in the real apps by the AI and its skills; nothing is made up here.
+        return if(SsaiDiscovery.kind(q)=="call")show(SsaiDiscovery.new("call",q,s.area),c.copy(stopped=false,choice="",choiceStatus="")) else null
     }
 }

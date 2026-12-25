@@ -23,14 +23,14 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-@Composable fun AllTopics(catalog:Catalog,nav:Navigation,openChat:(String)->Unit){
-    val categories=catalog.tasks.map{it.topic}.distinct()
+@Composable fun AllTopics(nav:Navigation,openChat:(String)->Unit){
+    val topics=HomeFeed.doc.topics;val categories=topics.map{it.name}
     var chosen by rememberSaveable{mutableStateOf(nav.current.id.takeIf{it in categories}?:"전체")}
-    val rows=catalog.tasks.filter{chosen=="전체"||it.topic==chosen}
+    val rows=topics.filter{chosen=="전체"||it.name==chosen}.flatMap{t->t.items.map{t.name to it}}
     StudioPage("전체 업무",nav){
         Scrolling(listOf("전체")+categories,chosen){chosen=it}
         DeskHeading(if(chosen=="전체")"모든 분야" else chosen,"${rows.size}개")
-        DeskCard{rows.forEach{t->DeskRow(t.name,t.topic){openChat(t.prompt)}}}
+        DeskCard{rows.forEach{(t,d)->DeskRow(d.say[0],listOf(t,HomeFeed.doc.uses(d).joinToString(", "){it.first.app}).filter{it.isNotEmpty()}.joinToString(" · ")){openChat(d.say[0])}}}
     }
 }
 

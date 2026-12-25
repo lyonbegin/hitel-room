@@ -110,7 +110,14 @@ class Navigation {
     val state=store.state
     val snack=remember{SnackbarHostState()};val coroutine=rememberCoroutineScope()
     val notify:(String)->Unit={coroutine.launch{snack.showSnackbar(it)}}
-    val ask:Ask={prompt,favor,dry->
+    // A card of the home: the skills it names do the work. A shared one is fetched first, and one that nobody has yet is learned on the way.
+    val startJobs:(String,List<AppJob>)->Unit={said,jobs->
+        val chat=AppCenter.offer(Chat(title=said,turns=listOf(Turn("user",said),Turn("assistant",jobs.map{it.app}.distinct().joinToString(", ")+"에서 확인할게요.")),watched=HomeFeed.watched(said)),said,jobs)
+        store.update{it.putChat(chat)};nav.go("chat",chat.id)
+        coroutine.launch{HomeFeed.take(jobs);AppCenter.begin(chat.id)}
+    }
+    val ask:Ask=ask@{prompt,favor,dry->
+        if(!dry&&favor.isEmpty()&&AppCenter.recall(prompt)==null)HomeFeed.jobs(prompt)?.let{startJobs(prompt,it);return@ask}
         val hasPrompt=prompt.isNotBlank()
         val chat=Chat(title=prompt.ifBlank{"새 대화"},
             turns=if(hasPrompt)listOf(Turn("user",prompt))else emptyList(),
@@ -157,10 +164,10 @@ class Navigation {
     }){insets->
         Surface(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets),color=Color.White){
             when(dest.page){
-                "home"->saved.SaveableStateProvider("home"){HomeScreen(state,catalog,nav,{ask(it,"",false)}){c->store.update{it.putChat(c)};nav.go("chat",c.id)}}
+                "home"->saved.SaveableStateProvider("home"){HomeScreen(state,nav,{ask(it,"",false)},startJobs){c->store.update{it.putChat(c)};nav.go("chat",c.id)}}
                 "chatList"->ChatListScreen(store,nav){ask(it,"",false)}
                 "directory"->DirectoryScreen(store,nav,dest.id,{ask(it,"",false)},notify)
-                "topics"->AllTopics(catalog,nav){ask(it,"",false)}
+                "topics"->AllTopics(nav){ask(it,"",false)}
                 "works"->WorksScreen(store,nav)
                 "work"->state.cards.firstOrNull{it.id==dest.id}?.let{key(it.id){WorkScreen(store,it,nav,notify)}}?:Missing(nav)
                 "start"->StartScreen(store,nav,notify)
@@ -286,6 +293,11 @@ private val photoCache=object:android.util.LruCache<String,androidx.compose.ui.g
 }
 @Composable fun Photo(photo:String,modifier:Modifier=Modifier,focus:Alignment=Alignment.Center){
     val context=LocalContext.current
+    if(photo.startsWith("https://")){
+        val far by produceState(photoCache.get(photo),photo){if(value==null)value=HomeFeed.picture(context,photo)?.also{photoCache.put(photo,it)}}
+        far?.let{Image(it,null,modifier,contentScale=ContentScale.Crop,alignment=focus)}?:Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF4C6CE9),Color(0xFF283975)))))
+        return
+    }
     val bitmap=remember(photo){photoCache.get(photo)?:runCatching{context.assets.open("media/$photo.jpg").use{BitmapFactory.decodeStream(it)}?.asImageBitmap()}.getOrNull()?.also{photoCache.put(photo,it)}}
     if(bitmap!=null)Image(bitmap,null,modifier,contentScale=ContentScale.Crop,alignment=focus)
     else Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF4C6CE9),Color(0xFF283975)))))

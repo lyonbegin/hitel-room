@@ -1,0 +1,2192 @@
+{
+ "apps": [
+  {
+   "id": "albamon",
+   "name": "알바몬",
+   "package": ""
+  },
+  {
+   "id": "daangn",
+   "name": "당근",
+   "package": ""
+  },
+  {
+   "id": "kakaot",
+   "name": "카카오 T",
+   "package": "com.kakao.taxi"
+  },
+  {
+   "id": "kakaomap",
+   "name": "카카오맵",
+   "package": "net.daum.android.map"
+  },
+  {
+   "id": "baemin",
+   "name": "배달의민족",
+   "package": "com.sampleapp"
+  },
+  {
+   "id": "yogiyo",
+   "name": "요기요",
+   "package": ""
+  },
+  {
+   "id": "gmarket",
+   "name": "G마켓",
+   "package": ""
+  },
+  {
+   "id": "ssg",
+   "name": "SSG닷컴",
+   "package": ""
+  },
+  {
+   "id": "zigbang",
+   "name": "직방",
+   "package": ""
+  },
+  {
+   "id": "dabang",
+   "name": "다방",
+   "package": ""
+  },
+  {
+   "id": "trip",
+   "name": "트립닷컴",
+   "package": ""
+  },
+  {
+   "id": "yanolja",
+   "name": "야놀자",
+   "package": ""
+  },
+  {
+   "id": "catchtable",
+   "name": "캐치테이블",
+   "package": ""
+  },
+  {
+   "id": "youtube",
+   "name": "유튜브",
+   "package": "com.google.android.youtube"
+  }
+ ],
+ "skills": [
+  {
+   "id": "job-albamon",
+   "category": "일자리",
+   "app": "albamon",
+   "title": "조건에 맞는 일자리 찾기",
+   "goal": "{지역} {조건} 일자리를 검색해서 위에서 세 곳의 이름, 시급, 근무 시간 알아보기",
+   "answer": true
+  },
+  {
+   "id": "job-daangn",
+   "category": "일자리",
+   "app": "daangn",
+   "title": "동네 알바 찾기",
+   "goal": "동네 알바에서 {지역} {조건} 일자리를 찾아 위에서 세 곳의 이름, 시급, 근무 시간 알아보기",
+   "answer": true
+  },
+  {
+   "id": "taxi",
+   "category": "이동",
+   "app": "kakaot",
+   "title": "택시 부르기",
+   "goal": "{출발지}에서 {도착지}까지 택시 부르기",
+   "answer": false
+  },
+  {
+   "id": "driver",
+   "category": "이동",
+   "app": "kakaot",
+   "title": "대리운전 부르기",
+   "goal": "대리운전 메뉴에서 지금 있는 곳으로 기사 부르기",
+   "answer": false
+  },
+  {
+   "id": "route",
+   "category": "이동",
+   "app": "kakaomap",
+   "title": "길 찾기",
+   "goal": "{출발지}에서 {도착지}까지 대중교통으로 가장 빠른 길과 걸리는 시간 알아보기",
+   "answer": true
+  },
+  {
+   "id": "near",
+   "category": "생활",
+   "app": "kakaomap",
+   "title": "가까운 곳 찾기",
+   "goal": "{찾을 곳} 검색해서 가까운 세 곳의 이름, 영업시간, 전화번호 알아보기",
+   "answer": true
+  },
+  {
+   "id": "food-baemin",
+   "category": "배달",
+   "app": "baemin",
+   "title": "배달비까지 더한 값 보기",
+   "goal": "{음식} 검색해서 위에서 세 곳의 가게 이름, 음식값, 배달비, 도착 시간 알아보기",
+   "answer": true
+  },
+  {
+   "id": "food-yogiyo",
+   "category": "배달",
+   "app": "yogiyo",
+   "title": "배달비까지 더한 값 보기",
+   "goal": "{음식} 검색해서 위에서 세 곳의 가게 이름, 음식값, 배달비, 도착 시간을 알아보고 앞에서 알아낸 곳과 견주어 가장 싼 곳 말하기",
+   "answer": true
+  },
+  {
+   "id": "shop-gmarket",
+   "category": "쇼핑",
+   "app": "gmarket",
+   "title": "배송비까지 더한 값 보기",
+   "goal": "{상품} 검색해서 위에서 세 개의 상품 이름, 가격, 배송비 알아보기",
+   "answer": true
+  },
+  {
+   "id": "shop-ssg",
+   "category": "쇼핑",
+   "app": "ssg",
+   "title": "배송비까지 더한 값 보기",
+   "goal": "{상품} 검색해서 위에서 세 개의 상품 이름, 가격, 배송비를 알아보고 앞에서 알아낸 것과 견주어 가장 싼 것 말하기",
+   "answer": true
+  },
+  {
+   "id": "used",
+   "category": "쇼핑",
+   "app": "daangn",
+   "title": "중고 매물 찾기",
+   "goal": "{물건} 검색해서 위에서 세 개의 매물의 이름, 가격, 동네 알아보기",
+   "answer": true
+  },
+  {
+   "id": "room-zigbang",
+   "category": "부동산",
+   "app": "zigbang",
+   "title": "방 찾기",
+   "goal": "{지역} {조건} 방을 검색해서 위에서 세 곳의 보증금, 월세, 관리비 알아보기",
+   "answer": true
+  },
+  {
+   "id": "room-dabang",
+   "category": "부동산",
+   "app": "dabang",
+   "title": "방 찾기",
+   "goal": "{지역} {조건} 방을 검색해서 위에서 세 곳의 보증금, 월세, 관리비를 알아보고 앞에서 알아낸 곳과 견주기",
+   "answer": true
+  },
+  {
+   "id": "stay-trip",
+   "category": "여행",
+   "app": "trip",
+   "title": "내 할인가로 숙소 찾기",
+   "goal": "{지역} {날짜} 숙소를 검색해서 위에서 세 곳의 이름, 최종 가격, 남은 객실 알아보기",
+   "answer": true
+  },
+  {
+   "id": "stay-yanolja",
+   "category": "여행",
+   "app": "yanolja",
+   "title": "내 할인가로 숙소 찾기",
+   "goal": "{지역} {날짜} 숙소를 검색해서 위에서 세 곳의 이름, 최종 가격을 알아보고 앞에서 알아낸 곳과 견주기",
+   "answer": true
+  },
+  {
+   "id": "flight",
+   "category": "여행",
+   "app": "trip",
+   "title": "항공권 찾기",
+   "goal": "{출발지}에서 {도착지} 가는 {날짜} 항공권을 검색해서 가장 싼 세 편의 항공사, 시각, 가격 알아보기",
+   "answer": true
+  },
+  {
+   "id": "table",
+   "category": "예약",
+   "app": "catchtable",
+   "title": "빈자리 찾기",
+   "goal": "{날짜} {인원} 예약할 수 있는 식당을 찾아 위에서 세 곳의 이름, 음식, 남은 시간 알아보기",
+   "answer": true
+  },
+  {
+   "id": "watch-video",
+   "category": "보기·듣기",
+   "app": "youtube",
+   "title": "영상 찾아 틀기",
+   "goal": "{검색어} 검색해서 첫 영상 재생",
+   "answer": false
+  }
+ ],
+ "sections": [
+  {
+   "id": "topics",
+   "kind": "topics",
+   "langs": [
+    "ko"
+   ],
+   "topics": [
+    {
+     "name": "일자리",
+     "photo": "office",
+     "icon": "bag",
+     "items": [
+      {
+       "say": "강서구에서 오전 3시간 일할 곳 찾아줘",
+       "use": [
+        {
+         "skill": "job-albamon",
+         "values": {
+          "지역": "강서구",
+          "조건": "오전 3시간"
+         }
+        },
+        {
+         "skill": "job-daangn",
+         "values": {
+          "지역": "강서구",
+          "조건": "오전 3시간"
+         }
+        }
+       ]
+      },
+      {
+       "say": "마포구 오전 알바를 시급순으로 비교해 줘",
+       "use": [
+        {
+         "skill": "job-albamon",
+         "values": {
+          "지역": "마포구",
+          "조건": "오전"
+         }
+        },
+        {
+         "skill": "job-daangn",
+         "values": {
+          "지역": "마포구",
+          "조건": "오전"
+         }
+        }
+       ]
+      },
+      {
+       "say": "강서구 오후 근무 공고만 모아줘",
+       "use": [
+        {
+         "skill": "job-albamon",
+         "values": {
+          "지역": "강서구",
+          "조건": "오후"
+         }
+        },
+        {
+         "skill": "job-daangn",
+         "values": {
+          "지역": "강서구",
+          "조건": "오후"
+         }
+        }
+       ]
+      },
+      {
+       "say": "면접 일정을 바꾸고 싶어. 문자 좀 써줘"
+      },
+      {
+       "say": "이력서에서 빠진 경력을 같이 확인해 줘"
+      },
+      {
+       "say": "첫 출근 전에 물어볼 것들을 정리해 줘"
+      }
+     ]
+    },
+    {
+     "name": "이동",
+     "photo": "home",
+     "icon": "train",
+     "items": [
+      {
+       "say": "마곡역에서 김포공항까지 택시 잡아줘",
+       "use": [
+        {
+         "skill": "taxi",
+         "values": {
+          "출발지": "마곡역",
+          "도착지": "김포공항"
+         }
+        }
+       ]
+      },
+      {
+       "say": "서울역에서 부산역 가는 기차를 알아봐 줘",
+       "use": [
+        {
+         "skill": "route",
+         "values": {
+          "출발지": "서울역",
+          "도착지": "부산역"
+         }
+        }
+       ]
+      },
+      {
+       "say": "막차를 놓쳤을 때 집에 가는 방법을 찾아줘"
+      },
+      {
+       "say": "근처에서 대리운전을 부르고 싶어",
+       "use": [
+        {
+         "skill": "driver",
+         "values": {}
+        }
+       ]
+      },
+      {
+       "say": "휠체어로 이동 가능한 지하철 경로를 찾아줘"
+      },
+      {
+       "say": "공항버스 승차 위치를 알려줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "공항버스 정류장"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "배달",
+     "photo": "night",
+     "icon": "food",
+     "items": [
+      {
+       "say": "치킨 한 마리 배달비까지 비교해서 주문해 줘",
+       "use": [
+        {
+         "skill": "food-baemin",
+         "values": {
+          "음식": "치킨"
+         }
+        },
+        {
+         "skill": "food-yogiyo",
+         "values": {
+          "음식": "치킨"
+         }
+        }
+       ]
+      },
+      {
+       "say": "피자 한 판 가장 빨리 오는 곳을 비교해 줘",
+       "use": [
+        {
+         "skill": "food-baemin",
+         "values": {
+          "음식": "피자"
+         }
+        },
+        {
+         "skill": "food-yogiyo",
+         "values": {
+          "음식": "피자"
+         }
+        }
+       ]
+      },
+      {
+       "say": "근처에서 포장 할인하는 가게 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "포장 할인 음식점"
+         }
+        }
+       ]
+      },
+      {
+       "say": "오늘 저녁 반찬 배달하는 곳 찾아줘",
+       "use": [
+        {
+         "skill": "food-baemin",
+         "values": {
+          "음식": "반찬"
+         }
+        },
+        {
+         "skill": "food-yogiyo",
+         "values": {
+          "음식": "반찬"
+         }
+        }
+       ]
+      },
+      {
+       "say": "늦은 밤에도 주문할 수 있는 죽집 찾아줘",
+       "use": [
+        {
+         "skill": "food-baemin",
+         "values": {
+          "음식": "죽"
+         }
+        },
+        {
+         "skill": "food-yogiyo",
+         "values": {
+          "음식": "죽"
+         }
+        }
+       ]
+      },
+      {
+       "say": "회사로 도시락 10개 배달할 곳 찾아줘",
+       "use": [
+        {
+         "skill": "food-baemin",
+         "values": {
+          "음식": "도시락"
+         }
+        },
+        {
+         "skill": "food-yogiyo",
+         "values": {
+          "음식": "도시락"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "쇼핑",
+     "photo": "product",
+     "icon": "bag",
+     "items": [
+      {
+       "say": "무선 헤드폰을 배송비 포함 최저가로 비교해 줘",
+       "use": [
+        {
+         "skill": "shop-gmarket",
+         "values": {
+          "상품": "무선 헤드폰"
+         }
+        },
+        {
+         "skill": "shop-ssg",
+         "values": {
+          "상품": "무선 헤드폰"
+         }
+        }
+       ]
+      },
+      {
+       "say": "근처 매장에 내 사이즈가 있는지 알아봐 줘"
+      },
+      {
+       "say": "같은 상품을 파는 중고 매물을 찾아줘"
+      },
+      {
+       "say": "내일 도착하는 생필품만 찾아줘",
+       "use": [
+        {
+         "skill": "shop-gmarket",
+         "values": {
+          "상품": "생필품 내일 도착"
+         }
+        },
+        {
+         "skill": "shop-ssg",
+         "values": {
+          "상품": "생필품 내일 도착"
+         }
+        }
+       ]
+      },
+      {
+       "say": "선물 포장 가능한 매장 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "선물 포장"
+         }
+        }
+       ]
+      },
+      {
+       "say": "온라인 주문 교환 방법을 확인해 줘"
+      }
+     ]
+    },
+    {
+     "name": "부동산",
+     "photo": "flat",
+     "icon": "home",
+     "items": [
+      {
+       "say": "마곡역 원룸을 관리비 포함 월세로 비교해 줘",
+       "use": [
+        {
+         "skill": "room-zigbang",
+         "values": {
+          "지역": "마곡역",
+          "조건": "원룸"
+         }
+        },
+        {
+         "skill": "room-dabang",
+         "values": {
+          "지역": "마곡역",
+          "조건": "원룸"
+         }
+        }
+       ]
+      },
+      {
+       "say": "반려동물과 살 수 있는 집 찾아줘",
+       "use": [
+        {
+         "skill": "room-zigbang",
+         "values": {
+          "지역": "내 주변",
+          "조건": "반려동물 가능"
+         }
+        },
+        {
+         "skill": "room-dabang",
+         "values": {
+          "지역": "내 주변",
+          "조건": "반려동물 가능"
+         }
+        }
+       ]
+      },
+      {
+       "say": "주차 가능한 투룸만 추려줘",
+       "use": [
+        {
+         "skill": "room-zigbang",
+         "values": {
+          "지역": "내 주변",
+          "조건": "주차 가능 투룸"
+         }
+        },
+        {
+         "skill": "room-dabang",
+         "values": {
+          "지역": "내 주변",
+          "조건": "주차 가능 투룸"
+         }
+        }
+       ]
+      },
+      {
+       "say": "엘리베이터 있는 전셋집을 찾고 싶어",
+       "use": [
+        {
+         "skill": "room-zigbang",
+         "values": {
+          "지역": "내 주변",
+          "조건": "엘리베이터 있는 전세"
+         }
+        },
+        {
+         "skill": "room-dabang",
+         "values": {
+          "지역": "내 주변",
+          "조건": "엘리베이터 있는 전세"
+         }
+        }
+       ]
+      },
+      {
+       "say": "주말에 집을 볼 수 있는지 문의해 줘"
+      },
+      {
+       "say": "관리비에 어떤 항목이 포함되는지 알아봐 줘"
+      }
+     ]
+    },
+    {
+     "name": "의료",
+     "photo": "clinic",
+     "icon": "plus",
+     "items": [
+      {
+       "say": "이대서울병원에 예약 문의하고 싶어"
+      },
+      {
+       "say": "지금 문 연 약국 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "지금 문 연 약국"
+         }
+        }
+       ]
+      },
+      {
+       "say": "주말에 진료하는 소아과 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "주말 진료 소아과"
+         }
+        }
+       ]
+      },
+      {
+       "say": "근처 야간 진료 치과를 알아봐 줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "야간 진료 치과"
+         }
+        }
+       ]
+      },
+      {
+       "say": "병원 주차장 입구를 알려줘"
+      },
+      {
+       "say": "진료 기록 사본 발급 창구를 찾아줘"
+      }
+     ]
+    },
+    {
+     "name": "여행",
+     "photo": "travel",
+     "icon": "train",
+     "items": [
+      {
+       "say": "주말 제주행 항공권 가격을 비교해 줘",
+       "use": [
+        {
+         "skill": "flight",
+         "values": {
+          "출발지": "서울",
+          "도착지": "제주",
+          "날짜": "이번 주말"
+         }
+        }
+       ]
+      },
+      {
+       "say": "역 근처 짐 보관소를 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "짐 보관소"
+         }
+        }
+       ]
+      },
+      {
+       "say": "숙소에 늦은 체크인이 가능한지 물어봐 줘"
+      },
+      {
+       "say": "비 오는 날 실내 여행 코스를 짜줘"
+      },
+      {
+       "say": "공항에서 유심 살 수 있는 곳을 알려줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "인천공항 유심"
+         }
+        }
+       ]
+      },
+      {
+       "say": "조식이 포함된 숙소를 비교해 줘",
+       "use": [
+        {
+         "skill": "stay-trip",
+         "values": {
+          "지역": "서울",
+          "날짜": "이번 주말 조식 포함"
+         }
+        },
+        {
+         "skill": "stay-yanolja",
+         "values": {
+          "지역": "서울",
+          "날짜": "이번 주말 조식 포함"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "금융",
+     "photo": "papers",
+     "icon": "book",
+     "items": [
+      {
+       "say": "보험 안내 AI와 상담할래"
+      },
+      {
+       "say": "카드 해외 이용 수수료 안내를 찾아줘"
+      },
+      {
+       "say": "가까운 은행 영업점을 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "은행"
+         }
+        }
+       ]
+      },
+      {
+       "say": "주식 자료 AI와 공시 자료를 찾고 싶어"
+      },
+      {
+       "say": "분실 카드 신고 창구를 찾아줘"
+      },
+      {
+       "say": "자동이체 내역을 정리할 표를 만들어 줘"
+      }
+     ]
+    },
+    {
+     "name": "교육",
+     "photo": "study",
+     "icon": "book",
+     "items": [
+      {
+       "say": "우리 동네 영어 학원 수강료를 비교해 줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "영어 학원"
+         }
+        }
+       ]
+      },
+      {
+       "say": "성인 수영 초급반 접수일을 알아봐 줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "수영장"
+         }
+        }
+       ]
+      },
+      {
+       "say": "아이와 갈 수 있는 과학 체험 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "과학 체험관"
+         }
+        }
+       ]
+      },
+      {
+       "say": "온라인 수어 강좌를 찾고 싶어",
+       "use": [
+        {
+         "skill": "watch-video",
+         "values": {
+          "검색어": "수어 강좌"
+         }
+        }
+       ]
+      },
+      {
+       "say": "퇴근 후 배울 수 있는 자격증 수업 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "자격증 학원"
+         }
+        }
+       ]
+      },
+      {
+       "say": "도서관 스터디룸 예약 방법 알려줘"
+      }
+     ]
+    },
+    {
+     "name": "공공기관",
+     "photo": "seoul",
+     "icon": "grid",
+     "items": [
+      {
+       "say": "강서구청 대표전화 알려줘"
+      },
+      {
+       "say": "여권을 찾으러 갈 창구를 알려줘"
+      },
+      {
+       "say": "이사할 때 필요한 행정 절차를 정리해 줘"
+      },
+      {
+       "say": "가까운 무인민원발급기 위치를 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "무인민원발급기"
+         }
+        }
+       ]
+      },
+      {
+       "say": "대형 폐기물 수거 신청 방법을 알려줘"
+      },
+      {
+       "say": "주민센터 점심시간에 방문 가능한지 확인해 줘"
+      }
+     ]
+    },
+    {
+     "name": "생활",
+     "photo": "repair",
+     "icon": "tool",
+     "items": [
+      {
+       "say": "이사 청소 견적을 비교해 줘"
+      },
+      {
+       "say": "에어컨 수리 출장비를 알아봐 줘"
+      },
+      {
+       "say": "세탁물을 수거해 주는 곳 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "세탁소"
+         }
+        }
+       ]
+      },
+      {
+       "say": "금요일 저녁 6명 단체석이 있는 식당을 알아봐 줘",
+       "use": [
+        {
+         "skill": "table",
+         "values": {
+          "날짜": "금요일 저녁",
+          "인원": "6명"
+         }
+        }
+       ]
+      },
+      {
+       "say": "반려견을 잠깐 맡길 곳 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "애견 호텔"
+         }
+        }
+       ]
+      },
+      {
+       "say": "주말 미용실 예약 가능한 곳 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "미용실"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "자동차",
+     "photo": "auto",
+     "icon": "tool",
+     "items": [
+      {
+       "say": "목적지 근처 주차 요금 비교해 줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "주차장"
+         }
+        }
+       ]
+      },
+      {
+       "say": "타이어 교체 가능한 정비소 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "타이어 정비소"
+         }
+        }
+       ]
+      },
+      {
+       "say": "근처 전기차 급속 충전소 찾아줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "전기차 급속 충전소"
+         }
+        }
+       ]
+      },
+      {
+       "say": "자동차 정기검사 예약 방법을 알려줘"
+      },
+      {
+       "say": "손세차 가격을 알아봐 줘",
+       "use": [
+        {
+         "skill": "near",
+         "values": {
+          "찾을 곳": "손세차장"
+         }
+        }
+       ]
+      },
+      {
+       "say": "렌터카 반납 장소를 확인해 줘"
+      }
+     ]
+    },
+    {
+     "name": "한국 생활",
+     "photo": "man",
+     "icon": "chat",
+     "items": [
+      {
+       "say": "한국 생활에 필요한 앱을 알려줘"
+      },
+      {
+       "say": "이 주소를 택시 기사님께 한국어로 보여줘"
+      },
+      {
+       "say": "외국어로 상담 가능한 주민센터를 찾아줘"
+      },
+      {
+       "say": "한국 교통카드 충전 방법을 알려줘"
+      },
+      {
+       "say": "분리수거 방법을 내 언어로 설명해 줘"
+      },
+      {
+       "say": "한국어로 배달 요청 문구를 써줘"
+      }
+     ]
+    },
+    {
+     "name": "사진",
+     "photo": "market",
+     "icon": "camera",
+     "items": [
+      {
+       "say": "사진 속 메뉴와 가격을 번역해 줘",
+       "photo": true
+      },
+      {
+       "say": "사진과 같은 상품을 어디서 살 수 있는지 찾아줘",
+       "photo": true
+      },
+      {
+       "say": "고장 난 제품 사진을 보고 수리점을 찾아줘",
+       "photo": true
+      },
+      {
+       "say": "사진 속 고지서에서 납부일을 찾아줘",
+       "photo": true
+      },
+      {
+       "say": "표지판을 읽고 가야 할 방향을 알려줘",
+       "photo": true
+      },
+      {
+       "say": "사진 속 영수증을 항목별로 정리해 줘",
+       "photo": true
+      }
+     ]
+    },
+    {
+     "name": "AI 상담",
+     "photo": "phone",
+     "icon": "star",
+     "items": [
+      {
+       "say": "강남점 예약 AI와 상담할래"
+      },
+      {
+       "say": "부산점 주문 AI와 배송 일정을 확인하고 싶어"
+      },
+      {
+       "say": "보험 안내 AI와 필요한 서류를 확인해 줘"
+      },
+      {
+       "say": "주식 자료 AI와 기업 보고서를 찾아줘"
+      },
+      {
+       "say": "AI 상담사 목록을 보여줘"
+      },
+      {
+       "say": "보이는 ARS 목록을 보여줘"
+      }
+     ]
+    },
+    {
+     "name": "전화 대행",
+     "photo": "cafe",
+     "icon": "phone",
+     "items": [
+      {
+       "say": "식당에 전화해서 단체석이 있는지 물어봐 줘"
+      },
+      {
+       "say": "병원에 전화해서 접수 마감 시간을 확인해 줘"
+      },
+      {
+       "say": "매장에 전화해서 상품 재고를 확인해 줘"
+      },
+      {
+       "say": "고객센터에 전화해서 환불 일정을 물어봐 줘"
+      },
+      {
+       "say": "부동산에 전화해서 아직 있는 매물인지 확인해 줘"
+      },
+      {
+       "say": "호텔에 전화해서 짐을 맡길 수 있는지 물어봐 줘"
+      }
+     ]
+    },
+    {
+     "name": "계속 확인",
+     "photo": "shop",
+     "icon": "bell",
+     "items": [
+      {
+       "say": "강서구 오전 3시간 일자리 새 공고를 계속 확인해 줘",
+       "use": [
+        {
+         "skill": "job-albamon",
+         "values": {
+          "지역": "강서구",
+          "조건": "오전 3시간"
+         }
+        },
+        {
+         "skill": "job-daangn",
+         "values": {
+          "지역": "강서구",
+          "조건": "오전 3시간"
+         }
+        }
+       ],
+       "watch": true
+      },
+      {
+       "say": "마포구에서 시급 15000원 이상인 일자리를 계속 확인해 줘",
+       "use": [
+        {
+         "skill": "job-albamon",
+         "values": {
+          "지역": "마포구",
+          "조건": "시급 15000원 이상"
+         }
+        },
+        {
+         "skill": "job-daangn",
+         "values": {
+          "지역": "마포구",
+          "조건": "시급 15000원 이상"
+         }
+        }
+       ],
+       "watch": true
+      },
+      {
+       "say": "강서구 오후 알바 공고를 계속 확인해 줘",
+       "use": [
+        {
+         "skill": "job-albamon",
+         "values": {
+          "지역": "강서구",
+          "조건": "오후"
+         }
+        },
+        {
+         "skill": "job-daangn",
+         "values": {
+          "지역": "강서구",
+          "조건": "오후"
+         }
+        }
+       ],
+       "watch": true
+      },
+      {
+       "say": "서울에서 도쿄 항공권이 20만 원 아래인지 확인해 줘",
+       "use": [
+        {
+         "skill": "flight",
+         "values": {
+          "출발지": "서울",
+          "도착지": "도쿄",
+          "날짜": "가장 싼 날"
+         }
+        }
+       ],
+       "watch": true
+      },
+      {
+       "say": "50만 원 이하 중고 아이폰이 올라왔는지 확인해 줘",
+       "use": [
+        {
+         "skill": "used",
+         "values": {
+          "물건": "아이폰 50만 원 이하"
+         }
+        }
+       ],
+       "watch": true
+      },
+      {
+       "say": "품절된 운동화가 재입고됐는지 확인해 줘",
+       "watch": true
+      }
+     ]
+    }
+   ],
+   "deck": [
+    {
+     "topic": 0,
+     "title": "오전 세 시간,\n나에게 맞는 일자리",
+     "button": "알바몬·당근에서 찾기",
+     "do": {
+      "say": "강서구에서 오전 3시간 일할 곳 찾아줘",
+      "use": [
+       {
+        "skill": "job-albamon",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       },
+       {
+        "skill": "job-daangn",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 3,
+     "title": "같은 헤드폰,\n어디가 제일 쌀까?",
+     "button": "배송비까지 비교",
+     "do": {
+      "say": "무선 헤드폰을 배송비 포함 최저가로 비교해 줘",
+      "use": [
+       {
+        "skill": "shop-gmarket",
+        "values": {
+         "상품": "무선 헤드폰"
+        }
+       },
+       {
+        "skill": "shop-ssg",
+        "values": {
+         "상품": "무선 헤드폰"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 4,
+     "title": "마곡역 근처,\n한 달에 얼마 들까?",
+     "button": "관리비까지 비교",
+     "do": {
+      "say": "마곡역 원룸을 관리비 포함 월세로 비교해 줘",
+      "use": [
+       {
+        "skill": "room-zigbang",
+        "values": {
+         "지역": "마곡역",
+         "조건": "원룸"
+        }
+       },
+       {
+        "skill": "room-dabang",
+        "values": {
+         "지역": "마곡역",
+         "조건": "원룸"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 2,
+     "title": "치킨 한 마리,\n배달비까지 얼마지?",
+     "button": "배달 앱 비교",
+     "do": {
+      "say": "치킨 한 마리 배달비까지 비교해서 주문해 줘",
+      "use": [
+       {
+        "skill": "food-baemin",
+        "values": {
+         "음식": "치킨"
+        }
+       },
+       {
+        "skill": "food-yogiyo",
+        "values": {
+         "음식": "치킨"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 1,
+     "title": "마곡역에서\n김포공항까지",
+     "button": "택시 부르기",
+     "do": {
+      "say": "마곡역에서 김포공항까지 택시 잡아줘",
+      "use": [
+       {
+        "skill": "taxi",
+        "values": {
+         "출발지": "마곡역",
+         "도착지": "김포공항"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 5,
+     "title": "병원 예약,\n어디로 전화하지?",
+     "button": "예약 문의",
+     "do": {
+      "say": "이대서울병원에 예약 문의하고 싶어"
+     }
+    },
+    {
+     "topic": 6,
+     "title": "주말에 제주로\n떠나 볼까?",
+     "button": "항공권 알아보기",
+     "do": {
+      "say": "주말 제주행 항공권 가격을 비교해 줘",
+      "use": [
+       {
+        "skill": "flight",
+        "values": {
+         "출발지": "서울",
+         "도착지": "제주",
+         "날짜": "이번 주말"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 10,
+     "title": "이사 가기 전,\n청소부터 알아볼까?",
+     "button": "견적 비교",
+     "do": {
+      "say": "이사 청소 견적을 비교해 줘"
+     }
+    },
+    {
+     "topic": 8,
+     "title": "우리 동네 영어 학원,\n수강료가 궁금해",
+     "button": "수업 알아보기",
+     "do": {
+      "say": "우리 동네 영어 학원 수강료를 비교해 줘",
+      "use": [
+       {
+        "skill": "near",
+        "values": {
+         "찾을 곳": "영어 학원"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 11,
+     "title": "목적지 근처,\n주차는 어디에?",
+     "button": "주차장 찾기",
+     "do": {
+      "say": "목적지 근처 주차 요금 비교해 줘",
+      "use": [
+       {
+        "skill": "near",
+        "values": {
+         "찾을 곳": "주차장"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "topic": 15,
+     "title": "단체석이 있는지\n대신 물어봐 줘",
+     "button": "전화 문의",
+     "do": {
+      "say": "식당에 전화해서 단체석이 있는지 물어봐 줘"
+     }
+    },
+    {
+     "topic": 16,
+     "title": "새 일자리가 뜨면\n다시 확인해 줘",
+     "button": "관심 조건 저장",
+     "do": {
+      "say": "강서구 오전 3시간 일자리 새 공고를 계속 확인해 줘",
+      "use": [
+       {
+        "skill": "job-albamon",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       },
+       {
+        "skill": "job-daangn",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       }
+      ],
+      "watch": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "shortcuts",
+   "kind": "shortcuts",
+   "langs": [
+    "ko"
+   ],
+   "items": [
+    {
+     "label": "대신 전화",
+     "icon": "phone",
+     "back": "#EAF2FF",
+     "tint": "#265EED",
+     "do": {
+      "say": "나 대신 전화해서 물어봐 줘."
+     }
+    },
+    {
+     "label": "AI 상담",
+     "icon": "star",
+     "back": "#F1EDFF",
+     "tint": "#7151EB",
+     "do": {
+      "go": "directory/ai"
+     }
+    },
+    {
+     "label": "택시",
+     "icon": "train",
+     "back": "#FFF4D9",
+     "tint": "#AC6400",
+     "do": {
+      "say": "마곡역에서 김포공항까지 택시 잡아줘",
+      "use": [
+       {
+        "skill": "taxi",
+        "values": {
+         "출발지": "마곡역",
+         "도착지": "김포공항"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "label": "배달",
+     "icon": "food",
+     "back": "#FFEDE7",
+     "tint": "#CD5221",
+     "do": {
+      "say": "치킨 한 마리 배달비까지 비교해서 주문해 줘",
+      "use": [
+       {
+        "skill": "food-baemin",
+        "values": {
+         "음식": "치킨"
+        }
+       },
+       {
+        "skill": "food-yogiyo",
+        "values": {
+         "음식": "치킨"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "label": "전체",
+     "icon": "grid",
+     "back": "#F2F4F7",
+     "tint": "#394560",
+     "do": {
+      "go": "#directory"
+     }
+    }
+   ]
+  },
+  {
+   "id": "recent",
+   "kind": "recent",
+   "langs": [
+    "ko"
+   ],
+   "title": "이어서 대화하기"
+  },
+  {
+   "id": "shared",
+   "kind": "shared",
+   "langs": [
+    "ko"
+   ],
+   "title": "새로 공유된 스킬"
+  },
+  {
+   "id": "night",
+   "kind": "photos",
+   "langs": [
+    "ko"
+   ],
+   "title": "이 시간에 필요할 때",
+   "hours": [
+    18,
+    6
+   ],
+   "items": [
+    {
+     "photo": "home",
+     "label": "집에 가는 택시",
+     "do": {
+      "say": "마곡역에서 김포공항까지 택시 잡아줘",
+      "use": [
+       {
+        "skill": "taxi",
+        "values": {
+         "출발지": "마곡역",
+         "도착지": "김포공항"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "photo": "night",
+     "label": "오늘의 야식",
+     "do": {
+      "say": "피자 한 판 가장 빨리 오는 곳을 비교해 줘",
+      "use": [
+       {
+        "skill": "food-baemin",
+        "values": {
+         "음식": "피자"
+        }
+       },
+       {
+        "skill": "food-yogiyo",
+        "values": {
+         "음식": "피자"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "photo": "clinic",
+     "label": "문 연 약국",
+     "do": {
+      "say": "지금 문 연 약국 찾아줘",
+      "use": [
+       {
+        "skill": "near",
+        "values": {
+         "찾을 곳": "지금 문 연 약국"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "photo": "cafe",
+     "label": "모임 예약",
+     "do": {
+      "say": "금요일 저녁 6명 단체석이 있는 식당을 알아봐 줘",
+      "use": [
+       {
+        "skill": "table",
+        "values": {
+         "날짜": "금요일 저녁",
+         "인원": "6명"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "day",
+   "kind": "photos",
+   "langs": [
+    "ko"
+   ],
+   "title": "오늘, 이런 일은 어때요?",
+   "hours": [
+    6,
+    18
+   ],
+   "items": [
+    {
+     "photo": "office",
+     "label": "동네 일자리",
+     "do": {
+      "say": "강서구에서 오전 3시간 일할 곳 찾아줘",
+      "use": [
+       {
+        "skill": "job-albamon",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       },
+       {
+        "skill": "job-daangn",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "photo": "clinic",
+     "label": "병원 예약",
+     "do": {
+      "say": "이대서울병원에 예약 문의하고 싶어"
+     }
+    },
+    {
+     "photo": "product",
+     "label": "최저가 비교",
+     "do": {
+      "say": "무선 헤드폰을 배송비 포함 최저가로 비교해 줘",
+      "use": [
+       {
+        "skill": "shop-gmarket",
+        "values": {
+         "상품": "무선 헤드폰"
+        }
+       },
+       {
+        "skill": "shop-ssg",
+        "values": {
+         "상품": "무선 헤드폰"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "photo": "home",
+     "label": "택시 부르기",
+     "do": {
+      "say": "마곡역에서 김포공항까지 택시 잡아줘",
+      "use": [
+       {
+        "skill": "taxi",
+        "values": {
+         "출발지": "마곡역",
+         "도착지": "김포공항"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "compare",
+   "kind": "compare",
+   "langs": [
+    "ko"
+   ],
+   "title": "여러 앱을 한 번에",
+   "note": "실제 앱에서 확인",
+   "items": [
+    {
+     "label": "무선 헤드폰 최저가",
+     "button": "비교해 줘",
+     "do": {
+      "say": "무선 헤드폰을 배송비 포함 최저가로 비교해 줘",
+      "use": [
+       {
+        "skill": "shop-gmarket",
+        "values": {
+         "상품": "무선 헤드폰"
+        }
+       },
+       {
+        "skill": "shop-ssg",
+        "values": {
+         "상품": "무선 헤드폰"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "label": "마곡역 원룸 월세",
+     "button": "비교해 줘",
+     "do": {
+      "say": "마곡역 원룸을 관리비 포함 월세로 비교해 줘",
+      "use": [
+       {
+        "skill": "room-zigbang",
+        "values": {
+         "지역": "마곡역",
+         "조건": "원룸"
+        }
+       },
+       {
+        "skill": "room-dabang",
+        "values": {
+         "지역": "마곡역",
+         "조건": "원룸"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "label": "오전 세 시간 일자리",
+     "button": "비교해 줘",
+     "do": {
+      "say": "강서구에서 오전 3시간 일할 곳 찾아줘",
+      "use": [
+       {
+        "skill": "job-albamon",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       },
+       {
+        "skill": "job-daangn",
+        "values": {
+         "지역": "강서구",
+         "조건": "오전 3시간"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "label": "배달비 포함 주문 금액",
+     "button": "비교해 줘",
+     "do": {
+      "say": "치킨 한 마리 배달비까지 비교해서 주문해 줘",
+      "use": [
+       {
+        "skill": "food-baemin",
+        "values": {
+         "음식": "치킨"
+        }
+       },
+       {
+        "skill": "food-yogiyo",
+        "values": {
+         "음식": "치킨"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "call-heading",
+   "kind": "heading",
+   "langs": [
+    "ko"
+   ],
+   "title": "대신 전화로 물어볼게요"
+  },
+  {
+   "id": "language",
+   "kind": "hero",
+   "photo": "phone",
+   "icon": "languages",
+   "eyebrow": [
+    "전화 통역",
+    "Phone calls",
+    "Gọi điện"
+   ],
+   "title": [
+    "말이 잘\n안 통할 때",
+    "Across\nlanguages",
+    "Bất đồng\nngôn ngữ"
+   ],
+   "size": "small",
+   "top": 12,
+   "do": {
+    "say": [
+     "내가 직접 통화할게. 서로 말하는 내용을 통역해 줘.",
+     "I’ll do the talking. Interpret both sides of the call.",
+     "Tôi sẽ nói trực tiếp. Hãy phiên dịch hai chiều giúp tôi."
+    ]
+   },
+   "buttons": [
+    {
+     "icon": "languages",
+     "label": [
+      "통역해 줘",
+      "Interpret",
+      "Phiên dịch"
+     ],
+     "do": {
+      "say": [
+       "내가 직접 통화할게. 서로 말하는 내용을 통역해 줘.",
+       "I’ll do the talking. Interpret both sides of the call.",
+       "Tôi sẽ nói trực tiếp. Hãy phiên dịch hai chiều giúp tôi."
+      ]
+     }
+    },
+    {
+     "icon": "phone",
+     "label": [
+      "대신 걸어줘",
+      "Call for me",
+      "Gọi giúp tôi"
+     ],
+     "do": {
+      "say": [
+       "나 대신 전화해서 물어봐 줘.",
+       "Make a call and ask for me.",
+       "Gọi điện hỏi giúp tôi."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "call-rows",
+   "kind": "rows",
+   "langs": [
+    "ko"
+   ],
+   "top": 8,
+   "items": [
+    {
+     "say": "식당에 전화해서 단체석이 있는지 물어봐 줘"
+    },
+    {
+     "say": "병원에 전화해서 접수 마감 시간을 확인해 줘"
+    },
+    {
+     "say": "매장에 전화해서 상품 재고를 확인해 줘"
+    },
+    {
+     "say": "고객센터에 전화해서 환불 일정을 물어봐 줘"
+    },
+    {
+     "say": "부동산에 전화해서 아직 있는 매물인지 확인해 줘"
+    }
+   ]
+  },
+  {
+   "id": "people",
+   "kind": "people",
+   "langs": [
+    "ko"
+   ],
+   "title": "AI 상담사 만나기"
+  },
+  {
+   "id": "near",
+   "kind": "near",
+   "langs": [
+    "ko"
+   ],
+   "title": "주변 업체와 기관",
+   "items": [
+    "병원",
+    "약국",
+    "맛집",
+    "관공서",
+    "수리점"
+   ],
+   "skill": "near"
+  },
+  {
+   "id": "snap",
+   "kind": "snaps",
+   "langs": [
+    "ko"
+   ],
+   "title": "사진 한 장으로 물어보세요",
+   "items": [
+    {
+     "photo": "market",
+     "label": "메뉴판 번역",
+     "do": {
+      "say": "사진 속 메뉴와 가격을 번역해 줘",
+      "photo": true
+     }
+    },
+    {
+     "photo": "product",
+     "label": "같은 상품 찾기",
+     "do": {
+      "say": "사진과 같은 상품을 어디서 살 수 있는지 찾아줘",
+      "photo": true
+     }
+    },
+    {
+     "photo": "repair",
+     "label": "수리점 찾기",
+     "do": {
+      "say": "고장 난 제품 사진을 보고 수리점을 찾아줘",
+      "photo": true
+     }
+    },
+    {
+     "photo": "papers",
+     "label": "고지서 읽기",
+     "do": {
+      "say": "사진 속 고지서에서 납부일을 찾아줘",
+      "photo": true
+     }
+    },
+    {
+     "photo": "seoul",
+     "label": "표지판 읽기",
+     "do": {
+      "say": "표지판을 읽고 가야 할 방향을 알려줘",
+      "photo": true
+     }
+    },
+    {
+     "photo": "cafe",
+     "label": "영수증 정리",
+     "do": {
+      "say": "사진 속 영수증을 항목별로 정리해 줘",
+      "photo": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "travel-heading",
+   "kind": "heading",
+   "langs": [
+    "ko"
+   ],
+   "title": "여행과 한국 생활"
+  },
+  {
+   "id": "air",
+   "kind": "hero",
+   "photo": "man",
+   "icon": "plane",
+   "eyebrow": [
+    "인천공항",
+    "Incheon Airport",
+    "Sân bay Incheon"
+   ],
+   "title": [
+    "숙소까지\n어떻게 가지?",
+    "How to get\nto my hotel?",
+    "Đường về\nkhách sạn"
+   ],
+   "size": "large",
+   "focus": "end",
+   "top": 12,
+   "do": {
+    "say": [
+     "인천공항에서 숙소까지 가는 길 알려줘.",
+     "Show me how to get from Incheon Airport to my hotel.",
+     "Chỉ đường từ sân bay Incheon về chỗ ở cho tôi."
+    ]
+   },
+   "buttons": [
+    {
+     "icon": "map",
+     "label": [
+      "길 찾아줘",
+      "Directions",
+      "Chỉ đường"
+     ],
+     "do": {
+      "say": [
+       "인천공항에서 숙소까지 가는 길 알려줘.",
+       "Show me how to get from Incheon Airport to my hotel.",
+       "Chỉ đường từ sân bay Incheon về chỗ ở cho tôi."
+      ]
+     }
+    },
+    {
+     "icon": "car",
+     "label": [
+      "택시 불러줘",
+      "Get a taxi",
+      "Gọi taxi"
+     ],
+     "do": {
+      "say": [
+       "인천공항에서 숙소까지 택시 불러줘.",
+       "Get me a taxi from Incheon Airport to my hotel.",
+       "Gọi taxi từ sân bay Incheon về chỗ ở cho tôi."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "tiles",
+   "kind": "tiles",
+   "items": [
+    {
+     "photo": "home",
+     "icon": "house",
+     "label": [
+      "집에 가는 길",
+      "Take me\nhome",
+      "Đường về nhà"
+     ],
+     "do": {
+      "say": [
+       "집에 가고 싶어.",
+       "I want to go home.",
+       "Tôi muốn về nhà."
+      ]
+     }
+    },
+    {
+     "photo": "night",
+     "icon": "utensils",
+     "label": [
+      "숙소에서 야식",
+      "Late-night\ndelivery",
+      "Ăn khuya ở\nkhách sạn"
+     ],
+     "do": {
+      "say": [
+       "숙소에서 먹을 야식 배달 알아봐 줘.",
+       "Help me find a late-night meal for delivery to my hotel.",
+       "Tìm món ăn khuya giao đến chỗ tôi ở."
+      ]
+     }
+    },
+    {
+     "photo": "market",
+     "icon": "scan",
+     "label": [
+      "낯선 메뉴판",
+      "Read the\nmenu",
+      "Đọc giúp tôi\nthực đơn"
+     ],
+     "do": {
+      "say": [
+       "이 메뉴판을 내 언어로 읽어줘.",
+       "Read this menu in my language.",
+       "Đọc thực đơn này bằng ngôn ngữ của tôi."
+      ],
+      "photo": true
+     }
+    },
+    {
+     "photo": "bus",
+     "icon": "bus",
+     "label": [
+      "막차가 끊겼나?",
+      "Last bus\nhome?",
+      "Còn chuyến\ncuối không?"
+     ],
+     "do": {
+      "say": [
+       "집 가는 막차가 남았는지 알아봐 줘.",
+       "Check if I can still catch the last bus home.",
+       "Kiểm tra xem tôi còn kịp chuyến xe cuối về nhà không."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "korea",
+   "kind": "hero",
+   "photo": "seoul",
+   "icon": "pin",
+   "eyebrow": [
+    "한국 생활",
+    "Life in Korea",
+    "Sống ở Hàn Quốc"
+   ],
+   "title": [
+    "한국이\n처음이라면",
+    "New to\nKorea?",
+    "Mới đến\nHàn Quốc?"
+   ],
+   "size": "large",
+   "do": {
+    "say": [
+     "한국 생활에 필요한 앱을 준비해 줘.",
+     "Help me set up the apps I need in Korea.",
+     "Giúp tôi chuẩn bị ứng dụng cần thiết ở Hàn Quốc."
+    ]
+   },
+   "buttons": [
+    {
+     "icon": "smartphone",
+     "label": [
+      "앱 준비해 줘",
+      "Set up apps",
+      "Ứng dụng"
+     ],
+     "do": {
+      "say": [
+       "한국 생활에 필요한 앱을 준비해 줘.",
+       "Help me set up the apps I need in Korea.",
+       "Giúp tôi chuẩn bị ứng dụng cần thiết ở Hàn Quốc."
+      ]
+     }
+    },
+    {
+     "icon": "walk",
+     "label": [
+      "동네 둘러보기",
+      "Explore",
+      "Đi dạo"
+     ],
+     "do": {
+      "say": [
+       "오늘 저녁에 산책할 곳 찾아줘.",
+       "Find a place for an evening walk.",
+       "Tìm chỗ đi dạo tối nay."
+      ],
+      "use": [
+       {
+        "skill": "near",
+        "values": {
+         "찾을 곳": "산책로"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "watch",
+   "kind": "watch",
+   "langs": [
+    "ko"
+   ],
+   "title": "계속 확인할 조건",
+   "link": "조건 추가",
+   "topic": "계속 확인",
+   "note": "홈에 저장한 조건은 눌러서 다시 확인해요. 저절로 확인해 알려 주는 기능은 아직 없어요.",
+   "items": [
+    {
+     "say": "강서구 오전 3시간 일자리 새 공고를 계속 확인해 줘",
+     "use": [
+      {
+       "skill": "job-albamon",
+       "values": {
+        "지역": "강서구",
+        "조건": "오전 3시간"
+       }
+      },
+      {
+       "skill": "job-daangn",
+       "values": {
+        "지역": "강서구",
+        "조건": "오전 3시간"
+       }
+      }
+     ],
+     "watch": true
+    },
+    {
+     "say": "서울에서 도쿄 항공권이 20만 원 아래인지 확인해 줘",
+     "use": [
+      {
+       "skill": "flight",
+       "values": {
+        "출발지": "서울",
+        "도착지": "도쿄",
+        "날짜": "가장 싼 날"
+       }
+      }
+     ],
+     "watch": true
+    },
+    {
+     "say": "50만 원 이하 중고 아이폰이 올라왔는지 확인해 줘",
+     "use": [
+      {
+       "skill": "used",
+       "values": {
+        "물건": "아이폰 50만 원 이하"
+       }
+      }
+     ],
+     "watch": true
+    }
+   ]
+  },
+  {
+   "id": "mine",
+   "kind": "mine",
+   "langs": [
+    "ko"
+   ],
+   "title": "나를 대신하는 AI"
+  },
+  {
+   "id": "directory",
+   "kind": "directory",
+   "langs": [
+    "ko"
+   ],
+   "title": "전체 분야"
+  }
+ ]
+}

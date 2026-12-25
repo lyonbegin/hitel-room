@@ -16,5 +16,5 @@ put('const server = Bun.serve({', read('push.ts') + '\nconst server = Bun.serve(
 (d / 'relay.tsx').write_text(s)
 
 pack = lambda n: 'gunzipSync(Buffer.from("' + base64.b64encode(gzip.compress((d / n).read_bytes(), 9, mtime=0)).decode() + '", "base64")).toString()'
-(d / 'server.tsx').write_text(read('server.template.ts').replace('@@HTML', pack('link.html')).replace('@@JS', pack('link.js')).replace('// @@SSAI', read('ssai.ts')))
+(d / 'server.tsx').write_text(read('server.template.ts').replace('@@HTML', pack('link.html')).replace('@@JS', pack('link.js')).replace('// @@SSAI', read('home.ts').replace('@@HOME', pack('../app/src/main/assets/home.json')) + read('ssai.ts')))
 for n in ('relay.tsx', 'server.tsx'): print(n, (d / n).stat().st_size, 'bytes')
