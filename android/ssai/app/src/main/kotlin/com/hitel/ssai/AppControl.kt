@@ -454,6 +454,7 @@ object AppCenter {
         live=null;work=null
         CallAccessibilityService.workInApps(false)
         if(r.skill!=null)SkillBook.learned(r.skill,r.ms) else if(skill!=null&&r.status==JobStatus.FAILED)SkillBook.failed(skill.id,r.text)
+        (r.skill?:skill)?.let{if(r.status in listOf(JobStatus.DONE,JobStatus.HANDOVER,JobStatus.FAILED))Desk.result(app,it,r.status!=JobStatus.FAILED,r.steps.size)}
         change(chatId){it.copy(status=r.status,steps=r.steps,replay=r.replay,thinks=r.thinks,ms=r.ms,skill=r.skill?.id?:it.skill)}
         say(chatId,r.text)
         val next=store.state.chats.find{it.id==chatId}?.jobs.orEmpty()

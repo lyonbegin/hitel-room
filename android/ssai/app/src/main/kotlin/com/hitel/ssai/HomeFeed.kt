@@ -43,7 +43,7 @@ internal data class HomeSection(val id:String,val kind:String,val title:Words=Wo
     fun on(lang:Int,hour:Int)=(langs.isEmpty()||listOf("ko","en","vi")[lang] in langs)&&
         (hours.size!=2||(if(hours[0]<=hours[1])hour>=hours[0]&&hour<hours[1] else hour>=hours[0]||hour<hours[1]))
 }
-internal data class HomeDoc(val skills:List<HomeSkill> = emptyList(),val sections:List<HomeSection> = emptyList()){
+internal data class HomeDoc(val skills:List<HomeSkill> = emptyList(),val sections:List<HomeSection> = emptyList(),val sectors:List<Sector> = emptyList()){
     val topics=sections.firstOrNull{it.topics.isNotEmpty()}?.topics.orEmpty()
     fun skill(id:String)=skills.find{it.id==id&&it.shared!="stopped"}
     fun uses(d:HomeDo)=d.use.mapNotNull{u->skill(u.skill)?.let{it to u.values}}.filter{(s,v)->AppTalk.slots(s.goal).toSet()==v.keys}
@@ -59,7 +59,8 @@ internal data class HomeDoc(val skills:List<HomeSkill> = emptyList(),val section
             val skills=o.list("skills").mapNotNull{s->val app=apps[s.text("app")]
                 if(app==null||s.text("id").isBlank()||s.text("goal").isBlank())null else HomeSkill(s.text("id"),s.text("category"),app.first,app.second,s.text("title"),s.text("goal"),s.flag("answer"),s.text("shared").ifBlank{"none"},s.number("edited"))}
             val sections=o.list("sections").mapNotNull{runCatching{section(it)}.onFailure{e->Log.w("HomeFeed","section",e)}.getOrNull()}.filter{it.id.isNotBlank()&&it.kind in kinds}.distinctBy{it.id}
-            return HomeDoc(skills,sections)
+            val sectors=o.get("sectors")?.takeIf{it.isJsonArray}?.asJsonArray.orEmpty().mapNotNull{runCatching{Sector.read(it.asJsonArray)}.getOrNull()}.filter{it.templates.isNotEmpty()}
+            return HomeDoc(skills,sections,sectors)
         }
         val kinds=setOf("topics","shortcuts","recent","shared","photos","compare","heading","hero","rows","people","near","snaps","tiles","watch","mine","directory")
         private fun section(o:JsonObject):HomeSection {
@@ -119,7 +120,10 @@ internal object HomeFeed {
             }finally{h.disconnect()}
         }.onFailure{Log.i("HomeFeed","home stays as it is: "+it.message)}.getOrNull()}
         if(next!=null)doc=next
+        halt()
     }
+    /** A skill that the server has stopped stops on this phone too, if it came from there. */
+    private fun halt(){doc.skills.filter{it.shared=="stopped"}.forEach{s->SkillBook.skills.filter{SkillBook.note(it.id).origin==Origin.TAKEN&&!SkillBook.note(it.id).off&&AppTalk.squash(it.goal)==AppTalk.squash(s.goal)&&(s.pkg.isEmpty()||it.pkg==s.pkg)}.forEach{SkillBook.use(it.id,false)}}}
     private fun open(path:String)=(URL(LinkCenter.relay+path).openConnection() as HttpURLConnection).apply{connectTimeout=8000;readTimeout=12000}
     private fun read(s:java.io.InputStream,most:Int):ByteArray=s.readNBytes(most+1).also{if(it.size>most)throw IOException("too large")}
 

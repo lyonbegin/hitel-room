@@ -117,7 +117,7 @@ private fun jobOf(s:Skill)=jobs.firstOrNull{Regex(it.second).containsMatchIn(s.g
 }
 @Composable internal fun SkillScreen(s:Skill,nav:Navigation,start:(Skill,Map<String,String>)->Unit,notify:(String)->Unit){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
-    var delete by remember{mutableStateOf(false)};var run by remember{mutableStateOf(false)}
+    var delete by remember{mutableStateOf(false)};var run by remember{mutableStateOf(false)};var share by remember{mutableStateOf(false)}
     val save=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")){uri->
         if(uri!=null)scope.launch{val ok=withContext(Dispatchers.IO){runCatching{c.contentResolver.openOutputStream(uri)!!.use{it.write(SkillBook.text(s).toByteArray())}}.isSuccess};notify(if(ok)"저장했습니다." else "저장하지 못했습니다.")}}
     val st=SkillBook.state(s);val note=SkillBook.note(s.id)
@@ -139,6 +139,8 @@ private fun jobOf(s:Skill)=jobs.firstOrNull{Regex(it.second).containsMatchIn(s.g
         DeskHeading("결과")
         DeskInfo((if(s.runs>0)"${s.runs}번 함 · 최근 "+seconds(s.lastMs) else "아직 없음")+(if(note.app.isNotBlank())"\n마지막으로 된 환경 · "+s.app+" "+note.app+" · "+note.phone+(if(note.model.isBlank())"" else " · "+note.model) else ""))
         Plain("이 앱 다시 가르치기"){nav.go("learn",s.pkg)}
+        // Only what has really worked here, and only one's own.
+        if(note.origin==Origin.MINE&&st==ItemState.ON&&s.runs>0&&Desk.on("share"))Plain("다른 사람과 공유하기"){if(Desk.account==null){notify("로그인하면 공유할 수 있습니다.");nav.go("account")} else share=true}
         if(st!=ItemState.OFF)DeskLink("이 스킬 멈추기"){SkillBook.use(s.id,false)}
     }
     if(run){
@@ -148,5 +150,11 @@ private fun jobOf(s:Skill)=jobs.firstOrNull{Regex(it.second).containsMatchIn(s.g
             Primary("시작",s.slots.all{!v[it].isNullOrBlank()}){run=false;start(s,v.mapValues{it.value.trim()})}
         }}
     }
+    if(share)Sheet("이 내용을 공유할까요?",{share=false}){Column(Modifier.padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Label(s.app+" · "+s.goal,16f,700,line=1.4f)
+        DeskCard{s.steps.forEachIndexed{i,x->Label("${i+1}. "+AppRunner.label(x,emptyMap()),14f,450,modifier=Modifier.padding(vertical=7.dp))}}
+        DeskInfo("위 순서와 앱 버전, 기종만 올라갑니다. 화면 내용과 입력했던 말은 올리지 않습니다. 이름, 주소, 전화번호가 보이면 공유하지 마세요. 관리자가 확인한 뒤 공개합니다.")
+        Primary("공유 신청",!Desk.busy){Desk.share(c,s){why->notify(why.ifEmpty{"신청했습니다. 메뉴 › 계정에서 결과를 볼 수 있습니다."});if(why.isEmpty())share=false}}
+    }}
     if(delete)Confirm("스킬 삭제","“"+s.goal+"” 스킬을 지웁니다.",{delete=false}){nav.back();SkillBook.forget(s.id)}
 }

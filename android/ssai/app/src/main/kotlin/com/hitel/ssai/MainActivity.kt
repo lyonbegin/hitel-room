@@ -69,14 +69,16 @@ class MainActivity:ComponentActivity(){
         val model by viewModels<SsaiViewModel>()
         CallCenter.start(this)
         LinkCenter.refresh(this)
+        Desk.start(this);Desk.hello(this)
         request(intent.takeIf{savedInstanceState==null})
         setContent{MaterialTheme(colorScheme=scheme,typography=ssaiTypography()){
             CompositionLocalProvider(LocalStore provides model.store){SsaiApp(model.store,model.catalog,model.replies)}
         }}
     }
+    override fun onResume(){super.onResume();Desk.hello(this)}
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);request(intent)}
     private fun request(intent:Intent?){
-        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","work","works","start","receive","permissions","recording","models","skills","learn","face")}?:return
+        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","work","works","start","receive","permissions","recording","models","skills","learn","face","notices")}?:return
         requested=Destination(page,intent.getStringExtra("id").orEmpty())
     }
 }
@@ -162,8 +164,9 @@ class Navigation {
             }else nav.tab(id)
         }
     }){insets->
-        Surface(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets),color=Color.White){
-            when(dest.page){
+        Surface(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets),color=Color.White){Column{
+            ClosedLine()
+            Box(Modifier.weight(1f)){when(dest.page){
                 "home"->saved.SaveableStateProvider("home"){HomeScreen(state,nav,{ask(it,"",false)},startJobs){c->store.update{it.putChat(c)};nav.go("chat",c.id)}}
                 "chatList"->ChatListScreen(store,nav){ask(it,"",false)}
                 "directory"->DirectoryScreen(store,nav,dest.id,{ask(it,"",false)},notify)
@@ -172,10 +175,12 @@ class Navigation {
                 "work"->state.cards.firstOrNull{it.id==dest.id}?.let{key(it.id){WorkScreen(store,it,nav,notify)}}?:Missing(nav)
                 "start"->StartScreen(store,nav,notify)
                 "menu"->MenuScreen(store,nav)
+                "account"->AccountScreen(store,nav,notify)
+                "notice"->NoticeScreen(store,nav,dest.id)
                 "shop"->ShopScreen(store,nav,notify)
                 "people"->PeopleScreen(store,nav,notify)
                 "notices"->NoticesScreen(store,nav)
-                "help"->HelpScreen(nav)
+                "help"->HelpScreen(nav,notify)
                 "settings"->SettingsScreen(nav)
                 "appSettings"->AppSettingsScreen(nav)
                 "noticeSettings"->NoticeSettingsScreen(nav)
@@ -219,6 +224,7 @@ class Navigation {
                 "exam"->state.crew(dest.id)?.let{ExamScreen(store,it,nav,notify)}?:Missing(nav)
                 "review"->state.crew(dest.id)?.let{ReviewScreen(store,it,nav,notify)}?:Missing(nav)
                 else->Missing(nav)
+            }}
             }
             when(top.page){
                 "line"->key(top){LineEditor(store,nav,top.id,notify)}
@@ -226,6 +232,7 @@ class Navigation {
                 "assignment"->key(top){AssignmentEditor(store,nav,top.id,notify)}
                 "exception"->key(top){ExceptionEditor(store,nav,top.id,notify)}
             }
+            DeskGate()
         }
     }
 }

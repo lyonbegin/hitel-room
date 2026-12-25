@@ -70,7 +70,9 @@ object LinkCenter {
     var busy by mutableStateOf(false);private set
     private fun prefs(c:Context)=c.getSharedPreferences("ssai-link",Context.MODE_PRIVATE)
     @Synchronized fun secret(c:Context)=prefs(c).getString("secret",null)?:ByteArray(32).also{SecureRandom().nextBytes(it)}.joinToString(""){"%02x".format(it)}.also{prefs(c).edit().putString("secret",it).commit()}
-    private fun used(c:Context)=prefs(c).contains("secret")
+    /** A number for this phone that the desk may know, without turning the links on. */
+    internal fun quietly(c:Context){if(!prefs(c).contains("secret"))prefs(c).edit().putBoolean("quiet",true).commit();secret(c)}
+    private fun used(c:Context)=prefs(c).contains("secret")&&!prefs(c).getBoolean("quiet",false)
 
     internal class Refused(val code:Int,val why:String):IOException("$code $why")
     internal fun api(c:Context,method:String,path:String,body:Any?=null):JsonObject {
@@ -127,6 +129,7 @@ object LinkCenter {
     fun save(context:Context,l:MyLink,done:(MyLink?,String)->Unit){
         val c=context.applicationContext;var made:MyLink?=null
         work(c,{done(made,it.orEmpty())}){
+            prefs(c).edit().putBoolean("quiet",false).commit()
             register(c)
             made=post(c,l).copy(calls=l.calls)
             val m=made!!
@@ -179,6 +182,6 @@ class LinkPush:FirebaseMessagingService(){
     override fun onMessageReceived(message:RemoteMessage){
         val d=message.data
         Log.i("SsaiLink","push "+d["type"])
-        when(d["type"]){"call","test"->LinkCall.incoming(this,d);"gone"->LinkCall.gone(this,d);"message"->LinkCenter.fetch(this)}
+        when(d["type"]){"call","test"->LinkCall.incoming(this,d);"gone"->LinkCall.gone(this,d);"message"->LinkCenter.fetch(this);"notice"->Desk.told(this,d)}
     }
 }

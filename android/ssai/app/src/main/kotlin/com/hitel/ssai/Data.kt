@@ -53,11 +53,14 @@ class SsaiStore private constructor(private val context: Context) {
     fun reset(){CallCenter.setLive(context,false);update{Move.up(AppState())};java.io.File(context.filesDir,"ssai-photos").deleteRecursively()}
 }
 data class CrewTemplate(val name:String,val work:String,val keywords:String,val kind:String,val photo:String)
-data class Sector(val name:String,val templates:List<CrewTemplate>)
+data class Sector(val name:String,val templates:List<CrewTemplate>){
+    companion object{fun read(a:com.google.gson.JsonArray)=Sector(a[0].asString,a[3].asJsonArray.map{row->val t=row.asJsonArray;CrewTemplate(t[0].asString,t[1].asString,t[2].asString,a[2].asString,a[1].asString)})}
+}
 class Catalog(context: Context) {
     private val data=JsonParser.parseString(context.assets.open("catalog.json").bufferedReader().use{it.readText()}).asJsonObject
-    val sectors=data.getAsJsonArray("sectors").map{ e->val a=e.asJsonArray
-        Sector(a[0].asString,a[3].asJsonArray.map{row->val t=row.asJsonArray;CrewTemplate(t[0].asString,t[1].asString,t[2].asString,a[2].asString,a[1].asString)})}
+    private val bundled=data.getAsJsonArray("sectors").map{Sector.read(it.asJsonArray)}
+    /** The trades the server recommends; the ones in the app only until it has been reached. */
+    val sectors get()=HomeFeed.doc.sectors.ifEmpty{bundled}
 }
 val publicContacts=listOf(Contact("gangseo","서울 강서구청","02-2600-6114","https://www.gangseo.seoul.kr/index"),Contact("ewha","이대서울병원","1522-7000","https://seoul.eumc.ac.kr/guide/reservationInfo.do"))
 val sampleProfiles=listOf(

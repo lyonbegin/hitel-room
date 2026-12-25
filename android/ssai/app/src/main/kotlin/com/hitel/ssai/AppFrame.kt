@@ -125,6 +125,7 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
         Spacer(Modifier.height(14.dp))
         NeedLine(nav,trouble,Needs.page(c))
         DeskCard{DeskRow(shop.name.ifBlank{if(shop.personal)"내 정보" else "우리 가게"},if(shop.edited>0&&!shop.personal)listOf(shop.sector,shop.hoursText()).filter{it.isNotBlank()}.joinToString(" · ") else "이름과 영업시간을 한 번만 적으면 모든 크루가 씁니다.",{DeskBadge(icon=Lucide.House,size=44.dp)}){nav.go("shop")}}
+        DeskCard{DeskRow(Desk.account?.name?:"로그인",Desk.account?.login?:"가게와 크루를 서버에 보관하고 스킬을 나눕니다",{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("account")}}
         DeskHeading("알림과 관리")
         DeskCard{
             val open=store.state.cards.count{it.open}
@@ -143,10 +144,10 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
     LaunchedEffect(Unit){if(store.state.notices.any{!it.seen})store.update{s->s.copy(notices=s.notices.map{it.copy(seen=true)})}}
     Page("알림",nav){
         if(rows.isEmpty())DeskZero("지난 알림이 없습니다.","전화가 오거나 맡긴 일이 끝나면 여기에 남습니다.")
-        else DeskCard{rows.forEach{n->DeskRow(n.title,listOf(n.text,timeText(n.time)).filter{it.isNotBlank()}.joinToString(" · ")){nav.go(n.page.ifBlank{"home"},n.id)}}}
+        else DeskCard{rows.forEach{n->DeskRow(n.title,listOf(n.text.take(90),timeText(n.time)).filter{it.isNotBlank()}.joinToString(" · ")){nav.go(n.page.ifBlank{"home"},n.id)}}}
     }
 }
-@Composable internal fun HelpScreen(nav:Navigation){
+@Composable internal fun HelpScreen(nav:Navigation,notify:(String)->Unit){
     val c=LocalContext.current
     Page("도움말과 문의",nav){
         listOf(
@@ -154,8 +155,9 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
             "전화는 어떻게 받나요" to "갤럭시의 텍스트 통화를 이용합니다. 통화 중에는 삼성 통화 화면이 보여야 크루가 듣고 답할 수 있습니다. 알림의 ‘내가 이어받기’를 누르면 바로 이어받습니다.",
             "크루가 모르는 것을 물어보면" to "지어내지 않고 용건을 받아 둡니다. 메뉴의 ‘내가 확인할 일’에서 답을 적어 주면 크루가 배우고 다음부터 직접 답합니다.",
             "예약을 확정해 주나요" to "지금은 접수까지만 합니다. 업무 카드에서 캘린더에 넣고, 확인 문자를 열어 직접 보내세요.",
-            "내용은 어디에 저장되나요" to "이 휴대폰에만 저장합니다. 고른 AI에는 답을 만드는 데 필요한 말이 전송됩니다. 폰 안의 AI를 고르면 전송하지 않습니다."
+            "내용은 어디에 저장되나요" to "이 휴대폰에 저장합니다. 로그인하고 ‘지금 내용 보관하기’를 누르면 우리 가게, 크루, 응대 세트, 부탁만 서버에도 둡니다. 고른 AI에는 답을 만드는 데 필요한 말이 전송됩니다. 폰 안의 AI를 고르면 전송하지 않습니다."
         ).forEach{(q,a)->Fold(q){Label(a,14f,400,line=1.7f)}}
+        AskBlock(notify)
         DeskHeading("문제 알리기")
         DeskInfo("앱 버전과 휴대폰 정보, 준비되지 않은 항목을 글로 만들어 드립니다. 보낼 곳은 직접 고르세요. 통화 내용과 전화번호는 넣지 않습니다.")
         Plain("문제 내용 만들어 보내기"){
@@ -220,12 +222,16 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
             DeskRow("크루 ${s.crews.size}명 · 응대 세트 ${s.lines.size}개","부탁 ${s.favors.size}개 · 스킬 ${SkillBook.skills.size}개",chevron=false)
             DeskRow("업무 카드 ${s.cards.size}장 · 통화 기록 ${s.records.size}건","대화 ${s.chats.count{it.turns.isNotEmpty()}}개",chevron=false)
         }
-        DeskInfo("모두 이 휴대폰에만 저장합니다. 앱을 지우면 함께 지워집니다.")
+        DeskInfo("모두 이 휴대폰에 저장합니다. 앱을 지우면 함께 지워집니다. 메뉴 › 계정에서 가게와 크루를 서버에 보관할 수 있습니다.")
         Plain("파일로 내려받기"){save.launch("SSAI-data.json")}
         DeskInfo("통화 내용과 전화번호가 들어 있으니 안전한 곳에 보관하세요. API 키와 스킬, 폰 안의 AI는 들어 있지 않습니다.")
         DeskHeading("지우기")
         Danger("통화 기록과 업무 카드 지우기"){records=true}
         Danger("모두 지우고 처음부터"){reset=true}
+        DeskHeading("서버로 보내는 것")
+        DeskInfo("앱을 열면 기종, 안드로이드와 앱 버전을 관리 서버에 알려 업데이트와 공지를 받습니다. 앱이 갑자기 꺼지면 멈춘 위치만 보냅니다. 대화와 통화 내용은 보내지 않습니다.")
+        var tells by remember{mutableStateOf(Desk.tells(c))}
+        Check("공유 스킬의 성공·실패 알리기 (스킬 번호, 막힌 단계, 앱 버전, 기종만)",tells){tells=it;Desk.setTells(c,it)}
         DeskHeading("앱 정보")
         DeskInfo("SSAI "+version(c)+"\n"+Build.MODEL+" · Android "+Build.VERSION.RELEASE)
     }
