@@ -122,7 +122,7 @@ class NativeUiTest {
         val list=compose.onNodeWithTag("home-list")
         listOf("여러 앱을 한 번에","AI 상담사 만나기","사진 한 장으로 물어보세요","나를 대신하는 AI","기기 연결 상태").forEachIndexed{i,t->list.performScrollToNode(hasText(t));capture("web-home-"+(i+2))}
         list.performScrollToNode(hasText("대신 전화"));compose.onAllNodesWithText("배달").onLast().performClick()
-        compose.waitUntil(10000){store.state.chats.any{it.task?.key=="meal"}};capture("web-home-meal");back()
+        compose.waitUntil(10000){store.state.chats.any{it.task?.key=="meal"}};capture("web-home-meal");compose.onNodeWithTag("nav-home").performClick()
         list.performScrollToNode(hasText("여러 앱을 한 번에"));compose.onNodeWithText("무선 헤드폰 최저가").performClick()
         compose.waitUntil(10000){store.state.chats.any{it.task?.key=="shop"}};capture("web-home-shop")
         compose.onNodeWithText("빠른 순").performScrollTo().performClick();compose.waitUntil(5000){store.state.chats.any{it.task?.key=="shop"&&it.task!!.other}}
