@@ -32,7 +32,7 @@ import java.util.concurrent.Executors
 
 // 계정, 앱 버전, 공지, 문의, 스킬 공유. 무엇을 알리고 막을지는 관리 서버가 정하고, 폰은 받아서 보여 준다.
 
-data class Account(val login:String="",val name:String="",val google:Boolean=false)
+data class Account(val login:String="",val name:String="",val google:Boolean=false,val admin:Boolean=false)
 data class AppUpdate(val code:Int=0,val name:String="",val url:String="",val note:String="",val required:Boolean=false)
 data class Inquiry(val id:Int=0,val body:String="",val reply:String="",val at:Long=0)
 data class SharedSkill(val id:Int=0,val app:String="",val goal:String="",val status:String="",val note:String=""){val said get()=when(status){"yes"->"공개됨";"no"->"돌려받음"+(if(note.isBlank())"" else " · "+note);else->"확인을 기다리는 중"}}
@@ -126,6 +126,8 @@ internal object Desk {
     /** What Google signs has to carry this phone's number, so that a token taken from one phone is worth nothing on another. */
     internal fun number(c:Context):String{LinkCenter.quietly(c);return java.security.MessageDigest.getInstance("SHA-256").digest(("ssai-owner:"+LinkCenter.secret(c)).toByteArray()).joinToString(""){"%02x".format(it)}}
     fun google(c:Context,token:String,done:(String)->Unit)=enter(c,"/ssai/google",mapOf("token" to token),done)
+    /** An address that opens the desk once, for the phone's own browser. */
+    fun desk(c:Context,done:(String?,String)->Unit)=work(c,done){LinkCenter.relay+LinkCenter.api(c,"POST","/ssai/desk",emptyMap<String,String>()).get("url").asString}
     fun signOut(c:Context,done:(String)->Unit)=work(c,{r:Boolean?,why->if(r==true)set(c,null);done(why)}){LinkCenter.api(c,"POST","/ssai/logout",emptyMap<String,String>());true}
     fun leaveGoogle(c:Context,token:String,done:(String)->Unit)=work(c,{r:Boolean?,why->if(r==true)set(c,null);done(why)}){LinkCenter.api(c,"POST","/ssai/leave",mapOf("google" to token));true}
     fun leave(c:Context,password:String,done:(String)->Unit)=work(c,{r:Boolean?,why->if(r==true)set(c,null);done(why)}){LinkCenter.api(c,"POST","/ssai/leave",mapOf("password" to password));true}

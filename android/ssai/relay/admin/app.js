@@ -135,7 +135,7 @@ const PAGES = {
     const o = await api("GET", "/overview"), max = Math.max(1, ...o.days.map((d) => d.calls));
     const cell = (t, v, go, sub) => h("div.card", {}, h("div.soft.small", {}, t), h("div.num", {}, v), sub && h("div.soft.small", {}, sub), go && h("a.small", { href: "#" + go }, "보기"));
     const bars = h("div.bars", { role: "img", "aria-label": "최근 14일 영상 상담: " + o.days.map((d) => `${d.day} ${d.calls}건`).join(", ") }, o.days.map((d, i) => { const b = h("i", {}); b.style.height = (d.calls / max) * 80 + "%"; return h("div", {}, d.calls ? n(d.calls) : "", b, i % 2 ? "\u00a0" : d.day); }));
-    return [o.shares > 0 && h("div.notice", {}, `확인할 스킬 공유 신청이 ${n(o.shares)}개 있어요. `, h("a", { href: "#shares" }, "심사하기")),
+    return [!me.linked && can("owner") && h("div.notice", {}, "내 앱 계정을 연결하면 폰에서 버튼 하나로 들어올 수 있어요. ", h("a", { href: "#admins" }, "연결하기")), o.shares > 0 && h("div.notice", {}, `확인할 스킬 공유 신청이 ${n(o.shares)}개 있어요. `, h("a", { href: "#shares" }, "심사하기")),
       o.broken.length > 0 && h("div.notice", {}, "실패가 많은 스킬이 있어요: ", o.broken.map((b) => h("a", { href: "#skill/" + b.id }, `${b.title} (${rate(b.good, b.failed)}) `))),
       !o.versions && h("div.notice", {}, "등록한 앱 버전이 없어 앱에 업데이트 안내가 뜨지 않아요. ", h("a", { href: "#app" }, "버전 등록")),
       h("div.grid", {}, cell("고객 계정", n(o.accounts), "accounts", `이번 주 +${n(o.fresh)}`), cell("기기", n(o.devices), "devices", `하루 안에 쓴 기기 ${n(o.active)}`), cell("스킬", n(o.skills), "skills", `공유됨 ${n(o.shared)}개`), cell("심사할 스킬", n(o.shares), "shares"), cell("답할 문의", n(o.tickets), "tickets"), cell("하루 안의 앱 오류", n(o.errors), "errors"), cell("영상 상담 링크", n(o.links), null, `걸려 온 상담 ${n(o.calls)}건`), cell("DB 크기", (o.bytes / 1e6).toFixed(0) + "MB")),
@@ -197,10 +197,11 @@ const PAGES = {
   tickets: ["문의", async () => { const o = await api("GET", "/tickets"); return [o.rows.length ? o.rows.map((r) => { const t = area(r.reply); t.setAttribute("aria-label", "답변"); return card("", h("div.row.between", {}, h("div", {}, r.account ? h("a", { href: "#account/" + r.account }, `${r.name} (${r.login})`) : "로그인 안 함", h("span.soft.small", {}, ` · ${r.model} · ${r.app_name} · ${when(r.created)}`)), r.replied ? tag("답변함", "ok") : tag("답변 전", "warn")), h("p", {}, r.body), can("editor") ? h("form", { onsubmit: act(async () => { await api("PUT", "/tickets/" + r.id, { reply: t.value }); show(); }, "답변을 보냈어요") }, t, h("p", {}), h("button.main", {}, r.replied ? "답변 고치기" : "답변 보내기")) : r.reply && h("p.soft", {}, r.reply)); }) : card("", h("p.soft", {}, "아직 문의가 없어요"))]; }],
   errors: ["앱 오류", async () => [list("/errors", "오류, 앱 버전, 기종", (rows) => (rows.length ? h("div", {}, rows.map((r) => h("details", {}, h("summary", {}, r.message, h("span.soft.small", {}, ` · ${r.app_name} · ${r.phone} · ${when(r.created)}`)), h("pre", {}, r.stack || "자세한 기록이 없어요")))) : h("p.soft", {}, "오류가 없어요")))]],
   admins: ["관리자", async () => {
-    const o = await api("GET", "/admins"), l = h("input", { autocomplete: "off" }), p = h("input", { type: "password", autocomplete: "new-password" }), r = pick([["viewer", "보기"], ["editor", "편집"], ["owner", "소유자"]], "viewer"), old = h("input", { type: "password", autocomplete: "current-password" }), nw = h("input", { type: "password", autocomplete: "new-password" });
-    return [card("관리자 목록", table(["아이디", "권한", "마지막 사용", ""], o.rows.map((a) => [a.login, ROLE[a.role], when(a.last), can("owner") && a.login !== me.login && h("button.danger", { onclick: () => sure("관리자를 지울까요?", a.login, "지우기", async () => { await api("DELETE", "/admins/" + a.id); show(); }) }, "지우기")]))),
-      can("owner") && card("관리자 추가", h("form", { onsubmit: act(async () => { await api("POST", "/admins", { login: l.value, password: p.value, role: r.value }); show(); }, "추가했어요") }, h("div.two", {}, F("아이디", l), F("처음 비밀번호 (8자 이상)", p), F("권한", r)), h("button.main", {}, "추가"))),
-      card("내 비밀번호 바꾸기", h("form", { onsubmit: act(async () => { await api("POST", "/password", { old: old.value, password: nw.value }); old.value = nw.value = ""; }, "바꿨어요") }, h("div.two", {}, F("지금 비밀번호", old), F("새 비밀번호 (8자 이상)", nw)), h("button", {}, "바꾸기")))];
+    const o = await api("GET", "/admins"), mine = o.rows.find((r) => r.id === o.me), rows = o.accounts.map((x) => [x.id, `${x.name} (${x.login})`]), self = pick(rows, rows[0]?.[0]), who = pick(rows, rows[0]?.[0]), role = pick([["viewer", "보기"], ["editor", "편집"], ["owner", "소유자"]], "viewer"), none = h("p.soft", {}, "앱에서 구글로 로그인한 계정이 아직 없어요. 앱에서 로그인하면 여기에 보여요.");
+    return [card("다른 기기에서 열기", h("p.soft", {}, "10분 동안 한 번 쓸 수 있는 주소를 만들어요. 그 기기에서 누르면 바로 열려요."), h("button.main", { onclick: act(async () => { const u = location.origin + (await api("POST", "/pass", {})).url, box = h("input", { value: u, readonly: true, onclick: () => box.select() }); dialog("이 주소를 다른 기기에서 누르세요", F("주소", box), h("button.main", { onclick: act(async () => { await navigator.clipboard.writeText(u); }, "복사했어요") }, "복사")); }) }, "주소 만들기")),
+      !mine.linked && card("내 앱과 연결하기", h("p.soft", {}, "연결하면 SSAI 앱의 메뉴에서 ‘관리 서버’를 눌러 바로 들어와요."), rows.length ? h("div.find", {}, self, h("button.main", { onclick: act(async () => { await api("POST", "/admins", { me: true, account: self.value }); me.linked = true; show(); }, "연결했어요") }, "내 계정으로 연결")) : none),
+      card("관리자 목록", table(["계정", "이름", "권한", "마지막 사용", ""], o.rows.map((r) => [r.login, r.name || "-", ROLE[r.role], when(r.last), can("owner") && r.id !== o.me && h("button.danger", { onclick: () => sure("관리자에서 뺄까요?", r.login, "빼기", async () => { await api("DELETE", "/admins/" + r.id); show(); }) }, "빼기")]))),
+      can("owner") && card("관리자 추가", h("p.soft", {}, "앱에 로그인한 계정을 골라 주세요. 그 사람의 앱 메뉴에 ‘관리 서버’가 생겨요."), rows.length ? [h("div.two", {}, F("계정", who), F("권한", role)), h("button.main", { onclick: act(async () => { await api("POST", "/admins", { account: who.value, role: role.value }); show(); }, "추가했어요") }, "추가")] : none)];
   }],
   audit: ["작업 이력", async () => [list("/audit", "관리자, 작업", (rows) => table(["언제", "관리자", "작업", "대상", "내용"], rows.map((r) => [when(r.at), r.admin, r.action, r.target, h("span.small.soft", {}, Object.keys(r.detail || {}).length ? JSON.stringify(r.detail) : "")])))]],
 };
@@ -237,21 +238,19 @@ async function show() {
   const [name, id] = (location.hash.slice(1) || "home").split("/"), my = ++turn, deep = INSIDE[name], key = deep ? deep[0] : PAGES[name] ? name : "home", title = deep ? deep[1] : PAGES[key][0];
   const main = h("main", {}, h("p.soft", {}, "불러오는 중…"));
   const nav = h("nav", { "aria-label": "관리 메뉴" }, h("div.name", {}, "SSAI 관리"), MENU.map(([g, ks]) => [g && h("div.soft.small.group", {}, g), ks.map((k) => h(k === key ? "a.on" : "a", { href: "#" + k, "aria-current": k === key ? "page" : null, onclick: () => nav.classList.remove("open") }, PAGES[k][0]))]),
-    h("div.me", {}, h("div.small.soft", {}, `${me.login} · ${ROLE[me.role]}`), h("button.link", { onclick: act(async () => { await api("POST", "/logout", {}); me = null; start(); }) }, "로그아웃")));
+    h("div.me", {}, h("div.small.soft", {}, `${ROLE[me.role]}`), h("button.link", { onclick: () => sure("이 기기에서 나갈까요?", me.linked ? "다시 들어오려면 앱의 메뉴에서 관리 서버를 누르세요." : "아직 내 앱 계정을 연결하지 않아, 나가면 다시 들어오기 어려워요. 먼저 관리자 메뉴에서 연결해 주세요.", "나가기", async () => { await api("POST", "/logout", {}); me = null; start(); }) }, "이 기기에서 나가기")));
   const btn = h("button", { "aria-expanded": "false", onclick: () => btn.setAttribute("aria-expanded", nav.classList.toggle("open")) }, "메뉴");
   $("root").replaceChildren(h("div.top", {}, "SSAI 관리", btn), h("div.shell", {}, nav, main));
   try { const parts = deep ? await deep[2](id) : await PAGES[key][1](id); if (my === turn) main.replaceChildren(h("div.head", {}, h("h1", {}, title)), ...parts.flat(9).filter(Boolean)); }
   catch (e) { if (my === turn && me) main.replaceChildren(h("p.bad", {}, e.message), h("button", { onclick: show }, "다시 불러오기")); }
 }
 async function start() {
-  let s; const code = location.hash.match(/^#setup=([\w-]+)$/)?.[1]; if (code) history.replaceState(null, "", location.pathname);
+  // 주소에 든 열쇠로 바로 들어간다. 열쇠는 주소창과 방문 기록에서 지운다. 아이디와 비밀번호는 묻지 않는다.
+  let s, note = ""; const code = location.hash.match(/^#in=([\w-]+)$/)?.[1];
+  if (code) { history.replaceState(null, "", location.pathname); try { await api("POST", "/enter", { code }); } catch (e) { note = e.message; } }
   try { s = await api("GET", "/state"); } catch (e) { return $("root").replaceChildren(h("div.gate", {}, h("p", {}, e.message), h("button", { onclick: start }, "다시 시도"))); }
   flags = s.flags; me = s.admin; if (me) return show();
-  const l = h("input", { autocomplete: "username", autocapitalize: "none" }), p = h("input", { type: "password", autocomplete: s.fresh ? "new-password" : "current-password" }), p2 = h("input", { type: "password", autocomplete: "new-password" });
-  const gate = (...x) => $("root").replaceChildren(h("div.gate", {}, h("h1", {}, "SSAI 관리"), ...x));
-  if (s.fresh && code) return gate(h("p.soft", {}, "처음 한 번만 관리자 아이디와 비밀번호를 정해 주세요. 정하면 이 주소는 더 쓸 수 없어요."), h("form.card", { onsubmit: act(async () => { if (p.value !== p2.value) throw Error("두 비밀번호가 달라요"); await api("POST", "/setup", { code, login: l.value, password: p.value }); await start(); }) }, F("아이디 (영문 소문자와 숫자, 4자 이상)", l), F("비밀번호 (8자 이상)", p), F("비밀번호 한 번 더", p2), h("button.main", {}, "관리자 만들기")));
-  if (s.fresh) return gate(h("p", {}, "아직 관리자가 없어요. 처음에는 첫 설정 주소로 들어와 주세요."));
-  gate(h("form.card", { onsubmit: act(async () => { await api("POST", "/login", { login: l.value, password: p.value }); await start(); }) }, F("아이디", l), F("비밀번호", p), h("button.main", {}, "로그인")));
+  $("root").replaceChildren(h("div.gate", {}, h("h1", {}, "SSAI 관리"), note && h("p.bad", {}, note), h("p", {}, "SSAI 앱의 메뉴 › 관리 서버를 누르거나, 관리 주소를 눌러 들어와 주세요.")));
 }
-addEventListener("hashchange", () => (location.hash.startsWith("#setup=") ? start() : show()));
+addEventListener("hashchange", () => (location.hash.startsWith("#in=") ? start() : show()));
 start();

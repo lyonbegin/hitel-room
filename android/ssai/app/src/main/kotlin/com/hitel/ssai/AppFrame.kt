@@ -119,7 +119,7 @@ internal fun openNeed(c:Context,key:String,ask:(Array<String>)->Unit){
 
 // ---- The menu ----
 internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.packageName,0).versionName}.getOrNull().orEmpty()
-@Composable internal fun MenuScreen(store:SsaiStore,nav:Navigation){
+@Composable internal fun MenuScreen(store:SsaiStore,nav:Navigation,notify:(String)->Unit){
     val c=LocalContext.current;val shop=store.state.shop;val trouble=rememberTrouble()
     DeskPage("메뉴",nav,emptyList(),0,menu=false,right={IconTap(Lucide.X,"닫기",action=nav::back)}){
         Spacer(Modifier.height(14.dp))
@@ -135,6 +135,7 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
             val fresh=store.state.notices.count{!it.seen}
             DeskRow("알림",if(fresh>0)"새 알림 ${fresh}개" else "지난 알림",{DeskBadge(icon=SsaiIcons.Bell)}){nav.go("notices")}
             DeskRow("설정","AI, 음성, 통화, 권한",{DeskBadge(icon=Lucide.Settings2)}){nav.go("settings")}
+            if(Desk.account?.admin==true)DeskRow("관리 서버","누르면 바로 열립니다",{DeskBadge(icon=SsaiIcons.Grid)}){Desk.desk(c){url,why->if(url==null)notify(why) else runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{notify("인터넷 앱을 열지 못했습니다.")}}}
             DeskRow("도움말과 문의","사용 방법, 문제 알리기",{DeskBadge(icon=Lucide.Info)}){nav.go("help")}
         }
         DeskInfo("SSAI "+version(c),Modifier.padding(top=18.dp))

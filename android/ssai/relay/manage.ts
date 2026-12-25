@@ -73,20 +73,24 @@ const ssaiManage = (() => {
     await db`create table if not exists ssai_admins (id serial primary key, login text not null unique, pass text not null, role text not null default 'viewer', created timestamptz not null default now(), last timestamptz)`;
     await db`create table if not exists ssai_admin_sessions (hash text primary key, admin int not null references ssai_admins(id) on delete cascade, until timestamptz not null)`;
     await db`create table if not exists ssai_audit (id bigserial primary key, admin text not null, action text not null, target text not null default '', detail jsonb not null default '{}', at timestamptz not null default now())`;
+    await db`alter table ssai_admins add column if not exists account uuid unique references ssai_accounts(id) on delete cascade`;
+    await db`create table if not exists ssai_admin_keys (hash text primary key, admin int not null references ssai_admins(id) on delete cascade, until timestamptz not null)`;
     await setup(db);
   }
-  /** 관리자가 한 명도 없을 때만, 첫 계정을 만드는 일회용 코드를 로그에 적는다. 하루 뒤나 계정을 만든 뒤에는 쓸 수 없다. */
-  let first = { hash: "", until: 0 };
+  /** 들어와 있는 관리자가 아무도 없을 때만, 누르면 바로 열리는 주소를 로그에 적는다. 하루 동안 다섯 번까지. 아이디와 비밀번호는 없다. */
+  let first = { hash: "", until: 0, left: 0 };
   async function setup(db: any) {
-    if (Number((await db`select count(*) as n from ssai_admins`)[0].n)) return;
-    const code = env.SSAI_SETUP_CODE || token().slice(0, 24);
-    first = { hash: sha(code), until: Date.now() + 86400_000 };
-    if (!env.SSAI_SETUP_CODE) console.log("관리자가 아직 없습니다. 첫 관리자 만들기: /admin#setup=" + code);
+    if (Number((await db`select (select count(*) from ssai_admin_sessions where until > now()) + (select count(*) from ssai_admins where role = 'owner' and account is not null) as n`)[0].n)) return;
+    const code = env.SSAI_SETUP_CODE || token().slice(0, 32);
+    first = { hash: sha(code), until: Date.now() + 86400_000, left: 5 };
+    if (!env.SSAI_SETUP_CODE) console.log("관리 화면 열기: /admin#in=" + code);
   }
+  /** 한 번 쓰고 버리는 열쇠. 관리자의 앱이나 이미 열린 관리 화면이 다른 기기를 열 때 만든다. */
+  async function pass(db: any, admin: number, minutes: number) { const t = token(); await db`delete from ssai_admin_keys where until < now()`; await db`insert into ssai_admin_keys values (${sha(t)}, ${admin}, now() + ${minutes} * interval '1 minute')`; return "/admin#in=" + t; }
   const settings = async (db: any) => { const v = parse((await db`select value from ssai_settings where key = 'app'`)[0]?.value) ?? {}; return { closed: !!v.closed, closed_note: v.closed_note ?? "", flags: Object.fromEntries(Object.keys(FLAGS).map((k) => [k, v.flags?.[k] !== false])) as Record<string, boolean> }; };
 
   // ---- 앱 ----
-  const mine = new Set(["/ssai/hello", "/ssai/signup", "/ssai/login", "/ssai/google", "/ssai/logout", "/ssai/password", "/ssai/leave", "/ssai/backup", "/ssai/tickets", "/ssai/errors", "/ssai/skills/share", "/ssai/skills/result", "/ssai/skills/mine"]);
+  const mine = new Set(["/ssai/hello", "/ssai/signup", "/ssai/login", "/ssai/google", "/ssai/logout", "/ssai/password", "/ssai/leave", "/ssai/backup", "/ssai/desk", "/ssai/tickets", "/ssai/errors", "/ssai/skills/share", "/ssai/skills/result", "/ssai/skills/mine"]);
   const kinds = new Set(["open", "link", "search", "shortcut", "tap", "hold", "type", "enter", "scroll", "back", "home"]);
   /** 올린 스킬을 기계가 먼저 본다. 개인정보로 보이는 것과 돈을 다루는 앱은 받지 않는다. */
   function inspect(file: string) {
@@ -99,9 +103,9 @@ const ssaiManage = (() => {
     return { app, pkg, goal, answer: o.answer === true, steps: o.steps };
   }
   /** 앱에 보이는 계정. 구글 계정은 아이디 대신 이메일을 보여 준다. */
-  const card = (a: any) => ({ login: a.google && a.email ? a.email : a.login, name: a.name, google: !!a.google });
+  const card = (a: any) => ({ login: a.google && a.email ? a.email : a.login, name: a.name, google: !!a.google, admin: !!a.admin });
   async function app(db: any, req: Request, path: string, owner: string, ip: string): Promise<Response> {
-    const at = req.method + " " + path, seen = async () => (await db`select o.account, a.login, a.name, a.status, a.google, a.email, o.app_name, o.model from ssai_owners o left join ssai_accounts a on a.id = o.account where o.id = ${owner}`)[0];
+    const at = req.method + " " + path, seen = async () => (await db`select o.account, a.login, a.name, a.status, a.google, a.email, exists(select 1 from ssai_admins d where d.account = a.id) as admin, o.app_name, o.model from ssai_owners o left join ssai_accounts a on a.id = o.account where o.id = ${owner}`)[0];
     if (at === "POST /ssai/errors") {
       slow("err:" + ip, 30, 10); const b = await body(req, 60_000);
       await db`insert into ssai_errors (owner, app_name, phone, message, stack) values (${owner}, ${text(b.app, 40)}, ${text(b.phone, 100)}, ${text(b.message, 300) || "알 수 없음"}, ${text(b.stack, 6000)})`;
@@ -119,7 +123,7 @@ const ssaiManage = (() => {
     }
     const me = await seen();
     if (!me) throw new Stop(409, "앱을 다시 열어 주세요");
-    const enter = async (id: string) => { await db`update ssai_owners set account = ${id}, seen = now() where id = ${owner}`; await db`update ssai_accounts set last = now() where id = ${id}`; return json({ account: card((await db`select login, name, google, email from ssai_accounts where id = ${id}`)[0]) }); };
+    const enter = async (id: string) => { await db`update ssai_owners set account = ${id}, seen = now() where id = ${owner}`; await db`update ssai_accounts set last = now() where id = ${id}`; return json({ account: card((await db`select login, name, google, email, exists(select 1 from ssai_admins d where d.account = ssai_accounts.id) as admin from ssai_accounts where id = ${id}`)[0]) }); };
     if (at === "POST /ssai/signup") {
       if (!(await settings(db)).flags.signup) throw new Stop(403, "지금은 새로 가입할 수 없어요");
       slow("signup:" + ip, 10, 60);
@@ -166,6 +170,7 @@ const ssaiManage = (() => {
       await db`update ssai_owners set account = null where account = ${me.account} and id <> ${owner}`; return json({ ok: true });
     }
     if (at === "POST /ssai/leave") { const b = await body(req, 8000); if (b.google && me.google) { if ((await google(b.google, owner)).sub !== me.google) throw new Stop(403, "지금 로그인한 구글 계정이 아니에요"); } else await check(b.password); await db`delete from ssai_accounts where id = ${me.account}`; return json({ ok: true }); }
+    if (at === "POST /ssai/desk") { slow("desk:" + owner, 20, 10); const d = (await db`select id from ssai_admins where account = ${me.account}`)[0]; if (!d) throw new Stop(403, "관리자 계정이 아니에요"); return json({ url: await pass(db, d.id, 5) }); }
     if (at === "GET /ssai/backup") { const r = (await db`select data, phone, extract(epoch from at)::bigint as at from ssai_backups where account = ${me.account}`)[0]; return json(r ? { data: parse(r.data), phone: r.phone, at: Number(r.at) } : { data: null }); }
     if (at === "POST /ssai/backup") {
       slow("back:" + me.account, 20, 60); const b = await body(req, 2_000_000); if (!b.data || typeof b.data !== "object") throw bad("형식이 맞지 않아요");
@@ -187,8 +192,8 @@ const ssaiManage = (() => {
   const done = (x: any = {}, h: Record<string, string> = {}) => Response.json({ ok: true, ...x }, { headers: { "cache-control": "no-store", ...h } });
   async function enter(db: any, id: number) {
     const t = token(); await db`delete from ssai_admin_sessions where until < now()`;
-    await db`insert into ssai_admin_sessions values (${sha(t)}, ${id}, now() + interval '30 days')`; await db`update ssai_admins set last = now() where id = ${id}`;
-    return done({}, { "set-cookie": cookie(t, 30 * 86400) });
+    await db`insert into ssai_admin_sessions values (${sha(t)}, ${id}, now() + interval '365 days')`; await db`update ssai_admins set last = now() where id = ${id}`;
+    return done({}, { "set-cookie": cookie(t, 365 * 86400) });
   }
   const KINDS = ["topics", "shortcuts", "recent", "shared", "photos", "compare", "heading", "hero", "rows", "people", "near", "snaps", "tiles", "watch", "mine", "directory"];
   /** 홈 칸 하나를 저장하기 전에, 없는 스킬이나 빈칸이 안 맞는 카드가 없는지 본다. */
@@ -217,24 +222,19 @@ const ssaiManage = (() => {
     const path = url.pathname.slice("/admin/api".length).replace(/\/+$/, ""), m = req.method;
     if (m !== "GET" && req.headers.get("x-ssai-admin") !== "1") throw new Stop(403, "허용되지 않은 요청이에요");
     const key = (req.headers.get("cookie") ?? "").match(/ssai_admin=([\w-]+)/)?.[1];
-    const a = key ? (await db`select a.id, a.login, a.role from ssai_admin_sessions s join ssai_admins a on a.id = s.admin where s.hash = ${sha(key)} and s.until > now()`)[0] : null;
-    if (path === "/state") return done({ fresh: !Number((await db`select count(*) as n from ssai_admins`)[0].n), admin: a && { login: a.login, role: a.role }, flags: FLAGS });
-    if (path === "/setup" && m === "POST") {
-      slow("setup:" + ip, 10, 10); const b = await body(req, 4000);
-      if (!first.hash || Date.now() > first.until || sha(String(b.code ?? "").trim()) !== first.hash) throw new Stop(403, "첫 설정 주소가 지났거나 맞지 않아요");
-      const login = loginRule(b.login), pass = await Bun.password.hash(passRule(b.password));
-      const id = await db.begin(async (t: any) => { await t`lock table ssai_admins in exclusive mode`; if ((await t`select 1 from ssai_admins limit 1`)[0]) throw new Stop(409, "이미 관리자가 있어요. 로그인해 주세요"); return (await t`insert into ssai_admins (login, pass, role) values (${login}, ${pass}, 'owner') returning id`)[0].id; });
-      first = { hash: "", until: 0 }; return enter(db, id);
-    }
-    if (path === "/login" && m === "POST") {
-      const b = await body(req, 4000), login = String(b.login ?? "").trim().toLowerCase().slice(0, 60), k = "admin:" + login + ":" + ip; slow(k, 6, 15); slow("admin:" + ip, 30, 15);
-      const r = (await db`select id, pass from ssai_admins where login = ${login}`)[0], ok = await Bun.password.verify(String(b.password ?? ""), r?.pass ?? (await fake()));
-      if (!r || !ok) throw new Stop(401, "아이디나 비밀번호가 맞지 않아요"); hits.delete(k); return enter(db, r.id);
+    const a = key ? (await db`select a.id, a.login, a.role, a.account from ssai_admin_sessions s join ssai_admins a on a.id = s.admin where s.hash = ${sha(key)} and s.until > now()`)[0] : null;
+    if (path === "/state") return done({ admin: a && { login: a.login, role: a.role, linked: !!a.account }, flags: FLAGS });
+    if (path === "/enter" && m === "POST") {
+      slow("enter:" + ip, 20, 10); const h = sha(String((await body(req, 4000)).code ?? "").trim());
+      const k = (await db`delete from ssai_admin_keys where hash = ${h} and until > now() returning admin`)[0]; if (k) return enter(db, k.admin);
+      if (!first.hash || h !== first.hash || first.left < 1 || Date.now() > first.until) throw new Stop(403, "지났거나 이미 쓴 주소예요"); first.left--;
+      const id = await db.begin(async (t: any) => { await t`lock table ssai_admins in exclusive mode`; return ((await t`select id from ssai_admins where role = 'owner' order by id limit 1`)[0] ?? (await t`insert into ssai_admins (login, pass, role) values ('사장님', '', 'owner') returning id`)[0]).id; });
+      return enter(db, id);
     }
     if (!a) throw new Stop(401, "로그인이 필요해요");
     const need = (r: string) => { if (RANK[a.role] < RANK[r]) throw new Stop(403, r === "owner" ? "소유자만 할 수 있어요" : "보기만 할 수 있는 계정이에요"); };
     const log = (action: string, target: any = "", detail: any = {}) => db`insert into ssai_audit (admin, action, target, detail) values (${a.login}, ${action}, ${String(target)}, ${js(detail)}::text::jsonb)`;
-    if (m !== "GET" && path !== "/logout" && path !== "/password") need("editor");
+    if (m !== "GET" && path !== "/logout" && path !== "/pass") need("editor");
     const id = decodeURIComponent(path.split("/")[2] ?? ""), at = m + " " + path.replace(/^(\/(?:accounts|notices|tickets|versions|admins|shares|skills|apps|home|sectors))\/[^/]+/, "$1/*");
     const uuid = () => { if (!/^[0-9a-f-]{36}$/.test(id)) throw new Stop(404, "없는 계정이에요"); return id; };
     const slug = (x: any) => { const s = text(x, 40); if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(s)) throw bad("번호는 영문 소문자, 숫자, -로 적어 주세요"); return s; };
@@ -242,11 +242,7 @@ const ssaiManage = (() => {
     const paged = (rows: any) => done({ rows: rows.map((r: any) => ({ ...r })), page: p, total: Number(rows[0]?.total ?? 0) }), all = (rows: any) => rows.map((r: any) => ({ ...r }));
     switch (at) {
       case "POST /logout": await db`delete from ssai_admin_sessions where hash = ${sha(key!)}`; return done({}, { "set-cookie": cookie("", 0) });
-      case "POST /password": {
-        slow("apass:" + a.id, 8, 10); const b = await body(req, 4000);
-        if (!(await Bun.password.verify(String(b.old ?? ""), (await db`select pass from ssai_admins where id = ${a.id}`)[0].pass))) throw new Stop(403, "지금 비밀번호가 맞지 않아요");
-        await db`update ssai_admins set pass = ${await Bun.password.hash(passRule(b.password))} where id = ${a.id}`; await db`delete from ssai_admin_sessions where admin = ${a.id} and hash <> ${sha(key!)}`; await log("내 비밀번호 변경"); return done();
-      }
+      case "POST /pass": slow("pass:" + a.id, 20, 10); await log("다른 기기 열기"); return done({ url: await pass(db, a.id, 10) });
       case "GET /overview": {
         const n = (await db`select (select count(*) from ssai_accounts)::int accounts, (select count(*) from ssai_accounts where created > now() - interval '7 days')::int fresh, (select count(*) from ssai_owners)::int devices, (select count(*) from ssai_owners where seen > now() - interval '24 hours')::int active,
           (select count(*) from ssai_shares where status = 'wait')::int shares, (select count(*) from ssai_tickets where replied is null)::int tickets, (select count(*) from ssai_errors where created > now() - interval '24 hours')::int errors, (select count(*) from ssai_skills)::int skills, (select count(*) from ssai_skills where shared = 'shared')::int shared,
@@ -264,7 +260,8 @@ const ssaiManage = (() => {
       case "PATCH /accounts/*": {
         const b = await body(req), old = (await db`select name, status, memo from ssai_accounts where id = ${uuid()}`)[0]; if (!old) throw new Stop(404, "없는 계정이에요");
         const v: any = { name: "name" in b ? text(b.name, 30) : old.name, status: "status" in b ? (b.status === "blocked" ? "blocked" : "active") : old.status, memo: "memo" in b ? text(b.memo, 1000) : old.memo };
-        await db`update ssai_accounts set name = ${v.name}, status = ${v.status}, memo = ${v.memo} where id = ${id}`; if (v.status === "blocked") await db`update ssai_owners set account = null where account = ${id}`;
+        if (v.status === "blocked") { if ((await db`select 1 from ssai_admins where account = ${id}`)[0]) throw bad("관리자 계정이에요. 먼저 관리자에서 빼 주세요"); await db`update ssai_owners set account = null where account = ${id}`; }
+        await db`update ssai_accounts set name = ${v.name}, status = ${v.status}, memo = ${v.memo} where id = ${id}`;
         await log("계정 수정", id, Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== old[k]))); return done();
       }
       case "POST /accounts/*/password": { const b = await body(req), r = await db`update ssai_accounts set pass = ${await Bun.password.hash(passRule(b.password))} where id = ${uuid()} returning id`; if (!r[0]) throw new Stop(404, "없는 계정이에요"); await db`update ssai_owners set account = null where account = ${id}`; await log("고객 비밀번호 재설정", id); return done(); }
@@ -364,8 +361,14 @@ const ssaiManage = (() => {
         await log("추천 크루 저장", name); changed(); return done();
       }
       case "DELETE /sectors/*": await db`delete from ssai_sectors where id = ${num(id, 1, 1e9)}`; await log("추천 크루 삭제", id); changed(); return done();
-      case "GET /admins": return done({ rows: all(await db`select id, login, role, created, last from ssai_admins order by id`) });
-      case "POST /admins": { need("owner"); const b = await body(req), login = loginRule(b.login), role = b.role in RANK ? b.role : "viewer"; const r = await db`insert into ssai_admins (login, pass, role) values (${login}, ${await Bun.password.hash(passRule(b.password))}, ${role}) on conflict (login) do nothing returning id`; if (!r[0]) throw new Stop(409, "이미 있는 아이디예요"); await log("관리자 추가", login, { role }); return done(); }
+      case "GET /admins": return done({ me: a.id, rows: all(await db`select d.id, coalesce(nullif(c.email, ''), c.login, d.login) as login, c.name, d.role, d.account is not null as linked, d.created, d.last from ssai_admins d left join ssai_accounts c on c.id = d.account order by d.id`), accounts: all(await db`select id, coalesce(nullif(email, ''), login) as login, name from ssai_accounts where status = 'active' and id not in (select account from ssai_admins where account is not null) order by last desc nulls last limit 200`) });
+      // 관리자는 앱에 로그인한 계정으로 정한다. 그 사람의 앱 메뉴에 ‘관리 서버’가 생긴다.
+      case "POST /admins": {
+        need("owner"); const b = await body(req), acc = text(b.account, 40), c = /^[0-9a-f-]{36}$/.test(acc) ? (await db`select id, coalesce(nullif(email, ''), login) as login from ssai_accounts where id = ${acc} and status = 'active'`)[0] : null; if (!c) throw bad("계정을 골라 주세요");
+        if ((await db`select 1 from ssai_admins where account = ${acc}`)[0]) throw new Stop(409, "이미 관리자예요");
+        if (b.me) { await db`update ssai_admins set account = ${acc} where id = ${a.id}`; await log("내 앱 계정 연결", c.login); return done(); }
+        const role = b.role in RANK ? b.role : "viewer"; await db`insert into ssai_admins (login, pass, role, account) values (${"a-" + acc}, '', ${role}, ${acc})`; await log("관리자 추가", c.login, { role }); return done();
+      }
       case "DELETE /admins/*": { need("owner"); const n = num(id, 1, 1e9); if (n === a.id) throw bad("내 계정은 지울 수 없어요"); const r = (await db`delete from ssai_admins where id = ${n} returning login`)[0]; await log("관리자 삭제", r?.login ?? id); return done(); }
       case "GET /audit": return paged(await db`select *, count(*) over() total from ssai_audit where admin ilike ${q} or action ilike ${q} or target ilike ${q} order by id desc limit 30 offset ${off}`);
     }

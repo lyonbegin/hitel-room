@@ -65,6 +65,9 @@ class DeskTest {
         val got=SkillBook.skills.single();assertEquals(Origin.TAKEN,SkillBook.note(got.id).origin);assertFalse("no sentence that was said",got.phrases.any{it.contains("마곡역")})
         // Only a phone that agreed tells how it went.
         Desk.result(c,got,false,2);Desk.setTells(c,true);Desk.result(c,got,true,2)
+        // The administrator's own phone opens the desk without a word being typed.
+        until("an administrator"){Desk.account?.admin==true};var url:String?=null;main{Desk.desk(c){u,_->url=u}};until("the address",false){url!=null}
+        val h=(java.net.URL(desk+"/admin/api/enter").openConnection() as java.net.HttpURLConnection).apply{requestMethod="POST";doOutput=true;setRequestProperty("x-ssai-admin","1");outputStream.use{it.write("""{"code":"${url!!.substringAfter("#in=")}"}""".toByteArray())}};assertEquals(200,h.responseCode)
         // Stopped by the administrator, it stops here too.
         val stop=SystemClock.elapsedRealtime()+40000
         while(!SkillBook.note(got.id).off){assertTrue("stopped",SystemClock.elapsedRealtime()<stop);runBlocking(kotlinx.coroutines.Dispatchers.Main){HomeFeed.refresh(c,true)};Thread.sleep(500)}

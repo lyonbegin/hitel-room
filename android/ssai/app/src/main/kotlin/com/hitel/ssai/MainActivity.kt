@@ -174,7 +174,7 @@ class Navigation {
                 "works"->WorksScreen(store,nav)
                 "work"->state.cards.firstOrNull{it.id==dest.id}?.let{key(it.id){WorkScreen(store,it,nav,notify)}}?:Missing(nav)
                 "start"->StartScreen(store,nav,notify)
-                "menu"->MenuScreen(store,nav)
+                "menu"->MenuScreen(store,nav,notify)
                 "account"->AccountScreen(store,nav,notify)
                 "notice"->NoticeScreen(store,nav,dest.id)
                 "shop"->ShopScreen(store,nav,notify)
