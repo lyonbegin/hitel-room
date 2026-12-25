@@ -52,3 +52,7 @@ The owner talks on the phone as usual and the other person sees the owner's face
 ## Signing
 
 Every APK given to the owner since 0.5.1 is signed with one certificate, SHA-256 `e2f22bf2c76fcffb9aed3227a5b31cde22caa8f9eff4f3bde6f0f3361baf5e47`. Always sign with `sign.sh`, which refuses any other. Never create a new key: the phone would ask the owner to delete the app and its data. The key itself is not in this repository; the owner keeps the backup.
+
+## Google sign-in
+
+`GoogleSign.kt` uses the web client named in the owner's `google-services.json` (put into the APK when it is packed, like the push set-up). The Firebase project needs Google sign-in turned on and the SHA-1 of the signing certificate above. The server checks Google's signature, the project number and that the token was made for this phone.
