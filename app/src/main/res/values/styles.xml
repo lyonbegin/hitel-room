@@ -1,0 +1,8 @@
+<resources>
+    <color name="sky">#F6A9B0</color>
+    <style name="Space" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:windowSplashScreenBackground">@color/sky</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>
