@@ -95,7 +95,7 @@ class NativeUiTest {
     }
     /** Every way a call can go, chosen on the pictures and then tried on the two phones. */
     @Test fun aCallIsArrangedOnPictures(){
-        compose.runOnUiThread{store.update{s->Packs.apply(s.copy(shop=Shop(name="하늘미용실",open="00:00",close="00:00",days=listOf(0,1,2,3,4,5,6),edited=1),start=Start.DONE),Packs.of("식당·카페")!!)}}
+        compose.runOnUiThread{store.update{s->Packs.apply(s.copy(shop=Shop(name="하늘미용실",open="00:00",close="00:00",days=listOf(0,1,2,3,4,5,6),edited=1),start=Start.DONE),Packs.of("식당·카페")!!).let{n->n.putLine(n.line().copy(busyFrom="",busyTo=""))}}}
         compose.onNodeWithTag("nav-receive").performClick();capture("pic-1-receive")
         tap("전화 설정");tap("영업 중");capture("pic-2-flow")
         fun rule()=store.state.line().rule(Situation.OPEN)
