@@ -26,7 +26,7 @@ class DeskTest {
     private fun shot(name:String){compose.waitForIdle();Thread.sleep(700);inst.uiAutomation.takeScreenshot()?.let{b->File(c.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,90,it)}}}
     /** Asks the desk again and again, as opening the app does, until it has said so. */
     private fun until(what:String,again:Boolean=true,test:()->Boolean){val end=SystemClock.elapsedRealtime()+40000;while(!test()){assertTrue(what,SystemClock.elapsedRealtime()<end);if(again)Desk.hello(c,true);Thread.sleep(500)}}
-    private fun tap(text:String)=compose.onAllNodesWithText(text).onFirst().performScrollTo().performClick()
+    private fun tap(text:String){val n=compose.onAllNodesWithText(text).onFirst();runCatching{n.performScrollTo()};n.performClick()}
     private fun keys(){compose.runOnUiThread{(compose.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(compose.activity.window.decorView.windowToken,0)};compose.waitForIdle();Thread.sleep(900);until("not busy",false){!Desk.busy}}
     /** Messages at the bottom would take a tap meant for a button under them. */
     private fun quiet()=compose.waitUntil(40000){listOf("가입했습니다.","서버에 보관했습니다.","가져왔습니다.","보냈습니다.").all{compose.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()}}
