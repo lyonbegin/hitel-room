@@ -53,7 +53,7 @@ class DeskTest {
         until("brought",false){store.state.shop.name=="하늘미용실"};assertEquals(1,store.state.contacts.size);back()
         // A question and its answer.
         quiet();tap("도움말과 문의");compose.onNodeWithTag("문의 내용").performScrollTo().performTextInput("택시 부르기가 도착지에서 멈춰요");keys();quiet();tap("보내기");until("sent",false){compose.onAllNodesWithText("답변을 기다리는 중",substring=true).fetchSemanticsNodes().isNotEmpty()}
-        until("the answer"){store.state.notices.any{it.text=="고쳤습니다. 다시 해 보세요."}};back();quiet();tap("알림");shot("desk-5-notices");tap("문의에 답이 왔어요");compose.onNodeWithText("고쳤습니다. 다시 해 보세요.").assertExists();back();back();back()
+        until("the answer"){store.state.notices.any{it.text=="고쳤습니다. 다시 해 보세요."}};back();quiet();tap("알림");shot("desk-5-notices");tap("문의에 답이 왔어요");compose.onNodeWithText("고쳤습니다. 다시 해 보세요.").assertExists();back();back();compose.onNodeWithContentDescription("닫기").performClick()
         // A skill that worked here is shared, checked by the administrator, and comes to every phone.
         val goal="{출발지}에서 {도착지}까지 택시 부르기"
         val s=Skill(app="카카오 T",pkg="com.kakao.taxi",goal=goal,phrases=listOf("마곡역에서 김포공항까지 택시 불러 줘","{출발지}에서 {도착지}까지 택시 불러 줘"),slots=listOf("출발지","도착지"),steps=listOf(SkillStep("open",text="카카오 T"),SkillStep("tap",Mark(label="어디로 갈까요?"))))
