@@ -57,7 +57,7 @@ class DeskTest {
         // A skill that worked here is shared, checked by the administrator, and comes to every phone.
         val goal="{출발지}에서 {도착지}까지 택시 부르기"
         val s=Skill(app="카카오 T",pkg="com.kakao.taxi",goal=goal,phrases=listOf("마곡역에서 김포공항까지 택시 불러 줘","{출발지}에서 {도착지}까지 택시 불러 줘"),slots=listOf("출발지","도착지"),steps=listOf(SkillStep("open",text="카카오 T"),SkillStep("tap",Mark(label="어디로 갈까요?"))))
-        main{SkillBook.learned(s,1000)};compose.onNodeWithTag("nav-chat").performClick();tap("스킬");quiet();tap(goal);tap("다른 사람과 공유하기");shot("desk-6-share");compose.onNodeWithText("공유 신청").performClick()
+        main{SkillBook.learned(s,1000)};compose.onNodeWithTag("nav-chatList").performClick();tap("스킬");quiet();tap(goal);tap("다른 사람과 공유하기");shot("desk-6-share");compose.onNodeWithText("공유 신청").performClick()
         val end=SystemClock.elapsedRealtime()+40000
         while(HomeFeed.doc.skills.none{it.id=="taxi"&&it.shared=="shared"}){assertTrue("published",SystemClock.elapsedRealtime()<end);main{runBlocking{}};runBlocking(kotlinx.coroutines.Dispatchers.Main){HomeFeed.refresh(c,true)};Thread.sleep(500)}
         main{SkillBook.forget(s.id)};runBlocking(kotlinx.coroutines.Dispatchers.Main){assertTrue(HomeFeed.take(HomeFeed.doc.skills.first{it.id=="taxi"}))}
