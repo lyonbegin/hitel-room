@@ -45,6 +45,20 @@ def gate():
         t = B.world.clock.get_time()
         B.stage = NAME[t.stage.name] + (f" ({t.slot}번째)" if t.stage.name == "CONTACT" and t.slot else "")
         B.admit()
+        if CL.Stage.PLAN <= t.stage <= CL.Stage.ACTIVITY:
+            arrive()
+
+
+def arrive():
+    """새로 온 몬은 한 주의 계획과 연락을 기다리지 않고, 와서 바로 첫 행동부터 정한다."""
+    w = B.world
+    for a in list(w.agents):
+        m = B.by_name(a.name)
+        if m.get("arrived") or a.name in w.came:
+            continue
+        w.came.add(a.name)
+        B.stage = f"{iga(a.name)} 첫 행동을 하는 중"
+        AC.SoloActivity(activity_id=None, activity_name="Solo", agents=[a], time=w.clock.get_time()).run()
 
 
 # ---------------------------------------------------------------- 장소: 실제로 있는 땅과 집
@@ -95,13 +109,34 @@ class RealPlaces(LO.LocationStore):
 # ---------------------------------------------------------------- 세상
 class SpaceWorld(WO.World):
     def __init__(self, brains):
-        self.B = brains
+        self.B, self.came = brains, set()
         super().__init__(parallel=True)
 
     def _write_checkpoint(self, year, week):
         self.B.body.save(self.B.ck(year, week))
         super()._write_checkpoint(year, week)
+        for m in self.B.bag["mons"]:
+            if m["name"] in self.came:
+                m["arrived"] = True
+        self.B._save_bag()
         self.B.prune()
+
+
+    def _run_position_application_season(self):
+        """일자리 목록은 원본에서 맨 처음에 만들지만, 쓰이는 때는 한 해의 끝이다. 쓰기 바로 전에 만든다."""
+        from src.agents.prompts import get_world_setting
+        from src.world.god import god_design_positions
+        from src.world.position_application import Position
+        s = self.position_store
+        if not any(p.created_year != -1 for p in s.get_all()):
+            for d in god_design_positions(agents=self.agents, world_setting=get_world_setting(self.data_dir)) or []:
+                q = Position.from_dict(d)
+                if s.get(q.name) is None:
+                    q.created_year = self.clock.year
+                    s.add(q)
+            s.save()
+            self._initial_position_count = s.count()
+        return super()._run_position_application_season()
 
 
 # ---------------------------------------------------------------- 몸으로 하기
@@ -193,6 +228,24 @@ def install(brains):
     def pose(i, kind=None, why="", call=None):
         if i in B.body.W.people:
             B.body.set_pose(i, kind, why, call)
+
+    # 연락할 상대가 아무도 없으면 연락 단계를 건너뛴다. 일자리 목록은 한 해 끝으로 미룬다
+    for nm in ("contact", "finalize_contact"):
+        def alone(f):
+            def g(self, *a, **k):
+                return f(self, *a, **k) if len(B.world.agents) > 1 else ""
+            return g
+        setattr(R, nm, alone(getattr(R, nm)))
+    import src.world.position_application as PO
+    ens0 = PO.PositionStore.ensure
+
+    def ensure(self, *a, **k):
+        if not self._loaded and not self.path.exists():
+            self._positions, self._loaded = {}, True
+            self.save()
+            return
+        return ens0(self, *a, **k)
+    PO.PositionStore.ensure = ensure
 
     # 3. 함께하는 활동과 만남: 그 장소까지 걸어간다
     joint0 = AC.JointActivity.run
