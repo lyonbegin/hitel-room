@@ -3515,6 +3515,7 @@ function SETUP() {
   go_(async function me() {
     const o = open_page("설정", "", me), d = await api("settings").catch((e) => (toast_(e.message), null));
     if (!d) return;
+    if (d.phone) return PHONE(o, d, me);
     sec(o, "두뇌 연결", d.state.text + (L_?.error ? "\n\n멈춘 까닭:\n" + L_.error : ""));
     if (!d.state.ok) o.append(el_("p", "txt", `1. ollama.com 에서 Ollama를 설치합니다
 2. 검은 창에 ollama pull ${d.model} 를 입력합니다
@@ -3542,6 +3543,87 @@ function SETUP() {
     sec(o, "쓰인 것", "두뇌: Agentopia (MIT). 몸: Cameron Parker의 civsim을 땅까지 지을 수 있게 고친 것 (MIT). 생각: Google Gemma 4.");
   });
 }
+var GB = (n) => (n / 1e9).toFixed(1) + "GB";
+var WHY = { MEMORY: "메모리가 모자라 깨우지 못했어요. 다른 앱을 닫고 다시 해 보세요", STORAGE: "저장 공간이 모자라요. 3GB쯤 비우고 다시 해 보세요", NETWORK: "내려받기가 끊겼어요. 와이파이를 확인하고 다시 눌러 주세요", FILE: "Gemma 4 파일이 아니에요", LOAD: "깨우지 못했어요" };
+function PHONE(o, d, me) {
+  const A = window.App, w2 = el_("div"), bar2 = el_("div", "pg"), u = el_("u");
+  bar2.append(u);
+  sec(o, "폰 안의 Gemma 4", w2);
+  let was = "";
+  const f = () => {
+    const s = JSON.parse(A.state()), k = [s.model, s.ai, s.err, s.dl, s.gpu].join();
+    if (s.dl) {
+      u.style.width = 100 * s.got / Math.max(1, s.total) + "%";
+    }
+    if (k != was) {
+      was = k;
+      w2.replaceChildren();
+      const say2 = (t) => w2.append(el_("p", "txt", t));
+      if (s.dl) {
+        w2.append(el_("p", "txt n9"), bar2, btn("그만 받기", () => A.stop(), "lnk"));
+      } else if (!s.model) {
+        say2(`몬의 두뇌가 될 Gemma 4를 폰에 받습니다. 크기는 ${GB(s.need)}이고 한 번만 받으면 됩니다. 와이파이에서 받으세요. 받고 나면 인터넷 없이 돌아갑니다.`);
+        w2.append(btn("Gemma 4 받기", () => A.download(), "go"), btn("폰에 이미 있는 Gemma 4 파일 쓰기", () => A.pick(), "lnk"));
+      } else {
+        say2(s.ai == "ready" ? `준비됐어요. ${s.gpu ? "그래픽칩" : "프로세서"}으로 생각합니다`.replace("프로세서으로", "프로세서로") : s.ai == "loading" ? "깨우는 중이에요. 처음에는 1분 넘게 걸릴 수 있어요" : "자고 있어요");
+        if (s.ai != "ready" && s.ai != "loading") w2.append(btn("깨우기", () => A.wake(), "lnk"));
+        if (s.ai != "loading") w2.append(btn(s.gpu ? "프로세서로 바꾸기 (느리지만 안전함)" : "그래픽칩으로 바꾸기 (빠름)", () => A.gpu(!s.gpu), "lnk"));
+      }
+      if (s.err) say2(WHY[s.err] || s.err);
+    }
+    const n = w2.querySelector(".n9");
+    if (n) n.textContent = s.dl == "wait" ? "연결을 기다리는 중" : `${s.dl == "copy" ? "옮기는 중" : "받는 중"} ${GB(s.got)} / ${GB(s.total)}. 앱을 내려도 계속됩니다`;
+  };
+  PG.live = f;
+  f();
+  const up = async (b) => {
+    try {
+      await api("settings", b);
+      me();
+    } catch (e) {
+      toast_(e.message);
+    }
+  };
+  if (L_?.error) sec(o, "멈춘 까닭", L_.error);
+  o.append(el_("h3", "", "깊이 생각하기"), el_("p", "txt", "켜면 더 오래 생각하고, 그만큼 느려집니다."), btn(d.think ? "켜져 있음. 끄기" : "꺼져 있음. 켜기", () => up({ think: !d.think }), "lnk"));
+  sec(o, "앱을 내려도", '마을은 계속 돌아갑니다. 배터리를 많이 쓰니 충전하면서 쓰는 것이 좋습니다. 알림의 "마을 끄기"를 누르면 완전히 꺼지고, 다시 열면 이어집니다.');
+  o.append(el_("h3", "", "기록 꺼내기"), el_("p", "txt", "AI와 주고받은 글과 오류 기록을 파일 하나로 내보냅니다."), btn("기록 내보내기", () => A.share(), "lnk"));
+  let sure = 0;
+  const nb = btn("새 마을로 시작하기", () => {
+    if (!sure) {
+      sure = 1;
+      nb.textContent = "한 번 더 누르면 새 마을이 됩니다";
+      return;
+    }
+    A.fresh();
+  }, "lnk");
+  o.append(el_("h3", "", "새 마을"), nb);
+  sec(o, "쓰인 것", "두뇌: Agentopia (MIT). 몸: Cameron Parker의 civsim을 땅까지 지을 수 있게 고친 것 (MIT). 생각: Google Gemma 4. 파이썬: Chaquopy (MIT).");
+}
+window.goBack = () => {
+  if ($("page").className == "on") {
+    $("page").querySelector(".top button").click();
+    return 1;
+  }
+  if (bag) {
+    bag = 0;
+    tray();
+    return 1;
+  }
+  if (look) {
+    setLook(0);
+    return 1;
+  }
+  if (sel) {
+    view(null);
+    return 1;
+  }
+  if (wire) {
+    setWire(0);
+    return 1;
+  }
+  return 0;
+};
 var cardOf = (m) => go_(function me() {
   const o = open_page(m.name, m.about, me);
   o.className = "doc mid";

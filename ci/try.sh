@@ -1,30 +1,33 @@
 #!/usr/bin/env bash
-# The real Gemma 4 on the emulator's processor, playing the real game. Slow, but the same model and the same path as on a phone.
+# The real Gemma 4 on the emulator's processor, thinking for the real village. Slow, but the same app and the same path as on a phone.
 set -uo pipefail
-P=com.hitel.space; A="adb shell am start -W -n $P/.MainActivity"
-adb install -r apk/app-debug.apk
+P=com.hitel.space.mind; A="adb shell am start -W -n $P/.MainActivity"
+adb install -r apk/app-debug.apk; adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb logcat -G 16M; adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell settings put global hide_error_dialogs 1
-$A; sleep 25; adb exec-out screencap -p > 1-first.png
-adb push gemma.litertlm /sdcard/Android/data/$P/files/gemma-4-E2B-it.litertlm | tail -1
-adb shell ls -l /sdcard/Android/data/$P/files/
-adb shell am force-stop $P; $A
-for i in $(seq 1 60); do adb logcat -d -s SpaceGemma:I | grep -q "ready in" && break; sleep 5; done
-adb logcat -d -s SpaceGemma:V | tail -5
+$A; for i in $(seq 1 40); do adb logcat -d -s SpaceVillage | grep -q "open on\|begin" && break; sleep 3; done
+adb logcat -d -s SpaceVillage | tail -30; sleep 25; adb exec-out screencap -p > 1-first.png
 js(){ adb shell "am start -n $P/.MainActivity --es js '$1'" > /dev/null; }
-# drawing is stopped so that the processor is left to Gemma; the clock, the rules and the questions run as they are
-js 'const g=gemma;window.gemma=(i,t,e,m)=>{const r=T_.AI.cur;g(i,t,e,m);const a=r&&T_.AI.ans.get(r.s);console.log("PICK "+(m/1000).toFixed(1)+" ["+(a&&a.s)+"] <= "+t)}'
-js 'T_.stop();document.getElementById("a0")?.click();[1,12].forEach(s=>{T_.met(s);T_.send(s,1)});let L=5;setInterval(()=>{T_.adv(Date.now());for(const c of T_.S().c)if(c.n>0&&c.m.ask&&L>0){L--;T_.lend(c.s)}},200)'
-for i in $(seq 1 3); do sleep 180; js 'console.log("N "+T_.AI.n+" bad "+T_.AI.bad+" late "+T_.AI.late+" ms "+Math.round(T_.AI.ms)+" pcs "+T_.S().b[1])'; sleep 1; adb logcat -d -v brief -s SpaceGemma:I SpaceWeb:I | grep -E 'answer|"N |ERROR|N [0-9]' | tail -3 | cut -c1-300; done
-js 'T_.start();T_.go(1)'; sleep 40; adb exec-out screencap -p > 2-play.png
-js 'T_.view(T_.AI.say?.s??0)'; sleep 40; adb exec-out screencap -p > 3-one.png
-js 'T_.stop();T_.diary().split("\n").forEach(l=>console.log("D "+l))'; sleep 8
-js 'console.log("STORY "+T_.story(T_.S().c[0],T_.menu(T_.S().c[0])))'; sleep 3
-adb logcat -d -v brief -s SpaceGemma:V SpaceWeb:V AndroidRuntime:E > log.txt
-python3 -c "
-from PIL import Image
-for f in ('1-first.png','2-play.png','3-one.png'):
-    i=Image.open(f).convert('RGB');w,h=i.size;s=i.resize((90,200));print('SHOT',f,w,h,'colours',len(set(s.getdata())),'top',i.getpixel((w//2,60)),'middle',i.getpixel((w//2,h//2)),'bottom',i.getpixel((w//2,h-60)))"
-echo "=== LOG"; grep -v "SpaceWeb.*INFO.*three" log.txt | cut -c1-1200; echo "=== END"
-grep -c "answer" log.txt; grep "SpaceWeb.*N " log.txt | tail -6
+adb push gemma.litertlm /sdcard/Android/data/$P/files/gemma-4-E2B-it.litertlm | tail -1
+adb shell am force-stop $P; $A
+for i in $(seq 1 80); do adb logcat -d -s SpaceGemma:V | grep -q "ready in\|load" && break; sleep 5; done
+adb logcat -d -s SpaceGemma:V | tail -8; sleep 20; adb exec-out screencap -p > 2-ready.png
+js 'fetch("/api/speed",{method:"POST",headers:{"X-Space":"1"},body:JSON.stringify({speed:3})}).then(()=>fetch("/api/deploy",{method:"POST",headers:{"X-Space":"1"},body:JSON.stringify({id:"p0"})})).then(r=>r.text()).then(t=>console.log("DEPLOY "+t.slice(0,200)))'
+sleep 20; adb shell input keyevent HOME                    # put away: the village must go on by itself
+for i in $(seq 1 ${ROUNDS:-20}); do sleep 240; adb logcat -d -v brief -s SpaceThink:V | grep -v "^---" | tail -2 | cut -c1-420; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS" ; adb shell pidof $P >/dev/null || { echo DEAD; break; }; done
+n=$(adb logcat -d -s SpaceThink | grep -c "answer "); echo "앱을 내린 채로 한 생각: $n"
+$A; sleep 40; adb exec-out screencap -p > 3-play.png
+js 'space.view(space.S.c[0])'; sleep 25; adb exec-out screencap -p > 4-one.png
+js 'space.CALLS()'; sleep 15; adb exec-out screencap -p > 5-calls.png
+adb shell "run-as $P sh -c 'cd files/village/runs/* && tar cf - calls.jsonl feed.jsonl log.txt'" > record.tar; tar xf record.tar; zip -q record.zip calls.jsonl feed.jsonl log.txt
+echo "=== THOUGHTS"; python3 - <<'PY'
+import json
+for l in open('calls.jsonl'):
+    d=json.loads(l); print(d['sim'],'|',d['who'],'|',d['what'],'|',d['sec'],'s in',d['in'],'out',d['out'],'|',(d['output'] or str(d['calls']))[:500].replace('\n',' / '))
+print('=== FEED')
+for l in open('feed.jsonl'):
+    d=json.loads(l); print(d['sim'],d['kind'],d['who'],(d.get('text') or '')[:300].replace('\n',' / '))
+PY
+echo "=== LOG"; tail -25 log.txt | cut -c1-300
+adb logcat -d -v brief -s SpaceGemma:V SpaceThink:V SpaceVillage:V SpaceWeb:V python.stderr:V AndroidRuntime:E > log2.txt; mv log2.txt log.txt
 adb logcat -d -b crash > crash.txt; test ! -s crash.txt || head -40 crash.txt
-test "$(grep -c 'SpaceGemma.*answer.*|' log.txt)" -ge 5
+test "$n" -ge 5

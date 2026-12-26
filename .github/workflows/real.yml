@@ -23,7 +23,7 @@ jobs:
       - run: |
           set -euo pipefail
           curl -fsSL https://ollama.com/install.sh | sh
-          sleep 4; ollama --version; ollama pull gemma4:e2b; ollama list
+          (ollama serve > ollama.txt 2>&1 &); sleep 5; ollama --version; ollama pull gemma4:e2b; ollama list
           python ci/real.py ${{ matrix.minutes }} ${{ matrix.mons }}
           ollama ps
       - if: always()

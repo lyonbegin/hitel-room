@@ -1,4 +1,4 @@
-package com.hitel.space;
+package com.hitel.space.mind;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -25,20 +25,25 @@ import android.webkit.WebViewClient;
 import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import org.json.JSONObject;
 
-/** The game itself is a page inside the app. This class shows it, feeds it from the app's own files and hands its questions to Gemma. */
+/** Shows the village. The page comes from the Python program running inside this app (Village.kt). */
 public final class MainActivity extends Activity implements Gemma.Out {
-    // A reserved name that never leaves the phone. It must stay the same: saved villages belong to it.
-    private static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/index.html";
     private static Gemma gemma;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable sleep = () -> gemma.sleep();
     private WebView web;
+    private boolean shown;
+
+    /** One Gemma for the whole app, whether the screen or the village asks first. */
+    static synchronized Gemma gemma(android.content.Context c) {
+        if (gemma == null && c != null) gemma = new Gemma(c);
+        return gemma;
+    }
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        if (gemma == null) gemma = new Gemma(this);
+        gemma(this);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 2);
         if (debug()) WebView.setWebContentsDebuggingEnabled(true);
         open();
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
@@ -58,18 +63,33 @@ public final class MainActivity extends Activity implements Gemma.Out {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i("SpaceWeb", m.messageLevel() + " " + m.message() + " " + m.lineNumber()); return true; }
         });
         web.setWebViewClient(new WebViewClient() {
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return HOST.equals(r.getUrl().getHost()) ? file(r.getUrl().getPath()) : none(); }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return ours(r.getUrl()) ? null : none(); }
             @Override public void onPageFinished(WebView v, String url) { v.requestApplyInsets(); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-                // The page was ended to free memory. The village is saved every second or two, so it simply opens again.
+                // The page was ended to free memory. The village itself runs on in the service, so the page simply opens again.
                 Log.w("SpaceWeb", "page ended, crash=" + d.didCrash()); v.destroy(); open(); return true;
             }
         });
         web.setOnApplyWindowInsetsListener((v, insets) -> { inset(insets); return insets; });
         setContentView(web);
-        web.loadUrl(debug() ? HOME + "#test" : HOME);
+        shown = false; show();
     }
+    private static boolean ours(android.net.Uri u) { return "127.0.0.1".equals(u.getHost()) && u.getPort() == Village.port || "data".equals(u.getScheme()) || "blob".equals(u.getScheme()); }
+    /** Waits for the program to open its door, telling the owner what is going on. */
+    private void show() {
+        if (shown || isDestroyed()) return;
+        if (Village.port > 0) {
+            shown = true;
+            String home = "http://127.0.0.1:" + Village.port + "/";
+            android.webkit.CookieManager.getInstance().setCookie(home, "k=" + Village.token + "; path=/; HttpOnly; SameSite=Strict", ok -> web.loadUrl(home));
+            return;
+        }
+        String said = Village.problem.isEmpty() ? "마을을 여는 중이에요. 처음에는 조금 걸려요" : "멈췄어요. 이 글을 보여 주세요.\n" + Village.problem;
+        web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='margin:0;height:100vh;display:grid;place-content:center;text-align:center;background:#efc85a;color:#2b2350;font:300 16px sans-serif;padding:24px;box-sizing:border-box'><h1 style='font-weight:200;letter-spacing:.3em;font-size:27px'>이어지는 공간</h1><pre style='white-space:pre-wrap;font:inherit;overflow-wrap:anywhere'>" + android.text.Html.escapeHtml(said) + "</pre>", "text/html", "utf-8", null);
+        if (Village.problem.isEmpty()) main.postDelayed(this::wait_, 300);
+    }
+    private void wait_() { if (Village.port > 0 || !Village.problem.isEmpty()) show(); else if (!isDestroyed()) main.postDelayed(this::wait_, 300); }
     private boolean debug() { return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
     /** Test builds only: lets the emulator run drive the page. */
     @Override protected void onNewIntent(Intent intent) {
@@ -82,13 +102,6 @@ public final class MainActivity extends Activity implements Gemma.Out {
         web.evaluateJavascript("document.documentElement&&document.documentElement.style.setProperty('--st','" + top + "px')", null);
     }
     private static WebResourceResponse none() { return new WebResourceResponse("text/plain", "utf-8", 404, "None", null, new ByteArrayInputStream(new byte[0])); }
-    private WebResourceResponse file(String path) {
-        String p = path == null || path.length() < 2 ? "index.html" : path.substring(1);
-        String type = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".woff2") ? "font/woff2" : "text/plain";
-        try { return new WebResourceResponse(type, p.endsWith(".woff2") ? null : "utf-8", getAssets().open(p)); }
-        catch (IOException missing) { return none(); }
-    }
-
     /** What the page may ask of the app. Calls arrive on a background thread. */
     private final class Bridge {
         @JavascriptInterface public String state() { return gemma.state(); }
@@ -96,17 +109,35 @@ public final class MainActivity extends Activity implements Gemma.Out {
         @JavascriptInterface public void stop() { main.post(gemma::stop); }
         @JavascriptInterface public void wake() { main.post(gemma::wake); }
         @JavascriptInterface public void gpu(boolean on) { main.post(() -> gemma.useGpu(on)); }
-        @JavascriptInterface public void ask(int id, String system, String question) { gemma.ask(id, system, question); }
+        /** Starts over with a new village; the old one stays in the app's files. */
+        @JavascriptInterface public void fresh() {
+            getSharedPreferences("village", MODE_PRIVATE).edit().putBoolean("fresh", true).commit();
+            main.post(() -> {
+                startActivity(Intent.makeRestartActivityTask(getPackageManager().getLaunchIntentForPackage(getPackageName()).getComponent()));
+                android.os.Process.killProcess(android.os.Process.myPid());
+            });
+        }
         @JavascriptInterface public void pick() {
             main.post(() -> {
                 try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1); }
                 catch (ActivityNotFoundException e) { Log.w("SpaceWeb", "no file picker", e); }
             });
         }
-        @JavascriptInterface public void share(String text) {
-            // An intent holds well under a megabyte; the newest lines are what matters.
-            String t = text.length() > 90000 ? text.substring(0, 6000) + "\n…\n" + text.substring(text.length() - 84000) : text;
-            main.post(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "기록 보내기")));
+        /** Everything Gemma was asked and answered, as one file the owner sends wherever they like. */
+        @JavascriptInterface public void share() {
+            java.io.File runs = new java.io.File(getFilesDir(), "village/runs"), to = new java.io.File(getCacheDir(), "space-record.zip");
+            try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(to))) {
+                java.io.File[] all = runs.listFiles();
+                java.io.File newest = null;
+                if (all != null) for (java.io.File d : all) if (newest == null || d.getName().compareTo(newest.getName()) > 0) newest = d;
+                java.io.File[] files = newest == null ? null : newest.listFiles();
+                if (files != null) for (java.io.File f : files) if (f.isFile() && !f.getName().endsWith(".pkl")) {
+                    z.putNextEntry(new java.util.zip.ZipEntry(f.getName())); java.nio.file.Files.copy(f.toPath(), z); z.closeEntry();
+                }
+            } catch (IOException e) { Log.w("SpaceWeb", "record", e); return; }
+            Intent i = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, android.net.Uri.parse("content://com.hitel.space.mind.files/record")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(android.content.ClipData.newRawUri("", i.getParcelableExtra(Intent.EXTRA_STREAM)));
+            main.post(() -> startActivity(Intent.createChooser(i, "기록 내보내기").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)));
         }
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -115,17 +146,13 @@ public final class MainActivity extends Activity implements Gemma.Out {
     }
 
     @Override public void state(String json) { web.evaluateJavascript("window.gemmaState&&gemmaState(" + json + ")", null); }
-    @Override public void answer(int id, String text, String error, long ms) {
-        web.evaluateJavascript("window.gemma&&gemma(" + id + "," + JSONObject.quote(text) + "," + JSONObject.quote(error) + "," + ms + ")", null);
-    }
 
     private void back() { web.evaluateJavascript("!!(window.goBack&&goBack())", closed -> { if (!"true".equals(closed)) moveTaskToBack(true); }); }
     @SuppressLint("GestureBackNavigation") @SuppressWarnings("deprecation") @Override public void onBackPressed() { back(); }
 
-    @Override protected void onStart() { super.onStart(); main.removeCallbacks(sleep); gemma.listen(this); gemma.start(); }
+    @Override protected void onStart() { super.onStart(); gemma.listen(this); Village.open(this); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onStop() { super.onStop(); main.postDelayed(sleep, 60_000); }
     @Override protected void onDestroy() { gemma.listen(null); web.destroy(); super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);

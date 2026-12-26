@@ -375,6 +375,8 @@ class Brains:
             if old and os.path.exists(self.ck(old["year"], old["week"])):
                 self.body.load(self.ck(old["year"], old["week"]))
             w = link.SpaceWorld(self)
+            if old:
+                self.gemma.remember(f"Y{w._resume_year}-W{w._resume_week:02d}")
             self._load_feed(TimeState(w._resume_year, w._resume_week, Stage.BEGIN))
             self.world = w
             for a in w.agents:

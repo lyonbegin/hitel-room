@@ -1,13 +1,16 @@
-plugins { id("com.android.application") }
+plugins {
+    id("com.android.application")
+    id("com.chaquo.python")
+}
 android {
-    namespace = "com.hitel.space"
+    namespace = "com.hitel.space.mind"
     compileSdk { version = release(37) { minorApiLevel = 0 } }
     defaultConfig {
-        applicationId = "com.hitel.space"
-        // The on-phone model needs Android 12.
+        // A separate app: the earlier game stays installed as it is.
+        applicationId = "com.hitel.space.mind"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
+        versionCode = (providers.gradleProperty("code").orNull ?: "1").toInt()
         versionName = "0.1.0"
         ndk { abiFilters += (providers.gradleProperty("abi").orNull ?: "arm64-v8a") }
     }
@@ -17,9 +20,14 @@ android {
     }
     // The release APK leaves the build unsigned; the owner's key never goes near the repository.
     buildTypes { release { isMinifyEnabled = false } }
-    // Google ships this library already stripped.
     packaging { jniLibs { keepDebugSymbols += "**/liblitertlm_jni.so" } }
-    androidResources { noCompress += listOf("woff2") }
+    androidResources { noCompress += listOf("zip") }
     lint { checkReleaseBuilds = false }
+}
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        providers.gradleProperty("python").orNull?.let { buildPython(it) }
+    }
 }
 dependencies { implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0") }

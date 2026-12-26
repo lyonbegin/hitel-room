@@ -3,3 +3,4 @@ build
 *.keystore
 *.p12
 *.litertlm
+app/src/main/assets/village.zip

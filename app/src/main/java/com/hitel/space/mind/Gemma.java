@@ -1,4 +1,4 @@
-package com.hitel.space;
+package com.hitel.space.mind;
 
 import android.app.ActivityManager;
 import android.app.DownloadManager;
@@ -10,15 +10,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import com.google.ai.edge.litertlm.Backend;
-import com.google.ai.edge.litertlm.Content;
-import com.google.ai.edge.litertlm.Contents;
-import com.google.ai.edge.litertlm.Conversation;
-import com.google.ai.edge.litertlm.ConversationConfig;
 import com.google.ai.edge.litertlm.Engine;
 import com.google.ai.edge.litertlm.EngineConfig;
 import com.google.ai.edge.litertlm.LogSeverity;
-import com.google.ai.edge.litertlm.Message;
-import com.google.ai.edge.litertlm.ThinkingConfig;
+import com.google.ai.edge.litertlm.ExperimentalFlags;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -26,21 +21,17 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Gemma 4 on this phone. One engine, one question at a time, each in a fresh conversation, as SSAI does it.
+ * Gemma 4 on this phone: fetching the file and waking the engine. Think.kt asks the questions.
  * Fetching the model is the only thing here that touches the network.
  */
 final class Gemma {
-    interface Out { void state(String json); void answer(int id, String text, String error, long ms); }
+    interface Out { void state(String json); }
 
     static final String TAG = "SpaceGemma", FILE = "gemma-4-E2B-it.litertlm";
     private static final String URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/" + FILE + "?download=true";
@@ -53,14 +44,11 @@ final class Gemma {
     private final File folder, model, part;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(), files = Executors.newSingleThreadExecutor();
-    private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor();
-    private final Object lock = new Object();
     private volatile Out out;
     private Engine engine;
-    private Conversation active;
     private volatile String ai = "none", error = "", moving = "";
     private volatile long got, total;
-    private volatile boolean stop, asleep;
+    private volatile boolean stop;
 
     Gemma(Context context) {
         this.context = context.getApplicationContext();
@@ -75,7 +63,7 @@ final class Gemma {
 
     void listen(Out out) { this.out = out; }
     boolean has() { return model.isFile() && model.length() >= SMALLEST; }
-    private boolean gpu() { return prefs.getBoolean("gpu", false); }
+    private boolean gpu() { return prefs.getBoolean("gpu", !android.os.Build.SUPPORTED_ABIS[0].startsWith("x86")); }
 
     String state() {
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
@@ -94,7 +82,6 @@ final class Gemma {
     // ---- fetching
 
     void start() {
-        asleep = false;
         if (has()) wake(); else if (prefs.contains("load")) watch();
         tell();
     }
@@ -103,7 +90,7 @@ final class Gemma {
         error = "";
         if (folder.getUsableSpace() < BYTES + SPARE) { fail("STORAGE"); return; }
         part.delete();
-        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(URL)).setTitle("Gemma 4 받는 중").setDescription("이어지는 공간")
+        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(URL)).setTitle("Gemma 4 받는 중").setDescription("이어지는 공간 AI")
                 .setDestinationUri(Uri.fromFile(part)).setAllowedOverMetered(true).setAllowedOverRoaming(false)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
         try { prefs.edit().putLong("load", loads.enqueue(r)).commit(); }
@@ -193,12 +180,13 @@ final class Gemma {
                 File cache = new File(context.getCacheDir(), "litertlm");
                 if (!cache.isDirectory() && !cache.mkdirs()) throw new IOException("cache");
                 Engine.Companion.setNativeMinLogSeverity(LogSeverity.ERROR);
+                ExperimentalFlags.INSTANCE.setEnableBenchmark(true);          // counts the tokens
                 Exception last = null;
-                // A question is short, so a small context saves memory; SSAI's own length is the fallback.
-                for (int tokens : new int[]{4096, 8192}) {
+                // One thought of this engine reads up to about 15,000 tokens.
+                for (int tokens : new int[]{24576, 16384}) {
                     Engine next = new Engine(new EngineConfig(model.getAbsolutePath(), gpu ? new Backend.GPU() : new Backend.CPU(),
                             null, null, tokens, null, cache.getAbsolutePath()));
-                    try { next.initialize(); engine = next; last = null; Log.i(TAG, "ready in " + (System.currentTimeMillis() - began) + "ms, context " + tokens + ", " + (gpu ? "GPU" : "CPU")); break; }
+                    try { next.initialize(); engine = next; Think.use(next); last = null; Log.i(TAG, "ready in " + (System.currentTimeMillis() - began) + "ms, context " + tokens + ", " + (gpu ? "GPU" : "CPU")); break; }
                     catch (Exception e) { last = e; Log.w(TAG, "load " + tokens, e); try { next.close(); } catch (RuntimeException ignored) { } }
                 }
                 if (last != null) throw last;
@@ -212,52 +200,17 @@ final class Gemma {
             tell();
         });
     }
-    /** Gives the memory back while the game is not on the screen. */
-    void sleep() {
-        asleep = true;
-        synchronized (lock) { if (active != null) active.cancelProcess(); }
-        worker.execute(() -> { if (asleep) { drop(); ai = "none"; tell(); } });
-    }
     private void drop() {
+        Think.use(null);
         Engine e = engine; engine = null;
         if (e != null) try { e.close(); } catch (RuntimeException x) { Log.w(TAG, "close", x); }
     }
     void useGpu(boolean on) {
         prefs.edit().putBoolean("gpu", on).commit();
         if (!has()) { tell(); return; }
-        synchronized (lock) { if (active != null) active.cancelProcess(); }
+        Think.cancel();
         ai = "none"; error = "";
         worker.execute(this::drop);
         wake();
-    }
-
-    void ask(int id, String system, String question) {
-        worker.execute(() -> {
-            long began = System.currentTimeMillis();
-            String text = "", bad = "";
-            Conversation talk = null;
-            ScheduledFuture<?> limit = null;
-            try {
-                if (engine == null) throw new IllegalStateException("asleep");
-                talk = engine.createConversation(new ConversationConfig(Contents.Companion.of(system), Collections.emptyList(), Collections.emptyList(),
-                        null, false, null, Collections.emptyMap(), null, false, 80, new ThinkingConfig(false, 0)));
-                synchronized (lock) { active = talk; }
-                final Conversation mine = talk;
-                limit = clock.schedule(() -> { synchronized (lock) { if (active == mine) mine.cancelProcess(); } }, 120, TimeUnit.SECONDS);
-                Message reply = talk.sendMessage(question);
-                StringBuilder s = new StringBuilder();
-                for (Content c : reply.getContents().getContents()) if (c instanceof Content.Text) s.append(((Content.Text) c).getText());
-                text = s.toString().trim();
-            } catch (Exception | LinkageError | OutOfMemoryError e) {
-                Log.w(TAG, "ask", e); bad = e instanceof OutOfMemoryError ? "MEMORY" : e.getClass().getSimpleName();
-            } finally {
-                if (limit != null) limit.cancel(false);
-                synchronized (lock) { active = null; if (talk != null) try { talk.close(); } catch (RuntimeException e) { Log.w(TAG, "talk", e); } }
-            }
-            long ms = System.currentTimeMillis() - began;
-            Log.i(TAG, "answer " + ms + "ms in=" + question.length() + " [" + text + "] " + bad);
-            String t = text, b = bad;
-            main.post(() -> { Out o = out; if (o != null) o.answer(id, t, b, ms); });
-        });
     }
 }

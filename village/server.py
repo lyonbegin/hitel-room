@@ -20,6 +20,15 @@ DEFAULT = {"kind": "ollama", "url": "http://127.0.0.1:11434", "model": "gemma4:e
 
 
 class App:
+    token = ""                                                # 폰 앱에서만 쓴다
+
+    def on_run(self, on):
+        pass
+
+    def gemma_(self):
+        from space.llm import Gemma
+        return Gemma(self.cfg, str(self.run))
+
     def __init__(self, new=False):
         self.file = ROOT / "settings.json"
         self.cfg = {**DEFAULT, **(json.loads(self.file.read_text("utf-8")) if self.file.exists() else {})}
@@ -36,8 +45,7 @@ class App:
         sys.stderr = open(self.run / "log.txt", "a", encoding="utf-8", buffering=1)      # 원본의 자세한 기록은 파일로
         from space.body import Body
         from space.brain import Brains
-        from space.llm import Gemma
-        self.gemma = Gemma(self.cfg, str(self.run))
+        self.gemma = self.gemma_()
         self.body = Body(str(ROOT / "space" / "world.json"))
         self.brains = Brains(self.gemma, self.body, self.run, self.cfg)
 

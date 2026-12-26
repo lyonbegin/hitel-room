@@ -41,7 +41,7 @@ def make(app):
         gone = [x for x in g.live.copy().values()]
         return {"stage": B.stage, "sim": str(B.world.clock.get_time()) if B.world else "", "error": B.error or body.dead, "run": B.pause.is_set(), "speed": body.speed, "epoch": body.epoch,
                 "gemma": {**g.state, "model": g.cfg["model"], "url": g.cfg["url"]}, "total": g.total, "queue": sum(1 for x in gone if x["wait"]),
-                "live": [{"who": x["who"], "what": x["what"], "sec": round(time.time() - x["since"]), "text": x["text"][-300:], "wait": x["wait"]} for x in gone],
+                "live": [{"who": x["who"], "what": x["what"], "sec": round(time.time() - x["since"]), "text": g.peek(x)[-300:], "wait": x["wait"]} for x in gone],
                 "bag": [{k: m.get(k) for k in ("id", "name", "about", "state", "fail")} for m in B.bag["mons"]], "feed": len(B.feed)}
 
     def feed(q):
@@ -79,7 +79,7 @@ def make(app):
         "begin": lambda q: {"now": body.full(), "epoch": body.epoch, **live()},
         "turn": lambda q: {"epoch": body.epoch, "turns": turns(int(q.get("t") or 0))},
         "live": lambda q: live(), "mon": lambda q: B.about(q.get("id")), "feed": feed, "calls": calls, "call": lambda q: g.read(q.get("id")), "verify": lambda q: check(),
-        "settings": lambda q: {**app.cfg, "models": [m for m in g.models() or [] if IS_GEMMA4.search(m)], "state": g.check(), "folder": str(app.run.name)},
+        "settings": lambda q: {**app.cfg, "models": [m for m in g.models() or [] if IS_GEMMA4.search(m)], "state": g.check(), "folder": str(app.run.name), "phone": app.cfg["kind"] == "phone"},
     }
 
     def turns(t):
@@ -107,6 +107,7 @@ def make(app):
         with body.lock:
             body.paused = not on
             body.go.notify_all()
+        app.on_run(on)
         return live()
 
     def speed(d):
@@ -149,8 +150,13 @@ def make(app):
             self.end_headers()
             self.wfile.write(b)
 
+        def ours(self):                                       # 폰에서는 이 앱의 화면만 들어올 수 있다
+            return not app.token or f"k={app.token}" in (self.headers.get("Cookie") or "")
+
         def do_GET(self):
             u = urlparse(self.path)
+            if not self.ours():
+                return self.send(403, {"error": "이 앱의 화면에서만 볼 수 있어요"})
             try:
                 if u.path.startswith("/api/"):
                     f = GET.get(u.path[5:])
@@ -171,7 +177,7 @@ def make(app):
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 b = self.rfile.read(min(n, 1 << 20))
-                if self.headers.get("X-Space") != "1":            # 다른 웹페이지가 몰래 누르지 못하게
+                if self.headers.get("X-Space") != "1" or not self.ours():            # 다른 웹페이지가 몰래 누르지 못하게
                     return self.send(403, {"error": "이 화면에서만 누를 수 있어요"})
                 f = POST.get(self.path[5:]) if self.path.startswith("/api/") else None
                 if not f:

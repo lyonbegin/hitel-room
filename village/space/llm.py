@@ -4,6 +4,7 @@
 AI가 답하지 않으면 규칙으로 대신 정하지 않고, 답할 때까지 기다린다.
 보낸 글과 받은 글은 한 글자도 빼지 않고 전부 적어 둔다.
 """
+import hashlib
 import json
 import os
 import sys
@@ -23,6 +24,7 @@ class Gemma:
         os.makedirs(folder, exist_ok=True)
         self.path = os.path.join(folder, "calls.jsonl")
         self.lock, self.gate = threading.Lock(), threading.Semaphore(max(1, int(cfg.get("parallel", 1))))
+        self.again = {}
         self.index, self.live, self.state = [], {}, {"ok": None, "text": "아직 부르지 않음"}
         self.total = {"calls": 0, "in": 0, "out": 0, "sec": 0.0, "gave_up": 0}
         if os.path.exists(self.path):
@@ -79,26 +81,40 @@ class Gemma:
         who, what, sim = caller()
         msgs = [dict(m) for m in messages]
         msgs[0]["content"] = (msgs[0].get("content") or "") + LANG      # 우리가 덧붙이는 말: 한국어로 써 달라는 한 줄. 늘 맨 앞 글에 붙여야 이미 읽은 데를 다시 읽지 않는다
+        mark = self.mark(msgs, tools)
+        with self.lock:
+            old = (self.again.get(mark) or [None]).pop(0)
+            if old and not self.again[mark]:
+                del self.again[mark]
+        if old:                                               # 끄기 전에 Gemma가 똑같은 물음에 이미 한 답: 다시 묻지 않고 그 답을 쓴다
+            d = self.read(old)
+            tls.last = old
+            self.total["again"] = self.total.get("again", 0) + 1
+            return {"content": d["output"], "thinking": d.get("thinking"), "finish": "stop", "tool_calls": d.get("calls") or [], "in": d["in"], "out": d["out"]}
         tok = {"who": who, "what": what, "sim": sim, "since": time.time(), "text": "", "wait": True}
         key = threading.get_ident()
         self.live[key] = tok
         try:
             with self.gate:
-                tok["wait"], n = False, 0
+                tok["wait"], n, bad = False, 0, 0
                 while True:
                     try:
                         tok["text"], t0 = "", time.time()
-                        out = (self._ollama if self.cfg["kind"] == "ollama" else self._openai)(msgs, tools, temperature, max_tokens, tok)
+                        out = self._send(msgs, tools, temperature, max_tokens, tok)
                         break
                     except (OSError, ValueError, KeyError) as e:      # 연결이 끊김: 대신 정하지 않고 기다린다
                         n += 1
                         body = ""
                         if isinstance(e, urllib.error.HTTPError):
                             body = e.read().decode("utf-8", "replace")[:300]
-                        self.check()
-                        if self.state["ok"]:
+                        alive = self.check()["ok"]
+                        if alive:
                             self.state = {"ok": False, "text": f"Gemma가 답하지 않아 다시 부르는 중 ({n}번째) {body or e}", "models": self.state.get("models")}
                         tok["text"] = "연결을 기다리는 중"
+                        if alive:
+                            bad += 1
+                            if bad > 5:                       # Gemma는 켜져 있는데 이 물음에만 거듭 답하지 못한다: 원본에게 실패를 알린다 (원본이 다시 묻고, 끝내 안 되면 경고로 남는다)
+                                raise RuntimeError(f"Gemma could not answer this prompt: {body or e}") from e
                         time.sleep(min(20, 2 + 2 * n))
             self.state = {**self.state, "ok": True, "text": f"{self.cfg['model']} 생각 중"}
             rec = {"id": f"c{int(t0 * 1000)}-{len(self.index)}", "at": time.strftime("%m-%d %H:%M:%S", time.localtime(t0)), "sim": sim, "who": who, "what": what,
@@ -114,6 +130,24 @@ class Gemma:
             return out
         finally:
             self.live.pop(key, None)
+
+    @staticmethod
+    def mark(msgs, tools):
+        t = [[m.get("role"), m.get("content"), [[c["function"]["name"], c["function"]["arguments"]] for c in m.get("tool_calls") or []]] for m in msgs]
+        return hashlib.sha1(json.dumps([t, [q["function"]["name"] if isinstance(q, dict) else q for q in tools or []]], ensure_ascii=False).encode()).hexdigest()
+
+    def remember(self, week):
+        """이어서 켤 때: 그 주에 끄기 전까지 Gemma가 했던 답을 찾아 둔다. week는 'Y1-W03' 꼴."""
+        for m in self.index:
+            if (m["sim"] or "").startswith(week):
+                d = self.read(m["id"])
+                self.again.setdefault(self.mark(d["messages"], d["tools"]), []).append(m["id"])
+
+    def peek(self, tok):
+        return tok["text"]
+
+    def _send(self, *a):
+        return (self._ollama if self.cfg["kind"] == "ollama" else self._openai)(*a)
 
     def _post(self, path, body):
         q = urllib.request.Request(self.cfg["url"].rstrip("/") + path, json.dumps(body).encode(), {"Content-Type": "application/json", "Authorization": "Bearer local"})
