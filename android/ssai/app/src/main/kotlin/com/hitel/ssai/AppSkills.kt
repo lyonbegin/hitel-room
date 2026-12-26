@@ -368,6 +368,8 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             val left=ArrayDeque(plan.steps);var last:SkillStep?=null
             while(left.isNotEmpty()){
                 check()
+                // Choosing a tab that is already chosen changes nothing; the plan itself says when it ends.
+                stuck=0
                 val step=left.removeFirst();val what=label(step,todo.values)
                 hands.progress(what,true)
                 when(step.kind){
@@ -393,6 +395,13 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                             try{think(todo,"명세서대로라면 여기서 \""+what+"\"을(를) 할 차례인데 화면에서 찾지 못했습니다. 이 한 단계만 하세요.")}
                             catch(e:java.io.IOException){throw Stop(JobStatus.FAILED,miss(step,todo.values))}
                             replaying=true
+                        }
+                        // Sent, joined or made only counts when the screen shows that something happened.
+                        val d=done.lastOrNull()
+                        if(step.ask==true&&d!=null&&d.step===step&&d.before==d.after){
+                            val until=hands.now()+6000
+                            while(hands.screen().signature==d.before&&hands.now()<until){check();hands.pause(200)}
+                            if(hands.screen().signature==d.before)throw Stop(JobStatus.HANDOVER,"‘"+step.note+"’을(를) 눌렀지만 화면이 그대로예요. 빠진 칸이 있는지 확인하고 직접 눌러 주세요.")
                         }
                         last=step
                     }

@@ -505,6 +505,15 @@
      "open": true
     },
     {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
      "link": "kakaoopen://home"
     }
    ]
@@ -517,6 +526,15 @@
    "go": [
     {
      "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
     },
     {
      "link": "kakaoopen://home"
@@ -561,6 +579,15 @@
    "go": [
     {
      "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
     },
     {
      "link": "kakaoopen://home"
@@ -614,6 +641,15 @@
      "open": true
     },
     {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
      "link": "kakaoopen://home"
     },
     {
@@ -664,6 +700,15 @@
      "open": true
     },
     {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
      "link": "kakaoopen://home"
     },
     {
@@ -705,6 +750,15 @@
    "go": [
     {
      "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
     },
     {
      "link": "kakaoopen://home"
