@@ -1,0 +1,33 @@
+name: 진짜 Gemma 4로 마을 돌려 보기
+on:
+  push:
+    branches: [feature/space-gemma-android-20261226]
+    paths: ['village/space/**', 'village/shims/**', 'ci/real.py', '.github/workflows/real.yml']
+permissions:
+  contents: read
+concurrency: { group: "real-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: one, minutes: 45, mons: p0 }
+          - { name: two, minutes: 160, mons: p11 p3 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          sleep 4; ollama --version; ollama pull gemma4:e2b; ollama list
+          python ci/real.py ${{ matrix.minutes }} ${{ matrix.mons }}
+          ollama ps
+      - if: always()
+        run: tail -60 server.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "real-${{ matrix.name }}", path: village/runs }
