@@ -70,7 +70,7 @@ internal class OpenAiChatBackend(context: Context):ChatReplier {
     override fun reply(turns: List<Turn>, photo: String?, effort: String, plan:CrewPlan?, onOpen:(()->Unit)->Unit): Flow<String> = flow {
         // The default is the key bundled as ssai-api-key.txt; see [AiRoute].
         val route=AiRoute.of(app,AiUse.CHAT)?:throw IOException("고른 AI를 쓸 수 없어요. 설정 › AI에서 확인해 주세요.")
-        val prompt=plan?.prompt()?:(assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+HomeFeed.known()+AppTalk.known(SkillBook.usable))
+        val prompt=plan?.prompt()?:(assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+AppManuals.index()+HomeFeed.known()+AppTalk.known(SkillBook.usable.filter{!AppManuals.has(it.pkg)}))
         // A photo that was removed from the device is left out instead of failing the whole conversation.
         val withImages=turns.map{t->if(t.photos.isNullOrEmpty())t else t.copy(photos=t.photos.mapNotNull{runCatching{photoData(app,it)}.getOrNull()})}
         val body=route.fit(ActionProtocol.payload(prompt,withImages,photo,effort)).toByteArray(Charsets.UTF_8)

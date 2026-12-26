@@ -1,0 +1,734 @@
+{
+ "app": "카카오톡",
+ "package": "com.kakao.talk",
+ "version": "26.11.1",
+ "can": "채팅: 메시지 보내기, 새 대화 시작, 온 메시지와 안 읽은 메시지 알려주기, 대화 내용 찾기, 사진 보내기 준비, 대화방의 사진·파일·공지 보기, 모두 읽음 처리. 오픈채팅: 주제로 오픈채팅방 찾기, 방 참여하기, 오픈채팅방 만들기, 내 오픈채팅 보기",
+ "screens": {
+  "채팅목록": {
+   "about": "받은 대화 전체 목록. 누구에게 무슨 말이 왔는지 읽을 수 있다",
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "tab_layout",
+      "labels": [
+       "All",
+       "전체"
+      ]
+     }
+    }
+   ],
+   "reads": {
+    "대화목록": {
+     "id": "name,message,time,unread_count",
+     "wait": 10000
+    }
+   }
+  },
+  "안읽은대화": {
+   "about": "안 읽은 메시지가 있는 대화만 모은 목록",
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "tab_layout",
+      "labels": [
+       "Unread",
+       "안읽음"
+      ]
+     }
+    }
+   ],
+   "reads": {
+    "안읽은 대화": {
+     "id": "name,message,time,unread_count",
+     "wait": 10000
+    }
+   }
+  },
+  "대화방": {
+   "about": "사람이나 단체방 하나와의 대화. 메시지를 보내거나 최근 대화를 읽는다",
+   "needs": [
+    "받는 사람"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "tab_layout",
+      "labels": [
+       "All",
+       "전체"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "id": "name",
+      "labels": [
+       "{받는 사람}"
+      ]
+     },
+     "otherwise": "새채팅"
+    },
+    {
+     "check": {
+      "id": "toolbar_default_title_text",
+      "labels": [
+       "{받는 사람}"
+      ]
+     }
+    }
+   ],
+   "inputs": {
+    "메시지": {
+     "id": "message_edit_text"
+    }
+   },
+   "actions": {
+    "전송": {
+     "id": "send_button_layout",
+     "ask": true
+    }
+   },
+   "reads": {
+    "최근 대화": {
+     "id": "message",
+     "wait": 8000
+    }
+   }
+  },
+  "새채팅": {
+   "about": "친구 목록에서 골라 새 대화방 열기. 채팅 목록에 없는 친구일 때",
+   "needs": [
+    "받는 사람"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "Start a Chat",
+       "새로운 채팅",
+       "새 채팅"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "id": "find_parent",
+      "labels": [
+       "Regular Chat",
+       "일반채팅"
+      ]
+     }
+    },
+    {
+     "input": {
+      "id": "edit_text"
+     },
+     "text": "{받는 사람}"
+    },
+    {
+     "tap": {
+      "id": "name",
+      "labels": [
+       "{받는 사람}"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "OK",
+       "확인"
+      ]
+     }
+    },
+    {
+     "check": {
+      "id": "toolbar_default_title_text",
+      "labels": [
+       "{받는 사람}"
+      ],
+      "wait": 15000
+     }
+    }
+   ],
+   "inputs": {
+    "메시지": {
+     "id": "message_edit_text"
+    }
+   },
+   "actions": {
+    "전송": {
+     "id": "send_button_layout",
+     "ask": true
+    }
+   }
+  },
+  "대화내용검색": {
+   "about": "한 대화방 안에서 지난 대화 내용 찾기",
+   "needs": [
+    "받는 사람"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "tab_layout",
+      "labels": [
+       "All",
+       "전체"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "id": "name",
+      "labels": [
+       "{받는 사람}"
+      ]
+     },
+     "otherwise": "새채팅"
+    },
+    {
+     "check": {
+      "id": "toolbar_default_title_text",
+      "labels": [
+       "{받는 사람}"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "Search",
+       "검색"
+      ]
+     }
+    }
+   ],
+   "inputs": {
+    "찾을 말": {
+     "id": "edit_text",
+     "enter": true
+    }
+   }
+  },
+  "사진보내기": {
+   "about": "대화방에서 보낼 사진을 고르는 앨범 열기. 사진은 주인이 직접 고른다",
+   "needs": [
+    "받는 사람"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "tab_layout",
+      "labels": [
+       "All",
+       "전체"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "id": "name",
+      "labels": [
+       "{받는 사람}"
+      ]
+     },
+     "otherwise": "새채팅"
+    },
+    {
+     "check": {
+      "id": "toolbar_default_title_text",
+      "labels": [
+       "{받는 사람}"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "id": "media_send_layout"
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "Photo",
+       "사진",
+       "앨범"
+      ]
+     }
+    }
+   ]
+  },
+  "대화방메뉴": {
+   "about": "대화방의 사진, 파일, 링크, 공지, 투표를 모아 보는 메뉴",
+   "needs": [
+    "받는 사람"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "tab_layout",
+      "labels": [
+       "All",
+       "전체"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "id": "name",
+      "labels": [
+       "{받는 사람}"
+      ]
+     },
+     "otherwise": "새채팅"
+    },
+    {
+     "check": {
+      "id": "toolbar_default_title_text",
+      "labels": [
+       "{받는 사람}"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "More",
+       "메뉴",
+       "더보기"
+      ]
+     }
+    }
+   ],
+   "actions": {
+    "사진·동영상": {
+     "labels": [
+      "Photos/Videos",
+      "사진/동영상"
+     ]
+    },
+    "파일": {
+     "labels": [
+      "Files",
+      "파일"
+     ]
+    },
+    "링크": {
+     "labels": [
+      "Links",
+      "링크"
+     ]
+    },
+    "톡게시판": {
+     "labels": [
+      "Talk Board",
+      "톡게시판"
+     ]
+    },
+    "공지": {
+     "labels": [
+      "Announcements",
+      "공지"
+     ]
+    },
+    "투표": {
+     "labels": [
+      "Polls",
+      "투표"
+     ]
+    }
+   }
+  },
+  "통합검색": {
+   "about": "채팅방, 친구, 메시지를 한꺼번에 찾기",
+   "needs": [
+    "검색어"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "Search",
+       "검색"
+      ]
+     }
+    },
+    {
+     "input": {
+      "nth": 0
+     },
+     "text": "{검색어}"
+    }
+   ]
+  },
+  "채팅방관리": {
+   "about": "안 읽은 메시지를 모두 읽음으로 바꾸는 화면",
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chats tab",
+       "채팅 탭"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "옵션 더보기",
+       "More options"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "Manage chatrooms",
+       "채팅방 관리",
+       "채팅방 편집"
+      ]
+     }
+    }
+   ],
+   "actions": {
+    "모두 읽음": {
+     "id": "markRead",
+     "ask": true
+    }
+   }
+  },
+  "오픈채팅": {
+   "about": "오픈채팅 첫 화면. 지금 뜨는 방들",
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "link": "kakaoopen://home"
+    }
+   ]
+  },
+  "오픈채팅검색": {
+   "about": "주제나 지역으로 오픈채팅방 찾기. 찾은 방 이름들을 읽는다",
+   "needs": [
+    "검색어"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "link": "kakaoopen://home"
+    },
+    {
+     "tap": {
+      "labels": [
+       "Search",
+       "검색"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "input": {
+      "nth": 0
+     },
+     "text": "{검색어}"
+    },
+    {
+     "tap": {
+      "labels": [
+       "오픈채팅",
+       "Open Chat"
+      ]
+     }
+    }
+   ],
+   "reads": {
+    "찾은 방": {
+     "like": "^채팅방 명(?! )(.+)$",
+     "wait": 10000
+    }
+   }
+  },
+  "오픈채팅방": {
+   "about": "찾은 오픈채팅방 하나의 소개 화면. 여기서 참여한다. 방 이름은 앞서 찾은 이름 그대로",
+   "needs": [
+    "검색어",
+    "방 이름"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "link": "kakaoopen://home"
+    },
+    {
+     "tap": {
+      "labels": [
+       "Search",
+       "검색"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "input": {
+      "nth": 0
+     },
+     "text": "{검색어}"
+    },
+    {
+     "tap": {
+      "labels": [
+       "오픈채팅",
+       "Open Chat"
+      ]
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "{방 이름}"
+      ],
+      "wait": 15000
+     }
+    }
+   ],
+   "actions": {
+    "참여": {
+     "id": "com.kakao.talk.openlink:id/join_layout",
+     "ask": true
+    }
+   }
+  },
+  "오픈채팅만들기": {
+   "about": "여러 명이 쓰는 오픈채팅방 만들기. 관심사는 자유수다, 팬덤, 게임, 엔터테인먼트, 스포츠, 일상, 운동/건강, 여행, 취미, 친목/모임, 패션/뷰티, 직업, 자기계발 중 하나",
+   "needs": [
+    "관심사"
+   ],
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "link": "kakaoopen://home"
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chat Now",
+       "오픈채팅 만들기",
+       "새 오픈채팅"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "com.kakao.talk.openlink:id/layout_multi_chat"
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "{관심사}"
+      ]
+     }
+    }
+   ],
+   "inputs": {
+    "방 이름": {
+     "id": "com.kakao.talk.openlink:id/et_title"
+    },
+    "소개": {
+     "id": "com.kakao.talk.openlink:id/et_hashtag"
+    }
+   },
+   "actions": {
+    "만들기": {
+     "labels": [
+      "Done",
+      "완료"
+     ],
+     "ask": true
+    }
+   }
+  },
+  "일대일오픈채팅만들기": {
+   "about": "모르는 사람이 1:1로 말을 걸 수 있는 오픈채팅방 만들기",
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "link": "kakaoopen://home"
+    },
+    {
+     "tap": {
+      "labels": [
+       "Chat Now",
+       "오픈채팅 만들기",
+       "새 오픈채팅"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "id": "com.kakao.talk.openlink:id/layout_direct_chat"
+     }
+    }
+   ],
+   "inputs": {
+    "방 이름": {
+     "id": "com.kakao.talk.openlink:id/et_title"
+    },
+    "소개": {
+     "id": "com.kakao.talk.openlink:id/et_hashtag"
+    }
+   },
+   "actions": {
+    "만들기": {
+     "labels": [
+      "Done",
+      "완료"
+     ],
+     "ask": true
+    }
+   }
+  },
+  "내오픈채팅": {
+   "about": "내가 만든 오픈채팅방과 오픈프로필",
+   "go": [
+    {
+     "open": true
+    },
+    {
+     "link": "kakaoopen://home"
+    },
+    {
+     "tap": {
+      "labels": [
+       "More",
+       "더보기",
+       "설정"
+      ],
+      "wait": 15000
+     }
+    },
+    {
+     "tap": {
+      "labels": [
+       "My Open Chats",
+       "내 오픈채팅",
+       "오픈채팅 관리"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

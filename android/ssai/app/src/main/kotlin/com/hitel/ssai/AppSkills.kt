@@ -55,9 +55,15 @@ data class Mark(val id:String="",val label:String="",val cls:String="",val ancho
     val slot:Boolean=false,
     /** One of several look-alike rows. */
     val row:Boolean=false,
-    /** The n-th row was meant, whatever it says. -1 when the words matter. */
-    val nth:Int=-1)
-data class SkillStep(val kind:String="",val mark:Mark?=null,val text:String="",val note:String="")
+    /** The n-th row was meant, whatever it says. -1 when the words matter. For a field: the n-th one with this id. */
+    val nth:Int=-1,
+    /** Other names of the same button, for example in another language. */
+    val also:List<String>?=null)
+data class SkillStep(val kind:String="",val mark:Mark?=null,val text:String="",val note:String="",
+    /** From a manual: always ask first, and how long the screen may take. */
+    val ask:Boolean?=null,val wait:Long?=null,
+    /** The way to take when this one is not on the list, up to the same place. */
+    val instead:List<SkillStep>?=null)
 data class Skill(val id:String=uid(),val app:String="",val pkg:String="",val goal:String="",val phrases:List<String> = emptyList(),val slots:List<String> = emptyList(),
     val steps:List<SkillStep> = emptyList(),val answer:Boolean=false,val handover:String="",val runs:Int=0,val fails:Int=0,
     val learnedMs:Long=0,val lastMs:Long=0,val created:Long=System.currentTimeMillis(),val used:Long=0,val version:Int=1)
@@ -163,8 +169,10 @@ object Skills {
     private fun same(a:String,b:String)=AppTalk.squash(a).let{it.isNotEmpty()&&it==AppTalk.squash(b)}
     private fun rows(screen:Screen,m:Mark)=screen.nodes.filter{it.cls==m.cls&&it.anchor==m.anchor&&(m.id.isEmpty()||it.id==m.id)&&it.tap&&it.label.isNotBlank()}
     fun find(screen:Screen,mark:Mark,values:Map<String,String>):UiNode? {
+        if(!mark.also.isNullOrEmpty())return (listOf(mark.label)+mark.also).firstNotNullOfOrNull{find(screen,mark.copy(label=it,also=null),values)}
         if(mark.edit){
             val boxes=screen.nodes.filter{it.edit&&!it.secret}
+            if(mark.nth>=0)return boxes.filter{it.id==mark.id}.getOrNull(mark.nth)
             return boxes.firstOrNull{mark.id.isNotEmpty()&&it.id==mark.id}?:if(mark.id.isNotEmpty()&&boxes.any{it.id.isNotEmpty()})null else boxes.firstOrNull{it.focused}?:boxes.singleOrNull()
         }
         if(mark.nth>=0)return rows(screen,mark).getOrNull(mark.nth)
@@ -351,6 +359,81 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             out(JobStatus.DONE,text,Skills.learn(job,done,hands.now()-began,old=skill))
         }catch(e:Stop){out(e.status,e.say,if(e.status==JobStatus.DONE)Skills.learn(job,done,hands.now()-began,old=skill) else if(e.status==JobStatus.HANDOVER)Skills.learn(job,done,hands.now()-began,e.say,skill) else null)}
     }
+    /** Carries out a plan that was made from a manual. The order is fixed; the helper on the phone is asked only about a button that is not there. */
+    suspend fun follow(job:AppJob,plan:ManualPlan):Outcome {
+        began=hands.now();replaying=true
+        val todo=job.copy(values=plan.values);var helped=0;val found=mutableListOf<String>()
+        fun out(status:JobStatus,text:String)=Outcome(status,text,null,thinks==0,thinks,hands.now()-began,notes.toList())
+        return try{
+            val left=ArrayDeque(plan.steps);var last:SkillStep?=null
+            while(left.isNotEmpty()){
+                check()
+                val step=left.removeFirst();val what=label(step,todo.values)
+                hands.progress(what,true)
+                when(step.kind){
+                    "check"->if(!same(todo,step))throw Stop(JobStatus.STOPPED,"‘"+AppTalk.fill(step.text,todo.values)+"’ 대화방이 맞는지 확인되지 않아 멈췄어요. 보낸 것은 없어요.")
+                    "read"->{read(step)?.let{found.add(it)}?:throw Stop(JobStatus.FAILED,"화면에서 ‘"+step.note+"’을(를) 읽지 못했어요.");notes.add(what)}
+                    else->{
+                        var hit=attempt(todo,step,null)
+                        // The press before this one may not have been taken. Harmless ones are pressed once more.
+                        val again=last?.takeIf{hit==Hit.MISS&&it.kind=="tap"&&it.ask!=true&&it.mark?.slot==false}
+                        if(again!=null){
+                            val now=hands.screen()
+                            Skills.find(now,again.mark!!,todo.values)?.takeIf{Caution.of(it,now)==Caution.Kind.FREE}?.let{if(act(todo,again,now,it))hit=attempt(todo,step,null)}
+                        }
+                        if(hit==Hit.MISS&&step.instead!=null){
+                            // Not in the list: the same place by another way. What is left of the first way up to the check is dropped.
+                            while(left.isNotEmpty()&&left.first().kind=="check")left.removeFirst()
+                            left.addAll(0,step.instead);last=null;notes.add(what+" - 목록에 없음");continue
+                        }
+                        if(hit==Hit.MISS){
+                            // Whom to write to, where to type and what to send are never guessed.
+                            if(helped>=2||step.kind!="tap"||step.ask==true||step.mark?.slot==true)throw Stop(JobStatus.FAILED,miss(step,todo.values))
+                            helped++;replaying=false
+                            try{think(todo,"명세서대로라면 여기서 \""+what+"\"을(를) 할 차례인데 화면에서 찾지 못했습니다. 이 한 단계만 하세요.")}
+                            catch(e:java.io.IOException){throw Stop(JobStatus.FAILED,miss(step,todo.values))}
+                            replaying=true
+                        }
+                        last=step
+                    }
+                }
+            }
+            settle(done.lastOrNull()?.before?:0)
+            out(JobStatus.DONE,found.joinToString("\n").ifBlank{plan.done.ifBlank{job.app+"에서 끝냈어요."}})
+        }catch(e:Stop){out(e.status,e.say)}
+    }
+    private fun miss(s:SkillStep,values:Map<String,String>)=if(s.mark?.slot==true)"‘"+AppTalk.fill(s.mark.label,values)+"’을(를) 찾지 못했거나 같은 이름이 여럿이라 멈췄어요." else label(s,values)+"를 하지 못해 멈췄어요."
+    /** Whether the right person or thing is open. The name has to match as a whole. */
+    private suspend fun same(job:AppJob,step:SkillStep):Boolean {
+        val want=AppTalk.squash(AppTalk.fill(step.text,job.values));val until=hands.now()+(step.wait?:8000)
+        while(hands.now()<until){
+            check()
+            if(hands.screen().nodes.any{it.id==step.mark?.id&&AppTalk.squash(it.label)==want})return true
+            hands.pause(120)
+        }
+        return false
+    }
+    /** What the named parts of the screen say, line by line. */
+    private suspend fun read(step:SkillStep):String? {
+        val ids=step.text.split(',');val until=hands.now()+(step.wait?:8000)
+        while(true){
+            check()
+            val like=step.mark?.label.orEmpty()
+            if(like.isNotEmpty()){
+                val names=hands.screen().nodes.mapNotNull{Regex(like).find(it.label.trim())?.groupValues?.getOrNull(1)?.trim()}.filter{it.isNotEmpty()}.distinct()
+                if(names.isNotEmpty())return names.take(10).mapIndexed{i,n->"${i+1}. $n"}.joinToString("\n")
+            }
+            val seen=if(like.isNotEmpty())emptyList() else hands.screen().nodes.filter{it.id in ids&&it.label.isNotBlank()}
+            if(seen.isNotEmpty()){
+                // A new line starts where the first of the names comes again.
+                val lines=mutableListOf<MutableList<String>>()
+                for(v in seen){if(lines.isEmpty()||v.id==ids[0])lines.add(mutableListOf());lines.last().add((if("unread" in v.id)"안 읽음 " else "")+v.label.replace('\n',' ').trim())}
+                return lines.take(20).joinToString("\n"){it.joinToString(" · ")}.take(1500)
+            }
+            if(hands.now()>=until)return null
+            hands.pause(200)
+        }
+    }
     private fun check() {
         hands.blocked().takeIf{it.isNotEmpty()}?.let{throw Stop(JobStatus.STOPPED,it)}
         if(hands.now()-began>limitMs)throw Stop(JobStatus.FAILED,"시간이 너무 오래 걸려 멈췄어요. 화면에서 이어서 하시거나 더 짧게 나눠 부탁해 주세요.")
@@ -390,7 +473,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
     private suspend fun attempt(job:AppJob,step:SkillStep,next:SkillStep?):Hit {
         val mark=step.mark
         if(mark==null)return if(act(job,step,null,null))Hit.OK else Hit.MISS
-        val until=hands.now()+8000;val look=hands.now()+2500;var looked=false
+        val until=hands.now()+(step.wait?:8000);val look=hands.now()+2500;var looked=false
         while(true){
             check()
             val now=hands.screen()
@@ -515,7 +598,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             "link"->{val url=AppTalk.fill(step.text,job.values.mapValues{encode(it.value)});Regex("[a-zA-Z][a-zA-Z0-9+.-]*://.+").matches(url)&&!url.startsWith("file:")&&!url.startsWith("content:")&&hands.link(url,job.target)}
             "search"->hands.search(AppTalk.fill(step.text,job.values),job.target)
             "shortcut"->hands.shortcut(step.text,job.target)
-            "tap","hold"->{node?:return false;gate(Caution.of(node,screen),node.head.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold")}
+            "tap","hold"->{node?:return false;gate(Caution.of(node,screen).let{if(it==Caution.Kind.FREE&&step.ask==true)Caution.Kind.ASK else it},node.head.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold")}
             "type"->{node?:return false;if(node.secret)gate(Caution.Kind.OWNER,"비밀번호 입력");hands.type(node,AppTalk.fill(step.text,job.values))}
             "enter"->{gate(Caution.enter(screen.nodes.find{it.edit&&it.focused}),"보내기");hands.enter()}
             "scroll"->hands.scroll(node?.takeIf{it.scroll}?:screen.roller,step.text)
@@ -557,7 +640,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             val what=AppTalk.fill(s.note.ifBlank{s.mark?.label.orEmpty()},values).take(30)
             return when(s.kind){
                 "open"->s.text.ifBlank{"앱"}+" 열기";"search"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 앱 검색 열기";"shortcut"->s.note.ifBlank{"바로가기"}+" 바로 열기";"link"->"바로 가는 주소 열기";"tap"->"‘"+what.ifBlank{"버튼"}+"’ 누르기";"hold"->"‘"+what.ifBlank{"버튼"}+"’ 길게 누르기"
-                "type"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 입력";"enter"->"키보드의 확인 누르기";"scroll"->if(s.text=="up")"위로 넘기기" else "아래로 넘기기";"back"->"뒤로 가기";"home"->"홈 화면으로"
+                "type"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 입력";"enter"->"키보드의 확인 누르기";"scroll"->if(s.text=="up")"위로 넘기기" else "아래로 넘기기";"back"->"뒤로 가기";"home"->"홈 화면으로";"check"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 확인";"read"->"‘"+s.note+"’ 읽기"
                 else->s.kind
             }
         }

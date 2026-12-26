@@ -147,7 +147,7 @@ internal object HomeFeed {
     }
     suspend fun take(jobs:List<AppJob>){jobs.forEach{j->doc.skills.find{it.goal==j.goal&&it.app==j.app&&it.shared!="stopped"}?.let{take(it)}}}
     /** What the AI is told: the jobs the server knows, so that words nobody put on a card reach the same skills. */
-    fun known()=doc.skills.filter{it.shared!="stopped"}.take(60).let{all->if(all.isEmpty())"" else "\n\n휴대폰의 앱으로 할 수 있는 일입니다. 주인의 부탁이 이 중 하나면 글로만 답하지 말고 그 app, package, goal, answer를 그대로 쓰고 values만 채워 //APP 줄을 붙이세요. 비교하는 일은 같은 분류의 앱을 두 개까지 차례로 쓰세요. 값을 모르면 먼저 한 가지만 물어보세요. 없는 가격이나 결과를 지어내지 마세요.\n"+
+    fun known()=doc.skills.filter{it.shared!="stopped"&&!AppManuals.has(it.pkg)}.take(60).let{all->if(all.isEmpty())"" else "\n\n휴대폰의 앱으로 할 수 있는 일입니다. 주인의 부탁이 이 중 하나면 글로만 답하지 말고 그 app, package, goal, answer를 그대로 쓰고 values만 채워 //APP 줄을 붙이세요. 비교하는 일은 같은 분류의 앱을 두 개까지 차례로 쓰세요. 값을 모르면 먼저 한 가지만 물어보세요. 없는 가격이나 결과를 지어내지 마세요.\n"+
         all.joinToString("\n"){com.google.gson.Gson().toJson(mapOf("분류" to it.category,"app" to it.app,"package" to it.pkg,"goal" to it.goal,"values" to AppTalk.slots(it.goal).associateWith{""},"answer" to it.answer))}}
 
     // ---- Pictures that the server names by address ----

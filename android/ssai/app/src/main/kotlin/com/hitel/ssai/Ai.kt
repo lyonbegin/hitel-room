@@ -139,7 +139,7 @@ internal class ChosenChatBackend(private val context:Context):ChatReplier {
             if(photo!=null||turns.lastOrNull()?.photos?.isNotEmpty()==true)throw IOException("폰 안의 AI는 사진을 볼 수 없어요. 설정 › AI에서 다른 AI를 골라 주세요.")
             if(plan!=null)throw IOException("폰 안의 AI로는 대화로 크루를 만들 수 없어요. 아래 설정 확인에서 직접 적거나 설정 › AI에서 다른 AI를 골라 주세요.")
             val lines=turns.filter{it.role in listOf("user","assistant")&&it.text.isNotBlank()}.takeLast(20).map{it.role to readable(it)}
-            emit(Ai.local(context,hash,plain+AppTalk.instruction+AppTalk.known(SkillBook.usable),lines,Ai.window(context,AiUse.CHAT),700,180))
+            emit(Ai.local(context,hash,plain+AppTalk.instruction+AppManuals.index()+AppTalk.known(SkillBook.usable.filter{!AppManuals.has(it.pkg)}),lines,Ai.window(context,AiUse.CHAT),700,180))
         }
     }
     private val plain="당신은 휴대폰 안에서 일하는 한국어 비서 SSAI입니다. 존댓말로 짧고 정확하게 답하고 모르는 것은 모른다고 하세요. 꾸밈 기호는 쓰지 마세요.\n"+

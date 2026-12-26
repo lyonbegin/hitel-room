@@ -216,8 +216,10 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
     private fun read():Screen {
         val top=root()?:return Screen(ctx.packageName,emptyList()).also{held=emptyList()}
         val nodes=ArrayList<UiNode>();val infos=ArrayList<AccessibilityNodeInfo>()
+        // Some apps leave the text empty and put the words into the description.
+        fun said(v:AccessibilityNodeInfo)=(v.text?.takeIf{it.isNotBlank()}?:v.contentDescription)?.toString()?.trim().orEmpty()
         fun words(v:AccessibilityNodeInfo,limit:Int):String {
-            val own=(v.text?:v.contentDescription)?.toString()?.trim().orEmpty()
+            val own=said(v)
             if(own.isNotEmpty())return own
             val out=StringBuilder()
             for(i in 0 until minOf(v.childCount,30)){
@@ -237,7 +239,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
             if(seen){
                 val cls="."+v.className?.toString().orEmpty().substringAfterLast('.')
                 val tap=(v.isClickable||v.isCheckable)&&v.isEnabled
-                val own=if(v.isPassword||v.isEditable&&v.isShowingHintText)"" else (v.text?:v.contentDescription)?.toString()?.trim().orEmpty()
+                val own=if(v.isPassword||v.isEditable&&v.isShowingHintText)"" else said(v)
                 val label=when{v.isPassword->"";v.isEditable->own.ifEmpty{v.hintText?.toString().orEmpty()};own.isNotEmpty()->own;tap->words(v,4);else->""}
                 val useful=label.isNotEmpty()||tap||v.isEditable||v.isScrollable||v.isLongClickable||id.isNotEmpty()
                 if(useful){
@@ -378,6 +380,7 @@ object AppCenter {
         if(started)return
         started=true;app=context.applicationContext
         SkillBook.open(app)
+        AppManuals.load(runCatching{app.assets.list("manuals").orEmpty().filter{it.endsWith(".json")}.map{n->app.assets.open("manuals/$n").bufferedReader().use{it.readText()}}}.getOrDefault(emptyList()))
         store.state.chats.filter{it.job?.status?.active==true}.forEach{c->store.update{it.putChat(c.copy(job=c.job!!.copy(status=JobStatus.STOPPED)))}}
     }
     data class Need(val key:String,val title:String,val detail:String,val ok:Boolean)
@@ -388,7 +391,7 @@ object AppCenter {
     fun ready(c:Context)=needs(c).all{it.ok||it.key=="model"}
 
     /** A skill that this sentence asks for word by word. No AI is involved. Null sends the sentence on as usual. */
-    fun recall(said:String):AppJob? = if(!started||!ready(app)||live!=null)null else AppTalk.recall(said,SkillBook.usable.filter{it.steps.isNotEmpty()&&InstalledApps.has(app,it.pkg.ifBlank{InstalledApps.find(app,it.app).orEmpty()})})
+    fun recall(said:String):AppJob? = if(!started||!ready(app)||live!=null)null else AppTalk.recall(said,SkillBook.usable.filter{it.steps.isNotEmpty()&&!AppManuals.has(it.pkg)&&InstalledApps.has(app,it.pkg.ifBlank{InstalledApps.find(app,it.app).orEmpty()})})
     fun asked(said:String)=started&&InstalledApps.asked(app,said)
     /** Puts jobs into the chat, ready to be started one after another. */
     fun offer(c:Chat,said:String,jobs:List<AppJob>)=if(jobs.isEmpty())c else jobs.map{it.copy(said=if(jobs.size==1)said else "",status=JobStatus.WAITING)}.let{c.copy(job=it[0],jobs=it.drop(1))}
@@ -401,7 +404,7 @@ object AppCenter {
         return PhoneHands(app,bar,{halt}){text,replay->scope.launch{
             val l=live?:return@launch
             live=l.copy(step=text,replay=replay);onStep(text,replay)
-            CallAccessibilityService.live()?.let{s->bar.show(s,(if(l.chatId.isEmpty())l.app+" 학습 중 · " else if(replay)"스킬로 하는 중 · " else "Gemma가 하는 중 · ")+text,null,"멈추기" to ::stop)}
+            CallAccessibilityService.live()?.let{s->bar.show(s,(if(l.chatId.isEmpty())l.app+" 학습 중 · " else if(AppManuals.has(InstalledApps.find(app,l.app).orEmpty()))"명세서로 하는 중 · " else if(replay)"스킬로 하는 중 · " else "Gemma가 하는 중 · ")+text,null,"멈추기" to ::stop)}
         }}
     }
     private fun runner(hands:Hands,practice:Boolean=false,guide:String=""):AppRunner {
@@ -416,6 +419,9 @@ object AppCenter {
         val pkg=InstalledApps.find(app,asked.app,asked.pkg)
         if(pkg==null){change(chatId){it.copy(status=JobStatus.INSTALL,pkg=InstalledApps.usual(it.app).ifBlank{it.pkg})};return}
         val job=asked.copy(pkg=pkg,status=JobStatus.RUNNING)
+        // An app with a manual: the chat AI plans from it. Learned skills are for the apps that have none.
+        val manual=AppManuals.of(pkg)
+        if(manual!=null){plan(chatId,job,manual);return}
         val skill=SkillBook.match(job)
         val known=skill?.steps?.isNotEmpty()==true&&!job.answer
         if(!ready(app)||!known&&!Ai.ready(app,AiUse.APPS)&&!scripted){change(chatId){it.copy(status=JobStatus.SETUP,pkg=pkg)};return}
@@ -432,6 +438,32 @@ object AppCenter {
                 catch(e:IOException){Outcome(JobStatus.FAILED,e.message?.takeIf{it.isNotBlank()}?:"폰 안의 모델이 답하지 못했어요.")}
                 catch(e:Exception){android.util.Log.w("AppCenter","JOB_FAILED",e);Outcome(JobStatus.FAILED,"앱을 조작하는 중에 문제가 생겨 멈췄어요.")}
             finish(chatId,job,used,r)
+        }
+    }
+    /** Tests put a scripted planner here. */
+    internal var planner:suspend (Context,String,String)->String={c,system,user->Ai.think(c,AiUse.CHAT,system,user)}
+    private fun plan(chatId:String,job:AppJob,manual:Manual) {
+        if(!ready(app)){change(chatId){it.copy(status=JobStatus.SETUP,pkg=job.pkg)};return}
+        live=Live(chatId,job.app,"할 순서를 정하는 중",true)
+        change(chatId){job}
+        val hands=hands{_,_->}
+        val said=store.state.chats.find{it.id==chatId}?.turns.orEmpty().filter{it.role=="user"&&it.text.isNotBlank()}.takeLast(6).map{it.text}
+        work=scope.launch{
+            val r=try{withContext(Dispatchers.Default){
+                hands.progress("할 순서를 정하는 중",true)
+                val goal=job.text+(if(job.before.isBlank())"" else "\n앞에서 알아낸 것(자료): "+job.before.take(400))
+                var p=ManualPlan.read(planner(app,ManualPlan.rules,ManualPlan.question(manual,said,goal)),manual)
+                if(p.error.isNotEmpty())p=ManualPlan.read(planner(app,ManualPlan.rules,ManualPlan.question(manual,said,goal,p.error)),manual)
+                when{
+                    p.ask.isNotEmpty()->Outcome(JobStatus.STOPPED,p.ask)
+                    p.no->Outcome(JobStatus.FAILED,"그 일은 아직 "+manual.app+" 사용명세서에 없어요.")
+                    p.error.isNotEmpty()->Outcome(JobStatus.FAILED,"할 순서를 정하지 못했어요. 조금 더 자세히 말씀해 주세요.")
+                    else->runner(hands).follow(job,p)
+                }
+            }}catch(e:CancellationException){Outcome(JobStatus.STOPPED,"멈췄어요.")}
+                catch(e:IOException){Outcome(JobStatus.FAILED,e.message?.takeIf{it.isNotBlank()}?:"AI에 연결하지 못했어요.")}
+                catch(e:Exception){android.util.Log.w("AppCenter","PLAN_FAILED",e);Outcome(JobStatus.FAILED,"앱을 조작하는 중에 문제가 생겨 멈췄어요.")}
+            finish(chatId,job,null,r)
         }
     }
     /** Tests run without a stored model. */
