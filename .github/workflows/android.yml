@@ -15,6 +15,9 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.8.2' }
+      # The same test key for every build, so that a new version installs over the old one and keeps Gemma and the village.
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: space-gemma-test-key-1 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - run: |
@@ -34,8 +37,9 @@ jobs:
         with: { name: phone, path: phone }
       - uses: actions/upload-artifact@v4
         with: { name: emu, path: emu }
-      - uses: actions/upload-artifact@v4
-        with: { name: space-gemma, path: try }
+      # One plain APK, opened straight from the phone's browser.
+      - uses: actions/upload-artifact@v7
+        with: { path: try/space-gemma.apk, archive: false }
   gemma:
     needs: build
     if: "!contains(github.event.head_commit.message, '[quick]')"

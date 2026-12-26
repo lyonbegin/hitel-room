@@ -3173,7 +3173,7 @@ HUD = () => {
   $("nm").textContent = wire ? "지도" : regN(n).n + (n > 7 ? " 2" : "");
   $("cn").textContent = S.c.filter((c) => c.n == n).length;
   const g = L_?.gemma, who = (L_?.live || []).find((x) => !x.wait);
-  $("ps").textContent = lost ? "서버와 끊겼어요. 검은 창을 확인해 주세요" : wire ? "가고 싶은 곳을 찍으세요" : L_?.error ? "멈췄어요. 소식, 설정에서 확인하세요" : g?.ok === false ? g.text : L_ && !L_.run ? "잠시 멈춰 둠" : lastT - flash[1] < 7 && flash[0] ? flash[0] : who ? `${who.who}: ${who.what} (${who.sec}초째)` : !S.c.length && !waiting().some((m2) => m2.state == "waking") ? "몬 가방에서 몬을 골라 보내 주세요" : L_?.stage || "";
+  $("ps").textContent = lost ? window.App ? "마을을 다시 여는 중이에요" : "서버와 끊겼어요. 검은 창을 확인해 주세요" : wire ? "가고 싶은 곳을 찍으세요" : L_?.error ? "멈췄어요. 소식, 설정에서 확인하세요" : g?.ok === false ? g.text : L_ && !L_.run ? "잠시 멈춰 둠" : lastT - flash[1] < 7 && flash[0] ? flash[0] : who ? `${who.who}: ${who.what} (${who.sec}초째)` : !S.c.length && !waiting().some((m2) => m2.state == "waking") ? "몬 가방에서 몬을 골라 보내 주세요" : L_?.stage || "";
 };
 var SHOW = () => {
   HUD();

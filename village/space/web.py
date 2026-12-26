@@ -39,6 +39,8 @@ def make(app):
 
     def live():
         gone = [x for x in g.live.copy().values()]
+        if app.cfg["kind"] == "phone" or g.state["ok"] is None:
+            g.check()
         return {"stage": B.stage, "sim": str(B.world.clock.get_time()) if B.world else "", "error": B.error or body.dead, "run": B.pause.is_set(), "speed": body.speed, "epoch": body.epoch,
                 "gemma": {**g.state, "model": g.cfg["model"], "url": g.cfg["url"]}, "total": g.total, "queue": sum(1 for x in gone if x["wait"]),
                 "live": [{"who": x["who"], "what": x["what"], "sec": round(time.time() - x["since"]), "text": g.peek(x)[-300:], "wait": x["wait"]} for x in gone],

@@ -1,8 +1,6 @@
 name: 진짜 Gemma 4로 마을 돌려 보기
 on:
-  push:
-    branches: [feature/space-gemma-android-20261226]
-    paths: ['village/space/**', 'village/shims/**', 'ci/real.py', '.github/workflows/real.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency: { group: "real-${{ github.ref }}", cancel-in-progress: true }
