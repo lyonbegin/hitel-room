@@ -36,7 +36,9 @@ class HomeTest {
         scroll("공부 목적별로 찾기");scroll("체험 예시 불러오기")
         capture("web-home-4")
         ui.activity.getSharedPreferences("ssam_extra",0).edit().clear().commit()
-        ui.onNodeWithTag("nav3").performClick();ui.onNodeWithText("방 찾기").assertExists();capture("nav-together")
+        // 함께 탭은 이어지는 공간 AI 앱을 연다. 없으면 안내만 하고 보던 화면에 머문다. 보관한 공부방은 화면으로만 확인한다
+        ui.onNodeWithTag("nav3").performClick();ui.runOnIdle{org.junit.Assert.assertEquals(Screen.Home,ui.activity.model.screen)}
+        ui.runOnUiThread{ui.activity.model.navigate(Screen.Together)};ui.onNodeWithText("방 찾기").assertExists();capture("nav-together")
         ui.onNodeWithText("공부방 초기화").performScrollTo();capture("nav-together-end")
         ui.onNodeWithText("공부방 만들기").performScrollTo().performClick();capture("tg-create");ui.onNodeWithContentDescription("닫기").performClick()
         ui.onNodeWithText("초대 코드 입력").performScrollTo().performClick();capture("tg-code")

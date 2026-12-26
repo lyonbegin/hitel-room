@@ -105,6 +105,12 @@ jobs:
           name: ssam-link-apk
           path: android/ssam/link/ssam-link.apk
           retention-days: 14
+      # 폰 브라우저에서 압축 없이 바로 받는 같은 파일
+      - uses: actions/upload-artifact@v7
+        with:
+          path: android/ssam/link/ssam-link.apk
+          archive: false
+          retention-days: 14
   emulator:
     needs: android
     runs-on: ubuntu-latest

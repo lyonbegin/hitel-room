@@ -269,9 +269,18 @@ private fun DrawScope.face(){
     }
 }
 
+// 함께 탭: 폰에 따로 설치한 "이어지는 공간 AI" 앱을 연다
+const val villageApp="com.hitel.space.mind"
+fun openVillage(context:android.content.Context){
+    val go=context.packageManager.getLaunchIntentForPackage(villageApp)
+    try{if(go!=null){context.startActivity(go);return}}catch(_:android.content.ActivityNotFoundException){}
+    android.widget.Toast.makeText(context,"이어지는 공간 AI 앱이 아직 없어요. 먼저 설치해 주세요.",android.widget.Toast.LENGTH_LONG).show()
+}
+
 // 웹 함께 화면의 하단 메뉴
 // 하단 바는 이것 하나만 쓴다. 안쪽 화면에서는 들어온 탭에 불이 켜진다
 @Composable fun WeekNav(vm:TutorModel){
+    val here=LocalContext.current
     val at=(if(vm.screen==Screen.Explore)vm.explore.from else vm.screen).let{if(it.ordinal>4)Screen.Home else it}
     Column(Modifier.fillMaxWidth().background(Color.White)){
         HorizontalDivider(thickness=1.dp,color=webRule)
@@ -280,7 +289,9 @@ private fun DrawScope.face(){
                 val on=at.ordinal==i
                 val color=if(on)webAccent else Color(0xFF555555)
                 Box(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
-                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}
+                    // 보관: 함께 탭은 원래 공부방(Together.kt)을 열었다. 되돌리려면 아래 줄을 살리고 그다음 줄을 지운다
+                    // when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}
+                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->openVillage(here);else->vm.openMission()}
                 }){
                     if(i==2){
                         Canvas(Modifier.align(Alignment.TopCenter).padding(top=7.dp).size(19.dp)){
