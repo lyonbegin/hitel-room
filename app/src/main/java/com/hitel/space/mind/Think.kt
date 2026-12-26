@@ -6,6 +6,7 @@ import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.OpenApiTool
 import com.google.ai.edge.litertlm.SamplerConfig
@@ -19,6 +20,7 @@ import org.json.JSONObject
  * The one way the village asks Gemma. Python hands over a whole conversation; what Gemma has already read is not read again
  * when the new question only continues the last conversation. Nothing here answers in Gemma's place.
  */
+@OptIn(ExperimentalApi::class)
 object Think {
     private const val TAG = "SpaceThink"
     private class Held(val key: String, val said: MutableList<String>, val talk: Conversation)
