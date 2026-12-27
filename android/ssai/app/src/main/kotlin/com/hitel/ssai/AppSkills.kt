@@ -406,7 +406,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                         }
                         // Sent, joined or made only counts when the screen shows that something happened.
                         val d=done.lastOrNull()
-                        if(step.ask==true&&d!=null&&d.step===step&&d.before==d.after){
+                        if(step.ask==true&&step.kind!="share"&&d!=null&&d.step===step&&d.before==d.after){
                             val until=hands.now()+6000
                             while(hands.screen().signature==d.before&&hands.now()<until){check();hands.pause(200)}
                             if(hands.screen().signature==d.before)throw Stop(JobStatus.HANDOVER,"‘"+step.note+"’을(를) 눌렀지만 화면이 그대로예요. 빠진 칸이 있는지 확인하고 직접 눌러 주세요.")
