@@ -46,3 +46,23 @@ jobs:
         with:
           path: android/ssam/dist/SSAM_Village_0.12.0.apk
           archive: false
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: android/ssam/backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-village.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.57.0 && node browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: village-webgl
+          path: android/ssam/backend/test.png

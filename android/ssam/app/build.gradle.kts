@@ -32,6 +32,7 @@ android {
             keepDebugSymbols += "**/liblitertlm_jni.so"
         }
     }
+    sourceSets["main"].assets.srcDir(rootProject.file("backend/village"))
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/education").get().asFile)
 }
 // Maven에 없는 공식 Sherpa-ONNX 라이브러리를 고정된 값과 대조해 받는다

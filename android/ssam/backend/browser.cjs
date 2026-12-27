@@ -1,0 +1,13 @@
+const {chromium}=require('playwright')
+;(async()=>{
+const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const page=await browser.newPage({viewport:{width:385,height:550}})
+page.on('console',m=>console.log(m.text().slice(0,180)))
+page.on('pageerror',m=>console.log(m.stack.slice(0,460)))
+await page.addInitScript(()=>window.Ssam={boot:()=>JSON.stringify({count:3,write:true,run:true,rate:500}),ready:()=>console.log('ready'),save:s=>window.saved=s,issue:e=>console.error(e),choose:(s,n)=>setTimeout(()=>window.ssamAnswer(1),20)})
+await page.goto('file://'+process.cwd()+'/village/index.html')
+await page.waitForTimeout(3500)
+console.log(await page.evaluate(()=>[window.saved?.slice(0,230),document.body.innerText.slice(0,250)]))
+await page.screenshot({path:'test.png'})
+const ok=await page.evaluate(()=>window.ssamInspect?.().picks.length>0);await browser.close();if(!ok)process.exit(1)
+})()
