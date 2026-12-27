@@ -1,5 +1,6 @@
+import {village,lessonAI,allowance} from "./villages";
 // 앱이 쓰는 주소들: /v1/...
-import { sql, reply, Stop, bad, sha, token, js, text, slow, calm, body, setting, passRule, loginRule, unseal, today } from "./kit";
+import { sql, reply, Stop, bad, sha, token, js, text, slow, calm, body, setting, passRule, loginRule, today } from "./kit";
 import { shelf } from "./store";
 import { coverUrl } from "./covers";
 import { appFile } from "./files";
@@ -94,6 +95,12 @@ export async function app(req: Request, path: string, ip: string): Promise<Respo
     }
   }
   const a = await me(req);
+  if(at==="POST /v1/village")return reply(await village(a.id,await body(req,2_000_000)));
+  if(at==="POST /v1/allowance")return reply(await allowance(a.id,await body(req)));
+  if(at==="POST /v1/lesson-ai"){
+    const ai=await setting("ai");
+    return reply(await lessonAI(a.id,await body(req,8_000_000),await limit(a.id,ai.daily_limit)));
+  }
   switch (at) {
     case "GET /v1/me": return reply({ account: { id: a.id, login: a.login, name: a.name } });
     case "POST /v1/logout": await sql`delete from ssam.login_sessions where hash=${a.hash}`; return reply({ ok: true });
@@ -120,7 +127,7 @@ export async function app(req: Request, path: string, ip: string): Promise<Respo
       if (max > 0 && used >= max) throw new Stop(429, `오늘 쓸 수 있는 ${max}번을 모두 썼어요. 내일 다시 쓰거나 AI 설정에서 내 키를 넣어 주세요.`, { limit: max, used });
       const k = (await sql`select sealed from ssam.ai_default_keys where provider='openai'`)[0];
       if (!k) throw new Stop(503, "기본 AI 키가 아직 등록되지 않았어요. AI 설정에서 내 키를 넣어 주세요.");
-      return reply({ provider: "openai", model: ai.model, key: unseal(k.sealed), limit: max, used });
+      return reply({ provider: "openai", model: ai.model, limit: max, used });
     }
     case "POST /v1/ai/usage": {
       const b = await body(req), p = ["base", "openai", "claude", "gemini", "gemma"].includes(b.provider) ? b.provider : "base", bad = b.ok === false ? 1 : 0;

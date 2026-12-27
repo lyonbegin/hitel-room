@@ -66,3 +66,69 @@ jobs:
         with:
           name: village-webgl
           path: android/ssam/backend/test.png
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - working-directory: android/ssam/backend
+        env:
+          DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres
+          ISOLATED_VILLAGE_TEST: '1'
+        run: bun test-world.ts
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ssam-village
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p screenshots
+      - name: Run isolated education UI test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          ram-size: 4096M
+          disk-size: 6G
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            adb install -r -t apk/SSAM_Village_0.12.0.apk
+            adb shell am start -W -n com.hitel.ssam.village/com.hitel.ssam.MainActivity
+            sleep 7
+            adb exec-out screencap -p > screenshots/home.png
+            adb shell uiautomator dump /sdcard/view.xml
+            adb pull /sdcard/view.xml screenshots/home.xml
+            adb shell input tap 335 820
+            sleep 9
+            adb exec-out screencap -p > screenshots/game.png
+            adb shell uiautomator dump /sdcard/view.xml
+            adb pull /sdcard/view.xml screenshots/game.xml
+            adb logcat -b crash -d > screenshots/crash.txt
+            grep -q '나의 세계' screenshots/home.xml
+            grep -q '문제 풀기' screenshots/game.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone
+          path: screenshots

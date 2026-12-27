@@ -50,7 +50,7 @@ eq((await adm("PUT", "/ai/key", { key: "sk-ant-000000000000000000000" })).s, 400
 eq((await adm("PUT", "/ai/key", { key: "sk-test-key-for-check-only-0001" })).s, 200, "키 저장");
 eq(JSON.stringify((await adm("GET", "/ai")).o).includes("check-only"), false, "관리 화면에 키가 보이지 않음");
 eq((await adm("PUT", "/ai", { default_on: true, model: "gpt-6-luna", daily_limit: 2, providers: { openai: true, claude: true, gemini: false, gemma: true } })).s, 200, "AI 설정");
-const d = await a("GET", "/v1/ai/default"); eq([d.o.key, d.o.model, d.o.limit, d.o.used], ["sk-test-key-for-check-only-0001", "gpt-6-luna", 2, 0], "기본 키 받기");
+const d = await a("GET", "/v1/ai/default"); eq([d.o.key, d.o.model, d.o.limit, d.o.used], [undefined, "gpt-6-luna", 2, 0], "기본 키 비공개");
 eq((await a0("GET", "/v1/ai/default")).s, 401, "로그인 안 하면 키 없음");
 await a("POST", "/v1/ai/usage", { provider: "base" }); eq((await a("POST", "/v1/ai/usage", { provider: "base" })).o.used, 2, "사용 기록"); eq((await a("GET", "/v1/ai/default")).s, 429, "하루 한도");
 const acc = (await adm("GET", "/accounts?q=kim")).o.rows[0].id;

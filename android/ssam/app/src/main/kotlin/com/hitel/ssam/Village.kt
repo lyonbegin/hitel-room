@@ -205,6 +205,7 @@ private val lilac=Color(0xFFEFEDFF)
             }
         }catch(ex:CancellationException){throw ex}
         catch(ex:Exception){
+            pending=null
             if(!online&&v.cache.isEmpty())v.practice()
             online=false;error="마을 서버 연결 대기 · 다시 시도"
         }
@@ -246,7 +247,7 @@ private val lilac=Color(0xFFEFEDFF)
                 TextButton({v.challenge=id}){Text("문제 풀기")}
             }
             Button({vm.lesson(e)},Modifier.fillMaxWidth(),shape=round){
-                Text(if(day.done)"오늘 수업 확인" else if(day.report.progress>0)"수업 이어가기" else "오늘 수업 시작")
+                Text(if(day.done)"오늘 수업 확인" else if(day.report.progress>0)"수업 이어가기" else if(Ai.kind==AiKind.BASE)"오늘 수업 시작 · 첫 응답 시 ♥ 1" else "오늘 수업 시작")
             }
         }
     }
@@ -377,7 +378,7 @@ private val lilac=Color(0xFFEFEDFF)
     var busy by remember{mutableStateOf(false)}
     var answer by remember(id){mutableStateOf("")}
     val t=v.read(id)
-    val q=vm.data.quizzes.firstOrNull{(it.id.substringBefore(":")==id||it.course==e.course.name)&&it.id !in t.solved}
+    val q=if(vm.screen==Screen.Reader&&vm.reader.phrase(vm.reader.focus)!=null&&!v.offline)null else vm.data.quizzes.firstOrNull{(it.id.substringBefore(":")==id||it.course==e.course.name)&&it.id !in t.solved}
     val r=vm.reader
     val phrase=if(vm.screen==Screen.Reader)r.phrase(r.focus)?.text.orEmpty() else ""
     Sheet("몬에게 설명하기",{v.challenge=""}){

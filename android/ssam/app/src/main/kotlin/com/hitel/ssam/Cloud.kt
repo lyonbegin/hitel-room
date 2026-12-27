@@ -59,7 +59,7 @@ object Cloud {
         val sent=token
         val c=URL(base+path).openConnection() as HttpURLConnection
         try{
-            c.requestMethod=method;c.connectTimeout=10000;c.readTimeout=30000;c.instanceFollowRedirects=false
+            c.requestMethod=method;c.connectTimeout=10000;c.readTimeout=if(path=="/v1/lesson-ai"||path=="/v1/village")210000 else 30000;c.instanceFollowRedirects=false
             c.setRequestProperty("x-ssam-device",device);c.setRequestProperty("x-ssam-app",appCode.toString())
             if(sent.isNotEmpty())c.setRequestProperty("Authorization","Bearer $sent")
             if(tag.isNotEmpty())c.setRequestProperty("If-None-Match",tag)
@@ -105,7 +105,7 @@ object Cloud {
     fun baseKey():BaseKey{
         baseKey?.takeIf{System.currentTimeMillis()-it.at<600_000}?.let{return it}
         val o=ask("GET","/v1/ai/default")
-        return BaseKey(o.get("key").asString,o.get("model").asString,System.currentTimeMillis()).also{baseKey=it}
+        return BaseKey("",o.get("model").asString,System.currentTimeMillis()).also{baseKey=it}
     }
     fun forgetKey(){baseKey=null}
     fun used(provider:String,ok:Boolean){

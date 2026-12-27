@@ -1,3 +1,4 @@
+import {tables} from "./villages";
 // 쌤 관리 서버: 앱이 쓰는 API(/v1), 관리자 화면(/admin). 필요한 값: DATABASE_URL, SSAM_SECRET, SETUP_CODE
 import { sql, env, reply, Stop } from "./kit";
 import { SCHEMA, FILES } from "./schema";
@@ -16,6 +17,7 @@ const files: Record<string, [string, string]> = { "/admin": ["index.html", "text
 const guard = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' " + bucketOrigin() + "; img-src 'self' data: " + bucketOrigin() + "; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-cache" };
 
 const server = Bun.serve({
+  idleTimeout: 220,
   port: Number(env.PORT ?? 3000), hostname: "0.0.0.0", maxRequestBodySize: 9_000_000,
   async fetch(req, s) {
     const url = new URL(req.url), path = url.pathname.replace(/\/+$/, "") || "/";
@@ -42,7 +44,7 @@ const server = Bun.serve({
 console.log("listening", server.port);
 for (let i = 0; !ready; i++) {
   if (!env.DATABASE_URL) { console.error("DATABASE_URL이 없어요"); break; }
-  try { await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(72116)`; await tx.unsafe(SCHEMA); await tx.unsafe(FILES); }); await plant(); ready = true; console.log("ready"); }
+  try { await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(72116)`; await tx.unsafe(SCHEMA); await tx.unsafe(tables); await tx.unsafe(FILES); }); await plant(); ready = true; console.log("ready"); }
   catch (e) { console.error("setup failed", (e as Error).message); if (i > 20) process.exit(1); await Bun.sleep(3000); }
 }
 if (bucketOn()) {

@@ -27,7 +27,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.google.gson.Gson
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
 
 data class MCourse(val key:String,val subject:String,val teacher:String,val title:String,val doneDates:List<String> = emptyList())
 private data class Shown(val id:Int,val subject:String,val teacher:String,val title:String)
@@ -43,7 +43,79 @@ private fun valid(n:Int?)=n!=null&&n in 1..1_000_000
 private val warnBack=Color(0xFFFCEEEE)
 private val warnInk=Color(0xFFAC2835)
 
-@Composable fun Missions(vm:TutorModel)=MissionBoard(
+@Composable fun Missions(vm:TutorModel){
+    var show by remember{mutableStateOf(false)}
+    Column(Modifier.fillMaxSize()){
+        TextButton({if(Cloud.signedIn)show=true else vm.loginSheet=true},Modifier.fillMaxWidth()){
+            Text(if(Cloud.signedIn)"보호자 연결 · 수업별 용돈 약속" else "로그인하고 보호자와 용돈 약속하기")
+        }
+        Text("아래 주간 계획은 이 기기의 연습 기록입니다.",Modifier.padding(horizontal=16.dp),fontSize=12.sp)
+        Box(Modifier.weight(1f)){PracticeBoard(vm)}
+    }
+    if(show)FamilyAgreements(vm){show=false}
+}
+@Composable private fun FamilyAgreements(vm:TutorModel,close:()->Unit){
+    val scope=rememberCoroutineScope()
+    var notice by remember{mutableStateOf("")}
+    var busy by remember{mutableStateOf(false)}
+    var connected by remember{mutableStateOf(false)}
+    var code by remember{mutableStateOf("")}
+    var rows by remember{mutableStateOf(listOf<com.google.gson.JsonObject>())}
+    var amount by remember{mutableStateOf("3000")}
+    var days by remember{mutableStateOf("3")}
+    var course by remember{mutableStateOf(vm.book.classes.firstOrNull()?.course?.id.orEmpty())}
+    fun submit(action:String,extra:Map<String,Any> = emptyMap()){
+        if(busy)return
+        busy=true
+        scope.launch{
+            try{
+                if(action=="request")vm.town.request(course,"info")
+                val r=withContext(Dispatchers.IO){
+                    Cloud.ask("POST","/v1/allowance",mapOf("action" to action)+extra)
+                }
+                notice=if(r.has("code"))"보호자에게만 알려 주세요.   "+r["code"].asString else ""
+                if(r.has("list")){
+                    rows=r["list"].asJsonArray.map{it.asJsonObject}
+                    connected=r["connected"].asBoolean
+                }
+            }catch(e:Exception){notice=if(e is CloudError&&e.code==404)"마을 서버 업데이트가 필요해요." else e.message.orEmpty()}
+            finally{busy=false}
+        }
+    }
+    LaunchedEffect(Unit){submit("list")}
+    Sheet("보호자와 용돈 약속",close){
+        Small("서버가 확인한 수업 완료일만 세요. 용돈은 보호자가 직접 지급하며 자동 송금되지 않아요.")
+        if(notice.isNotEmpty())Para(notice)
+        if(!connected){
+            Btn("학생 · 연결 코드 만들기",enabled=!busy){submit("code")}
+            Field(code,{code=it},hint="보호자 · 학생 코드 입력")
+            Btn("보호자로 연결",enabled=!busy&&code.isNotBlank()){submit("accept",mapOf("code" to code.trim()))}
+        }else{
+            Heading("7일 동안 달성할 목표",16)
+            vm.book.classes.forEach{e->Choice({course=e.course.id},course==e.course.id){Para(e.course.name)}}
+            Field(days,{days=it.filter{c->c.isDigit()}.take(1)},hint="수업 일수 (1~7)")
+            Field(amount,{amount=it.filter{c->c.isDigit()}.take(7)},hint="용돈 (원)")
+            Btn("보호자에게 요청",enabled=!busy&&course.isNotEmpty()){
+                submit("request",mapOf("course" to course,"days" to (days.toIntOrNull()?:0),"amount" to (amount.toIntOrNull()?:0)))
+            }
+            TextButton({submit("cancel")},enabled=!busy){Text("보호자 연결 해제")}
+        }
+        Btn("약속 새로고침",enabled=!busy){submit("list")}
+        rows.forEach{r->
+            val id=r["course"].asString
+            val title=vm.book.classes.find{it.course.id==id}?.course?.name?:id
+            val accepted=r["confirmed"].asBoolean
+            val achieved=r["completed"].asInt>=r["days"].asInt
+            Heading(r["child_name"]?.takeUnless{it.isJsonNull}?.asString.orEmpty()+" · "+title,16)
+            Para(r["starts"].asString+"부터 7일 · "+r["amount"].asString+"원 · "+r["completed"].asString+"/"+r["days"].asString+"일")
+            Small(if(!accepted)"보호자 승인 대기" else if(achieved)"달성 · 보호자 지급 대상" else "승인됨")
+            if(r["guardian"].asBoolean&&!accepted)Btn("약속 승인",enabled=!busy){
+                submit("confirm",mapOf("course" to id,"child" to r["child"].asString,"starts" to r["starts"].asString))
+            }
+        }
+    }
+}
+@Composable private fun PracticeBoard(vm:TutorModel)=MissionBoard(
     vm.book.classes.map{e->MCourse(e.course.id,e.course.subject,e.plan.teacher,e.course.name,e.days.filter{it.done}.map{it.date})},
     onClasses={vm.openClasses(it)},onNav={WeekNav(vm)},onMenu={vm.explore.menu=true},startGroup=vm.missionGroup,startPage=vm.missionPage)
 

@@ -105,7 +105,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var notice by mutableStateOf("")
     var injected:TutorBackend?=null
     private var running:TutorBackend?=null
-    fun tutor():TutorBackend=Ai.tutor(getApplication(),folder)
+    fun tutor():TutorBackend=Ai.tutor(getApplication(),folder,session.courseId){n->viewModelScope.launch{town.balance=n}}
     // 홈의 사진 질문: 대화를 열자마자 카메라를 켠다
     var cameraAsk by mutableStateOf(false)
     fun askPhoto(){open();cameraAsk=true}

@@ -37,11 +37,11 @@ object Ai {
     fun picked(k:AiKind)=picked[k].orEmpty()
     fun model(k:AiKind)=picked(k).ifEmpty{k.model}
     fun chooseModel(c:Context,k:AiKind,model:String){picked[k]=model;prefs(c).edit().putString("model-"+k.id,model).apply()}
-    fun tutor(c:Context,folder:File):TutorBackend{
+    fun tutor(c:Context,folder:File,course:String="",onBalance:(Int)->Unit={}):TutorBackend{
         check(c)
         if(!Cloud.offers(kind))return Refuse("지금은 ${kind.title}를 쓸 수 없어요. AI 설정에서 다른 AI를 골라 주세요.")
         return Counted(kind.id,when(kind){
-            AiKind.BASE->BaseTutor(folder)
+            AiKind.BASE->BaseTutor(folder,course,onBalance)
             AiKind.OPENAI,AiKind.GEMINI->OpenAiTutor(folder,DeviceKey.load(c,kind.id),kind,model(kind))
             AiKind.CLAUDE->ClaudeTutor(folder,DeviceKey.load(c,kind.id),model(kind))
             AiKind.GEMMA->{Gemma.check(c);GemmaTutor(c.applicationContext,folder)}
@@ -93,19 +93,27 @@ private class Counted(private val id:String,private val real:TutorBackend):Tutor
     override fun cancel(){stopped=true;real.cancel()}
     override fun respond(query:Request,emit:(String)->Unit):Output{
         var ok=false
-        try{return real.respond(query,emit).also{ok=true}}finally{if(!stopped)Cloud.used(id,ok)}
+        try{return real.respond(query,emit).also{ok=true}}finally{if(!stopped&&id!="base")Cloud.used(id,ok)}
     }
 }
-/** 쌤 기본 제공: 관리 서버에 둔 OpenAI 키를 받아서 쓴다 */
-class BaseTutor(private val folder:File):TutorBackend{
-    @Volatile private var real:TutorBackend?=null
-    override fun cancel(){real?.cancel()}
+/** 기본 제공 AI의 인증과 하트 정산은 서버에서 처리합니다. */
+class BaseTutor(private val folder:File,private val course:String="",private val onBalance:(Int)->Unit={}):TutorBackend{
+    @Volatile private var stopped=false
+    override fun cancel(){stopped=true}
     override fun respond(query:Request,emit:(String)->Unit):Output{
-        if(!Cloud.signedIn)throw TutorError("쌤 기본 제공 AI는 로그인하면 쓸 수 있어요. 로그인하거나 AI 설정에서 내 키를 넣어 주세요.")
-        val k=try{Cloud.baseKey()}catch(e:CloudError){throw TutorError(e.message.orEmpty())}catch(e:IOException){throw TutorError("쌤 서버에 연결하지 못했어요. 인터넷을 확인해 주세요.")}
-        try{return OpenAiTutor(folder,k.key,AiKind.BASE,k.model).also{real=it}.respond(query,emit)}
-        // 관리자가 키를 바꿨을 수 있으니 다음에는 새로 받는다
-        catch(e:TutorError){Cloud.forgetKey();throw e}
+        if(!Cloud.signedIn)throw TutorError("쌤 기본 제공 AI는 로그인하면 쓸 수 있어요. AI 설정에서 내 키를 사용하실 수도 있어요.")
+        val payload=JsonParser.parseString(OpenAiTutor(folder).payload(query))
+        val result=try{
+            if(course.isNotBlank())Cloud.ask("POST","/v1/village",mapOf("action" to "info","course" to course))
+            if(stopped)throw TutorError("답변을 중지했어요.")
+            Cloud.ask("POST","/v1/lesson-ai",mapOf("course" to course,"payload" to payload))
+        }catch(e:CloudError){throw TutorError(if(e.code==404)"마을 서버 업데이트 전이에요. AI 설정에서 내 API 키를 사용할 수 있어요." else e.message.orEmpty())}
+        val o=TutorStream.finish(result["raw"].asString,true)
+        onBalance(result["hearts"].asInt)
+        val receipt=o.receipt
+        return if(course.isNotEmpty()&&receipt?.status=="met"&&!result["done"].asBoolean)
+            o.copy(receipt=receipt.copy(status="waiting",understood=false,feedback="오늘 문제를 풀고 풀이를 직접 설명해 주세요."))
+        else o
     }
 }
 internal fun photoData(folder:File,name:String):String=Base64.getEncoder().encodeToString(File(folder,name).readBytes())

@@ -57,7 +57,7 @@ class CloudTest {
         run{configure("한빛중","중2")};sync();capture("cl-account")
         assertTrue(vm().book.sessions.any{it.turns.any{t->t.text=="가입 전 질문"}})
         // 기본 AI 키는 서버에서 온다
-        net{Cloud.baseKey()}.let{assertEquals("sk-test-key-for-check-only-0001",it.key);assertEquals("gpt-6-luna",it.model)}
+        net{Cloud.baseKey()}.let{assertEquals("",it.key);assertEquals("gpt-6-luna",it.model)}
         assertFalse(app.getSharedPreferences("ssam_secret",0).all.toString().contains("sk-test"))
         // 책방은 서버의 자료를 보여 준다
         var got=false;run{explore.store.refresh(true){got=true}};ui.waitUntil(20000){got};assertFalse(vm().explore.store.offline);assertEquals("연동 책방",vm().explore.store.data.text("name"))
