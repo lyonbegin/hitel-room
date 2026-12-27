@@ -152,10 +152,10 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
         if(route==null||route.url!=ActionProtocol.endpoint)return reply(chat.turns,chat.pendingPhoto,effort,null,onOpen)
         return flow{
             val have=AppCenter.tables()
-            val tools=if(have.isEmpty())emptyList() else listOf<Map<String,Any>>(PhoneTool.definition(have))
+            val tools=BasicTool.definitions+(if(have.isEmpty())emptyList() else listOf<Map<String,Any>>(PhoneTool.definition(have)))
             // What stays the same comes first and is told once: how to answer, this phone, its apps and what they can do.
             val base=assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+
-                (if(have.isEmpty())AppManuals.index() else PhoneTool.intro(android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+", Android "+android.os.Build.VERSION.RELEASE,have))+
+                (if(have.isEmpty())AppManuals.index() else PhoneTool.intro(android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+", Android "+android.os.Build.VERSION.RELEASE,have))+BasicTool.intro+
                 HomeFeed.known()+AppTalk.known(SkillBook.usable.filter{!AppManuals.has(it.pkg)})
             val turns=chat.turns.filter{it.role in listOf("user","assistant")&&it.text.isNotBlank()}
             require(turns.lastOrNull()?.role=="user"){"질문을 입력해 주세요."}
@@ -167,7 +167,7 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
             val own=mutableSetOf<String>();val told=mutableListOf<PhoneAnswer>();var round=0
             while(true){
                 val words=StringBuilder()
-                val body=PhoneProtocol.payload(route.model,input,previous,if(round<5)tools else emptyList(),effort)
+                val body=PhoneProtocol.payload(route.model,input,previous,if(round<10)tools else emptyList(),effort)
                 val end=try{OpenAiLink.ask(route,body,previous.isNotEmpty()&&round==0,onOpen){words.append(it);emit(it)}}
                     catch(e:OpenAiLink.Forgotten){memory.remove(chat.id);previous="";input=all();continue}
                     catch(e:IOException){
@@ -190,7 +190,8 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
                 input=wanted.map{(c,asks)->
                     val got=asks?.let{AppCenter.fetch(chat.id,it)}
                     if(got!=null)told+=got
-                    PhoneProtocol.output(c,if(got==null)"{\"error\":\"요청을 읽지 못했습니다. requests에 app, kind, want를 넣어 다시 부르세요.\"}" else PhoneTool.output(got))
+                    if(c.name in BasicTool.names)PhoneProtocol.output(c,PhoneBasics.run(app,c.name,c.arguments).also{told+=PhoneAnswer("휴대폰","",BasicTool.status(it),BasicTool.told(c.name,it))})
+                    else PhoneProtocol.output(c,if(got==null)"{\"error\":\"요청을 읽지 못했습니다. requests에 app, kind, want를 넣어 다시 부르세요.\"}" else PhoneTool.output(got))
                 }
                 round++
             }

@@ -113,7 +113,7 @@ internal fun responseTurn(output:String):Turn {
         val request=c.copy(title=if(c.turns.isEmpty())label?:text else c.title,turns=c.turns+Turn("user",text,photos=photos.takeIf{it.isNotEmpty()},label=label?.takeIf{it!=text}),
             awaitingReply=true,queued=false,pendingEffort=state.effort,pendingPhoto=null,updated=System.currentTimeMillis(),
             draft=if(composer)null else state.text,draftPhotos=if(composer)null else state.photos)
-        val local=if(photos.isEmpty()&&action!="continue"&&!(action.isEmpty()&&AppCenter.asked(text)))SsaiDialogue.answer(request,store.state,text,action,value) else null
+        val local=if(photos.isEmpty()&&action!="continue"&&!(action.isEmpty()&&(AppCenter.asked(text)||SsaiDialogue.forPhone(c,text)&&AiRoute.of(ctx,AiUse.CHAT)?.url==ActionProtocol.endpoint)))SsaiDialogue.answer(request,store.state,text,action,value) else null
         store.update{old->
             var next=old.putChat(local?:request)
             val task=local?.task

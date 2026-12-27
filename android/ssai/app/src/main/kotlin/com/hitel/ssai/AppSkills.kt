@@ -214,6 +214,8 @@ object Skills {
             fun one(all:List<UiNode>)=(if(all.any{it.own})all.filter{it.own} else all).singleOrNull()
             val whole=screen.nodes.filter{!it.edit&&(AppTalk.squash(it.label) in wanted||AppTalk.squash(it.head) in wanted)}
             if(whole.isNotEmpty())return one(whole)?:one(whole.filter{mark.id.isNotEmpty()&&it.id==mark.id||it.anchor.isNotEmpty()&&(it.anchor==mark.id||it.anchor==mark.anchor)})
+            // A skill table names a list of people: someone with a similar name is somebody else.
+            if(mark.row&&mark.id.isNotEmpty()&&mark.cls.isEmpty())return null
             return best.map{it.first}.let{all->all.filter{it.tap}.ifEmpty{all}}.singleOrNull()
         }
         return best.firstOrNull()?.first

@@ -31,6 +31,10 @@ fun openCrewChat(store:SsaiStore,nav:Navigation,p:Profile) {
 
 object SsaiDialogue {
     fun phone(q:String)=Regex("""(?:\+82[- ]?|0)\d{1,2}[- ]?\d{3,4}[- ]?\d{4}|\b1[568]\d{2}-?\d{4}\b""").find(q)?.value?.let{Switchboard.number(it)}
+    private val directory=listOf("전화번호","연락처","주변 업체","상담사","AI 상담사")
+    /** Contacts, texts, calls and friends are looked up on the phone by the AI. A number alone answers what it asked before. */
+    fun forPhone(c:Chat,q:String)=c.task==null&&c.plan==null&&c.choiceStatus.isEmpty()&&q.trim() !in directory&&
+        (Regex("문자|메시지|전화|연락처|번호|카톡|카카오톡|친구|보내|통화").containsMatchIn(q)||phone(q)!=null&&c.turns.isNotEmpty())
     fun contacts(s:AppState)=publicContacts+s.contacts.filter{it.group!=Groups.BLOCK}
     fun advisors(s:AppState)=sampleProfiles.mapIndexed{i,p->"sample$i" to p}+s.crews.filter{it.listed&&it.operational}.map{it.id to it.live!!.profile}
     fun describe(t:ServiceTask):String {

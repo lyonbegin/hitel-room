@@ -84,11 +84,11 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
                 val jobs=if(proposal==null&&asked==null&&!request.dry)AppTalk.split(output.toString()).second else emptyList()
                 val answer=when{
                     proposal!=null->Turn("assistant",proposal.second)
-                    text.isBlank()&&asked!=null->Turn("assistant",CallTalk.question(CallTalk.verified(asked,request,SsaiDialogue.contacts(store.state))))
+                    text.isBlank()&&asked!=null->Turn("assistant",CallTalk.question(CallTalk.verified(asked,request,SsaiDialogue.contacts(store.state)+PhoneBasics.known())))
                     text.isBlank()&&jobs.isNotEmpty()->Turn("assistant",jobs.joinToString(", "){j->j.app}+"에서 할게요.")
                     else->responseTurn(text)
                 }
-                update(chatId){it.copy(call=asked?.let{o->CallTalk.verified(o,it,SsaiDialogue.contacts(store.state)).copy(turn=it.turns.size)}?:it.call,
+                update(chatId){it.copy(call=asked?.let{o->CallTalk.verified(o,it,SsaiDialogue.contacts(store.state)+PhoneBasics.known()).copy(turn=it.turns.size)}?:it.call,
                     past=if(asked!=null&&it.call!=null&&it.call.status!=CallStatus.OFFERED)it.past.orEmpty()+it.call else it.past,
                     turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis()).let{n->AppCenter.offer(n,request.turns.last().let{t->t.label?:t.text}.takeIf{t->"\n" !in t}.orEmpty(),jobs)}}
                 if(jobs.isNotEmpty())AppCenter.begin(chatId)

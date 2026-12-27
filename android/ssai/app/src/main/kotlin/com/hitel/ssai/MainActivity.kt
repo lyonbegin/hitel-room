@@ -61,6 +61,9 @@ val LineColor=Color(0xFFE7EBF1)
 private val scheme=lightColorScheme(primary=Blue,onPrimary=Color.White,background=Color.White,surface=Color.White,onSurface=Ink,
     surfaceVariant=Pale,onSurfaceVariant=Muted,primaryContainer=Color(0xFFE8EDFF),secondaryContainer=Pale)
 class MainActivity:ComponentActivity(){
+    private val permission=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()){PhoneBasics.answered()}
+    override fun onStart(){super.onStart();PhoneBasics.asker={permission.launch(it)}}
+    override fun onStop(){PhoneBasics.asker=null;super.onStop()}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         app.rive.runtime.kotlin.core.Rive.init(applicationContext)

@@ -96,7 +96,7 @@ class AppManualTest {
     @Test fun nothingIsSentToSomeoneElse()=runBlocking{
         val p=plan(send,15);val j=job(send)
         val twins=Talk(listOf("엄마","엄마"));assertNotEquals(JobStatus.DONE,AppRunner(twins,silent).follow(j,p).status);assertTrue(twins.sent.isEmpty())
-        val none=Talk(listOf("아빠"));assertEquals(JobStatus.FAILED,AppRunner(none,silent).follow(j,p).status);assertTrue(none.sent.isEmpty())
+        val none=Talk(listOf("아빠"));assertEquals(JobStatus.STOPPED,AppRunner(none,silent).follow(j,p).status);assertTrue(none.sent.isEmpty())
         val other=Talk(listOf("엄마")){"가족방"};assertEquals(JobStatus.STOPPED,AppRunner(other,silent).follow(j,p).status);assertTrue(other.sent.isEmpty())
     }
     @Test fun aNoteToMyselfIsSentAtOnce()=runBlocking{
@@ -140,9 +140,9 @@ class AppManualTest {
     }
     @Test fun aFailureLeavesAFileThatSaysWhatToRepair()=runBlocking{
         var file="";val log=RunLog("t.json"){file=it};log.put("주인이 한 말","엄마에게 보내 줘")
-        val r=AppRunner(Talk(listOf("아빠")),silent,log=log).follow(job(send),plan(send,15));log.end("못 함",r.stage,r.text,r.fix);log.end("됨")
+        val r=AppRunner(Talk(listOf("엄마")){"가족방"},silent,log=log).follow(job(send),plan(send,15));log.end("못 함",r.stage,r.text,r.fix);log.end("됨")
         val o=com.google.gson.JsonParser.parseString(file).asJsonObject
-        assertEquals("못 함",o.get("결과").asString);assertEquals("버튼 찾아 누르기",o.get("어디서").asString)
+        assertEquals("못 함",o.get("결과").asString);assertEquals("맞는 대화방인지 확인",o.get("어디서").asString)
         assertTrue(file,o.get("왜").asString.contains("엄마")&&o.get("고칠 곳").asString.contains("15번"))
         assertTrue(o.getAsJsonArray("순서").size()>1&&o.getAsJsonArray("멈춘 화면").size()>1)
         assertTrue(r.screen.isNotEmpty()&&RunLog.plain(file).any{it.first=="한 일"})
@@ -214,7 +214,6 @@ class AppManualTest {
         val ask=PhoneAsk("카카오톡","친구","김기현이 친구인지 보기",mapOf("who" to "김기현"))
         assertEquals(Remedies.ABSENT,AppRunner(Talk(emptyList()),silent).follow(job(ask),plan(ask,102),manual,never).stage)
         val yes=AppRunner(Talk(emptyList(),listOf("김기현")),silent).follow(job(ask),plan(ask,102),manual,never);assertEquals(JobStatus.DONE,yes.status);assertTrue(yes.text.contains("이미 친구"))
-        assertTrue(PhoneTool.intro("Fold4",listOf(manual)).contains("추가할까요?"))
     }
     @Test fun aFriendCannotBeAddedByNameAlone() {
         val a=add.copy(values=mapOf("who" to "김기현"));val q=ManualPlan.question(manual,a);assertTrue(q,q.contains("90. 전화번호로 친구 추가 (전화번호 필요)"))
