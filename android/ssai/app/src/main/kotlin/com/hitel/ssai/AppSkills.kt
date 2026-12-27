@@ -486,6 +486,10 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                             val now=hands.screen()
                             Skills.find(now,again.mark!!,todo.values)?.takeIf{Caution.of(it,now)==Caution.Kind.FREE}?.let{if(act(todo,again,now,it))hit=attempt(todo,step,null)}
                         }
+                        if(hit==Hit.MISS&&step.mark?.slot==true&&step.mark.id.isNotEmpty()){
+                            val want=AppTalk.squash(AppTalk.fill(step.mark.label,todo.values))
+                            hands.screen().nodes.filter{Skills.sameId(it.id,step.mark.id)}.map{it.head}.filter{val n=AppTalk.squash(it);n.length>1&&n!=want&&(want in n||n in want)}.let(near::addAll)
+                        }
                         if(hit==Hit.MISS&&step.instead!=null){
                             // Not in the list: the same place by another way. What is left of the first way up to the check is dropped.
                             while(left.isNotEmpty()&&left.first().kind=="check")left.removeFirst()
@@ -544,6 +548,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         }
     }
     /** After a search for a name: nobody has it, or several do. Null when the screen is not the result of that search. */
+    private val near=linkedSetOf<String>()
     private suspend fun absent(step:SkillStep,values:Map<String,String>):Stop? {
         val m=step.mark?:return null
         if(!m.slot||m.edit||m.id.isEmpty()||step.kind !in listOf("tap","has"))return null
@@ -553,7 +558,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         val same=names.count{AppTalk.squash(it)==want}
         if(same>1)return Stop(JobStatus.STOPPED,"‘$name’이(가) ${same}명이에요. 누구인지 알려 주세요.",true)
         if(same==1)return null
-        return Stop(JobStatus.STOPPED,"‘$name’은(는) 카카오톡 친구에 없어요."+names.distinct().take(5).let{if(it.isEmpty())"" else " 비슷한 이름: "+it.joinToString(", ")},true,Remedies.ABSENT)
+        return Stop(JobStatus.STOPPED,"‘$name’은(는) 카카오톡 친구에 없어요."+(near+names).distinct().take(5).let{if(it.isEmpty())"" else " 비슷한 이름: "+it.joinToString(", ")},true,Remedies.ABSENT)
     }
     /** Whether the words that were typed are still in their field a moment after sending. */
     private suspend fun held(typed:SkillStep,values:Map<String,String>):Boolean {

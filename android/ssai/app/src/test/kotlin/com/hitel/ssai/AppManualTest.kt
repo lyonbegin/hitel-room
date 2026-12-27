@@ -248,8 +248,10 @@ class AppManualTest {
     @Test fun aSkillThatIsThereIsUsedAndQuestionsReachTheOwner()=runBlocking{
         val f=Friends(mapOf("01012345678" to "김기현"));val r=AppRunner(f,silent).follow(job(add),ManualPlan(values=add.values),manual,Way{Remedy(use=91)})
         assertEquals(JobStatus.DONE,r.status);assertEquals(listOf(91),r.skills);assertTrue(r.learned.isEmpty());assertEquals(1,f.sent.size)
-        val q=AppRunner(Talk(listOf("엄마♥")),silent).follow(job(send),plan(send,15),manual,Way{Remedy(ask="‘엄마♥’가 맞나요?")})
-        assertEquals(JobStatus.STOPPED,q.status);assertEquals(Remedies.ASKED,q.stage);assertEquals("‘엄마♥’가 맞나요?",q.text)
+        val q=AppRunner(Friends(emptyMap(),button="New Friend"),silent).follow(job(add),plan(add,91),manual,Way{Remedy(ask="어느 계정으로 할까요?")})
+        assertEquals(JobStatus.STOPPED,q.status);assertEquals(Remedies.ASKED,q.stage);assertEquals("어느 계정으로 할까요?",q.text)
+        val heart=Talk(listOf("엄마♥"));val h=AppRunner(heart,silent).follow(job(send),plan(send,15),manual,Way{fail("not a fault");Remedy()})
+        assertEquals(Remedies.ABSENT,h.stage);assertTrue(h.text,h.text.contains("비슷한 이름: 엄마♥"));assertTrue(heart.sent.isEmpty())
     }
     @Test fun aWayFoundByTheAiNeverSkipsTheCheckOfWhoItIs()=runBlocking{
         val other=Talk(listOf("엄마")){"가족방"};val r=AppRunner(other,silent).follow(job(send),plan(send,15),manual,Way{if(it.step.contains("check"))Remedy(steps=listOf(SkillMove("wait")),replace=true) else Remedy(done=true)})
