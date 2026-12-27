@@ -97,7 +97,9 @@ class ReaderTest {
         // 책의 글자를 직접 눌러도 문장이 골라진다
         val target=vm.reader.phrasesNow(0).indexOfFirst{it.text.startsWith("My brother forgot")}
         val q=vm.reader.phrasesNow(0)[target].boxes.first()
-        ui.onNodeWithTag("page0").performTouchInput{click(androidx.compose.ui.geometry.Offset(width*(q[0]+q[2])/2,height*(q[1]+q[3])/2))}
+        // 쪽 아래가 가려져 있으면 width와 height는 보이는 만큼만 센다. 쪽 전체 크기로 자리를 잡는다
+        val whole=ui.onNodeWithTag("page0").fetchSemanticsNode().size
+        ui.onNodeWithTag("page0").performTouchInput{click(androidx.compose.ui.geometry.Offset(whole.width*(q[0]+q[2])/2,whole.height*(q[1]+q[3])/2))}
         ui.runOnIdle{assertEquals(Spot(0,target),vm.reader.focus)}
         ui.runOnUiThread{vm.reader.dismiss()}
 
