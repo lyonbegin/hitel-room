@@ -11,14 +11,14 @@ class AppManualTest {
     /** The chat list and a room, as they were captured on a real phone. */
     private class Talk(val names:List<String>,val friends:List<String> = emptyList(),val opened:(String)->String={it}):Hands {
         val K="com.kakao.talk"
-        var at="other";var room="";var text="";var find="";var picked="";val links=mutableListOf<String>();var newLink=true;val shared=mutableListOf<String>();val sent=mutableListOf<String>();val asked=mutableListOf<String>();var agree=true;var clock=0L
+        var at="other";var room="";var text="";var find="";var picked="";val links=mutableListOf<String>();var newLink=true;val shared=mutableListOf<String>();val sent=mutableListOf<String>();val asked=mutableListOf<String>();var agree=true;var clock=0L;var deaf=0;var pressed=0;var tab="Unread 2 new messages";var note=""
         override suspend fun screen()=Screen(if(at=="other")"launcher" else K,when(at){
             "start"->listOf(UiNode(1,"Regular Chat","$K:id/find_parent",".Button",tap=true))
             "pick"->listOf(UiNode(1,find.ifEmpty{"Name/Phone No. Search"},"$K:id/edit_text",".EditText",edit=true),UiNode(2,"OK","",".Button",tap=true))+
                 friends.filter{find.isNotEmpty()&&find in it}.flatMapIndexed{i,n->listOf(UiNode(10+i*2,"Not selected, $n, Check box","",".RelativeLayout",tap=true),UiNode(11+i*2,n,"$K:id/name",".TextView",depth=1))}
             "chats"->listOf(UiNode(1,"Chats","$K:id/toolbar_main_title_text",".TextView"),UiNode(90,"Start a Chat","",".Button",tap=true),UiNode(91,"All","$K:id/tab_layout",".CheckBox",tap=true),
-                UiNode(92,"Unread 2 new messages","$K:id/tab_layout",".CheckBox",tap=true),UiNode(93,"Friends tab","",".View",tap=true),UiNode(94,"Chats tab 2 new notification(s)","",".View"))+names.flatMapIndexed{i,n->listOf(
-                UiNode(2+i*2,"$n, 어제 고마웠어요, 오후 1:08","",".Button","$K:id/recycler_view",i,tap=true),UiNode(3+i*2,n,"$K:id/name",".TextView","$K:id/layout_title",0,depth=1))}
+                UiNode(92,tab,"$K:id/tab_layout",".CheckBox",tap=true),UiNode(93,"Friends tab","",".View",tap=true),UiNode(94,"Chats tab 2 new notification(s)","",".View"))+names.flatMapIndexed{i,n->listOf(
+                UiNode(2+i*2,"$n, 어제 고마웠어요, 오후 1:08","",".Button","$K:id/recycler_view",i,tap=true),UiNode(3+i*2,n,"$K:id/name",".TextView","$K:id/layout_title",0,depth=1))}+(if(note.isEmpty())emptyList() else listOf(UiNode(80,note,"$K:id/title",".TextView")))
             "room"->listOf(UiNode(1,room,"$K:id/toolbar_default_title_text",".TextView"),UiNode(2,text,"$K:id/message_edit_text",".EditText",edit=true,tap=true))+
                 (if(text.isEmpty())emptyList() else listOf(UiNode(3,"","$K:id/send_button_layout",".Button",tap=true)))
             else->emptyList()})
@@ -30,7 +30,7 @@ class AppManualTest {
             if(at=="chats"&&node.id.endsWith("id/name")){room=opened(node.label);at="room"}
             else if(node.label=="Start a Chat")at="start" else if(node.label=="Regular Chat")at="pick"
             else if(at=="pick"&&node.id.endsWith("id/name"))picked=node.label else if(at=="pick"&&node.label=="OK"&&picked.isNotEmpty()){room=picked;at="room"}
-            else if(node.id.endsWith("send_button_layout")){sent.add("$room:$text");text=""}
+            else if(node.id.endsWith("send_button_layout")){pressed++;if(deaf>0){deaf--;return true};sent.add("$room:$text");text=""}
             return true
         }
         override suspend fun type(node:UiNode,text:String):Boolean{if(at=="pick")find=text else this.text=text;return true}
@@ -111,12 +111,51 @@ class AppManualTest {
         fun error(s:String,a:PhoneAsk=send)=ManualPlan.read(s,manual,a).error
         assertTrue(error("모르겠어요").isNotEmpty())
         assertTrue(error("""{"plan":[{"skill":999,"do":[]}]}""").contains("999"))
-        // A skill of another kind, a step that is missing, another name.
+        // A skill of another kind.
         assertTrue(error(copied(send,3)).contains("없습니다"))
-        assertTrue(error("""{"plan":[{"skill":15,"do":["열기 kakaotalk://main?tab=chats"]}]}""").contains("개"))
-        assertTrue(error(copied(send,15).replace("name 엄마","name 아빠")).contains("엄마"))
         assertTrue(error(copied(send,15),send.copy(values=mapOf("who" to "엄마"))).isNotEmpty())
         assertTrue(ManualPlan.read("""{"no":true}""",manual,send).no)
+    }
+    @Test fun aLineThatWasLeftOutOrMisspeltIsPutRightFromTheTable() {
+        val whole=plan(send,15);assertEquals("",whole.fixed)
+        val short=ManualPlan.read("""{"plan":[{"skill":15,"do":["열기 kakaotalk://main?tab=chats"]}]}""",manual,send)
+        assertEquals("",short.error);assertEquals(whole.steps,short.steps);assertTrue(short.fixed.contains("빠진 줄"))
+        val other=ManualPlan.read(copied(send,15).replace("name 엄마","name 아빠"),manual,send)
+        assertEquals(whole.steps,other.steps);assertTrue(other.fixed.contains("아빠"));assertEquals("엄마",other.values["who"])
+        assertEquals("15번 1줄",whole.steps[0].src)
+    }
+    private val unread=PhoneAsk("카카오톡","채팅목록","안 읽은 대화 확인",emptyMap())
+    @Test fun nothingUnreadIsAnAnswerAndNotAFailure()=runBlocking{
+        for(t in listOf(Talk(emptyList()).apply{tab="Unread"},Talk(emptyList()).apply{note="You're all caught up!"})){
+            val r=AppRunner(t,silent).follow(job(unread),plan(unread,2));assertEquals(r.text,JobStatus.DONE,r.status);assertEquals("안 읽은 대화가 없습니다.",r.text)
+        }
+        // The app counts unread messages but no row could be read: that is a fault, not "nothing".
+        assertEquals(JobStatus.FAILED,AppRunner(Talk(emptyList()),silent).follow(job(unread),plan(unread,2)).status)
+    }
+    @Test fun aMessageStillInTheFieldIsSentOnceMoreAndNeverTwice()=runBlocking{
+        val slow=Talk(listOf("엄마")).apply{deaf=1};assertEquals(JobStatus.DONE,AppRunner(slow,silent).follow(job(send),plan(send,15)).status)
+        assertEquals(1,slow.sent.size);assertEquals(2,slow.pressed)
+        val stuck=Talk(listOf("엄마")).apply{deaf=9};assertEquals(JobStatus.HANDOVER,AppRunner(stuck,silent).follow(job(send),plan(send,15)).status)
+        assertEquals(0,stuck.sent.size);assertEquals(2,stuck.pressed)
+    }
+    @Test fun aFailureLeavesAFileThatSaysWhatToRepair()=runBlocking{
+        var file="";val log=RunLog("t.json"){file=it};log.put("주인이 한 말","엄마에게 보내 줘")
+        val r=AppRunner(Talk(listOf("아빠")),silent,log=log).follow(job(send),plan(send,15));log.end("못 함",r.stage,r.text,r.fix);log.end("됨")
+        val o=com.google.gson.JsonParser.parseString(file).asJsonObject
+        assertEquals("못 함",o.get("결과").asString);assertEquals("버튼 찾아 누르기",o.get("어디서").asString)
+        assertTrue(file,o.get("왜").asString.contains("엄마")&&o.get("고칠 곳").asString.contains("15번"))
+        assertTrue(o.getAsJsonArray("순서").size()>1&&o.getAsJsonArray("멈춘 화면").size()>1)
+        assertTrue(r.screen.isNotEmpty()&&RunLog.plain(file).any{it.first=="한 일"})
+        println(file)
+    }
+    @Test fun aButtonThatIsGoneIsNamedWithWhatIsThere() {
+        val s=Screen(K,listOf(UiNode(1,"All","$K:id/tab_layout",tap=true),UiNode(2,"Family","$K:id/tab_layout",tap=true)))
+        val f=RunLog.fix(plan(unread,2).steps[1],s,emptyMap())
+        assertTrue(f,f.contains("2번 2줄")&&f.contains("tab_layout: 화면에 2개")&&f.contains("Family")&&f.contains("안읽음"))
+    }
+    @Test fun theChatAiHearsWhyItFailed() {
+        val o=PhoneTool.output(listOf(PhoneAnswer("카카오톡","찾기","못 함","없음",why="버튼 찾아 누르기",screen="아빠"),PhoneAnswer("카카오톡","찾기","됨","네")))
+        assertTrue(o.contains("버튼 찾아 누르기")&&o.contains("아빠"));assertEquals(1,Regex("\"why\"").findAll(o).count())
     }
     @Test fun whatIsMissingIsNamed() {
         assertEquals(emptyList<String>(),ManualPlan.missing(manual,send))

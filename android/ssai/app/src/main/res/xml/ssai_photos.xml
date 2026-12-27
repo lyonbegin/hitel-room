@@ -1,1 +1,1 @@
-<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="camera" path="ssai-camera/"/></paths>
+<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="camera" path="ssai-camera/"/><external-files-path name="runs" path="runs/"/><files-path name="runs-inside" path="runs/"/></paths>

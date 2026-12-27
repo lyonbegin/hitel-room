@@ -176,6 +176,21 @@ private val Detail=Color(0xff5b697a)
 @Composable private fun JobCard(c:Chat,j:AppJob,nav:Navigation) {
     val live=AppCenter.live?.takeIf{it.chatId==c.id}
     var expanded by rememberSaveable(j.id){mutableStateOf(false)}
+    var logging by remember(j.id){mutableStateOf(false)}
+    if(logging)Sheet("기록",{logging=false}){
+        val ctx=LocalContext.current
+        val lines=remember(j.log){RunLog.plain(RunLogs.read(ctx,j.log))}
+        Column(Modifier.padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            if(lines.isEmpty())Hint("기록 파일이 없습니다.")
+            lines.forEach{(k,v)->Column{Text(k,fontSize=13.sp,fontWeight=FontWeight.Bold,color=Ink);Note(v)}}
+            Hint("파일 이름: "+j.log)
+            if(lines.isNotEmpty())Primary("파일 보내기"){runCatching{
+                val uri=androidx.core.content.FileProvider.getUriForFile(ctx,"com.hitel.ssai.photo",RunLogs.file(ctx,j.log))
+                ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json").putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION).also{it.clipData=android.content.ClipData.newRawUri("",uri)},"기록 파일 보내기"))
+            }.onFailure{android.widget.Toast.makeText(ctx,"파일을 보내지 못했습니다.",android.widget.Toast.LENGTH_SHORT).show()}}
+        }
+    }
     Column(Modifier.fillMaxWidth().testTag("job-card").background(Color.White,RoundedCornerShape(22.dp)).border(1.dp,LineColor,RoundedCornerShape(22.dp)).padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
@@ -203,6 +218,7 @@ private val Detail=Color(0xff5b697a)
                 j.status in listOf(JobStatus.HANDOVER,JobStatus.STOPPED,JobStatus.WAITING)->Option("이어서 하기",primary=true){AppCenter.begin(c.id)}
                 else->Option("다시 하기"){AppCenter.begin(c.id)}
             }
+            if(live==null&&j.log.isNotEmpty())Option(if(j.status==JobStatus.DONE)"기록 보기" else "왜 안 됐나 보기"){logging=true}
             if(live==null&&j.steps.isNotEmpty())Option(if(expanded)"한 일 접기" else "한 일 보기"){expanded=!expanded}
             if(live==null&&j.pkg.isNotBlank()&&j.status in listOf(JobStatus.FAILED,JobStatus.STOPPED))Option("이 앱 가르치기"){nav.go("learn",j.pkg)}
             if(live==null&&SkillBook.find(j.skill)!=null)Option("스킬 보기"){nav.go("skill",j.skill)}
