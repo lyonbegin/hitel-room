@@ -32,10 +32,9 @@ object MissionCloud {
     }
     /** 계정이 바뀌면 앞사람의 것을 비운다 */
     private fun fresh(){val now=Cloud.person?.id.orEmpty();if(now!=who){who=now;links=emptyList();helping=emptyList();id="";rev=0;mine=null;note=""}}
-    private suspend fun ask(method:String,path:String,body:Any?=null):Boolean{
-        fresh();if(!Cloud.signedIn)return false
-        val me=who
-        return try{val o=withContext(Dispatchers.IO){Cloud.ask(method,path,body)};if(me!=Cloud.person?.id)false else{take(o);note="";true}}
+    private suspend fun ask(method:String,path:String,body:Any?=null):Boolean=withContext(Dispatchers.Main.immediate){
+        fresh();val me=who
+        if(!Cloud.signedIn)false else try{val o=withContext(Dispatchers.IO){Cloud.ask(method,path,body)};if(me!=Cloud.person?.id)false else{take(o);note="";true}}
             catch(e:CancellationException){throw e}catch(e:Exception){note=netWhy(e);if(e is CloudError&&e.code==409)again=true;false}
     }
     private var again=false

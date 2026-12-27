@@ -70,7 +70,8 @@ object TownCloud {
     fun add(t:String,vararg x:Pair<String,Any?>){if(linked){out=out+listOf(mapOf("t" to t,"eid" to uid())+x);store();soon()}}
     fun soon(ms:Long=1500){if(!Cloud.signedIn||app==null)return;wait?.cancel();wait=scope.launch{delay(ms);now()}}
     /** 서버와 맞춘다. 맞췄으면 참 */
-    suspend fun now():Boolean{
+    suspend fun now():Boolean=withContext(Dispatchers.Main.immediate){mix()}
+    private suspend fun mix():Boolean{
         if(!Cloud.signedIn||app==null)return false
         if(busy){again=true;return false}
         busy=true;val born=life;var ok=false
@@ -106,7 +107,7 @@ object TownCloud {
     private suspend fun ask(path:String,body:Map<String,Any?>):JsonObject=withContext(Dispatchers.IO){Cloud.ask("POST",path,body)}
 
     /** 지금 보는 마을을 친구에게 연다. 몬과 지은 것, 돈은 그대로 옮겨 간다 */
-    suspend fun open(vm:TutorModel,course:String):String=try{
+    suspend fun open(vm:TutorModel,course:String):String=withContext(Dispatchers.Main.immediate){try{
         val row=vm.book.classes.find{it.course.id==course}
         if(row==null)"수업이 있는 마을만 함께할 수 있어요."
         else if(Village.world.isNotEmpty()||!Village.ready)"마을이 열린 다음에 다시 눌러 주세요."
@@ -117,18 +118,18 @@ object TownCloud {
             val text=runCatching{json.fromJson(Village.call("G9.fork(${json.toJson(course)},${json.toJson(id)})"),String::class.java)}.getOrNull().orEmpty()
             Team.plant(id,text);accept(o);Village.look(course);""
         }
-    }catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}
+    }catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
     /** 초대 코드로 들어간다. 같은 수업이 없으면 내 수업에 더한다 */
-    suspend fun join(vm:TutorModel,code:String):String=try{
+    suspend fun join(vm:TutorModel,code:String):String=withContext(Dispatchers.Main.immediate){try{
         now()
         val o=ask("/v1/share/join",mapOf("code" to code))
         val l=json.fromJson(o.get("course"),Lent::class.java);val c=l.course!!
         if(vm.book.classes.none{it.course.id==c.id})vm.addClass(Enrollment(c,l.plan?:Plan(subject=c.subject,title=c.name,confirmed=true)))
         else Town.change{b->b.settle(vm.book.classes.map{it.course.id to it.course.name})}
         now();Village.look(c.id);""
-    }catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}
-    suspend fun leave(id:String,seat:Int=0):String=try{if(seat==0&&Village.world==id)Village.enter("");accept(ask("/v1/share/leave",mapOf("id" to id,"seat" to seat)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}
-    suspend fun recode(id:String):String=try{accept(ask("/v1/share/code",mapOf("id" to id)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}
+    }catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
+    suspend fun leave(id:String,seat:Int=0):String=withContext(Dispatchers.Main.immediate){try{if(seat==0&&Village.world==id)Village.enter("");accept(ask("/v1/share/leave",mapOf("id" to id,"seat" to seat)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
+    suspend fun recode(id:String):String=withContext(Dispatchers.Main.immediate){try{accept(ask("/v1/share/code",mapOf("id" to id)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
 }
 
 /** 함께하는 마을 하나를 돌린다. 서버가 허락한 폰 한 대만 몬을 움직이고, 나머지는 올라온 모습을 받아 본다 */
