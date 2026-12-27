@@ -76,6 +76,9 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var finished by mutableStateOf("")
     var explainSheet by mutableStateOf(false)
     var bindSheet by mutableStateOf(false)
+    /** 마을 설정과 친구 초대 코드 창 */
+    var teamSheet by mutableStateOf(false)
+    var codeSheet by mutableStateOf(false)
     var binding=""
     fun removeCourse(id:String){record(book.copy(classes=book.classes.filterNot{it.course.id==id}))}
     fun startCourse(c:KCourse){learnGroup=0;learn="teacher\n"+c.id;val row=addCatalog(c);lesson(row)}

@@ -9,7 +9,8 @@ import java.security.MessageDigest
 val monNames=listOf("토리봉","퐁이","별콩","막둥이","갯돌","뿌리사슴","솜구름","딸랑이","이끼북","몽글이","붕붕콩","두더기","흙뭉이","가마동","대장쿵","갉작이","찌릿콩","딸깍이","다리몽","뚝딱콩","책갈피","수레몽","흥정게","둥둥이")
 fun monName(kind:Int)=monNames[kind%monNames.size]+(if(kind<monNames.size)"" else " ${kind/monNames.size+1}")
 
-data class TownHouse(val id:String="",val name:String="",val day:String=today())
+/** share: 친구와 함께하는 마을이면 서버의 번호 */
+data class TownHouse(val id:String="",val name:String="",val day:String=today(),val share:String="")
 /** key: 만난 문제. 책의 내용으로 만든 번호와 쪽, 문장이라 같은 책을 다시 넣어도 같다 */
 data class Mon(val id:String=uid(),val kind:Int=0,val village:String="",val key:String="",val how:String="",val lesson:String="",
     val book:String="",val page:Int=0,val at:Int=0,val quote:String="",val day:String=today())
@@ -79,16 +80,27 @@ data class TownBook(val villages:List<TownHouse> = emptyList(),val mons:List<Mon
 
 object Town {
     var book by mutableStateOf(TownBook())
-        private set
+        internal set
     private var app:Context?=null
     private fun prefs(c:Context)=c.getSharedPreferences("ssam_village",0)
-    fun load(c:Context){app=c.applicationContext;book=runCatching{json.fromJson(prefs(c).getString("book",null),TownBook::class.java)}.getOrNull()?:TownBook()}
+    fun load(c:Context){app=c.applicationContext;book=runCatching{json.fromJson(prefs(c).getString("book",null),TownBook::class.java)}.getOrNull()?:TownBook();TownCloud.load(c)}
     /** 화면 쓰레드에서만 바꾼다 */
     fun change(f:(TownBook)->TownBook){
-        val next=f(book);if(next===book)return
+        val old=book;val next=f(old);if(next===old)return
+        TownCloud.note(old,next);keep(next)
+    }
+    internal fun keep(next:TownBook){
         book=next;app?.let{prefs(it).edit().putString("book",json.toJson(next)).apply()}
         Village.sync()
     }
+    /** 마을 은행의 세금이 하트가 됐다. 함께하는 마을이면 서버가 친구들과 나눠 준다 */
+    fun tax(village:String,n:Int,id:String){
+        if(n !in 1..500)return
+        if(TownCloud.shares.any{it.id==village}){TownCloud.add("tax","village" to village,"n" to n,"id" to id);return}
+        val key="tax|$village|$id";if(book.rows.any{it.id==key})return
+        change{it.heart(n,"${name(village).ifEmpty{"마을"}} 세금",key)};TownCloud.add("tax","village" to village,"n" to n,"id" to "$village|$id")
+    }
+    fun spend(n:Int,why:String):Boolean{if(n<1||book.hearts<n)return false;repeat(n){val id=uid();change{it.heart(-1,why,"spend|$id")}};return true}
     fun name(village:String)=book.villages.find{it.id==village}?.name.orEmpty()
     /** 마을 화면이 알려 준 지금 살림. 쌤에게 한 줄로 건넨다 */
     val notes=mutableStateMapOf<String,String>()

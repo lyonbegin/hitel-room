@@ -22,6 +22,9 @@
         <service android:name=".RemakeService" android:exported="false" android:foregroundServiceType="specialUse|dataSync">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Rewrites the pages the user chose with an on-device language model while the app is in the background"/>
         </service>
+        <service android:name=".VillageKeep" android:exported="false" android:foregroundServiceType="specialUse|dataSync">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps the learner's village simulation running with an on-device language model while the app is in the background, only after the user turns it on"/>
+        </service>
         <service android:name=".ReaderService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

@@ -9,11 +9,11 @@ import kotlin.math.roundToInt
 
 class Offer(var amount:Int=0,var once:Boolean=false,var level:Int=2,var msg:String="")
 class Person(var name:String="엄마",var amount:Int=10000,var once:Boolean=false,var status:String="wait",var inviting:Boolean=false,
-    var note:String="",var msg:String="",var offer:Offer?=null)
+    var note:String="",var msg:String="",var offer:Offer?=null,var id:String="")
 class Agreement(var ids:List<Int> = listOf(1),var level:Int=2,var mode:Int=0,var source:String="")
 class Prog(var n:Int=0,var goalMet:Boolean?=null)
 class Pay(var name:String="",var amount:Int=0,var once:Boolean=false,var status:String="due",var reminded:Boolean=false,
-    var message:String="",var thanks:String="",var receivedAt:String="")
+    var message:String="",var thanks:String="",var receivedAt:String="",var pid:String="")
 class Past(var id:Int=0,var done:Boolean=false)
 class Report(var week:String="",var ok:Boolean=false,var tasks:List<Past> = emptyList(),var percent:Int=0,var pay:MutableList<Pay> = mutableListOf())
 class Issue(var type:String="",var day:Int=0,var key:String="",var msg:String="",var answer:String="")
@@ -25,7 +25,9 @@ class MissionState(
     var progress:MutableMap<String,Prog> = mutableMapOf(),var moves:MutableMap<String,Int> = mutableMapOf(),
     var history:MutableList<Report> = mutableListOf(),var issues:MutableList<Issue> = mutableListOf(),var clock:String=today(),
     var picked:Boolean=false,var next:Change?=null,var change:Change?=null,var changeReply:String="",var reason:String="",
-    var linked:MutableList<String> = mutableListOf()
+    var linked:MutableList<String> = mutableListOf(),
+    /** 수업 번호마다 과목, 쌤, 이름, 수업 열쇠. 부모님 폰에는 내 수업이 없어서 함께 보낸다 */
+    var titles:MutableMap<String,List<String>> = mutableMapOf()
 ){
     fun copyDeep():MissionState=Gson().fromJson(Gson().toJson(this),MissionState::class.java)
 }
@@ -69,7 +71,7 @@ object Week{
         val a=roll(m);val ok=a.isNotEmpty()&&a.all{it.done}
         m.phase=if(ok)"won" else "lost"
         val report=Report(m.week,ok,a.map{Past(it.id,it.done)},percent(a),
-            if(ok)approved(m).map{Pay(it.name,it.amount,it.once)}.toMutableList() else mutableListOf())
+            if(ok)approved(m).map{Pay(it.name,it.amount,it.once,pid=it.id)}.toMutableList() else mutableListOf())
         m.history=(listOf(report)+m.history.filter{it.week!=m.week}).toMutableList()
     }
     fun activate(m:MissionState){
@@ -87,6 +89,11 @@ object Week{
         if(m.people.isNotEmpty()&&change!=null&&m.people[0]===was){m.plan=change.plan;m.people[0].amount=change.amount}
         m.next=null;m.change=null;m.part++;m.day=0;m.moves=mutableMapOf();m.progress=mutableMapOf();m.issues=mutableListOf();m.week=add(m.week,7)
         m.phase=if(m.people.isNotEmpty())"active" else "ended";m.clock=today()
+    }
+    /** 못 마쳤던 주의 기록을 후원자가 인정해 주면 다시 셈한다 */
+    fun recheck(m:MissionState){
+        if(m.phase!="lost"||openIssues(m).isNotEmpty()||m.history.firstOrNull()?.let{it.week==m.week&&!it.ok}!=true||percent(roll(m))!=100)return
+        m.phase="active";m.day=6;settle(m)
     }
     fun step(m:MissionState){
         when(m.phase){

@@ -167,6 +167,7 @@ import androidx.compose.ui.unit.*
     if(vm.voiceGuide)VoiceGuide(vm)
     if(Village.heartSheet)HeartSheet(vm)
     if(vm.bindSheet)BindSheet(vm)
+    if(vm.teamSheet||vm.codeSheet)TeamSheet(vm)
     if(vm.explainSheet)ExplainSheet(vm)
     if(vm.finished.isNotEmpty())FinishSheet(vm)
     x.material?.let{MaterialSheet(vm,it)}

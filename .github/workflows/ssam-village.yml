@@ -37,6 +37,7 @@ jobs:
         run: |
           node run.cjs 8 5
           node run.cjs 8 23
+          npm install --no-audit --no-fund >/dev/null && cp ../app/src/main/assets/village/index.html /tmp/kept.html && npm run -s build && cmp /tmp/kept.html ../app/src/main/assets/village/index.html
       - name: Compile with offline tests
         working-directory: android/ssam
         run: |
@@ -73,11 +74,66 @@ jobs:
           path: android/ssam/village-apk/ssam-village.apk
           archive: false
           retention-days: 30
+  # 서버를 빈 DB로 띄워 관리 서버 전체와 마을 장부, 함께하는 마을, 용돈미션을 시험한다
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env:
+      SETUP_CODE: local-setup
+      SSAM_SECRET: local-test-secret-0123456789
+      INSECURE_COOKIE: '1'
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: android/ssam/backend
+        run: |
+          set -euo pipefail
+          npm install -g bun@1
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          docker build -q -t ssam-server . 
+          psql -c 'create database checkdb' -c 'create database towndb'
+          export BUCKET=b S3_ENDPOINT=http://127.0.0.1:3950 S3_KEY=k S3_SECRET=s S3_PATH_STYLE=1 OPENAI_BASE=http://127.0.0.1:3950 ADMIN_LINK=local-link-0123456789-0123456789-abcd OIDC_JWKS=http://127.0.0.1:3950/jwks
+          up() { PUBLIC_URL="http://127.0.0.1:$2" DATABASE_URL="postgres://postgres@127.0.0.1:5432/$1" PORT=$2 nohup bun index.ts > "/tmp/$1.log" 2>&1 & for i in $(seq 40); do curl -sf "127.0.0.1:$2/health" && return; sleep .5; done; cat "/tmp/$1.log"; return 1; }
+          up towndb 3902; BASE=http://127.0.0.1:3902 bun test/town.ts 2>&1 | tee town.txt || { sed 's/^/::error::/' town.txt | head -4; exit 1; }
+          up checkdb 3901; BASE=http://127.0.0.1:3901 bun test/check.ts 2>&1 | tee check.txt || { sed 's/^/::error::/' check.txt | head -4; exit 1; }
   emulator:
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: src
+      - name: Start the server for two phones
+        working-directory: src/android/ssam/backend
+        env:
+          SETUP_CODE: local-setup
+          SSAM_SECRET: local-test-secret-0123456789
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+        run: |
+          npm install -g bun@1
+          psql -c 'create database teamdb'
+          DATABASE_URL="postgres://postgres@127.0.0.1:5432/teamdb" PORT=3902 nohup bun index.ts > /tmp/team.log 2>&1 &
+          for i in $(seq 40); do curl -sf 127.0.0.1:3902/health && exit 0; sleep .5; done; cat /tmp/team.log; exit 1
       - uses: actions/download-artifact@v4
         with:
           name: ssam-village-emulator-apk
@@ -102,20 +158,23 @@ jobs:
             adb install -r apk/ssam.apk
             adb install -r -t apk/tests.apk
             adb shell am instrument -w -r -e class com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee village.txt
+            adb reverse tcp:3902 tcp:3902
+            adb shell am instrument -w -r -e server http://127.0.0.1:3902 -e class com.hitel.ssam.TeamTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee team.txt
             adb shell am instrument -w -r -e notClass com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
             adb shell logcat -d -s AndroidRuntime:E SSAM:W chromium:I TestRunner:E | tail -300 > runtime.txt
             adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true
-            grep -F 'OK (' village.txt && grep -F 'OK (' test.txt
+            grep -F 'OK (' village.txt && grep -F 'OK (1 test)' team.txt && grep -F 'OK (' test.txt
       - name: Show failing tests
         if: failure()
         run: |
-          for f in village.txt test.txt; do grep -hE -A3 "^[0-9]+\) |^Error in " $f | grep -vE "^--|INSTRUMENTATION" | cut -c1-300; grep -hoE "(Village|Reader)Test.kt:[0-9]+" $f | sort -u; done | awk '!seen[$0]++' | head -10 | sed 's/^/::error::/'
+          for f in village.txt team.txt test.txt; do grep -hE -A3 "^[0-9]+\) |^Error in " $f | grep -vE "^--|INSTRUMENTATION" | cut -c1-300; grep -hoE "(Village|Team|Reader|Mission|Extras)Test.kt:[0-9]+" $f | sort -u; done | awk '!seen[$0]++' | head -10 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ssam-village-emulator
           path: |
             village.txt
+            team.txt
             test.txt
             runtime.txt
             screenshots

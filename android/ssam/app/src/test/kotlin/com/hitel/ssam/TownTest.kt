@@ -35,6 +35,24 @@ class TownTest {
         assertEquals(false,Grader.read("root = Col([a])\n{\"ok\": false, \"why\": \"다시\"}")!!.ok)
         assertNull(Grader.read("맞았어요"));assertNull(Grader.read("{\"ok\":\"yes\"}"))
     }
+    @Test fun theServerHearsEachChangeOnce(){
+        fun kinds(a:TownBook,b:TownBook)=TownCloud.events(a,b).map{it["t"]}
+        assertEquals(listOf("village","village","mon","mon"),kinds(TownBook(),base))
+        assertEquals(emptyList<String>(),kinds(base,base.sit(listOf("x"))))
+        assertEquals(listOf("open"),kinds(base,base.paid("t","수학")))
+        assertEquals(listOf("free"),kinds(base,base.paid("","")))
+        val low=base.copy(free=0);assertEquals(listOf("free"),kinds(low,low.paid("","")))
+        val won=base.pass("k").meet(Mon(village="a",key="k",lesson="t")).land("t","a");assertEquals(listOf("mon","land","pass"),kinds(base,won))
+        assertEquals(listOf("fail"),kinds(base,base.fail(Missed("k","a"))));assertEquals(listOf("spend"),kinds(base,base.heart(-1,"빌려주기","spend|1")))
+        assertEquals("ABCD-2345",shown("ABCD2345"))
+    }
+    @Test fun aForgivenDayFinishesTheWeek(){
+        val m=MissionState(phase="lost",day=6,plan=Agreement(ids=listOf(6),source="learning"),people=mutableListOf(Person("엄마",9000,status="ok",id="person-1")))
+        for(d in 0..5)m.progress["6-$d"]=Prog(1,true)
+        m.history.add(Report(m.week,false));m.issues.add(Issue("record",6,"6-6","x"))
+        Week.recheck(m);assertEquals("lost",m.phase)
+        m.issues[0].answer="승인";m.moves["6-6"]=-1;Week.recheck(m);assertEquals("won",m.phase);assertEquals("person-1",m.history[0].pay[0].pid);assertEquals(1,m.history.size)
+    }
     @Test fun gemmaNumbersMustBeOnTheList(){
         assertEquals(2,VillageMind.number(" 3.",5));assertEquals(-1,VillageMind.number("9",5));assertEquals(-1,VillageMind.number("build",5));assertEquals("이",josa("토리봉"));assertEquals("가",josa("책갈피"))
     }

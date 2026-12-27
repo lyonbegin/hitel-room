@@ -52,7 +52,7 @@ private fun dayOf(t:String)=runCatching{Instant.parse(t).atZone(ZoneId.of("Asia/
                     val (p,key)=got
                     close()
                     if(People.mustSwap(ctx,p.id)&&home is MainActivity)home.runOnUiThread{home.switchTo(p.id);Cloud.settle(p,key)}
-                    else{People.adopt(ctx,p.id);Cloud.settle(p,key);Sync.now(vm);vm.explore.store.refresh(true)}
+                    else{People.adopt(ctx,p.id);Cloud.settle(p,key);Sync.now(vm);TownCloud.soon(3000);vm.explore.store.refresh(true)}
                 }
                 busy=false
             }}
@@ -142,7 +142,7 @@ private fun dayOf(t:String)=runCatching{Instant.parse(t).atZone(ZoneId.of("Asia/
 /** 앱을 열 때: 설정과 기록을 받고, 점검과 새 버전을 알린다 */
 @Composable internal fun CloudGate(vm:TutorModel){
     val ctx=LocalContext.current
-    LaunchedEffect(vm){Cloud.refresh();if(Cloud.signedIn)Sync.now(vm)}
+    LaunchedEffect(vm){Cloud.refresh();if(Cloud.signedIn){Sync.now(vm);TownCloud.now()}}
     val i=Cloud.info
     var shut by remember{mutableStateOf(false)}
     var later by remember{mutableIntStateOf(ctx.getSharedPreferences("ssam_account",0).getInt("later",0))}

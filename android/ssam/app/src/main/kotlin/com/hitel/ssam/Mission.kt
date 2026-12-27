@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.google.gson.Gson
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class MCourse(val key:String,val subject:String,val teacher:String,val title:String,val doneDates:List<String> = emptyList())
 private data class Shown(val id:Int,val subject:String,val teacher:String,val title:String)
@@ -43,9 +44,26 @@ private fun valid(n:Int?)=n!=null&&n in 1..1_000_000
 private val warnBack=Color(0xFFFCEEEE)
 private val warnInk=Color(0xFFAC2835)
 
-@Composable fun Missions(vm:TutorModel)=MissionBoard(
+@Composable fun Missions(vm:TutorModel){
+    var who by rememberSaveable{mutableStateOf("")}
+    var asking by remember{mutableStateOf(false)}
+    LaunchedEffect(Cloud.signedIn){while(Cloud.signedIn){MissionCloud.pull();delay(15000)}}
+    val help=MissionCloud.helping.find{it.id==who}
+    if(help!=null)key(help.id){MissionBoard(emptyList(),help=help,onExit={who=""})}
+    else MissionBoard(
     vm.book.classes.map{e->MCourse(e.course.id,e.course.subject,e.plan.teacher,e.course.name,e.days.filter{it.done}.map{it.date})},
-    onClasses={vm.openClasses(it)},onNav={WeekNav(vm)},onMenu={vm.explore.menu=true},startGroup=vm.missionGroup,startPage=vm.missionPage)
+    onClasses={vm.openClasses(it)},onNav={WeekNav(vm)},onMenu={vm.explore.menu=true},startGroup=vm.missionGroup,startPage=vm.missionPage,vm=vm,top={
+        MissionCloud.helping.forEach{h->Row(Modifier.fillMaxWidth().padding(bottom=10.dp).clip(RoundedCornerShape(8.dp)).background(webTint).clickable{who=h.id}.testTag("help").padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){Word("${h.student} 학생 응원하기",15,22,700);Sub(helpLine(h),0)};Glyph("chev",webAccent,17.dp)}}
+        Box(Modifier.padding(bottom=10.dp).testTag("parent-code")){LinkText(if(MissionCloud.helping.isEmpty())"부모님이신가요? 초대 코드 넣기 ›" else "다른 학생 초대 코드 넣기 ›"){if(Cloud.signedIn)asking=true else vm.loginSheet=true}}
+    })
+    if(asking)CodeSheet("학생이 보낸 초대 코드","학생의 용돈미션 화면에 있는 8자리 코드예요. 부모님 계정으로 로그인한 폰에서 넣어 주세요.",{asking=false}){c->if(MissionCloud.join(c))"" else MissionCloud.note}
+}
+private fun helpLine(h:Help):String{
+    val p=h.state.people.find{it.id==h.pid}?:return "끝난 약속"
+    val due=h.state.history.flatMap{it.pay}.count{it.pid==h.pid&&it.status=="due"}
+    return when{due>0->"보낼 용돈이 ${due}건 있어요";p.status=="wait"&&h.state.phase !in listOf("won","lost","ended","new")->"답장을 기다리고 있어요";h.state.change!=null||Week.openIssues(h.state).isNotEmpty()->"확인할 요청이 있어요";h.state.phase=="active"->"이번 주 약속이 진행 중이에요";else->"${phaseName[h.state.phase]}"}
+}
 
 // ---------- 화면 부품 ----------
 @Composable private fun Sub(text:String,top:Int=5,modifier:Modifier=Modifier,color:Color=webMuted){Para(text,13,21,400,color,modifier.padding(top=top.dp))}
@@ -133,31 +151,39 @@ private sealed interface Box_{
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun MissionBoard(mine:List<MCourse>,onClasses:(Int)->Unit={},onNav:@Composable ()->Unit={},onMenu:()->Unit={},startGroup:Int=0,startPage:String="missions"){
+@Composable fun MissionBoard(mine:List<MCourse>,onClasses:(Int)->Unit={},onNav:@Composable ()->Unit={},onMenu:()->Unit={},startGroup:Int=0,startPage:String="missions",vm:TutorModel?=null,help:Help?=null,onExit:()->Unit={},top:@Composable ()->Unit={}){
     val context=LocalContext.current
     val prefs=remember{context.getSharedPreferences("ssam_extra",Context.MODE_PRIVATE)}
     val gson=remember{Gson()}
     var group by rememberSaveable{mutableIntStateOf(startGroup)}
-    var route by rememberSaveable{mutableStateOf(startPage)}
+    // 부모님은 자기에게 온 요청만 본다
+    fun seat(h:Help)=h.state.people.filter{!it.inviting}.indexOfFirst{it.id==h.pid}
+    var route by rememberSaveable{mutableStateOf(if(help!=null)"support/${seat(help)}" else startPage)}
+    // 로그인했으면 부모님이 자기 폰에서 답한다. 이 폰의 부모님 체험 화면은 쓰지 않는다
+    val live=help==null&&group==0&&vm!=null&&Cloud.signedIn
+    val scope=rememberCoroutineScope()
     var pop by remember{mutableStateOf<Box_?>(null)}
     var draft by remember{mutableStateOf<Change?>(null)}
     var filter by remember{mutableIntStateOf(0)}
     var toast by remember{mutableStateOf("")}
     fun load(g:Int):MissionState=prefs.getString("mission-$g",null)?.let{gson.fromJson(it,MissionState::class.java)}?:Week.sample(g)
-    var m by remember(group){mutableStateOf(load(group))}
-    fun save(value:MissionState){m=value;prefs.edit().putString("mission-$group",gson.toJson(value)).apply()}
+    var m by remember(group,help?.rev){mutableStateOf(help?.state?:load(group))}
+    fun save(value:MissionState){m=value
+        if(help!=null){scope.launch{if(!MissionCloud.reply(help,value)){toast=MissionCloud.note;m=MissionCloud.helping.find{it.id==help.id}?.state?:help.state}};return}
+        prefs.edit().putString("mission-$group",gson.toJson(value)).apply()}
     fun change(block:MissionState.()->Unit){val next=m.copyDeep();next.block();save(next)}
 
     // 내 수업과 참여한 공부방이 미션 후보가 된다
     val rooms=remember{prefs.getString("together",null)?.let{gson.fromJson(it,Rooms::class.java)}?.rooms.orEmpty()}
     fun idOf(state:MissionState,key:String)=webNumber(key)?:6+(state.linked+mine.map{it.key}.filter{it !in state.linked&&webNumber(it)==null}).indexOf(key)
     val shown:List<Shown> = builtin+mine.filter{webNumber(it.key)==null}.map{Shown(idOf(m,it.key),it.subject,it.teacher,it.title)}
-    fun course(id:Int)=shown.find{it.id==id}?:Shown(id,"","","지난 수업")
+    fun course(id:Int)=shown.find{it.id==id}?:m.titles["$id"]?.takeIf{it.size>=3}?.let{Shown(id,it[0],it[1],it[2])}?:Shown(id,"","","지난 수업")
     fun available():List<Int> = if(group!=0)(m.plan.ids+listOf(1,0,2,4)).distinct()
         else (rooms.map{it.course.index}.filter{it in 0..5}+mine.map{idOf(m,it.key)}).distinct()
 
     // 저장된 상태를 오늘과 수업 기록에 맞춘다
-    LaunchedEffect(group,mine,m.phase,m.week){
+    LaunchedEffect(group,mine,m.phase,m.week,m.moves,m.issues){
+        if(help!=null)return@LaunchedEffect
         val next=m.copyDeep()
         mine.forEach{if(webNumber(it.key)==null&&it.key !in next.linked)next.linked.add(it.key)}
         if(group==0&&next.phase=="new"){
@@ -172,7 +198,27 @@ private sealed interface Box_{
                 if(c!=null&&(Week.add(next.week,t.day.toLong()) in c.doneDates||Week.add(next.week,t.due.toLong()) in c.doneDates))next.progress[t.key]=Prog(1,true)
             }
         }
+        if(live){
+            next.people.forEach{if(it.id.isEmpty())it.id=uid()}
+            for(i in next.plan.ids)shown.find{it.id==i}?.let{c->next.titles["$i"]=listOf(c.subject,c.teacher,c.title,mine.find{idOf(next,it.key)==i}?.key.orEmpty())}
+            Week.recheck(next)
+        }
         if(gson.toJson(next)!=gson.toJson(m))save(next)
+    }
+    // 서버와 맞춘다. 올리지 않은 것이 없으면 서버의 것을 받고, 있으면 올린다
+    if(live)LaunchedEffect(m,MissionCloud.rev){
+        delay(500)
+        fun sent()=prefs.getString("mission-sent","").orEmpty()
+        fun put(s:MissionState){prefs.edit().putString("mission-sent",gson.toJson(s)).putInt("mission-rev",MissionCloud.rev).apply();if(gson.toJson(s)!=gson.toJson(m))save(s)}
+        if(MissionCloud.rev==0&&!MissionCloud.pull())return@LaunchedEffect
+        val now=gson.toJson(m);val there=MissionCloud.mine
+        val dirty=now!=sent()&&!(sent().isEmpty()&&m.phase=="new"&&!m.picked)
+        if(there!=null&&MissionCloud.rev!=prefs.getInt("mission-rev",0)&&!dirty){put(there);return@LaunchedEffect}
+        if(!dirty||there==null&&m.phase=="new")return@LaunchedEffect
+        val seen=MissionCloud.rev
+        if(MissionCloud.push(m,vm)){if(gson.toJson(m)==now)MissionCloud.mine?.let(::put) else prefs.edit().putString("mission-sent",now).putInt("mission-rev",MissionCloud.rev).apply()}
+        else if(MissionCloud.rev!=seen){MissionCloud.mine?.let(::put);toast="약속이 그 사이에 바뀌어 새로 불러왔어요."}
+        else{toast=MissionCloud.note;delay(12000);if("공부 기록" in MissionCloud.note)save(m.copyDeep())}
     }
     LaunchedEffect(toast){if(toast.isNotEmpty()){delay(2600);toast=""}}
 
@@ -181,6 +227,7 @@ private sealed interface Box_{
     val arg=parts.getOrNull(1)?.toIntOrNull()
     val arg2=parts.getOrNull(2)?.toIntOrNull()
     fun go(to:String){
+        if(help!=null&&!to.startsWith("support")&&!to.startsWith("pay")){if(page=="pay"){pop=null;route="support/${seat(help)}"}else onExit();return}
         if(route=="add"&&to!="add")change{people=people.filter{!it.inviting}.toMutableList()}
         if(to.startsWith("records"))filter=0
         if(to=="edit")draft=null
@@ -195,6 +242,7 @@ private sealed interface Box_{
     // 주소를 화면으로 고른다 (웹 render와 같은 순서)
     val lead=m.people.firstOrNull()
     if(page=="report"&&m.history.getOrNull(arg?:-1)==null)page="records"
+    if(live&&page in listOf("family","support","pay"))page="missions"
     if(page=="edit"&&!(m.phase in listOf("active","warm","paused")&&lead?.once!=true))page="missions"
     if(page=="invite"&&!(m.phase=="new"&&m.plan.ids.isNotEmpty()))page="missions"
     if(page=="add"&&m.phase !in listOf("pending","warm","active"))page="missions"
@@ -214,7 +262,7 @@ private sealed interface Box_{
     }
     fun startOver(){
         draft=null;filter=0;val past=m.history
-        save(MissionState(linked=m.linked).also{it.history=past});go("missions")
+        save(MissionState(linked=m.linked).also{it.history=past;if(live&&m.people.isNotEmpty())it.people=m.people.map{p->Person(p.name,p.amount,p.once,id=p.id)}.toMutableList()});go("missions")
     }
 
     @Composable fun PlanSummary(plan:Agreement){
@@ -236,6 +284,21 @@ private sealed interface Box_{
         }
     }
     @Composable fun ParentAccess(){
+        if(live){
+            if(m.phase!="new"&&m.phase!="ended")Column(Modifier.padding(vertical=14.dp).fillMaxWidth().border(1.dp,webRule,RoundedCornerShape(8.dp)).padding(14.dp)){
+                Word("부모님과 연결",15,22,600)
+                m.people.filter{!it.inviting}.forEach{p->
+                    val l=MissionCloud.links.find{it.pid==p.id}
+                    Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f)){Word(p.name,15,22,600);Sub(when{l==null->"초대 코드를 만드는 중이에요";l.linked->"${l.name}님과 연결됐어요";else->"초대 코드 "+shown(l.code)},0,Modifier.testTag("invite-code"))}
+                        if(l!=null&&!l.linked)LinkText("보내기"){sendText(context,"쌤 용돈미션 초대장이에요. 쌤 마을 앱에 로그인하고 용돈미션에서 이 코드를 넣어 주세요: "+shown(l.code))}
+                        else if(l!=null)LinkText("연결 끊기"){scope.launch{MissionCloud.unlink(MissionCloud.id,p.id)}}
+                    }
+                }
+                Sub(MissionCloud.note.ifEmpty{"부모님은 부모님 폰에서 답해요. 답장은 이 화면을 열면 보여요."})
+            }
+            return
+        }
         if(m.phase=="new"){
             Row(Modifier.fillMaxWidth().padding(top=8.dp).heightIn(min=40.dp).clickable{go("family")},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 Glyph("people",webAccent,16.dp);Word("부모님 페이지 미리보기",13,20,600,webAccent);Spacer(Modifier.weight(1f));Tag("임시 체험");Glyph("chev",Color(0xFF888888),17.dp)
@@ -304,6 +367,7 @@ private sealed interface Box_{
         ids.distinct().forEach{id->val own=ids.indices.filter{ids[it]==id};Detail(course(id).title,"${own.count{done[it]}} / ${own.size}회")}
     }
     @Composable fun StudentReturn(){
+        if(help!=null)return
         Row(Modifier.padding(bottom=8.dp).heightIn(min=36.dp).clickable{go("missions")},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
             Glyph("back",webAccent,16.dp);Word("학생 용돈미션으로 돌아가기",13,20,600,webAccent)
         }
@@ -323,7 +387,7 @@ private sealed interface Box_{
                         val names=listOf("missions" to "내 용돈","promise" to "약속","records" to "용돈 내역")
                         Tabs(names.map{it.second},names.indexOfFirst{it.first==page}){go(names[it].first)}
                     }
-                    Column(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,top=16.dp,bottom=24.dp),content=body)
+                    Column(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,top=16.dp,bottom=24.dp)){if(help==null&&group==0&&back.isEmpty())top();body()}
                 }
             }
             if(bar!=null){
@@ -392,7 +456,7 @@ private sealed interface Box_{
                         this.people.forEach{if(it.inviting||!addOnly){it.note=note};it.inviting=false}
                         if(phase=="new"){if(group==0)plan.source="learning";phase="pending"}
                     }
-                    pop=null;route=if(addOnly)"promise" else "missions";toast="이 기기의 가족 후원함에 저장했어요."
+                    pop=null;route=if(addOnly)"promise" else "missions";toast=if(live)"아래의 초대 코드를 보내 주세요." else "이 기기의 가족 후원함에 저장했어요."
                 }
             }
         }){
@@ -403,7 +467,7 @@ private sealed interface Box_{
             Sub("첫 후원자가 학습 조건을 확인해요. 추가 후원자는 각자 금액과 횟수를 정할 수 있어요.")
             Memo("함께 보낼 말",m.note,{value->change{note=value}},"letter")
             LinkText("쌤에게 문장 추천받기"){change{note=plan.ids.joinToString("·"){course(it).subject}+" 수업에서 쌤과 정한 목표를 일주일 동안 마칠게요. 용돈으로 응원해 주세요!"}}
-            Note("주중에 승인하면 다음 월요일부터 시작해요. 요청하면 학생 화면에 부모님 승인 페이지 링크가 나타나요. 같은 브라우저에서만 체험할 수 있어요.")
+            Note(if(live)"주중에 승인하면 다음 월요일부터 시작해요. 요청하면 부모님께 보낼 초대 코드가 나와요. 부모님은 부모님 폰에 앱을 깔고 로그인해서 답해요." else "주중에 승인하면 다음 월요일부터 시작해요. 요청하면 학생 화면에 부모님 승인 페이지 링크가 나타나요. 같은 브라우저에서만 체험할 수 있어요.")
         }
     }
     @Composable fun DashboardPage(){
@@ -648,7 +712,7 @@ private sealed interface Box_{
                 if(isLead&&m.phase!="pending"){Caption("주간 학습 보고서"){Tag("${Week.percent(tasks)}%")};ProgressRows(tasks.map{it.id},tasks.map{it.done})}
             }
             if(p.status=="ok")m.history.forEachIndexed{r,report->report.pay.forEachIndexed{j,pay->
-                if(pay.name==p.name)MenuRow(Week.fmt(report.week)+" 주 · "+term[pay.status],won(pay.amount)){go("pay/$r/$j")}
+                if(if(help!=null)pay.pid==p.id else pay.name==p.name)MenuRow(Week.fmt(report.week)+" 주 · "+term[pay.status],won(pay.amount)){go("pay/$r/$j")}
             }}
         }
     }
@@ -656,12 +720,12 @@ private sealed interface Box_{
         val r=m.history[arg!!];val p=r.pay[arg2!!]
         var cheer by remember(route){mutableStateOf("이번 주도 정말 잘했어!")}
         Frame("용돈 보내기",back="family",right={Tag("후원자")},nav=false,bar={
-            if(p.status=="due")Btn("송금 기록 남기기",Modifier.testTag("send")){change{val pay=history[arg].pay[arg2];if(pay.status=="due"){pay.status="sent";pay.message=cheer}};toast="예시 송금을 기록했어요."}
+            if(p.status=="due")Btn("송금 기록 남기기",Modifier.testTag("send")){change{val pay=history[arg].pay[arg2];if(pay.status=="due"){pay.status="sent";pay.message=cheer}};toast=if(help!=null)"보냈다고 적었어요." else "예시 송금을 기록했어요."}
             else Btn("후원함으로"){go("family")}
         }){
             StudentReturn()
             Hero(p.name+" · "+Week.span(r.week),won(p.amount),"주간 목표 달성 · "+term[p.status])
-            if(p.status=="due"){Note("송금 절차를 체험하는 화면이에요. 실제 돈은 이동하지 않아요.");Memo("응원 한마디",cheer,{cheer=it},"cheer")}
+            if(p.status=="due"){Note(if(help!=null)"앱이 돈을 옮기지는 않아요. 계좌나 현금으로 준 다음 눌러 주세요." else "송금 절차를 체험하는 화면이에요. 실제 돈은 이동하지 않아요.");Memo("응원 한마디",cheer,{cheer=it},"cheer")}
             else{Note(if(p.status=="sent")"학생이 입금을 확인하면 수령 완료로 바뀌어요." else "학생이 용돈을 받았어요.");if(p.thanks.isNotEmpty())Sub("학생의 답장 · "+p.thanks)}
         }
     }
@@ -716,7 +780,7 @@ private sealed interface Box_{
         null->{}
         Box_.Help->Sheet("용돈미션 안내",::close){
             val family=page in listOf("family","support","pay")
-            Column(Modifier.padding(bottom=18.dp).fillMaxWidth().background(webSoft,RoundedCornerShape(8.dp)).padding(14.dp)){
+            if(help==null&&!live)Column(Modifier.padding(bottom=18.dp).fillMaxWidth().background(webSoft,RoundedCornerShape(8.dp)).padding(14.dp)){
                 Word("목업 검토"+if(group!=0)" · 예시 $group" else "",13,20,600,webMuted)
                 Seg(listOf("학생","후원자"),if(family)1 else 0,true){go(if(it==0)"missions" else "family")}
                 if(m.phase=="warm"||m.phase=="active")Btn(if(m.phase=="warm")"월요일부터 시작" else if(m.day==6)"일요일 마감" else "하루 지나기",kind="light"){
@@ -728,8 +792,8 @@ private sealed interface Box_{
             }
             Para("이렇게 진행돼요",16,23,600)
             Sub("나의 수업에서 정한 목표에 용돈을 약속할 수 있어요. 대표 후원자가 승인하면 월요일에 시작해요. 일요일까지 조정된 주간 과제를 모두 완료하면 용돈을 요청해요.")
-            Note("학습은 나의 수업에서 이어 가세요. 후원 메시지와 지급 기록은 이 브라우저에만 저장돼요. 후원자 탭에서 답장을 체험할 수 있어요.")
-            LinkText("내 미션 기록 초기화"){pop=Box_.Reset}
+            if(help==null&&!live)Note("학습은 나의 수업에서 이어 가세요. 후원 메시지와 지급 기록은 이 브라우저에만 저장돼요. 후원자 탭에서 답장을 체험할 수 있어요.")
+            if(help!=null)LinkText("이 학생 그만 응원하기"){close();scope.launch{MissionCloud.unlink(help.id,help.pid);onExit()}} else if(!live)LinkText("내 미션 기록 초기화"){pop=Box_.Reset}
         }
         Box_.Plan->Sheet("약속 조건",::close){Panel{PlanSummary(conf)};Sub("확정한 주간 목표와 승인된 예외를 반영합니다. 자유 연습은 별도로 기록해요.")}
         Box_.Custom->{
@@ -752,7 +816,7 @@ private sealed interface Box_{
                 else if(!valid(v))error="1원부터 100만 원 사이의 금액을 입력해 주세요."
                 else{
                     val adding=page=="add"
-                    change{val p=Person(n,v!!,once,inviting=adding);if(i<0)people.add(p) else people[i]=p}
+                    change{val p=Person(n,v!!,once,inviting=adding,id=people.getOrNull(i)?.id.orEmpty().ifEmpty{uid()});if(i<0)people.add(p) else people[i]=p}
                     close()
                 }
             }){
@@ -853,7 +917,7 @@ private sealed interface Box_{
         }
         Box_.Stop->Sheet("반복 약속 종료",::close,"종료하기",{change{phase="ended"};go("missions")}){Sub("진행 중인 미션이 종료됩니다. 이미 마감한 주의 지급 내역은 남아요.")}
         Box_.Revise->Sheet("신청 내용 수정",::close,"수정하기",{
-            change{phase="new";picked=true;people=people.map{Person(it.name,it.amount,it.once)}.toMutableList()};go("missions")
+            change{phase="new";picked=true;people=people.map{Person(it.name,it.amount,it.once,id=it.id)}.toMutableList()};go("missions")
         }){Para("기존 요청을 거두고 수업과 금액을 다시 정해요. 후원자와 작성한 문구는 그대로 남아요.")}
         Box_.Restart->Sheet("새로 신청할까요?",::close,"새로 시작",{startOver()}){Sub("현재 요청을 취소하고 새로 작성해요. 지난 주간 기록은 유지돼요.")}
         Box_.Upcoming->{
@@ -887,7 +951,7 @@ private sealed interface Box_{
         }
         Box_.Privacy->Sheet("후원자가 보는 내용",::close){
             Detail("대표 후원자","학습 계획, 과목별 결과, 확인 요청");Detail("추가 후원자","자신의 금액과 달성 여부")
-            Sub("이 목업에서는 한 기기에서 각 역할을 전환해 볼 수 있어요.")
+            if(!live&&help==null)Sub("이 목업에서는 한 기기에서 각 역할을 전환해 볼 수 있어요.")
         }
     }
 }

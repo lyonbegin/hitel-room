@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal val heartRed=Color(0xFFE8524F)
 @Composable internal fun MonPic(kind:Int,modifier:Modifier=Modifier){
@@ -41,19 +41,26 @@ internal val heartRed=Color(0xFFE8524F)
         Row(Modifier.fillMaxWidth().height(barHeight).padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
             Text("나의 세계",Modifier.weight(1f),style=webStyle(20,28,700,webInk))
             HeartMark(town.hearts)
+            IconButton({vm.teamSheet=true},Modifier.testTag("team")){Icon(Icons.Outlined.Group,"친구와 함께 하기, 마을 설정",tint=webInk)}
             IconButton({vm.page("new-village")},Modifier.testTag("new-village")){Icon(Icons.Outlined.Add,"새 마을 만들기",tint=webInk)}
             IconButton({vm.page("notifications")},Modifier.testTag("bell")){Box{Icon(Icons.Outlined.Notifications,"알림",tint=webInk);if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(heartRed,CircleShape))}}
             MenuButton{vm.explore.menu=true}
         }
+        if(TownCloud.shares.isNotEmpty())Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Chip("내 마을",Village.world.isEmpty(),Modifier.testTag("world-mine")){Village.enter("")}
+            TownCloud.shares.forEach{s->Chip("${s.name} · ${s.members.size}명",Village.world==s.id,Modifier.testTag("world-team")){Village.enter(s.id)}}
+        }
         Box(Modifier.weight(1f).fillMaxWidth()){
-            AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
-            DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
+            key(Village.world){
+                AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
+                DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
+            }
             if(!Village.ready)Box(Modifier.fillMaxSize().background(Color(0xFFFBE7D2)),contentAlignment=Alignment.Center){Text("마을로 가는 중…",fontSize=15.sp,color=Color(0xFF5A3A52))}
         }
         if(Village.ready&&Village.rest.isNotEmpty())Row(Modifier.fillMaxWidth().background(Color(0xFFFFF7E3)).padding(start=16.dp,end=8.dp,top=4.dp,bottom=4.dp).testTag("rest"),verticalAlignment=Alignment.CenterVertically){
             Text(Village.rest,Modifier.weight(1f).padding(vertical=6.dp),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFF6B4E12))
             if(Gemma.fits&&Gemma.now()==null)TextButton({vm.gemmaSheet=true},Modifier.testTag("get-gemma")){Text(Gemma.progress.values.firstOrNull()?.let{"받는 중 ${(it*100).toInt()}%"}?:"받기")}
-            else if(Gemma.now()!=null&&!Remake.running)TextButton({Village.wake()}){Text("다시")}
+            else if(Gemma.now()!=null&&!Remake.running&&Village.world.isEmpty())TextButton({Village.wake()}){Text("다시")}
         }
         if(Village.problem.isNotEmpty())Text(Village.problem,Modifier.fillMaxWidth().clickable{Village.problem=""}.padding(horizontal=16.dp,vertical=6.dp),fontSize=13.sp,lineHeight=19.sp,color=gray)
         LessonStrip(vm)
@@ -64,7 +71,9 @@ internal val heartRed=Color(0xFFE8524F)
 
 /** 지금 보는 마을의 오늘 수업 */
 @Composable private fun LessonStrip(vm:TutorModel){
-    val at=Village.at.ifEmpty{Town.book.villages.lastOrNull()?.id.orEmpty()}
+    val at=Village.course
+    val c=LocalContext.current
+    val pay=remember(at,vm.book.classes,MissionCloud.rev){weekPay(c)}
     val e=vm.book.classes.find{it.course.id==at}
     HorizontalDivider(thickness=1.dp,color=webRule)
     Row(Modifier.fillMaxWidth().heightIn(min=64.dp).padding(start=16.dp,end=12.dp,top=8.dp,bottom=8.dp).testTag("strip"),verticalAlignment=Alignment.CenterVertically){
@@ -76,6 +85,7 @@ internal val heartRed=Color(0xFFE8524F)
                 Text(d.goal,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1,overflow=TextOverflow.Ellipsis)
                 if(b==null)Text("책을 묶으면 문제마다 몬을 만나요 ›",Modifier.clickable{vm.binding=e.course.id;vm.bindSheet=true}.testTag("bind-book").padding(vertical=4.dp),fontSize=13.sp,lineHeight=18.sp,color=green)
                 else Text("${b.title} · ${e.bookPage+1}쪽",fontSize=13.sp,lineHeight=18.sp,color=gray,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(pay.isNotEmpty())Text(pay,Modifier.clickable{vm.openMission()}.testTag("week-pay").padding(top=2.dp),fontSize=13.sp,lineHeight=18.sp,color=webAccent,fontWeight=FontWeight.SemiBold)
             }
             Spacer(Modifier.width(10.dp))
             Button({vm.lesson(e)},Modifier.testTag("start-lesson"),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=green),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp)){
@@ -83,6 +93,59 @@ internal val heartRed=Color(0xFFE8524F)
             }
         }
     }
+}
+
+internal fun sendText(c:android.content.Context,text:String){runCatching{c.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,text),"초대 코드 보내기").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}}
+/** 초대 코드를 받는 칸. go는 안 된 까닭을 돌려주고, 되면 빈 글을 돌려준다 */
+@Composable internal fun CodeSheet(title:String,about:String,close:()->Unit,go:suspend (String)->String){
+    var code by remember{mutableStateOf("")};var note by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    Sheet(title,{if(!busy)close()}){
+        Muted13(about,Modifier.padding(bottom=10.dp))
+        OutlinedTextField(code,{code=it.uppercase().take(12);note=""},Modifier.fillMaxWidth().testTag("code-input"),singleLine=true,placeholder={Text("예: ABCD-2345")},textStyle=androidx.compose.ui.text.TextStyle(fontSize=20.sp,letterSpacing=2.sp,color=ink))
+        if(note.isNotEmpty())Text(note,Modifier.padding(top=8.dp).testTag("code-note"),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFFB83424))
+        Spacer(Modifier.height(14.dp))
+        Btn(if(busy)"확인하고 있어요…" else "들어가기",Modifier.testTag("code-go"),enabled=!busy&&code.count{it.isLetterOrDigit()}>=8){busy=true;scope.launch{val w=go(code);busy=false;if(w.isEmpty())close() else note=w}}
+    }
+}
+
+/** 마을 설정: 친구와 함께 하기, 앱을 꺼도 돌기 */
+@Composable internal fun TeamSheet(vm:TutorModel){
+    val c=LocalContext.current;val scope=rememberCoroutineScope()
+    val at=Village.course;val s=TownCloud.shares.find{it.village==at}
+    var note by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var sure by remember{mutableStateOf<Friend?>(null)}
+    fun act(go:suspend ()->String){if(busy)return;busy=true;note="";scope.launch{note=go();busy=false}}
+    if(vm.codeSheet){CodeSheet("친구의 마을에 들어가기","친구가 보낸 8자리 코드예요. 같은 수업이 내 수업에도 생겨요.",{vm.codeSheet=false}){code->TownCloud.join(vm,code).also{if(it.isEmpty()){vm.teamSheet=false;vm.navigate(Screen.Home)}}};return}
+    Sheet(Town.name(at).ifEmpty{"마을 설정"},{if(!busy)vm.teamSheet=false}){
+        if(!Cloud.signedIn){Para("로그인하면 친구와 마을을 함께 키울 수 있어요.",16,24);Spacer(Modifier.height(12.dp));Btn("로그인"){vm.teamSheet=false;vm.loginSheet=true}}
+        else if(s==null&&!Cloud.on("together"))Muted13("친구와 함께 하기는 잠시 쉬고 있어요.")
+        else if(s==null){
+            Para("친구와 함께 하기",17,25,700)
+            Muted13("친구가 수업을 하면 그 몬도 이 마을에 와서 살아요. 마을의 세금으로 생긴 하트는 차례로 하나씩 나눠 가져요. 5명까지 함께할 수 있어요.",Modifier.padding(top=4.dp,bottom=12.dp))
+            if(vm.book.classes.any{it.course.id==at})Btn(if(busy)"마을을 옮기고 있어요…" else "이 마을을 친구에게 열기",Modifier.testTag("team-open"),enabled=!busy){act{TownCloud.open(vm,at)}}
+        }else{
+            Para("초대 코드",15,22,600)
+            Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+                Text(shown(s.code),Modifier.weight(1f).testTag("team-code"),fontSize=26.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,color=ink,letterSpacing=2.sp)
+                BoxBtn("보내기",size=14,height=42.dp){sendText(c,"쌤 마을에서 '${s.name}' 마을을 함께 키우자! 새 마을 만들기에서 초대 코드를 넣어 줘: ${shown(s.code)}")}
+            }
+            Para("함께하는 친구 ${s.members.size}명",17,25,700,modifier=Modifier.padding(top=14.dp,bottom=4.dp))
+            s.members.forEach{f->Row(Modifier.fillMaxWidth().padding(vertical=9.dp).testTag("friend"),verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){Text(f.name+(if(f.me)" (나)" else ""),fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=ink)
+                    Text("몬 ${f.mons}마리 · "+(f.today?.let{if(it.done)"오늘 수업을 마쳤어요" else "오늘 ${it.progress} / ${it.quantity}"}?:"오늘은 아직")+(if(s.runner==f.seat)" · 이 폰이 마을을 움직여요" else if(f.here)" · 보고 있어요" else ""),fontSize=13.sp,lineHeight=19.sp,color=gray)}
+                if(s.owner&&!f.me)TextButton({sure=f}){Text("내보내기",color=gray,fontSize=14.sp)}
+            };Line3()}
+            Actions2{if(s.owner)BoxBtn("초대 코드 바꾸기",size=14,height=42.dp){act{TownCloud.recode(s.id)}};BoxBtn("이 마을에서 나가기",Modifier.testTag("team-leave"),size=14,height=42.dp){sure=s.members.find{it.me}}}
+        }
+        if(note.isNotEmpty())Text(note,Modifier.padding(top=10.dp).testTag("team-note"),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFFB83424))
+        if(Cloud.signedIn)Text("초대 코드로 친구의 마을에 들어가기 ›",Modifier.padding(top=12.dp).clickable{vm.codeSheet=true}.testTag("team-join").padding(vertical=8.dp),fontSize=15.sp,color=green,fontWeight=FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().padding(top=14.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){Para("앱을 꺼도 마을이 돌기",16,24,700);Muted13("알림이 떠 있는 동안 몬들이 계속 살아요. 배터리를 많이 쓰고, 15% 아래이거나 폰이 뜨거우면 쉬어요.")}
+            Switch(Village.keep,{Village.keepOn(it);if(it&&android.os.Build.VERSION.SDK_INT>=33)(c as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),41)},Modifier.testTag("keep"),colors=SwitchDefaults.colors(checkedTrackColor=green))
+        }
+    }
+    sure?.let{f->AlertDialog({sure=null},title={Heading(if(f.me)"마을에서 나갈까요?" else "${f.name}을(를) 내보낼까요?")},text={Text(if(f.me)"내 몬들은 혼자 하는 마을로 돌아와요. 함께 지은 것과 그동안 번 돈은 이 마을에 남아요." else "그 친구의 몬들도 함께 떠나요. 초대 코드가 새로 바뀌어요.")},
+        confirmButton={TextButton({val seat=if(f.me)0 else f.seat;sure=null;act{TownCloud.leave(s!!.id,seat)}},Modifier.testTag("sure-go")){Text(if(f.me)"나가기" else "내보내기",color=Color(0xFFB83424))}},dismissButton={TextButton({sure=null}){Text("취소")}})}
 }
 
 @Composable internal fun HeartSheet(vm:TutorModel){

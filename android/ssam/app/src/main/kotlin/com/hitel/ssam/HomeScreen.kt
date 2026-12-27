@@ -76,7 +76,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
 @Composable fun NewVillage(vm:TutorModel)=Column(Modifier.fillMaxSize()){
     TopBar("새 마을 만들기",{vm.back()})
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        for((label,go) in listOf<Pair<String,()->Unit>>("내 책으로" to {vm.openLearning("library")},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"쌤 찾기" to {vm.enter(Filter())}))BoxBtn(label,Modifier.testTag("from-$label"),size=14,height=40.dp){go()}
+        for((label,go) in listOf<Pair<String,()->Unit>>("내 책으로" to {vm.openLearning("library")},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"쌤 찾기" to {vm.enter(Filter())},"초대 코드로" to {if(Cloud.signedIn)vm.codeSheet=true else vm.loginSheet=true}))BoxBtn(label,Modifier.testTag("from-$label"),size=14,height=40.dp){go()}
     }
     Box(Modifier.weight(1f)){Home(vm)}
 }
