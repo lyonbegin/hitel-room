@@ -44,7 +44,8 @@ class ExtrasTest {
         go("부모님 승인 페이지 열기");see("엄마에게 온 요청")
         ui.onNodeWithTag("approve").performClick()
         go("학생 용돈미션으로 돌아가기")
-        see("월요일에 시작해요")
+        // 월요일에 승인하면 기다리지 않고 바로 시작한다
+        if(Week.dow(today())==0)ui.onAllNodesWithText("월요일에 시작해요",substring=true).assertCountEquals(0) else see("월요일에 시작해요")
     }
     @Test fun missionCounterAndAccept(){
         board();ask()

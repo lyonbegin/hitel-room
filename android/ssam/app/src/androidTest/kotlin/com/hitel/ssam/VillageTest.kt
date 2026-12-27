@@ -78,7 +78,10 @@ class VillageTest {
         // 마을에서 몬 넷이 폰 안의 두뇌로 움직인다
         ui.waitUntil(60000){Village.ready};ui.waitUntil(90000){VillageMind.count>=8};Thread.sleep(6000);capture("vl-world")
         val seen=VillageMind.count
-        ui.onNodeWithTag("hearts").performClick();capture("vl-hearts");ui.onNodeWithContentDescription("닫기").performClick()
+        ui.onNodeWithTag("hearts").performClick()
+        ui.waitUntil(10000){Village.heartSheet}
+        ui.waitUntil(10000){ui.onAllNodesWithTag("heart-count").fetchSemanticsNodes().size==1};capture("vl-hearts")
+        ui.runOnUiThread{Village.heartSheet=false};ui.waitForIdle()
         // 다른 화면을 보는 동안에도 산다
         ui.onNodeWithTag("nav1").performClick();ui.waitUntil(60000){VillageMind.count>seen+3};capture("vl-classes")
         ui.waitUntil(40000){Town.notes.values.any{"마을" in it}}
