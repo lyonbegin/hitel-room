@@ -65,9 +65,12 @@ internal object Needs {
     fun trouble(c:Context):String = when{
         CallPrefs.live(c)->CallCenter.needs(c).firstOrNull{it.required&&!it.ok}?.let{"전화 응대가 멈춰 있어요 · "+it.title}.orEmpty()
         AppPrefs.enabled(c)&&!access()->"앱 조작을 쓸 수 없어요 · 접근성에서 SSAI 켜기"
+        Ears.missing(c)&&Mouths.missing(c)->"말을 알아듣는 파일과 목소리가 없어요 · 받기"
+        Ears.missing(c)->"말을 알아듣는 파일이 없어요 · 받기"
+        Mouths.missing(c)->"읽어 주는 목소리가 없어요 · 받기"
         else->""
     }
-    fun page(c:Context)=if(CallPrefs.live(c)&&CallCenter.needs(c).any{it.key=="model"&&!it.ok})"models" else "permissions"
+    fun page(c:Context)=if(CallPrefs.live(c)&&CallCenter.needs(c).any{it.key=="model"&&!it.ok})"models" else if(!CallPrefs.live(c)&&!(AppPrefs.enabled(c)&&!access())&&(Ears.missing(c)||Mouths.missing(c)))"voice" else "permissions"
 }
 /** One line instead of the whole explanation; it leads to the page that has it. */
 @Composable internal fun NeedLine(nav:Navigation,text:String,page:String="permissions"){

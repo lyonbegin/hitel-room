@@ -97,6 +97,26 @@ public final class LocalSodaSdk implements Soda.Listener, AutoCloseable {
         if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File c:children)remove(c);}
         f.delete();
     }
+    /** A language pack, or the original engine: the ARM64 split APK or an archive that holds it. Returns the locale or "engine". */
+    public synchronized String importAny(Uri uri)throws Exception{
+        File zip=File.createTempFile("soda-any-",".zip",context.getCacheDir());
+        try{
+            try(InputStream in=requireInput(uri);OutputStream out=new FileOutputStream(zip)){copyBounded(in,out,110000000L);}
+            try(ZipFile z=new ZipFile(zip)){
+                if(z.getEntry("lib/arm64-v8a/"+LIB)!=null){extractVerifiedLibrary(zip);return "engine";}
+                for(Enumeration<? extends ZipEntry> all=z.entries();all.hasMoreElements();){
+                    ZipEntry e=all.nextElement();
+                    if(!e.getName().endsWith("split_config.arm64_v8a.apk"))continue;
+                    File apk=File.createTempFile("soda-engine-",".apk",context.getCacheDir());
+                    try{
+                        try(InputStream in=z.getInputStream(e);OutputStream out=new FileOutputStream(apk)){copyBounded(in,out,110000000L);}
+                        extractVerifiedLibrary(apk);return "engine";
+                    }finally{apk.delete();}
+                }
+            }
+        }finally{zip.delete();}
+        return importModel(uri);
+    }
     public synchronized String importModel(Uri uri)throws Exception{
         closeSoda();modelDir=null;
         File zip=File.createTempFile("soda-import-",".zip",context.getCacheDir());
@@ -171,6 +191,9 @@ public final class LocalSodaSdk implements Soda.Listener, AutoCloseable {
     }
     private File findInstalledLibrary()throws Exception{
         if(!Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"))throw new IOException("Original engine needs arm64-v8a");
+        // One that was verified before does not depend on updates of the phone's own speech service.
+        File kept=new File(new File(context.getFilesDir(),"local-soda-engine"),LIB);
+        if(kept.isFile()&&LIB_SHA.equals(hash(kept,"SHA-256")))return kept;
         ApplicationInfo a=context.getPackageManager().getApplicationInfo("com.google.android.tts",0);
         File direct=new File(a.nativeLibraryDir,LIB);
         log("ORIGINAL_PACKAGE_NATIVE_PATH="+direct+" readable="+direct.canRead());

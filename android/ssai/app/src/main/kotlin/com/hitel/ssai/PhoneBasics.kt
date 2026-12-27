@@ -162,9 +162,11 @@ object PhoneBasics {
         val now=people(c).filter{BasicTool.sameNumber(it.number,n)};remember(now)
         return if(now.isEmpty())BasicTool.output("못 함","why" to "저장했지만 연락처에서 보이지 않습니다.") else BasicTool.output("됨","people" to BasicTool.people(now))
     }
+    private fun noSim(c:Context)=c.getSystemService(android.telephony.TelephonyManager::class.java)?.simState==android.telephony.TelephonyManager.SIM_STATE_ABSENT
     private suspend fun send(c:Context,number:String,text:String):String {
         val n=PhoneTool.number(number)
         if(n.length<3||text.isBlank())return BasicTool.output("못 함","why" to "전화번호와 보낼 글이 모두 필요합니다.")
+        if(noSim(c))return BasicTool.output("못 함","why" to "이 휴대폰에 유심이 없어 문자를 보낼 수 없습니다.")
         if(!allowed(c,Manifest.permission.SEND_SMS))return refused("SMS")
         val action="com.hitel.ssai.TEXT_SENT."+System.nanoTime();val d=CompletableDeferred<Int>()
         val heard=object:BroadcastReceiver(){override fun onReceive(x:Context,i:Intent){d.complete(resultCode)}}
@@ -203,6 +205,7 @@ object PhoneBasics {
     private suspend fun call(c:Context,number:String):String {
         val n=PhoneTool.number(number)
         if(n.length<3)return BasicTool.output("못 함","why" to "전화번호가 필요합니다.")
+        if(noSim(c))return BasicTool.output("못 함","why" to "이 휴대폰에 유심이 없어 전화를 걸 수 없습니다.")
         if(!allowed(c,Manifest.permission.CALL_PHONE))return refused("전화")
         val t=c.getSystemService(TelecomManager::class.java)?:return BasicTool.output("못 함","why" to "이 기기는 전화를 걸 수 없습니다.")
         withContext(Dispatchers.Main){t.placeCall(Uri.fromParts("tel",n,null),Bundle())}

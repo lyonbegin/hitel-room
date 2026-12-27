@@ -147,10 +147,10 @@ internal object AppScreenText{fun asks(s:SkillStep)=s.mark?.let{Caution.of(UiNod
         if(uri==null)return@rememberLauncherForActivityResult
         working="SODA"
         scope.launch{
-            val r=withContext(Dispatchers.IO){runCatching{LocalSodaSdk(c){_,_->}.use{it.importModel(uri)}}}
+            val r=withContext(Dispatchers.IO){runCatching{LocalSodaSdk(c){_,_->}.use{it.importAny(uri)}}}
             working=""
-            r.onSuccess{if(it=="ko-KR"){VoicePrefs.setStt(c,Stt.SODA);stt=Stt.SODA;notify("SODA 한국어를 사용할 준비가 됐습니다.")} else notify("한국어 파일이 아닙니다.")}
-                .onFailure{e->android.util.Log.w("SsaiVoice","SODA_IMPORT "+e.javaClass.simpleName);notify("이 파일을 쓰지 못했습니다. Gallery에서 쓰던 한국어 ZIP인지, 구글 음성 서비스가 같은 버전인지 확인해 주세요.")}
+            r.onSuccess{if(it=="ko-KR"){VoicePrefs.setStt(c,Stt.SODA);stt=Stt.SODA;notify("SODA 한국어를 사용할 준비가 됐습니다.")} else notify(if(it=="engine")"SODA 엔진을 넣었습니다. 이제 한국어 파일(soda-ko-KR)을 불러와 주세요." else "한국어 파일이 아닙니다.")}
+                .onFailure{e->android.util.Log.w("SsaiVoice","SODA_IMPORT "+e.javaClass.simpleName);notify(if(e.message.orEmpty().contains("ngine")||e.message.orEmpty().contains("original library"))"이 휴대폰의 구글 음성 엔진은 버전이 다릅니다. Google_Speech_Original.zip을 먼저 불러온 뒤 한국어 파일을 불러와 주세요." else "이 파일을 쓰지 못했습니다. Gallery에서 쓰던 한국어 ZIP인지 확인해 주세요.")}
         }
     }
     @Composable fun Fetch(f:VoiceFile) {
@@ -172,6 +172,14 @@ internal object AppScreenText{fun asks(s:SkillStep)=s.mark?.let{Caution.of(UiNod
     Page("음성",nav){
         DeskHeading("말을 글로 (STT)")
         DeskInfo("액션 채팅의 마이크에 씁니다. 통화 녹음을 글로 바꾸는 엔진은 따로 있고 바뀌지 않습니다.")
+        if(Ears.missing(c)){
+            var getting by remember{mutableStateOf("")}
+            NoteBox("고른 음성 인식의 파일이 이 휴대폰에 없습니다. 아래를 누르면 구글에서 한국어 파일을 받아 폰 안에서 씁니다.")
+            Primary(getting.ifEmpty{"한국어 파일 받기"},getting.isEmpty()){getting="준비 중";scope.launch{
+                val why=Ears.fetchKorean{getting=it};getting=""
+                if(why.isEmpty()){VoicePrefs.setStt(c,Stt.MLKIT);stt=Stt.MLKIT;notify("한국어를 쓸 준비가 됐습니다.")} else notify(why)
+            }}
+        }
         DeskCard{Stt.entries.forEach{v->
             val ready=remember(tick,v){Ears.ready(c,v)}
             ChoiceRow(v.title+if(v.korean)"" else " · 한국어 안 됨",if(v==stt)Lucide.Check else null,v==stt){

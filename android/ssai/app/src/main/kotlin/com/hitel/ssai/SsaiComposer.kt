@@ -150,10 +150,27 @@ private val guides=listOf("짧고 바로 핵심만 답해요. 가장 빨라요."
         ModalBottomSheet(onDismissRequest={s.panel=""},containerColor=Color.White,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
             Column(Modifier.fillMaxWidth().padding(start=20.dp,end=20.dp,bottom=22.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Text(when(s.panel){"effort"->"답변 방식";"photo"->"사진 첨부";else->"대화 목록"},Modifier.weight(1f),fontSize=19.sp,fontWeight=FontWeight.Bold)
+                    Text(when(s.panel){"effort"->"답변 방식";"photo"->"사진 첨부";"voice"->"말을 알아듣는 파일이 필요해요";else->"대화 목록"},Modifier.weight(1f),fontSize=19.sp,fontWeight=FontWeight.Bold)
                     IconButton(onClick={s.panel=""}){Icon(Icons.Default.Close,"닫기")}
                 }
                 when(s.panel){
+                    "voice"->{
+                        var getting by remember{mutableStateOf("")};var trouble by remember{mutableStateOf("")}
+                        fun go(phone:Boolean){s.panel="";s.listen(phone)}
+                        Text("이 휴대폰에는 폰 안에서 말을 알아듣는 한국어 파일이 아직 없어요. 한 번 받으면 인터넷 없이도 됩니다.",Modifier.padding(vertical=14.dp),fontSize=14.sp,lineHeight=21.sp)
+                        if(trouble.isNotEmpty())Text(trouble,Modifier.padding(bottom=12.dp),fontSize=13.sp,lineHeight=19.sp,color=Color(0xff873c37))
+                        Primary(getting.ifEmpty{"한국어 파일 받기"},getting.isEmpty()){
+                            trouble="";getting="준비 중"
+                            coroutine.launch{
+                                val why=Ears.fetchKorean{getting=it}
+                                getting=""
+                                if(why.isEmpty()){VoicePrefs.setStt(ctx,Stt.MLKIT);go(false)} else trouble=why
+                            }
+                        }
+                        RowItem("가지고 있는 SODA 파일 불러오기",icon=Icons.Default.FolderOpen){s.panel="";nav.go("voice")}
+                        RowItem("이번만 인터넷으로 말하기","휴대폰 기본 음성 인식",Icons.Default.Mic){go(true)}
+                        if(Mouths.missing(ctx))RowItem("읽어 주는 목소리도 받기","129MB",Icons.Default.VolumeUp){VoicePrefs.tts(ctx).file?.let{if(VoiceFiles.progress(ctx,it)==null)VoiceFiles.fetch(ctx,it)};s.panel="";nav.go("voice")}
+                    }
                     "effort"->{
                         var choice by remember{mutableIntStateOf(level)}
                         Slider(choice.toFloat(),{choice=it.roundToInt()},valueRange=0f..5f,steps=4)

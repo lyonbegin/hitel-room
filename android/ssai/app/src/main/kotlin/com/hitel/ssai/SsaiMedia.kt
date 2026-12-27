@@ -52,6 +52,8 @@ internal fun photoData(ctx:Context,id:String)="data:image/jpeg;base64,"+Base64.e
 }
 
 internal val effortOptions=listOf("none" to "바로 답변","low" to "빠르게","medium" to "차근차근","high" to "자세히","xhigh" to "깊이 있게","max" to "최대한 자세히")
+/** Said once each time the app runs. */
+private var toldVoice=false
 internal class ComposerState(val ctx:Context,c:Chat){
     private val prefs=ctx.getSharedPreferences("ssai-action",Context.MODE_PRIVATE)
     var effort by mutableStateOf(prefs.getString("effort","low")?:"low")
@@ -81,17 +83,21 @@ internal class ComposerState(val ctx:Context,c:Chat){
     }
     fun close(){silence();mouth?.close();mouth=null;mouthKind=null}
     fun endListening(){ear?.finish()}
-    fun listen(){
+    /** [phone]: over the internet with the phone's own recogniser, because the owner said so this time. */
+    fun listen(phone:Boolean=false){
         val submitOnce=autoVoice
+        // Its files are not on this phone: that is said, and the owner decides.
+        if(!phone&&Ears.missing(ctx)){panel="voice";return}
         silence();fault=""
         previous=text
         val id=session
-        val e=Ears.create(ctx,object:Hearing{
+        val hearing=object:Hearing{
             override fun heard(text:String){if(id==session)this@ComposerState.text=(previous+" "+text).trim()}
             override fun level(value:Float){if(id==session)level=value}
             override fun ended(){if(id==session){voice="";ear=null;answerAloud=VoicePrefs.aloud(ctx);if(submitOnce&&text.isNotBlank())sendRecognized=true}}
             override fun failed(why:String){if(id==session){voice="";ear=null;fault=why}}
-        })
+        }
+        val e=if(phone)Ears.phone(ctx,hearing) else Ears.create(ctx,hearing)
         ear=e;voice="mic"
         runCatching{e.start()}.onFailure{silence();fault="음성 인식을 시작할 수 없어요."}
     }
@@ -102,6 +108,7 @@ internal class ComposerState(val ctx:Context,c:Chat){
         val kind=VoicePrefs.tts(ctx)
         if(mouth==null||mouthKind!=kind){mouth?.close();mouth=Mouths.create(ctx,kind);mouthKind=kind}
         voice="read";level=.7f
-        mouth!!.speak(answer,"ko-KR"){why->if(session==id){voice="";level=0f;fault=why}}
+        if(Mouths.missing(ctx)&&!toldVoice){toldVoice=true;fault="받아 둔 목소리가 없어 휴대폰 기본 목소리로 읽어요. 메뉴 › 음성에서 받을 수 있어요."}
+        mouth!!.speak(answer,"ko-KR"){why->if(session==id){voice="";level=0f;if(why.isNotEmpty())fault=why}}
     }
 }

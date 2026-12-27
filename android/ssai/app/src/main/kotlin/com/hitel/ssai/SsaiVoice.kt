@@ -80,9 +80,10 @@ enum class Tts(val title:String,val detail:String,val korean:Boolean=true,val fi
 }
 object VoicePrefs {
     private fun prefs(c:Context)=c.getSharedPreferences("ssai-voice",Context.MODE_PRIVATE)
-    fun stt(c:Context)=Stt.entries.find{it.name==prefs(c).getString("stt","")}?:Stt.PHONE
+    /** The recogniser inside the phone, unless the owner chose another one. When its files are missing the owner is told; nothing else takes its place unasked. */
+    fun stt(c:Context)=Stt.entries.find{it.name==prefs(c).getString("stt","")}?:Stt.SODA
     fun setStt(c:Context,v:Stt)=prefs(c).edit().putString("stt",v.name).apply()
-    fun tts(c:Context)=Tts.entries.find{it.name==prefs(c).getString("tts","")}?:Tts.PHONE
+    fun tts(c:Context)=Tts.entries.find{it.name==prefs(c).getString("tts","")}?:Tts.SUPERTONIC
     fun setTts(c:Context,v:Tts)=prefs(c).edit().putString("tts",v.name).apply()
     fun speaker(c:Context)=prefs(c).getInt("speaker",0)
     fun setSpeaker(c:Context,v:Int)=prefs(c).edit().putInt("speaker",v).apply()
@@ -151,6 +152,35 @@ interface Ear{fun start();fun finish();fun cancel()}
 
 object Ears {
     fun ready(c:Context,s:Stt)=when(s){Stt.SODA->Build.VERSION.SDK_INT>=31&&LocalSodaSdk.installed(c,"ko-KR");Stt.PARAKEET->Build.VERSION.SDK_INT>=31&&VoiceFiles.path(c,s.file!!)!=null;Stt.PHONE->true;else->Build.VERSION.SDK_INT>=31}
+    /** Whether the chosen recogniser still needs its files. */
+    fun missing(c:Context)=!ready(c,VoicePrefs.stt(c))
+    /** The phone's own recogniser over the internet, for this once. */
+    fun phone(c:Context,h:Hearing):Ear=PhoneEar(c,h)
+    /** Gets Google's Korean file for recognition inside the phone. Returns what went wrong, or an empty string. */
+    suspend fun fetchKorean(say:(String)->Unit):String {
+        if(Build.VERSION.SDK_INT<31)return "Android 12 이상에서 쓸 수 있어요."
+        val client=SpeechRecognition.getClient(speechRecognizerOptions{locale=Locale.KOREA;preferredMode=SpeechRecognizerOptions.Mode.MODE_BASIC})
+        return try{
+            when(client.checkStatus()){
+                FeatureStatus.AVAILABLE->""
+                FeatureStatus.UNAVAILABLE->"이 휴대폰은 폰 안 인식을 지원하지 않아요."
+                else->{
+                    var fault="";var all=0L
+                    // The service may wait for a better connection without saying so.
+                    val done=withTimeoutOrNull(600_000){client.download().collect{d->when(d){
+                        is DownloadStatus.DownloadStarted->{all=d.bytesToDownload;say("받는 중")}
+                        is DownloadStatus.DownloadProgress->say("받는 중 "+d.totalBytesDownloaded/1_000_000+"MB"+(if(all>0)" / "+all/1_000_000+"MB" else ""))
+                        is DownloadStatus.DownloadFailed->fault="받지 못했어요. 인터넷이나 와이파이 연결을 확인하고 다시 눌러 주세요."
+                        else->Unit
+                    }}}
+                    if(done==null)"10분 동안 받지 못했어요. 와이파이에 연결하고 다시 눌러 주세요."
+                    else fault.ifEmpty{if(client.checkStatus()==FeatureStatus.AVAILABLE)"" else "구글 음성 서비스가 나중에 받겠다고 미뤘어요. 와이파이에 연결하고 다시 눌러 주세요."}
+                }
+            }
+        }catch(e:CancellationException){throw e}
+        catch(e:Exception){android.util.Log.w("SsaiVoice","KOREAN_FETCH",e);"이 휴대폰의 구글 음성 서비스에서 받지 못했어요."}
+        finally{runCatching{client.close()}}
+    }
     fun create(c:Context,h:Hearing):Ear=when(val s=VoicePrefs.stt(c)){
         Stt.PHONE->PhoneEar(c,h)
         else->if(!ready(c,s))Unavailable(h,s.title+"의 파일이 없어요. 설정 › 음성에서 준비해 주세요.") else when(s){
@@ -169,7 +199,12 @@ private class PhoneEar(val c:Context,val h:Hearing):Ear {
             override fun onPartialResults(b:Bundle?){words(b)?.let(h::heard)}
             override fun onResults(b:Bundle?){words(b)?.let(h::heard);h.ended()}
             override fun onRmsChanged(v:Float)=h.level((v+2)/12f)
-            override fun onError(e:Int)=h.failed("음성을 인식하지 못했어요. 다시 말씀해 주세요.")
+            override fun onError(e:Int)=h.failed(when(e){
+                SpeechRecognizer.ERROR_NETWORK,SpeechRecognizer.ERROR_NETWORK_TIMEOUT,SpeechRecognizer.ERROR_SERVER,11->"인터넷이 끊겨 말을 옮기지 못했어요. 설정 › 음성에서 폰 안 인식을 받으면 인터넷 없이 됩니다."
+                SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT->"말소리를 듣지 못했어요. 다시 말씀해 주세요."
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS->"마이크를 쓸 수 없어요. 권한을 확인해 주세요."
+                SpeechRecognizer.ERROR_AUDIO->"마이크를 다른 앱이 쓰고 있어요."
+                else->"음성을 인식하지 못했어요. 다시 말씀해 주세요. ($e)"})
             override fun onBeginningOfSpeech(){}
             override fun onEndOfSpeech(){}
             override fun onReadyForSpeech(p:Bundle?){}
@@ -274,6 +309,7 @@ private class MlKitEar(h:Hearing,val plus:Boolean):WorkEar(h) {
 interface Mouth{fun speak(text:String,language:String,done:(String)->Unit);fun stop();fun close()}
 object Mouths {
     fun ready(c:Context,t:Tts)=when{t==Tts.PHONE->true;t.file!=null->VoiceFiles.path(c,t.file)!=null&&(t==Tts.SUPERTONIC||Build.VERSION.SDK_INT>=31);else->Build.VERSION.SDK_INT>=31}
+    fun missing(c:Context)=!ready(c,VoicePrefs.tts(c))
     fun create(c:Context,t:Tts=VoicePrefs.tts(c)):Mouth=if(!ready(c,t))PhoneMouth(c) else when(t){
         Tts.PHONE->PhoneMouth(c);Tts.SUPERTONIC->SupertonicMouth(c);Tts.MLKIT->MlKitMouth();else->MediaPipeMouth(c,t)}
 }
