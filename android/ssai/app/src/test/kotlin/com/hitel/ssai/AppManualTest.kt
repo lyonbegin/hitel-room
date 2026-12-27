@@ -76,10 +76,10 @@ class AppManualTest {
         val back=com.google.gson.JsonParser.parseString(PhoneTool.output(listOf(PhoneAnswer("카카오톡","약속 찾기","됨","29일 3시")))).asJsonObject.getAsJsonArray("results")[0].asJsonObject
         assertEquals("29일 3시",back.get("result").asString)
     }
-    @Test fun aMessageIsSentToTheRightRoomAfterAsking()=runBlocking{
+    @Test fun aMessageThatWasAskedForIsSentWithoutAskingAgain()=runBlocking{
         val phone=Talk(listOf("아빠","엄마","엄마친구"));val r=AppRunner(phone,silent).follow(job(send),plan(send,15))
         assertEquals(r.text,JobStatus.DONE,r.status);assertEquals(listOf("엄마:지금 출발해, 기다려!"),phone.sent)
-        assertEquals(1,phone.asked.size);assertTrue(phone.asked[0].contains("엄마")&&phone.asked[0].contains("지금 출발해"))
+        assertTrue(phone.asked.isEmpty())
     }
     @Test fun theOldWayIsTakenWhenTheLinkOpensAnotherScreen()=runBlocking{
         val phone=Talk(listOf("엄마")).apply{newLink=false};val r=AppRunner(phone,silent).follow(job(send),plan(send,15))
@@ -98,12 +98,14 @@ class AppManualTest {
         val twins=Talk(listOf("엄마","엄마"));assertNotEquals(JobStatus.DONE,AppRunner(twins,silent).follow(j,p).status);assertTrue(twins.sent.isEmpty())
         val none=Talk(listOf("아빠"));assertEquals(JobStatus.FAILED,AppRunner(none,silent).follow(j,p).status);assertTrue(none.sent.isEmpty())
         val other=Talk(listOf("엄마")){"가족방"};assertEquals(JobStatus.STOPPED,AppRunner(other,silent).follow(j,p).status);assertTrue(other.sent.isEmpty())
-        val no=Talk(listOf("엄마")).apply{agree=false};assertEquals(JobStatus.STOPPED,AppRunner(no,silent).follow(j,p).status);assertTrue(no.sent.isEmpty())
     }
-    @Test fun aNoteToMyselfIsAskedForFirst()=runBlocking{
+    @Test fun aNoteToMyselfIsSentAtOnce()=runBlocking{
         val a=PhoneAsk("카카오톡","보내기","나에게 메모",mapOf("text" to "우유 사기"))
-        val yes=Talk(emptyList());assertEquals(JobStatus.DONE,AppRunner(yes,silent).follow(job(a),plan(a,17)).status);assertEquals(listOf("우유 사기"),yes.shared);assertEquals(1,yes.asked.size)
-        val no=Talk(emptyList()).apply{agree=false};assertEquals(JobStatus.STOPPED,AppRunner(no,silent).follow(job(a),plan(a,17)).status);assertTrue(no.shared.isEmpty())
+        val t=Talk(emptyList());assertEquals(JobStatus.DONE,AppRunner(t,silent).follow(job(a),plan(a,17)).status);assertEquals(listOf("우유 사기"),t.shared);assertTrue(t.asked.isEmpty())
+    }
+    @Test fun onlyWordsThatWereAskedForGoWithoutAQuestion() {
+        assertEquals(setOf(15,17,18,22,23),manual.skills.filter{s->s.steps.any{it.ask==false}}.map{it.no}.toSet())
+        assertTrue(manual.skill(89)!!.steps.last().ask==true)
     }
     @Test fun wrongCommandsAreSentBackWithAReason() {
         fun error(s:String,a:PhoneAsk=send)=ManualPlan.read(s,manual,a).error
