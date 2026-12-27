@@ -1,0 +1,48 @@
+name: SSAM Village APK
+on:
+  push:
+    branches: [feature/ssam-village-integrated-20261228]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: village-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+          cache-read-only: false
+      - name: Compile native SSAM with offline tests
+        working-directory: android/ssam
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
+          gradle --no-daemon --build-cache --console=plain :app:assembleDebug :app:testDebugUnitTest
+          mkdir -p dist/tools/lib64
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SSAM_Village_0.12.0.apk
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          "$sdk/apksigner" verify --verbose dist/*.apk
+          "$sdk/aapt" dump badging dist/*.apk | head -n 5 || true
+          cp "$sdk/lib/apksigner.jar" "$sdk/zipalign" "$sdk/aapt" dist/tools/
+          cp -a "$sdk/lib64/." dist/tools/lib64/
+          (cd dist && sha256sum *.apk > SHA256.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ssam-village
+          path: android/ssam/dist
+      - uses: actions/upload-artifact@v7
+        with:
+          path: android/ssam/dist/SSAM_Village_0.12.0.apk
+          archive: false

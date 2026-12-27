@@ -9,15 +9,15 @@ android {
     namespace = "com.hitel.ssam"
     compileSdk { version = release(37) { minorApiLevel = 0 } }
     defaultConfig {
-        applicationId = "com.hitel.ssam"
+        applicationId = "com.hitel.ssam.village"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.11.3"
+        versionCode = 24
+        versionName = "0.12.0"
         // -PssamSide=link이면 기존 쌤과 나란히 설치되는 연동 시험용 앱으로 만든다
         val side = providers.gradleProperty("ssamSide").orNull == "link"
         if (side) applicationIdSuffix = ".link"
-        manifestPlaceholders["appLabel"] = if (side) "쌤 연동" else "쌤"
+        manifestPlaceholders["appLabel"] = if (side) "쌤 연동" else "쌤 마을"
         ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a","x86_64") }
         testInstrumentationRunner = "com.hitel.ssam.SsamRunner"
     }
