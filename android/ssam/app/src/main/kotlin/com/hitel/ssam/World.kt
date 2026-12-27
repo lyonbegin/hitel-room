@@ -182,20 +182,20 @@ internal val heartRed=Color(0xFFE8524F)
     }
 }
 
-/** 답 내기 풍선의 아래쪽 */
+/** 답 내기: 화면 맨 아래의 답 칸 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun SolvePart(vm:TutorModel,r:Reader,c:Chance){
     var text by remember(c.key){mutableStateOf("")}
     val source=remember(c.key){r.phrasesNow(c.page).subList(c.at.coerceAtMost(r.phrasesNow(c.page).size),(c.end+1).coerceAtMost(r.phrasesNow(c.page).size)).joinToString(" "){it.text}}
     val marks=remember(source){"①②③④⑤".filter{it in source}.map{it.toString()}}
     val focus=LocalFocusManager.current;val keys=LocalSoftwareKeyboardController.current
-    Column(Modifier.padding(top=6.dp,end=6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=12.dp,vertical=8.dp).testTag("solve-panel"),verticalArrangement=Arrangement.spacedBy(8.dp)){
         if(marks.size>1)Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){marks.forEach{m->Act(m,"pick$m",text.startsWith(m)){text=m+text.dropWhile{it in "①②③④⑤"}}}}
         BasicTextFieldBox(text,"풀이와 답"){text=it.take(1200);r.note=""}
         if(r.note.isNotEmpty())Text(r.note,Modifier.testTag("grade-note"),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFFB83424))
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Act(if(r.grading)"채점하고 있어요…" else "답 내기","hand",true){if(!r.grading&&text.isNotBlank()){keys?.hide();focus.clearFocus();r.hand(vm,c,text)}}
-            if(!r.grading)Act("힌트 주세요","hint"){r.ask("이 문제를 어떻게 시작하면 좋을지 힌트 하나만 주세요.")}
+            if(!r.grading){Act("힌트 주세요","hint"){r.ask("이 문제를 어떻게 시작하면 좋을지 힌트 하나만 주세요.")};Act("나중에","later"){r.dismiss()}}
         }
     }
 }

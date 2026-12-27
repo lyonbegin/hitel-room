@@ -109,7 +109,7 @@ jobs:
       - name: Show failing tests
         if: failure()
         run: |
-          grep -E "Error in |Error:|Exception:|Tests run" village.txt test.txt | head -9 | sed 's/^/::error::/'
+          grep -hE "^Error in |VillageTest.kt:[0-9]+" village.txt test.txt | awk '!seen[$0]++' | head -9 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -157,6 +157,10 @@ jobs:
             adb pull /sdcard/Android/data/com.hitel.ssam/files/village-real.txt out/ || true
             adb pull /sdcard/Android/data/com.hitel.ssam/files/village-real.png out/ || true
             grep -F 'OK (' test.txt
+      - name: Show how the real Gemma chose
+        if: always()
+        run: |
+          head -9 out/village-real.txt | sed 's/^/::notice::/' || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

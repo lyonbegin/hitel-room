@@ -144,7 +144,6 @@ private class PdfPages(file:File){
             }},Modifier.padding(end=6.dp,bottom=5.dp),fontSize=16.sp,lineHeight=23.sp)
             Text(words,Modifier.padding(end=6.dp).then(if(open)Modifier.heightIn(max=210.dp).verticalScroll(rememberScrollState()) else Modifier),fontSize=15.sp,lineHeight=22.sp,color=ink,
                 maxLines=if(open)Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis,onTextLayout={if(!open)cut=it.hasVisualOverflow})
-            r.solving?.takeIf{b.kind==BubbleKind.Solve}?.let{SolvePart(vm,r,it)}
             if(!live&&!r.hearing){
                 FlowRow(Modifier.padding(top=8.dp,end=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     if(cut&&!open)Act("더 보기"){open=true}
@@ -279,7 +278,10 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
         }
         if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.fillMaxWidth().background(Color.White).clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=6.dp),color=gray,fontSize=13.sp)
         HorizontalDivider(color=Color(0xFFE3E4E6))
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        // 답을 낼 때는 질문 칸 대신 답 칸을 둔다. 키보드가 올라와도 가리지 않는다
+        val solving=r.solving
+        if(solving!=null)SolvePart(vm,r,solving)
+        else Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                 if(r.playing||r.preparing){
                     Act("멈춤","pause",true){r.toggle()}
