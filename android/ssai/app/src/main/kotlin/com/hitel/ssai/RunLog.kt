@@ -35,7 +35,7 @@ class RunLog(val name:String="",private val save:(String)->Unit={}) {
     companion object {
         private val gson=GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
         internal fun clock(ms:Long):String=SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(Date(ms))
-        fun stage(kind:String)=when(kind){"link","open","search","shortcut"->"앱 화면 열기";"tap","hold"->"버튼 찾아 누르기";"type","enter"->"글 쓰기";"check"->"맞는 대화방인지 확인";"see"->"선택됐는지 확인";"read"->"화면 내용 읽기";"share"->"보내기";"hand"->"주인이 마무리";else->kind}
+        fun stage(kind:String)=when(kind){"link","open","search","shortcut"->"앱 화면 열기";"tap","hold"->"버튼 찾아 누르기";"type","enter"->"글 쓰기";"check"->"맞는 대화방인지 확인";"see"->"선택됐는지 확인";"read"->"화면 내용 읽기";"share"->"보내기";"hand"->"주인이 마무리";"stop"->"찾은 결과 확인";else->kind}
         private fun short(id:String)=id.substringAfterLast('/')
         /** Everything on the screen, one line each, with the names a skill table uses. */
         fun screen(s:Screen)=listOf("앱: "+s.app)+s.nodes.filter{it.label.isNotBlank()||it.id.isNotBlank()}.take(160).map{v->
@@ -48,7 +48,7 @@ class RunLog(val name:String="",private val save:(String)->Unit={}) {
                 append("스킬표 ").append(step.src?:"").append(" (").append(AppRunner.label(step,values)).append(")")
                 if(words.isNotEmpty())append(" · 찾은 글자: ").append(words.joinToString(" / "){it.take(60)})
                 ids.forEach{id->
-                    val here=s.nodes.filter{it.id==id}
+                    val here=s.nodes.filter{Skills.sameId(it.id,id)}
                     append("\n- id ").append(short(id)).append(if(here.isEmpty())": 지금 화면에 없음" else ": 화면에 ${here.size}개, 글자는 "+here.take(8).joinToString(", "){"‘"+it.label.replace('\n',' ').take(40)+"’"})
                 }
                 if(step.kind in listOf("tap","hold","type"))append("\n- 지금 화면에서 ").append(if(step.kind=="type")"쓸 수 있는 칸: " else "누를 수 있는 것: ")
@@ -64,7 +64,8 @@ class RunLog(val name:String="",private val save:(String)->Unit={}) {
             fun JsonObject.w(k:String)=get(k)?.takeIf{it.isJsonPrimitive}?.asString.orEmpty()
             (listOf("결과","어디서","왜","고칠 곳").map{it to word(it)}+
                 ("한 일" to rows("순서").mapIndexed{i,r->"${i+1}. "+r.w("한 일")+" → "+r.w("결과")+" ("+r.w("ms")+"ms)"}.joinToString("\n"))+
-                ("Gemma가 쓴 명령" to rows("Gemma").joinToString("\n"){it.w("답")})+("코드가 고친 명령" to word("고친 명령"))+("오류" to word("오류").lineSequence().firstOrNull().orEmpty())).filter{it.second.isNotBlank()}
+                ("AI가 준 해결책" to rows("해결책").joinToString("\n"){it.w("왜")+" → "+it.w("OpenAI의 판단").ifEmpty{it.w("오류")}})+
+                ("새로 배운 스킬" to word("배운 스킬"))+("Gemma가 쓴 명령" to rows("Gemma").joinToString("\n"){it.w("답")})+("코드가 고친 명령" to word("고친 명령"))+("오류" to word("오류").lineSequence().firstOrNull().orEmpty())).filter{it.second.isNotBlank()}
         }.getOrDefault(emptyList())
     }
 }

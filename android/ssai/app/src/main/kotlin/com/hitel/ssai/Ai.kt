@@ -52,7 +52,7 @@ object Ai {
         val hash=prefs(c).getString(use.key,"").orEmpty()
         if(use==AiUse.CALL)return if(CallPrefs.local(c))runtime(c)?.models()?.firstOrNull{it.active}?.sha256.orEmpty() else hash.takeIf{AiRoute.provider(it)!=null}.orEmpty()
         if(use==AiUse.APPS){
-            // Screens of other apps stay on the phone, so there is no GPT here. Without a choice the best stored model is taken.
+            // The model on the phone picks the commands. The chat AI is asked only when it gets stuck; see AppSolver.kt. Without a choice the best stored model is taken.
             val all=runtime(c)?.models().orEmpty()
             return (all.find{it.sha256==hash}?:all.filter{ModelCatalog.of(it.name)?.apps==true}.minByOrNull{it.bytes}?:all.maxByOrNull{it.bytes})?.sha256.orEmpty()
         }

@@ -243,7 +243,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
                 val label=when{v.isPassword->"";v.isEditable->own.ifEmpty{v.hintText?.toString().orEmpty()};own.isNotEmpty()->own;tap->words(v,4);else->""}
                 val useful=label.isNotEmpty()||tap||v.isEditable||v.isScrollable||v.isLongClickable||id.isNotEmpty()
                 if(useful){
-                    nodes.add(UiNode(nodes.size+1,label.take(200),id,cls,anchor,index,tap||v.isLongClickable&&v.isEnabled,v.isEditable,v.isScrollable,if(v.isCheckable)v.isChecked else null,v.isPassword,v.isFocused,depth,
+                    nodes.add(UiNode(nodes.size+1,label.take(1200),id,cls,anchor,index,tap||v.isLongClickable&&v.isEnabled,v.isEditable,v.isScrollable,if(v.isCheckable)v.isChecked else null,v.isPassword,v.isFocused,depth,
                         own=tap||v.isEditable||label.isEmpty()||!covered.contains(label)))
                     infos.add(v)
                     deeper=depth+1
@@ -397,6 +397,7 @@ object AppCenter {
         if(started)return
         started=true;app=context.applicationContext
         SkillBook.open(app)
+        Learned.open(File(app.filesDir,"manuals"))
         AppManuals.load(runCatching{app.assets.list("manuals").orEmpty().filter{it.endsWith(".json")}.map{n->app.assets.open("manuals/$n").bufferedReader().use{it.readText()}}}.getOrDefault(emptyList()))
         store.state.chats.filter{it.job?.status?.active==true}.forEach{c->store.update{it.putChat(c.copy(job=c.job!!.copy(status=JobStatus.STOPPED)))}}
     }
@@ -474,7 +475,10 @@ object AppCenter {
             hands.progress("명령을 만드는 중",true)
             // A request that worked before, with other names: the same commands again, without waiting for the model.
             var p=Written.find(app,asked)?.let{ManualPlan.known(manual,asked,it)}
-            if(p==null){
+            val solver=solver(manual)
+            if(p==null&&asked.kind==Remedies.OTHER&&manual.skills.none{it.kind==Remedies.OTHER}&&solver!=null)p=ManualPlan(no=true)
+            if(p!=null)log.put("Gemma 없이",if(p.no)"이 일의 스킬이 아직 없어 바로 AI에게 물어봄" else "전에 된 부탁이라 스킬표에서 바로 가져옴")
+            else try{
                 val b=brain(app)
                 suspend fun write(error:String):ManualPlan {
                     val q=ManualPlan.question(manual,asked,error);val from=SystemClock.elapsedRealtime();thinks++
@@ -484,23 +488,54 @@ object AppCenter {
                 p=write("")
                 if(p.error.isNotEmpty())p=write(p.error)
                 if(p.fixed.isNotEmpty())log.put("고친 명령",p.fixed)
-            }else log.put("Gemma 없이","전에 된 부탁이라 스킬표에서 바로 가져옴")
-            log.put("스킬",p.skills.map{n->"$n. "+manual.skill(n)?.name.orEmpty()})
+            }catch(e:IOException){
+                // The model on the phone could not answer. The way can still be asked for.
+                if(solver==null)throw e
+                log.put("Gemma 오류",e.toString());p=ManualPlan(error=e.message.orEmpty())
+            }
+            val plan=p?:ManualPlan(no=true)
+            log.put("스킬",plan.skills.map{n->"$n. "+manual.skill(n)?.name.orEmpty()})
             wrote=SystemClock.elapsedRealtime()-begun
-            android.util.Log.i("AppCenter","COMMANDS app=${job.app} kind=${asked.kind} skills=${p.skills} steps=${p.steps.size} thinks=$thinks ms=$wrote error=${p.error} fixed=${p.fixed} log=${log.name}")
+            android.util.Log.i("AppCenter","COMMANDS app=${job.app} kind=${asked.kind} skills=${plan.skills} steps=${plan.steps.size} thinks=$thinks ms=$wrote error=${plan.error} fixed=${plan.fixed} log=${log.name}")
             when{
-                p.no->Outcome(JobStatus.FAILED,"스킬표에서 그 일에 맞는 것을 찾지 못했어요.",stage="스킬 고르기",fix="스킬표 ‘"+asked.kind+"’에 이 부탁에 맞는 스킬을 더하거나 이름을 고치기: "+asked.want)
-                p.error.isNotEmpty()->Outcome(JobStatus.FAILED,"폰 안의 모델이 명령을 만들지 못했어요.",stage="명령 만들기",fix="Gemma의 답이 쓸 수 없음: "+p.error)
-                else->runner(hands,log=log).follow(job,p).also{r->
-                    if(r.status==JobStatus.DONE)Written.keep(app,manual,asked,p.skills) else if(r.status==JobStatus.FAILED)Written.drop(app,manual,asked)
-                }
-            }.let{r->r.copy(skills=p.skills,ms=SystemClock.elapsedRealtime()-begun,thinks=r.thinks+thinks,replay=thinks==0,steps=listOf("명령 만들기 %.1f초".format(wrote/1000.0)+(if(thinks==0)" (전에 한 일이라 AI 없이)" else "")+(if(p.skills.isEmpty())"" else " · 스킬 "+p.skills.joinToString(", ")))+r.steps)}
+                plan.ask.isNotEmpty()->Outcome(JobStatus.STOPPED,plan.ask,stage=Remedies.ASKED)
+                (plan.no||plan.error.isNotEmpty())&&solver!=null->runner(hands,log=log).follow(job,ManualPlan(values=asked.values),manual,solver)
+                plan.no->Outcome(JobStatus.FAILED,"스킬표에서 그 일에 맞는 것을 찾지 못했어요.",stage="스킬 고르기",fix="스킬표 ‘"+asked.kind+"’에 이 부탁에 맞는 스킬을 더하거나 이름을 고치기: "+asked.want)
+                plan.error.isNotEmpty()->Outcome(JobStatus.FAILED,"폰 안의 모델이 명령을 만들지 못했어요.",stage="명령 만들기",fix="Gemma의 답이 쓸 수 없음: "+plan.error)
+                else->runner(hands,log=log).follow(job,plan,manual,solver)
+            }.let{r->
+                keep(manual,asked,r,log)
+            }.let{r->r.copy(ms=SystemClock.elapsedRealtime()-begun,thinks=r.thinks+thinks,replay=thinks==0&&r.thinks==0,steps=listOf("명령 만들기 %.1f초".format(wrote/1000.0)+(if(thinks==0)" (전에 한 일이라 AI 없이)" else "")+(if(plan.skills.isEmpty())"" else " · 스킬 "+plan.skills.joinToString(", ")))+r.steps)}
         }}catch(e:CancellationException){
                 if(!halt){log.end("취소됨","대화","끝나기 전에 새 말을 하거나 대화를 닫아 취소됐어요. 시작한 지 "+(SystemClock.elapsedRealtime()-begun)/1000+"초");throw e}
                 Outcome(JobStatus.STOPPED,"멈췄어요.",stage="주인이 멈춤")
             }
             catch(e:IOException){log.put("오류",e.stackTraceToString().take(4000));Outcome(JobStatus.FAILED,e.message?.takeIf{it.isNotBlank()}?:"폰 안의 모델이 답하지 못했어요.",stage="폰 안의 모델",fix="오류 칸을 볼 것 · 실행 방식 "+log.backend)}
             catch(e:Exception){android.util.Log.w("AppCenter","COMMANDS_FAILED",e);log.put("오류",e.stackTraceToString().take(4000));Outcome(JobStatus.FAILED,"앱을 조작하는 중에 문제가 생겨 멈췄어요.",stage="앱 코드",fix="오류 칸의 첫 줄: "+e.toString().take(300))}
+    }
+    private fun solver(m:Manual):Solver? = if(scripted)null else AiRoute.of(app,AiUse.CHAT)?.takeIf{it.url==ActionProtocol.endpoint}?.let{t->
+        OpenAiSolver(t,m.app,runCatching{app.assets.open("maps/"+m.pkg+".txt").bufferedReader().use{it.readText()}}.getOrDefault(""))}
+    /** Remembers what worked: which skills this kind of request led to, and a way that was newly found or put right. */
+    private fun keep(m:Manual,asked:PhoneAsk,r:Outcome,log:RunLog):Outcome {
+        if(r.status==JobStatus.FAILED){Written.drop(app,m,asked);r.skills.forEach{Learned.failed(m.pkg,it)};AppManuals.renew();return r}
+        if(r.status!=JobStatus.DONE)return r
+        r.skills.forEach{Learned.worked(m.pkg,it)}
+        var skills=r.skills
+        if(r.learned.isNotEmpty()&&r.skills.size<=1){
+            val old=r.skills.firstOrNull()?.let(m::skill)
+            val name=old?.name?:r.name.ifBlank{AppTalk.template(asked.want,asked.values)}.take(60)
+            Remedies.skill(old?.no?:Learned.next(m.pkg),name,old?.kind?:asked.kind.ifBlank{Remedies.OTHER},r.learned)?.let{s->
+                Learned.keep(AppManuals.original(m.pkg)?:m,s);AppManuals.renew();skills=listOf(s.no)
+                log.put("배운 스킬",(if(old==null)"새로 만듦: " else "고침: ")+s.no+". "+s.name);log.put("배운 순서",s.steps.map{it.line(emptyMap())})
+            }?:log.put("배우지 않음","처음부터 다시 할 수 있는 순서가 아님")
+        }
+        if(skills.isNotEmpty())Written.keep(app,m,asked,skills)
+        return r.copy(skills=skills)
+    }
+    /** The chat AI answered without asking the phone, though it was about an app. */
+    fun untold(chatId:String,said:String,answer:String) {
+        if(!started||!InstalledApps.asked(app,said))return
+        runCatching{val name=tables().firstOrNull()?.app?:"앱";record(chatId,PhoneAsk(name,"","",emptyMap()),AppManuals.all.firstOrNull()).apply{put("OpenAI의 답",answer.take(1500));end("폰에 시키지 않음","OpenAI","OpenAI가 폰에 시키지 않고 대화로 답했어요.")}}
     }
     /** Opens the file for one request. */
     private fun record(chatId:String,a:PhoneAsk,m:Manual?):RunLog {
@@ -517,7 +552,7 @@ object AppCenter {
     fun tables():List<Manual> = if(!started||!AppPrefs.enabled(app))emptyList() else AppManuals.all.filter{InstalledApps.has(app,it.pkg)}
     /** What the chat AI asked for, one after another. The answers go back to the AI, not into the chat. */
     suspend fun fetch(chatId:String,asks:List<PhoneAsk>):List<PhoneAnswer> = withContext(Dispatchers.Main.immediate){
-        val out=mutableListOf<PhoneAnswer>();var hand=false;var words=""
+        val out=mutableListOf<PhoneAnswer>();var hand=false;var words="";var fell=false
         fun add(a:PhoneAsk,log:RunLog,status:String,text:String,r:Outcome?=null,did:String="",can:String="") {
             val x=PhoneAnswer(a.app,a.want,status,text.take(1500),did,if(status=="됨")"" else r?.stage.orEmpty(),can,if(status=="못 함")r?.screen.orEmpty().take(900) else "")
             out.add(x);log.put("OpenAI에 돌려준 값",x)
@@ -532,6 +567,8 @@ object AppCenter {
                 val pkg=InstalledApps.find(app,a.app);val manual=pkg?.let{AppManuals.of(it)}
                 if(pkg==null||manual==null){add(a,log,"할 수 없음","이 앱은 휴대폰에 없거나 스킬표가 없습니다.");continue}
                 if(halt||hand){add(a,log,"하지 않음","앞의 일에서 멈춰 시작하지 않았습니다.");continue}
+                if(a.then&&fell){add(a,log,"하지 않음","앞의 일이 되지 않아 시작하지 않았습니다.");continue}
+                fell=true
                 val job=a.job(pkg)
                 if(!able(a)){
                     change0(chatId,job.copy(status=JobStatus.SETUP,log=log.name));add(a,log,"준비 필요","대화의 카드에서 준비를 마쳐야 합니다: "+needs(app).filter{!it.ok}.joinToString(", "){it.title});continue
@@ -540,13 +577,14 @@ object AppCenter {
                 if(lacks.isNotEmpty()){add(a,log,"값이 필요함",lacks.joinToString(", ")+"을(를) 주인에게 물어보세요.");continue}
                 change0(chatId,job)
                 val r=one(chatId,job,manual,a,log)
-                val did=r.skills.joinToString(", "){n->manual.skill(n)?.name.orEmpty()}
+                val did=r.skills.joinToString(", "){n->AppManuals.of(pkg)?.skill(n)?.name.orEmpty()}
+                fell=r.status!=JobStatus.DONE
                 live=null
                 change(chatId){it.copy(status=r.status,steps=r.steps,replay=r.replay,thinks=r.thinks,ms=r.ms)}
                 when(r.status){
                     JobStatus.DONE->add(a,log,"됨",r.text,r,did)
                     JobStatus.HANDOVER->{hand=true;words=r.text;add(a,log,"직접 마무리",r.text,r,did)}
-                    JobStatus.STOPPED->{halt=true;add(a,log,"멈춤",r.text,r,did)}
+                    JobStatus.STOPPED->if(r.stage==Remedies.ASKED)add(a,log,"값이 필요함",r.text+" 주인에게 물어보고 답을 들으면 다시 시키세요.",r,did) else{halt=true;add(a,log,"멈춤",r.text,r,did)}
                     else->add(a,log,"못 함",r.text,r,did,if(r.skills.isEmpty())ManualPlan.choices(manual,a).joinToString(", "){it.name} else "")
                 }
             }

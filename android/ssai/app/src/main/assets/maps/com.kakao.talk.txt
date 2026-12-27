@@ -1,0 +1,86 @@
+# 카카오톡 26.11.1 지도 (글자는 영어 화면 기준. 한국어 화면이면 같은 뜻의 한국어)
+## 밖에서 바로 여는 주소
+kakaotalk://main?tab=chats 채팅 목록
+kakaoopen://home 오픈채팅 홈
+kakaoopen://search?q={find} 오픈채팅 찾기 (&t=m 단체, d 1:1, p 프로필)
+kakaoopen://create?lt=1|2|8 오픈채팅 만들기
+kakaoopen://join?lu= 링크로 참여
+친구 추가와 특정 대화방은 밖에서 바로 여는 주소가 없음: 앱을 열고 눌러서 들어간다
+## 폰에서 본 화면 (id‘글자’)
+- 앱 열기 [AdaptiveMainActivity]: ‘Search’ | ‘Chat Now’ | ‘More’ | ‘Friends tab’ | ‘Chats tab’ | ‘shopping tab’ | ‘More tab’
+- 앱 열기 > Search [FinderActivity]: ‘이전’ | ‘QR코드스캔’ | ‘전체삭제’ | ‘자동저장 끄기’ |  입력칸 | input_focus 입력칸
+- 앱 열기 > Chat Now [AdaptiveMainActivity]: touch_outside | layout_multi_chat‘Group Chat, Chat with participants’ | layout_direct_chat‘1:1 Chat, Chat with non-friends’ | layout_open_profile‘Open Profile, Create a custom profile’
+- 앱 열기 > More [AdaptiveMainActivity]: ‘Manage chatrooms’ | ‘Sort chatrooms’ | ‘My Open Chats’ | ‘General Settings’
+- 앱 열기 > 숏폼 [AdaptiveMainActivity]: ‘OK’
+- 앱 열기 > Friends tab [AdaptiveMainActivity]: ‘Search’ | ‘Add Friend’ | ‘Gift Shop’ | ‘옵션 더보기’ | chip_friend‘Friends’ | chip_feed‘Feed’ | ‘Settings’ | ‘AI’ | ‘Friends’ | ‘Added’ | ‘Channel’ | ‘Chats tab’ | ‘Now tab, includes ShortForm and Open Chat.’ | ‘shopping tab’ | ‘More tab’
+- 앱 열기 > Chats tab [AdaptiveMainActivity]: ‘Search’ | ‘Start a Chat’ | ‘옵션 더보기’ | tab_layout‘All’ | tab_layout‘Unread’ | tab_layout‘ChatGPT’ | tab_layout‘Call’ | ‘New item, Create folder’ | ‘Friends tab’ | ‘Now tab, includes ShortForm and Open Chat.’ | ‘shopping tab’ | ‘More tab’
+- 앱 열기 > shopping tab [AdaptiveMainActivity]: webView | ‘Friends tab’ | ‘Chats tab’ | ‘Now tab, includes ShortForm and Open Chat.’ | ‘More tab’
+- 앱 열기 > More tab [AdaptiveMainActivity]: ‘Search’ | ‘Scan QR Code’ | ‘General Settings’ | ‘Wallet’ | tab_chip‘Wallet’ | ‘Game’ | tab_chip‘Game’ | ‘선물하기’ | ‘받은선물’ | ‘톡딜’ | ‘메이커스’ | ‘프렌즈’ | ‘톡클라우드’ | ‘모두의AI’ | ‘장보기’ | ‘신분증’ | ‘메일, 카카오메일 알림’ | ‘캘린더, 톡으로 일정관리’ | ‘톡클라우드, 톡 대화 자동 백업’ | ‘Friends tab’ | ‘Chats tab’ | ‘Now tab, includes ShortForm and Open Chat.’ | ‘shopping tab’
+- 앱 열기 > Friends tab > 내 프로필 [ProfileActivity]: ‘Back’ | ‘Personalize your profile with AI’ | ‘More’ | ‘My Chatroom’ | ‘Edit’ | ‘New Post’
+- 앱 열기 > Friends tab > 내 프로필 > Personalize your profile with AI [ProfileActivity]: touch_outside | itemFirst‘ChatGPT 이미지’ | itemSecond‘Kanana 영상’
+- 앱 열기 > Friends tab > 내 프로필 > More [ProfileActivity]: ‘Share Profile’ | ‘Set D-Day’ | ‘View All Activities’ | ‘Pung Storage’ | ‘Settings’
+- 앱 열기 > Friends tab > 내 프로필 > Edit [ProfileEditorActivity]: container_background‘A profile that fits every screen’ | skip‘SKIP’ | next‘NEXT’
+- 채팅목록 [AdaptiveMainActivity]: ‘Search’ | ‘Start a Chat’ | ‘옵션 더보기’ | tab_layout‘All’ | tab_layout‘Unread’ | tab_layout‘ChatGPT’ | tab_layout‘Call’ | ‘Create folder’ | ‘Friends tab’ | ‘Now tab, includes ShortForm and Open Chat.’ | ‘shopping tab’ | ‘More tab’
+- 채팅검색_입력 [FinderActivity]: ‘이전’ |  입력칸 | ‘입력된 내용 삭제’ | ‘전체’ | ‘채팅방’ | ‘메시지’ | ‘오픈채팅’ | ‘서비스’ | ‘도움말’ | ‘메시지 더보기’ | input_focus 입력칸
+- 오픈채팅 [AdaptiveMainActivity]: ‘Search’ | ‘Chat Now’ | ‘More’ | ‘ShortForm’ | ‘Friends tab’ | ‘Chats tab’ | ‘shopping tab’ | ‘More tab’
+- 오픈채팅_그룹만들기 [OlkCreateOpenLinkActivity]: iv_preview‘Cover applied, Random cover image, Change’ | et_title‘Chatroom Name (Required)’ 입력칸 | ‘자유수다’ | ‘팬덤’ | ‘게임’ | ‘엔터테인먼트’ | ‘스포츠’ | ‘일상’ | ‘운동/건강’ | ‘여행’ | ‘취미’ | ‘친목/모임’ | ‘패션/뷰티’ | ‘직업’ | ‘자기계발’ | btn_preview‘Cover Preview’ | ‘Close’ | ‘Done’
+- 오픈채팅_일대일만들기 [OlkCreateOpenLinkActivity]: iv_preview‘Cover applied, Random cover image, Change’ | et_title‘Chatroom Name (Required)’ 입력칸 | btn_preview‘Cover Preview’ | ‘Close’ | ‘Done’
+- 내오픈채팅 [AdaptiveMainActivity]: ‘Back’ | create_open_link‘Create’ | ‘Create new Open Chat’ | ‘Create new Open Profile’
+- 오픈채팅검색_입력 [FinderActivity]: ‘이전’ | ‘입력된 내용 삭제’ | ‘전체’ | ‘오픈채팅’ | ‘메시지’ | ‘프로필’ | ‘채널’ | ‘그룹채팅 전체 더보기’ | input_focus 입력칸
+- 오픈채팅검색 [FinderActivity]: ‘이전’ | ‘입력된 내용 삭제’ | ‘전체’ | ‘오픈채팅’ | ‘메시지’ | ‘프로필’ | ‘채널’ | ‘선택됨 전체’ | ‘그룹채팅’ | ‘1:1채팅’ | ‘오픈프로필’ | ‘커뮤니티 대화’ | input_focus 입력칸
+- 채팅목록_설정메뉴 [AdaptiveMainActivity]: ‘Manage chatrooms, Button’ | ‘Sort Chatrooms, Button’ | ‘Manage chatroom folders, Button’ | ‘General Settings, Button’
+- 채팅시작 [TopDownSheetActivity]: container‘Go Back’ | ‘Go Back’ | find_parent‘Regular Chat’ | find_parent‘Team Chat’ | find_parent‘Secret Chat’ | quick_chat_title‘Chat with nearby users’ | create_quick_chat‘Create & invite’ | join_quick_chat‘Join with code’ | btn_more‘Learn More’
+- 채팅방관리 [AdaptiveMainActivity]: ‘Navigate up’ | ‘Deselect’ | markRead‘Read All’ | leave‘Leave’
+- 대화방 [AdaptiveMainActivity]: ‘Back’ | ‘Search’ | ‘Voice Call’ | ‘More’ | input_window_layout‘Open media keyboard’ | media_send_layout‘Open media keyboard’ | layout_message_edit_text | message_edit_text 입력칸 | emoticon_button_layout‘Open emoticon keyboard’ | send_button_layout‘Send’ | grammar‘Grammar’ | translation‘Translate’ | chatbot‘Chatbot’ | more‘More’
+- 대화방_첨부 [AdaptiveMainActivity]: touch_outside | btn_send‘Send’ | ‘Camera’ | layout_spread_indicator | ‘Photo’ | ‘Call’ | ‘Gift Shop’ | ‘Money’ | ‘Location’
+- 대화방_이모티콘 [AdaptiveMainActivity]: ‘Back’ | ‘Search’ | ‘Voice Call’ | ‘More’ | input_window_layout‘Open media keyboard’ | media_send_layout‘Open media keyboard’ | layout_message_edit_text‘Close emoticon keyboard’ | message_edit_text 입력칸 | emoticon_button_layout‘Close emoticon keyboard’ | search_sharp_layout‘Open Sharp Search’ | top_rectangle‘Maximize to full display’ | ‘Search, Tab, 4 of 1’ | ‘Selected, Emoticons, Tab, 4 of 2’ | ‘New item, Mini, Tab, 4 of 3’ | ‘New item, Discover, Tab, 4 of 4’ | tab_bar_store_button‘Go to emoticons home’ | emoticon_btn‘안녕 카카오프렌즈 Emoticons’ | emoticon_btn‘안녕 니니즈 Emoticons’ | emoticon_btn‘카카오프렌즈 클래식 Emoticons’ | emoticon_btn‘Recommended emoticons’ | emoticon_btn‘Emoticon Settings’
+- 대화방_검색 [AdaptiveMainActivity]: ‘Back’ | edit_text‘Search’ 입력칸 | input_window_layout‘People Filter’ | inputbar_btn_memberfilter‘People Filter’ | inputbar_btn_calendar‘Time Machine’ | layout_search_upper‘Up’ | layout_search_lower‘Down’
+- 대화방_메뉴 [AdaptiveMainActivity]: ‘Photos/Videos’ | ‘Files’ | ‘Links’ | ‘Events’ | ‘Talk Board’ | ‘Announcements’ | ‘Polls’ | ‘Calls’ | ‘Chatbot’ | ‘Invite’ | ‘Back’ | ‘Notifications on, Change’ | ‘Not favorited, Change’ | ‘Settings’
+- 나와의채팅 [AdaptiveMainActivity]: ‘Back’ | ‘Search’ | ‘Talk Cloud’ | ‘More’ | input_window_layout‘Open media keyboard’ | media_send_layout‘Open media keyboard’ | layout_message_edit_text‘Open emoticon keyboard’ | message_edit_text 입력칸 | emoticon_button_layout‘Open emoticon keyboard’ | search_sharp_layout‘Open Sharp Search’ | grammar‘Grammar’ | translation‘Translate’ | chatbot‘Chatbot’ | more‘More’
+- 나와의채팅_입력 [AdaptiveMainActivity]: ‘Back’ | ‘Search’ | ‘Talk Cloud’ | ‘More’ | input_window_layout‘Open media keyboard’ | media_send_layout‘Open media keyboard’ | layout_message_edit_text | message_edit_text 입력칸 | emoticon_button_layout‘Open emoticon keyboard’ | send_button_layout‘Send’ | grammar‘Grammar’ | translation‘Translate’ | chatbot‘Chatbot’ | more‘More’
+- 오픈채팅방_미리보기 [OlkCoverActivity]: photo‘View cover photo’ | ‘Close’ | ‘QR Code’ | ‘Share’ | ‘Report’ | bottom_handler‘Full screen’ | profile‘HostProfileEnlarge image’ | bubble_layout‘SafebotONHelp’ | join_layout‘Join Community’
+- 새채팅_검색 [FriendsPickerActivityV2]: ‘Back’ | ‘OK’ | edit_text 입력칸 | btn_clear‘Delete contents’ | ‘Not selected, 친구, Check box’
+- 통합검색 [FinderActivity]: ‘이전’ | ‘입력된 내용 삭제’ | ‘전체’ | ‘메시지’ | ‘프로필’ | ‘채널’ | ‘예약’ | ‘도움말’ | ‘메시지 더보기’ | input_focus 입력칸
+- 대화내용검색 [AdaptiveMainActivity]: ‘Back’ | edit_text 입력칸 | btn_clear‘Delete contents’ | input_window_layout‘People Filter’ | inputbar_btn_memberfilter‘People Filter’ | inputbar_btn_calendar‘Time Machine’ | layout_search_upper‘Up’ | layout_search_lower‘Down’
+- 사진보내기 [AdaptiveMainActivity]: touch_outside | bucket‘View All, 5, Album drop down menu’ | send_button‘Send’ | container‘Take photo/video’ | spread_indicator | settings_button‘Photo Settings’
+- 오픈채팅만들기 [OlkCreateOpenLinkActivity]: iv_preview‘Cover applied, Random cover image, Change’ | et_title 입력칸 | et_hashtag 입력칸 | ‘Close’ | ‘Done’
+- 일대일오픈채팅만들기 [OlkCreateOpenLinkActivity]: iv_preview‘Cover applied, Random cover image, Change’ | et_title 입력칸 | titleClearbtn‘Clear content’ | et_hashtag 입력칸 | ‘Close’ | ‘Done’
+- 단체2_글넣고키보드닫음 [OlkCreateOpenLinkActivity]: iv_preview‘Cover applied, Random cover image, Change’ | et_title 입력칸 | et_hashtag 입력칸 | ‘자유수다’ | ‘팬덤’ | ‘게임’ | ‘엔터테인먼트’ | ‘스포츠’ | ‘일상’ | ‘운동/건강’ | ‘여행’ | ‘취미’ | ‘친목/모임’ | ‘패션/뷰티’ | ‘직업’ | ‘자기계발’ | btn_preview‘Cover Preview’ | ‘Close’ | ‘Done’
+- 단체4_아래 [OlkCreateOpenLinkActivity]: ‘Default profile카카’ | ‘New Open Profile’ | layout_prevent_duplicate_friends_nickname‘Prevent Duplicate Kakao Friends Nicknames’ | layout_enable_search‘Enable Public Search’ | layout_join_condition‘Access Requirements’ | btn_preview‘Cover Preview’ | ‘Close’ | ‘Done’
+## 소스에서 확인한 친구 화면
+- 아래 탭: ‘Friends tab’ ‘Chats tab’ ‘Now tab…’ ‘shopping tab’ ‘More tab’
+- 친구 탭 위: ‘Search’ ‘Add Friend’ ‘옵션 더보기’. 목록에서 친구 이름을 누르면 프로필, 길게 누르면 메뉴 ‘Add to Favorites’/‘Remove from Favorites’, ‘Edit Info’, ‘Hide’, ‘Block’
+- Hide 다음: ‘Hide Friend’ 또는 ‘Hide Friend’s Feed’, 그다음 확인 창 ‘OK’
+- Add Friend 창: *:id/contact 연락처(전화번호), *:id/id_search 카카오톡 ID, *:id/qr_code QR, *:id/recommend 추천 친구, *:id/invite 초대
+- 전화번호로 추가 화면: country_dropdown 나라, phone_number_text_field 전화번호 칸, name_text_field 이름 칸, 위의 ‘OK’. 번호와 이름을 둘 다 써야 OK가 눌림. 못 찾으면 no_result
+- ID로 추가 화면: search_id_widget 칸, 위의 ‘OK’. 못 찾으면 empty_search_result_view
+- 찾은 사람: nickname 이름, txt_message 상태 글, btn_add_friend 추가(이미 친구면 없음), btn_normal_chat 1:1 대화, btn_block_friend 차단, btn_unblock_friend 차단 풀기
+- 숨긴 친구 화면: 검색칸 ‘Name/Phone No. Search’, ‘Manage’ 다음 ‘Unhide Friend’ ‘Block Friend’ ‘Delete’
+- 설정의 친구 항목 글자: ‘Friends’, ‘Hidden Friends’, ‘Blocked Friends’(‘Unblock’), ‘Manage Add Friends’. More tab > ‘General Settings’에서 들어감(길은 화면을 보고 확인)
+- 생일인 친구: ‘Friends with Birthdays’ 화면, ‘Today’ ‘Upcoming Birthdays’ ‘Past Birthdays’
+## 대화방
+- toolbar_default_title_text 방 이름, message_edit_text 글 칸, send_button_layout 보내기(글을 써야 보임), ‘Search’ 방 안 찾기, ‘More’ 방 메뉴, media_send_layout + 메뉴
+- 글은 message, 채널 글은 leverage_item_ti_title, leverage_item_ti_desc
+- 글을 길게 누르면 메뉴: ‘Reply’ ‘Share’ 등
+## 아직 스킬이 없는 일의 초안 (소스로 짠 것이라 화면을 보고 고쳐야 함)
+- 글 보내기 (공유로): 열기 공유 SEND text/plain → 사람이 받는 사람 고르고 보내기 (받는 사람 고르는 창의 버튼 ID는 켜 봐야 앎)
+- 내 위치 보내기: 열기 kakaotalk://main?tab=chats → 누르기 name {방 이름} → 확인 toolbar_default_title_text {방 이름} → 누르기 media_send_layout → 누르기 "Location" → 사람이 위치 확인하고 보내기 (지도 화면의 버튼은 켜 봐야 앎)
+- 위치 함께 보기: 열기 kakaotalk://main?tab=chats → 누르기 name {방 이름} → 확인 toolbar_default_title_text {방 이름} → 누르기 media_send_layout → 누르기 "Friends Location" (카카오맵 앱으로 넘어감 (kakaomap://locationshare))
+- 말 복사하기: 열기 kakaotalk://main?tab=chats → 누르기 name {방 이름} → 확인 toolbar_default_title_text {방 이름} → 길게 누르기 message {말} → 누르기 "Copy" ("Copy" 버튼이 어느 화면에 붙는지 소스에서 아직 못 찾음)
+- 내가 보낸 말 고치기: 열기 kakaotalk://main?tab=chats → 누르기 name {방 이름} → 확인 toolbar_default_title_text {방 이름} → 길게 누르기 message {말} → 누르기 "Edit" → 쓰기 message_edit_text {새 내용} → 누르기 send_button_layout (길게 눌렀을 때의 글자는 켜 봐야 앎)
+- 친구 초대하기: 열기 kakaotalk://main?tab=chats → 누르기 name {방 이름} → 확인 toolbar_default_title_text {방 이름} → 누르기 "More" → 누르기 "Invite" → 사람이 친구 고르기 (메뉴가 Compose라 버튼 ID가 없음. 글자는 켜 봐야 앎)
+- 모르는 사람 차단·신고: 열기 kakaotalk://main?tab=chats → 누르기 name {방 이름} → 확인 toolbar_default_title_text {방 이름} → 누르기 report → 사람이 신고 확인 (신고 띠는 친구가 아닌 사람 방에서만 뜸)
+- 번호를 알 때 방 바로 열기: 열기 kakaotalk://chats?chat_id={방 번호} → 확인 toolbar_default_title_text (방 번호를 폰에서 얻는 길을 아직 못 찾음. 지금은 이름으로 들어감)
+- 오픈채팅방 신고: 열기 kakaoopen://join?lu={방 링크} → 사람이 신고 누르기 (신고 버튼의 자리는 켜 봐야 앎)
+- 오픈프로필 만들기: 열기 kakaoopen://card/create → 사람이 이름·사진 넣고 완료 (입력칸 ID는 켜 봐야 앎)
+- 방 링크 복사해 알리기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 copy_link_container (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 방 QR 만들기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 qr_code_container → 누르기 save_btn (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 방 이름·소개 고치기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Chatroom Info" → 쓰기 et_title {새 이름} → 누르기 "Done" (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 검색에 보이기 켜고 끄기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Enable Public Search" (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 참여 코드 걸기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Chatroom Code" → 사람이 코드 넣기 (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 최대 인원 바꾸기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Max Number of Participants" → 누르기 number_picker (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 방장만 말하게 하기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Admin Chat Only" (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 부방장 정하기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Assign/Remove an Admin" → 사람이 사람 고르기 (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 방장 넘기기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Change host" → 사람이 사람 고르고 확인 (되돌릴 수 없음. 오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 내보낸 사람 다시 받기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Manage Removal" → 누르기 "Allow" (오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)
+- 방 없애기: 열기 kakaoopen://home → 누르기 "My Chatrooms" → 누르기 name {내 방} → 누르기 "Manage Open Chat" → 누르기 "Delete & Leave Chatroom" → 사람이 삭제 확인 (되돌릴 수 없음. 오픈채팅 홈에서 내 방으로 가는 버튼은 켜 봐야 앎)

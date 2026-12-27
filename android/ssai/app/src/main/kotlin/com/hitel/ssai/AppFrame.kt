@@ -194,7 +194,7 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
         if(on)Plain("앱 조작 끄기"){on=false;AppPrefs.setEnabled(c,false);AppCenter.stop()} else DeskButton("앱 조작 켜기"){on=true;AppPrefs.setEnabled(c,true)}
         if(on&&!Needs.access())NeedLine(nav,"접근성에서 SSAI를 켜 주세요")
         if(on&&!Ai.ready(c,AiUse.APPS))NeedLine(nav,"새 일을 배우려면 폰 안의 AI가 필요해요","models")
-        NoteBox("다른 앱의 화면은 휴대폰 밖으로 나가지 않습니다. 보내기, 호출, 주문, 삭제 같은 버튼은 누르기 전에 물어보고, 결제와 비밀번호 앞에서는 멈춥니다.")
+        NoteBox("다른 앱의 화면은 휴대폰 안의 모델이 읽습니다. 막히거나 처음 하는 일이면 그 화면의 글자를 대화 AI에 보내 방법을 물어봅니다. 비밀번호 칸은 보내지 않습니다. 보내기, 호출, 주문, 삭제 같은 버튼은 누르기 전에 물어보고, 결제와 비밀번호 앞에서는 멈춥니다.")
     }
 }
 @Composable internal fun NoticeSettingsScreen(nav:Navigation){

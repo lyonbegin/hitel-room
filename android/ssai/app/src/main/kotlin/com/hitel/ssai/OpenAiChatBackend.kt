@@ -75,10 +75,11 @@ internal object PhoneProtocol {
         else listOf(mapOf("type" to "input_text","text" to t.text))+t.photos.take(3).map{mapOf("type" to "input_image","image_url" to it,"detail" to "high")}))
     fun output(call:Call,text:String):Map<String,Any> = mapOf("type" to "function_call_output","call_id" to call.id,"output" to text)
     /** [previous]: what OpenAI already knows. Then [input] holds only what is new. */
-    fun payload(model:String,input:List<Map<String,Any>>,previous:String,tools:List<Map<String,Any>>,effort:String):String = gson.toJson(LinkedHashMap<String,Any>().apply{
+    fun payload(model:String,input:List<Map<String,Any>>,previous:String,tools:List<Map<String,Any>>,effort:String,force:String=""):String = gson.toJson(LinkedHashMap<String,Any>().apply{
         put("model",model);put("stream",true);put("store",true)
         if(previous.isNotEmpty())put("previous_response_id",previous)
         if(tools.isNotEmpty())put("tools",tools)
+        if(force.isNotEmpty())put("tool_choice",mapOf("type" to "function","name" to force))
         put("input",input);put("reasoning",mapOf("effort" to (if(effort in efforts)effort else "low")));put("max_output_tokens",16000)
     })
     fun event(line:String):Event? {
@@ -103,15 +104,11 @@ internal object PhoneProtocol {
         else turns.drop(m.seen).filterNot{it.role=="assistant"&&it.text in m.own}
 }
 
-/** Calls OpenAI directly with the key saved on this phone, or else the one bundled at build time. */
-internal class OpenAiChatBackend(context: Context):PhoneReplier {
-    private val assets = context.assets
-    private val app = context.applicationContext
-    private val memory = java.util.concurrent.ConcurrentHashMap<String,PhoneProtocol.Memory>()
-    private class Forgotten:Exception()
-
-    /** One request to the Responses API. Words are passed on as they come; the end says what the AI wants from the phone. */
-    private suspend fun ask(route:AiTarget,body:String,remembered:Boolean,onOpen:(()->Unit)->Unit,say:suspend (String)->Unit):PhoneProtocol.Event {
+/** One request to the Responses API. */
+internal object OpenAiLink {
+    class Forgotten:Exception()
+    /** Words are passed on as they come; the end says what the AI wants from the phone. */
+    suspend fun ask(route:AiTarget,body:String,remembered:Boolean,onOpen:(()->Unit)->Unit,say:suspend (String)->Unit):PhoneProtocol.Event {
         val bytes=body.toByteArray(Charsets.UTF_8)
         val connection=URL(PhoneProtocol.endpoint).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects=false
@@ -141,6 +138,13 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
             throw IOException("응답이 중단됐어요. 다시 시도해 주세요.")
         }finally{connection.disconnect()}
     }
+}
+
+/** Calls OpenAI directly with the key saved on this phone, or else the one bundled at build time. */
+internal class OpenAiChatBackend(context: Context):PhoneReplier {
+    private val assets = context.assets
+    private val app = context.applicationContext
+    private val memory = java.util.concurrent.ConcurrentHashMap<String,PhoneProtocol.Memory>()
     override fun replyIn(chat:Chat,onOpen:(()->Unit)->Unit):Flow<String> {
         val route=AiRoute.of(app,AiUse.CHAT)
         val effort=chat.pendingEffort?:"low"
@@ -164,8 +168,8 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
             while(true){
                 val words=StringBuilder()
                 val body=PhoneProtocol.payload(route.model,input,previous,if(round<5)tools else emptyList(),effort)
-                val end=try{ask(route,body,previous.isNotEmpty()&&round==0,onOpen){words.append(it);emit(it)}}
-                    catch(e:Forgotten){memory.remove(chat.id);previous="";input=all();continue}
+                val end=try{OpenAiLink.ask(route,body,previous.isNotEmpty()&&round==0,onOpen){words.append(it);emit(it)}}
+                    catch(e:OpenAiLink.Forgotten){memory.remove(chat.id);previous="";input=all();continue}
                     catch(e:IOException){
                         // The phone has already done its part. That is said rather than doing it twice.
                         if(told.isEmpty()||words.isNotEmpty())throw e
@@ -173,6 +177,8 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
                     }
                 previous=end.response
                 if(end.calls.isEmpty()){
+                    // It was something for an app, but the phone was not asked. That is written down too.
+                    if(round==0&&have.isNotEmpty())AppCenter.untold(chat.id,turns.last().text,words.toString())
                     own.add(responseTurn(words.toString()).text)
                     memory[chat.id]=PhoneProtocol.Memory(end.response,turns.size,PhoneProtocol.mark(turns),base.hashCode(),own)
                     return@flow
