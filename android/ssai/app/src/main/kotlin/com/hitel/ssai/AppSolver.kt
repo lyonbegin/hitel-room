@@ -38,6 +38,8 @@ object Remedies {
     /** The kind of work for everything that has no kind of its own yet. */
     const val OTHER="그밖의일"
     const val ASKED="주인에게 물어볼 것"
+    /** The search was done and nobody has that name. Not a fault: the owner is told and asked whether to add them. */
+    const val ABSENT="친구에 없음"
     private val moves=setOf("link","open","tap","hold","type","enter","back","scroll","wait","check","read")
     fun rules(app:String,map:String)="당신은 안드로이드 앱 ‘$app’을 조작하는 프로그램의 해결사입니다. 프로그램이 막히거나 스킬이 없을 때 부릅니다. 까닭을 찾아 "+name+" 함수로 다음 할 일만 답하세요.\n"+
         "규칙:\n- 지금 화면 목록에 실제로 있는 것만 누릅니다. 목록의 id와 글자를 그대로 씁니다. 화면을 옮긴 뒤의 것은 지도에서 확실할 때만 이어서 쓰고, 모르면 거기까지만 쓰세요. 그러면 새 화면을 다시 보여 줍니다.\n"+

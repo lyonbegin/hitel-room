@@ -360,7 +360,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
     private val log:RunLog?=null) {
     private class Stop(val status:JobStatus,val say:String,
         /** Already the answer of the one that was asked for help. */
-        val last:Boolean=false):Exception(say)
+        val last:Boolean=false,val stage:String=Remedies.ASKED):Exception(say)
     private val done=mutableListOf<Skills.Done>()
     private val notes=mutableListOf<String>()
     private var thinks=0;private var replaying=false;private var began=0L
@@ -449,6 +449,15 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                 hands.progress(what,true)
                 try{
                 when(step.kind){
+                    "has"->{
+                        val until=hands.now()+(step.wait?:5000)
+                        while(Skills.find(hands.screen(),step.mark!!,todo.values)==null){
+                            check()
+                            if(hands.now()>=until)throw absent(step,todo.values)?:Stop(JobStatus.FAILED,miss(step,todo.values))
+                            hands.pause(150)
+                        }
+                        found.add("‘"+AppTalk.fill(step.mark!!.label,todo.values)+"’은(는) 이미 친구예요.");notes.add(what)
+                    }
                     "stop"->{
                         val until=hands.now()+(step.wait?:8000)
                         while(true){
@@ -483,6 +492,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                             if(step.instead.isEmpty())origin[step]?.let{trail.add(it)}
                             Unit;mark(step,"화면에 없어 다른 길로");continue
                         }
+                        if(hit==Hit.MISS)absent(step,todo.values)?.let{throw it}
                         if(hit==Hit.MISS){
                             // Whom to write to, where to type and what to send are never guessed.
                             if(solver!=null||helped>=2||step.kind!="tap"||step.ask!=null||step.mark?.slot==true)throw Stop(JobStatus.FAILED,miss(step,todo.values))
@@ -523,13 +533,25 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             out(JobStatus.DONE,found.joinToString("\n").ifBlank{plan.done.ifBlank{job.app+"에서 끝냈어요."}}).copy(skills=used,learned=if(mended)trail.toList() else emptyList(),name=called)
         }catch(e:Stop){
             val step=at;val seen=runCatching{hands.screen()}.getOrNull()
-            if(step==null||seen==null||e.status==JobStatus.DONE)out(e.status,e.say).copy(skills=used,stage=if(e.last&&e.status==JobStatus.STOPPED)Remedies.ASKED else "방법 찾기") else{
+            if(step==null||seen==null||e.status==JobStatus.DONE)out(e.status,e.say).copy(skills=used,stage=if(e.last&&e.status==JobStatus.STOPPED)e.stage else "방법 찾기") else{
                 if(step.kind!="hand")mark(step,"안 됨: "+e.say)
                 log?.put("멈춘 화면",RunLog.screen(seen))
-                out(e.status,e.say).copy(skills=used,stage=if(e.last&&e.status==JobStatus.STOPPED)Remedies.ASKED else RunLog.stage(step.kind),fix=if(e.status==JobStatus.STOPPED&&step.kind!="check"||step.kind=="hand")"" else RunLog.fix(step,seen,todo.values),
+                out(e.status,e.say).copy(skills=used,stage=if(e.last&&e.status==JobStatus.STOPPED)e.stage else RunLog.stage(step.kind),fix=if(e.status==JobStatus.STOPPED&&step.kind!="check"||step.kind=="hand")"" else RunLog.fix(step,seen,todo.values),
                     screen=if(seen.app==job.pkg)seen.listing(900) else "")
             }
         }
+    }
+    /** After a search for a name: nobody has it, or several do. Null when the screen is not the result of that search. */
+    private suspend fun absent(step:SkillStep,values:Map<String,String>):Stop? {
+        val m=step.mark?:return null
+        if(!m.slot||m.edit||m.id.isEmpty()||step.kind !in listOf("tap","has"))return null
+        val name=AppTalk.fill(m.label,values);val want=AppTalk.squash(name);val now=hands.screen()
+        if(want.isEmpty()||now.nodes.none{it.edit&&AppTalk.squash(it.label)==want})return null
+        val names=now.nodes.filter{Skills.sameId(it.id,m.id)&&it.label.isNotBlank()}.map{it.head}
+        val same=names.count{AppTalk.squash(it)==want}
+        if(same>1)return Stop(JobStatus.STOPPED,"‘$name’이(가) ${same}명이에요. 누구인지 알려 주세요.",true)
+        if(same==1)return null
+        return Stop(JobStatus.STOPPED,"‘$name’은(는) 카카오톡 친구에 없어요."+names.distinct().take(5).let{if(it.isEmpty())"" else " 비슷한 이름: "+it.joinToString(", ")},true,Remedies.ABSENT)
     }
     /** Whether the words that were typed are still in their field a moment after sending. */
     private suspend fun held(typed:SkillStep,values:Map<String,String>):Boolean {
@@ -809,7 +831,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             val what=AppTalk.fill(s.note.ifBlank{s.mark?.label.orEmpty()},values).take(30)
             return when(s.kind){
                 "open"->s.text.ifBlank{"앱"}+" 열기";"search"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 앱 검색 열기";"shortcut"->s.note.ifBlank{"바로가기"}+" 바로 열기";"link"->"바로 가는 주소 열기";"tap"->"‘"+what.ifBlank{"버튼"}+"’ 누르기";"hold"->"‘"+what.ifBlank{"버튼"}+"’ 길게 누르기"
-                "type"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 입력";"enter"->"키보드의 확인 누르기";"scroll"->if(s.text=="up")"위로 넘기기" else "아래로 넘기기";"back"->"뒤로 가기";"home"->"홈 화면으로";"check"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 확인";"see"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 선택 확인";"share"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 보내기";"hand"->"직접 하기: "+s.note;"read"->"‘"+s.note+"’ 읽기";"wait"->"잠시 기다리기";"stop"->"결과 기다리기"
+                "type"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 입력";"enter"->"키보드의 확인 누르기";"scroll"->if(s.text=="up")"위로 넘기기" else "아래로 넘기기";"back"->"뒤로 가기";"home"->"홈 화면으로";"check"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 확인";"see"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 선택 확인";"share"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 보내기";"hand"->"직접 하기: "+s.note;"read"->"‘"+s.note+"’ 읽기";"wait"->"잠시 기다리기";"has"->"‘"+what+"’ 친구인지 보기";"stop"->"결과 기다리기"
                 else->s.kind
             }
         }

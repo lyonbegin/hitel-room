@@ -584,7 +584,7 @@ object AppCenter {
                 when(r.status){
                     JobStatus.DONE->add(a,log,"됨",r.text,r,did)
                     JobStatus.HANDOVER->{hand=true;words=r.text;add(a,log,"직접 마무리",r.text,r,did)}
-                    JobStatus.STOPPED->if(r.stage==Remedies.ASKED)add(a,log,"값이 필요함",r.text+" 주인에게 물어보고 답을 들으면 다시 시키세요.",r,did) else{halt=true;add(a,log,"멈춤",r.text,r,did)}
+                    JobStatus.STOPPED->if(r.stage==Remedies.ABSENT)add(a,log,Remedies.ABSENT,r.text,r) else if(r.stage==Remedies.ASKED)add(a,log,"값이 필요함",r.text+" 주인에게 물어보고 답을 들으면 다시 시키세요.",r,did) else{halt=true;add(a,log,"멈춤",r.text,r,did)}
                     else->add(a,log,"못 함",r.text,r,did,if(r.skills.isEmpty())ManualPlan.choices(manual,a).joinToString(", "){it.name} else "")
                 }
             }

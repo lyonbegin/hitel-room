@@ -59,7 +59,7 @@ class AppManualTest {
             val ask=PhoneAsk("카카오톡",s.kind,s.name,PhoneTool.fields.keys.associateWith{"값$it"})
             val p=ManualPlan.read(copied(ask,s.no),manual,ask)
             assertEquals(s.name,"",p.error);assertEquals(s.name,s.moves(ask.values).size,p.steps.size)
-            assertTrue(s.name,p.steps.all{it.kind in setOf("link","open","tap","hold","type","enter","check","see","read","share","hand","stop")})
+            assertTrue(s.name,p.steps.all{it.kind in setOf("link","open","tap","hold","type","enter","check","see","read","share","hand","stop","has")})
             // Every value that a skill uses is one it asks for, or may be left out.
             s.moves(ask.values.filterKeys{it in s.needs}).forEach{m->(listOf(m.text)+m.labels.orEmpty()).flatMap{AppTalk.slots(it)}.forEach{assertTrue(s.name+" "+it,it in s.needs)}}
         }
@@ -204,6 +204,17 @@ class AppManualTest {
         val old=Friends(mapOf("01012345678" to "김기현"),already=true);assertEquals(JobStatus.DONE,AppRunner(old,silent).follow(job(add),plan(add,91)).status);assertTrue(old.added.isEmpty());assertEquals(1,old.sent.size)
         val none=Friends(emptyMap());val n=AppRunner(none,silent).follow(job(add),plan(add,91),manual,Way{fail("an unknown number is final");Remedy()})
         assertEquals(JobStatus.FAILED,n.status);assertTrue(n.text.contains("전화번호"));assertTrue(none.sent.isEmpty())
+    }
+    @Test fun someoneWhoIsNotAFriendIsReportedAndNotTreatedAsAFault()=runBlocking{
+        val never=Way{fail("there is nothing to repair");Remedy()};val a=PhoneAsk("카카오톡","보내기","김기현에게 보내기",mapOf("who" to "김기현","text" to "안녕하세요"))
+        val t=Talk(listOf("엄마"),listOf("엄마"));val r=AppRunner(t,silent).follow(job(a),plan(a,15),manual,never)
+        assertEquals(r.text,JobStatus.STOPPED,r.status);assertEquals(Remedies.ABSENT,r.stage);assertTrue(r.text.contains("김기현")&&r.text.contains("없어요"));assertTrue(t.sent.isEmpty())
+        val like=AppRunner(Talk(emptyList(),listOf("김기현 과장")),silent).follow(job(a),plan(a,15),manual,never);assertEquals(Remedies.ABSENT,like.stage);assertTrue(like.text,like.text.contains("비슷한 이름: 김기현 과장"))
+        val two=Talk(emptyList(),listOf("김기현","김기현"));val b=AppRunner(two,silent).follow(job(a),plan(a,15),manual,never);assertEquals(Remedies.ASKED,b.stage);assertTrue(b.text,b.text.contains("2명"));assertTrue(two.sent.isEmpty())
+        val ask=PhoneAsk("카카오톡","친구","김기현이 친구인지 보기",mapOf("who" to "김기현"))
+        assertEquals(Remedies.ABSENT,AppRunner(Talk(emptyList()),silent).follow(job(ask),plan(ask,102),manual,never).stage)
+        val yes=AppRunner(Talk(emptyList(),listOf("김기현")),silent).follow(job(ask),plan(ask,102),manual,never);assertEquals(JobStatus.DONE,yes.status);assertTrue(yes.text.contains("이미 친구"))
+        assertTrue(PhoneTool.intro("Fold4",listOf(manual)).contains("추가할까요?"))
     }
     @Test fun aFriendCannotBeAddedByNameAlone() {
         val a=add.copy(values=mapOf("who" to "김기현"));val q=ManualPlan.question(manual,a);assertTrue(q,q.contains("90. 전화번호로 친구 추가 (전화번호 필요)"))

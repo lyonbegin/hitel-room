@@ -13,7 +13,7 @@ import com.google.gson.annotations.SerializedName
  * No Android classes here, so it can be tested without a phone.
  */
 
-/** One move of a skill. [go]: link, open, tap, hold, type, enter, back, scroll, wait, check, see, read, share, stop (ends with [note] when [id] shows up instead of [text]) or hand (the owner goes on). */
+/** One move of a skill. [go]: link, open, tap, hold, type, enter, back, scroll, wait, check, see, has (whether that name is in the list), read, share, stop (ends with [note] when [id] shows up instead of [text]) or hand (the owner goes on). */
 data class SkillMove(val go:String="",val id:String="",val labels:List<String>?=null,val text:String="",val note:String="",val nth:Int?=null,
     /** true: the owner is asked first. false: asking for it was the yes, as with a message whose reader and words are known. */
     val ask:Boolean?=null,val wait:Long=0,
@@ -28,7 +28,7 @@ data class SkillMove(val go:String="",val id:String="",val labels:List<String>?=
     private fun word()=labels?.firstOrNull().orEmpty()
     /** The same move as one line. The model on the phone copies it, with the values filled in. */
     fun line(values:Map<String,String>)=AppTalk.fill(when(go){
-        "link"->"열기 $text";"open"->"앱 열기";"tap"->"누르기 "+short()+" "+word();"hold"->"길게누르기 "+short()+" "+word();"type"->"쓰기 "+short()+" "+text
+        "link"->"열기 $text";"open"->"앱 열기";"tap"->"누르기 "+short()+" "+word();"has"->"있는지 보기 "+short()+" "+word();"hold"->"길게누르기 "+short()+" "+word();"type"->"쓰기 "+short()+" "+text
         "enter"->"입력키";"check"->"확인 "+short()+" "+text;"see"->"선택확인 $text";"read"->"읽기 $note";"share"->"공유 $text";"back"->"뒤로";"scroll"->"넘기기 $text";"wait"->"기다리기";"stop"->"없으면 멈추기 "+short();else->"맡기기 $note"},values).replace(Regex("\\s+")," ").trim()
     private fun short()=id.substringAfterLast('/')
 }
@@ -73,7 +73,9 @@ object PhoneTool {
     fun intro(phone:String,have:List<Manual>)="\n\n이 휴대폰: "+phone+"\n"+name+" 함수로 아래 앱에서 내용을 찾아 오거나 일을 시킬 수 있습니다. 무엇이 필요한지만 정하세요. 버튼과 순서는 휴대폰이 압니다.\n"+
         have.joinToString("\n"){m->"- "+m.app+": "+m.kinds.entries.filter{it.key!=Remedies.OTHER}.joinToString("; "){it.key+" = "+it.value}+"; "+Remedies.OTHER+" = 위에 없는 모든 일"+m.skills.filter{it.kind==Remedies.OTHER}.joinToString(", "){it.name}.let{if(it.isEmpty())"" else " (전에 해 본 일: $it)"}}+
         "\n규칙:\n- 대답하는 데 필요한 것이 앱에 있으면 먼저 함수를 부르고, 받은 결과로 대답합니다. 필요한 것이 여럿이면 requests에 한꺼번에 넣습니다.\n"+
-        "- 함수를 부를 때는 어디서 무엇을 알아볼지 짧은 한 문장만 말합니다.\n- 이름, 글, 검색어는 주인이 말한 그대로 넣습니다. 꼭 필요한 값을 모르면 함수를 부르지 말고 먼저 물어보세요. 친구를 추가하려면 전화번호나 카카오톡 ID가 있어야 합니다. 이름만 말했으면 그것을 물어보세요.\n"+
+        "- 함수를 부를 때는 어디서 무엇을 알아볼지 짧은 한 문장만 말합니다.\n- 이름, 글, 검색어는 주인이 말한 그대로 넣습니다. 꼭 필요한 값을 모르면 함수를 부르지 말고 먼저 물어보세요. \n"+
+        "- 누구에게 보내거나 누구를 추가해 달라고 하면 번호부터 묻지 말고 먼저 휴대폰에서 찾아봅니다. 보낼 글이 있으면 보내기로, 추가만이면 친구인지 찾아보기로 시킵니다. 이미 친구면 추가하지 않고 바로 보냅니다.\n"+
+        "- status가 '"+Remedies.ABSENT+"'이면 이렇게 이어 갑니다. ① 친구에 없다고 말하고 '추가할까요?'라고 묻습니다. result에 비슷한 이름이 있으면 그 사람인지도 묻습니다. ② 추가하라고 하면 전화번호나 카카오톡 ID를 묻습니다. ③ 들으면 친구로 추가하고 바로 글 보내기를 시킵니다. 앞에서 들은 이름과 보낼 글은 그대로 쓰고 다시 묻지 않습니다. 한 번에 한 가지만 묻습니다.\n"+
         "- 이 앱들의 일이면 할 수 없다고 말하지 마세요. 맞는 kind가 없으면 "+Remedies.OTHER+"로 시킵니다. 휴대폰이 방법을 찾아서 하고 다음을 위해 배워 둡니다.\n- 한 가지 일을 하는 kind가 있으면 나누지 않습니다. 앞의 일이 되어야 할 수 있는 요청에는 then을 true로 넣습니다.\n"+
         "- 보내기, 삭제, 참여, 만들기는 주인이 하라고 했을 때만 시킵니다. 글 보내기는 다시 묻지 않고 바로 보내집니다. 받는 사람이 분명할 때만 부르고, 보낼 글을 맡겼으면 짧고 자연스럽게 쓴 뒤 무엇이라고 보내는지 한 문장으로 말하며 부르세요. 보낼지 되묻지 마세요.\n"+
         "- 결과의 did는 실제로 한 일입니다. 부탁과 다르면 부탁한 일이 됐다고 말하지 마세요.\n- status가 '못 함'이면 why, can, screen을 보고 까닭을 찾습니다. kind나 want를 바꿔 될 것 같으면 한 번만 다시 부르고, 이름이 비슷한 사람만 있으면 그 이름을 말하며 주인에게 물어보세요. 글 보내기는 '직접 마무리'나 '멈춤'이면 다시 부르지 마세요. 그래도 안 되면 왜 안 됐는지 쉬운 말로 한 문장 말합니다.\n"+
@@ -170,6 +172,7 @@ data class ManualPlan(val steps:List<SkillStep> = emptyList(),val values:Map<Str
                 "read"->if(s.like.isNotEmpty())SkillStep("read",Mark(label=s.like),note=s.note,wait=wait,instead=other)
                     else s.id.split(',').map{full(it.trim())}.let{ids->SkillStep("read",Mark(id=ids[0],also=s.labels),text=ids.joinToString(","),note=s.note,wait=wait,instead=other,none=s.none.ifBlank{null})}
                 "share"->SkillStep("share",text=s.text,note=s.id,ask=ask)
+                "has"->SkillStep("has",mark(),note=s.note,wait=wait)
                 "stop"->SkillStep("stop",Mark(id=full(s.id)),text=full(s.text),note=s.note,wait=wait)
                 "see"->SkillStep("see",Mark(label=s.text,slot=true),text=s.text,wait=wait)
                 else->SkillStep(s.go,text=s.text,note=s.note,wait=wait)
