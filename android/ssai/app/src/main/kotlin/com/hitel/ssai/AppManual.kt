@@ -23,6 +23,8 @@ data class SkillMove(val go:String="",val id:String="",val labels:List<String>?=
     val opt:Boolean=false,
     /** For reading: what to say when there is nothing. [labels] are the words the app shows then. */
     val none:String="",
+    /** What the app itself calls the words on this button. The same in every language, unlike [labels]. */
+    val words:List<String>?=null,
     /** Another way to the same place, for when this one is not on the screen. */
     @SerializedName("else") val other:List<SkillMove>?=null) {
     private fun word()=labels?.firstOrNull().orEmpty()
@@ -157,9 +159,11 @@ data class ManualPlan(val steps:List<SkillStep> = emptyList(),val values:Map<Str
         private fun place(s:AppSkill):(SkillMove)->String? = {"${s.no}번 ${s.steps.indexOf(it)+1}줄"}
         fun compile(m:Manual,moves:List<SkillMove>,name:(SkillMove)->String?={null}):List<SkillStep> = moves.map{s->
             fun full(id:String)=if(id.isEmpty()||':' in id)id else m.pkg+":id/"+id
+            // What the button says on this phone, in its own language. The words written in the table are only for when the app no longer knows the name.
+            val labels=(s.words?.let{AppWords.reader(m.pkg,it)}.orEmpty()+s.labels.orEmpty()).distinct().ifEmpty{null}
             fun mark(edit:Boolean=false):Mark {
-                val first=s.labels?.firstOrNull().orEmpty()
-                return Mark(id=full(s.id),label=first,edit=edit,slot=AppTalk.slots(first).isNotEmpty(),row=!edit&&s.id.isNotEmpty()&&first.isNotEmpty(),nth=if(edit)s.nth?:-1 else -1,also=s.labels?.drop(1)?.ifEmpty{null})
+                val first=labels?.firstOrNull().orEmpty()
+                return Mark(id=full(s.id),label=first,edit=edit,slot=AppTalk.slots(first).isNotEmpty(),row=!edit&&s.id.isNotEmpty()&&first.isNotEmpty(),nth=if(edit)s.nth?:-1 else -1,also=labels?.drop(1)?.ifEmpty{null})
             }
             val wait=s.wait.takeIf{it>0};val ask=s.ask;val other=s.other?.let{o->compile(m,o){x->name(s)?.plus(" 다른 길 ${o.indexOf(x)+1}")}}
             when(s.go){
@@ -168,7 +172,7 @@ data class ManualPlan(val steps:List<SkillStep> = emptyList(),val values:Map<Str
                 "type"->SkillStep("type",mark(true),text=s.text,note=s.note,wait=wait,instead=other)
                 "check"->SkillStep("check",Mark(id=full(s.id)),text=s.text,wait=wait)
                 "read"->if(s.like.isNotEmpty())SkillStep("read",Mark(label=s.like),note=s.note,wait=wait,instead=other)
-                    else s.id.split(',').map{full(it.trim())}.let{ids->SkillStep("read",Mark(id=ids[0],also=s.labels),text=ids.joinToString(","),note=s.note,wait=wait,instead=other,none=s.none.ifBlank{null})}
+                    else s.id.split(',').map{full(it.trim())}.let{ids->SkillStep("read",Mark(id=ids[0],also=labels),text=ids.joinToString(","),note=s.note,wait=wait,instead=other,none=s.none.ifBlank{null})}
                 "share"->SkillStep("share",text=s.text,note=s.id,ask=ask)
                 "has"->SkillStep("has",mark(),note=s.note,wait=wait)
                 "stop"->SkillStep("stop",Mark(id=full(s.id)),text=full(s.text),note=s.note,wait=wait)

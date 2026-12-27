@@ -396,6 +396,15 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         note(plan.steps,plan.moves)
         val left=ArrayDeque(plan.steps);val trail=mutableListOf<SkillMove>()
         var searching=plan.steps.isEmpty();var rounds=0;var mended=false;var called="";var used=plan.skills
+        // What was pressed already, to tell a repeated press from a new way.
+        val gone=mutableListOf<SkillStep>()
+        fun alike(a:SkillStep,b:SkillStep):Boolean {
+            if(a.kind!=b.kind)return false
+            if(a.mark==null||b.mark==null)return a.mark==null&&b.mark==null&&a.text==b.text
+            fun words(m:Mark)=(listOf(m.label)+m.also.orEmpty()).map(AppTalk::squash).filter{it.isNotEmpty()}
+            val x=words(a.mark);val y=words(b.mark)
+            return if(x.isEmpty()&&y.isEmpty())a.mark.id==b.mark.id else x.any{it in y}
+        }
         /** Asks for a way on. False when there is nobody to ask or no answer; then the first reason stands. */
         suspend fun mend(step:SkillStep?,why:String):Boolean {
             if(solver==null||rounds>=8||hands.blocked().isNotEmpty())return false
@@ -425,7 +434,10 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             }
             if(manual==null||r.steps.isEmpty())return false
             // Who it is for stays checked, and a button that sends keeps its rule.
-            val replace=r.replace&&step!=null&&step.kind!="check"
+            // Going back to a screen that was left is not another way of doing the step, and what the owner gave still has to be written.
+            val redo=ManualPlan.compile(manual,r.steps).all{n->n.kind in listOf("wait","back","scroll")||gone.any{alike(it,n)}}
+            val unsaid=step!=null&&step.kind=="type"&&r.steps.none{it.go=="type"}
+            val replace=r.replace&&step!=null&&step.kind!="check"&&!redo&&!unsaid
             val moves=r.steps.mapIndexed{i,m->if(replace&&step?.ask!=null&&i==r.steps.indexOfLast{it.go=="tap"})m.copy(ask=step.ask) else m}
             val steps=ManualPlan.compile(manual,moves){m->"해결책 $rounds-${moves.indexOf(m)+1}"}
             note(steps,moves);mended=true
@@ -484,7 +496,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                         val again=last?.takeIf{hit==Hit.MISS&&it.kind=="tap"&&it.ask==null&&it.mark?.slot==false}
                         if(again!=null){
                             val now=hands.screen()
-                            Skills.find(now,again.mark!!,todo.values)?.takeIf{Caution.of(it,now)==Caution.Kind.FREE}?.let{if(act(todo,again,now,it))hit=attempt(todo,step,null)}
+                            Skills.find(now,again.mark!!,todo.values)?.takeIf{Caution.of(it,now)==Caution.Kind.FREE&&twin(it)}?.let{if(act(todo,again,now,it))hit=attempt(todo,step,null)}
                         }
                         if(hit==Hit.MISS&&step.mark?.slot==true&&step.mark.id.isNotEmpty()){
                             val want=AppTalk.squash(AppTalk.fill(step.mark.label,todo.values))
@@ -523,7 +535,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                             while(hands.screen().signature==d.before&&hands.now()<until){check();hands.pause(200)}
                             if(hands.screen().signature==d.before)throw Stop(JobStatus.HANDOVER,"‘"+step.note+"’을(를) 눌렀지만 화면이 그대로예요. 빠진 칸이 있는지 확인하고 직접 눌러 주세요.")
                         }
-                        last=step
+                        last=step;gone.add(step)
                     }
                 }
                 mark(step,if(done.lastOrNull()?.let{it.step===step&&it.before==it.after&&step.kind=="tap"}==true)"누름, 화면은 그대로" else "됨")
@@ -572,7 +584,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             hands.pause(200)
         }
     }
-    private fun miss(s:SkillStep,values:Map<String,String>)=if(s.mark?.slot==true)"‘"+AppTalk.fill(s.mark.label,values)+"’을(를) 찾지 못했거나 같은 이름이 여럿이라 멈췄어요." else label(s,values)+"를 하지 못해 멈췄어요."
+    private fun miss(s:SkillStep,values:Map<String,String>)=if(s.mark?.slot==true)"‘"+AppTalk.fill(s.mark.label,values)+"’을(를) 찾지 못했거나 같은 이름이 여럿이라 멈췄어요." else label(s,values).let{it+(if((it.last().code-0xAC00)%28!=0)"을" else "를")}+" 하지 못해 멈췄어요."
     /** Whether something that can be chosen is chosen now. Pressed once more when the first press was not taken. */
     private suspend fun chosen(job:AppJob,step:SkillStep):Boolean {
         val want=AppTalk.squash(AppTalk.fill(step.text,job.values));var again=false
@@ -771,6 +783,9 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
 
     // ---- Doing one thing ----
 
+    private var pressed:UiNode?=null
+    /** Still the very button that was pressed. A window that opened may carry the same words as its title, and pressing that closes it. */
+    private fun twin(n:UiNode)=pressed.let{p->p!=null&&n.cls==p.cls&&n.id==p.id&&n.anchor==p.anchor&&n.tap==p.tap&&AppTalk.squash(n.label)==AppTalk.squash(p.label)}
     private suspend fun act(job:AppJob,step:SkillStep,seen:Screen?,node:UiNode?):Boolean {
         val screen=seen?:hands.screen()
         val before=screen.signature
@@ -795,7 +810,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             "search"->hands.search(AppTalk.fill(step.text,job.values),job.target)
             "shortcut"->hands.shortcut(step.text,job.target)
             "share"->{if(step.ask!=false)gate(Caution.Kind.ASK,"보내기");hands.share(AppTalk.fill(step.text,job.values),step.note,job.target)}
-            "tap","hold"->{node?:return false;gate(Caution.of(node,screen).let{if(it==Caution.Kind.FREE&&step.ask==true)Caution.Kind.ASK else if(it==Caution.Kind.ASK&&step.ask==false)Caution.Kind.FREE else it},node.head.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold")}
+            "tap","hold"->{node?:return false;gate(Caution.of(node,screen).let{if(it==Caution.Kind.FREE&&step.ask==true)Caution.Kind.ASK else if(it==Caution.Kind.ASK&&step.ask==false)Caution.Kind.FREE else it},node.head.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold").also{if(it)pressed=node}}
             "type"->{node?:return false;if(node.secret)gate(Caution.Kind.OWNER,"비밀번호 입력");hands.type(node,AppTalk.fill(step.text,job.values))}
             "enter"->{gate(Caution.enter(screen.nodes.find{it.edit&&it.focused}),"보내기");hands.enter()}
             "scroll"->hands.scroll(node?.takeIf{it.scroll}?:screen.roller,step.text)

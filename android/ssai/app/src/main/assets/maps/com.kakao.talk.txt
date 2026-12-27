@@ -51,7 +51,7 @@ kakaoopen://join?lu= 링크로 참여
 - 아래 탭: ‘Friends tab’ ‘Chats tab’ ‘Now tab…’ ‘shopping tab’ ‘More tab’
 - 친구 탭 위: ‘Search’ ‘Add Friend’ ‘옵션 더보기’. 목록에서 친구 이름을 누르면 프로필, 길게 누르면 메뉴 ‘Add to Favorites’/‘Remove from Favorites’, ‘Edit Info’, ‘Hide’, ‘Block’
 - Hide 다음: ‘Hide Friend’ 또는 ‘Hide Friend’s Feed’, 그다음 확인 창 ‘OK’
-- Add Friend 창: *:id/contact 연락처(전화번호), *:id/id_search 카카오톡 ID, *:id/qr_code QR, *:id/recommend 추천 친구, *:id/invite 초대
+- Add Friend 창: 모두 id가 find_parent이고 글자로 구별: Contacts 연락처(전화번호), KakaTalk ID, QR Code, Recommended 추천 친구, Invite 초대. 창 바탕(container)을 누르면 창이 닫힘
 - 전화번호로 추가 화면: country_dropdown 나라, phone_number_text_field 전화번호 칸, name_text_field 이름 칸, 위의 ‘OK’. 번호와 이름을 둘 다 써야 OK가 눌림. 못 찾으면 no_result
 - ID로 추가 화면: search_id_widget 칸, 위의 ‘OK’. 못 찾으면 empty_search_result_view
 - 찾은 사람: nickname 이름, txt_message 상태 글, btn_add_friend 추가(이미 친구면 없음), btn_normal_chat 1:1 대화, btn_block_friend 차단, btn_unblock_friend 차단 풀기

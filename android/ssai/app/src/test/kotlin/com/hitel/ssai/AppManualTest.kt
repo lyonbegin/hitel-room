@@ -158,13 +158,18 @@ class AppManualTest {
         assertTrue(o.contains("버튼 찾아 누르기")&&o.contains("아빠"));assertEquals(1,Regex("\"why\"").findAll(o).count())
     }
     /** The screens for adding a friend, as they are in the app's own code. */
-    private class Friends(val known:Map<String,String>,val already:Boolean=false,val button:String="Add Friend",val menu:List<String> = emptyList()):Hands {
+    private class Friends(val known:Map<String,String>,val already:Boolean=false,val button:String="Add Friend",val menu:List<String> = emptyList(),
+        /** What the buttons say in another language. */
+        val say:Map<String,String> = emptyMap()):Hands {
         val K="com.kakao.talk";val F="com.kakao.talk.friend"
         var at="out";var phone="";var name="";var added=mutableListOf<String>();var text="";val sent=mutableListOf<String>();var clock=0L;val pressed=mutableListOf<String>();var friend=already
-        override suspend fun screen()=Screen(if(at=="out")"launcher" else K,when(at){
+        override suspend fun screen()=plain().let{s->s.copy(nodes=s.nodes.map{it.copy(label=say[it.label]?:it.label)})}
+        private fun plain()=Screen(if(at=="out")"launcher" else K,when(at){
             "chats"->listOf(UiNode(1,"Friends tab","",".View",tap=true),UiNode(2,"Chats tab","",".View"))
             "friends"->listOf(UiNode(1,button,"",".Button",tap=true),UiNode(2,"Search","",".Button",tap=true))+menu.mapIndexed{i,m->UiNode(10+i,m,"",".Button",tap=true)}
-            "sheet"->listOf(UiNode(1,"Contacts","$F:id/contact",tap=true),UiNode(2,"KakaoTalk ID","$F:id/id_search",tap=true))
+            // The window itself closes when it is pressed, and it says the same as the button that opened it.
+            "sheet"->listOf(UiNode(1,"Add Friend","$K:id/container",".LinearLayout",tap=true),UiNode(2,"Add Friend","$K:id/title",".TextView",depth=1),UiNode(3,"QR Code","$K:id/find_parent",".Button",tap=true,depth=1))+
+                (if(slow>0)emptyList() else listOf(UiNode(4,"Contacts","$K:id/find_parent",".Button",tap=true,depth=1)))+UiNode(5,"KakaTalk ID","$K:id/find_parent",".Button",tap=true,depth=1)
             "form"->listOf(UiNode(1,"","$K:id/phone_number_text_field",depth=0),UiNode(2,phone,"$K:id/edit_text",".EditText",edit=true,depth=1),UiNode(3,"","$K:id/name_text_field",depth=0),UiNode(4,name,"$K:id/edit_text",".EditText",edit=true,depth=1),UiNode(5,"OK","",".Button",tap=true))
             "found"->listOf(UiNode(1,name,"$K:id/nickname"))+(if(friend)listOf(UiNode(2,"1:1 Chat","$K:id/btn_normal_chat",tap=true)) else listOf(UiNode(3,"Add","$K:id/btn_add_friend",tap=true)))
             "none"->listOf(UiNode(1,"No results found.","$K:id/no_result"))
@@ -175,10 +180,13 @@ class AppManualTest {
         override suspend fun link(url:String,app:String)=false
         override suspend fun search(text:String,app:String)=false
         override suspend fun shortcut(id:String,app:String)=false
-        override suspend fun tap(node:UiNode,long:Boolean):Boolean {
+        /** How many looks it takes until the button in the window is there. */
+        var slow=0
+        override suspend fun tap(shown:UiNode,long:Boolean):Boolean {
+            val node=shown.copy(label=say.entries.find{it.value==shown.label}?.key?:shown.label)
             pressed.add(node.label.ifEmpty{node.id.substringAfterLast('/')})
             when{
-                node.label=="Friends tab"->at="friends";node.label==button&&at=="friends"->at="sheet";node.id.endsWith("id/contact")->at="form"
+                node.label=="Friends tab"->at="friends";node.label==button&&at=="friends"->at="sheet";node.id.endsWith("id/container")->at="friends";node.label=="Contacts"->at="form"
                 node.label=="OK"->at=if(phone in known){"found"}else"none";node.id.endsWith("btn_add_friend")->{added.add(name+phone);friend=true}
                 node.id.endsWith("btn_normal_chat")->at="room";node.id.endsWith("send_button_layout")->{sent.add("$name:$text");text=""}
                 node.label=="Hidden Friends"->at="hidden"
@@ -193,7 +201,7 @@ class AppManualTest {
         override suspend fun confirm(question:String)=true
         override fun blocked()=""
         override fun progress(text:String,replay:Boolean){}
-        override suspend fun pause(ms:Long){clock+=ms}
+        override suspend fun pause(ms:Long){clock+=ms;if(at=="sheet"&&slow>0)slow--}
         override fun now()=clock
     }
     private val add=PhoneAsk("카카오톡","친구","김기현 친구 추가하고 안부 보내기",mapOf("who" to "김기현","phone" to "01012345678","text" to "안녕하세요"))
@@ -205,13 +213,35 @@ class AppManualTest {
         val none=Friends(emptyMap());val n=AppRunner(none,silent).follow(job(add),plan(add,91),manual,Way{fail("an unknown number is final");Remedy()})
         assertEquals(JobStatus.FAILED,n.status);assertTrue(n.text.contains("전화번호"));assertTrue(none.sent.isEmpty())
     }
+    @Test fun buttonsAreFoundInAnyLanguage()=runBlocking{
+        val spanish=mapOf("text_for_friends_tab" to "Pestaña de amigos","message_for_add_friend" to "Añadir amigo","label_for_add_by_contact" to "Contactos","OK" to "Aceptar")
+        val say=mapOf("Friends tab" to "Pestaña de amigos","Add Friend" to "Añadir amigo","Contacts" to "Contactos","OK" to "Aceptar","QR Code" to "Código QR")
+        AppWords.reader={_,n->n.mapNotNull(spanish::get)}
+        try{
+            val f=Friends(mapOf("01012345678" to "김기현"),button="Add Friend",say=say);val r=AppRunner(f,silent).follow(job(add),plan(add,91))
+            assertEquals(r.text,JobStatus.DONE,r.status);assertEquals(1,f.sent.size)
+        }finally{AppWords.reader={_,_->emptyList()}}
+        // Every button in the table that says something fixed has a name that does not depend on the language.
+        fun all(s:List<SkillMove>):List<SkillMove> = s.flatMap{listOf(it)+all(it.other.orEmpty())}
+        val bare=manual.skills.flatMap{k->all(k.steps).filter{m->!m.labels.isNullOrEmpty()&&m.labels.all{AppTalk.slots(it).isEmpty()}&&m.words.isNullOrEmpty()}.map{"${k.no} ${it.labels}"}}
+        assertEquals(emptyList<String>(),bare)
+        AppWords.namer={_,t->if(t=="Contactos")listOf("label_for_add_by_contact") else emptyList()}
+        try{assertEquals(listOf("label_for_add_by_contact"),AppWords.named(K,SkillMove("tap",labels=listOf("Contactos"))).words);assertNull(AppWords.named(K,SkillMove("tap",labels=listOf("{who}"))).words)}finally{AppWords.namer={_,_->emptyList()}}
+    }
+    /** 22:33 on 27 December: the window was open, its button was not found, and pressing "Add Friend" again closed it. */
+    @Test fun aWindowThatOpenedIsNotClosedAndNoStepIsLost()=runBlocking{
+        val f=Friends(mapOf("01012345678" to "김기현")).apply{slow=90};val r=AppRunner(f,silent).follow(job(add),plan(add,91),manual,Way{remedy("""{"why":"다시 열기","action":"run","replace":true,"steps":[{"go":"tap","labels":["Add Friend"]}]}""")})
+        assertEquals(r.text,JobStatus.DONE,r.status);assertEquals(listOf("김기현01012345678"),f.added);assertEquals(1,f.sent.size)
+        val late=Friends(mapOf("01012345678" to "김기현")).apply{slow=75};AppRunner(late,silent).follow(job(add),plan(add,91),manual,Way{assertTrue(it.screen.any{s->s.contains("container")});Remedy(steps=listOf(SkillMove("wait")))})
+        assertEquals(1,late.pressed.count{it=="Add Friend"});assertEquals(1,late.sent.size)
+    }
     @Test fun someoneWhoIsNotAFriendIsReportedAndNotTreatedAsAFault()=runBlocking{
         val never=Way{fail("there is nothing to repair");Remedy()};val a=PhoneAsk("카카오톡","보내기","김기현에게 보내기",mapOf("who" to "김기현","text" to "안녕하세요"))
         val t=Talk(listOf("엄마"),listOf("엄마"));val r=AppRunner(t,silent).follow(job(a),plan(a,15),manual,never)
         assertEquals(r.text,JobStatus.STOPPED,r.status);assertEquals(Remedies.ABSENT,r.stage);assertTrue(r.text.contains("김기현")&&r.text.contains("없어요"));assertTrue(t.sent.isEmpty())
         val like=AppRunner(Talk(emptyList(),listOf("김기현 과장")),silent).follow(job(a),plan(a,15),manual,never);assertEquals(Remedies.ABSENT,like.stage);assertTrue(like.text,like.text.contains("비슷한 이름: 김기현 과장"))
         val two=Talk(emptyList(),listOf("김기현","김기현"));val b=AppRunner(two,silent).follow(job(a),plan(a,15),manual,never);assertEquals(Remedies.ASKED,b.stage);assertTrue(b.text,b.text.contains("2명"));assertTrue(two.sent.isEmpty())
-        val ask=PhoneAsk("카카오톡","친구","김기현이 친구인지 보기",mapOf("who" to "김기현"))
+        val ask=PhoneAsk("카카오톡","친구확인","김기현이 친구인지 보기",mapOf("who" to "김기현"))
         assertEquals(Remedies.ABSENT,AppRunner(Talk(emptyList()),silent).follow(job(ask),plan(ask,102),manual,never).stage)
         val yes=AppRunner(Talk(emptyList(),listOf("김기현")),silent).follow(job(ask),plan(ask,102),manual,never);assertEquals(JobStatus.DONE,yes.status);assertTrue(yes.text.contains("이미 친구"))
     }

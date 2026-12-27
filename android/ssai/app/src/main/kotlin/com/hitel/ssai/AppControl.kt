@@ -396,7 +396,7 @@ object AppCenter {
     fun start(context:Context) {
         if(started)return
         started=true;app=context.applicationContext
-        SkillBook.open(app)
+        SkillBook.open(app);AppWords.open(app)
         Learned.open(File(app.filesDir,"manuals"))
         AppManuals.load(runCatching{app.assets.list("manuals").orEmpty().filter{it.endsWith(".json")}.map{n->app.assets.open("manuals/$n").bufferedReader().use{it.readText()}}}.getOrDefault(emptyList()))
         store.state.chats.filter{it.job?.status?.active==true}.forEach{c->store.update{it.putChat(c.copy(job=c.job!!.copy(status=JobStatus.STOPPED)))}}
@@ -524,7 +524,7 @@ object AppCenter {
         if(r.learned.isNotEmpty()&&r.skills.size<=1){
             val old=r.skills.firstOrNull()?.let(m::skill)
             val name=old?.name?:r.name.ifBlank{AppTalk.template(asked.want,asked.values)}.take(60)
-            Remedies.skill(old?.no?:Learned.next(m.pkg),name,old?.kind?:asked.kind.ifBlank{Remedies.OTHER},r.learned)?.let{s->
+            Remedies.skill(old?.no?:Learned.next(m.pkg),name,old?.kind?:asked.kind.ifBlank{Remedies.OTHER},r.learned.map{AppWords.named(m.pkg,it)})?.let{s->
                 Learned.keep(AppManuals.original(m.pkg)?:m,s);AppManuals.renew();skills=listOf(s.no)
                 log.put("배운 스킬",(if(old==null)"새로 만듦: " else "고침: ")+s.no+". "+s.name);log.put("배운 순서",s.steps.map{it.line(emptyMap())})
             }?:log.put("배우지 않음","처음부터 다시 할 수 있는 순서가 아님")
