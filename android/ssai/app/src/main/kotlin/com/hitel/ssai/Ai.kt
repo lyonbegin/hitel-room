@@ -129,8 +129,11 @@ object Ai {
 }
 
 /** The action chat's model: GPT with its drawn answers, or a model on the phone with plain ones. */
-internal class ChosenChatBackend(private val context:Context):ChatReplier {
+internal class ChosenChatBackend(private val context:Context):PhoneReplier {
     private val cloud=OpenAiChatBackend(context)
+    /** Only OpenAI itself remembers a conversation and calls functions here; every other AI is asked as before. */
+    override fun replyIn(chat:Chat,onOpen:(()->Unit)->Unit):Flow<String> =
+        if(AiRoute.cloud(Ai.choice(context,AiUse.CHAT)))cloud.replyIn(chat,onOpen) else reply(chat.turns,chat.pendingPhoto,chat.pendingEffort?:"low",null,onOpen)
     override fun reply(turns:List<Turn>,photo:String?,effort:String,plan:CrewPlan?,onOpen:(()->Unit)->Unit):Flow<String> {
         val hash=Ai.choice(context,AiUse.CHAT)
         if(AiRoute.cloud(hash))return cloud.reply(turns,photo,effort,plan,onOpen)

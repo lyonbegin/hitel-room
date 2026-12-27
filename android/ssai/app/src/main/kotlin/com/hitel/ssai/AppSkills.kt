@@ -293,6 +293,8 @@ interface Hands {
     suspend fun search(text:String,app:String):Boolean
     /** One of the shortcuts the app publishes for its icon. */
     suspend fun shortcut(id:String,app:String):Boolean
+    /** Hands words to the part of the app that takes shared text. */
+    suspend fun share(text:String,part:String,app:String):Boolean=false
     suspend fun tap(node:UiNode,long:Boolean=false):Boolean
     suspend fun type(node:UiNode,text:String):Boolean
     suspend fun enter():Boolean
@@ -359,7 +361,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             out(JobStatus.DONE,text,Skills.learn(job,done,hands.now()-began,old=skill))
         }catch(e:Stop){out(e.status,e.say,if(e.status==JobStatus.DONE)Skills.learn(job,done,hands.now()-began,old=skill) else if(e.status==JobStatus.HANDOVER)Skills.learn(job,done,hands.now()-began,e.say,skill) else null)}
     }
-    /** Carries out a plan that was made from a manual. The order is fixed; the helper on the phone is asked only about a button that is not there. */
+    /** Carries out commands that were written from a skill table. The order is fixed; the helper on the phone is asked only about a button that is not there. */
     suspend fun follow(job:AppJob,plan:ManualPlan):Outcome {
         began=hands.now();replaying=true
         val todo=job.copy(values=plan.values);var helped=0;val found=mutableListOf<String>()
@@ -374,7 +376,13 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                 hands.progress(what,true)
                 when(step.kind){
                     "check"->if(!same(todo,step))throw Stop(JobStatus.STOPPED,"‘"+AppTalk.fill(step.text,todo.values)+"’ 대화방이 맞는지 확인되지 않아 멈췄어요. 보낸 것은 없어요.")
-                    "read"->{read(step)?.let{found.add(it)}?:throw Stop(JobStatus.FAILED,"화면에서 ‘"+step.note+"’을(를) 읽지 못했어요.");notes.add(what)}
+                    "read"->{
+                        val said=read(step)
+                        if(said==null&&step.instead!=null){left.addFirst(step.copy(instead=null));left.addAll(0,step.instead);last=null;notes.add(what+" - 다른 길로");continue}
+                        found.add(said?:throw Stop(JobStatus.FAILED,"화면에서 ‘"+step.note+"’을(를) 찾지 못했어요."));notes.add(what)
+                    }
+                    "see"->if(!chosen(todo,step))throw Stop(JobStatus.HANDOVER,"‘"+AppTalk.fill(step.text,todo.values)+"’이(가) 선택되지 않았어요. 화면에서 직접 골라 주세요.") else notes.add(what)
+                    "hand"->{settle(done.lastOrNull()?.before?:0);throw Stop(JobStatus.HANDOVER,(found+("여기까지 열어 두었어요. 이제 화면에서 직접 해 주세요: "+step.note)).joinToString("\n"))}
                     else->{
                         var hit=attempt(todo,step,null)
                         // The press before this one may not have been taken. Harmless ones are pressed once more.
@@ -392,7 +400,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                             // Whom to write to, where to type and what to send are never guessed.
                             if(helped>=2||step.kind!="tap"||step.ask==true||step.mark?.slot==true)throw Stop(JobStatus.FAILED,miss(step,todo.values))
                             helped++;replaying=false
-                            try{think(todo,"명세서대로라면 여기서 \""+what+"\"을(를) 할 차례인데 화면에서 찾지 못했습니다. 이 한 단계만 하세요.")}
+                            try{think(todo,"스킬표대로라면 여기서 \""+what+"\"을(를) 할 차례인데 화면에서 찾지 못했습니다. 이 한 단계만 하세요.")}
                             catch(e:java.io.IOException){throw Stop(JobStatus.FAILED,miss(step,todo.values))}
                             replaying=true
                         }
@@ -412,6 +420,24 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         }catch(e:Stop){out(e.status,e.say)}
     }
     private fun miss(s:SkillStep,values:Map<String,String>)=if(s.mark?.slot==true)"‘"+AppTalk.fill(s.mark.label,values)+"’을(를) 찾지 못했거나 같은 이름이 여럿이라 멈췄어요." else label(s,values)+"를 하지 못해 멈췄어요."
+    /** Whether something that can be chosen is chosen now. Pressed once more when the first press was not taken. */
+    private suspend fun chosen(job:AppJob,step:SkillStep):Boolean {
+        val want=AppTalk.squash(AppTalk.fill(step.text,job.values));var again=false
+        repeat(3){
+            val until=hands.now()+1500
+            while(hands.now()<until){
+                check()
+                val hit=hands.screen().nodes.filter{it.checked!=null&&AppTalk.squash(it.label)==want}
+                if(hit.any{it.checked==true})return true
+                hands.pause(150)
+            }
+            val now=hands.screen();val hit=now.nodes.filter{AppTalk.squash(it.label)==want&&!it.edit}
+            // An app that does not say what is chosen: the press itself has to do.
+            if(hit.isNotEmpty()&&hit.none{it.checked!=null})return true
+            if(!again){again=true;hit.firstOrNull{it.checked==false}?.let{hands.tap(it)}}
+        }
+        return false
+    }
     /** Whether the right person or thing is open. The name has to match as a whole. */
     private suspend fun same(job:AppJob,step:SkillStep):Boolean {
         val want=AppTalk.squash(AppTalk.fill(step.text,job.values));val until=hands.now()+(step.wait?:8000)
@@ -607,6 +633,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             "link"->{val url=AppTalk.fill(step.text,job.values.mapValues{encode(it.value)});Regex("[a-zA-Z][a-zA-Z0-9+.-]*://.+").matches(url)&&!url.startsWith("file:")&&!url.startsWith("content:")&&hands.link(url,job.target)}
             "search"->hands.search(AppTalk.fill(step.text,job.values),job.target)
             "shortcut"->hands.shortcut(step.text,job.target)
+            "share"->{gate(Caution.Kind.ASK,"보내기");hands.share(AppTalk.fill(step.text,job.values),step.note,job.target)}
             "tap","hold"->{node?:return false;gate(Caution.of(node,screen).let{if(it==Caution.Kind.FREE&&step.ask==true)Caution.Kind.ASK else it},node.head.ifBlank{step.note.ifBlank{"이 버튼"}}.take(24));hands.tap(node,step.kind=="hold")}
             "type"->{node?:return false;if(node.secret)gate(Caution.Kind.OWNER,"비밀번호 입력");hands.type(node,AppTalk.fill(step.text,job.values))}
             "enter"->{gate(Caution.enter(screen.nodes.find{it.edit&&it.focused}),"보내기");hands.enter()}
@@ -649,7 +676,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             val what=AppTalk.fill(s.note.ifBlank{s.mark?.label.orEmpty()},values).take(30)
             return when(s.kind){
                 "open"->s.text.ifBlank{"앱"}+" 열기";"search"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 앱 검색 열기";"shortcut"->s.note.ifBlank{"바로가기"}+" 바로 열기";"link"->"바로 가는 주소 열기";"tap"->"‘"+what.ifBlank{"버튼"}+"’ 누르기";"hold"->"‘"+what.ifBlank{"버튼"}+"’ 길게 누르기"
-                "type"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 입력";"enter"->"키보드의 확인 누르기";"scroll"->if(s.text=="up")"위로 넘기기" else "아래로 넘기기";"back"->"뒤로 가기";"home"->"홈 화면으로";"check"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 확인";"read"->"‘"+s.note+"’ 읽기"
+                "type"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 입력";"enter"->"키보드의 확인 누르기";"scroll"->if(s.text=="up")"위로 넘기기" else "아래로 넘기기";"back"->"뒤로 가기";"home"->"홈 화면으로";"check"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 확인";"see"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 선택 확인";"share"->"‘"+AppTalk.fill(s.text,values).take(30)+"’ 보내기";"hand"->"직접 하기: "+s.note;"read"->"‘"+s.note+"’ 읽기"
                 else->s.kind
             }
         }
