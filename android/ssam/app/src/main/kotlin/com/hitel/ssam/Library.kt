@@ -79,6 +79,7 @@ private object FirstPage{
                 Para(b.title,16,23,600)
                 Muted13(if(v.shelf==Shelf.Made)"새 책 · ${v.count}개 만들었어요" else "${v.shelf.label} · ${b.page+1} / ${b.pages}쪽")
             }
+            TextButton({vm.bookCourse(b)}){Text("수업 마을")}
             if(v.shelf!=Shelf.Made)Icon(Icons.Outlined.DeleteOutline,b.title+" 서재에서 빼기",Modifier.size(44.dp).clip(CircleShape).clickable{asking=b}.padding(11.dp),tint=Color(0xFF606467))
         }
         Line3()

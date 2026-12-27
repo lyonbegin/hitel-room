@@ -119,6 +119,7 @@ import android.graphics.SurfaceTexture
             IconButton({vm.open()}){Icon(Icons.Outlined.Add,"새 대화")}
             Text("목록",Modifier.clickable{panel="목록"}.padding(12.dp),fontSize=14.sp)
         }
+        VillageStrip(vm)
         if(d!=null||s.scope.isNotEmpty()){
             Text(listOfNotNull(lesson?.course?.name,d?.goal,d?.let{it.report.progress.toString()+"/"+it.quantity},if(s.scope.isNotEmpty())"선택 문항 "+s.scope.size+"개" else null).joinToString(" · ")+"  〉",
                 Modifier.padding(10.dp).fillMaxWidth().background(Color(0xFFF5F5F5),RoundedCornerShape(8.dp)).clickable{panel="자료"}.padding(10.dp),fontSize=13.sp,color=ink)

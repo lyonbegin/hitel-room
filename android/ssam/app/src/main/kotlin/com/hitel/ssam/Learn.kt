@@ -298,7 +298,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
                 HorizontalDivider(thickness=1.dp,color=Color(0xFFEEEEEE))
             }
         }
-        if(g==0)LLink("전체 쌤 찾기 ›"){vm.navigate(Screen.Home)}
+        if(g==0)LLink("전체 쌤 찾기 ›"){vm.enter(Filter())}
     }
     @Composable fun Summary(){
         Column(Modifier.fillMaxWidth().background(lavender,RoundedCornerShape(18.dp)).padding(start=16.dp,end=16.dp,top=18.dp,bottom=12.dp)){
@@ -372,7 +372,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
                 if(n!=null){Muted(webCourses[n].goal);Muted(webCourses[n].question)}
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
                     Solid("이 쌤과 공부하기",Modifier.weight(1f)){if(n!=null&&g==0)add(n)}
-                    if(g==0)LLink("함께 수강하기"){vm.navigate(Screen.Together)}
+                    if(g==0)LLink("마을에서 함께 하기"){if(n!=null)vm.addCourse(n);vm.seeTown(arg,true)}
                 }
             }
             return
@@ -390,7 +390,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
                 LLink("학습 계획"){go("plan")}
                 if(e.course.level.isNotEmpty()&&vm.explore.catalog.lookup[arg]!=null)LLink("교재·단원"){vm.openCourse(arg,materials=true)}
                 if(!bound(arg))LLink(if(paused)"재개" else "일시정지"){change{if(arg in this.paused)this.paused.remove(arg) else this.paused.add(arg)};toast="저장했어요."}
-                if(g==0)LLink(if(paired)"공부방 보기" else "함께 수강하기"){vm.navigate(Screen.Together)}
+                if(g==0)LLink("수업 마을 보기"){vm.seeTown(arg)}
             }
         }
         rows.filter{it.key==arg}.forEach{TaskCard(it)}

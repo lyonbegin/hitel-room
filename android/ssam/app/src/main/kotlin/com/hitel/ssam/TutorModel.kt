@@ -20,6 +20,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         private set
     var screen by mutableStateOf(Screen.Home)
         private set
+    val town=Villages(app)
     val explore=Explore(app)
     val reader by lazy{Reader(this)}
     // 대화에서 열면 그 대화를, 책장에서 바로 열면 그 책의 대화를 이어 간다
@@ -28,8 +29,11 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         if(busy)return
         if(screen!=Screen.Reader)reader.from=screen
         if(screen!=Screen.Tutor&&screen!=Screen.Reader){
-            val id="book-"+b.id
-            val s=book.sessions.find{it.id==id}?:Session(id,b.title)
+            val course=book.classes.find{it.course.id==town.byBook(b.id)}
+            val d=course?.day()
+            if(d!=null)updateDay(course.course.id,d)
+            val id=d?.thread?:"book-"+b.id
+            val s=book.sessions.find{it.id==id}?:Session(id,b.title,courseId=course?.course?.id.orEmpty(),date=d?.date.orEmpty())
             record(book.copy(current=id,sessions=listOf(s)+book.sessions.filterNot{it.id==id}))
         }
         if(screen!=Screen.Reader)navigate(Screen.Reader)
@@ -71,9 +75,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun startCourse(c:KCourse){learnGroup=0;learn="teacher\n"+c.id;val row=addCatalog(c);lesson(row)}
     fun askAbout(course:String,topic:String){open(Session(name=course,draft="$course 과정의 '$topic' 부분을 질문할게요. "))}
     fun together(c:KCourse,bookTitle:String){
-        val teacher=addCatalog(c,bookTitle).plan.teacher
-        explore.room=TCourse(100+c.id.hashCode().and(0xffff),c.subject,teacher,c.shownTitle(),1,0,"",bookTitle)
-        navigate(Screen.Together)
+        addCatalog(c,bookTitle)
+        seeTown(c.id,true)
     }
     fun isBound(id:String):Boolean{
         val raw=getApplication<Application>().getSharedPreferences("ssam_extra",0).getString("mission-0",null)?:return false
@@ -144,7 +147,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun configure(school:String,grade:String){record(book.copy(school=school,grade=grade))}
     fun setEffort(index:Int){record(book.copy(effort=index))}
     fun navigate(next:Screen){
-        stop()
+        if(!(screen==Screen.Reader&&next==Screen.Tutor||screen==Screen.Tutor&&next==Screen.Reader))stop()
         if(next==Screen.Tutor&&screen==Screen.Reader){if(reader.from!=Screen.Tutor)origin=reader.from}
         else if(next==Screen.Tutor&&screen!=Screen.Tutor)origin=screen
         screen=next;notice="";pulse=0
@@ -191,8 +194,10 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     }
     fun lesson(c:Enrollment){
         val d=c.day()
+        if(Ai.kind==AiKind.GEMMA){keySheet=true;return}
         updateDay(c.course.id,d)
         open(Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date))
+        villageBook(c)?.let{openBook(BookCard(it.id,it.page+1))}
     }
     private fun brief(s:Session):String{
         val row=book.classes.find{it.course.id==s.courseId}
@@ -221,6 +226,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     }
     fun send(turn:Turn=Turn("user",session.draft.trim(),session.photos),plan:Plan?=null,retrying:Boolean=false){
         val old=session
+        if(old.courseId.isNotEmpty()&&Ai.kind==AiKind.GEMMA){keySheet=true;return}
         if(busy||old.id.isBlank()||turn.text.isBlank()&&turn.photos.isEmpty())return
         val next=plan?:if(retrying)old.plan else old.plan?.revise(turn.text,data.subjects)
         val s=old.copy(plan=next,draft=turn.text,photos=turn.photos,partial="",retry=turn,issue="전송이 중단됐어요.",
@@ -249,7 +255,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
                     if(row.course.id!=s.courseId||d==null||result.receipt==null)row else {
                         val day=d.accept(result.receipt)
-                        if(day.done&&!d.done)pulse=5
+                        if(day.done&&!d.done){pulse=5;town.localDay(row.course.id,day)}
                         if(day.report.status=="review")pulse=6
                         row.save(day)
                     }

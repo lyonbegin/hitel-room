@@ -254,8 +254,8 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
             item{row(if(book.grade.isNotEmpty())ask("","문제집","한 권을 끝까지 풀고 싶어요",6) else course(6))}
             item{heading("새 학기를 한발 먼저","예시 보기"){pick("선행")}}
             item{grid(if(book.grade.isNotEmpty())listOf(ask("수학","선행","다음 학기 수학 미리보기",0),ask("영어","선행","새 교과서 영어 구문 익히기",13)) else listOf(13,23).map{course(it)})}
-            item{heading("친구와 함께 수강하기","공부방 보기"){vm.navigate(Screen.Together)}}
-            item{banner(10,"5명이 한 강좌를 나눠서","수강료는 함께, 진도는 각자"){vm.navigate(Screen.Together)}}
+
+
             if(book.grade.isEmpty()||book.grade.startsWith("고")){
                 item{heading("수능까지 한 걸음씩","예시 보기"){pick("수능")}}
                 item{Column{listOf(9,21).forEach{row(course(it))}}}

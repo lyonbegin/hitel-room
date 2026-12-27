@@ -577,7 +577,7 @@ class Reader(private val vm:TutorModel){
                     preparing=false;playing=true
                     // 고른 문장부터 듣고 싶으면 그 문장을 다루는 대사에서 시작한다
                     if(start==null&&line==0)focus?.at?.let{a->line=script.indexOfFirst{it.at>=a}.coerceAtLeast(0)}
-                    if(n+1<b.pages&&!cast(b.id,n+1).exists()){
+                    if(vm.session.courseId.isNotEmpty()&&n+1<b.pages&&!cast(b.id,n+1).exists()){
                         aheadPage=n+1
                         ahead=vm.viewModelScope.async{runCatching{script(b,n+1)}.getOrDefault(emptyList())}
                     }

@@ -203,6 +203,7 @@ private class PdfPages(file:File){
             IconButton({vm.openChat()}){Icon(Icons.Outlined.ChatBubbleOutline,"1:1 쌤 대화")}
         }
         // 족보는 풀기만 한다. 새 책을 만들지 않는다
+        VillageStrip(vm)
         if(r.book?.from!="exam")ViewSwitch(vm,r)
         HorizontalDivider(color=Color(0xFFE3E4E6))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged{view=it}
