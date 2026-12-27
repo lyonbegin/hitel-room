@@ -53,7 +53,7 @@ class MainActivity:ComponentActivity(){
                     else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
-                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else Home(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
+                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else VillageWorld(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
                             if(vm.screen!=Screen.Missions||!Cloud.on("mission"))WeekNav(vm)
                         }
                     }
