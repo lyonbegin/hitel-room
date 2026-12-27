@@ -20,7 +20,7 @@ data class Share(val id:String="",val code:String="",val name:String="",val cour
     val members:List<Friend> = emptyList(),val mons:List<TeamMon> = emptyList(),val lands:List<String> = emptyList())
 
 internal fun shown(code:String)=if(code.length==8)code.take(4)+"-"+code.drop(4) else code
-internal fun netWhy(e:Throwable)=when(e){is CloudError->if(e.code==404&&e.message=="없는 주소예요")"쌤 서버가 아직 이 기능을 하지 못해요." else e.message.orEmpty();is IOException->"인터넷 연결을 확인해 주세요.";else->"잠깐 문제가 생겼어요. 다시 해 주세요."}
+internal fun netWhy(e:Throwable)=when(e){is CloudError->if(e.code==404&&e.message=="없는 주소예요")"쌤 서버가 아직 이 기능을 하지 못해요." else e.message.orEmpty();is IOException->"인터넷 연결을 확인해 주세요.";else->{android.util.Log.w("SSAM","team ${e.javaClass.name} ${e.message} at ${e.stackTrace.take(4).joinToString(" < "){it.fileName+":"+it.lineNumber}}");"잠깐 문제가 생겼어요. 다시 해 주세요."}}
 
 /** 폰의 장부에서 바뀐 일을 모아 서버에 보내고, 서버가 센 장부를 받는다. 인터넷이 없으면 모아 두었다가 보낸다 */
 object TownCloud {

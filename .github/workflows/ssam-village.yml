@@ -157,17 +157,18 @@ jobs:
             adb shell wm density 320
             adb install -r apk/ssam.apk
             adb install -r -t apk/tests.apk
-            adb shell am instrument -w -r -e class com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee village.txt
             adb reverse tcp:3902 tcp:3902
             adb shell am instrument -w -r -e server http://127.0.0.1:3902 -e class com.hitel.ssam.TeamTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee team.txt
+            adb logcat -d -s SSAM:W AndroidRuntime:E | tail -60 > runtime.txt; grep -F 'OK (1 test)' team.txt
+            adb shell am instrument -w -r -e class com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee village.txt
             adb shell am instrument -w -r -e notClass com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
-            adb shell logcat -d -s AndroidRuntime:E SSAM:W chromium:I TestRunner:E | tail -300 > runtime.txt
+            adb shell logcat -d -s AndroidRuntime:E SSAM:W chromium:I TestRunner:E | tail -300 >> runtime.txt
             adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true
             grep -F 'OK (' village.txt && grep -F 'OK (1 test)' team.txt && grep -F 'OK (' test.txt
       - name: Show failing tests
         if: failure()
         run: |
-          for f in village.txt team.txt test.txt; do grep -hE -A3 "^[0-9]+\) |^Error in " $f | grep -vE "^--|INSTRUMENTATION" | cut -c1-300; grep -hoE "(Village|Team|Reader|Mission|Extras)Test.kt:[0-9]+" $f | sort -u; done | awk '!seen[$0]++' | head -10 | sed 's/^/::error::/'
+          grep -E 'SSAM|Runtime' runtime.txt | grep -v chromium | tail -4 | cut -c1-300 | sed 's/^/::error::/'; for f in village.txt team.txt test.txt; do grep -hE -A3 "^[0-9]+\) |^Error in " $f | grep -vE "^--|INSTRUMENTATION" | cut -c1-300; grep -hoE "(Village|Team|Reader|Mission|Extras)Test.kt:[0-9]+" $f | sort -u; done | awk '!seen[$0]++' | head -10 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
