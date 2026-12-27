@@ -71,6 +71,9 @@ class CloudTest {
         ui.waitUntil(30000){vm().screen==Screen.Reader&&vm().makeSheet};ui.onNodeWithTag("make-go").assertExists();capture("cl-make")
         assertNotNull(vm().reader.books.find{it.id==vm().explore.store.copies[doc.doc]})
         run{makeSheet=false;leaveBook()};ui.onNodeWithTag("store-detail").assertExists();ui.onNodeWithText("새 책 열기").assertExists()
+        // 보기는 받아 둔 파일을 다시 받지 않고 같은 리더에서 원본으로 연다
+        ui.onNodeWithTag("view-book").performClick();ui.waitUntil(10000){vm().screen==Screen.Reader};assertEquals("book",vm().reader.view);assertFalse(vm().makeSheet);capture("cl-view")
+        run{leaveBook()};ui.onNodeWithTag("store-detail").assertExists()
         // 받은 책은 나의 수업의 내 서재에 첫 페이지와 함께 있다
         run{openLearning("library")};ui.waitUntil(20000){ui.onAllNodesWithTag("first-page",true).fetchSemanticsNodes().isNotEmpty()};capture("cl-library")
         assertEquals("store",vm().reader.books.first().from);ui.onAllNodesWithTag("volume-Book").onFirst().performScrollTo().performClick();ui.waitUntil(10000){vm().screen==Screen.Reader};run{leaveBook()};ui.waitForIdle();assertEquals(Screen.Classes,vm().screen)

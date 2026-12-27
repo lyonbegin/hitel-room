@@ -210,10 +210,12 @@ class Store(private val app:Context){
 fun TutorModel.pdfOf(b:StoreBook)=explore.store.links[b.key]?.let{id->reader.books.find{it.id==id}}
 /** 내 PDF가 이어진 책이면 바로 만들기 창을 연다 */
 fun TutorModel.makeMine(pdf:MyBook){if(busy)return;openBook(BookCard(pdf.id,pdf.page+1));if(reader.book?.id==pdf.id){reader.showMade();if(Remake.made[pdf.id].orEmpty().none{!it.blank}&&Remake.waiting(pdf.id).isEmpty())makeSheet=true}}
-/** 서버의 자료를 받아 내 책으로 넣고 만들기를 연다. 한 번 받은 것은 다시 받지 않는다 */
-fun TutorModel.makeFrom(b:StoreBook,item:StoreItem){
+/** 내 책을 리더에서 원본 그대로 연다. 읽던 쪽부터 보인다 */
+fun TutorModel.viewMine(pdf:MyBook)=openBook(BookCard(pdf.id,pdf.page+1))
+/** 서버의 자료를 받아 내 책으로 넣고 then(만들기나 보기)으로 넘긴다. 한 번 받은 것은 다시 받지 않는다 */
+fun TutorModel.makeFrom(b:StoreBook,item:StoreItem,then:(MyBook)->Unit={makeMine(it)}){
     val s=explore.store
-    reader.books.find{it.id==s.copies[item.doc]}?.let{makeMine(it);return}
+    reader.books.find{it.id==s.copies[item.doc]}?.let{then(it);return}
     if(s.getting!=null)return
     s.getting=item.doc to 0
     viewModelScope.launch{
@@ -222,7 +224,7 @@ fun TutorModel.makeFrom(b:StoreBook,item:StoreItem){
             reader.import(Uri.fromFile(file),"store"){row->
                 file.delete();s.copied(item.doc,row.id)
                 // 받는 동안 다른 화면으로 갔으면 끌고 오지 않는다
-                if(screen==Screen.Explore&&explore.pages.lastOrNull()=="store-book:${b.id}")makeMine(row) else notice="'${row.title}'을 내 서재에 넣었어요."
+                if(screen==Screen.Explore&&explore.pages.lastOrNull()=="store-book:${b.id}")then(row) else notice="'${row.title}'을 내 서재에 넣었어요."
             }
         }catch(e:CancellationException){throw e}
         catch(e:CloudError){notice=e.message.orEmpty()}

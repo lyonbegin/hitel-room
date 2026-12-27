@@ -60,6 +60,10 @@ class StoreTest {
         ui.onNodeWithTag("make-mine").performClick();ui.onNodeWithTag("link-pick").assertExists();ui.onNodeWithText("나중에").performClick()
         val f=File(app.cacheDir,"내 문제집.pdf").also{f->val doc=PdfDocument();val p=doc.startPage(PdfDocument.PageInfo.Builder(420,594,1).create());p.canvas.drawText("1. x + 3 = 5를 풀어라.",40f,80f,Paint().apply{textSize=15f});doc.finishPage(p);f.outputStream().use(doc::writeTo);doc.close()}
         var row:MyBook?=null;ui.runOnUiThread{vm.reader.import(Uri.fromFile(f)){row=it;s.link(own,it.id)}};ui.waitUntil(20000){row!=null}
+        // 보기는 만들기 창 없이 같은 리더에서 원본을 연다
+        ui.onNodeWithTag("view-book").performClick();ui.waitUntil(5000){vm.screen==Screen.Reader}
+        assertEquals(row!!.id,vm.reader.book?.id);assertEquals("book",vm.reader.view);assertFalse(vm.makeSheet);capture("st-view")
+        ui.runOnUiThread{vm.leaveBook()};ui.onNodeWithTag("store-detail").assertExists()
         ui.onNodeWithText("새 책 열기").assertExists();ui.onNodeWithTag("make-mine").performClick()
         ui.waitUntil(5000){vm.screen==Screen.Reader};assertEquals("made",vm.reader.view);ui.onNodeWithTag("make-go").assertExists()
         ui.runOnUiThread{vm.makeSheet=false;vm.leaveBook()};ui.onNodeWithTag("store-detail").assertExists()
