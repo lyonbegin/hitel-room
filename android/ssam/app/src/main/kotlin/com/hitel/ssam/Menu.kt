@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.*
 @Composable private fun MainMenu(vm:TutorModel){
     val x=vm.explore
     fun close(){x.menu=false}
-    // 홈·나의 수업·1:1 쌤·함께·용돈미션은 하단 바에 있어서 여기에는 넣지 않는다
+    // 홈·나의 수업·1:1 쌤·용돈미션은 하단 바에 있어서 여기에는 넣지 않는다
     val places=listOf<Pair<String,()->Unit>>(
         "쌤 찾기" to {vm.enter(Filter())},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 서재" to {vm.openLearning("library")},"알림" to {vm.page("notifications")})
     // 체험 예시를 보는 동안의 메뉴
@@ -165,6 +165,10 @@ import androidx.compose.ui.unit.*
     if(vm.makeSheet&&vm.screen==Screen.Reader)MakeSheet(vm){vm.makeSheet=false}
     if(vm.gemmaSheet)GemmaSheet(vm){vm.gemmaSheet=false}
     if(vm.voiceGuide)VoiceGuide(vm)
+    if(Village.heartSheet)HeartSheet(vm)
+    if(vm.bindSheet)BindSheet(vm)
+    if(vm.explainSheet)ExplainSheet(vm)
+    if(vm.finished.isNotEmpty())FinishSheet(vm)
     x.material?.let{MaterialSheet(vm,it)}
     if(x.docSheet>=0)DocSheet(vm,x.docSheet)
     x.modal?.let{ClassSheet(vm,it)}

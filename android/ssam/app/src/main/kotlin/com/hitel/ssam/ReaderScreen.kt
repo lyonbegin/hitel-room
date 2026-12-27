@@ -92,6 +92,16 @@ private class PdfPages(file:File){
         if(image==null)CircularProgressIndicator(Modifier.align(Alignment.Center).size(26.dp),color=green,strokeWidth=2.dp)
         // 우리식으로 다시 쓴 곳에는 문장 끝에 주석 표시를 붙인다
         val wide=width*zoom;val high=wide*pages.ratios[n]
+        // 문제 번호 앞에 앉아 기다리는 몬. 맞힌 문제에는 표시를 남긴다
+        val vm=LocalReaderModel.current
+        val day=vm.lessonNow()?.second
+        val chances=remember(rows,day,Town.book,r.code){r.chances(vm,n)}
+        LaunchedEffect(chances.filter{it.kind>=0}.map{it.key}){val k=chances.filter{it.kind>=0}.map{it.key};if(k.isNotEmpty())Town.change{it.sit(k)}}
+        chances.forEach{c->
+            val q=rows.getOrNull(c.at)?.boxes?.firstOrNull()?:return@forEach
+            if(c.done)Icon(Icons.Outlined.CheckCircle,"맞힌 문제",Modifier.offset((wide*q[0]-20.dp).coerceAtLeast(0.dp),high*q[1]-1.dp).size(18.dp),tint=green)
+            else if(c.kind>=0)Box(Modifier.offset((wide*q[0]-40.dp).coerceAtLeast(0.dp),(high*q[1]-30.dp).coerceAtLeast(0.dp)).size(48.dp).clip(CircleShape).clickable{r.solve(c)}.testTag("mon${n}_${c.at}").semantics{contentDescription=monName(c.kind)+" 기다리는 문제"}){MonPic(c.kind,Modifier.fillMaxSize())}
+        }
         Remake.made[b.id].orEmpty().filter{it.page==n&&!it.blank}.forEach{m->
             val q=rows.getOrNull(m.core)?.boxes?.firstOrNull()?:listOf(.8f,.01f,.86f,.03f)
             Box(Modifier.offset((wide*q[2]+4.dp).coerceIn(0.dp,wide-46.dp),(high*q[1]-6.dp).coerceAtLeast(2.dp)).clip(CircleShape).background(Color(0xFFFFF0C2)).border(1.dp,Color(0xFFE2B93B),CircleShape).clickable{r.showMade(m)}.testTag("note${m.page}_${m.at}").padding(horizontal=9.dp,vertical=4.dp)){Text("해설",fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.Bold,color=Color(0xFF7A5B10))}
@@ -122,6 +132,7 @@ private class PdfPages(file:File){
             Row(verticalAlignment=Alignment.CenterVertically){
                 if(!friend)Buddy(when{r.hearing->7;live->2;r.playing->3;else->0},26)
                 Spacer(Modifier.width(4.dp))
+                r.met?.takeIf{b.kind==BubbleKind.Info}?.let{MonPic(it.kind,Modifier.size(54.dp).testTag("met"))}
                 Text(b.who,fontSize=13.sp,fontWeight=FontWeight.Bold,color=if(friend)Color(0xFF7A5B10) else green)
                 Spacer(Modifier.width(14.dp))
                 if(!live&&!r.hearing&&!r.playing&&b.kind!=BubbleKind.Menu&&b.kind!=BubbleKind.Info)Icon(Icons.Outlined.VolumeUp,"다시 듣기",Modifier.size(32.dp).clip(CircleShape).clickable{r.repeat()}.padding(7.dp),tint=green)
@@ -133,12 +144,14 @@ private class PdfPages(file:File){
             }},Modifier.padding(end=6.dp,bottom=5.dp),fontSize=16.sp,lineHeight=23.sp)
             Text(words,Modifier.padding(end=6.dp).then(if(open)Modifier.heightIn(max=210.dp).verticalScroll(rememberScrollState()) else Modifier),fontSize=15.sp,lineHeight=22.sp,color=ink,
                 maxLines=if(open)Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis,onTextLayout={if(!open)cut=it.hasVisualOverflow})
+            r.solving?.takeIf{b.kind==BubbleKind.Solve}?.let{SolvePart(vm,r,it)}
             if(!live&&!r.hearing){
                 FlowRow(Modifier.padding(top=8.dp,end=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     if(cut&&!open)Act("더 보기"){open=true}
                     if(b.kind==BubbleKind.Menu){
                         val s=r.focus
-                        if(s!=null&&r.book?.from!="exam")Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",true){r.remakeHere()}
+                        r.chanceAt(vm,s)?.takeIf{!it.done}?.let{c->Act("답 내기","solve",true){r.solve(c)}}
+                        if(s!=null&&r.book?.from!="exam")Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",r.chanceAt(vm,s)==null){r.remakeHere()}
                         Act("무슨 뜻이에요?","meaning"){r.ask("이 문장은 무슨 뜻이에요?")}
                         Act("읽어 주기"){vm.withVoice{r.read(s)}}
                         Act("따라 말하기"){mic{r.practice()}}
@@ -150,6 +163,8 @@ private class PdfPages(file:File){
                         if("AI 설정" in vm.session.issue)Act("AI 설정"){vm.keySheet=true}
                         if(vm.session.issue.isNotEmpty()&&b.mine.isNotBlank())Act("다시 시도",strong=true){r.ask(b.mine)}
                         else Act("대답하기","answer",true){mic{r.talk()}}
+                        r.chanceAt(vm,r.focus)?.takeIf{!it.done&&vm.session.issue.isEmpty()}?.let{c->Act("답 내기","solve",true){r.solve(c)}}
+                        if("하트" in vm.session.issue)Act("내 하트"){Village.heartSheet=true}
                         b.jump?.takeIf{it.page>0}?.let{c->Act("${c.page}쪽 보기","jump"){vm.openBook(c)}}
                     }
                     if(!r.playing&&!r.preparing&&r.canResume)Act(if(r.mode=="listen")"이어 듣기" else "이어 읽기","resume"){vm.withVoice{r.carryOn()}}
@@ -159,7 +174,9 @@ private class PdfPages(file:File){
     }
 }
 
-@Composable fun ReaderScreen(vm:TutorModel){
+private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
+@Composable fun ReaderScreen(vm:TutorModel)=CompositionLocalProvider(LocalReaderModel provides vm){ReaderBody(vm)}
+@Composable private fun ReaderBody(vm:TutorModel){
     val r=vm.reader
     val b=r.book?:return
     val ctx=LocalContext.current
@@ -202,6 +219,7 @@ private class PdfPages(file:File){
             IconButton({r.pausePlay();vm.voiceSetup=true}){Icon(Icons.Outlined.RecordVoiceOver,"음성 설정")}
             IconButton({vm.openChat()}){Icon(Icons.Outlined.ChatBubbleOutline,"1:1 쌤 대화")}
         }
+        LessonBand(vm,r)
         // 족보는 풀기만 한다. 새 책을 만들지 않는다
         if(r.book?.from!="exam")ViewSwitch(vm,r)
         HorizontalDivider(color=Color(0xFFE3E4E6))

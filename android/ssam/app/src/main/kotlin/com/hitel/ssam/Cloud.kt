@@ -138,8 +138,8 @@ object Cloud {
 
 /** 한 폰을 여러 계정이 써도 기록이 섞이지 않게, 로그인한 사람의 기록만 제자리에 두고 나머지는 따로 치워 둔다 */
 object People {
-    private val names=listOf("ssam","ssam_extra","ssam_store","ssam_reader","ssam_remake","ssam_ai","ssam_secret","ssam_sync")
-    private val folders=listOf("books","photos")
+    private val names=listOf("ssam","ssam_extra","ssam_store","ssam_reader","ssam_remake","ssam_ai","ssam_secret","ssam_sync","ssam_village")
+    private val folders=listOf("books","photos","village")
     private fun prefs(c:Context)=c.getSharedPreferences("ssam_account",0)
     private fun spot(c:Context,who:String)=File(c.filesDir,"people/"+who.ifEmpty{"guest"})
     fun owner(c:Context)=prefs(c).getString("owner","").orEmpty()

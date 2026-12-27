@@ -17,7 +17,7 @@ import kotlin.concurrent.thread
 class StoreTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
     @get:Rule(order=0) val cleanup=object:ExternalResource(){
-        fun clear(){listOf("ssam","ssam_extra","ssam_reader","ssam_remake","ssam_store").forEach{app.getSharedPreferences(it,0).edit().clear().commit()};File(app.filesDir,"books").deleteRecursively();File(app.filesDir,"store").deleteRecursively()}
+        fun clear(){listOf("ssam","ssam_village","ssam_extra","ssam_reader","ssam_remake","ssam_store").forEach{app.getSharedPreferences(it,0).edit().clear().commit()};File(app.filesDir,"books").deleteRecursively();File(app.filesDir,"store").deleteRecursively()}
         private val base=Cloud.base
         override fun before(){clear();Cloud.base=""}
         override fun after(){clear();Cloud.base=base}

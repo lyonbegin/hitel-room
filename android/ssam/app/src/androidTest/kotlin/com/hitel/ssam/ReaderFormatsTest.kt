@@ -20,7 +20,7 @@ class ReaderFormatsTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
     @get:Rule(order=0) val cleanup=object:ExternalResource(){
         fun clear(){
-            listOf("ssam","ssam_extra","ssam_reader").forEach{app.getSharedPreferences(it,0).edit().clear().commit()}
+            listOf("ssam","ssam_village","ssam_extra","ssam_reader").forEach{app.getSharedPreferences(it,0).edit().clear().commit()}
             File(app.filesDir,"books").deleteRecursively()
         }
         override fun before(){clear()}

@@ -9,7 +9,7 @@ import java.io.File
 
 enum class Screen { Home, Classes, Tutor, Together, Missions, Explore, Reader }
 class TutorModel(app:Application):AndroidViewModel(app) {
-    init{Cloud.init(app)}
+    init{Cloud.init(app);Town.load(app)}
     /** 다른 계정으로 바뀌어 더는 쓰지 않는 화면 자료. 폰에 다시 적지 않는다 */
     var gone=false
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
@@ -27,7 +27,10 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val b=reader.books.find{it.id==c.book}?:return
         if(busy)return
         if(screen!=Screen.Reader)reader.from=screen
-        if(screen!=Screen.Tutor&&screen!=Screen.Reader){
+        // 수업에 묶은 책은 오늘 수업의 대화로 이어 간다. 그래야 진도가 남고 몬을 만난다
+        val mine=if(screen==Screen.Tutor||screen==Screen.Reader)null else book.classes.find{it.bookId==b.id}
+        if(mine!=null)enter(mine)
+        else if(screen!=Screen.Tutor&&screen!=Screen.Reader){
             val id="book-"+b.id
             val s=book.sessions.find{it.id==id}?:Session(id,b.title)
             record(book.copy(current=id,sessions=listOf(s)+book.sessions.filterNot{it.id==id}))
@@ -67,6 +70,13 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         record(book.copy(classes=listOf(row)+book.classes))
         return row
     }
+    fun addClass(e:Enrollment){record(book.copy(classes=listOf(e)+book.classes.filterNot{it.course.id==e.course.id}))}
+    fun updateClass(id:String,fast:Boolean=false,f:(Enrollment)->Enrollment){record(book.copy(classes=book.classes.map{if(it.course.id==id)f(it) else it}),fast)}
+    /** 마친 수업 결과를 보여 줄 대화 번호 */
+    var finished by mutableStateOf("")
+    var explainSheet by mutableStateOf(false)
+    var bindSheet by mutableStateOf(false)
+    var binding=""
     fun removeCourse(id:String){record(book.copy(classes=book.classes.filterNot{it.course.id==id}))}
     fun startCourse(c:KCourse){learnGroup=0;learn="teacher\n"+c.id;val row=addCatalog(c);lesson(row)}
     fun askAbout(course:String,topic:String){open(Session(name=course,draft="$course 과정의 '$topic' 부분을 질문할게요. "))}
@@ -122,12 +132,16 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     private var serial=0
     fun save(){if(!gone)storage.edit().putString("study",json.toJson(book)).apply()}
     private fun record(state:Notebook,fast:Boolean=false){
+        val classes=book.classes!==state.classes
         book=state;saving?.cancel()
+        if(classes)settle()
         if(fast)saving=viewModelScope.launch{delay(350);save()} else save()
         Sync.soon(this)
     }
     /** 다른 폰에서 온 기록을 받아들인다 */
-    fun take(change:(Notebook)->Notebook){book=change(book);save()}
+    fun take(change:(Notebook)->Notebook){book=change(book);save();settle()}
+    /** 수업마다 마을 하나 */
+    fun settle(){if(!gone)Town.change{it.settle(book.classes.map{c->c.course.id to c.course.name})}}
     fun change(s:Session,fast:Boolean=false){
         if(s.id!=book.current)return
         record(book.copy(sessions=book.sessions.map{if(it.id==s.id)s else it}),fast)
@@ -144,7 +158,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun configure(school:String,grade:String){record(book.copy(school=school,grade=grade))}
     fun setEffort(index:Int){record(book.copy(effort=index))}
     fun navigate(next:Screen){
-        stop()
+        // 책과 대화를 오갈 때는 받던 답을 끝까지 받는다
+        if(!(screen==Screen.Reader&&next==Screen.Tutor||screen==Screen.Tutor&&next==Screen.Reader))stop()
         if(next==Screen.Tutor&&screen==Screen.Reader){if(reader.from!=Screen.Tutor)origin=reader.from}
         else if(next==Screen.Tutor&&screen!=Screen.Tutor)origin=screen
         screen=next;notice="";pulse=0
@@ -189,10 +204,19 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun updateDay(id:String,d:Day){
         record(book.copy(classes=book.classes.map{if(it.course.id==id)it.save(d) else it}))
     }
-    fun lesson(c:Enrollment){
+    /** 화면을 옮기지 않고 오늘 수업의 대화를 고른다 */
+    private fun enter(c:Enrollment){
+        val d=c.day();updateDay(c.course.id,d)
+        val s=book.sessions.find{it.id==d.thread}?:Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date)
+        record(book.copy(current=s.id,sessions=listOf(s)+book.sessions.filterNot{it.id==s.id}))
+    }
+    /** 오늘 수업. 묶어 둔 책이 있으면 이어서 볼 쪽을 바로 편다 */
+    fun lesson(c:Enrollment,page:Int=c.bookPage,quote:String=""){
         val d=c.day()
         updateDay(c.course.id,d)
         open(Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date))
+        val b=c.bookId?.let{id->reader.books.find{it.id==id}}?:return
+        openBook(BookCard(b.id,page+1,quote));reader.hello()
     }
     private fun brief(s:Session):String{
         val row=book.classes.find{it.course.id==s.courseId}
@@ -202,7 +226,13 @@ class TutorModel(app:Application):AndroidViewModel(app) {
             (if(style.isEmpty())"" else " 수업 방식은 '$style'입니다.")+(if(row==null)"" else "\n수업: "+row.course.name+(if(goal.isEmpty())"" else " · 오늘의 목표: $goal"))+
             (if(screen==Screen.Reader)reader.rules("").take(3500) else "")
     }
-    private fun instructions(s:Session,turn:Turn)=lessonRules(s)+reader.rules(turn.text+" "+(book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.goal.orEmpty()))
+    /** 앱이 센 마을 소식 한 줄. 수업의 첫 답에서만 꺼내게 한다 */
+    private fun village(s:Session):String{
+        if(s.courseId.isEmpty()||s.turns.isNotEmpty())return ""
+        val n=Town.news(s.courseId);if(n.isEmpty())return ""
+        return "\n마을 소식(앱이 센 것): $n. 이번 답에서 한 문장으로만 반갑게 전하고 바로 공부로 넘어가세요. 여기 없는 일은 지어내지 말고, 몬이나 하트를 주겠다고 약속하지 마세요."
+    }
+    private fun instructions(s:Session,turn:Turn)=lessonRules(s)+village(s)+reader.rules(turn.text+" "+(book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.goal.orEmpty()))
     private fun lessonRules(s:Session):String {
         val p=s.plan
         val row=book.classes.find{it.course.id==s.courseId}
@@ -225,6 +255,9 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val next=plan?:if(retrying)old.plan else old.plan?.revise(turn.text,data.subjects)
         val s=old.copy(plan=next,draft=turn.text,photos=turn.photos,partial="",retry=turn,issue="전송이 중단됐어요.",
             name=if(old.name=="자유 질문"&&old.turns.isEmpty())turn.text.take(24).ifEmpty{"사진 질문"} else old.name)
+        val gate=heartGate(next!=null)
+        if(gate.isNotEmpty()){change(s.copy(issue=gate));return}
+        val lesson=lessonKey
         change(s);busy=true;pulse=0
         val backend=injected?:tutor()
         val attempt=++serial
@@ -255,6 +288,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 record(book.copy(classes=classes,sessions=book.sessions.map{if(it.id==s.id)completed else it}))
+                heartPaid(next!=null,lesson,s.name)
+                if(lesson.isNotEmpty())finishIfDone(s.courseId,lesson)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
                 if(active())change(session.copy(issue=if(e is TutorError)e.message.orEmpty() else "응답을 받지 못했어요. 연결을 확인해 주세요."))

@@ -128,20 +128,22 @@ object Remake {
                     catch(e:GemmaDown){set(j,"wait");problem=e.message.orEmpty();paused=true;keep()}
                     catch(e:Exception){android.util.Log.w("SSAM","remake",e);set(j,"fail",if(e is TutorError)e.message.orEmpty() else "이 쪽은 만들지 못했어요.")}
                     // 뜨거울 때는 쪽 사이에 쉬어 간다
-                    if(heat()>=PowerManager.THERMAL_STATUS_MODERATE){status="폰을 식히는 중이에요.";delay(20_000)}
+                    if(heat(app)>=PowerManager.THERMAL_STATUS_MODERATE){status="폰을 식히는 중이에요.";delay(20_000)}
                 }
             }finally{running=false;if(!paused)status="";GemmaEngine.close()}
         }.also{it.invokeOnCompletion{scope.launch{yield();if(!paused&&job?.isActive!=true&&queue.any{it.state=="wait"})wake(app)}}}
     }
-    private fun heat()=if(Build.VERSION.SDK_INT>=29)app.getSystemService(PowerManager::class.java).currentThermalStatus else 0
-    private fun rest():String?{
+    private fun heat(app:Context)=if(Build.VERSION.SDK_INT>=29)app.getSystemService(PowerManager::class.java).currentThermalStatus else 0
+    private fun rest():String?=tired(app,charging)
+    /** 배터리가 적거나 폰이 뜨거워 쉬어야 하는 까닭. 마을도 같은 규칙을 쓴다 */
+    internal fun tired(app:Context,charging:Boolean):String?{
         val b=app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val plugged=(b?.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)?:0)!=0
         val left=b?.let{it.getIntExtra(BatteryManager.EXTRA_LEVEL,100)*100/it.getIntExtra(BatteryManager.EXTRA_SCALE,100).coerceAtLeast(1)}?:100
         return when{
             charging&&!plugged->"충전기를 꽂으면 이어서 만들어요."
             left<15&&!plugged->"배터리가 적어서 쉬고 있어요. 충전하면 이어서 만들어요."
-            heat()>=PowerManager.THERMAL_STATUS_SEVERE->"폰이 뜨거워서 쉬고 있어요."
+            heat(app)>=PowerManager.THERMAL_STATUS_SEVERE->"폰이 뜨거워서 쉬고 있어요."
             else->null
         }
     }
@@ -183,6 +185,8 @@ object Remake {
         val low=maxOf(boxes.maxOf{it[3]},minOf(below?:1f,boxes.maxOf{it[3]}+.3f))
         return RectF(side.first,(top-.012f).coerceAtLeast(0f),side.second,(low+.004f).coerceAtMost(1f))
     }
+    /** 문제 부분만 잘라 낸 사진. 리더에서 쌤에게 물을 때와 채점할 때 쓴다 */
+    internal suspend fun snip(book:String,page:Int,all:List<Phrase>,span:IntRange)=photo(book,page,area(all,span))
     private suspend fun ask(q:GemmaAsk)=GemmaEngine.ask(app,q)
 
     private suspend fun make(j:MakeJob){

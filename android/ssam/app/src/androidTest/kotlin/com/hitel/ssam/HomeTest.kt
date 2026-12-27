@@ -16,6 +16,7 @@ class HomeTest {
             val app=InstrumentationRegistry.getInstrumentation().targetContext
             app.getSharedPreferences("ssam",0).edit().clear().commit()
             app.getSharedPreferences("ssam_extra",0).edit().clear().commit()
+            app.getSharedPreferences("ssam_village",0).edit().clear().commit()
         }
     }
     @get:Rule(order=1) val ui=createAndroidComposeRule<MainActivity>()
@@ -27,17 +28,16 @@ class HomeTest {
     private fun scroll(text:String)=ui.onNodeWithTag("home").performScrollToNode(hasText(text))
     @Test fun homeMatchesWebSections(){
         ui.runOnUiThread{ui.activity.model.navigate(Screen.Home)}
-        listOf("홈","나의 수업","1:1 쌤","함께","용돈미션").forEachIndexed{i,label->ui.onNodeWithTag("nav$i").assertTextEquals(label)}
+        listOf("홈","나의 수업","1:1 쌤","용돈미션").forEachIndexed{i,label->ui.onNodeWithTag("nav$i").assertTextEquals(label)}
         capture("web-home-1")
         listOf("지금 내게 필요한 공부","내 문제집 그대로","새 학기를 한발 먼저").forEach{scroll(it)}
         capture("web-home-2")
-        listOf("친구와 함께 수강하기","수능까지 한 걸음씩","이번 주 용돈미션").forEach{scroll(it)}
+        listOf("수능까지 한 걸음씩","이번 주 용돈미션").forEach{scroll(it)}
         capture("web-home-3")
         scroll("공부 목적별로 찾기");scroll("체험 예시 불러오기")
         capture("web-home-4")
         ui.activity.getSharedPreferences("ssam_extra",0).edit().clear().commit()
-        // 함께 탭은 이어지는 공간 AI 앱을 연다. 없으면 안내만 하고 보던 화면에 머문다. 보관한 공부방은 화면으로만 확인한다
-        ui.onNodeWithTag("nav3").performClick();ui.runOnIdle{org.junit.Assert.assertEquals(Screen.Home,ui.activity.model.screen)}
+        // 함께는 메뉴에서 빠졌다. 보관한 공부방은 화면으로만 확인한다
         ui.runOnUiThread{ui.activity.model.navigate(Screen.Together)};ui.onNodeWithText("방 찾기").assertExists();capture("nav-together")
         ui.onNodeWithText("공부방 초기화").performScrollTo();capture("nav-together-end")
         ui.onNodeWithText("공부방 만들기").performScrollTo().performClick();capture("tg-create");ui.onNodeWithContentDescription("닫기").performClick()
@@ -49,7 +49,7 @@ class HomeTest {
         ui.onNodeWithTag("tab0").performScrollTo().performClick()
         ui.onNodeWithText("파이썬 알고리즘").performScrollTo()
         ui.activity.getSharedPreferences("ssam_extra",0).edit().clear().commit()
-        ui.onNodeWithTag("nav4").performClick();ui.onNodeWithText("부모님 페이지",substring=true).assertExists()
+        ui.onNodeWithTag("nav3").performClick();ui.onNodeWithText("부모님 페이지",substring=true).assertExists()
         capture("wm-new")
         fun help()=ui.onNodeWithContentDescription("도움말과 목업 안내").performClick()
         fun demo(n:Int){help();ui.onNodeWithText("상황별 보기").performScrollTo().performClick();ui.onNodeWithText(Week.labels[n-1]).performScrollTo().performClick()}
@@ -81,7 +81,7 @@ class HomeTest {
         ui.onNodeWithTag("lh0").performScrollTo().performClick();capture("lh-today")
         ui.onNodeWithTag("lh4").performScrollTo().performClick();ui.onNodeWithTag("library-add").assertExists();capture("lh-library")
         ui.onNodeWithTag("lh2").performScrollTo().performClick();capture("lh-myplan")
-        ui.onNodeWithTag("nav1").performClick();ui.onNodeWithTag("nav0").performClick()
+        ui.onNodeWithTag("nav1").performClick();ui.runOnUiThread{ui.activity.model.page("new-village")}
         scroll("추천 기준");ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
     }
 }

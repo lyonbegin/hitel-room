@@ -16,6 +16,7 @@ class ExploreTest {
             val app=InstrumentationRegistry.getInstrumentation().targetContext
             app.getSharedPreferences("ssam",0).edit().clear().commit()
             app.getSharedPreferences("ssam_extra",0).edit().clear().commit()
+            app.getSharedPreferences("ssam_village",0).edit().clear().commit()
         }
         override fun before(){clear()}
         override fun after(){clear()}

@@ -34,4 +34,22 @@ class RealGemmaTest {
         Thread.sleep(1500);InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().let{b->File(out,"real.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}}
         assertEquals(2,made.size);assertEquals("ok",made[0].proof)
     }
+    /** 진짜 Gemma가 몬의 물음에 번호로 답하는지, 한 번에 얼마나 걸리는지 본다 */
+    @Test fun villagersChooseWithTheRealModel(){
+        Assume.assumeTrue("no model",InstrumentationRegistry.getArguments().getString("gemma")=="yes")
+        val offer=Gemma.offers[0]
+        if(Gemma.file(app,offer).length()!=offer.bytes){
+            val pipe=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cat /data/local/tmp/"+offer.file)
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(pipe).use{i->Gemma.file(app,offer).outputStream().use{i.copyTo(it,1 shl 20)}}
+        }
+        val vm=ui.activity.model
+        ui.runOnUiThread{Remake.init(app);Gemma.check(app);vm.addCourse(0);vm.navigate(Screen.Home)};assertEquals(offer,Gemma.now())
+        ui.waitUntil(60000){Village.ready}
+        val from=System.currentTimeMillis()
+        ui.waitUntil(1200000){VillageMind.count>=12||Village.rest.isNotEmpty()&&System.currentTimeMillis()-from>240000}
+        val out=ui.activity.getExternalFilesDir(null)
+        File(out,"village-real.txt").writeText("gpu=${GemmaEngine.gpu} 쉬는 까닭=${Village.rest} 고른 수=${VillageMind.count}\n"+VillageMind.log.joinToString("\n"))
+        InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().let{b->File(out,"village-real.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}}
+        assertTrue(VillageMind.count>=12)
+    }
 }

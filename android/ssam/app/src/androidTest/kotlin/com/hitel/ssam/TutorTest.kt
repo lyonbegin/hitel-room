@@ -66,6 +66,8 @@ class TutorTest {
         ui.onNodeWithTag("retry").performClick()
         ui.waitUntil(10000){!vm.busy}
         ui.runOnIdle{assertTrue(vm.book.classes.single().day().done);assertEquals(2,vm.session.turns.size)}
+        // 수업을 마치면 결과 한 장이 뜨고 마을 땅이 넓어진다
+        ui.runOnIdle{assertEquals(1,Town.book.lands.size);vm.finished=""}
         capture("lesson")
         ui.onNodeWithText("힌트").performClick()
         ui.waitUntil(10000){count.get()==4&&!vm.busy}

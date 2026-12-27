@@ -12,13 +12,13 @@ android {
         applicationId = "com.hitel.ssam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.11.3"
-        // -PssamSide=link이면 기존 쌤과 나란히 설치되는 연동 시험용 앱으로 만든다
-        val side = providers.gradleProperty("ssamSide").orNull == "link"
-        if (side) applicationIdSuffix = ".link"
-        manifestPlaceholders["appLabel"] = if (side) "쌤 연동" else "쌤"
-        ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a","x86_64") }
+        versionCode = 24
+        versionName = "0.12.0"
+        // -PssamSide=link이면 연동 시험용, village이면 마을 시험용으로 기존 쌤과 나란히 설치되는 앱을 만든다
+        val side = providers.gradleProperty("ssamSide").orNull
+        if (side != null) applicationIdSuffix = ".$side"
+        manifestPlaceholders["appLabel"] = when (side) { "link" -> "쌤 연동"; "village" -> "쌤 마을"; else -> "쌤" }
+        ndk { abiFilters += providers.gradleProperty("ssamAbi").orNull?.split(",") ?: listOf("arm64-v8a","armeabi-v7a","x86_64") }
         testInstrumentationRunner = "com.hitel.ssam.SsamRunner"
     }
     compileOptions {

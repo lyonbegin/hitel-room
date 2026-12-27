@@ -252,7 +252,6 @@ private fun termName(v:String)=when(v){"전체"->v;"1"->"1학기";"2"->"2학기"
                     if(mine!=null)drop=true else{vm.addCatalog(c,chosen?.shown().orEmpty());if(chosen!=null)x.kept=x.kept.copy(books=x.kept.books+(c.id to chosen.id));vm.openTeacher(c.id)}
                 }
                 BoxBtn("1:1 쌤에게 질문",solid=true,weight=500){ask(chosen?.shown()?:c.focus)}
-                BoxBtn("함께 수강하기",color=Color(0xFF333333),weight=500){vm.together(c,chosen?.shown().orEmpty())}
             }
         }}
         item{Section("${durationWeeks(c)}주 학습 계획"){

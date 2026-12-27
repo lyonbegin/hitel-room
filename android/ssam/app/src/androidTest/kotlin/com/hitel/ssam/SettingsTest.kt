@@ -14,7 +14,7 @@ import java.io.File
 class SettingsTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
     @get:Rule(order=0) val cleanup=object:ExternalResource(){
-        fun clear(){listOf("ssam","ssam_extra","ssam_ai","ssam_remake").forEach{app.getSharedPreferences(it,0).edit().clear().commit()}}
+        fun clear(){listOf("ssam","ssam_village","ssam_extra","ssam_ai","ssam_remake").forEach{app.getSharedPreferences(it,0).edit().clear().commit()}}
         override fun before(){clear()}
         override fun after(){clear()}
     }
@@ -31,7 +31,7 @@ class SettingsTest {
 
     @Test fun menuIsOnlyOnFirstScreens(){
         for((go,name) in listOf<Pair<TutorModel.()->Unit,String>>({t:TutorModel->t.navigate(Screen.Home)} to "home",{t:TutorModel->t.openClasses()} to "classes",{t:TutorModel->t.navigate(Screen.Together)} to "together",{t:TutorModel->t.openMission()} to "mission")){
-            run(go);menus(1);backs(0);for(i in 0..4)ui.onNodeWithTag("nav$i").assertExists();capture("bar-$name")
+            run(go);menus(1);backs(0);for(i in 0..3)ui.onNodeWithTag("nav$i").assertExists();capture("bar-$name")
         }
         for(p in listOf("academies","books","store-likes","school","my-books","notifications","settings","settings-ai")){
             run{navigate(Screen.Home);page(p)};menus(0);backs(1);ui.onNodeWithTag("nav0").assertExists();capture("bar-$p")

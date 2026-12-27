@@ -1,0 +1,166 @@
+name: SSAM village
+on:
+  push:
+    branches: [feature/ssam-village-20261228]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ssam-village-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+          cache-read-only: false
+      # 빌드마다 같은 시험용 열쇠를 써서, 새 판을 덮어 설치해도 책과 마을이 남게 한다
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ssam-village-test-key-1
+      - name: Run the village without a screen, reopening it from its save every day
+        working-directory: android/ssam/village
+        run: |
+          node run.cjs 8 5
+          node run.cjs 8 23
+      - name: Compile with offline tests
+        working-directory: android/ssam
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
+          gradle --no-daemon --build-cache --console=plain :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ssam.apk
+          cp app/build/outputs/apk/androidTest/debug/*.apk dist/tests.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ssam-village-emulator-apk
+          path: android/ssam/dist
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-village-unit
+          path: android/ssam/app/build/test-results/
+      # 폰에 설치하는 앱. 기존 쌤과 나란히 설치된다
+      - name: Build the phone app
+        working-directory: android/ssam
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --build-cache --console=plain -PssamSide=village -PssamAbi=arm64-v8a :app:assembleDebug
+          mkdir -p village-apk
+          cp app/build/outputs/apk/debug/app-debug.apk village-apk/ssam-village.apk
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          "$sdk/apksigner" verify --print-certs village-apk/ssam-village.apk | head -4
+          "$sdk/aapt" dump badging village-apk/ssam-village.apk | head -n 4
+          ls -l village-apk; sha256sum village-apk/*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          path: android/ssam/village-apk/ssam-village.apk
+          archive: false
+          retention-days: 30
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ssam-village-emulator-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p screenshots
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          ram-size: 4096M
+          disk-size: 6G
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            adb install -r apk/ssam.apk
+            adb install -r -t apk/tests.apk
+            adb shell am instrument -w -r -e class com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee village.txt
+            adb shell am instrument -w -r -e notClass com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
+            adb shell logcat -d -s AndroidRuntime:E SSAM:W chromium:I TestRunner:E | tail -300 > runtime.txt
+            adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true
+            grep -F 'OK (' village.txt && grep -F 'OK (' test.txt
+      - name: Show failing tests
+        if: failure()
+        run: |
+          grep -E "Error in |Error:|Exception:|Tests run" village.txt test.txt | head -9 | sed 's/^/::error::/'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-village-emulator
+          path: |
+            village.txt
+            test.txt
+            runtime.txt
+            screenshots
+  # 진짜 Gemma 4 E2B로 몬이 고르는지, 얼마나 걸리는지 본다. 가상 폰이라 그래픽 칩 없이 돈다
+  gemma:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ssam-village-emulator-apk
+          path: apk
+      - name: Enable KVM and get the model
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          mkdir -p out
+          curl -fsSL --retry 3 -o gemma-4-E2B-it.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          ram-size: 9216M
+          disk-size: 14G
+          cores: 4
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            adb install -r apk/ssam.apk
+            adb install -r -t apk/tests.apk
+            adb push gemma-4-E2B-it.litertlm /data/local/tmp/
+            adb shell "am instrument -w -r -e gemma yes -e class com.hitel.ssam.RealGemmaTest#villagersChooseWithTheRealModel com.hitel.ssam.test/com.hitel.ssam.SsamRunner" | tee test.txt
+            adb shell logcat -d -s SSAM:V AndroidRuntime:E DEBUG:F libc:F TestRunner:E | tail -300 > out/runtime.txt
+            adb pull /sdcard/Android/data/com.hitel.ssam/files/village-real.txt out/ || true
+            adb pull /sdcard/Android/data/com.hitel.ssam/files/village-real.png out/ || true
+            grep -F 'OK (' test.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ssam-village-gemma
+          path: |
+            test.txt
+            out

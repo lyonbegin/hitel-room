@@ -17,7 +17,7 @@ enum class AiKind(val id:String,val title:String,val detail:String,val model:Str
     OPENAI("openai","내 OpenAI","내 API 키로 써요.","gpt-6-luna",true,"sk-"),
     CLAUDE("claude","내 Claude","내 API 키로 써요.","claude-sonnet-5-6",true,"sk-ant-"),
     GEMINI("gemini","내 Gemini","내 API 키로 써요.","gemini-3.8-flash",true),
-    GEMMA("gemma","폰 안의 Gemma","인터넷 없이 써요. 답이 짧고, 수업 진도는 기록하지 않아요.")
+    GEMMA("gemma","폰 안의 Gemma","마을의 몬과 새 책 만들기에 써요.")
 }
 fun aiKeyFits(k:AiKind,key:String)=key.length>=20&&key.none{it.isWhitespace()}&&key.startsWith(k.prefix)&&!(k!=AiKind.CLAUDE&&key.startsWith("sk-ant-"))
 
@@ -29,7 +29,8 @@ object Ai {
     fun check(c:Context){
         val kept=prefs(c).getString("kind",null)
         // 예전 버전에서 넣어 둔 OpenAI 키는 그대로 이어서 쓴다
-        kind=AiKind.entries.find{it.id==kept}?:if(DeviceKey.load(c).isNotEmpty())AiKind.OPENAI else AiKind.BASE
+        // 1:1 쌤은 API로만 대화한다. 예전에 폰 안의 Gemma를 골랐던 사람은 기본 AI로 돌아온다
+        kind=AiKind.entries.find{it.id==kept&&it!=AiKind.GEMMA}?:if(DeviceKey.load(c).isNotEmpty())AiKind.OPENAI else AiKind.BASE
         for(k in AiKind.entries)if(k.cloud)picked[k]=prefs(c).getString("model-"+k.id,"").orEmpty()
     }
     fun choose(c:Context,k:AiKind){kind=k;prefs(c).edit().putString("kind",k.id).commit()}

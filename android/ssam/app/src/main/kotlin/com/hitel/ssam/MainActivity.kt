@@ -43,6 +43,7 @@ class MainActivity:ComponentActivity(){
         Cloud.init(this)
         // 앱이 꺼지기 전에 맡겨 둔 새 책 만들기를 이어 간다
         Remake.wake(this)
+        Village.attach(this,model);model.settle()
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){
@@ -53,22 +54,24 @@ class MainActivity:ComponentActivity(){
                     else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
-                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else Home(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
+                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else if(Town.book.villages.isEmpty())Home(vm) else World(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
                             if(vm.screen!=Screen.Missions||!Cloud.on("mission"))WeekNav(vm)
                         }
                     }
                     Overlays(vm)
+                    BackHandler(vm.screen==Screen.Home&&Town.book.villages.isNotEmpty()&&!vm.explore.example){Village.back{if(!it)finish()}}
                     ReminderClock(vm)
                     CloudGate(vm)
                 }
             }
         }
     }
-    override fun onStop(){if(!model.reader.active)model.reader.pause();model.save();if(!model.gone)Sync.now(model);super.onStop()}
+    override fun onStart(){super.onStart();Village.awake()}
+    override fun onStop(){Village.sleep();if(!model.reader.active)model.reader.pause();model.save();if(!model.gone)Sync.now(model);super.onStop()}
     /** 로그인·로그아웃으로 주인이 바뀌면 폰의 기록을 갈아 끼우고 화면을 새로 연다 */
     fun switchTo(who:String){
         val old=model
-        old.save();old.gone=true;Remake.reset()
+        old.save();old.gone=true;Remake.reset();Village.leave()
         viewModelStore.clear()
         People.swap(applicationContext,who)
         recreate()

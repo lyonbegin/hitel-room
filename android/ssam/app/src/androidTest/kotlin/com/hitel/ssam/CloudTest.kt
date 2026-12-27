@@ -18,7 +18,7 @@ class CloudTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
     @get:Rule(order=0) val cleanup=object:ExternalResource(){
         fun clear(){
-            listOf("ssam","ssam_extra","ssam_ai","ssam_secret","ssam_sync","ssam_store","ssam_account").forEach{app.getSharedPreferences(it,0).edit().clear().commit()}
+            listOf("ssam","ssam_village","ssam_extra","ssam_ai","ssam_secret","ssam_sync","ssam_store","ssam_account").forEach{app.getSharedPreferences(it,0).edit().clear().commit()}
             listOf("people","store","photos").forEach{File(app.filesDir,it).deleteRecursively()}
         }
         override fun before(){Assume.assumeTrue("no server",InstrumentationRegistry.getArguments().getString("server")?.startsWith("http://127.0.0.1")==true);clear()}
