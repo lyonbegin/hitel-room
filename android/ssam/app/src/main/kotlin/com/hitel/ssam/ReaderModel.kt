@@ -469,6 +469,43 @@ class Reader(private val vm:TutorModel){
         saved=if(isSaved(s))saved.filterNot{it.book==b.id&&it.page==s.page&&it.at==s.at} else listOf(SavedPhrase(b.id,s.page,s.at,p.text))+saved
         keep()
     }
+    /** 학생이 직접 요청할 때만 선택 문장 주변을 잘라 전송한다. */
+    fun askWithImage(){
+        val b=book?:return
+        val s=focus?:return
+        val boxes=phrase(s)?.boxes?.filter{it.size==4}.orEmpty()
+        if(vm.busy||boxes.isEmpty()||vm.session.photos.size>=3)return
+        val sessionId=vm.session.id
+        val path=uid()+".jpg"
+        val out=File(vm.folder,path)
+        halt()
+        job=vm.viewModelScope.launch{
+            try{
+                withContext(Dispatchers.IO){
+                    PdfRenderer(ParcelFileDescriptor.open(file(b.id),ParcelFileDescriptor.MODE_READ_ONLY)).use{reader->
+                        reader.openPage(s.page).use{pg->
+                            val scale=minOf(1400f/pg.width,2400f/pg.height)
+                            val width=(pg.width*scale).toInt().coerceAtLeast(1)
+                            val height=(pg.height*scale).toInt().coerceAtLeast(1)
+                            val y=(boxes.minOf{it[1]}-.12f).coerceIn(0f,1f)*height
+                            val end=(boxes.maxOf{it[3]}+.16f).coerceIn(0f,1f)*height
+                            val bitmap=android.graphics.Bitmap.createBitmap(width,(end-y).toInt().coerceAtLeast(1),android.graphics.Bitmap.Config.ARGB_8888)
+                            try{
+                                bitmap.eraseColor(android.graphics.Color.WHITE)
+                                val matrix=android.graphics.Matrix().apply{setScale(scale,scale);postTranslate(0f,-y)}
+                                pg.render(bitmap,null,matrix,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                out.outputStream().use{check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,it))}
+                            }finally{bitmap.recycle()}
+                        }
+                    }
+                }
+                if(book?.id!=b.id||vm.session.id!=sessionId||vm.busy||focus!=s){out.delete();return@launch}
+                vm.addPhoto(sessionId,path)
+                ask("고른 문장과 주변 그림을 보고 풀이의 첫 단계만 힌트로 알려 주세요.")
+            }catch(t:CancellationException){out.delete();throw t}
+            catch(t:Exception){out.delete();bubble=Bubble(BubbleKind.Talk,"선택한 부분을 그림으로 읽지 못했어요. 문장으로 질문해 주세요.")}
+        }
+    }
     fun ask(text:String){
         val b=book?:return
         if(vm.busy||text.isBlank())return

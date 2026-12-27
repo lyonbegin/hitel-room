@@ -1,6 +1,6 @@
-import {sql} from "./kit"
+import {sql,seal,token,env} from "./kit"
 import {SCHEMA} from "./schema"
-import {village,allowance} from "./villages"
+import {village,allowance,lessonAI,distribute} from "./villages"
 import assert from "node:assert/strict"
 assert.equal(Bun.env.ISOLATED_VILLAGE_TEST,"1")
 await sql.unsafe(SCHEMA)
@@ -40,4 +40,31 @@ const confirm={action:"confirm",course,starts:list[0].starts,child:b}
 assert.equal((await allowance(c,confirm)).list.length,0)
 assert.equal((await allowance(a,confirm)).list[0].confirmed,true)
 console.log("PASS: enroll, join, grade, duplicate, lease, replay, forged hearts, parent confirmation")
+const people=[a,b,c].map(student=>({student}))
+assert.deepEqual(distribute(people,0,3),[a,b,c])
+assert.deepEqual(distribute(people,1,5),[b,c,a,b,c])
+assert.deepEqual(distribute(people.slice(0,2),0,3),[a,b,a])
+let fail=true
+const mock=Bun.serve({hostname:"127.0.0.1",port:0,async fetch(req){
+  if(fail)return new Response("",{status:502})
+  const q=await req.json() as any
+  const content=q.max_completion_tokens===128?"PASS":'수업 답변\nSSAM_RESULT {"status":"met","required":true,"progress":1,"understood":true,"feedback":"test"}'
+  return Response.json({choices:[{finish_reason:"stop",message:{content}}]})
+}})
+env.OPENAI_BASE="http://127.0.0.1:"+mock.port
+env.SSAM_SECRET=token()
+await sql`insert into ssam.ai_default_keys(provider,sealed,hint) values('openai',${seal(token())},'test')`
+const lesson={course,payload:{messages:[{role:"user",content:"테스트"}]}}
+await assert.rejects(lessonAI(b,lesson,100))
+assert.equal((await go(b,"info")).hearts,3)
+fail=false
+const charged=await lessonAI(b,lesson,100)
+assert.equal(charged.hearts,2)
+assert.equal(charged.done,true)
+assert.equal((await lessonAI(b,lesson,100)).hearts,2)
+assert.equal((await allowance(a,{action:"list"})).list[0].completed,1)
+for(let i=0;i<11;i++)assert.equal((await lessonAI(b,{...lesson,course:""},100)).hearts,i<10?1:0)
+await assert.rejects(lessonAI(b,{...lesson,course:"not-a-member"},100))
+mock.stop()
+console.log("PASS: fair distribution, free failed response, daily charge, ten free-chat turns, completion to allowance")
 await sql.close()

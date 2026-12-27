@@ -91,6 +91,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            android/ssam/smoke.py
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: ssam-village
@@ -115,18 +121,7 @@ jobs:
             adb shell wm density 320
             adb install -r -t apk/SSAM_Village_0.12.0.apk
             adb shell am start -W -n com.hitel.ssam.village/com.hitel.ssam.MainActivity
-            sleep 7
-            adb exec-out screencap -p > screenshots/home.png
-            adb shell uiautomator dump /sdcard/view.xml
-            adb pull /sdcard/view.xml screenshots/home.xml
-            adb shell input tap 335 820
-            sleep 9
-            adb exec-out screencap -p > screenshots/game.png
-            adb shell uiautomator dump /sdcard/view.xml
-            adb pull /sdcard/view.xml screenshots/game.xml
-            adb logcat -b crash -d > screenshots/crash.txt
-            grep -q '나의 세계' screenshots/home.xml
-            grep -q '문제 풀기' screenshots/game.xml
+            python3 android/ssam/smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

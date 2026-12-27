@@ -218,7 +218,9 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val pref=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}
         val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+"학습 범위 "+json.toJson(scope)
         if(row==null||d==null)return base+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
-        return base+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
+        val world=town.read(row.course.id)
+        val news="마을 기록: 몬 "+world.count+"마리, 오늘 획득 "+world.earned+"마리, 하트 "+town.balance+"개. 처음 인사할 때만 이 사실을 한 줄로 전하세요. 몬과 하트 지급은 앱에서만 확인합니다. 미확인 활동을 꾸며내지 마세요."
+        return base+"\n"+news+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
             OpenUI 본문 다음 마지막 줄에만 아래 형식으로 결과를 기록하세요.
             SSAM_RESULT {"status":"waiting","understood":false,"required":false,"progress":0,"feedback":"학습 근거와 피드백","question":"확인 질문","next":"다음 목표"}
             progress는 실제 완료한 누적 개수입니다. 필수 수량 전체를 마치고 학생이 스스로 설명하고 확인에 답했을 때만 met 및 두 값을 true로 반환하세요. 복습은 review, 확인 중은 waiting입니다.

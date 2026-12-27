@@ -38,9 +38,9 @@ class Villages(private val ctx:Context){
     var message by mutableStateOf("")
     var balance by mutableIntStateOf(p.getInt("balance",3))
     var challenge by mutableStateOf("")
-    fun read(id:String):TownState=cache[id]?:runCatching{
+    fun read(id:String):TownState=(cache[id]?:if(!offline)TownState(hearts=balance) else runCatching{
         json.fromJson(p.getString("local:$id",null),TownState::class.java)
-    }.getOrNull()?.let{if(it.day!=today())it.copy(earned=0,done=false,day=today()) else it}?:TownState()
+    }.getOrNull())?.let{if(it.day!=today())it.copy(earned=0,done=false,day=today()) else it}?:TownState()
     fun link(id:String)=p.getString("pdf:$id","").orEmpty()
     fun attach(id:String,book:String){p.edit().putString("pdf:$id",book).apply()}
     fun byBook(id:String)=p.all.entries.firstOrNull{it.key.startsWith("pdf:")&&it.value==id}?.key?.removePrefix("pdf:")
@@ -154,7 +154,7 @@ private val lilac=Color(0xFFEFEDFF)
                 Heading("첫 마을을 만나 보세요")
                 Small("수업을 담으면 몬 한 마리가 정착하고, 처음 한 번 하트 3개를 받아요.")
                 TownRow("연습 마을 · 지수와 로그","먼저 한 문제 풀어 보기"){
-                    val q=vm.data.quizzes.first()
+                    val q=vm.data.quizzes.firstOrNull{it.id=="math-powers:0"}?:vm.data.quizzes.first()
                     val id=q.id.substringBefore(":")
                     val course=vm.data.catalog.find{it.id==id}?:Course(id,q.course,"",0,"수학",emptyList(),q.unit,emptyList())
                     vm.take{it.copy(classes=it.classes+Enrollment(course,Plan(subject=course.subject,title=q.course,confirmed=true)))}
@@ -192,7 +192,8 @@ private val lilac=Color(0xFFEFEDFF)
         onDispose{owner.lifecycle.removeObserver(observer)}
     }
     LaunchedEffect(retry,visible,active){
-        if(!Cloud.signedIn||!visible)return@LaunchedEffect
+        if(!visible){pending=null;online=false;return@LaunchedEffect}
+        if(!Cloud.signedIn)return@LaunchedEffect
         try{
             while(isActive){
                 val snapshot=pending
@@ -247,7 +248,7 @@ private val lilac=Color(0xFFEFEDFF)
                 TextButton({v.challenge=id}){Text("문제 풀기")}
             }
             Button({vm.lesson(e)},Modifier.fillMaxWidth(),shape=round){
-                Text(if(day.done)"오늘 수업 확인" else if(day.report.progress>0)"수업 이어가기" else if(Ai.kind==AiKind.BASE)"오늘 수업 시작 · 첫 응답 시 ♥ 1" else "오늘 수업 시작")
+                Text(if(day.done)"오늘 수업 확인" else if(day.report.progress>0)"수업 이어가기" else if(Ai.kind==AiKind.BASE&&!v.offline)"오늘 수업 시작 · 첫 응답 시 ♥ 1" else "오늘 수업 시작")
             }
         }
     }
@@ -261,7 +262,7 @@ private val lilac=Color(0xFFEFEDFF)
             fun change(action:String){scope.launch{
                 runCatching{v.request(id,action,mapOf("code" to code.trim().uppercase()))}.onSuccess{pending=null;retry++;error=""}.onFailure{error=it.message.orEmpty()}
             }}
-            if(t.code.isBlank())Btn("친구 초대 코드 만들기"){change("invite")}
+            if(t.code.isBlank()&&t.names.size<=1)Btn("친구 초대 코드 만들기"){change("invite")}
             Field(code,{code=it},hint="같은 수업 초대 코드")
             Btn("공동 마을 참여",enabled=code.isNotBlank()){change("join")}
             Small("새 개인 마을에서만 참여할 수 있어요. 기존 공동 마을은 그대로 유지됩니다.")
@@ -334,7 +335,7 @@ private val lilac=Color(0xFFEFEDFF)
             @JavascriptInterface fun save(raw:String){
                 if(!write||raw.length>2000000)return
                 val snapshot=runCatching{json.fromJson(raw,JsonObject::class.java)}.getOrNull()?:return
-                scope.launch{onSaved(snapshot)}
+                scope.launch{if(active)onSaved(snapshot)}
             }
             @JavascriptInterface fun choose(task:String,n:Int){
                 scope.launch{
@@ -363,7 +364,7 @@ private val lilac=Color(0xFFEFEDFF)
     val t=v.read(id)
     val d=e.day()
     Row(Modifier.fillMaxWidth().background(lilac).padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-        Small("목표 "+d.report.progress+"/"+d.quantity+"  ·  ♥ "+v.balance+"  ·  오늘 몬 "+t.earned+"/3",ink,Modifier.weight(1f))
+        Small(if(d.done)"수업 완료 · 오늘 몬 "+t.earned+" · 땅 "+t.land+" · ♥ "+v.balance else "목표 "+d.report.progress+"/"+d.quantity+"  ·  ♥ "+v.balance+"  ·  오늘 몬 "+t.earned+"/3",ink,Modifier.weight(1f))
         Word("문제",14,20,600,webAccent,Modifier.clickable{v.challenge=id}.padding(6.dp))
         Word("마을 보기",14,20,600,webAccent,Modifier.clickable(enabled=!vm.busy){vm.seeTown(id)}.padding(6.dp))
     }

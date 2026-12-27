@@ -54,6 +54,11 @@ export function replay(old:any,input:any,count:number,land:number,elapsed:number
    return (globalThis as any).startSsam({saved:{ticks,picks,births},rate,count,land}).inspect()
  }catch{throw bad("다시 실행할 수 없는 몬 행동이에요")}
 }
+export function distribute(people:any[],cursor:number,total:number){
+ const result:string[]=[]
+ for(let i=0;i<total;i++)result.push(people[(cursor+i)%people.length].student)
+ return result
+}
 export async function village(id:string,b:any){
  const course=text(b.course,180),action=b.action,device=sha(id+":"+text(b.device,100))
  if(!course||!["info","grade","poll","join","invite"].includes(action))throw bad("수업을 확인해 주세요")
@@ -100,6 +105,7 @@ export async function village(id:string,b:any){
    const world=mine.world
    const w=(await tx`select *,until_>now() held,extract(epoch from now()-started) elapsed from ssam.worlds where id=${world} for update`)[0]
    const people=await tx`select student,name from ssam.residents r join ssam.accounts a on a.id=r.student where world=${world} order by joined`
+   if(action==="invite"&&people[0].student!==id)throw new Stop(403,"처음 마을을 만든 학생만 초대할 수 있어요.")
    if(action==="invite"&&!w.invite){
       w.invite=pickCode()
       await tx`update ssam.worlds set invite=${w.invite} where id=${world}`
@@ -118,11 +124,12 @@ export async function village(id:string,b:any){
    const host=action==="poll"&&b.canRun===true&&(!w.controller||w.controller===device||!w.held)
    if(b.saved&&(!host||w.controller!==device||!w.held||b.revision!==w.rev))throw conflict("최신 기록을 불러와 주세요.")
    if(host){
-     if(b.saved&&w.controller===device&&w.held&&b.revision===w.rev){
+     if(b.saved&&(!w.saved||w.saved.ticks!==b.saved.ticks||w.saved.picks.length!==b.saved.picks?.length||w.saved.births.length!==b.saved.births?.length)){
        const saved=replay(w.saved,b.saved,count,land,Number(w.elapsed))
        if(saved.issued<w.issued||saved.issued-w.issued>1000)throw bad("세금 기록을 확인해 주세요.")
+       const shares=distribute(people,w.cursor_,saved.issued-w.issued)
        for(let n=w.issued;n<saved.issued;n++){
-         const who=people[w.cursor_%people.length].student
+         const who=shares[n-w.issued]
          await tx`insert into ssam.heart_log(student,event,delta) values(${who},${world+":"+n},1)`
          w.cursor_=(w.cursor_+1)%people.length
        }
@@ -171,6 +178,7 @@ export async function lessonAI(id:string,b:any,max:number){
    const due=course?!opened:w.free_calls%10===0
    if(due&&await amount(tx,id)<1)throw new Stop(402,"하트가 필요해요. 마을에서 세금을 확인해 주세요.")
    const raw=await api(id,messages,16000,effort)
+   if(!raw.split(/^\s*SSAM_(?:BOOK|RESULT)\b/m)[0].trim())throw new Stop(502,"수업 답변이 비어 있어요.")
    if(due)await tx`insert into ssam.heart_log(student,event,delta) values(${id},${course?event:"free:"+w.free_calls},-1)`
    if(!course)await tx`update ssam.wallet set free_calls=free_calls+1 where student=${id}`
    await tx`insert into ssam.ai_usage values(${id},${day}::date,'base',1,0) on conflict(account_id,day,provider) do update set calls=ssam.ai_usage.calls+1`

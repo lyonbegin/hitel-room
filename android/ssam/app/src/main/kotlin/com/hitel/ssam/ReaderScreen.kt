@@ -139,6 +139,7 @@ private class PdfPages(file:File){
                     if(b.kind==BubbleKind.Menu){
                         val s=r.focus
                         if(s!=null&&r.book?.from!="exam")Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",true){r.remakeHere()}
+                        if(s!=null&&vm.session.photos.size<3&&r.phrase(s)?.boxes?.isNotEmpty()==true)Act("주변 그림도 AI에 보내기"){r.askWithImage()}
                         Act("무슨 뜻이에요?","meaning"){r.ask("이 문장은 무슨 뜻이에요?")}
                         Act("읽어 주기"){vm.withVoice{r.read(s)}}
                         Act("따라 말하기"){mic{r.practice()}}
