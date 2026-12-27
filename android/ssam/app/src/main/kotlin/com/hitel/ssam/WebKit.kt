@@ -285,13 +285,13 @@ fun openVillage(context:android.content.Context){
     Column(Modifier.fillMaxWidth().background(Color.White)){
         HorizontalDivider(thickness=1.dp,color=webRule)
         Row(Modifier.fillMaxWidth().height(58.dp)){
-            listOf("홈" to "home","나의 수업" to "bag","1:1 쌤" to "","함께" to "group","용돈미션" to "coin").forEachIndexed{i,(label,icon)->
-                val on=at.ordinal==i
+            listOf("홈" to "home","나의 수업" to "bag","1:1 쌤" to "","용돈미션" to "coin").forEachIndexed{i,(label,icon)->
+                val on=at.ordinal==(if(i==3)4 else i)
                 val color=if(on)webAccent else Color(0xFF555555)
                 Box(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
                     // 보관: 함께 탭은 원래 공부방(Together.kt)을 열었다. 되돌리려면 아래 줄을 살리고 그다음 줄을 지운다
                     // when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->vm.navigate(Screen.Together);else->vm.openMission()}
-                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();3->openVillage(here);else->vm.openMission()}
+                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();else->vm.openMission()}
                 }){
                     if(i==2){
                         Canvas(Modifier.align(Alignment.TopCenter).padding(top=7.dp).size(19.dp)){
