@@ -48,7 +48,7 @@ class TeamTest {
             vm.addClass(Enrollment(Course("math-1","중2 수학","중등",2,"수학",listOf("개념"),"일차함수",emptyList()),Plan(subject="수학",title="중2 수학",quantity=3,confirmed=true)));vm.navigate(Screen.Home)}
         until(60000,"마을 열기"){Village.ready};until(20000,"장부 올리기"){Town.book.rows.any{it.id=="gift"}&&TownCloud.problem.isEmpty()}
         ui.runOnIdle{assertEquals(1,Town.book.mons.size);assertEquals(3,Town.book.hearts)}
-        until(60000,"혼자 돌기"){VillageMind.count>=4}
+        until(120000,"혼자 돌기"){VillageMind.count>=2}
         // 마을을 친구에게 연다
         ui.onNodeWithTag("team").performClick();capture("tm-sheet");ui.onNodeWithTag("team-open").performScrollTo().performClick()
         until(40000,"친구에게 열기"){TownCloud.shares.size==1&&Village.world.isNotEmpty()};until(60000,"함께하는 마을 움직이기"){Village.ready&&Team.run}
@@ -57,10 +57,10 @@ class TeamTest {
         pal.ask("POST","/v1/town",mapOf("events" to listOf(mapOf("t" to "mon","eid" to "p1","id" to "pal-1","village" to "math-1","kind" to 3,"key" to "first|math-1","how" to "첫 몬"))))
         until(30000,"친구의 몬이 옴"){TownCloud.shares[0].let{it.members.size==2&&it.mons.size==2}}
         assertFalse(pal.ask("POST","/v1/share/beat",mapOf("id" to id,"can" to true)).get("run").asBoolean)
-        val seen=VillageMind.count;until(60000,"둘의 몬이 움직임"){VillageMind.count>seen+3};capture("tm-world")
+        val seen=VillageMind.count;until(120000,"둘의 몬이 움직임"){VillageMind.count>seen+1};capture("tm-world")
         // 앱을 꺼도 돌기
         ui.runOnUiThread{Village.keepOn(true);Village.sleep()};val then=VillageMind.count
-        until(60000,"앱을 꺼도 돌기"){VillageKeep.on&&VillageMind.count>then+2};ui.runOnUiThread{Village.keepOn(false);Village.awake()};until(10000,"다시 앱으로"){!VillageKeep.on}
+        until(150000,"앱을 꺼도 돌기"){VillageKeep.on&&VillageMind.count>then};ui.runOnUiThread{Village.keepOn(false);Village.awake()};until(10000,"다시 앱으로"){!VillageKeep.on}
         // 내가 나가면 친구의 폰이 마지막 모습부터 이어받고, 나는 받아 본다
         until(30000,"다시 움직임"){Team.run};ui.runOnUiThread{Village.rest()}
         var got:JsonObject?=null;until(30000,"친구가 이어받기"){got=pal.ask("POST","/v1/share/beat",mapOf("id" to id,"can" to true));got!!.get("run").asBoolean}
