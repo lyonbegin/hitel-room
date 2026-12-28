@@ -1,0 +1,52 @@
+name: Elementary Scribd metadata catalog smoke
+on:
+  workflow_dispatch:
+    inputs:
+      offset:
+        description: Stable manifest offset
+        default: '0'
+        required: true
+        type: string
+      limit:
+        description: 1-50 terms per batch
+        default: '10'
+        required: true
+        type: string
+      pages:
+        description: 1-5 public index result pages per term
+        default: '1'
+        required: true
+        type: string
+  push:
+    branches: [feature/scribd-elementary-catalog-20261228]
+    paths:
+      - '.github/workflows/scribd-elementary-catalog.yml'
+permissions:
+  contents: read
+jobs:
+  metadata-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate manifest without network
+        run: python tools/zocbo/catalog_elementary_scribd.py --dry-run
+      - name: Search public index only
+        env:
+          OFFSET: ${{ inputs.offset || '0' }}
+          LIMIT: ${{ inputs.limit || '10' }}
+          PAGES: ${{ inputs.pages || '1' }}
+        run: python tools/zocbo/catalog_elementary_scribd.py --offset "$OFFSET" --limit "$LIMIT" --pages "$PAGES" --out elementary-catalog
+      - name: Preserve results and failed attempts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elementary-catalog-metadata
+          path: elementary-catalog/
+          if-no-files-found: warn
+          retention-days: 30
