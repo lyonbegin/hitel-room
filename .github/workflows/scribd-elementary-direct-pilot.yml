@@ -1,0 +1,34 @@
+name: Scribd elementary direct search pilot
+on:
+  push:
+    branches: [test/scribd-elementary-direct-20261228]
+    paths:
+      - tools/zocbo/scribd_elementary_direct_pilot.py
+      - tools/zocbo/scribd_elementary_direct_pilot_terms.csv
+      - .github/workflows/scribd-elementary-direct-pilot.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  direct-search:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install browser
+        run: |
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Execute existing direct search engine with elementary pilot terms
+        run: python tools/zocbo/scribd_elementary_direct_pilot.py
+      - name: Preserve attempt evidence and public metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribd-elementary-direct-search-evidence
+          path: scribd-elementary-direct/
+          retention-days: 14
+          if-no-files-found: warn
