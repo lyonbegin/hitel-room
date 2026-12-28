@@ -21,6 +21,8 @@ object Village {
     private const val PAGE="file:///android_asset/village/index.html"
     private var web:WebView?=null
     private var shown=false
+    /** 앱을 내렸는데 마을만 도는 중. 그림은 쉬고 시간은 보내 준다 */
+    private var dark=false
     private var beat:Job?=null
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private lateinit var app:Context
@@ -98,15 +100,15 @@ object Village {
         rest()
     }
     /** 그만 돈다. 함께하는 마을이면 마지막 모습을 올리고 다음 친구에게 넘긴다 */
-    fun rest(){beat?.cancel();beat=null;if(ready)run("G9.hide(1);G9.brain(0,'')"){Team.leave();web?.onPause()} else{Team.leave();web?.onPause()};VillageMind.stop()}
+    fun rest(){dark=false;beat?.cancel();beat=null;if(ready)run("G9.hide(1);G9.brain(0,'')"){Team.leave();web?.onPause()} else{Team.leave();web?.onPause()};VillageMind.stop()}
     /** 앱을 꺼도 도는 것을 켰는지 */
     var keep by mutableStateOf(false)
         private set
     fun keepOn(on:Boolean){keep=on;app.getSharedPreferences("ssam_village",0).edit().putBoolean("keep",on).apply()}
     fun loadKeep(c:Context){keep=c.getSharedPreferences("ssam_village",0).getBoolean("keep",false)}
     /** 화면 없이 마을을 돌린다. 홈을 열지 않고 앱을 닫았어도 여기서 연다 */
-    fun alone(){if(web==null){view(app);shown=false};pulse();Team.start()}
-    fun awake(){if(!::app.isInitialized)return;VillageKeep.stop(app);if(web==null)return;Team.start();web?.onResume();if(ready){run(if(shown)"G9.hide(0)" else "G9.hide(1)");wake();pulse()}}
+    fun alone(){dark=true;if(web==null){view(app);shown=false};if(ready){run("G9.hide(1)");wake()};pulse();Team.start()}
+    fun awake(){if(!::app.isInitialized)return;dark=false;VillageKeep.stop(app);if(web==null)return;Team.start();web?.onResume();if(ready){run(if(shown)"G9.hide(0)" else "G9.hide(1)");wake();pulse()}}
     /** 보이지 않는 동안 시간을 보내 주고, 살림 소식을 받아 둔다 */
     private fun pulse(){
         beat?.cancel();if(web==null)return
@@ -114,10 +116,10 @@ object Village {
             var n=0
             while(isActive){
                 if(ready){
-                    if(!shown)run("G9.beat()")
+                    if(!shown||dark)run("G9.beat()")
                     if(n++%20==0){wake();news()}
                 }
-                delay(if(shown)1000 else 500)
+                delay(if(shown&&!dark)1000 else 500)
             }
         }
     }
@@ -147,7 +149,7 @@ object Village {
         @JavascriptInterface fun load():String=runCatching{file(app).takeIf{it.exists()}?.readText()}.getOrNull().orEmpty()
         @JavascriptInterface fun save(t:String){if(!live||t.length<20||world.isNotEmpty()&&!Team.run)return;synchronized(Village){runCatching{val f=file(app);val n=File(f.path+".new");n.writeText(t);if(!n.renameTo(f)){f.delete();n.renameTo(f)}}.onFailure{android.util.Log.w("SSAM","village save",it)}}}
         @JavascriptInterface fun lost(why:String){if(world.isNotEmpty()){Team.forget(world);return};runCatching{file(app).copyTo(File(app.filesDir,"village/broken.json"),true)};main{problem="저장한 마을을 읽지 못해 몬들을 새 땅에 다시 놓았어요. ($why)"}}
-        @JavascriptInterface fun ready()=main{ready=true;sync();if(want.isNotEmpty())see(want);Team.start();if(!shown)run("G9.hide(1)");wake();pulse()}
+        @JavascriptInterface fun ready()=main{ready=true;sync();if(want.isNotEmpty())see(want);Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
         @JavascriptInterface fun halt(why:String)=main{rest=why.ifEmpty{"Gemma가 멈췄어요."}}
         @JavascriptInterface fun hearts()=main{heartSheet=true}
         @JavascriptInterface fun open()=main{vm?.page("new-village")}
