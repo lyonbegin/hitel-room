@@ -128,7 +128,7 @@ object TownCloud {
         else Town.change{b->b.settle(vm.book.classes.map{it.course.id to it.course.name})}
         now();Village.look(c.id);""
     }catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
-    suspend fun leave(id:String,seat:Int=0):String=withContext(Dispatchers.Main.immediate){try{if(seat==0&&Village.world==id)Village.enter("");accept(ask("/v1/share/leave",mapOf("id" to id,"seat" to seat)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
+    suspend fun leave(id:String,seat:Int=0):String=withContext(Dispatchers.Main.immediate){try{if(seat==0&&Village.world==id)suspendCancellableCoroutine<Unit>{k->Village.enter(""){if(k.isActive)k.resumeWith(Result.success(Unit))}};accept(ask("/v1/share/leave",mapOf("id" to id,"seat" to seat)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
     suspend fun recode(id:String):String=withContext(Dispatchers.Main.immediate){try{accept(ask("/v1/share/code",mapOf("id" to id)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
 }
 
