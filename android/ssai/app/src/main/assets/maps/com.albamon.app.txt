@@ -1,0 +1,16 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 먼저 알아 둘 것
+- 검색어를 주소에 넣을 수 있습니다. 검색 화면에 글자가 들어간 채 열리고, 입력키를 누르면 결과가 나옵니다.
+- 공고 목록과 공고 내용은 앱 안의 웹 화면입니다. 화면 글자를 읽습니다.
+- 로그인과 지원하기는 사람이 합니다.
+## 2. 주소표
+| 하는 일 | 주소 |
+| 검색 | `albamon://search?word=검색어` |
+| 웹 화면 열기 | `albamon://page?popup_url=` 뒤에 웹 주소를 base64로 |
+| 스크랩 / 최근 본 / 단기 / 내 정보 | `https://m.albamon.com` 뒤에 `/jobs/scrap`, `/jobs/recent`, `/jobs/short-term`, `/personal/mypage` |
+| 알림 설정 | `albamon://setting?type=alarm` |
+## 3. 버튼
+| 버튼 | 찾는 방법 |
+| 검색 | id `btnSearch`, 이름 `btn_search` |
+| 지원하기 | 이름 `btn_apply` |
+| 스크랩 / 채팅 보내기 | id `btnScrap`, `btnSend` |

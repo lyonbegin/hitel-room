@@ -1,0 +1,169 @@
+{
+ "app": "알바몬",
+ "package": "com.albamon.app",
+ "version": "5.4.32",
+ "kinds": {
+  "알바찾기": "일자리 찾기, 고른 공고의 시급, 시간, 위치 보기",
+  "알바지원": "고른 공고의 지원 단추 앞까지",
+  "내알바": "스크랩한 공고, 최근 본 공고, 단기 알바, 내 지원 현황 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "알바 찾아 목록 읽기",
+   "kind": "알바찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "albamon://search?word={find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "알바 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "알바 목록에서 고른 것 자세히 읽기",
+   "kind": "알바찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "albamon://search?word={find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 알바"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "고른 공고 지원 앞까지",
+   "kind": "알바지원",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "albamon://search?word={find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "공고"
+    },
+    {
+     "go": "hand",
+     "note": "이력서를 고르고 지원하기를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "스크랩한 공고 보기",
+   "kind": "내알바",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "albamon://page?popup_url=aHR0cHM6Ly9tLmFsYmFtb24uY29tL2pvYnMvc2NyYXA%3D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "스크랩한 공고"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "최근 본 공고 보기",
+   "kind": "내알바",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "albamon://page?popup_url=aHR0cHM6Ly9tLmFsYmFtb24uY29tL2pvYnMvcmVjZW50"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "최근 본 공고"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "단기 알바 보기",
+   "kind": "내알바",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "albamon://page?popup_url=aHR0cHM6Ly9tLmFsYmFtb24uY29tL2pvYnMvc2hvcnQtdGVybQ%3D%3D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "단기 알바"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "내 지원 현황 보기",
+   "kind": "내알바",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "albamon://page?popup_url=aHR0cHM6Ly9tLmFsYmFtb24uY29tL3BlcnNvbmFsL215cGFnZQ%3D%3D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "내 지원 현황"
+    }
+   ]
+  }
+ ]
+}
