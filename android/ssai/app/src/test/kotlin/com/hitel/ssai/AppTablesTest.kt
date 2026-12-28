@@ -38,6 +38,14 @@ class AppTablesTest {
         assertEquals(listOf("from","to"),PlaceTalk.wanted(ManualPlan.choices(m,PhoneAsk(m.app,"택시부르기","택시",emptyMap()))))
         assertTrue(PlaceTalk.wanted(ManualPlan.choices(of("네이버"),PhoneAsk("네이버","검색","날씨",emptyMap()))).isEmpty())
     }
+    @Test fun aRoomIsLookedForWhereTheOwnerSaid() {
+        val m=of("다방");val s=m.skills.first{"원룸" in it.name&&"월세" in it.name};val v=mapOf("to" to "서면")+place
+        val o=com.google.gson.JsonParser.parseString(java.net.URLDecoder.decode(AppTalk.fill(s.steps[0].text,v).substringAfter("data="),"UTF-8")).asJsonObject
+        val at=o.getAsJsonObject("data").getAsJsonObject("map_v2");assertEquals(35.1587,at.getAsJsonObject("location").get("lat").asDouble,1e-6);assertEquals(129.1604,at.getAsJsonObject("location").get("lng").asDouble,1e-6)
+        assertEquals("MONTHLY_RENT",at.getAsJsonObject("filters").getAsJsonArray("selling_type_list")[0].asString)
+        // Every skill that asks for a place to look around in really uses it.
+        all.forEach{t->t.skills.filter{"to" in it.needs}.forEach{k->assertTrue(t.app+" "+k.name,k.steps.any{"{to_lat}" in it.text&&"{to_lng}" in it.text})}}
+    }
     @Test fun nobodyButTheOwnerCallsATaxiOrPays() {
         listOf("카카오 T" to "택시부르기","Uber" to "택시부르기","카카오 T" to "대리운전","배달의민족" to "장바구니","토스" to "송금","똑닥" to "접수예약","당근" to "채팅").forEach{(app,kind)->
             of(app).skills.filter{it.kind==kind&&Regex("부르기|앞까지|화면까지|열기|써 두기").containsMatchIn(it.name)}.also{assertTrue(app,it.isNotEmpty())}.forEach{assertEquals(it.name,"hand",it.steps.last().go)}

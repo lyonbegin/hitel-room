@@ -18,7 +18,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%7D%7D%7D"
     },
     {
      "go": "read",
@@ -37,7 +37,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -56,7 +56,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -75,7 +75,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%7D%7D%7D"
     },
     {
      "go": "read",
@@ -94,7 +94,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -113,7 +113,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -132,7 +132,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%7D%7D%7D"
     },
     {
      "go": "read",
@@ -151,7 +151,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -170,7 +170,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -189,7 +189,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%7D%7D%7D"
     },
     {
      "go": "read",
@@ -208,7 +208,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -227,7 +227,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
     },
     {
      "go": "read",
@@ -247,7 +247,7 @@
    "steps": [
     {
      "go": "link",
-     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A{to_lat}%2C%22lng%22%3A{to_lng}%7D%2C%22zoom%22%3A15%7D%7D%7D"
     },
     {
      "go": "tap",
