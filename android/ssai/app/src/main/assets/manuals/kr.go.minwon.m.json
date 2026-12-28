@@ -1,0 +1,173 @@
+{
+ "app": "정부24",
+ "package": "kr.go.minwon.m",
+ "version": "2.5.126",
+ "kinds": {
+  "민원찾기": "등본, 증명서, 지원금 같은 민원 찾기와 신청 화면 앞까지",
+  "나의민원": "신청한 민원의 상태와 받은 증명서 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "민원 찾아 목록 읽기",
+   "kind": "민원찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "button_serach"
+     ],
+     "labels": [
+      "검색"
+     ],
+     "note": "민원검색",
+     "wait": 20000
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "민원 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "민원 목록에서 고른 것 자세히 읽기",
+   "kind": "민원찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "button_serach"
+     ],
+     "labels": [
+      "검색"
+     ],
+     "note": "민원검색",
+     "wait": 20000
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 민원"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "고른 민원 신청 앞까지",
+   "kind": "민원찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "button_serach"
+     ],
+     "labels": [
+      "검색"
+     ],
+     "note": "민원검색",
+     "wait": 20000
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "민원 안내"
+    },
+    {
+     "go": "hand",
+     "note": "로그인하고 내용을 확인한 뒤 신청해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "나의 민원 보기",
+   "kind": "나의민원",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "button_minwon"
+     ],
+     "labels": [
+      "MyGOV",
+      "나의 GOV"
+     ],
+     "note": "나의민원",
+     "wait": 20000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "나의 민원"
+    }
+   ]
+  }
+ ]
+}

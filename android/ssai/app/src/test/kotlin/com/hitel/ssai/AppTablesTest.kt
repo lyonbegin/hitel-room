@@ -14,7 +14,7 @@ class AppTablesTest {
     private fun copied(m:Manual,a:PhoneAsk,no:Int)=com.google.gson.Gson().toJson(mapOf("plan" to listOf(mapOf("skill" to no,"do" to m.skill(no)!!.moves(a.values).map{it.line(a.values)}))))
 
     @Test fun everyTableCanBeReadWrittenAndCompared() {
-        assertTrue(all.size>=13);assertEquals(all.size,all.map{it.pkg}.distinct().size)
+        assertTrue(all.size>=16);assertEquals(all.size,all.map{it.pkg}.distinct().size)
         all.forEach{m->
             assertEquals(m.app,m.skills.size,m.skills.map{it.no}.distinct().size)
             assertTrue(m.app,m.kinds.keys.all{k->m.skills.any{it.kind==k}})

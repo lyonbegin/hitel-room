@@ -1,0 +1,15 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 먼저 알아 둘 것
+- 주소에 좌표, 집 종류, 월세·전세를 넣으면 그 동네 지도가 바로 열립니다. SSAI가 동네 이름을 좌표로 바꿔 넣습니다.
+- 목록과 방 화면의 글자는 서버가 보냅니다. 화면을 읽고 이름으로 고릅니다.
+- 화면 읽기를 막는 코드는 이번에 찾지 못했습니다.
+## 2. 주소표
+| 하는 일 | 주소 |
+| 모두 | `dabang://deeplink?data=` 뒤에 아래 내용을 JSON으로 |
+| 지도 | `link` MAP_V2, `map_v2`: `map_category` (ONE_TWO_ROOM 원룸·투룸, OFFICETEL, APT, HOUSE_VILLA 주택·빌라, SALE_IN_LOTS 분양), `location` lat·lng, `zoom`, `filters.selling_type_list` (MONTHLY_RENT 월세, LEASE 전세, SELL 매매) |
+| 찜한 방 / 최근 본 방 | `link` FAVORITE, `sub_link` FAVORITE_ROOM / FAVORITE_RECENT_ROOM |
+## 3. 버튼
+| 화면 | 버튼 | 찾는 방법 |
+| 방 문의 | 전화 / 톡상담 / 문자 | id `btnInquiryCall`, `btnInquiryChat`, `btnInquirySms` |
+| 거르기 | 적용 / 초기화 | id `btnFilterApply`, 이름 `filter_set`, `filter_reset` |
+| 위쪽 | 검색 / 거르기 | id `ivSearch`, `ivFilter` |

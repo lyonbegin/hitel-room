@@ -1,0 +1,305 @@
+{
+ "app": "다방",
+ "package": "kr.co.station3.dabang",
+ "version": "5.29.1",
+ "kinds": {
+  "방찾기": "동네를 정해 원룸, 투룸, 오피스텔, 아파트, 빌라를 월세나 전세로 찾기",
+  "방문의": "목록에서 고른 방 자세히 보고 연락 단추 앞까지",
+  "내방": "찜한 방, 최근 본 방 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "정한 동네의 원룸과 투룸 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "원룸과 투룸"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "정한 동네의 원룸과 투룸 월세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "원룸과 투룸 월세"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "정한 동네의 원룸과 투룸 전세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "원룸과 투룸 전세"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "정한 동네의 오피스텔 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "오피스텔"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "정한 동네의 오피스텔 월세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "오피스텔 월세"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "정한 동네의 오피스텔 전세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22OFFICETEL%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "오피스텔 전세"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "정한 동네의 아파트 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "아파트"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "정한 동네의 아파트 월세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "아파트 월세"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "정한 동네의 아파트 전세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22APT%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "아파트 전세"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "name": "정한 동네의 주택과 빌라 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "주택과 빌라"
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "name": "정한 동네의 주택과 빌라 월세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22MONTHLY_RENT%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "주택과 빌라 월세"
+    }
+   ]
+  },
+  {
+   "no": 12,
+   "name": "정한 동네의 주택과 빌라 전세 보기",
+   "kind": "방찾기",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22HOUSE_VILLA%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%2C%22filters%22%3A%7B%22selling_type_list%22%3A%5B%22LEASE%22%5D%7D%7D%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "주택과 빌라 전세"
+    }
+   ]
+  },
+  {
+   "no": 13,
+   "name": "고른 방 자세히 보고 연락 앞까지",
+   "kind": "방문의",
+   "needs": [
+    "to",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22MAP_V2%22%2C%22data%22%3A%7B%22sub_link%22%3A%22MAIN%22%2C%22map_v2%22%3A%7B%22map_category%22%3A%22ONE_TWO_ROOM%22%2C%22location%22%3A%7B%22lat%22%3A%22%40lat%22%2C%22lng%22%3A%22%40lng%22%7D%2C%22zoom%22%3A15%7D%7D%7D"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "방 정보"
+    },
+    {
+     "go": "hand",
+     "note": "전화나 톡 문의를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 14,
+   "name": "찜한 방 보기",
+   "kind": "내방",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22FAVORITE%22%2C%22data%22%3A%7B%22sub_link%22%3A%22FAVORITE_ROOM%22%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "찜한 방"
+    }
+   ]
+  },
+  {
+   "no": 15,
+   "name": "최근 본 방 보기",
+   "kind": "내방",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "dabang://deeplink?data=%7B%22version%22%3A%22v2%22%2C%22link%22%3A%22FAVORITE%22%2C%22data%22%3A%7B%22sub_link%22%3A%22FAVORITE_RECENT_ROOM%22%7D%7D"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "최근 본 방"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,167 @@
+{
+ "app": "캐치테이블",
+ "package": "co.kr.catchtable.android.catchtable_app",
+ "version": "1.0.10.12211",
+ "kinds": {
+  "식당찾기": "식당 찾기, 고른 식당의 메뉴와 예약 가능한 시간 보기",
+  "식당예약": "고른 식당의 예약이나 웨이팅 단추 앞까지",
+  "내예약": "내 예약과 웨이팅 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "식당 찾아 목록 읽기",
+   "kind": "식당찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "검색",
+      "Search"
+     ],
+     "note": "검색",
+     "wait": 15000
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "식당 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "식당 목록에서 고른 것 자세히 읽기",
+   "kind": "식당찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "검색",
+      "Search"
+     ],
+     "note": "검색",
+     "wait": 15000
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 식당"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "고른 식당 예약 앞까지",
+   "kind": "식당예약",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "검색",
+      "Search"
+     ],
+     "note": "검색",
+     "wait": 15000
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "식당 정보"
+    },
+    {
+     "go": "hand",
+     "note": "날짜, 시간, 사람 수를 고르고 예약해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "내 예약 보기",
+   "kind": "내예약",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "마이다이닝",
+      "예약내역",
+      "마이",
+      "My"
+     ],
+     "note": "내 예약",
+     "wait": 15000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "내 예약"
+    }
+   ]
+  }
+ ]
+}
