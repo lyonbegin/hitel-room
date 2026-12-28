@@ -36,8 +36,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the functions are called, how the answers look and how names are compared. No phone is needed to test it. */
 object BasicTool {
-    const val FIND="contacts_find";const val ADD="contacts_add";const val SEND="sms_send";const val READ="sms_read";const val CALL="phone_call"
-    val names=listOf(FIND,ADD,SEND,READ,CALL)
+    const val FIND="contacts_find";const val ADD="contacts_add";const val SEND="sms_send";const val READ="sms_read";const val CALL="phone_call";const val PLACE="place_find"
+    val names=listOf(FIND,ADD,SEND,READ,CALL,PLACE)
     data class Person(val name:String,val number:String,val from:String="연락처")
     data class Text(val at:Long,val number:String,val mine:Boolean,val body:String,val unread:Boolean=false)
     private fun tool(name:String,what:String,need:List<String>,vararg args:Pair<String,Map<String,Any>>):Map<String,Any> =mapOf("type" to "function","name" to name,"strict" to false,"description" to what,
@@ -48,8 +48,9 @@ object BasicTool {
         tool(ADD,"휴대폰 연락처에 사람을 저장합니다.",listOf("name","number"),"name" to s("이름"),"number" to s("전화번호")),
         tool(SEND,"문자메시지(SMS)를 바로 보냅니다. 카카오톡이 아닙니다.",listOf("number","text"),"number" to s("받는 전화번호"),"text" to s("보낼 글"),"name" to s("받는 사람 이름")),
         tool(READ,"주고받은 문자메시지를 최근 것부터 읽습니다.",emptyList(),"name" to s("이 사람과 주고받은 것만"),"number" to s("이 번호와 주고받은 것만"),"unread" to mapOf("type" to "boolean","description" to "안 읽은 것만"),"count" to mapOf("type" to "integer","description" to "몇 개까지. 기본 10, 최대 30")),
-        tool(CALL,"주인이 직접 통화하도록 바로 전화를 겁니다.",listOf("number"),"number" to s("전화번호"),"name" to s("상대 이름")))
-    val intro="\n\n이 휴대폰의 연락처, 문자, 전화는 "+names.joinToString(", ")+" 함수로 바로 씁니다.\n"+
+        tool(CALL,"주인이 직접 통화하도록 바로 전화를 겁니다.",listOf("number"),"number" to s("전화번호"),"name" to s("상대 이름")),
+        tool(PLACE,"장소 이름이나 주소가 어디인지 찾습니다. 이름을 비우면 지금 있는 곳의 주소를 알려 줍니다.",emptyList(),"name" to s("장소 이름이나 주소. 지금 있는 곳이면 비움")))
+    val intro="\n\n이 휴대폰의 연락처, 문자, 전화, 위치는 "+names.joinToString(", ")+" 함수로 바로 씁니다.\n"+
         "- 주인에게 묻기 전에 휴대폰에서 알아낼 수 있는 것인지 먼저 생각하세요. 카카오톡, 연락처, 문자 가운데 어디를 어떤 순서로 볼지, 결과를 보고 다음에 무엇을 할지는 스스로 정합니다. 함수는 여러 번 이어서 불러도 됩니다.\n"+
         "- 부탁받은 일은 되묻지 말고 하세요. 부탁하지 않은 일이 새로 필요해지면(예: 친구 추가, 연락처 저장, 다른 방법으로 보내기) 알아낸 것을 말하고 할지 한 번 물어보세요. 이미 들은 이름, 번호, 글은 다시 묻지 않습니다.\n"+
         "- 같은 이름이 여럿이거나 비슷한 이름뿐이면 누구인지 물어보세요. 번호를 지어내지 마세요.\n"+
@@ -81,6 +82,7 @@ object BasicTool {
             !done->w("why").ifEmpty{w("how")}.ifEmpty{w("status")}
             name==SEND->w("to")+"에 문자를 보냈어요.";name==CALL->w("to")+"에 전화를 걸었어요."
             name==READ->rows("texts").joinToString("\n"){x->(x.get("from")?:x.get("to"))?.asString.orEmpty()+": "+x.get("text")?.asString.orEmpty()}
+            name==PLACE->rows("places").joinToString("\n"){x->listOfNotNull(x.get("name")?.asString,x.get("address")?.asString).joinToString(" · ")}
             else->rows("people").joinToString("\n"){x->x.get("name").asString+" "+x.get("number").asString}
         }
     }
@@ -101,6 +103,12 @@ object PhoneBasics {
         withTimeoutOrNull(90_000){d.await()}
         return p.all{has(c,it)}
     }
+    /** Android lets the owner give only the rough position. That is enough to go on. */
+    internal suspend fun allowedAny(c:Context,vararg p:String):Boolean{if(p.none{has(c,it)})allowed(c,*p);return p.any{has(c,it)}}
+    private suspend fun place(c:Context,name:String):String=try{
+        val all=if(name.isBlank()||PlaceTalk.isHere(name))listOf(Places.here(c)) else PlaceTalk.apart(Places.search(c,name))
+        if(all.isEmpty())BasicTool.output("없음","why" to "‘$name’을(를) 찾지 못했습니다. 주소나 더 정확한 이름이 필요합니다.") else BasicTool.output("됨","places" to all.take(5).map{mapOf("name" to it.name,"address" to it.address).filterValues{v->v.isNotBlank()}})
+    }catch(e:Places.Problem){if(e.permission)refused("위치") else BasicTool.output("못 함","why" to e.say)}
     private fun refused(what:String)=BasicTool.output("허락 필요","need" to what,"how" to "휴대폰 설정 › 애플리케이션 › SSAI › 권한에서 $what 허용")
     /** Numbers that were found here may be called for the owner, just like the ones they said themselves. */
     private val found=LinkedHashMap<String,Contact>()
@@ -115,7 +123,7 @@ object PhoneBasics {
             if(a==null)BasicTool.output("못 함","why" to "값을 읽지 못했습니다.") else withContext(Dispatchers.IO){when(name){
                 BasicTool.FIND->find(c,a["name"].orEmpty(),a["number"].orEmpty());BasicTool.ADD->add(c,a["name"].orEmpty(),a["number"].orEmpty())
                 BasicTool.SEND->send(c,a["number"].orEmpty(),a["text"].orEmpty());BasicTool.READ->read(c,a["name"].orEmpty(),a["number"].orEmpty(),a["unread"]=="true",(a["count"]?.toIntOrNull()?:10).coerceIn(1,30))
-                BasicTool.CALL->call(c,a["number"].orEmpty());else->BasicTool.output("못 함","why" to "없는 함수입니다.")}}
+                BasicTool.CALL->call(c,a["number"].orEmpty());BasicTool.PLACE->place(c,a["name"].orEmpty());else->BasicTool.output("못 함","why" to "없는 함수입니다.")}}
         }catch(e:CancellationException){log?.end("취소됨",name,"끝나기 전에 새 말을 하거나 대화를 닫았어요.");throw e}
         catch(e:Exception){Log.w("PhoneBasics",name,e);log?.put("오류",e.stackTraceToString().take(4000));BasicTool.output("못 함","why" to (e.message?:e.javaClass.simpleName).take(300))}
         val status=BasicTool.status(out)

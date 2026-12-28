@@ -1,0 +1,25 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 먼저 알아 둘 것
+- 화면 대부분이 자바가 아니라 따로 내려받는 화면 코드로 되어 있습니다. 버튼 id를 거의 못 찾았고, 앱 속 이름도 `f`, `g`처럼 뜻이 없습니다. 여는 것은 주소로 하고, 그다음은 화면 글자를 읽고 OpenAI가 골라야 합니다.
+- 앱 안에 말로 물어보는 AI(TripGenie)가 있고, 주소에 질문을 넣어 열 수 있습니다. 도시 번호를 몰라도 됩니다.
+- 결제와 비밀번호 화면은 화면 사진이 안 찍힙니다. 어차피 본인이 합니다.
+## 2. 갈림길
+ | 상황 | 어디로 가나 | 표시 | 
+ | 로그인 안 됨 + 검색 | 호텔·항공 찾기는 됨 |
+ | 로그인 안 됨 + 내 예약, 찜 | 로그인 화면 |
+ | 로그인 없이 예약 찾기 | 이메일이나 예약번호로 찾기 |
+ | 도시 이름만 앎 | 호텔 주소는 도시 번호가 필요 → TripGenie에 묻거나 검색 화면에 입력 |
+## 3. 주소표
+ | 하는 일 | 주소 | 
+ | 말로 묻기 (TripGenie) | `ctripglobal://mytrip/tripgen2?type=full&sendmsg=질문` | 
+ | 전체 검색 | `ctripglobal://tripsearch/homesearch` | 
+ | 호텔 찾기 화면 | `ctripglobal://hotel/hotelSearch` | 
+ | 호텔 목록 | `ctripglobal://hotel/hotellist?city=도시번호&cin=2027-01-05&cout=2027-01-07&adt=2` | 
+ | 호텔 하나 | `ctripglobal://hotel/hoteldetail?ct=도시번호&hid=호텔번호&cin=&cout=` | 
+ | 항공 찾기 화면 | `ctripglobal://FlightSearch` | 
+ | 내 예약 | `ctripglobal://mytrip/mytrips` (`page=flight`, `hotel`, `train`) | 
+ | 로그인 없이 예약 찾기 | `ctripglobal://user/searchbookings` | 
+ | 할인 코드 | `ctripglobal://market/mypromocodes` | 
+ | 찜 / 알림함 | `ctripglobal://user/favorites` / `ctripglobal://user/messagehub/home` | 
+ | 로그인 | `ctripglobal://loginservice/login` | 
+항공편은 출발지, 도착지, 날짜를 주소에 넣는 방법을 못 찾았습니다. 내려받는 화면 코드가 처리합니다.

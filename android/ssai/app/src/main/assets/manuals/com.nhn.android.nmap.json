@@ -1,0 +1,409 @@
+{
+ "app": "네이버 지도",
+ "package": "com.nhn.android.nmap",
+ "version": "6.14.1.5",
+ "kinds": {
+  "장소찾기": "가게, 병원, 약국, 정류장, 버스 번호 찾기. 고른 곳의 전화번호, 영업시간, 주소",
+  "길찾기": "대중교통, 버스만, 지하철만, 자동차, 걷기, 자전거로 가는 길과 걸리는 시간",
+  "길안내": "길 안내 시작",
+  "저장한곳": "저장한 곳 보기, 집과 회사 등록"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "장소 찾아 목록 읽기",
+   "kind": "장소찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://search?query={find}&current_location=true&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "장소 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "장소 목록에서 고른 것 자세히 읽기",
+   "kind": "장소찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://search?query={find}&current_location=true&appname=com.hitel.ssai"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 장소"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "대중교통 가는 길 읽기 (출발지를 정함)",
+   "kind": "길찾기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/public?slat={from_lat}&slng={from_lng}&sname={from}&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "대중교통 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "지금 있는 곳에서 대중교통 가는 길 읽기",
+   "kind": "길찾기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/public?dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "대중교통 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "버스만으로 가는 길 읽기 (출발지를 정함)",
+   "kind": "길찾기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/public?option=22&slat={from_lat}&slng={from_lng}&sname={from}&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "버스만으로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "지금 있는 곳에서 버스만으로 가는 길 읽기",
+   "kind": "길찾기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/public?option=22&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "버스만으로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "지하철만으로 가는 길 읽기 (출발지를 정함)",
+   "kind": "길찾기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/public?option=23&slat={from_lat}&slng={from_lng}&sname={from}&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "지하철만으로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "지금 있는 곳에서 지하철만으로 가는 길 읽기",
+   "kind": "길찾기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/public?option=23&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "지하철만으로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "자동차로 가는 길 읽기 (출발지를 정함)",
+   "kind": "길찾기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/car?slat={from_lat}&slng={from_lng}&sname={from}&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "자동차로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "name": "지금 있는 곳에서 자동차로 가는 길 읽기",
+   "kind": "길찾기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/car?dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "자동차로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "name": "걸어서 가는 길 읽기 (출발지를 정함)",
+   "kind": "길찾기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/walk?slat={from_lat}&slng={from_lng}&sname={from}&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "걸어서 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 12,
+   "name": "지금 있는 곳에서 걸어서 가는 길 읽기",
+   "kind": "길찾기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/walk?dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "걸어서 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 13,
+   "name": "자전거로 가는 길 읽기 (출발지를 정함)",
+   "kind": "길찾기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/bicycle?slat={from_lat}&slng={from_lng}&sname={from}&dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "자전거로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 14,
+   "name": "지금 있는 곳에서 자전거로 가는 길 읽기",
+   "kind": "길찾기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/bicycle?dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "자전거로 가는 길"
+    }
+   ]
+  },
+  {
+   "no": 15,
+   "name": "자동차 길 안내 시작",
+   "kind": "길안내",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/car?dlat={to_lat}&dlng={to_lng}&dname={to}&autostart=true&appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "길 안내"
+    }
+   ]
+  },
+  {
+   "no": 16,
+   "name": "대중교통 길 안내 시작",
+   "kind": "길안내",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://route/public?dlat={to_lat}&dlng={to_lng}&dname={to}&appname=com.hitel.ssai"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "map_directionrltdetailpublic_guide_start"
+     ],
+     "ask": false,
+     "note": "안내 시작"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "길 안내"
+    }
+   ]
+  },
+  {
+   "no": 17,
+   "name": "저장한 곳 보기",
+   "kind": "저장한곳",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://bookmark?appname=com.hitel.ssai"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "저장한 곳"
+    }
+   ]
+  },
+  {
+   "no": 18,
+   "name": "집 주소 등록 화면 열기",
+   "kind": "저장한곳",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://favorite/edit?type=home&appname=com.hitel.ssai"
+    },
+    {
+     "go": "hand",
+     "note": "집 주소를 넣고 저장해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 19,
+   "name": "회사 주소 등록 화면 열기",
+   "kind": "저장한곳",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "nmap://favorite/edit?type=workplace&appname=com.hitel.ssai"
+    },
+    {
+     "go": "hand",
+     "note": "회사 주소를 넣고 저장해 주세요"
+    }
+   ]
+  }
+ ]
+}

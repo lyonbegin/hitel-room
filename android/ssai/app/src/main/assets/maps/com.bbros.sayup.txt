@@ -1,0 +1,35 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 먼저 알아 둘 것
+- 접수는 유료 멤버십이 있어야 됩니다. 없으면 "멤버십 구독 후 접수가 가능합니다"가 나옵니다. 소스에는 만 65세 이상이면 본인 진료 접수가 무료라는 안내가 있습니다 (확인).
+- 접수하고 안 가면 자동 취소되고, 되풀이되면 며칠 동안 접수를 못 합니다. 그래서 SSAI가 마음대로 접수하면 안 됩니다. 병원 이름, 받을 사람, 대기 순서를 읽어 주고 본인이 눌러야 합니다.
+- 버튼에 말과 상관없는 이름표가 붙어 있어서 찾기 쉽습니다. 이름표가 화면 id로 나오는지는 폰에서 확인합니다.
+- 화면 읽기를 막는 코드는 앱 자체에 한 군데 있습니다. 화면 사진만 막는 종류이고, 어느 화면인지는 폰에서 봅니다.
+## 2. 갈림길
+ | 상황 | 어디로 가나 | 표시 | 
+ | 로그인 안 됨 | 병원 찾기와 병원 정보는 보임. 접수, 예약, 내역은 "로그인 후에 서비스를 이용할 수 있어요" |
+ | 멤버십 없음 | 멤버십 구독 화면 |
+ | 처음 가는 병원 | "이 병원에서 진료받으신 적이 있나요?" → `btn-reservation-prior-visit-confirm` / `btn-reservation-prior-visit-first` |
+ | 주민번호가 필요한 병원 | 주민번호 넣는 화면 `btn-receipt-ssn-field` |
+ | 가족 접수 | 만 18세 이하 또는 만 65세 이상 가족만 됨 |
+ | 접수 마감, 시작 전 | "오늘 접수 마감", "접수 시작 전" → 시작 알림 신청 가능 |
+## 3. 주소표
+ | 하는 일 | 주소 | 
+ | 병원 찾기 | `sayup://searchResult?queryString=소아청소년과&category=소아청소년과&sortType=DISTANCE` (가까운 순) | 
+ | 병원 열기 | `sayup://hospital/{병원 번호}` | 
+ | 홈 | `sayup://home` | 
+ | 멤버십 관리 / 결제 내역 | `sayup://membership/management` / `sayup://mypage/payments` | 
+ | 고객센터 / 설정 | `sayup://mypage/customer-center` / `sayup://mypage/setting` | 
+ | 빈자리 알림 관리 | `sayup://mypage/reservation-alerts` | 
+아래 세 줄은 앱 안의 화면 경로입니다. 바깥에서 주소로 열리는지는 폰에서 확인합니다.
+## 4. 버튼 (이름표)
+ | 화면 | 버튼 | 이름표 | 
+ | 홈 | 검색 / 알림 / 위치 / 병원 | `btn-home-search-bar`, `btn-home-header-notification`, `home-header-location`, `btn-home-hospital-card` | 
+ | 검색 | 글자 칸 / 뒤로 / 정렬 적용 | `search-input`, `btn-search-back`, `btn-search-sort-apply` | 
+ | 병원 | 예약하기 / 접수 시작 알림 / 지도 / 후기 | `btn-hospital-reservation`, `btn-hospital-detail-receipt-open-alert`, `btn-hospital-detail-map`, `btn-hospital-detail-review-more` | 
+ | 접수 | 다음 / 접수하기 / 그만두기 | `btn-receipt-next`, `btn-receipt-submit`, `btn-receipt-exit` | 
+ | 예약 | 다음 / 예약하기 / 그만두기 | `btn-reservation-next`, `btn-reservation-submit`, `btn-reservation-exit` | 
+ | 진료 내역 | 접수 / 다녀온 병원 / 찜 | `btn-history-tab-reception`, `btn-history-tab-visited`, `btn-history-tab-bookmarks` | 
+ | 접수 상세 | 접수 취소 | `btn-reception-cancel` | 
+ | 내 정보 | 가족 / 멤버십 / 고객센터 | `btn-mypage-family`, `btn-mypage-membership`, `btn-mypage-customer-center` | 
+ | 안내 창 | 확인 / 다른 버튼 | `btn-popup-cta`, `btn-popup-secondary` | 
+ | 로그인 | 이메일로 / 로그인 | `btn-login-email-entry`, `btn-login-submit` | 

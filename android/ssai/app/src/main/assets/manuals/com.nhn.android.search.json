@@ -1,0 +1,357 @@
+{
+ "app": "네이버",
+ "package": "com.nhn.android.search",
+ "version": "12.25.2",
+ "kinds": {
+  "검색": "인터넷 검색 결과 읽기. 날씨, 정보, 가격, 뉴스 검색",
+  "뉴스": "오늘 뉴스 제목과 고른 기사 읽기",
+  "내것": "메일, 카페, 네이버페이 주문과 배송 보기",
+  "지갑": "쿠폰, 멤버십, 예약, 기차표 보기와 현장결제, 신분증 화면 열기",
+  "카메라": "사진 검색, 비슷한 상품, 사진 번역, QR, 노래 찾기 열기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "검색 결과 찾아 목록 읽기",
+   "kind": "검색",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://keywordsearch?mode=result&query={find}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "검색 결과 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "검색 결과 목록에서 고른 것 자세히 읽기",
+   "kind": "검색",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://keywordsearch?mode=result&query={find}"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 검색 결과"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "오늘 뉴스 제목 읽기",
+   "kind": "뉴스",
+   "needs": [],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://inappbrowser?target=new&url=https%3A%2F%2Fnews.naver.com"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "뉴스 제목"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "고른 뉴스 읽기",
+   "kind": "뉴스",
+   "needs": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://inappbrowser?target=new&url=https%3A%2F%2Fnews.naver.com"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "기사"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "메일 보기",
+   "kind": "내것",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://inappbrowser?target=new&url=https%3A%2F%2Fmail.naver.com"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "메일"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "카페 보기",
+   "kind": "내것",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://inappbrowser?target=new&url=https%3A%2F%2Fcafe.naver.com"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "카페"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "네이버페이 주문과 배송 보기",
+   "kind": "내것",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://inappbrowser?target=new&url=https%3A%2F%2Fpay.naver.com%2Fpc%2Fhistory"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "네이버페이 주문과 배송"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "쿠폰 보기",
+   "kind": "지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://opennadot?cardId=CouponCollection"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "쿠폰"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "멤버십 보기",
+   "kind": "지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://opennadot?cardId=PartnerMembership"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "멤버십"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "name": "예약 보기",
+   "kind": "지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://opennadot?cardId=BookingPlace"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "예약"
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "name": "공연 표 보기",
+   "kind": "지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://opennadot?cardId=BookingTicket"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "공연 표"
+    }
+   ]
+  },
+  {
+   "no": 12,
+   "name": "기차표 보기",
+   "kind": "지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://opennadot?cardId=BookingTicketKorail"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "기차표"
+    }
+   ]
+  },
+  {
+   "no": 13,
+   "name": "현장결제 바코드 화면 열기",
+   "kind": "지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://opennadot?cardId=OfflinePayment"
+    },
+    {
+     "go": "hand",
+     "note": "비밀번호나 지문으로 확인해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 14,
+   "name": "신분증 화면 열기",
+   "kind": "지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://opennadot?cardId=Identification"
+    },
+    {
+     "go": "hand",
+     "note": "비밀번호나 지문으로 확인해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 15,
+   "name": "사진으로 검색 열기",
+   "kind": "카메라",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://recognition?qmenu=searchbyimage"
+    },
+    {
+     "go": "hand",
+     "note": "카메라로 비춰 주세요"
+    }
+   ]
+  },
+  {
+   "no": 16,
+   "name": "비슷한 상품 찾기 열기",
+   "kind": "카메라",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://recognition?qmenu=shoppingbyimage"
+    },
+    {
+     "go": "hand",
+     "note": "카메라로 비춰 주세요"
+    }
+   ]
+  },
+  {
+   "no": 17,
+   "name": "사진 번역 열기",
+   "kind": "카메라",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://recognition?qmenu=interpreter"
+    },
+    {
+     "go": "hand",
+     "note": "카메라로 비춰 주세요"
+    }
+   ]
+  },
+  {
+   "no": 18,
+   "name": "QR 찍기 열기",
+   "kind": "카메라",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://recognition?qmenu=qrcode"
+    },
+    {
+     "go": "hand",
+     "note": "카메라로 비춰 주세요"
+    }
+   ]
+  },
+  {
+   "no": 19,
+   "name": "노래 찾기 열기",
+   "kind": "카메라",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "naversearchapp://recognition?qmenu=music"
+    },
+    {
+     "go": "hand",
+     "note": "소리를 들려주세요"
+    }
+   ]
+  }
+ ]
+}

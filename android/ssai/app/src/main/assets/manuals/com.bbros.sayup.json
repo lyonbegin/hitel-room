@@ -1,0 +1,243 @@
+{
+ "app": "똑닥",
+ "package": "com.bbros.sayup",
+ "version": "11.16.0",
+ "kinds": {
+  "병원찾기": "가까운 병원 찾기, 고른 병원의 대기자 수, 진료시간, 후기",
+  "접수예약": "병원 접수나 예약 화면 열기. 마지막 접수와 예약은 주인이 누름",
+  "내접수": "내 대기 순서, 접수와 예약 내역, 다녀온 병원 보기",
+  "똑닥설정": "멤버십, 결제 내역, 고객센터 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "병원 찾아 목록 읽기",
+   "kind": "병원찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://searchResult?queryString={find}&sortType=DISTANCE"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "병원 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "병원 목록에서 고른 것 자세히 읽기",
+   "kind": "병원찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://searchResult?queryString={find}&sortType=DISTANCE"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 병원"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "고른 병원 접수 화면까지",
+   "kind": "접수예약",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://searchResult?queryString={find}&sortType=DISTANCE"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "병원 정보와 대기자 수"
+    },
+    {
+     "go": "hand",
+     "note": "받을 사람을 고르고 접수하기를 눌러 주세요. 접수하고 안 가면 이용이 제한될 수 있어요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "고른 병원 예약 화면까지",
+   "kind": "접수예약",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://searchResult?queryString={find}&sortType=DISTANCE"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "tap",
+     "id": "*btn-hospital-reservation",
+     "ask": false,
+     "note": "예약하기"
+    },
+    {
+     "go": "hand",
+     "note": "날짜와 시각을 고르고 예약하기를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "내 접수와 대기 순서 보기",
+   "kind": "내접수",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://home"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "진료내역",
+      "진료 내역",
+      "내역",
+      "History"
+     ],
+     "note": "진료 내역",
+     "wait": 8000
+    },
+    {
+     "go": "tap",
+     "id": "*btn-history-tab-reception",
+     "note": "접수",
+     "else": []
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "접수 내역"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "다녀온 병원 보기",
+   "kind": "내접수",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://home"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "진료내역",
+      "진료 내역",
+      "내역",
+      "History"
+     ],
+     "note": "진료 내역",
+     "wait": 8000
+    },
+    {
+     "go": "tap",
+     "id": "*btn-history-tab-visited",
+     "note": "다녀온 병원"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "다녀온 병원"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "멤버십 보기",
+   "kind": "똑닥설정",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://membership/management"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "멤버십"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "결제 내역 보기",
+   "kind": "똑닥설정",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://mypage/payments"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "결제 내역"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "고객센터 보기",
+   "kind": "똑닥설정",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "sayup://mypage/customer-center"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고객센터"
+    }
+   ]
+  }
+ ]
+}

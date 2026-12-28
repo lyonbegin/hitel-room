@@ -1,0 +1,366 @@
+{
+ "app": "카카오 T",
+ "package": "com.kakao.taxi",
+ "version": "7.17.2",
+ "kinds": {
+  "택시요금": "택시 종류와 예상 요금 보기. 부르지 않음",
+  "택시부르기": "출발지와 도착지를 넣고 호출 단추 앞까지. 마지막 호출은 주인이 누름",
+  "택시상태": "부른 택시의 차 번호와 도착 시간 보기, 기사에게 메시지, 전화, 호출 취소",
+  "택시기록": "이용 기록, 자주 가는 곳, 쿠폰, 미납 요금, 결제수단, 공지 보기",
+  "대리운전": "대리운전 요금 보기와 호출 단추 앞까지"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "출발지와 도착지를 정해 택시 요금과 종류 보기",
+   "kind": "택시요금",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://taxi/set?origin_lat={from_lat}&origin_lng={from_lng}&origin_name={from}&dest_lat={to_lat}&dest_lng={to_lng}&dest_name={to}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "택시 종류와 요금"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "지금 있는 곳에서 택시 요금과 종류 보기",
+   "kind": "택시요금",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://taxi/set?dest_lat={to_lat}&dest_lng={to_lng}&dest_name={to}"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "base_search_set_origin"
+     ],
+     "note": "출발지로 설정",
+     "wait": 8000,
+     "else": []
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "택시 종류와 요금"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "출발지와 도착지를 정해 택시 부르기",
+   "kind": "택시부르기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://taxi/set?origin_lat={from_lat}&origin_lng={from_lng}&origin_name={from}&dest_lat={to_lat}&dest_lng={to_lng}&dest_name={to}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "택시 종류와 요금"
+    },
+    {
+     "go": "hand",
+     "note": "택시 종류와 요금을 보고 ‘호출하기’를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "지금 있는 곳에서 택시 부르기",
+   "kind": "택시부르기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://taxi/set?dest_lat={to_lat}&dest_lng={to_lng}&dest_name={to}"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "base_search_set_origin"
+     ],
+     "note": "출발지로 설정",
+     "wait": 8000,
+     "else": []
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "택시 종류와 요금"
+    },
+    {
+     "go": "hand",
+     "note": "택시 종류와 요금을 보고 ‘호출하기’를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "부른 택시 상태 읽기",
+   "kind": "택시상태",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "부른 택시의 상태"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "기사님에게 메시지 보내기",
+   "kind": "택시상태",
+   "needs": [
+    "text"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "taxi_after_dispatch_send_message_for_driver"
+     ],
+     "note": "기사님에게 메시지"
+    },
+    {
+     "go": "type",
+     "id": "content_edittext",
+     "text": "{text}"
+    },
+    {
+     "go": "tap",
+     "id": "btn_send",
+     "ask": false,
+     "note": "보내기"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "기사님에게 전화하기",
+   "kind": "택시상태",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "taxi_after_dispatch_call_to_driver"
+     ],
+     "ask": false,
+     "note": "기사님에게 전화하기"
+    },
+    {
+     "go": "hand",
+     "note": "전화 걸기를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "택시 호출 취소하기",
+   "kind": "택시상태",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "taxi_call_cancel",
+      "taxi_call_cancel_blank"
+     ],
+     "ask": false,
+     "note": "호출 취소"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "취소 안내"
+    },
+    {
+     "go": "hand",
+     "note": "수수료 안내를 보고 취소를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "이용 기록 보기",
+   "kind": "택시기록",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://launch?page=history"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "이용 기록"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "name": "자주 가는 곳 보기",
+   "kind": "택시기록",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://launch?page=favorites"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "자주 가는 곳"
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "name": "쿠폰 보기",
+   "kind": "택시기록",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://launch?page=coupon"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "쿠폰"
+    }
+   ]
+  },
+  {
+   "no": 12,
+   "name": "미납 요금 보기",
+   "kind": "택시기록",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://launch?page=unpaid"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "미납 요금"
+    }
+   ]
+  },
+  {
+   "no": 13,
+   "name": "결제수단 보기",
+   "kind": "택시기록",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://launch?page=payment"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "결제수단"
+    }
+   ]
+  },
+  {
+   "no": 14,
+   "name": "공지 보기",
+   "kind": "택시기록",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://launch?page=notice"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "공지"
+    }
+   ]
+  },
+  {
+   "no": 15,
+   "name": "포인트 보기",
+   "kind": "택시기록",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://launch?page=tpoint"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "포인트"
+    }
+   ]
+  },
+  {
+   "no": 16,
+   "name": "대리운전 요금 보고 호출 앞까지",
+   "kind": "대리운전",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "kakaot://driver/set?origin_lat={from_lat}&origin_lng={from_lng}&origin_name={from}&dest_lat={to_lat}&dest_lng={to_lng}&dest_name={to}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "대리운전 요금"
+    },
+    {
+     "go": "hand",
+     "note": "요금을 보고 ‘대리 호출하기’를 눌러 주세요"
+    }
+   ]
+  }
+ ]
+}

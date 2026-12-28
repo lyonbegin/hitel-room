@@ -1,0 +1,22 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 먼저 알아 둘 것
+- 앱 대부분이 앱 안의 웹페이지입니다. 여는 것은 주소로 되고, 그 안은 화면 글자를 읽어야 합니다.
+- 화면 읽기를 막는 코드는 없었습니다.
+- 검색어를 주소에 바로 넣는 방법은 소스에서 못 찾았습니다. 검색 화면을 열고 글자를 넣습니다.
+## 2. 주소표
+`webappalba://url?url=` 뒤에 알바천국 웹 주소를 넣으면 앱이 그 화면을 엽니다.
+ | 하는 일 | 뒤에 넣는 웹 주소 | 로그인 | 
+ | 검색 화면 | `https://m.alba.co.kr/search/Search.asp?menucd=SEARCH` | 없어도 됨 | 
+ | 가까운 알바 (지도) | `https://m.alba.co.kr/job/LocationBasedJobList.asp?Native=All&menucd=MAP&lngx=경도&laty=위도` | 없어도 됨 | 
+ | 공고 보기 | `https://m.alba.co.kr/job/JobDetail.asp?adid=공고번호` | 없어도 됨 | 
+ | 지원한 곳 | `https://m.alba.co.kr/person/ApplicationList.asp?menucd=APPLICATION` | 필요 | 
+ | 온라인 / 간편 / 문자 / 이메일 지원 | `…/person/OnlineApply.asp?adid=`, `simpleApply.asp`, `SmsApply.asp`, `EmailApply.asp` | 필요 | 
+ | 로그인 | `https://m.alba.co.kr/login/Login.asp` |  | 
+ | 자주 묻는 질문 | `https://m.alba.co.kr/customer/faq/FaqList` | 없어도 됨 | 
+청소년이 볼 수 없는 공고는 성인 인증 창이 먼저 나옵니다 (사람).
+## 3. 버튼
+ | 화면 | 버튼 | id | 
+ | 검색 | 글자 칸 / 지우기 | `search_edit`, `search_del` | 
+ | 공고 아래 | 지원하기 / 간편지원 / 전화 / 찜 | `bottom_apply_btn`, `simple_apply_container`, `phone_call`, `scrap` | 
+ | 지도 | 거리 바꾸기 | `btn_town_radius` | 
+ | 지원 채팅 | 보내기 | `btn_send` | 

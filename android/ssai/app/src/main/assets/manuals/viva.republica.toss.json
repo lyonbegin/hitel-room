@@ -1,0 +1,120 @@
+{
+ "app": "토스",
+ "package": "viva.republica.toss",
+ "version": "5.290.1",
+ "kinds": {
+  "잔액": "홈 화면의 계좌와 잔액, 이번 달 쓴 돈 보기",
+  "토스찾기": "신용점수, 고지서, 카드 같은 메뉴 찾아 읽기",
+  "송금": "송금 화면 열기. 받는 사람, 금액, 비밀번호는 주인이 넣음"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "계좌와 잔액 읽기",
+   "kind": "잔액",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "read",
+     "id": "account_name,account_balance",
+     "note": "계좌와 잔액",
+     "wait": 30000,
+     "else": [
+      {
+       "go": "read",
+       "id": "*",
+       "note": "홈 화면"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "홈 화면 모두 읽기",
+   "kind": "잔액",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "홈 화면",
+     "wait": 30000
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "메뉴 찾아 읽기",
+   "kind": "토스찾기",
+   "needs": [
+    "find"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "전체",
+      "All"
+     ],
+     "note": "전체",
+     "wait": 30000
+    },
+    {
+     "go": "tap",
+     "words": [
+      "alltab_feature_total_service_search"
+     ],
+     "note": "검색"
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{find}"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{find}"
+     ]
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "찾은 화면"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "송금 화면 열기",
+   "kind": "송금",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "id": "btn_transfer",
+     "ask": false,
+     "note": "송금",
+     "wait": 30000
+    },
+    {
+     "go": "hand",
+     "note": "받는 사람과 금액을 확인하고 보내 주세요"
+    }
+   ]
+  }
+ ]
+}

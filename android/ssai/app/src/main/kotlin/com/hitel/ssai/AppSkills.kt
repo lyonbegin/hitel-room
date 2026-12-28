@@ -186,7 +186,7 @@ object Skills {
                 val at=screen.nodes.indexOfFirst{sameId(it.id,mark.id)}
                 if(at>=0)screen.nodes.drop(at+1).takeWhile{it.depth>screen.nodes[at].depth}.firstOrNull{it.edit}?.let{return it}
             }
-            return boxes.firstOrNull{mark.id.isNotEmpty()&&it.id==mark.id}?:if(mark.id.isNotEmpty()&&boxes.any{it.id.isNotEmpty()})null else boxes.firstOrNull{it.focused}?:boxes.singleOrNull()
+            return boxes.firstOrNull{mark.id.isNotEmpty()&&sameId(it.id,mark.id)}?:if(mark.id.isNotEmpty()&&boxes.any{it.id.isNotEmpty()})null else boxes.firstOrNull{it.focused}?:boxes.singleOrNull()
         }
         if(mark.nth>=0)return rows(screen,mark).getOrNull(mark.nth)
         val label=AppTalk.fill(mark.label,values)
@@ -428,7 +428,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             if(r.use>0){
                 val k=manual?.skill(r.use)?:return false
                 if(step!=null)return false
-                k.needs.filter{todo.values[it].isNullOrBlank()}.takeIf{it.isNotEmpty()}?.let{n->throw Stop(JobStatus.STOPPED,n.joinToString(", "){PhoneTool.fields[it]?:it}+"을(를) 알려 주세요.",true)}
+                k.needs.filter{todo.values[it].isNullOrBlank()}.takeIf{it.isNotEmpty()}?.let{n->throw Stop(JobStatus.STOPPED,n.joinToString(", "){PhoneTool.short(it)}+"을(를) 알려 주세요.",true)}
                 val p=ManualPlan.known(manual,PhoneAsk(job.app,k.kind,todo.text,todo.values),listOf(r.use))?:return false
                 note(p.steps,p.moves);left.addAll(p.steps);searching=false;used=listOf(r.use);return true
             }
@@ -467,7 +467,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                         val until=hands.now()+(step.wait?:5000)
                         while(Skills.find(hands.screen(),step.mark!!,todo.values)==null){
                             check()
-                            if(hands.now()>=until)throw absent(step,todo.values)?:Stop(JobStatus.FAILED,miss(step,todo.values))
+                            if(hands.now()>=until)throw absent(todo,step,todo.values)?:Stop(JobStatus.FAILED,miss(step,todo.values))
                             hands.pause(150)
                         }
                         found.add("‘"+AppTalk.fill(step.mark!!.label,todo.values)+"’은(는) 이미 친구예요.");notes.add(what)
@@ -510,7 +510,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
                             if(step.instead.isEmpty())origin[step]?.let{trail.add(it)}
                             Unit;mark(step,"화면에 없어 다른 길로");continue
                         }
-                        if(hit==Hit.MISS)absent(step,todo.values)?.let{throw it}
+                        if(hit==Hit.MISS)absent(todo,step,todo.values)?.let{throw it}
                         if(hit==Hit.MISS){
                             // Whom to write to, where to type and what to send are never guessed.
                             if(solver!=null||helped>=2||step.kind!="tap"||step.ask!=null||step.mark?.slot==true)throw Stop(JobStatus.FAILED,miss(step,todo.values))
@@ -561,7 +561,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
     }
     /** After a search for a name: nobody has it, or several do. Null when the screen is not the result of that search. */
     private val near=linkedSetOf<String>()
-    private suspend fun absent(step:SkillStep,values:Map<String,String>):Stop? {
+    private suspend fun absent(job:AppJob,step:SkillStep,values:Map<String,String>):Stop? {
         val m=step.mark?:return null
         if(!m.slot||m.edit||m.id.isEmpty()||step.kind !in listOf("tap","has"))return null
         val name=AppTalk.fill(m.label,values);val want=AppTalk.squash(name);val now=hands.screen()
@@ -570,7 +570,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
         val same=names.count{AppTalk.squash(it)==want}
         if(same>1)return Stop(JobStatus.STOPPED,"‘$name’이(가) ${same}명이에요. 누구인지 알려 주세요.",true)
         if(same==1)return null
-        return Stop(JobStatus.STOPPED,"‘$name’은(는) 카카오톡 친구에 없어요."+(near+names).distinct().take(5).let{if(it.isEmpty())"" else " 비슷한 이름: "+it.joinToString(", ")},true,Remedies.ABSENT)
+        return Stop(JobStatus.STOPPED,"‘$name’은(는) "+job.app+(if(job.pkg=="com.kakao.talk")" 친구" else "")+"에 없어요."+(near+names).distinct().take(5).let{if(it.isEmpty())"" else " 비슷한 이름: "+it.joinToString(", ")},true,Remedies.ABSENT)
     }
     /** Whether the words that were typed are still in their field a moment after sending. */
     private suspend fun held(typed:SkillStep,values:Map<String,String>):Boolean {
@@ -616,6 +616,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
     /** What the named parts of the screen say, line by line. */
     private suspend fun read(step:SkillStep,last:SkillStep?):String? {
         val ids=step.text.split(',');val until=hands.now()+(step.wait?:8000)
+        if(ids==listOf("*"))return whole(step.wait?:12000)
         while(true){
             check()
             val like=step.mark?.label.orEmpty()
@@ -640,6 +641,25 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             if(hands.now()>=until)return null
             hands.pause(200)
         }
+    }
+    /** Everything the screen says, for screens whose parts have no names: web pages and lists that a server draws. */
+    private suspend fun whole(most:Long):String? {
+        fun lines(s:Screen)=s.nodes.filter{!it.secret&&!it.edit&&it.label.isNotBlank()}.map{it.label.replace(Regex("\\s+")," ").trim().take(200)}
+        val until=hands.now()+most;var before="";var still=0;var seen=lines(hands.screen())
+        while(true){
+            check()
+            hands.pause(400);seen=lines(hands.screen())
+            val now=seen.joinToString("|")
+            // Loaded: there is something to read and it has stopped changing.
+            if(now==before&&seen.sumOf{it.length}>=40){if(++still>=3)break}else still=0
+            before=now
+            if(hands.now()>=until)break
+        }
+        val all=LinkedHashSet<String>(seen)
+        repeat(2){if(all.sumOf{it.length}<2200&&hands.roll("down")){hands.pause(500);all.addAll(lines(hands.screen()))}}
+        // A card that repeats the words of its own parts is left out.
+        val out=all.filter{x->x.length<60||all.count{it!==x&&it.length>3&&it in x}<3}
+        return out.joinToString("\n").take(2800).ifBlank{null}
     }
     private fun check() {
         hands.blocked().takeIf{it.isNotEmpty()}?.let{throw Stop(JobStatus.STOPPED,it)}
@@ -798,7 +818,7 @@ class AppRunner(private val hands:Hands,private val brain:Brain,private val list
             }
             if(kind==Caution.Kind.ASK){
                 val written=done.lastOrNull{it.step.kind=="type"}?.step?.text?.let{AppTalk.fill(it,job.values)}
-                val detail=job.values.entries.joinToString(", "){(PhoneTool.fields[it.key]?:it.key)+": "+it.value.take(60)}.ifBlank{job.text}
+                val detail=job.values.entries.filter{!it.key.endsWith("_lat")&&!it.key.endsWith("_lng")}.joinToString(", "){PhoneTool.short(it.key)+": "+it.value.take(60)}.ifBlank{job.text}
                 if(!hands.confirm("‘"+what+"’을(를) 누를까요?\n"+detail+(if(written!=null&&!detail.contains(written.take(60)))"\n쓴 내용: "+written.take(120) else "")))
                     throw Stop(JobStatus.STOPPED,"‘"+what+"’은(는) 누르지 않고 멈췄어요.")
                 confirmed=true

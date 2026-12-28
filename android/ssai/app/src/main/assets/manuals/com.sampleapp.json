@@ -1,0 +1,152 @@
+{
+ "app": "배달의민족",
+ "package": "com.sampleapp",
+ "version": "16.36.1",
+ "kinds": {
+  "가게찾기": "음식이나 가게 찾기, 배달 시간과 배달팁, 고른 가게의 메뉴 보기",
+  "장바구니": "장바구니 보기, 주문서 앞까지",
+  "주문내역": "배달이 어디쯤인지, 지난 주문 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "가게 찾아 목록 읽기",
+   "kind": "가게찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "id": "bottomTabBarSearchMenu",
+     "note": "검색"
+    },
+    {
+     "go": "type",
+     "id": "searchBarTextView",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "가게 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "가게 목록에서 고른 것 자세히 읽기",
+   "kind": "가게찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "id": "bottomTabBarSearchMenu",
+     "note": "검색"
+    },
+    {
+     "go": "type",
+     "id": "searchBarTextView",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 가게"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "장바구니 읽기",
+   "kind": "장바구니",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "id": "floatingCartButton",
+     "note": "장바구니"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "장바구니"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "장바구니 주문 앞까지",
+   "kind": "장바구니",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "id": "floatingCartButton",
+     "note": "장바구니"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "장바구니"
+    },
+    {
+     "go": "hand",
+     "note": "주소와 금액을 보고 주문해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "주문내역과 배달 상태 보기",
+   "kind": "주문내역",
+   "needs": [],
+   "steps": [
+    {
+     "go": "open"
+    },
+    {
+     "go": "tap",
+     "id": "bottomTabBarOrderHistoryMenu",
+     "note": "주문내역"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "주문내역"
+    }
+   ]
+  }
+ ]
+}

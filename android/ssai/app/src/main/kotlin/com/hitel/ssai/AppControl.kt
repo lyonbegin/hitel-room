@@ -106,9 +106,9 @@ internal object InstalledApps {
     private val names=listOf(listOf("유튜브","youtube","유튭"),listOf("유튜브뮤직","youtubemusic"),listOf("카카오톡","카톡","kakaotalk"),listOf("인스타그램","인스타","instagram"),listOf("크롬","chrome"),
         listOf("네이버지도","navermap"),listOf("네이버","naver"),listOf("구글지도","지도","maps","googlemaps","구글맵"),listOf("플레이스토어","play스토어","playstore","googleplay스토어"),listOf("지메일","gmail"),
         listOf("넷플릭스","netflix"),listOf("페이스북","facebook"),listOf("메시지","문자","messages"),listOf("설정","settings"),listOf("시계","알람","clock"),listOf("캘린더","달력","calendar"),listOf("갤러리","gallery"),
-        listOf("사진","googlephotos","photos"),listOf("삼성노트","samsungnotes"),listOf("계산기","calculator"),listOf("날씨","weather"),listOf("텔레그램","telegram"),listOf("카카오t","카카오티","카카오택시","kakaot"),listOf("카카오맵","kakaomap","다음지도"),listOf("티맵","tmap"),listOf("배달의민족","배민"),listOf("쿠팡","coupang"),listOf("트립닷컴","tripcom","trip"),listOf("당근","당근마켓","karrot"),listOf("g마켓","지마켓","gmarket"),listOf("ssg닷컴","ssg","쓱닷컴"),listOf("캐치테이블","catchtable"),listOf("요기요","yogiyo"),listOf("알바몬","albamon"),listOf("틱톡","tiktok"),listOf("스포티파이","spotify"))
+        listOf("사진","googlephotos","photos"),listOf("삼성노트","samsungnotes"),listOf("계산기","calculator"),listOf("날씨","weather"),listOf("텔레그램","telegram"),listOf("카카오t","카카오티","카카오택시","kakaot"),listOf("카카오맵","kakaomap","다음지도"),listOf("티맵","tmap"),listOf("배달의민족","배민"),listOf("쿠팡","coupang"),listOf("트립닷컴","tripcom","trip"),listOf("우버","uber","우버택시"),listOf("와우패스","wowpass"),listOf("똑닥","ddocdoc"),listOf("알바천국"),listOf("토스","toss"),listOf("다방","dabang"),listOf("정부24","정부이십사","gov24"),listOf("당근","당근마켓","karrot"),listOf("g마켓","지마켓","gmarket"),listOf("ssg닷컴","ssg","쓱닷컴"),listOf("캐치테이블","catchtable"),listOf("요기요","yogiyo"),listOf("알바몬","albamon"),listOf("틱톡","tiktok"),listOf("스포티파이","spotify"))
     private val packages=mapOf("유튜브" to "com.google.android.youtube","카카오톡" to "com.kakao.talk","인스타그램" to "com.instagram.android","크롬" to "com.android.chrome","네이버지도" to "com.nhn.android.nmap","네이버" to "com.nhn.android.search",
-        "구글지도" to "com.google.android.apps.maps","플레이스토어" to "com.android.vending","지메일" to "com.google.android.gm","설정" to "com.android.settings","유튜브뮤직" to "com.google.android.apps.youtube.music","카카오t" to "com.kakao.taxi","카카오맵" to "net.daum.android.map","티맵" to "com.skt.tmap.ku","배달의민족" to "com.sampleapp","쿠팡" to "com.coupang.mobile","넷플릭스" to "com.netflix.mediaclient")
+        "구글지도" to "com.google.android.apps.maps","플레이스토어" to "com.android.vending","지메일" to "com.google.android.gm","설정" to "com.android.settings","유튜브뮤직" to "com.google.android.apps.youtube.music","카카오t" to "com.kakao.taxi","카카오맵" to "net.daum.android.map","티맵" to "com.skt.tmap.ku","배달의민족" to "com.sampleapp","쿠팡" to "com.coupang.mobile","넷플릭스" to "com.netflix.mediaclient","트립닷컴" to "ctrip.english","우버" to "com.ubercab","와우패스" to "com.wow.wowpass","똑닥" to "com.bbros.sayup","알바천국" to "kr.co.alba.webappalba.m","토스" to "viva.republica.toss","다방" to "kr.co.station3.dabang","정부24" to "kr.go.minwon.m","당근" to "com.towneers.www","캐치테이블" to "co.kr.catchtable.android.catchtable_app","알바몬" to "com.albamon.app")
     private var cache:List<Pair<String,String>> = emptyList();private var at=0L
     @Synchronized private fun all(c:Context):List<Pair<String,String>> {
         if(cache.isEmpty()||SystemClock.elapsedRealtime()-at>60_000){
@@ -466,8 +466,13 @@ object AppCenter {
     }
     private fun able(asked:PhoneAsk)=ready(app)&&(Ai.ready(app,AiUse.APPS)||scripted||Written.find(app,asked)!=null)
     /** One request: the model on the phone writes the commands, they are compared with the table, and the program carries them out. */
-    private suspend fun one(chatId:String,job:AppJob,manual:Manual,asked:PhoneAsk,log:RunLog):Outcome {
-        live=Live(chatId,job.app,"명령을 만드는 중",true)
+    private suspend fun one(chatId:String,first:AppJob,manual:Manual,given:PhoneAsk,log:RunLog):Outcome {
+        live=Live(chatId,first.app,"명령을 만드는 중",true)
+        // Maps and taxis need coordinates. Which place was meant is told with the result.
+        val (asked,where)=try{withContext(Dispatchers.IO){Places.fill(app,manual,given)}}catch(e:Places.Problem){
+            log.put("장소",e.say);return Outcome(JobStatus.STOPPED,e.say+(if(e.permission)" 휴대폰 설정 › 애플리케이션 › SSAI › 권한에서 위치를 허용해 주세요." else ""),stage=Remedies.ASKED)}
+        if(where.isNotEmpty())log.put("장소",where)
+        val job=first.copy(values=asked.values)
         change(chatId){job.copy(log=log.name)}
         val hands=hands{_,_->}
         val begun=SystemClock.elapsedRealtime();var wrote=0L;var thinks=0
@@ -505,7 +510,7 @@ object AppCenter {
                 else->runner(hands,log=log).follow(job,plan,manual,solver)
             }.let{r->
                 keep(manual,asked,r,log)
-            }.let{r->r.copy(ms=SystemClock.elapsedRealtime()-begun,thinks=r.thinks+thinks,replay=thinks==0&&r.thinks==0,steps=listOf("명령 만들기 %.1f초".format(wrote/1000.0)+(if(thinks==0)" (전에 한 일이라 AI 없이)" else "")+(if(plan.skills.isEmpty())"" else " · 스킬 "+plan.skills.joinToString(", ")))+r.steps)}
+            }.let{r->if(where.isEmpty()||r.status !in listOf(JobStatus.DONE,JobStatus.HANDOVER))r else r.copy(text=where.joinToString("\n")+"\n"+r.text)}.let{r->r.copy(ms=SystemClock.elapsedRealtime()-begun,thinks=r.thinks+thinks,replay=thinks==0&&r.thinks==0,steps=listOf("명령 만들기 %.1f초".format(wrote/1000.0)+(if(thinks==0)" (전에 한 일이라 AI 없이)" else "")+(if(plan.skills.isEmpty())"" else " · 스킬 "+plan.skills.joinToString(", ")))+r.steps)}
         }}catch(e:CancellationException){
                 if(!halt){log.end("취소됨","대화","끝나기 전에 새 말을 하거나 대화를 닫아 취소됐어요. 시작한 지 "+(SystemClock.elapsedRealtime()-begun)/1000+"초");throw e}
                 Outcome(JobStatus.STOPPED,"멈췄어요.",stage="주인이 멈춤")
@@ -554,7 +559,7 @@ object AppCenter {
     suspend fun fetch(chatId:String,asks:List<PhoneAsk>):List<PhoneAnswer> = withContext(Dispatchers.Main.immediate){
         val out=mutableListOf<PhoneAnswer>();var hand=false;var words="";var fell=false
         fun add(a:PhoneAsk,log:RunLog,status:String,text:String,r:Outcome?=null,did:String="",can:String="") {
-            val x=PhoneAnswer(a.app,a.want,status,text.take(1500),did,if(status=="됨")"" else r?.stage.orEmpty(),can,if(status=="못 함")r?.screen.orEmpty().take(900) else "")
+            val x=PhoneAnswer(a.app,a.want,status,text.take(3200),did,if(status=="됨")"" else r?.stage.orEmpty(),can,if(status=="못 함")r?.screen.orEmpty().take(900) else "")
             out.add(x);log.put("OpenAI에 돌려준 값",x)
             log.end(status,if(status=="됨")"" else r?.stage?:"시작 전",if(status=="됨")"" else text,if(status=="됨")"" else r?.fix.orEmpty())
         }

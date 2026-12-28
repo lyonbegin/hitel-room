@@ -1,0 +1,39 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 갈림길
+ | 상황 | 어디로 가나 | 표시 | 
+ | 처음 켬 | 안내 화면 (`skip_button`) 또는 언어 고르기 (`confirm_button`) |
+ | 검색, 상품 보기 | 로그인 없이 됨 |
+ | 장바구니 + 로그아웃 | 빈 장바구니 + `cart_empty_login_button`(로그인) |
+ | 작은 장바구니에서 구매 + 로그아웃 | 로그인 화면 |
+ | 찜하기 + 로그아웃 | 로그인 화면 |
+ | 마이쿠팡 + 로그아웃 | 0.5초 뒤 로그인 화면 |
+ | 저장된 계정이 있음 | 간편 로그인: 계정만 누르면 됨. 다른 계정은 `add_account_button` |
+ | 저장된 계정이 없음 | 이메일·비밀번호 또는 휴대폰 인증번호 |
+## 2. 주소표
+ | 하는 일 | 주소 | 
+ | 검색 | `coupang://search?q=` | 
+ | 상품 보기 | `coupang://product?pId=` (`vendorItemId`로 옵션까지) | 
+ | 장바구니 | `coupang://cart` | 
+ | 마이쿠팡 | `coupang://my` | 
+ | 찜한 상품 | `coupang://wish` | 
+ | 최근 본 상품 | `coupang://my?menu=recent` | 
+ | 자주 산 상품 | `coupang://frequentlyBoughtItem` | 
+ | 골드박스 (오늘 특가) | `coupang://goldbox` | 
+ | 사진으로 찾기 | `coupang://visualSearch` | 
+ | 내가 쓴 상품평 / 쓸 수 있는 상품평 | `coupang://review?action=wroteReviews` / `action=writable` | 
+ | 로그인 | `coupang://login` | 
+ | 홈 | `coupang://home` | 
+주문목록은 마이쿠팡 안의 웹페이지입니다. 앱 소스에 주문목록만의 주소는 없었습니다. 마이쿠팡을 연 뒤 화면을 읽고 눌러야 합니다 (확인).
+## 3. 버튼
+ | 화면 | 버튼 | id | 
+ | 홈 위쪽 | 로그인 / 알림 | `button_login`, `button_noti` | 
+ | 상품 화면 위쪽 | 뒤로 / 검색 / 장바구니 / 홈 | `back`, `search`, `cart`, `home` | 
+ | 검색 | 글자 칸 / 지우기 | `cancel_edit_search_input`, `button_keyword_box_delete` 또는 `keyword_edit_text`, `edit_cancel_button` | 
+ | 검색 결과 | 필터 / 정렬 / 결과 보기 / 초기화 | `button_filter`, `button_sort`, `bottom_show_results_button`, `bottom_clear_button` | 
+ | 상품 화면 아래 | 장바구니 담기 / 바로구매 | 화면이 여러 모양이고 버튼 글자를 서버가 보냄 → 확인 | 
+ | 장바구니 | 수량 / 숫자 입력 / 수량 변경 / 삭제 | `cart_item_quantity_dropdown`, `cart_item_quantity_input`, `cart_item_quantity_confirm`, `cart_item_delete_btn_v2` | 
+ | 장바구니 | 전체선택 / 선택 삭제 / 구매하기 | `cart_select_all_text`, `cart_deleted_selected_all_btn`, `cart_purchase_btn` | 
+ | 자주 산 상품 | 장바구니 담기 / 판매 중만 | `add_to_cart_button`, `remove_oos_checkbox` | 
+ | 주문서 | 배송지 바꾸기 | `delivery_address_action_button` | 
+ | 찜 목록 | 장바구니 담기 | `btn_add_cart` | 
+장바구니와 자주 산 상품은 같은 id가 상품 줄마다 있습니다. 상품 이름이 있는 줄을 먼저 찾고 그 줄 안의 버튼을 눌러야 합니다.

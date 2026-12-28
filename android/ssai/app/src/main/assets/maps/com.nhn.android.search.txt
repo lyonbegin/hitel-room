@@ -1,0 +1,48 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 갈림길
+ | 상황 | 어디로 가나 | 표시 | 
+ | 검색, 음성, 렌즈, 웹페이지 | 로그인 없이 바로 됨 |
+ | Na.(내 지갑) + 로그아웃 | 안내 화면 → 네이버 로그인 버튼(`myn_tutorial_login_btn`) → 로그인 창 |
+ | Na. + 로그인 | 지갑 화면 → 요청한 카드 |
+ | 알림 설정 + 로그인 | 네이버 알림 설정 웹페이지 |
+ | 알림 설정 + 로그아웃 | 앱 설정의 알림 부분 |
+ | 시크릿 모드가 켜져 있음 | "시크릿모드를 종료 후 사용해 주세요" (음성·렌즈 등) |
+ | 앱이 옛 버전 | "최신 버전에서 사용할 수 있습니다" → `confirm`(확인)은 업데이트, `cancel`(취소) |
+ | 플레이스 리뷰, QR 결제 | 처음엔 추가로 내려받은 뒤 열림 |
+로그인 창: 저장된 아이디가 있으면 고르기만 하면 됩니다. 새 아이디와 비밀번호는 사람이 넣습니다.
+## 2. 주소표
+ | 하는 일 | 주소 | 
+ | 검색 결과 바로 보기 | `naversearchapp://keywordsearch?mode=result&query=` | 
+ | 검색창에 글자만 넣어 두기 | `naversearchapp://keywordsearch?query=` | 
+ | 음성 검색 | `naversearchapp://recognition?qmenu=voicerecg` | 
+ | 음악 찾기 | `…recognition?qmenu=music` | 
+ | 스마트렌즈 (사진 검색) | `…recognition?qmenu=searchbyimage` | 
+ | 쇼핑렌즈 (비슷한 상품) | `…recognition?qmenu=shoppingbyimage` | 
+ | QR·바코드 | `…recognition?qmenu=qrcode` | 
+ | 사진 번역 | `…recognition?qmenu=interpreter` | 
+ | 일본어 / 한자 | `…recognition?qmenu=japanese` / `hanja` | 
+ | QR 결제 찍기 | `naversearchapp://mininpay` | 
+ | 내 지갑 | `naversearchapp://opennadot` | 
+ | 〃 현장결제 | `…opennadot?cardId=OfflinePayment` | 
+ | 〃 신분증 / 자격증 / 학생증 | `cardId=Identification` / `License` / `UnivStudentId` | 
+ | 〃 쿠폰 / 멤버십 | `cardId=CouponCollection` / `PartnerMembership` | 
+ | 〃 예약 / 표 / 기차표 | `cardId=BookingPlace` / `BookingTicket` / `BookingTicketKorail` | 
+ | 〃 인증서 | `cardId=Certificate` | 
+ | 네이버 웹페이지 열기 | `naversearchapp://inappbrowser?target=new&url=` | 
+ | 사전 | `naversearchapp://dictionary?lang&type&value` | 
+ | 설정 / 알림 설정 | `naversearchapp://opensettings` / `notisetting` | 
+ | 다른 앱 열기 | `naversearchapp://apprunner?pkgName=` | 
+모르는 `qmenu`를 넣으면 "지원하지 않는 바로가기 메뉴입니다"가 나옵니다.
+## 3. 버튼
+ | 화면 | 버튼 | id | 
+ | 홈 | 검색창 / 렌즈 / AI 검색 | `searchBarRootView`, `searchBarLensViewGroup`, `searchBarAiViewGroup` | 
+ | 홈 | 메뉴, 알림, 네이버페이 | 앱 속 이름 `acc_home_slide_menu`, `acc_home_noti_btn`, `acc_home_pay_btn` | 
+ | 검색창 | 글자 칸 / 검색 / 지우기 / 뒤로 | `search_window_edit`, `search_window_search_button`, `search_window_editor_empty_button`, `search_window_back` | 
+ | 검색창 (새 모양) | 검색 / 렌즈 | `search_window_search_button`, `search_window_lens` | 
+ | 자판 위 | 음성 / 렌즈 / 주변 | `smart_search_mic`, `smart_search_lens`, `smart_search_around` | 
+ | 로그인 권유 | 비밀번호 없이 / 아이디 입력 / 나중에 | `goLoginEditBtn`, `goLoginBtn`, `laterLoginBtn` | 
+알림·네이버페이는 새 소식이 있으면 읽는 말이 바뀝니다. `acc_home_noti_with_badge_btn`, `acc_home_pay_with_badge_btn`도 같이 찾아야 합니다.
+## 4. 검색 결과는 웹페이지
+검색 결과, 뉴스, 날씨, 메일, 블로그, 카페, 쇼핑, 예약은 앱 안의 웹페이지입니다. 앱 소스에는 그 안의 버튼이 없습니다.
+- 여는 것까지는 주소로 됩니다.
+- 그 안에서 읽고 누르는 것은 화면 글자를 읽어서 OpenAI가 정해야 합니다.

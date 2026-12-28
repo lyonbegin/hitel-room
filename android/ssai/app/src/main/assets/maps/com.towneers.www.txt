@@ -1,0 +1,48 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 갈림길
+ | 상황 | 어디로 가나 | 표시 | 
+ | 처음 켬 | 시작 화면 `onboarding_start`(시작하기) / `onboarding_login`(로그인) → 전화번호 → 인증번호 |
+ | 로그인 안 된 채 주소로 엶 | 시작 화면으로 돌아가는지, 화면은 열리고 채팅만 막히는지 소스로 다 못 가림 |
+ | 글쓰기 + 동네인증 안 됨 | "글쓰기를 하려면 … 동네인증이 필요해요" → `check_in_dialog_button`(인증하기) / `platform_cancel`(취소) |
+ | 채팅 + 본인인증 필요 | "메시지를 확인하려면 본인인증이 필요해요" |
+ | 당근페이 + 가입 안 함 | 당근페이 가입 안내 |
+ | 같은 주소를 3초 안에 또 엶 | 앱이 두 번째를 무시함 → 다시 열 때 3초 넘게 기다림 |
+## 2. 주소표 (모두 207개, 쓸 것만)
+ | 하는 일 | 주소 | 
+ | 중고 검색 | `karrot://search/{검색어}` | 
+ | 물건 보기 | `karrot://articles/{번호}` | 
+ | 물건에서 채팅 | `karrot://fleamarket/articles/{번호}/chat` | 
+ | 가격 제안 | `karrot://fleamarket/articles/{번호}/offers/new` | 
+ | 물건 글쓰기 | `karrot://fleamarket/articles/new` | 
+ | 내 글 수정 / 끌어올리기 | `…/articles/{번호}/edit` / `/republish` | 
+ | 예약자 / 산 사람 고르기 | `…/articles/{번호}/reserved-user` / `/select-buyer` | 
+ | 내 판매 목록 | `karrot://fleamarket/my-sales` | 
+ | 키워드 알림 | `karrot://fleamarket/keyword-notifications` | 
+ | 인기 물건 / 모아보는 이웃 글 | `karrot://fleamarket/hot-feed` / `following-feed` | 
+ | 사진으로 찾기 | `karrot://fleamarket/image-search` | 
+ | 채팅방 | `karrot://channels/{채팅방 번호}` | 
+ | 탭 | `karrot://tab/home`, `story`, `local-map`, `search`, `chat`, `my` | 
+ | 동네인증 / 동네 바꾸기 | `karrot://checkin` / `karrot://settings/change_region` | 
+ | 알림함 / 알림 설정 / 설정 | `karrot://notifications` / `notification_settings` / `settings` | 
+ | 내 프로필 / 매너온도 | `karrot://my_profile` / `manners` | 
+ | 택배 조회 | `karrot://parcel/tracking` | 
+ | 당근페이 / 충전 / 현장결제 / 계좌 송금 | `karrot://pay`, `pay/deposit`, `pay/onsite-payment`, `pay/send-money/bank` | 
+ | QR 찍기 | `karrot://qr_code_scanner` | 
+물건 번호와 채팅방 번호는 미리 알 수 없습니다. 검색 결과나 채팅 목록에서 눌러 들어가는 것이 기본입니다.
+## 3. 버튼
+ | 화면 | 버튼 | 찾는 방법 | 
+ | 아래 탭 | 홈, 커뮤니티, 동네지도, 검색, 채팅, 나의 당근, 글쓰기 | id `home`, `story`, `local_map`, `search`, `chat`, `more`, `write` | 
+ | 물건 | 채팅하기 | 이름 `article_start_chat`, `fleamarket_article_detail_bottom_bar_action_button_start_chat` | 
+ | 물건 | 가격 제안하기 | 이름 `fleamarket_article_detail_bottom_bar_action_button_make_offer` | 
+ | 물건 | 바로 보내기 칸의 보내기 | 이름 `fleamarket_article_detail_bottom_bar_send_chat` | 
+ | 채팅방 | 글자 칸 | 안내 글 `chat_room_type_hint`(메시지 보내기) | 
+ | 채팅방 | 뒤로 / 더보기 / 나가기 / 알림끄기 / 차단 | `chat_chatroom_a11y_top_navigation_back_button`, `…_more_button`, `chat_room_leave`, `chat_room_alarm_off`, `chat_room_user_block` | 
+ | 채팅방 | 송금 / 자주 쓰는 문구 | `chat_room_transfer`, `common_favorite_phrase` | 
+ | 키워드 알림 | 글자 칸 / 지우기 / 조건 | id `etKeyword`, `ivDelete`, `ivFilter` | 
+ | 키워드 조건 | 최소 / 최대 / 뺄 말 / 완료 | id `etMinPrice`, `etMaxPrice`, `etExcludeKeyword`, `action_done` | 
+ | 키워드 알림 | 등록 | 이름 `notification_keyword_register` | 
+ | 글쓰기 | 작성 완료 / 판매하기 / 나눔하기 / 가격 | `post_flea_article_complete_post`, `…_sell_type_label`, `…_free_share_type_label`, `…_price_input_hint` | 
+ | 검색 거르기 | 적용 / 초기화 / 가격 / 정렬 / 카테고리 | `global_search_filter_bottomsheet_apply_filter`, `…_reset`, `global_search_filter_price_title`, `…_sort_title`, `…_category_title` | 
+채팅방의 보내기 버튼에는 id도 이름도 찾지 못했습니다. 글자 칸 옆자리로 찾아야 하고 폰에서 봐야 합니다 (확인).
+## 4. 앱 안의 웹페이지
+커뮤니티 글, 알바, 부동산, 중고차, 동네업체, 알림함, 알림 설정, 당근페이 일부는 웹페이지입니다. 여는 것은 주소로 되고, 그 안은 화면 글자를 읽어야 합니다.

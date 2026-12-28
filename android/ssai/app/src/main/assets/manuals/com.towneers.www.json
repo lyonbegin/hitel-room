@@ -1,0 +1,355 @@
+{
+ "app": "당근",
+ "package": "com.towneers.www",
+ "version": "26.52.0",
+ "kinds": {
+  "물건찾기": "중고 물건 찾기와 고른 물건 자세히 보기, 판매자에게 물어볼 글 써 두기",
+  "채팅": "온 채팅 목록과 한 사람과의 채팅 읽기, 답장 써 두기",
+  "내판매": "내가 파는 물건 보기, 물건 글쓰기 열기",
+  "알림": "찾는 물건이 올라오면 알려 주는 키워드 등록, 알림 보기",
+  "동네와지갑": "동네인증, 당근페이 잔액, 송금 화면, 택배 조회"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "물건 찾아 목록 읽기",
+   "kind": "물건찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://search/{find}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "물건 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "물건 목록에서 고른 것 자세히 읽기",
+   "kind": "물건찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://search/{find}"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 물건"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "고른 물건의 판매자에게 물어볼 글 써 두기",
+   "kind": "물건찾기",
+   "needs": [
+    "find",
+    "pick",
+    "text"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://search/{find}"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "tap",
+     "words": [
+      "article_start_chat",
+      "fleamarket_article_detail_bottom_bar_action_button_start_chat"
+     ],
+     "ask": false,
+     "note": "채팅하기"
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{text}"
+    },
+    {
+     "go": "hand",
+     "note": "쓴 글을 보고 보내기를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "채팅 목록 읽기",
+   "kind": "채팅",
+   "needs": [],
+   "unless": [
+    "who"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://tab/chat"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "채팅 목록"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "한 사람과의 채팅 읽기",
+   "kind": "채팅",
+   "needs": [
+    "who"
+   ],
+   "unless": [
+    "text"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://tab/chat"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{who}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "채팅 내용"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "답장 써 두기",
+   "kind": "채팅",
+   "needs": [
+    "who",
+    "text"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://tab/chat"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{who}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "type",
+     "id": "",
+     "text": "{text}"
+    },
+    {
+     "go": "hand",
+     "note": "쓴 글을 보고 보내기를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "내가 파는 물건 보기",
+   "kind": "내판매",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://fleamarket/my-sales"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "내 판매 목록"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "물건 글쓰기 열기",
+   "kind": "내판매",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://fleamarket/articles/new"
+    },
+    {
+     "go": "hand",
+     "note": "사진을 고르고 내용을 확인한 뒤 작성 완료를 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "키워드 알림 등록",
+   "kind": "알림",
+   "needs": [
+    "find"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://fleamarket/keyword-notifications"
+    },
+    {
+     "go": "type",
+     "id": "etKeyword",
+     "text": "{find}"
+    },
+    {
+     "go": "tap",
+     "words": [
+      "notification_keyword_register"
+     ],
+     "ask": false,
+     "note": "등록"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "키워드 목록"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "name": "등록한 키워드 보기",
+   "kind": "알림",
+   "needs": [],
+   "unless": [
+    "find"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://fleamarket/keyword-notifications"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "키워드 목록"
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "name": "알림 읽기",
+   "kind": "알림",
+   "needs": [],
+   "unless": [
+    "find"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://notifications"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "알림"
+    }
+   ]
+  },
+  {
+   "no": 12,
+   "name": "동네인증 화면 열기",
+   "kind": "동네와지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://checkin"
+    },
+    {
+     "go": "hand",
+     "note": "위치를 허용하고 인증을 마쳐 주세요"
+    }
+   ]
+  },
+  {
+   "no": 13,
+   "name": "당근페이 잔액 보기",
+   "kind": "동네와지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://pay"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "당근페이"
+    }
+   ]
+  },
+  {
+   "no": 14,
+   "name": "송금 화면 열기",
+   "kind": "동네와지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://pay/send-money/bank"
+    },
+    {
+     "go": "hand",
+     "note": "계좌와 금액을 넣고 보내 주세요"
+    }
+   ]
+  },
+  {
+   "no": 15,
+   "name": "택배 조회",
+   "kind": "동네와지갑",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "karrot://parcel/tracking"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "택배"
+    }
+   ]
+  }
+ ]
+}

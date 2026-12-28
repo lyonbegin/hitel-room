@@ -1,0 +1,156 @@
+{
+ "app": "알바천국",
+ "package": "kr.co.alba.webappalba.m",
+ "version": "5.6.05",
+ "kinds": {
+  "알바찾기": "일자리 찾기, 고른 공고의 시급, 시간, 위치 보기",
+  "근처알바": "동네를 정해 가까운 알바 보기",
+  "지원": "고른 공고 지원 화면 열기, 지원한 곳 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "알바 찾아 목록 읽기",
+   "kind": "알바찾기",
+   "needs": [
+    "find"
+   ],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "webappalba://url?url=https%3A%2F%2Fm.alba.co.kr%2Fsearch%2FSearch.asp%3Fmenucd%3DSEARCH"
+    },
+    {
+     "go": "type",
+     "id": "search_edit",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "알바 목록"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "알바 목록에서 고른 것 자세히 읽기",
+   "kind": "알바찾기",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "webappalba://url?url=https%3A%2F%2Fm.alba.co.kr%2Fsearch%2FSearch.asp%3Fmenucd%3DSEARCH"
+    },
+    {
+     "go": "type",
+     "id": "search_edit",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "고른 알바"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "정한 동네의 알바 보기",
+   "kind": "근처알바",
+   "needs": [
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "webappalba://url?url=https%3A%2F%2Fm.alba.co.kr%2Fjob%2FLocationBasedJobList.asp%3FNative%3DAll%26menucd%3DMAP%26lngx%3D{to_lng}%26laty%3D{to_lat}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "가까운 알바"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "고른 공고 지원 화면까지",
+   "kind": "지원",
+   "needs": [
+    "find",
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "webappalba://url?url=https%3A%2F%2Fm.alba.co.kr%2Fsearch%2FSearch.asp%3Fmenucd%3DSEARCH"
+    },
+    {
+     "go": "type",
+     "id": "search_edit",
+     "text": "{find}"
+    },
+    {
+     "go": "enter"
+    },
+    {
+     "go": "tap",
+     "labels": [
+      "{pick}"
+     ],
+     "wait": 12000
+    },
+    {
+     "go": "tap",
+     "id": "bottom_apply_btn",
+     "ask": false,
+     "note": "지원하기"
+    },
+    {
+     "go": "hand",
+     "note": "이력서와 내용을 보고 지원해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "지원한 곳 보기",
+   "kind": "지원",
+   "needs": [],
+   "unless": [
+    "pick"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "webappalba://url?url=https%3A%2F%2Fm.alba.co.kr%2Fperson%2FApplicationList.asp%3Fmenucd%3DAPPLICATION"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "지원한 곳"
+    }
+   ]
+  }
+ ]
+}

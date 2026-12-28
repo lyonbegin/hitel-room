@@ -1,0 +1,38 @@
+이 앱의 지도입니다. 소스에서 읽은 것이라 화면과 다르면 화면을 믿으세요.
+## 1. 갈림길
+ | 상황 | 어디로 가나 | 표시 | 
+ | 한국 여권으로 등록 | "Not Eligible to Use" → 외국인만 카드를 등록할 수 있음 |
+ | 로그인 안 됨 + 충전, 거래내역, 송금, 카드 설정, 기계 인증 주소 | 로그인 화면 "Login required for this feature" |
+ | 로그인 안 됨 + 지도, 기계 위치, 가게, 쿠폰·혜택, 안내, 관광패스 주소 | 로그인 없이 열림 |
+ | 앱이 이미 켜져 있음 | 바로 그 화면 |
+ | 앱이 꺼져 있음 | 시작 화면을 거쳐 그 화면 |
+ | 카드가 등록 안 됨 | 여권을 찍거나 여권 칩을 읽고, 얼굴 확인 |
+ | 앱이 옛 버전 | 업데이트 안내 |
+## 2. 주소표
+모두 `wowpassapp://wowapp.wowpass.io/` 뒤에 붙입니다.
+ | 하는 일 | 뒤에 붙이는 것 | 로그인 | 
+ | 충전 방법 고르기 | `topup` | 필요 | 
+ | 거래내역 / 하나 자세히 | `transaction` / `transaction/detail?id=` | 필요 | 
+ | 송금 요청 | `transfer/request` (`amount`, `nickname`) | 필요 | 
+ | 카드 설정 (잠그기 등) | `card/setting` | 필요 | 
+ | 기계에서 쓸 PIN 인증 | `authentication` | 필요 | 
+ | 포인트 내역 / 안내 | `point/transaction` / `point/guide` | 필요 | 
+ | 알림함 / 설정 | `notification-center` / `setting` | 필요 | 
+ | 영수증 번역 | `receipt-translate` | 필요 | 
+ | 가까운 WOWPASS 기계 | `map/kiosk` | 없어도 됨 | 
+ | 지도 | `map` | 없어도 됨 | 
+ | 가게 / 둘러보기 | `tab?name=store` / `tab?name=discovery` | 없어도 됨 | 
+ | 쿠폰·혜택 | `reward/list` | 없어도 됨 | 
+ | 관광패스 | `tourpass` | 없어도 됨 | 
+ | 사용 안내 | `guide` | 없어도 됨 | 
+ | 로그인 | `login` |  | 
+## 3. 버튼
+ | 화면 | 버튼 | id | 
+ | 아래 탭 | 홈 / 가게 / 혜택 / 둘러보기 | `tab_main_home`, `tab_main_store`, `tab_main_reward`, `tab_main_discovery` | 
+ | 로그인 | 이메일 / 비밀번호 칸 | `email_input`, `password_input` (사람이 넣음) | 
+ | 충전 방법 | 페이팔 / 신용카드 / 모바일페이 | `paypal_title`, `credit_card_title`, `mobile_pay_title` | 
+ | 카드 설정 | 카드 잠그기 / 기계 PIN / 잔액 알림 | `pause_menu`, `unmanned_money_changer_menu`, `balance_noti_title` | 
+ | 잠금 풀기 창 | 풀기 / 취소 | `card_unpause_yes_button`, `card_unpause_no_button` | 
+ | 묻는 창 | 확인 / 취소 | `yes_button`, `no_button` | 
+- 홈의 잔액, 티머니 화면, 송금 화면은 버튼에 id가 없습니다. 앱 속 이름으로 찾습니다: `home__button___check_tmoney_balance`, `money_transfer__button___transfer_money`, `tmoney_top_up__button___top_up_with_scan`
+- 받은 파일에는 영어 글자만 들어 있습니다. 폰에 깔면 그 폰의 말로 나오니 앱 속 이름으로 찾아야 합니다.

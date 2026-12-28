@@ -1,0 +1,208 @@
+{
+ "app": "Uber",
+ "package": "com.ubercab",
+ "version": "4.661.10004",
+ "kinds": {
+  "택시요금": "차 종류와 예상 요금 보기. 부르지 않음",
+  "택시부르기": "출발지와 도착지를 넣고 호출 단추 앞까지. 마지막 호출은 주인이 누름",
+  "이용내역": "지금 부른 차의 상태와 지난 이용, 예약한 차 보기",
+  "설정과안전": "결제수단, 예약 화면, 안전 도구 열기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "출발지와 도착지를 정해 차 요금과 종류 보기",
+   "kind": "택시요금",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://riderequest?action=setPickup&pickup%5Blatitude%5D={from_lat}&pickup%5Blongitude%5D={from_lng}&pickup%5Bnickname%5D={from}&pickup%5Bformatted_address%5D={from}&dropoff%5Blatitude%5D={to_lat}&dropoff%5Blongitude%5D={to_lng}&dropoff%5Bnickname%5D={to}&dropoff%5Bformatted_address%5D={to}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "차 종류와 요금",
+     "wait": 15000
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "지금 있는 곳에서 차 요금과 종류 보기",
+   "kind": "택시요금",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://riderequest?action=setPickup&pickup=my_location&dropoff%5Blatitude%5D={to_lat}&dropoff%5Blongitude%5D={to_lng}&dropoff%5Bnickname%5D={to}&dropoff%5Bformatted_address%5D={to}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "차 종류와 요금",
+     "wait": 15000
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "출발지와 도착지를 정해 차 부르기",
+   "kind": "택시부르기",
+   "needs": [
+    "from",
+    "to"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://riderequest?action=setPickup&pickup%5Blatitude%5D={from_lat}&pickup%5Blongitude%5D={from_lng}&pickup%5Bnickname%5D={from}&pickup%5Bformatted_address%5D={from}&dropoff%5Blatitude%5D={to_lat}&dropoff%5Blongitude%5D={to_lng}&dropoff%5Bnickname%5D={to}&dropoff%5Bformatted_address%5D={to}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "차 종류와 요금",
+     "wait": 15000
+    },
+    {
+     "go": "hand",
+     "note": "차 종류와 요금을 보고 호출을 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "지금 있는 곳에서 차 부르기",
+   "kind": "택시부르기",
+   "needs": [
+    "to"
+   ],
+   "unless": [
+    "from"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://riderequest?action=setPickup&pickup=my_location&dropoff%5Blatitude%5D={to_lat}&dropoff%5Blongitude%5D={to_lng}&dropoff%5Bnickname%5D={to}&dropoff%5Bformatted_address%5D={to}"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "차 종류와 요금",
+     "wait": 15000
+    },
+    {
+     "go": "hand",
+     "note": "차 종류와 요금을 보고 호출을 눌러 주세요"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "부른 차의 상태 읽기",
+   "kind": "이용내역",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://home"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "차 상태"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "지난 이용 보기",
+   "kind": "이용내역",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://activity"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "지난 이용"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "예약한 차 보기",
+   "kind": "이용내역",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://scheduledrides/list"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "예약한 차"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "결제수단 화면 열기",
+   "kind": "설정과안전",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://payments/manage"
+    },
+    {
+     "go": "hand",
+     "note": "결제수단을 고르거나 더해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "차 예약 화면 열기",
+   "kind": "설정과안전",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://reserve?flow=reserve"
+    },
+    {
+     "go": "hand",
+     "note": "날짜와 장소를 넣고 예약해 주세요"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "name": "안전 도구 화면 열기",
+   "kind": "설정과안전",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "uber://safety_toolkit"
+    },
+    {
+     "go": "hand",
+     "note": "필요한 도움을 눌러 주세요"
+    }
+   ]
+  }
+ ]
+}

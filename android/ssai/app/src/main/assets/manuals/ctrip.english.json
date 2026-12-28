@@ -1,0 +1,214 @@
+{
+ "app": "트립닷컴",
+ "package": "ctrip.english",
+ "version": "8.63.0",
+ "kinds": {
+  "여행찾기": "항공편과 호텔 찾기. find에 날짜, 출발지, 도착지, 사람 수까지 한 문장으로",
+  "내예약": "예약한 항공편, 호텔, 기차 보기와 로그인 없이 예약 찾기",
+  "여행혜택": "할인 코드, 찜, 알림 보기"
+ },
+ "skills": [
+  {
+   "no": 1,
+   "name": "항공편이나 호텔 물어보고 답 읽기",
+   "kind": "여행찾기",
+   "needs": [
+    "find"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://mytrip/tripgen2?type=full&sendmsg={find}"
+    },
+    {
+     "go": "wait"
+    },
+    {
+     "go": "wait"
+    },
+    {
+     "go": "wait"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "찾은 항공편이나 호텔",
+     "wait": 40000
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "name": "호텔 찾기 화면 열기",
+   "kind": "여행찾기",
+   "needs": [],
+   "unless": [
+    "find"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://hotel/hotelSearch"
+    },
+    {
+     "go": "hand",
+     "note": "날짜와 장소를 골라 주세요"
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "name": "항공편 찾기 화면 열기",
+   "kind": "여행찾기",
+   "needs": [],
+   "unless": [
+    "find"
+   ],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://FlightSearch"
+    },
+    {
+     "go": "hand",
+     "note": "날짜와 장소를 골라 주세요"
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "name": "모든 예약 보기",
+   "kind": "내예약",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://mytrip/mytrips"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "모든 예약"
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "name": "항공편 예약 보기",
+   "kind": "내예약",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://mytrip/mytrips?page=flight"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "항공편 예약"
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "name": "호텔 예약 보기",
+   "kind": "내예약",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://mytrip/mytrips?page=hotel"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "호텔 예약"
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "name": "기차 예약 보기",
+   "kind": "내예약",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://mytrip/mytrips?page=train"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "기차 예약"
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "name": "로그인 없이 예약 찾기 화면 열기",
+   "kind": "내예약",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://user/searchbookings"
+    },
+    {
+     "go": "hand",
+     "note": "이메일이나 예약번호를 넣어 주세요"
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "name": "할인 코드 보기",
+   "kind": "여행혜택",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://market/mypromocodes"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "할인 코드"
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "name": "찜 보기",
+   "kind": "여행혜택",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://user/favorites"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "찜"
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "name": "알림 보기",
+   "kind": "여행혜택",
+   "needs": [],
+   "steps": [
+    {
+     "go": "link",
+     "text": "ctripglobal://user/messagehub/home"
+    },
+    {
+     "go": "read",
+     "id": "*",
+     "note": "알림"
+    }
+   ]
+  }
+ ]
+}
