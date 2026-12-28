@@ -168,7 +168,7 @@ jobs:
       - name: Show failing tests
         if: failure()
         run: |
-          grep -E 'SSAM|Runtime' runtime.txt | grep -v chromium | tail -4 | cut -c1-300 | sed 's/^/::error::/'; for f in village.txt team.txt test.txt; do grep -hE -A3 "^[0-9]+\) |^Error in " $f | grep -vE "^--|INSTRUMENTATION" | cut -c1-300; grep -hoE "(Village|Team|Reader|Mission|Extras)Test.kt:[0-9]+" $f | sort -u; done | awk '!seen[$0]++' | head -10 | sed 's/^/::error::/'
+          grep -E 'SSAM|Runtime' runtime.txt | grep -v chromium | tail -4 | cut -c1-300 | sed 's/^/::error::/'; for f in village.txt team.txt test.txt; do grep -hE -A3 "^[0-9]+\) |^Error in " $f | grep -vE "^--|INSTRUMENTATION" | cut -c1-300; grep -hoE "(Village|Reader|Mission|Extras|Remake)Test.kt:[0-9]+" $f | sort -u; done | awk '!seen[$0]++' | head -10 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

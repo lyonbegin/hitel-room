@@ -16,6 +16,7 @@ create table if not exists ssam.town_hearts(account_id uuid not null references 
 create table if not exists ssam.town_marks(account_id uuid not null references ssam.accounts on delete cascade, key text not null, solved boolean not null, data jsonb, at timestamptz not null default now(), primary key(account_id,key));
 create table if not exists ssam.town_seen(account_id uuid not null references ssam.accounts on delete cascade, id text not null, at timestamptz not null default now(), primary key(account_id,id));
 create table if not exists ssam.share_members(share_id text not null references ssam.shares on delete cascade, account_id uuid not null references ssam.accounts on delete cascade, village text not null, seat bigserial, seen_at timestamptz, today jsonb, primary key(share_id,account_id));
+create table if not exists ssam.town_worlds(account_id uuid primary key references ssam.accounts on delete cascade, rev int not null default 0, save text not null, at timestamptz not null default now());
 create table if not exists ssam.share_taxes(share_id text not null references ssam.shares on delete cascade, id text not null, n int not null, day date not null, primary key(share_id,id));
 `;
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -153,6 +154,20 @@ export async function town(at: string, who: string, device: string, body: () => 
         if (Array.isArray(b.today)) for (const t of b.today.slice(0, 50)) await tx`update ssam.share_members set today=${js({ date: today(), progress: int(t.progress, 0, 999), quantity: int(t.quantity, 0, 999), done: !!t.done })}::text::jsonb where account_id=${who} and village=${text(t.village, 200)}`;
         return state(tx, who);
       });
+    }
+    // 혼자 하는 마을의 모습: 앱을 지우거나 폰을 바꿔도 이어 간다. 두 폰이 겹치면 먼저 올린 쪽이 남고, 늦은 쪽은 새로 받는다
+    case "GET /v1/town/world": {
+      const w = (await sql`select rev,save from ssam.town_worlds where account_id=${who}`)[0], have = Number(q.get("have")) || 0;
+      return { rev: w?.rev ?? 0, save: w && w.rev > have ? w.save : "" };
+    }
+    case "POST /v1/town/world": {
+      slow("world:" + who, 60, 10);
+      const b = await body(), save = String(b.save ?? ""), rev = Math.max(0, Number(b.rev) || 0);
+      if (save.length < 20 || save.length > 4_000_000 || !/^[A-Za-z0-9+/=]+$/.test(save)) throw bad("저장본이 이상해요");
+      const r = rev ? await sql`update ssam.town_worlds set save=${save},rev=rev+1,at=now() where account_id=${who} and rev=${rev} returning rev`
+        : await sql`insert into ssam.town_worlds(account_id,rev,save) values(${who},1,${save}) on conflict do nothing returning rev`;
+      if (!r.length) throw new Stop(409, "다른 폰에서 마을이 더 나아갔어요");
+      return { rev: r[0].rev };
     }
     case "POST /v1/share": {
       slow("share:" + who, 20, 60);

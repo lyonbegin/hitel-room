@@ -23,6 +23,8 @@ object Village {
     private var shown=false
     /** 앱을 내렸는데 마을만 도는 중. 그림은 쉬고 시간은 보내 준다 */
     private var dark=false
+    /** 서버의 저장본을 심는 동안 옛 모습을 덮어쓰지 않게 한다 */
+    @Volatile internal var hold=false
     private var beat:Job?=null
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private lateinit var app:Context
@@ -50,6 +52,7 @@ object Village {
         if(ready)run("G9.save()"){go()} else go()
     }
     /** 페이지에 시키고 끝날 때까지 기다린다 */
+    internal fun home()=File(File(app.filesDir,"village").apply{mkdirs()},"world.json")
     internal suspend fun call(js:String):String=suspendCancellableCoroutine{k->if(web==null||!ready)k.resumeWith(Result.success("null")) else run(js){if(k.isActive)k.resumeWith(Result.success(it))}}
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -147,7 +150,7 @@ object Village {
         private val live get()=born==life
         private fun main(f:()->Unit){scope.launch(Dispatchers.Main){if(live)f()}}
         @JavascriptInterface fun load():String=runCatching{file(app).takeIf{it.exists()}?.readText()}.getOrNull().orEmpty()
-        @JavascriptInterface fun save(t:String){if(!live||t.length<20||world.isNotEmpty()&&!Team.run)return;synchronized(Village){runCatching{val f=file(app);val n=File(f.path+".new");n.writeText(t);if(!n.renameTo(f)){f.delete();n.renameTo(f)}}.onFailure{android.util.Log.w("SSAM","village save",it)}}}
+        @JavascriptInterface fun save(t:String){if(!live||t.length<20||hold||world.isNotEmpty()&&!Team.run)return;synchronized(Village){runCatching{val f=file(app);val n=File(f.path+".new");n.writeText(t);if(!n.renameTo(f)){f.delete();n.renameTo(f)}}.onFailure{android.util.Log.w("SSAM","village save",it)}}}
         @JavascriptInterface fun lost(why:String){if(world.isNotEmpty()){Team.forget(world);return};runCatching{file(app).copyTo(File(app.filesDir,"village/broken.json"),true)};main{problem="저장한 마을을 읽지 못해 몬들을 새 땅에 다시 놓았어요. ($why)"}}
         @JavascriptInterface fun ready()=main{ready=true;sync();if(want.isNotEmpty())see(want);Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
         @JavascriptInterface fun halt(why:String)=main{rest=why.ifEmpty{"Gemma가 멈췄어요."}}

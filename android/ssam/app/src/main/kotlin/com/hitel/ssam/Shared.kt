@@ -156,13 +156,28 @@ object Team {
     private fun unzip(s:String)=GZIPInputStream(Base64.decode(s,Base64.DEFAULT).inputStream()).use{it.readBytes()}
 
     fun start(){
-        if(Village.world.isEmpty()){job?.cancel();job=null;run=false;note="";return}
         if(job?.isActive==true)return
+        if(Village.world.isEmpty()){run=false;note="";job=scope.launch{while(isActive){try{alone()}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)};delay(if(Village.ready)300_000 else 3000)}};return}
         note="마을로 가는 중이에요."
         job=scope.launch{while(isActive){try{step()}catch(e:CancellationException){throw e}catch(e:Exception){
             if(e is IOException&&run){note=""} else{stopRun();note=netWhy(e);Village.wake()}
             if(e is CloudError&&e.code==404)TownCloud.now()
         };delay(if(run||near>0)8000 else 12000)}}
+    }
+    /** 혼자 하는 마을: 서버의 것이 더 나아갔으면 받고, 아니면 5분마다 올려 둔다 */
+    private suspend fun alone(){
+        if(!Village.ready||!Cloud.signedIn||Village.world.isNotEmpty())return
+        val had=have("").coerceAtLeast(0)
+        val o=withContext(Dispatchers.IO){Cloud.ask("GET","/v1/town/world?have=$had")}
+        val save=o.get("save").asString
+        if(Village.world.isNotEmpty()||!Village.ready)return
+        if(save.isEmpty()){Village.call("G9.save()");solo();return}
+        Village.hold=true
+        try{withContext(Dispatchers.IO){Village.home().writeBytes(unzip(save))};if(Village.world.isEmpty()&&Village.call("G9.swap(Ssam.load())")=="1")have("",o.get("rev").asInt)}finally{Village.hold=false}
+    }
+    private suspend fun solo(){
+        val f=Village.home();if(f.length()<20)return
+        have("",withContext(Dispatchers.IO){Cloud.ask("POST","/v1/town/world",mapOf("rev" to have("").coerceAtLeast(0),"save" to zip(f)))}.get("rev").asInt)
     }
     private fun stopRun(){if(run){run=false;Village.play(false)}}
     private suspend fun step(){
@@ -201,7 +216,8 @@ object Team {
     }
     /** 이 폰이 그만 움직인다. 세금부터 적고, 마지막 모습을 올려 다음 친구가 바로 이어받게 한다. 부르기 전에 저장해 둔다 */
     fun leave(){
-        job?.cancel();job=null;val id=Village.world;val was=run;run=false;note=""
+        val open=job!=null;job?.cancel();job=null;val id=Village.world;val was=run;run=false;note=""
+        if(open&&id.isEmpty()&&Cloud.signedIn&&have("")>=1)scope.launch{try{withTimeout(15000){TownCloud.now();solo()}}catch(e:Exception){android.util.Log.w("SSAM","world last",e)}}
         if(was&&id.isNotEmpty())scope.launch{try{withTimeout(15000){TownCloud.now();upload(id,true)}}catch(e:Exception){android.util.Log.w("SSAM","team last",e)}}
     }
 }

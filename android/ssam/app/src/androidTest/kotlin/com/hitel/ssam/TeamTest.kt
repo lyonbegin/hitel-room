@@ -5,6 +5,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.gson.*
+import kotlinx.coroutines.launch
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.rules.ExternalResource
@@ -73,6 +74,13 @@ class TeamTest {
         ui.onNodeWithTag("team").performClick();capture("tm-friends");ui.onNodeWithTag("team-leave").performScrollTo().performClick();ui.onNodeWithTag("sure-go").performClick()
         until(40000,"나가기"){TownCloud.shares.isEmpty()&&Village.world.isEmpty()&&Village.ready};ui.runOnUiThread{vm.teamSheet=false};ui.runOnIdle{assertEquals(1,Town.book.mons.size);assertEquals("",Town.book.villages[0].share)}
         capture("tm-home")
+        // 폰에서 마을 모습을 지워도 서버에 올려 둔 것에서 이어진다
+        val prefs=app.getSharedPreferences("ssam_village",0);until(60000,"혼자 하는 마을 올리기"){prefs.getInt("rev|",0)>=1}
+        fun clock():Double{var t="";ui.runOnUiThread{kotlinx.coroutines.MainScope().launch{t=Village.call("sim.w.simTime")}};until(20000,"마을의 시간"){t.isNotEmpty()&&t!="null"};return t.toDouble()}
+        val was=clock();ui.runOnUiThread{Village.rest()};Thread.sleep(4000)
+        ui.runOnUiThread{Village.close();prefs.edit().remove("rev|").commit();File(app.filesDir,"village/world.json").delete();vm.navigate(Screen.Classes)};ui.waitForIdle()
+        ui.runOnUiThread{vm.navigate(Screen.Home)};until(60000,"다시 열기"){Village.ready};until(60000,"서버에서 이어짐"){prefs.getInt("rev|",0)>=1}
+        assertTrue("$was",clock()>=was);assertEquals("",Village.problem)
         // 용돈미션: 부모님은 다른 폰에서 코드로 연결하고 승인한다
         ui.runOnUiThread{vm.openMission()};until(20000,"미션 열기"){ui.onAllNodesWithTag("primary").fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithTag("primary").performClick();ui.waitForIdle();ui.onNodeWithTag("primary").performClick()
