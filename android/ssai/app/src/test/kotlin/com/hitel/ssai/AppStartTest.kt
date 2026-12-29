@@ -29,7 +29,7 @@ class AppStartTest {
         override suspend fun tell(words:String,at:UiNode?,loud:Boolean){if(loud)told+=words}
         override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?{asked+=words;return say(words)}
         override suspend fun away(words:String,back:String){away++}
-        override suspend fun move(m:SkillMove,pkg:String)=true
+        override suspend fun move(m:SkillMove,pkg:String):Boolean{next();return true}
         override fun blocked()=""
         override suspend fun pause(ms:Long){clock+=ms}
         override fun now()=clock

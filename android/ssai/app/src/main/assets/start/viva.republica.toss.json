@@ -319,6 +319,20 @@
    }
   },
   {
+   "name": "비밀번호 한 번 더",
+   "marks": [
+    {
+     "words": [
+      "password_impl_password_title_sign_up_recheck",
+      "password_impl_global_password_title_sign_up_recheck"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "방금 정한 비밀번호를 똑같이 한 번 더 누르세요.",
+   "en": "Press the same PIN once more."
+  },
+  {
    "name": "비밀번호 정하기",
    "marks": [
     {
@@ -332,20 +346,6 @@
    "go": "wait",
    "say": "토스에서 쓸 비밀번호를 정하세요. 돈을 보낼 때도 써요. 생일이나 전화번호는 쓰지 말고, 저는 보지 않아요.",
    "en": "Choose a PIN for Toss. Do not use your birthday or number. I do not look at it."
-  },
-  {
-   "name": "비밀번호 한 번 더",
-   "marks": [
-    {
-     "words": [
-      "password_impl_password_title_sign_up_recheck",
-      "password_impl_global_password_title_sign_up_recheck"
-     ]
-    }
-   ],
-   "go": "wait",
-   "say": "방금 정한 비밀번호를 똑같이 한 번 더 누르세요.",
-   "en": "Press the same PIN once more."
   },
   {
    "name": "비밀번호 다름",
