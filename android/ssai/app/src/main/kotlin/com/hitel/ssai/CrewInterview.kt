@@ -31,7 +31,7 @@ data class CrewInterview(
     }
 
     companion object {
-        fun start(job:Occupation,shop:Shop,specialty:String="",line:String="",tags:String=""):Chat {
+        internal fun start(job:Occupation,shop:Shop,specialty:String="",line:String="",tags:String=""):Chat {
             val field=specialty.takeUnless{it=="종합"}.orEmpty()
             val role=listOf(field,job.title).filter{it.isNotBlank()}.joinToString(" ")
             val personal=job.kind=="개인"
