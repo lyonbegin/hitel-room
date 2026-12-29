@@ -50,7 +50,7 @@ private val amber=Color(0xFFE59B1A)
     val rows=Quests.rows;val classes=vm.book.classes;val town=Town.book
     BackHandler(one.isNotEmpty()){Village.back{if(!it)vm.visit=""}}
     Box(Modifier.fillMaxSize().background(Color(0xFFFBE7D2)).testTag("world")){
-        key(Village.world){
+        key(Village.turn){
             AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
             DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
         }

@@ -134,7 +134,7 @@ object TownCloud {
     }catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
     /** 우리 반에 이미 있는 마을: 이름과 사람 수. 서버가 아직 모르거나 끊겼으면 null */
     suspend fun near(key:String):List<Near>?=if(key.isEmpty()||!Cloud.signedIn)null else try{withContext(Dispatchers.IO){Cloud.ask("GET","/v1/share/circle?key="+android.net.Uri.encode(key))}.getAsJsonArray("villages").map{json.fromJson(it,Near::class.java)}}catch(e:CancellationException){throw e}catch(e:Exception){null}
-    suspend fun leave(id:String,seat:Int=0):String=withContext(Dispatchers.Main.immediate){try{if(seat==0&&Village.world==id)suspendCancellableCoroutine<Unit>{k->Village.enter(""){if(k.isActive)k.resumeWith(Result.success(Unit))}};accept(ask("/v1/share/leave",mapOf("id" to id,"seat" to seat)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
+    suspend fun leave(id:String,seat:Int=0):String=withContext(Dispatchers.Main.immediate){try{if(seat==0)Village.parting=id;if(seat==0&&Village.world==id)suspendCancellableCoroutine<Unit>{k->Village.enter(""){if(k.isActive)k.resumeWith(Result.success(Unit))}};accept(ask("/v1/share/leave",mapOf("id" to id,"seat" to seat)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}finally{if(seat==0)Village.parting=""}}
     suspend fun recode(id:String):String=withContext(Dispatchers.Main.immediate){try{accept(ask("/v1/share/code",mapOf("id" to id)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
 }
 

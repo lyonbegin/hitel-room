@@ -38,6 +38,11 @@ object Village {
         private set
     var heartSheet by mutableStateOf(false)
     var problem by mutableStateOf("")
+    /** 세계를 옮길 때마다 하나씩 는다. 마을 화면은 이 수가 바뀌면 새로 만든다 */
+    var turn by mutableIntStateOf(0)
+        private set
+    /** 지금 나가는 중인 마을. 나가는 동안 화면이 다시 들어가지 않게 한다 */
+    internal var parting=""
     private var want=""
     private var vm:TutorModel?=null
     private var life=0
@@ -48,7 +53,7 @@ object Village {
     /** 다른 세계로 옮긴다. 지금 세계는 저장하고 닫는다 */
     fun enter(id:String,then:()->Unit={}){
         if(id==world){then();return}
-        fun go(){Team.leave();close();world=id;then()}
+        fun go(){Team.leave();close();world=id;turn++;then()}
         if(ready)run("G9.save()"){go()} else go()
     }
     /** 페이지에 시키고 끝날 때까지 기다린다 */
@@ -103,7 +108,7 @@ object Village {
     }
     /** 수업의 마을을 보여 준다. 함께하는 마을이면 그 세계로 옮긴다 */
     fun look(village:String){
-        val share=Town.book.villages.find{it.id==village}?.share.orEmpty()
+        val share=Town.book.villages.find{it.id==village}?.share.orEmpty().takeIf{it!=parting}.orEmpty()
         enter(share){see(share.ifEmpty{village})}
     }
     /** 화면에 보이는 마을의 수업 */
@@ -167,7 +172,7 @@ object Village {
     fun back(done:(Boolean)->Unit){if(web==null||!ready){done(false);return};run("G9.shutAll()"){done(it=="1")}}
     fun close(){beat?.cancel();beat=null;VillageMind.stop();ready=false;life++;at="";rest="";purse=0;val w=web;web=null;w?.let{(it.parent as? ViewGroup)?.removeView(it);it.destroy()}}
     /** 다른 계정으로 바꾸기 전에: 저장을 마치고 닫는다 */
-    fun leave(){Team.leave();vm=null;close();world=""}
+    fun leave(){Team.leave();vm=null;close();if(world.isNotEmpty())turn++;world=""}
     internal fun play(on:Boolean){run("G9.watch(${if(on)0 else 1})");if(!on)VillageMind.stop();wake()}
 
     private class Bridge(private val born:Int){

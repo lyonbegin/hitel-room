@@ -44,7 +44,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(open)Modifier.alpha(0f).clearAndSetSemantics{} else Modifier),horizontalAlignment=Alignment.CenterHorizontally){Column(Modifier.widthIn(max=620.dp).fillMaxWidth()){Talk(vm,row,d,at)}}
         // 이 마을의 지금 모습. 자리만 바뀌고 같은 마을 화면이 계속 산다
         Box(if(open)Modifier.fillMaxSize() else Modifier.align(Alignment.TopEnd).padding(top=top+8.dp,end=12.dp).size(112.dp).onGloballyPositioned{at.nest=it.positionInRoot()+Offset(it.size.width/2f,it.size.height/2f)}){
-            key(Village.world){
+            key(Village.turn){
                 AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().then(if(open)Modifier else Modifier.clip(nest).alpha(if(glow)1f else .72f)).testTag("village"))
                 DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
             }
