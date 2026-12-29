@@ -186,7 +186,7 @@ class Navigation {
                 "help"->HelpScreen(nav,notify)
                 "settings"->SettingsScreen(nav)
                 "appSettings"->AppSettingsScreen(nav)
-                "myInfo"->MyInfoScreen(store,nav,dest.id,notify)
+                "myInfo"->MyInfoScreen(nav,notify)
                 "noticeSettings"->NoticeSettingsScreen(nav)
                 "permissions"->PermissionScreen(nav,notify)
                 "data"->DataScreen(store,nav,notify)

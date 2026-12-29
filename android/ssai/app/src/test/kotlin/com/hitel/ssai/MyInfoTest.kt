@@ -25,16 +25,31 @@ class MyInfoTest {
         assertEquals("1990년 1월 1일 · 남자 (900101-1)",me.shown(MyInfo.Item.BIRTH));assertEquals("19900101",me.birth8)
         for(c in MyInfo.carriers)assertEquals(c,MyInfo.carrier(c))
     }
-    @Test fun `everything is asked once and nothing of it stays in the conversation`() {
+    @Test fun `everything can be said at once in any order`() {
+        val full=mapOf(MyInfo.Item.NAME to "김형남",MyInfo.Item.BIRTH to "900101-1",MyInfo.Item.CARRIER to "KT",MyInfo.Item.PHONE to "01012345678",MyInfo.Item.EMAIL to "a.b@c.kr")
+        for(x in listOf("김형남 900101-1 KT 010-1234-5678 a.b@c.kr","이름은 김형남이고 1990년 1월 1일 남자, 통신사는 KT, 번호는 01012345678, 메일은 a.b@c.kr 입니다","a.b@c.kr, 010 1234 5678, 케이티, 19900101 남자, 김형남입니다"))
+            assertEquals(x,full,MyInfo.all(x,MyInfo.Item.NAME).toSortedMap().toMap())
+        assertEquals(mapOf(MyInfo.Item.CARRIER to "KT 알뜰폰",MyInfo.Item.PHONE to "01012345678"),MyInfo.all("KT 알뜰폰이고 번호는 010-1234-5678이에요",MyInfo.Item.CARRIER).toSortedMap().toMap())
+        assertEquals(mapOf(MyInfo.Item.NAME to "Anna Lee",MyInfo.Item.PHONE to "01012345678"),MyInfo.all("Anna Lee, 010-1234-5678",MyInfo.Item.NAME).toSortedMap().toMap())
+        assertTrue(MyInfo.all("알바천국은 어떤 앱이야",MyInfo.Item.PHONE).isEmpty())
+    }
+    @Test fun `the card is filled one by one and nothing of it stays in the conversation`() {
         var info:String?=MyInfoTalk.begin(MyInfo().missing,"토스");var now=MyInfo();val said=mutableListOf<String>()
         for(a in listOf("홍길동","900101","900101-1","네","010-1234-5678","없어요")){
-            val x=MyInfoTalk.answer(info!!,a,now,true){if(it==MyInfo.Item.CARRIER)"KT" else ""};info=x.info;now=x.now;said+=x.said
+            val x=MyInfoTalk.answer(info!!,a,now,true){if(it==MyInfo.Item.CARRIER)"KT" else ""}!!;info=x.info;now=x.now;said+=x.said+x.reply.replace("900101-1","")
         }
         assertEquals("confirm|토스",info);assertEquals(MyInfo("홍길동","900101","1","KT","01012345678","",asked=true),now)
         for(w in listOf("홍길동","900101","1234"))assertFalse(w,said.any{w in it})
-        val one=MyInfoTalk.answer(MyInfoTalk.begin(listOf(MyInfo.Item.CARRIER)),"SKT",me,true){""}
+        // Before it is confirmed anything can still be corrected; a question goes to the AI.
+        val fix=MyInfoTalk.answer(info!!,"번호는 010-9999-8888이야",now,true){""}!!;assertEquals("01099998888",fix.now.phone);assertEquals("confirm|토스",fix.info)
+        assertEquals(info,MyInfoTalk.answer(info,"네",now,true){""}!!.info);assertFalse(MyInfoTalk.answer(info,"네",now,true){""}!!.now.confirmed)
+        assertNull(MyInfoTalk.answer(info,"오늘 날씨 알려줘",now,true){""});assertNull(MyInfoTalk.answer("NAME|토스","왜 필요해?",MyInfo(),true){""})
+        val once=MyInfoTalk.answer(MyInfoTalk.begin(MyInfo().missing,"토스"),"김형남 900101-1 KT 010-1234-5678 a.b@c.kr",MyInfo(),true){""}!!
+        assertEquals("confirm|토스",once.info);assertTrue(once.now.missing.isEmpty())
+        val two=MyInfoTalk.answer(MyInfoTalk.begin(MyInfo().missing,"토스"),"김형남이고 KT예요",MyInfo(),true){""}!!;assertEquals("BIRTH,PHONE,EMAIL|토스",two.info)
+        val one=MyInfoTalk.answer(MyInfoTalk.begin(listOf(MyInfo.Item.CARRIER)),"SKT",me,true){""}!!
         assertNull(one.info);assertEquals("SKT",one.now.carrier);assertTrue(one.now.confirmed)
-        val end=MyInfoTalk.answer("NAME,BIRTH|토스","그만할래",MyInfo(),true){""};assertNull(end.info);assertTrue(end.now.asked)
+        val end=MyInfoTalk.answer("NAME,BIRTH|토스","그만할래",MyInfo(),true){""}!!;assertNull(end.info);assertTrue(end.now.asked)
         val out=MyInfoTool.output("됨",me);for(w in listOf("홍길동","900101","0101234","a.b@c"))assertFalse(w in out)
     }
     @Test fun `only what is certain goes into a box`() {

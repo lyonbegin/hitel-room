@@ -72,30 +72,27 @@ internal fun responseTurn(output:String):Turn {
             if(AppCenter.live==null&&state.voice.isEmpty())state.read(readable(t))
         }
     }
+    val korean=java.util.Locale.getDefault().language=="ko"
     fun runReply()=replies.run(chat.id)
     fun submit(raw:String,action:String="",value:String="",composer:Boolean=false,label:String?=null) {
         // Read the session itself: a rendered program may keep the first callback it was given.
         if(session.busy||state.preparing)return
         val photos=if(composer)state.photos else emptyList<String>()
         val text=raw.trim().ifBlank{if(photos.isEmpty())return else "사진 속 내용을 보고 무엇인지 알려 주세요."}
-        var c=current()
+        val c=current()
         if(c.plan?.created?.isNotEmpty()==true)return
         state.silence();state.fault="";session.error="";focusManager.clearFocus()
         // The owner's own details are answered to the phone, not to the AI, and are not written into the conversation.
         val info=c.info
-        if(!info.isNullOrEmpty()&&photos.isEmpty()){
-            if(MyInfoTalk.asking(info)){
-                val s=MyInfoTalk.answer(info,text,MyInfoBox.now(ctx),java.util.Locale.getDefault().language=="ko"){MyInfoBox.guess(ctx,it)}
+        if(MyInfoTalk.open(info)&&photos.isEmpty()){
+            val s=MyInfoTalk.answer(info!!,text,MyInfoBox.now(ctx),korean){MyInfoBox.guess(ctx,it)}
+            if(s!=null){
                 val kept=s.now==MyInfoBox.value||MyInfoBox.save(ctx,s.now)
                 if(composer)state.text=""
                 update{it.copy(turns=c.turns+Turn("user",s.said)+Turn("assistant",if(kept)s.reply else "저장하지 못했어요. 다시 한 번 말씀해 주세요."),info=if(kept)s.info else info,
                     awaitingReply=false,queued=false,updated=System.currentTimeMillis(),draft=null)}
                 return
             }
-            val again=info.startsWith(MyInfoTalk.REVIEW)&&!MyInfoBox.now(ctx).confirmed&&Regex("확인|화면|보여|네|맞").containsMatchIn(text)
-            update{it.copy(info=if(again)MyInfoTalk.CONFIRM+"|"+MyInfoTalk.app(info) else null)}
-            if(again){if(composer)state.text="";return}
-            c=current()
         }
         val o=c.call?.takeIf{it.open(c)&&photos.isEmpty()}
         if(o!=null){
@@ -147,14 +144,19 @@ internal fun responseTurn(output:String):Turn {
         if(composer){state.text="";state.photos=emptyList()}
         if(local==null)runReply()
     }
-    // Everything has been said: the screen is shown, once for each time it is asked for.
     LaunchedEffect(chat.info){
-        val i=chat.info.orEmpty()
-        if(i.startsWith(MyInfoTalk.CONFIRM)||i.startsWith(MyInfoTalk.SHOW)){
-            delay(1400)
-            update{it.copy(info=if(i.startsWith(MyInfoTalk.CONFIRM))MyInfoTalk.REVIEW+"|"+MyInfoTalk.app(i) else null)}
-            nav.go("myInfo",chat.id)
-        }
+        // The AI was asked to show them after they had been confirmed: that is the page in the settings.
+        if(chat.info.orEmpty().startsWith(MyInfoTalk.SHOW)){delay(1200);update{it.copy(info=null)};nav.go("myInfo")}
+    }
+    /** A line of the card was pressed: it is asked for next. */
+    fun pickInfo(i:MyInfo.Item)=update{val left=MyInfoTalk.items(it.info.orEmpty()).filter{x->x!=i}
+        it.copy(info=MyInfoTalk.begin(listOf(i)+left,MyInfoTalk.app(it.info.orEmpty())),turns=it.turns+Turn("assistant",MyInfoTalk.question(i,korean)))}
+    fun confirmInfo(){
+        if(session.busy||!MyInfoBox.save(ctx,MyInfoBox.now(ctx).copy(confirmed=true,asked=true)))return
+        val app=MyInfoTalk.app(current().info.orEmpty())
+        update{if(app.isEmpty())it.copy(info=null,turns=it.turns+Turn("assistant","확인했어요. 이제 앱에 가입할 때 제가 채워 넣을게요. 나중에 설정 › 개인 인증 정보에서 고칠 수 있어요."))
+            else it.copy(info=null,turns=it.turns+Turn("user","내 정보를 확인했어요. $app 가입을 이어서 도와줘."),awaitingReply=true,queued=false,pendingEffort=state.effort,updated=System.currentTimeMillis())}
+        if(app.isNotEmpty())runReply()
     }
     LaunchedEffect(chat.id){
         if(chat.photoPanel){state.panel="photo";update{it.copy(photoPanel=false)}}
@@ -169,7 +171,9 @@ internal fun responseTurn(output:String):Turn {
     val pose=reaction(state.voice,busy,streaming!=null,failed||state.fault.isNotBlank(),state.panel.isNotEmpty()||state.preparing||state.photos.isNotEmpty(),pulse,state.text,state.typing,state.focus,welcome)
     LaunchedEffect(chat.turns.size,busy){
         val user=turns.indexOfLast{it.role=="user"}
-        if(user>=0)list.scrollToItem(user)
+        // The card and the question above it have to be seen together.
+        if(MyInfoTalk.open(chat.info)&&!busy)list.scrollToItem(turns.size,100_000)
+        else if(user>=0)list.scrollToItem(user)
     }
     val reading=chat.turns.lastOrNull()?.takeIf{it.role=="assistant"}?.let{readable(it)}.orEmpty()
     Box(Modifier.fillMaxSize().imePadding(),contentAlignment=Alignment.TopCenter){
@@ -197,7 +201,9 @@ internal fun responseTurn(output:String):Turn {
                                 if(c!=null&&i<c.turns.size&&c.turns[i].state!=json)update{old->old.copy(turns=old.turns.mapIndexed{j,x->if(i==j)x.copy(state=json)else x})}
                             }
                         }
-                        if(!busy&&(!failed||chat.plan!=null))item(key="services"){
+                        val card=chat.info?.takeIf{MyInfoTalk.open(it)&&!it.startsWith(MyInfoTalk.SOON)}
+                        if(card!=null)item(key="my-info"){MyInfoCard(card,busy,::pickInfo,::confirmInfo)}
+                        else if(!busy&&(!failed||chat.plan!=null))item(key="services"){
                             SsaiServices(chat,store,nav,notify,{really(chat)}){q,a,v->submit(q,a,v)}
                         }
                     }

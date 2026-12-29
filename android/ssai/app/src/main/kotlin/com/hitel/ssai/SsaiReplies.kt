@@ -57,8 +57,8 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
     /** The AI has asked for the owner's details: the first question comes right after its answer. */
     private fun follow(c:Chat):Chat {
         val i=c.info?.takeIf{it.startsWith(MyInfoTalk.SOON)}?.removePrefix(MyInfoTalk.SOON)?:return c
-        val first=MyInfo.Item.entries.find{it.name==i.substringBefore('|').substringBefore(',')}?:return c.copy(info=null)
-        return c.copy(info=i,turns=c.turns+Turn("assistant",MyInfoTalk.question(first,java.util.Locale.getDefault().language=="ko",guess(first))))
+        val first=MyInfoTalk.items(i).firstOrNull()
+        return c.copy(info=i,turns=c.turns+Turn("assistant",MyInfoTalk.first(first,java.util.Locale.getDefault().language=="ko",first?.let(guess).orEmpty())))
     }
     fun run(chatId:String) {
         val s=session(chatId)

@@ -210,7 +210,7 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
                     else if(c.name==MyInfoTool.name){
                         val a=BasicTool.args(c.arguments).orEmpty();val me=MyInfoBox.now(app)
                         val items=MyInfoTool.item(a)?.let{listOf(it)}?:me.missing
-                        if(a["action"]=="show"||items.isEmpty())show(chat.id) else details(chat.id,items,"")
+                        if(me.confirmed&&(a["action"]=="show"||items.isEmpty()))show(chat.id) else details(chat.id,if(a["action"]=="show"&&!me.empty)emptyList() else items,"")
                         PhoneProtocol.output(c,MyInfoTool.output("됨",me))
                     }
                     else if(c.name in BasicTool.names)PhoneProtocol.output(c,PhoneBasics.run(app,c.name,c.arguments).also{told+=PhoneAnswer("휴대폰","",BasicTool.status(it),BasicTool.told(c.name,it))})
