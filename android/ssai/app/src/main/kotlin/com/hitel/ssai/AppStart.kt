@@ -420,7 +420,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             if(s.app==StartTalk.OWN){
                 // It has not come up at all yet: it is opened again before the owner is bothered.
                 // Or it fell over just after something was pressed for the owner.
-                if((!seen||now-acted<9000)&&reopened<3&&now-since>1500){reopened++;trail+="다시 열기";stage.move(SkillMove("app",text=table.pkg),table.pkg);stage.pause(4000);since=stage.now();continue}
+                if((!seen||now-acted<9000||now-start<25_000)&&reopened<3&&now-since>1500){reopened++;trail+="다시 열기";stage.move(SkillMove("app",text=table.pkg),table.pkg);stage.pause(4000);since=stage.now();continue}
                 if(now-since>1500&&step!="SSAI로 나옴"){step="SSAI로 나옴";trail+=step;stage.away(t(table.app+" 가입이 아직 끝나지 않았어요. 이어서 하려면 ‘돌아가기’를 누르세요.",table.app+" is not finished yet. Press Go back to go on."),table.pkg)}
                 stage.pause(600);continue
             }
@@ -523,6 +523,13 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     settled+=g.key.id+g.key.label
                     agreed=agreed+form;changed=stage.now()
                     if(yes==true){stage.pause(700);step="";agreed=agreed+StartTalk.shape(stage.screen())} else tell("약관 직접",g.other,null)
+                }
+                // Nothing is decided here: something that can be left for later, or a code sent to the owner's own confirmed number.
+                else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name=="번호 받기"&&me!=null&&me.phone.isNotEmpty()&&
+                        s.nodes.any{it.edit&&StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone})){
+                    pressed[g.name+form]=1;trail+=g.name;step="";frame=null
+                    stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
+                    stage.pause(1100);press(g.at);acted=stage.now();changed=stage.now();stage.pause(900)
                 }
                 // Somebody is still typing: the next thing is said when the hands are still.
                 else if(g.name==step||now-since>(if(g.name.startsWith("단추"))2500 else 900))tell(g.name,g.say,g.at)

@@ -202,6 +202,12 @@ val f=Fake(listOf(home));var reads=0;var back=0
         }
         assertEquals("됨",StartGuide(f,StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))).run().status);assertEquals(2,opened)
     }
+    @Test fun `what can wait is skipped and the code is asked for`()=runBlocking {
+        val t=StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))
+        val me=MyInfo("홍길동","900101","1","KT","01012345678",confirmed=true)
+        val pages=listOf(screen("x",n("010-1234-5678",edit=true,filled=true,hint="휴대폰 번호"),n("인증번호 받기",id="x:id/send",tap=true)),screen("x",n("카드를 등록하세요"),n("카드 등록",tap=true),n("다음에 하기",id="x:id/later",tap=true)),screen("x",n("내 홈")))
+        val f=Fake(pages);assertEquals("됨",StartGuide(f,t,me=me).run().status);assertEquals(listOf("인증번호 받기","다음에 하기"),f.tapped)
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})
