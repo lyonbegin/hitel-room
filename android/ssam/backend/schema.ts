@@ -61,5 +61,7 @@ create table if not exists ssam.exams(no text primary key, title text not null d
 create index if not exists exams_school on ssam.exams(school,region,level) where status='done';
 create index if not exists exams_status on ssam.exams(status,at);
 create index if not exists exams_file on ssam.exams(file_name,file_size);
+-- 로그인하지 않은 폰의 쌤 대화 횟수
+create table if not exists ssam.ai_guests(device_id text not null, day date not null, calls int not null default 0, failed int not null default 0, primary key(device_id,day));
 create table if not exists ssam.upload_tokens(hash text primary key, admin text not null, expires_at timestamptz not null);
 `;
