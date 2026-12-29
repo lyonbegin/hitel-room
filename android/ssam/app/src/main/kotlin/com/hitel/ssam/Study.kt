@@ -58,7 +58,7 @@ data class Day(val date:String=today(),val goal:String,val quantity:Int,val repo
     }
 }
 /** book: 이 수업에서 펴는 내 책(이 폰의 책 번호). page: 다음에 펼 쪽. coach: 고른 쌤 */
-data class Enrollment(val course:Course,val plan:Plan,val days:List<Day> = emptyList(),val bookId:String?=null,val bookPage:Int=0,val coach:String="") {
+data class Enrollment(val course:Course,val plan:Plan,val days:List<Day> = emptyList(),val bookId:String?=null,val bookPage:Int=0,val coach:String?=null) {
     fun day(date:String=today()):Day {
         days.find{it.date==date}?.let{return it}
         val previous=days.filter{it.date<date}.maxByOrNull{it.date}

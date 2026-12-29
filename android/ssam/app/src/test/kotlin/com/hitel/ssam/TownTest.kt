@@ -61,6 +61,6 @@ class TownTest {
     }
     @Test fun oldClassesStillOpen(){
         val e=json.fromJson("{\"course\":{\"id\":\"x\",\"name\":\"n\",\"level\":\"\",\"grade\":0,\"subject\":\"수학\",\"goals\":[],\"focus\":\"f\",\"books\":[]},\"plan\":{},\"days\":[]}",Enrollment::class.java)
-        assertNull(e.bookId);assertEquals("",e.coach);assertNull(e.guide);assertEquals(0,e.bookPage);assertEquals(0,e.copy(bookPage=0).days.size)
+        assertNull(e.bookId);assertNull(e.coach);assertNull(e.guide);assertEquals("solve",e.copy(coach="solve").guide?.id);assertEquals(0,e.bookPage);assertEquals(0,e.copy(bookPage=0).days.size)
     }
 }
