@@ -107,7 +107,7 @@ object MyInfoTalk {
     fun open(info:String?)=!info.isNullOrEmpty()&&!info.startsWith(SHOW)
     fun full(info:String?)=info.orEmpty().removePrefix(SOON).startsWith(CONFIRM)
     fun question(i:MyInfo.Item,ko:Boolean,guess:String=""):String {
-        val ok=if(guess.isEmpty())"" else if(ko)"\n이 휴대폰에서는 ‘"+guess+"’(으)로 보여요. 맞으면 ‘네’라고만 해 주세요." else "\nThis phone says “"+guess+"”. If that is right, just say yes."
+        val ok=if(guess.isEmpty())"" else if(ko)"\n카드에 보이는 것이 맞으면 ‘네’라고만 해 주세요." else "\nIf the one on the card is right, just say yes."
         return if(ko)when(i){
             MyInfo.Item.NAME->"신분증에 있는 이름을 알려 주세요."
             MyInfo.Item.BIRTH->"생년월일 여섯 자리와 주민등록번호 뒤 첫 숫자를 알려 주세요. 예: 900101-1\n외국인등록번호도 똑같이 적으면 돼요. 나머지 숫자는 적지 마세요."

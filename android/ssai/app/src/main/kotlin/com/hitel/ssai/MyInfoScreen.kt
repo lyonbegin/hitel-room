@@ -54,7 +54,9 @@ import androidx.compose.ui.unit.dp
         Label(if(ko)"개인 인증 정보" else "Your details",16f,750)
         Spacer(Modifier.height(6.dp))
         MyInfo.Item.entries.forEach{i->
-            val v=me.shown(i);val now=i==asked
+            val now=i==asked;val hint=if(now)remember(i){MyInfoBox.guess(c,i)} else ""
+            // What the phone found out by itself is shown here only, not written into the conversation.
+            val v=me.shown(i).ifEmpty{if(hint.isEmpty())"" else "$hint ?"}
             Row(Modifier.fillMaxWidth().heightIn(min=38.dp).background(if(now)Color(0xffeef2ff) else Color.Transparent,RoundedCornerShape(10.dp)).clickable(enabled=!busy){pick(i)}.padding(horizontal=8.dp,vertical=6.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Label(if(ko)(if(i==MyInfo.Item.BIRTH)"생년월일·성별" else i.ko) else i.en,13f,600,Color(0xff586477),Modifier.width(92.dp))
