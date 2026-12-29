@@ -1,0 +1,121 @@
+{
+ "app": "카카오 T",
+ "package": "com.kakao.taxi",
+ "account": "need",
+ "join": "카카오계정이 있어야 합니다. 카카오톡이 깔려 있고 로그인되어 있으면 단추 두 번으로 됩니다. 그다음 휴대전화 번호를 문자로 확인합니다. 집·회사·결제·차 등록은 건너뛸 수 있습니다.",
+ "with": "카카오톡",
+ "scenes": [
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "words": [
+      "home_tab_usage_notification",
+      "home_tab_notification"
+     ]
+    },
+    {
+     "words": [
+      "home_tab_myinfo"
+     ]
+    }
+   ],
+   "go": "done",
+   "all": true
+  },
+  {
+   "name": "권한 안내",
+   "marks": [
+    {
+     "id": "proceed"
+    }
+   ],
+   "go": "tap",
+   "say": "카카오 T가 쓰는 권한을 알려 주는 화면이에요. 제가 넘길게요.",
+   "en": "This only explains what the app uses. I will go on.",
+   "key": {
+    "id": "proceed"
+   }
+  },
+  {
+   "name": "로그인 방법",
+   "marks": [
+    {
+     "id": "talk_button"
+    }
+   ],
+   "go": "ask",
+   "say": "카카오톡으로 로그인하면 아이디와 비밀번호를 적지 않아도 돼요. 카카오톡으로 로그인할까요?",
+   "en": "With KakaoTalk you need not type an ID or password. Log in with KakaoTalk?",
+   "key": {
+    "id": "talk_button"
+   },
+   "other": "‘카카오계정 직접 입력’을 누르고 아이디와 비밀번호를 넣으세요.",
+   "other_en": "Press “Enter your Kakao Account” and type your ID and password."
+  },
+  {
+   "name": "시작",
+   "marks": [
+    {
+     "id": "kakao"
+    }
+   ],
+   "go": "tap",
+   "say": "카카오계정으로 시작할게요.",
+   "en": "Starting with your Kakao account.",
+   "key": {
+    "id": "kakao"
+   }
+  },
+  {
+   "name": "번호 확인",
+   "marks": [
+    {
+     "words": [
+      "home_sms_title",
+      "signup_signup_title_verify_occupancy"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "내 휴대전화 번호를 넣고, 문자로 온 숫자를 넣어 주세요.",
+   "en": "Type your mobile number, then the code from the text message."
+  },
+  {
+   "name": "차 등록",
+   "marks": [
+    {
+     "words": [
+      "onboarding_vehicle_no"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "운전하는 차가 없으면 ‘아니요’를 누르세요. 있어도 나중에 할 수 있어요.",
+   "en": "If you do not drive, press No.",
+   "key": {
+    "words": [
+     "onboarding_vehicle_no"
+    ]
+   }
+  },
+  {
+   "name": "나중에 할 것",
+   "marks": [
+    {
+     "words": [
+      "onboarding_mayby_later"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "집이나 회사, 카드는 나중에 넣어도 돼요. 건너뛸게요.",
+   "en": "Home, work and cards can be added later. I will skip this.",
+   "key": {
+    "words": [
+     "onboarding_mayby_later"
+    ]
+   }
+  }
+ ]
+}

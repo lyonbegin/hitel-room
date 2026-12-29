@@ -152,11 +152,12 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
         if(route==null||route.url!=ActionProtocol.endpoint)return reply(chat.turns,chat.pendingPhoto,effort,null,onOpen)
         return flow{
             val have=AppCenter.tables()
-            val tools=BasicTool.definitions+(if(have.isEmpty())emptyList() else listOf<Map<String,Any>>(PhoneTool.definition(have)))
+            val ways=AppCenter.startable()
+            val tools=BasicTool.definitions+(if(have.isEmpty())emptyList() else listOf<Map<String,Any>>(PhoneTool.definition(have)))+(if(ways.isEmpty())emptyList() else listOf<Map<String,Any>>(StartTool.definition(ways)))
             // What stays the same comes first and is told once: how to answer, this phone, its apps and what they can do.
             val base=assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+
                 (if(have.isEmpty())AppManuals.index() else PhoneTool.intro(android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+", Android "+android.os.Build.VERSION.RELEASE,have))+BasicTool.intro+
-                HomeFeed.known()+AppTalk.known(SkillBook.usable.filter{!AppManuals.has(it.pkg)})
+                StartTool.intro(ways){InstalledApps.has(app,it)}+HomeFeed.known()+AppTalk.known(SkillBook.usable.filter{!AppManuals.has(it.pkg)})
             val turns=chat.turns.filter{it.role in listOf("user","assistant")&&it.text.isNotBlank()}
             require(turns.lastOrNull()?.role=="user"){"질문을 입력해 주세요."}
             fun shown(t:Turn)=if(t.photos.isNullOrEmpty())t else t.copy(photos=t.photos.mapNotNull{runCatching{photoData(app,it)}.getOrNull()})
@@ -190,7 +191,12 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
                 input=wanted.map{(c,asks)->
                     val got=asks?.let{AppCenter.fetch(chat.id,it)}
                     if(got!=null)told+=got
-                    if(c.name in BasicTool.names)PhoneProtocol.output(c,PhoneBasics.run(app,c.name,c.arguments).also{told+=PhoneAnswer("휴대폰","",BasicTool.status(it),BasicTool.told(c.name,it))})
+                    if(c.name==StartTool.name){
+                        val ask=StartTool.read(c.arguments)
+                        val r=if(ask==null)StartResult("못 함","앱 이름을 읽지 못했습니다.") else AppCenter.setup(chat.id,ask)
+                        told+=PhoneAnswer(ask?.app?:"휴대폰","가입 안내",r.status,r.text);PhoneProtocol.output(c,StartTool.output(ask?.app.orEmpty(),r))
+                    }
+                    else if(c.name in BasicTool.names)PhoneProtocol.output(c,PhoneBasics.run(app,c.name,c.arguments).also{told+=PhoneAnswer("휴대폰","",BasicTool.status(it),BasicTool.told(c.name,it))})
                     else PhoneProtocol.output(c,if(got==null)"{\"error\":\"요청을 읽지 못했습니다. requests에 app, kind, want를 넣어 다시 부르세요.\"}" else PhoneTool.output(got))
                 }
                 round++

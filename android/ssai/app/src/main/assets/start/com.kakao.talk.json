@@ -1,0 +1,240 @@
+{
+ "app": "카카오톡",
+ "package": "com.kakao.talk",
+ "account": "need",
+ "join": "휴대전화 번호로 가입합니다. 번호를 넣고 약관에 동의하고, 문자로 온 번호를 넣고, 비밀번호와 별명을 정하면 끝입니다. 전에 쓰던 카카오톡이 있으면 새로 가입하지 말고 로그인해야 친구와 대화가 남습니다. 다른 앱 가입에도 이 계정을 쓰므로 가장 먼저 하는 것이 좋습니다.",
+ "scenes": [
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "id": "main_tab_fragment_container"
+    },
+    {
+     "words": [
+      "text_for_friends_tab"
+     ]
+    }
+   ],
+   "go": "done"
+  },
+  {
+   "name": "주로 쓰는 휴대폰",
+   "marks": [
+    {
+     "words": [
+      "auth_login_type_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "이 휴대폰에서 주로 쓸 거면 ‘{key}’를 고르고 확인을 누르세요.",
+   "en": "If this is your main phone, choose “{key}” and confirm.",
+   "key": {
+    "words": [
+     "auth_login_type_main_title"
+    ]
+   }
+  },
+  {
+   "name": "시작",
+   "marks": [
+    {
+     "words": [
+      "signup_kakaoaccount"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "카카오톡이 처음이면 ‘회원가입’을 누르세요. 전에 썼으면 이메일이나 전화번호와 비밀번호를 넣고 ‘로그인’을 누르세요.",
+   "en": "New to KakaoTalk: press Sign Up. If you used it before, type your email or number and password and log in.",
+   "key": {
+    "words": [
+     "signup_kakaoaccount"
+    ]
+   },
+   "old": {
+    "words": [
+     "login_with_kakaoaccount"
+    ]
+   }
+  },
+  {
+   "name": "전에 쓰던 카톡",
+   "marks": [
+    {
+     "words": [
+      "signup_existing_account_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "이 번호로 만든 계정이 이미 있어요. 내 것이면 ‘{key}’을(를) 누르세요. 새로 만들면 예전 친구와 대화가 없어져요.",
+   "en": "This number already has an account. If it is yours, log in. A new one loses your old friends and chats.",
+   "key": {
+    "words": [
+     "signup_login_existing_account"
+    ]
+   }
+  },
+  {
+   "name": "새로 만들면 지워짐",
+   "marks": [
+    {
+     "words": [
+      "signup_new_account_dialog_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "조심하세요. 계속하면 예전 친구와 대화를 되찾을 수 없어요. 예전 것을 쓰려면 취소를 누르세요.",
+   "en": "Careful: going on means your old friends and chats are lost. Press cancel to keep them."
+  },
+  {
+   "name": "다른 휴대폰에서 쓰는 중",
+   "marks": [
+    {
+     "words": [
+      "signup_phone_number_exists_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "이 번호를 쓰는 카카오톡이 다른 곳에 있어요. 내 번호가 맞으면 계속하세요. 다른 휴대폰의 카카오톡은 꺼져요.",
+   "en": "This number is used in another KakaoTalk. Go on only if the number is yours; the other one will be logged out."
+  },
+  {
+   "name": "권한 안내",
+   "marks": [
+    {
+     "words": [
+      "signup_permissions_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "연락처와 알림을 써도 되는지 알려 주는 화면이에요. 연락처를 허용하면 친구가 저절로 추가돼요. 읽어 보고 아래 단추를 누르세요.",
+   "en": "It explains access to contacts and notifications. Read it and press the button below.",
+   "key": {
+    "words": [
+     "signup_continue",
+     "optional_permissions_confirm_button_text"
+    ]
+   }
+  },
+  {
+   "name": "문자 보내 확인",
+   "marks": [
+    {
+     "words": [
+      "signup_mo_send_title",
+      "mo_sms_request_button"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "이 단추를 누르면 문자 앱이 열려요. 글을 고치지 말고 그대로 보낸 다음 돌아오세요.",
+   "en": "Press this; your message app opens. Send the text as it is and come back.",
+   "key": {
+    "words": [
+     "mo_sms_request_button",
+     "signup_request_verification"
+    ]
+   }
+  },
+  {
+   "name": "문자 보낸 뒤",
+   "marks": [
+    {
+     "words": [
+      "signup_mo_confirm_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "문자를 보냈으면 ‘{key}’을(를) 누르세요.",
+   "en": "When the text is sent, press “{key}”.",
+   "key": {
+    "words": [
+     "signup_passcode_confirm_btn"
+    ]
+   }
+  },
+  {
+   "name": "대화 되찾기",
+   "marks": [
+    {
+     "id": "btn_skip_restore"
+    }
+   ],
+   "go": "wait",
+   "say": "예전 대화를 되찾는 화면이에요. 되찾으려면 ‘{key}’을(를) 누르세요. 건너뛰면 예전 대화는 다시 가져올 수 없어요.",
+   "en": "This brings back old chats. If you skip it they cannot be restored later.",
+   "key": {
+    "id": "btn_restore_yellow"
+   }
+  },
+  {
+   "name": "이메일 더하기",
+   "marks": [
+    {
+     "words": [
+      "title_register_email_page",
+      "signup_register_email_description"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "이메일은 안 넣어도 카카오톡을 쓸 수 있어요. 넣기 싫으면 ‘{key}’을(를) 누르세요.",
+   "en": "An email is not needed. Skip it if you like.",
+   "key": {
+    "words": [
+     "label_register_later"
+    ]
+   }
+  },
+  {
+   "name": "비밀번호 정하기",
+   "marks": [
+    {
+     "words": [
+      "signup_create_password_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "카카오계정 비밀번호를 정하는 화면이에요. 여덟 자가 넘게, 두 칸에 똑같이 넣고 종이에 적어 두세요. 다른 앱에 로그인할 때도 써요.",
+   "en": "Choose a password of 8 or more characters. Type the same in both boxes and write it down."
+  },
+  {
+   "name": "내 이름 정하기",
+   "marks": [
+    {
+     "words": [
+      "signup_profile_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "친구에게 보일 이름을 넣으세요. 사진과 생일은 안 넣어도 돼요. 다 됐으면 아래 단추를 누르세요.",
+   "en": "Type the name friends will see. Photo and birthday are optional. Then press OK.",
+   "key": {
+    "id": "user_name"
+   }
+  },
+  {
+   "name": "계정 만들기 권함",
+   "marks": [
+    {
+     "id": "btn_create"
+    }
+   ],
+   "go": "wait",
+   "say": "카카오계정을 만드는 화면이에요. 다른 앱에서도 쓰니 만드는 것이 좋아요. ‘{key}’을(를) 누르세요.",
+   "en": "This makes a Kakao account, useful in other apps too.",
+   "key": {
+    "id": "btn_create"
+   }
+  }
+ ]
+}

@@ -1,0 +1,103 @@
+{
+ "app": "당근",
+ "package": "com.towneers.www",
+ "account": "need",
+ "join": "휴대전화 번호로 가입합니다. 동네를 고르고, 문자로 온 번호를 넣고, 약관에 동의하고, 별명을 정하면 끝입니다. 비밀번호가 없습니다.",
+ "scenes": [
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "words": [
+      "main_tab_home"
+     ]
+    },
+    {
+     "words": [
+      "main_tab_more"
+     ]
+    }
+   ],
+   "go": "done",
+   "all": true
+  },
+  {
+   "name": "처음 화면",
+   "marks": [
+    {
+     "words": [
+      "onboarding_start"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "당근을 시작할게요.",
+   "en": "Starting Karrot.",
+   "key": {
+    "words": [
+     "onboarding_start"
+    ]
+   },
+   "old": {
+    "words": [
+     "onboarding_login"
+    ]
+   }
+  },
+  {
+   "name": "동네 허락",
+   "marks": [
+    {
+     "id": "btnAllowGps"
+    }
+   ],
+   "go": "wait",
+   "say": "내 동네를 찾는 화면이에요. ‘현재 위치로 찾기’를 누르세요.",
+   "en": "Press the button to use your current location.",
+   "key": {
+    "id": "btnAllowGps"
+   }
+  },
+  {
+   "name": "약관",
+   "marks": [
+    {
+     "words": [
+      "signup_account_terms_agreement_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "당근을 쓰는 데 필요한 약관이에요. ‘필수’라고 적힌 것에 동의하고 아래 단추를 누르세요.",
+   "en": "Agree to the ones marked required, then press the button below."
+  },
+  {
+   "name": "계정 고르기",
+   "marks": [
+    {
+     "words": [
+      "signup_check_account_already_has_account",
+      "common_find_account_select_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "전에 만든 계정이 있어요. 내 것이면 그것을 누르세요.",
+   "en": "You already have an account. Press it if it is yours."
+  },
+  {
+   "name": "통신사",
+   "marks": [
+    {
+     "id": "mobile_korean_carrier"
+    }
+   ],
+   "go": "wait",
+   "say": "본인인증 화면이에요. 이름, 생년월일, 통신사, 번호를 차례로 넣고 ‘다음’을 누르세요.",
+   "en": "Fill in your name, date of birth, carrier and number, then press Next.",
+   "key": {
+    "id": "next"
+   }
+  }
+ ]
+}

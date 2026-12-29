@@ -1,0 +1,64 @@
+{
+ "app": "트립닷컴",
+ "package": "ctrip.english",
+ "account": "later",
+ "join": "가입하지 않아도 찾아볼 수 있고, 예약에는 계정이 필요합니다. 이메일로 온 번호를 넣거나 구글 계정으로 됩니다. 비밀번호를 만들지 않아도 됩니다.",
+ "enter": [
+  {
+   "go": "tap",
+   "labels": [
+    "계정",
+    "내 계정",
+    "마이페이지",
+    "Account",
+    "My Account"
+   ]
+  },
+  {
+   "go": "tap",
+   "labels": [
+    "로그인/회원가입",
+    "로그인 / 회원가입",
+    "로그인 또는 회원가입",
+    "Sign in / Register",
+    "Sign In/Register",
+    "Sign in or Register",
+    "로그인"
+   ]
+  }
+ ],
+ "in": [
+  {
+   "labels": [
+    "로그아웃",
+    "Sign out",
+    "회원정보 관리",
+    "Manage account"
+   ]
+  }
+ ],
+ "scenes": [
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "labels": [
+      "홈",
+      "Home"
+     ]
+    },
+    {
+     "labels": [
+      "계정",
+      "내 계정",
+      "마이페이지",
+      "Account",
+      "My Account"
+     ]
+    }
+   ],
+   "go": "done",
+   "all": true
+  }
+ ]
+}

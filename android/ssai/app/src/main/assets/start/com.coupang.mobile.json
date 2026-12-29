@@ -1,0 +1,104 @@
+{
+ "app": "쿠팡",
+ "package": "com.coupang.mobile",
+ "account": "later",
+ "join": "가입하지 않아도 구경은 되고, 사려면 회원이어야 합니다. 이메일, 비밀번호, 이름, 휴대전화 번호로 가입합니다. 와우 멤버십은 돈이 드는 것이라 가입할 때 꼭 필요하지 않습니다.",
+ "enter": [
+  {
+   "go": "link",
+   "text": "coupang://my"
+  }
+ ],
+ "in": [
+  {
+   "labels": [
+    "주문목록",
+    "Orders",
+    "My Orders"
+   ]
+  }
+ ],
+ "scenes": [
+  {
+   "name": "권한 안내",
+   "marks": [
+    {
+     "id": "confirm_button"
+    }
+   ],
+   "go": "tap",
+   "say": "쿠팡이 쓰는 권한을 알려 주는 화면이에요. 넘길게요.",
+   "en": "This only explains what the app uses. I will go on.",
+   "key": {
+    "id": "confirm_button"
+   }
+  },
+  {
+   "name": "소개",
+   "marks": [
+    {
+     "id": "skip_button"
+    }
+   ],
+   "go": "tap",
+   "say": "소개 화면은 건너뛸게요.",
+   "en": "I will skip the introduction.",
+   "key": {
+    "id": "skip_button"
+   }
+  },
+  {
+   "name": "로그인",
+   "marks": [
+    {
+     "labels": [
+      "로그인"
+     ]
+    },
+    {
+     "labels": [
+      "회원가입",
+      "이메일로 회원가입",
+      "회원 가입"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "쿠팡이 처음이면 ‘회원가입’을, 가입했으면 이메일과 비밀번호를 넣고 ‘로그인’을 누르세요.",
+   "en": "New to Coupang: press Sign up. Otherwise type your email and password and log in.",
+   "key": {
+    "labels": [
+     "회원가입",
+     "이메일로 회원가입",
+     "회원 가입"
+    ]
+   },
+   "old": {
+    "labels": [
+     "로그인"
+    ]
+   },
+   "all": true
+  },
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "words": [
+      "gnb_alt_home",
+      "gnb_item_home"
+     ]
+    },
+    {
+     "words": [
+      "gnb_alt_my_coupang",
+      "gnb_item_mycoupang",
+      "gnb_alt_my_page"
+     ]
+    }
+   ],
+   "go": "done",
+   "all": true
+  }
+ ]
+}

@@ -1,0 +1,300 @@
+package com.hitel.ssai
+
+import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
+
+/*
+ * From a freshly installed app to the first screen where it can be used: permissions, terms, signing up or logging in.
+ * Each app has a table of the screens it shows on the way. A screen is known by ids or by the app's own names for its words.
+ * The phone looks at the screen, says in one plain sentence what to do, frames the place to press, and waits for the owner.
+ * Numbers, codes and passwords are put in by the owner; they are neither read out nor kept.
+ * A screen that is in no table is understood from its fields and buttons, and only then is the chat AI asked for a sentence.
+ * No Android classes here, so it can be tested without a phone.
+ */
+
+/** Something to press or look for: an id, the app's own names for the words on it, or the words themselves. */
+data class StartKey(val id:String="",val words:List<String>?=null,val labels:List<String>?=null)
+/** One screen on the way. [go]: tap (nothing is decided by it), ask (the owner says yes first), wait (the owner does it) or done. */
+data class StartScene(val name:String="",val marks:List<StartKey> = emptyList(),val go:String="wait",val say:String="",val en:String="",
+    /** What to press; [old] instead when the owner already has an account. */
+    val key:StartKey?=null,val old:StartKey?=null,
+    /** For ask: what to say when the owner would rather choose. */
+    val other:String="",@SerializedName("other_en") val otherEn:String="",
+    /** All the marks have to be there, not just one. */
+    val all:Boolean=false)
+data class StartTable(val app:String="",@SerializedName("package") val pkg:String="",
+    /** need: nothing works without an account. later: the app opens without one. none: there is no account. */
+    val account:String="need",
+    /** For the chat AI: what joining takes, in a sentence or two. */
+    val join:String="",
+    /** An app whose account can be used here, so that nothing has to be typed. */
+    val with:String="",
+    /** From the first screen to the place where one logs in. */
+    val enter:List<SkillMove> = emptyList(),
+    /** Seen on the screen after [enter] when the owner is logged in. */
+    @SerializedName("in") val inside:List<StartKey> = emptyList(),
+    val scenes:List<StartScene> = emptyList())
+
+object StartTables {
+    @Volatile var all:List<StartTable> = emptyList();private set
+    fun load(files:List<String>){all=files.mapNotNull(::read)}
+    fun read(json:String):StartTable? = runCatching{Gson().fromJson(json,StartTable::class.java)}.getOrNull()?.takeIf{it.pkg.isNotBlank()&&it.app.isNotBlank()}
+    fun of(app:String)=all.find{it.app==app||it.pkg==app||AppTalk.squash(it.app)==AppTalk.squash(app)}
+}
+
+/** The function the chat AI can call to get somebody into an app. */
+object StartTool {
+    const val name="app_setup"
+    data class Ask(val app:String,val account:String="")
+    fun intro(all:List<StartTable>,has:(String)->Boolean)=if(all.isEmpty())"" else "\n\n"+name+" 함수는 앱을 설치하고, 권한·약관·회원 가입·로그인 화면을 주인 옆에서 한 단계씩 큰 글씨와 말로 안내합니다. 아래 앱을 쓸 수 있습니다.\n"+
+        all.joinToString("\n"){"- "+it.app+(if(has(it.pkg))"" else " (휴대폰에 없음)")+": "+it.join}+
+        "\n- 앱을 깔아 달라, 가입해 달라, 로그인이 어렵다는 말이나, 부탁한 일의 결과가 로그인이 필요하다는 것이면 이 함수를 부릅니다. 부탁한 일에 필요한 앱이 휴대폰에 없으면 설치부터 도울지 한 번 물어보고 부릅니다.\n"+
+        "- 전에 가입한 적이 있는지 주인이 말했으면 account에 넣고, 모르면 비웁니다. 안내하면서 화면에서 물어봅니다.\n"+
+        "- 전화번호, 인증번호, 비밀번호, 주민등록번호는 주인이 앱에 직접 넣습니다. 대화에서 묻지 마세요.\n- 결과가 '먼저 필요함'이면 그 앱부터 할지 주인에게 물어보세요. '됨'이면 이제 무엇을 할 수 있는지 한 가지 권하세요."
+    fun definition(all:List<StartTable>)=mapOf("type" to "function","name" to name,"strict" to false,"description" to "앱을 설치하고 회원 가입이나 로그인이 끝날 때까지 화면마다 안내합니다. 끝나면 결과가 돌아옵니다.",
+        "parameters" to mapOf("type" to "object","required" to listOf("app"),"properties" to mapOf("app" to mapOf("type" to "string","enum" to all.map{it.app}),
+            "account" to mapOf("type" to "string","enum" to listOf("new","old"),"description" to "new=처음 가입, old=전에 가입했음. 모르면 비움"))))
+    fun read(arguments:String):Ask? = BasicTool.args(arguments)?.let{a->a["app"]?.takeIf{it.isNotBlank()}?.let{Ask(it.take(60),a["account"].orEmpty().takeIf{x->x in listOf("new","old")}.orEmpty())}}
+    fun output(app:String,r:StartResult)=Gson().toJson(mapOf("app" to app,"status" to r.status,"result" to r.text,"first" to r.first,"stopped_at" to r.at).filterValues{it.isNotBlank()})
+}
+data class StartResult(val status:String,val text:String,
+    /** Another app that is needed before this one. */
+    val first:String="",val at:String="",val trail:List<String> = emptyList())
+
+/** What the phone does for the guide. */
+interface StartStage {
+    suspend fun screen():Screen
+    suspend fun tap(node:UiNode):Boolean
+    /** Says and shows [words], with a frame around [at]. [loud] is false when only the frame moves. */
+    suspend fun tell(words:String,at:UiNode?=null,loud:Boolean=true)
+    /** Null when nothing was chosen. */
+    suspend fun choose(words:String,no:String,yes:String,at:UiNode?=null):Boolean?
+    /** Shows a button that brings the app back; the owner has gone to look at a message. */
+    suspend fun away(words:String,back:String)
+    suspend fun move(m:SkillMove,pkg:String):Boolean
+    fun blocked():String
+    suspend fun pause(ms:Long)
+    fun now():Long
+}
+/** A sentence for a screen nobody described. */
+fun interface StartHelper{suspend fun explain(app:String,screen:String):StartHint?}
+data class StartHint(val say:String,val press:String="",val done:Boolean=false)
+
+/** What a screen is and what to say about it. */
+object StartTalk {
+    enum class Field(val ko:String,val en:String){
+        CODE("문자로 온 인증번호 숫자를 여기에 넣어 주세요.","Type the code from the text message here."),
+        PASSWORD("비밀번호를 직접 넣어 주세요. 저는 보지 않아요.","Type the password yourself. I do not look at it."),
+        PASSWORD2("방금 넣은 비밀번호를 똑같이 한 번 더 넣어 주세요.","Type the same password once more."),
+        PHONE("내 휴대전화 번호를 숫자만 넣어 주세요.","Type your own mobile number, digits only."),
+        RRN("주민등록번호 칸이에요. 직접 넣어 주세요. 저는 보지 않아요.","This is for your ID number. Type it yourself. I do not look at it."),
+        BIRTH("생년월일을 숫자로 넣어 주세요.","Type your date of birth in digits."),
+        EMAIL("이메일 주소를 넣어 주세요.","Type your email address."),
+        ID("아이디를 넣어 주세요.","Type your ID."),
+        NICK("앱에서 보일 이름을 넣어 주세요. 별명도 괜찮아요.","Type the name others will see. A nickname is fine."),
+        NAME("이름을 신분증에 있는 그대로 넣어 주세요.","Type your name as it is on your ID."),
+        ADDRESS("사는 동네나 주소를 넣어 주세요.","Type your area or address."),
+        SEARCH("",""),OTHER("이 칸을 채워 주세요.","Fill in this box.")}
+    private val kinds=listOf(
+        Field.CODE to Regex("인증번호|인증 ?코드|확인 ?코드|otp|passcode|verif|auth_?num|cert_?num|sms_?code|(^|[^a-z])code|6자리",RegexOption.IGNORE_CASE),
+        Field.PASSWORD2 to Regex("비밀번호 ?(재|확인|다시|한 ?번)|(confirm|re-?enter|repeat).{0,8}password|password.{0,3}(confirm|check|again|2$)",RegexOption.IGNORE_CASE),
+        Field.PASSWORD to Regex("비밀번호|password|passwd|(^|[^a-z])pw([^a-z]|$)",RegexOption.IGNORE_CASE),
+        Field.RRN to Regex("주민등록|주민번호|외국인등록|registration_number|resident",RegexOption.IGNORE_CASE),
+        Field.BIRTH to Regex("생년월일|생일|birth",RegexOption.IGNORE_CASE),
+        Field.EMAIL to Regex("이메일|e-?mail|메일 ?주소",RegexOption.IGNORE_CASE),
+        Field.PHONE to Regex("전화 ?번호|휴대폰|휴대전화|핸드폰|phone|mobile|(^|[^a-z])tel([^a-z]|$)",RegexOption.IGNORE_CASE),
+        Field.NICK to Regex("닉네임|별명|nick|프로필 이름|profile.?name",RegexOption.IGNORE_CASE),
+        Field.ID to Regex("아이디|login_?id|user_?id|(^|[^a-z])id([^a-z]|$)",RegexOption.IGNORE_CASE),
+        Field.SEARCH to Regex("검색|search",RegexOption.IGNORE_CASE),
+        Field.NAME to Regex("이름|성명|성함|name",RegexOption.IGNORE_CASE),
+        Field.ADDRESS to Regex("주소|동네|address",RegexOption.IGNORE_CASE))
+    private fun words(r:String)=Regex("^($r)$",RegexOption.IGNORE_CASE)
+    private val all=Regex("(전체|모두|전부) ?(에 ?)?(동의|선택)|약관 ?전체|agree to all|accept all|agree all|select all",RegexOption.IGNORE_CASE)
+    private val later=words("건너뛰기|나중에|나중에 ?하기|나중에 ?할게요|다음에|다음에 ?하기|다음에 ?할게요|지금은 ?안 ?할래요|skip|not now|later|maybe later")
+    private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|가입|가입하기|가입 ?완료|회원 ?가입|로그인|로그인하기|시작|시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
+
+    private val asks=Regex(".*(permissioncontroller|packageinstaller)$")
+    fun permission(s:Screen)=asks.matches(s.app)
+    private val why=listOf(Regex("알림|notification",RegexOption.IGNORE_CASE) to ("알림을 보내도 되는지 묻는 창이에요. 새 소식을 받으려면 ‘허용’을 누르세요." to "It asks to send notifications. Press Allow to get news."),
+        Regex("위치|location",RegexOption.IGNORE_CASE) to ("지금 있는 곳을 써도 되는지 묻는 창이에요. ‘앱 사용 중에만 허용’을 누르면 돼요." to "It asks for your location. Press While using the app."),
+        Regex("연락처|contacts",RegexOption.IGNORE_CASE) to ("연락처를 봐도 되는지 묻는 창이에요. 친구를 찾는 데 써요. 원하면 ‘허용’, 싫으면 ‘허용 안함’을 누르세요." to "It asks to see your contacts, to find friends. Allow it if you like."),
+        Regex("전화를|통화|phone calls",RegexOption.IGNORE_CASE) to ("전화 기능을 써도 되는지 묻는 창이에요. 내 번호를 확인하는 데 써요. ‘허용’을 누르세요." to "It asks to use the phone, to check your number. Press Allow."),
+        Regex("SMS|문자",RegexOption.IGNORE_CASE) to ("문자를 봐도 되는지 묻는 창이에요. 인증번호를 스스로 읽는 데 써요. 원하면 ‘허용’을 누르세요." to "It asks to read text messages, to fill in the code. Allow it if you like."),
+        Regex("카메라|사진을 촬영|take pictures",RegexOption.IGNORE_CASE) to ("카메라를 써도 되는지 묻는 창이에요. 사진을 찍으려면 ‘허용’을 누르세요." to "It asks to use the camera. Press Allow to take pictures."),
+        Regex("사진|미디어|동영상|음악|photos|media|files",RegexOption.IGNORE_CASE) to ("휴대폰의 사진을 봐도 되는지 묻는 창이에요. 원하면 ‘허용’을 누르세요." to "It asks to see your photos. Allow it if you like."),
+        Regex("오디오|녹음|마이크|audio",RegexOption.IGNORE_CASE) to ("마이크를 써도 되는지 묻는 창이에요. 목소리를 쓰려면 ‘허용’을 누르세요." to "It asks to use the microphone. Allow it if you want to speak."),
+        Regex("주변|기기|nearby|bluetooth",RegexOption.IGNORE_CASE) to ("가까이 있는 기기를 찾아도 되는지 묻는 창이에요. 안 해도 괜찮아요. ‘허용’이나 ‘허용 안함’을 누르세요." to "It asks to find devices nearby. You may refuse."))
+
+    /** What to do now. [name] stays the same as long as it is the same step. */
+    data class Step(val name:String,val go:String,val say:String,val at:UiNode?=null,val other:String="",val key:UiNode?=null)
+
+    private fun squash(s:String)=AppTalk.squash(s)
+    fun find(s:Screen,k:StartKey,pkg:String):UiNode? {
+        val id=k.id.let{if(it.isEmpty()||':' in it)it else "$pkg:id/$it"}
+        val texts=(k.words?.let{AppWords.reader(pkg,it)}.orEmpty()+k.labels.orEmpty()).map(::squash).filter{it.isNotEmpty()}
+        if(id.isNotEmpty()){
+            // A web page has the id without the name of the app.
+            val hit=s.nodes.filter{it.id==id||it.id==k.id}
+            hit.firstOrNull{n->texts.isEmpty()||squash(n.label) in texts}?.let{return it}
+            if(texts.isEmpty()||hit.isNotEmpty())return hit.firstOrNull()
+        }
+        if(texts.isEmpty())return null
+        val same=s.nodes.filter{!it.edit&&(squash(it.label) in texts||squash(it.head) in texts)}
+        return same.firstOrNull{it.tap}?:same.firstOrNull()?:s.nodes.firstOrNull{n->!n.edit&&texts.any{it.length>5&&squash(n.label).contains(it)}}
+    }
+    fun scene(s:Screen,t:StartTable)=t.scenes.firstOrNull{x->x.marks.isNotEmpty()&&(if(x.all)x.marks.all{find(s,it,t.pkg)!=null} else x.marks.any{find(s,it,t.pkg)!=null})}
+
+    /** Puts the words that are really on the button into the sentence. */
+    fun named(say:String,at:UiNode?,ko:Boolean):String {
+        val name=at?.head?.take(24).orEmpty()
+        return if("{key}" !in say)say else if(name.isEmpty())say.replace(Regex("[‘“]\\{key\\}[’”]"),if(ko)"알맞은 단추" else "the right button") else say.replace("{key}",name)
+    }
+    /** What kind of thing goes into a box: from its hint and id, or from the words just before it. */
+    fun field(s:Screen,n:UiNode):Field {
+        val i=s.nodes.indexOf(n);val own=(if(n.filled)"" else n.label)+" "+n.hint+" "+n.id.substringAfterLast('/')
+        kinds.firstOrNull{it.second.containsMatchIn(own)}?.let{return if(n.secret&&it.first !in listOf(Field.PASSWORD2,Field.RRN,Field.CODE,Field.BIRTH))Field.PASSWORD else it.first}
+        if(n.secret)return Field.PASSWORD
+        val before=s.nodes.subList(maxOf(0,i-6),i).asReversed().filter{it.label.isNotBlank()&&!it.edit}
+        before.take(2).firstNotNullOfOrNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}}?.let{return it.first}
+        return Field.OTHER
+    }
+    /** Whether a box holds enough to go on. */
+    private fun full(n:UiNode,f:Field):Boolean {
+        if(!n.filled)return false
+        val digits=n.label.count{it.isDigit()}
+        return when(f){Field.PHONE->digits>=8;Field.CODE->n.secret||digits>=4;Field.BIRTH->n.secret||digits>=6;Field.EMAIL->true;else->true}
+    }
+    private fun button(s:Screen,r:Regex)=s.nodes.filter{it.tap&&!it.edit&&r.matches(it.head.trim(' ','.','!'))}
+    /** A screen that is in no table, from what is on it. Null when that is not enough. */
+    fun guess(s:Screen,ko:Boolean,agreed:Boolean):Step? {
+        fun t(a:String,b:String)=if(ko)a else b
+        if(permission(s)){
+            val text=s.nodes.joinToString(" "){it.label}
+            val said=why.firstOrNull{it.first.containsMatchIn(text)}?.second?:("휴대폰이 허락을 묻는 창이에요. 앱을 쓰는 데 필요하면 ‘허용’을 누르세요." to "Your phone asks for permission. Press Allow if the app needs it.")
+            val at=listOf("permission_allow_foreground_only_button","permission_allow_button","permission_allow_all_button").firstNotNullOfOrNull{b->s.nodes.firstOrNull{it.id.endsWith(b)}}
+            return Step("허락 "+said.second.hashCode(),"wait",t(said.first,said.second),at)
+        }
+        val boxes=s.nodes.filter{it.edit}.map{it to field(s,it)}.filter{it.second!=Field.SEARCH}
+        val left=boxes.firstOrNull{!full(it.first,it.second)}
+        val agree=s.nodes.firstOrNull{!it.edit&&it.checked!=true&&it.label.length<60&&all.containsMatchIn(it.label)&&(it.tap||it.checked!=null)}
+        if(left!=null){
+            // The box the owner is in comes first.
+            val mine=boxes.firstOrNull{it.first.focused&&!full(it.first,it.second)}?:left
+            return Step("칸 "+mine.second+" "+boxes.indexOf(mine),"wait",t(mine.second.ko,mine.second.en).let{x->if(mine.second==Field.OTHER&&mine.first.hint.isNotBlank())t("‘"+mine.first.hint.take(40)+"’ 칸을 채워 주세요.","Fill in “"+mine.first.hint.take(40)+"”.") else x},mine.first)
+        }
+        if(agree!=null&&!agreed)return Step("약관","ask",t("약관이 나왔어요. ‘필수’라고 적힌 것만 동의하면 쓸 수 있어요. 모두 동의하면 빠르지만 광고 소식도 올 수 있어요. 모두 동의할까요?","These are the terms. Only the ones marked required are needed. Agreeing to all is quicker but may bring advertising. Agree to all?"),agree,
+            t("‘필수’라고 적힌 것을 하나씩 누른 뒤, 아래 단추를 누르세요.","Press each one marked required, then the button below."),agree)
+        val go=button(s,next).lastOrNull()
+        if(boxes.isNotEmpty()||agree!=null||s.nodes.any{it.checked!=null&&all.containsMatchIn(it.label)})
+            return if(go!=null)Step("단추 "+go.head,"wait",t("다 됐으면 ‘"+go.head+"’을 누르세요.","When it is all filled in, press “"+go.head+"”."),go) else null
+        button(s,later).firstOrNull()?.let{return Step("건너뛰기 "+it.head,"wait",t("지금 안 해도 되는 화면이에요. ‘"+it.head+"’를 누르면 넘어가요.","This can be left for later. Press “"+it.head+"”."),it)}
+        return null
+    }
+    /** The shape of a screen, without what is typed or counted in it. */
+    fun shape(s:Screen)=(s.app+s.nodes.filter{it.own||it.tap||it.edit}.joinToString("|"){it.id+(if(it.edit)"" else it.label.filterNot{c->c.isDigit()}.take(24))}).hashCode()
+    /** For the chat AI: the words on the screen, never what the owner typed. */
+    fun plain(s:Screen)=s.nodes.filter{it.label.isNotBlank()||it.edit}.filter{it.own||it.tap}.take(120).joinToString("\n"){n->
+        when{n.secret->"[비밀번호 칸]";n.edit->"[입력칸] "+n.hint.take(60)+(if(n.filled)" (채워짐)" else " (비어 있음)");else->(if(n.tap)"[단추] " else "")+hide(n.label.replace('\n',' ').take(120))+(n.checked?.let{if(it)" (선택됨)" else " (선택 안 됨)"}?:"")}}.take(6000)
+    /** Long numbers and addresses on a screen are the owner's own. */
+    internal fun hide(s:String)=s.replace(Regex("[\\w.+-]+@[\\w.-]+"),"(이메일)").replace(Regex("\\+?\\d[\\d -]{6,}\\d"),"(번호)")
+}
+
+/** Leads the owner through. It does not follow a fixed order: whatever screen comes up is looked up and dealt with. */
+class StartGuide(private val stage:StartStage,private val table:StartTable,private var account:String="",private val ko:Boolean=true,private val helper:StartHelper?=null,
+    private val limitMs:Long=40*60_000L,private val quietMs:Long=8*60_000L) {
+    private val trail=mutableListOf<String>()
+    private fun t(a:String,b:String)=if(ko||b.isBlank())a else b
+    private fun end(status:String,text:String,at:String="")=StartResult(status,text,at=at,trail=trail.toList())
+    /** Apps that take part in signing up: the phone's own windows, browsers, and the apps whose account is used. */
+    private fun ours(p:String)=p==table.pkg||StartTalk.permission(Screen(p,emptyList()))||p in setOf("com.google.android.gms","com.android.chrome","com.sec.android.app.sbrowser","com.kakao.talk","com.nhn.android.search","android",
+        "com.sktelecom.tauth","com.kt.ktauth","com.lguplus.smartotp","com.android.settings","com.google.android.webview","com.samsung.android.samsungpassautofill")
+
+    suspend fun run():StartResult {
+        val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
+        var entered=false;var enteredAt=0L;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
+        var hint:StartHint?=null;var hinted=0;var frame:Int?=null
+        suspend fun tell(name:String,words:String,at:UiNode?){
+            val now=stage.now()
+            if(name!=step){step=name;said=now;trail+=name;stage.tell(words,at);frame=at?.n}
+            // Said again now and then, for somebody who has lost the thread.
+            else if(now-said>45_000&&now-changed>20_000){said=now;stage.tell(words,at)}
+            else if(at?.n!=frame){frame=at?.n;stage.tell(words,at,false)}
+        }
+        while(true){
+            stage.blocked().takeIf{it.isNotEmpty()}?.let{return end("멈춤",it,step)}
+            val now=stage.now()
+            if(now-start>limitMs||now-changed>quietMs)return end("멈춤",t("오래 움직임이 없어 안내를 멈췄어요. 다시 부르면 이어서 할게요.","Nothing happened for a long time, so I stopped. Call me again and I will go on."),step)
+            val s=stage.screen()
+            val sig=s.signature
+            if(sig!=shape){shape=sig;changed=now;since=now}
+            if(s.nodes.isEmpty()){stage.pause(400);continue}
+            if(!ours(s.app)){
+                if(now-since>1500&&step!="다른 앱"){step="다른 앱";trail+=step;stage.away(t("다른 화면으로 나왔어요. 인증번호를 확인했으면 아래 단추로 돌아가세요.","You are in another app. When you have seen the code, go back with the button below."),table.pkg)}
+                stage.pause(600);continue
+            }
+            // A screen that is still being drawn is not judged yet.
+            if(now-since<700){stage.pause(250);continue}
+            val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
+            if(scene?.go=="done"){
+                if(table.account!="later"||table.enter.isEmpty())return end("됨",t("이제 "+table.app+"을(를) 쓸 수 있어요.",table.app+" is ready."),scene.name)
+                if(!entered){
+                    entered=true;enteredAt=now;trail+="로그인 화면으로"
+                    for(m in table.enter){if(!stage.move(m,table.pkg))break;stage.pause(1200)}
+                    stage.pause(1500);continue
+                }
+                if(table.inside.any{StartTalk.find(s,it,table.pkg)!=null})return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
+                // The way in was taken and the app is back on its own screens.
+                if(now-enteredAt>6000&&now-since>3000)return end(if(table.inside.isEmpty())"됨" else "확인 안 됨",t(table.app+"을(를) 쓸 수 있어요. 로그인이 됐는지는 앱에서 보이는 내 이름으로 확인해 주세요.",table.app+" can be used. Check for your name in the app to see that you are logged in."),step)
+                stage.pause(500);continue
+            }
+            if(entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}&&now-since>1500)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
+            if(scene!=null){
+                if(scene.old!=null&&scene.key!=null&&account.isEmpty()){
+                    val a=stage.choose(t(table.app+"에 전에 가입한 적이 있나요?","Have you signed up for "+table.app+" before?"),t("처음이에요","First time"),t("가입했어요","I have"))
+                    account=if(a==true)"old" else "new";trail+="가입한 적 "+(if(a==true)"있음" else "없음");continue
+                }
+                val at=(if(account=="old"&&scene.old!=null)scene.old else scene.key)?.let{StartTalk.find(s,it,table.pkg)}
+                val say=StartTalk.named(t(scene.say,scene.en),at,ko);val tries=pressed[scene.name]?:0
+                when{
+                    scene.go=="tap"&&at!=null&&tries<2->{
+                        pressed[scene.name]=tries+1;trail+=scene.name;step=scene.name;said=now;frame=null
+                        stage.tell(say,at,true);stage.pause(900);stage.tap(at);stage.pause(1200)
+                    }
+                    scene.go=="ask"&&at!=null&&tries<2&&scene.name !in own->{
+                        trail+=scene.name
+                        val yes=stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
+                        if(yes==true){pressed[scene.name]=tries+1;stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
+                        changed=stage.now()
+                    }
+                    else->tell(scene.name,if(scene.go=="ask"&&scene.name in own&&scene.other.isNotEmpty())t(scene.other,scene.otherEn) else say,at)
+                }
+                stage.pause(400);continue
+            }
+            val form=StartTalk.shape(s)
+            val g=StartTalk.guess(s,ko,form in agreed)
+            if(g!=null){
+                if(g.go=="ask"&&g.key!=null){
+                    trail+=g.name
+                    val yes=stage.choose(g.say,t("직접 고를게요","I will choose"),t("모두 동의","Agree to all"),g.at)
+                    agreed=agreed+form;changed=stage.now()
+                    if(yes==true){stage.tap(g.key);stage.pause(700);step=""} else tell("약관 직접",g.other,null)
+                }
+                // Somebody is still typing: the next thing is said when the hands are still.
+                else if(g.name==step||now-since>(if(g.name.startsWith("단추"))2500 else 900))tell(g.name,g.say,g.at)
+                stage.pause(400);continue
+            }
+            // Nothing is known about this screen. It may be on its way to another one.
+            if(now-since<3000){stage.pause(400);continue}
+            if(helper!=null&&hinted!=form&&trail.count{it.startsWith("AI")}<25){
+                hinted=form;hint=runCatching{helper.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
+                if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")
+                if(hint!=null)trail+="AI 도움"
+                changed=stage.now()
+            }
+            val h=hint.takeIf{hinted==form}
+            tell("모르는 화면 $form",h?.say?:t("화면에 나온 말을 읽고 하나를 골라 누르세요. 어려우면 ‘그만하기’를 눌러도 돼요.","Read what the screen says and choose one. You can also stop here."),
+                h?.press?.takeIf{it.isNotBlank()}?.let{p->s.nodes.firstOrNull{it.tap&&AppTalk.squash(it.label).startsWith(AppTalk.squash(p))}})
+            stage.pause(500)
+        }
+    }
+}

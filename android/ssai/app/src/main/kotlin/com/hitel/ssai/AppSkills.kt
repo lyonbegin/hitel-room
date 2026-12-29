@@ -15,7 +15,9 @@ import com.google.gson.JsonParser
 /** One thing on another app's screen. [label] is what a person would read on it. */
 data class UiNode(val n:Int,val label:String="",val id:String="",val cls:String="",val anchor:String="",val index:Int=0,
     val tap:Boolean=false,val edit:Boolean=false,val scroll:Boolean=false,val checked:Boolean?=null,val secret:Boolean=false,
-    val focused:Boolean=false,val depth:Int=0,val own:Boolean=true) {
+    val focused:Boolean=false,val depth:Int=0,val own:Boolean=true,
+    /** For a box: whether something has been typed into it, and what it says when it is empty. */
+    val filled:Boolean=false,val hint:String="") {
     /** The first line: the name of a menu entry, without the description under it, which may change. */
     val head get()=label.trim().substringBefore('\n').trim()
 }

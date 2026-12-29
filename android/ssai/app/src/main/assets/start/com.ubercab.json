@@ -1,0 +1,34 @@
+{
+ "app": "Uber",
+ "package": "com.ubercab",
+ "account": "need",
+ "join": "휴대전화 번호나 구글 계정으로 가입합니다. 번호로 하면 문자로 온 숫자를 넣고 이름을 적습니다. 비밀번호가 없어도 됩니다. 결제 카드는 나중에 넣어도 됩니다.",
+ "scenes": [
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "labels": [
+      "Home",
+      "홈"
+     ]
+    },
+    {
+     "labels": [
+      "Activity",
+      "활동",
+      "이용 내역"
+     ]
+    },
+    {
+     "labels": [
+      "Account",
+      "계정"
+     ]
+    }
+   ],
+   "go": "done",
+   "all": true
+  }
+ ]
+}

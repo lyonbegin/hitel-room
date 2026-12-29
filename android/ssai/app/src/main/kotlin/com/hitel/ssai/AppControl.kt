@@ -244,7 +244,8 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
                 val useful=label.isNotEmpty()||tap||v.isEditable||v.isScrollable||v.isLongClickable||id.isNotEmpty()
                 if(useful){
                     nodes.add(UiNode(nodes.size+1,label.take(1200),id,cls,anchor,index,tap||v.isLongClickable&&v.isEnabled,v.isEditable,v.isScrollable,if(v.isCheckable)v.isChecked else null,v.isPassword,v.isFocused,depth,
-                        own=tap||v.isEditable||label.isEmpty()||!covered.contains(label)))
+                        own=tap||v.isEditable||label.isEmpty()||!covered.contains(label),
+                        filled=v.isEditable&&!v.isShowingHintText&&!v.text.isNullOrEmpty(),hint=if(v.isEditable)v.hintText?.toString().orEmpty().take(120) else ""))
                     infos.add(v)
                     deeper=depth+1
                 }
@@ -258,6 +259,15 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         return Screen(top.packageName?.toString().orEmpty(),nodes)
     }
     private fun info(n:UiNode)=held.getOrNull(n.n-1)
+    /** Where something is on the screen now. */
+    fun bounds(n:UiNode):Rect? = info(n)?.let{v->v.refresh();Rect().also(v::getBoundsInScreen).takeIf{!it.isEmpty}}
+    /** How far down the screen the keyboard begins, or 0 when it is closed. */
+    fun keyboard():Int = service?.windows?.firstOrNull{it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}?.let{w->Rect().also(w::getBoundsInScreen).takeIf{it.height()>200}?.top}?:0
+    /** Brings an app back as it was left. */
+    fun resume(pkg:String):Boolean {
+        val intent=ctx.packageManager.getLaunchIntentForPackage(pkg)?:return false
+        return runCatching{service!!.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))}.isSuccess
+    }
     override suspend fun open(app:String):String? {
         val pkg=InstalledApps.find(ctx,app)?:return null
         val from=service?:return null
@@ -399,6 +409,7 @@ object AppCenter {
         SkillBook.open(app);AppWords.open(app)
         Learned.open(File(app.filesDir,"manuals"))
         AppManuals.load(runCatching{app.assets.list("manuals").orEmpty().filter{it.endsWith(".json")}.map{n->app.assets.open("manuals/$n").bufferedReader().use{it.readText()}}}.getOrDefault(emptyList()))
+        StartTables.load(runCatching{app.assets.list("start").orEmpty().filter{it.endsWith(".json")}.map{n->app.assets.open("start/$n").bufferedReader().use{it.readText()}}}.getOrDefault(emptyList()))
         store.state.chats.filter{it.job?.status?.active==true}.forEach{c->store.update{it.putChat(c.copy(job=c.job!!.copy(status=JobStatus.STOPPED)))}}
     }
     data class Need(val key:String,val title:String,val detail:String,val ok:Boolean)
@@ -553,6 +564,8 @@ object AppCenter {
             put("환경",mapOf("SSAI" to InstalledApps.version(app,app.packageName),"휴대폰" to Build.MODEL+" Android "+Build.VERSION.RELEASE,a.app to InstalledApps.find(app,a.app)?.let{InstalledApps.version(app,it)},"스킬표" to m?.version,"모델" to Ai.name(app,AiUse.APPS),"실행 방식" to backend))
         }
     }
+    /** The apps SSAI can install and lead into, on this phone or not. */
+    fun startable():List<StartTable> = if(!started||!AppPrefs.enabled(app))emptyList() else StartTables.all
     /** The apps on this phone that have a skill table. */
     fun tables():List<Manual> = if(!started||!AppPrefs.enabled(app))emptyList() else AppManuals.all.filter{InstalledApps.has(app,it.pkg)}
     /** What the chat AI asked for, one after another. The answers go back to the AI, not into the chat. */
@@ -603,6 +616,34 @@ object AppCenter {
         out
     }
     private fun change0(chatId:String,job:AppJob){store.update{s->s.chats.find{it.id==chatId}?.let{c->s.putChat(c.copy(job=job,jobs=null))}?:s}}
+    // ---- From installing an app to the first screen where it can be used ----
+
+    /** Leads the owner from the Play Store to the end of signing up. What came of it goes back to the chat AI. */
+    suspend fun setup(chatId:String,a:StartTool.Ask):StartResult = withContext(Dispatchers.Main.immediate){
+        val t=StartTables.of(a.app)?:return@withContext StartResult("할 수 없음","이 앱은 안내할 표가 없습니다.")
+        if(!started||live!=null)return@withContext StartResult("멈춤","휴대폰이 지금 다른 일을 하고 있습니다.")
+        if(!ready(app))return@withContext StartResult("준비 필요","SSAI 설정에서 준비를 마쳐야 합니다: "+needs(app).filter{!it.ok&&it.key!="model"}.joinToString(", "){it.title})
+        val log=RunLogs.open(app,t.app).apply{put("시작 시각",RunLog.clock(System.currentTimeMillis()));put("일","설치와 가입 안내");put("전에 가입",a.account)}
+        live=Live(chatId,t.app,"가입 안내",true)
+        val hands=hands{_,_->};val guide=GuideBar(app,::stop)
+        val r=try{withContext(Dispatchers.Default){
+            var why=""
+            if(!InstalledApps.has(app,t.pkg))why=fetch(hands,AppJob(app=t.app,pkg=t.pkg,goal="설치"))
+            bar.close()
+            if(why.isNotEmpty())StartResult(if(halt)"멈춤" else "설치 안 됨",why)
+            else if(hands.open(t.pkg)==null)StartResult("못 함",t.app+"을(를) 열지 못했어요.")
+            else{
+                val ko=java.util.Locale.getDefault().language=="ko"
+                StartGuide(PhoneStage(app,hands,guide,ko),t,a.account,ko,AiRoute.of(app,AiUse.CHAT)?.takeIf{it.url==ActionProtocol.endpoint}?.let{OpenAiHint(it,ko)}).run()
+            }
+        }}catch(e:CancellationException){log.end("취소됨","대화","대화를 닫거나 새 말을 해서 취소됐어요.");throw e}
+            catch(e:Exception){android.util.Log.w("AppCenter","SETUP_FAILED",e);log.put("오류",e.stackTraceToString().take(4000));StartResult("못 함","안내하는 중에 문제가 생겨 멈췄어요.")}
+            finally{live=null;CallAccessibilityService.workInApps(false);bar.close();guide.close()}
+        val lack=t.with.takeIf{it.isNotBlank()&&r.status!="됨"&&!InstalledApps.has(app,InstalledApps.usual(it))}.orEmpty()
+        log.put("지나온 화면",r.trail);log.put("OpenAI에 돌려준 값",r);log.end(if(r.status in listOf("됨","확인 안 됨"))"됨" else r.status,r.at,if(r.status=="됨")"" else r.text)
+        CallAccessibilityService.live()?.let{back(it,"chat",chatId)}
+        r.copy(first=lack)
+    }
     /** Tests run without a stored model. */
     internal var scripted=false
     /** Lets Gemma pick from the skills of this app. Its choice counts only when every value comes from what the owner said. */

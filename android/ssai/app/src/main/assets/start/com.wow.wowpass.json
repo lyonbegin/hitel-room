@@ -1,0 +1,100 @@
+{
+ "app": "WOWPASS",
+ "package": "com.wow.wowpass",
+ "account": "need",
+ "join": "외국인 여행자만 가입할 수 있습니다. 이메일로 온 확인을 누르고 비밀번호를 정합니다. 카드를 쓰려면 여권이 필요합니다.",
+ "scenes": [
+  {
+   "name": "처음 화면",
+   "marks": [
+    {
+     "words": [
+      "onboarding__button___sign_up"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "가입을 시작할게요.",
+   "en": "Starting to sign up.",
+   "key": {
+    "words": [
+     "onboarding__button___sign_up"
+    ]
+   },
+   "old": {
+    "words": [
+     "login_button_login",
+     "login_title_login"
+    ]
+   }
+  },
+  {
+   "name": "약관",
+   "marks": [
+    {
+     "words": [
+      "signup_standard_agreeToAll"
+     ]
+    }
+   ],
+   "go": "ask",
+   "say": "이용에 꼭 필요한 약관이에요. 모두 동의를 누를까요? 광고 소식 동의가 함께 들어 있을 수 있어요.",
+   "en": "These are the terms. Agree to all? This may include advertising news.",
+   "key": {
+    "words": [
+     "signup_standard_agreeToAll"
+    ]
+   },
+   "other": "‘필수’라고 적힌 것을 하나씩 누른 뒤, 맨 아래 단추를 누르세요.",
+   "other_en": "Press each one marked required, then the button at the bottom."
+  },
+  {
+   "name": "메일 확인",
+   "marks": [
+    {
+     "words": [
+      "sign_up__button___email_verification_completed",
+      "sign_up__dialog___check_mail_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "메일함을 열어 와우패스에서 온 편지의 단추를 누르고, 여기로 돌아와 확인 완료를 누르세요.",
+   "en": "Open your mail, press the button in the letter from WOWPASS, come back here and press the completed button.",
+   "key": {
+    "words": [
+     "sign_up__button___email_verification_completed"
+    ]
+   }
+  },
+  {
+   "name": "로그인",
+   "marks": [
+    {
+     "id": "guestSignUpGuideButton"
+    }
+   ],
+   "go": "wait",
+   "say": "처음이면 ‘Sign up’을, 가입했으면 이메일과 비밀번호를 넣고 ‘Login’을 누르세요.",
+   "en": "New: press Sign up. Otherwise type your email and password and press Login.",
+   "key": {
+    "id": "guestSignUpGuideButton"
+   },
+   "old": {
+    "id": "email_input"
+   }
+  },
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "words": [
+      "home__button___reserve_card",
+      "home__button___check_tmoney_balance"
+     ]
+    }
+   ],
+   "go": "done"
+  }
+ ]
+}

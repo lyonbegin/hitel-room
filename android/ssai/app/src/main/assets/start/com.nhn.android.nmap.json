@@ -1,0 +1,49 @@
+{
+ "app": "네이버 지도",
+ "package": "com.nhn.android.nmap",
+ "account": "none",
+ "join": "가입 없이 바로 쓸 수 있습니다. 위치 허락만 하면 됩니다. 집과 자주 가는 곳을 저장하려면 네이버 아이디가 필요합니다.",
+ "scenes": [
+  {
+   "name": "약관",
+   "marks": [
+    {
+     "words": [
+      "map_common_privacyterms_agree_popup_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "지도를 쓰는 데 필요한 약관이에요. ‘동의’를 누르세요.",
+   "en": "Terms for the map. Press Accept.",
+   "key": {
+    "words": [
+     "map_common_terms_agree"
+    ]
+   }
+  },
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "labels": [
+      "주변",
+      "발견",
+      "Nearby",
+      "Discover"
+     ]
+    },
+    {
+     "labels": [
+      "대중교통",
+      "Transit",
+      "Public transit",
+      "이동"
+     ]
+    }
+   ],
+   "go": "done",
+   "all": true
+  }
+ ]
+}

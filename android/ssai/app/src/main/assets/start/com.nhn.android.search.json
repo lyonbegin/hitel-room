@@ -1,0 +1,186 @@
+{
+ "app": "네이버",
+ "package": "com.nhn.android.search",
+ "account": "later",
+ "join": "로그인하지 않아도 검색은 됩니다. 네이버 아이디가 필요합니다. 처음이면 회원가입에서 아이디, 비밀번호, 이름, 생년월일, 휴대전화 번호를 넣고 문자로 온 번호로 확인합니다.",
+ "enter": [
+  {
+   "go": "link",
+   "text": "naversearchapp://nidlogin"
+  }
+ ],
+ "scenes": [
+  {
+   "name": "약관 저장",
+   "marks": [
+    {
+     "id": "agreementSubmitBtn"
+    }
+   ],
+   "go": "wait",
+   "say": "모두 선택 사항이에요. 안 해도 돼서 ‘나중에 할게요’를 누르면 넘어가요.",
+   "en": "All of this is optional. Press the one for later.",
+   "key": {
+    "id": "agreementLaterBtn"
+   }
+  },
+  {
+   "name": "네이버 시작",
+   "marks": [
+    {
+     "id": "startNaverBtnLayout"
+    }
+   ],
+   "go": "tap",
+   "say": "네이버를 시작할게요.",
+   "en": "Starting Naver.",
+   "key": {
+    "id": "startNaverBtnLayout"
+   }
+  },
+  {
+   "name": "간편 로그인",
+   "marks": [
+    {
+     "id": "goLoginBtn"
+    }
+   ],
+   "go": "wait",
+   "say": "아이디가 있으면 ‘아이디 입력하여 로그인’을, 없으면 ‘나중에 할게요’를 누르세요. 가입은 그다음에 도와 드려요.",
+   "en": "If you have an ID, log in with it. If not, choose later; I will help you join next.",
+   "key": {
+    "id": "laterLoginBtn"
+   },
+   "old": {
+    "id": "goLoginBtn"
+   }
+  },
+  {
+   "name": "내 지갑 안내",
+   "marks": [
+    {
+     "id": "laterLoginBtn"
+    }
+   ],
+   "go": "tap",
+   "say": "이 화면은 나중에 해도 돼요. 건너뛸게요.",
+   "en": "This can wait. I will skip it.",
+   "key": {
+    "id": "laterLoginBtn"
+   }
+  },
+  {
+   "name": "친구 안내",
+   "marks": [
+    {
+     "id": "laterFriendBtn"
+    }
+   ],
+   "go": "tap",
+   "say": "연락처 연결은 안 해도 돼요. 건너뛸게요.",
+   "en": "Linking contacts is not needed. I will skip it.",
+   "key": {
+    "id": "laterFriendBtn"
+   }
+  },
+  {
+   "name": "친구 안내 2",
+   "marks": [
+    {
+     "id": "laterFriendBtn02"
+    }
+   ],
+   "go": "tap",
+   "say": "연락처 연결은 안 해도 돼요. 건너뛸게요.",
+   "en": "Linking contacts is not needed. I will skip it.",
+   "key": {
+    "id": "laterFriendBtn02"
+   }
+  },
+  {
+   "name": "인증서 안내",
+   "marks": [
+    {
+     "id": "laterCertificateBtn"
+    }
+   ],
+   "go": "tap",
+   "say": "인증서는 나중에 만들어도 돼요. 건너뛸게요.",
+   "en": "A certificate can be made later. I will skip it.",
+   "key": {
+    "id": "laterCertificateBtn"
+   }
+  },
+  {
+   "name": "페이 안내",
+   "marks": [
+    {
+     "id": "laterPayJoinBtn"
+    }
+   ],
+   "go": "tap",
+   "say": "네이버페이는 나중에 가입해도 돼요. 건너뛸게요.",
+   "en": "Naver Pay can be joined later. I will skip it.",
+   "key": {
+    "id": "laterPayJoinBtn"
+   }
+  },
+  {
+   "name": "알림 안내",
+   "marks": [
+    {
+     "id": "locationStartBtn"
+    }
+   ],
+   "go": "wait",
+   "say": "날씨와 알림을 받겠느냐는 화면이에요. 받으려면 ‘동의하기’를, 싫으면 건너뛰는 글자를 누르세요.",
+   "en": "It asks about weather and notices. Agree if you like, or skip.",
+   "key": {
+    "id": "locationStartBtn"
+   }
+  },
+  {
+   "name": "네이버 로그인",
+   "marks": [
+    {
+     "words": [
+      "normal_footer_sign_up"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "네이버에 처음이면 아래 ‘회원가입’을 누르세요. 아이디가 있으면 아이디와 비밀번호를 넣고 ‘로그인’을 누르세요.",
+   "en": "New to Naver: press Sign up below. Otherwise type your ID and password and log in.",
+   "key": {
+    "words": [
+     "normal_footer_sign_up"
+    ]
+   },
+   "old": {
+    "id": "loginButton"
+   }
+  },
+  {
+   "name": "홈",
+   "marks": [
+    {
+     "labels": [
+      "홈"
+     ]
+    },
+    {
+     "labels": [
+      "콘텐츠",
+      "클립",
+      "쇼핑",
+      "MY",
+      "마이",
+      "지갑"
+     ]
+    }
+   ],
+   "go": "done",
+   "all": true
+  }
+ ]
+}
