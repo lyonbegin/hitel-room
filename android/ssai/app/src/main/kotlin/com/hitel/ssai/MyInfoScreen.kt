@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.dp
             val v=me.shown(i);val now=i==asked
             Row(Modifier.fillMaxWidth().heightIn(min=38.dp).background(if(now)Color(0xffeef2ff) else Color.Transparent,RoundedCornerShape(10.dp)).clickable(enabled=!busy){pick(i)}.padding(horizontal=8.dp,vertical=6.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Label(if(ko)(if(i==MyInfo.Item.BIRTH)"생년월일·성별" else i.ko) else i.en,13f,600,Quiet,Modifier.width(92.dp))
-                Label(v.ifEmpty{if(now)(if(ko)"말씀해 주세요" else "Tell me") else if(full)(if(ko)"없음" else "None") else "—"},15f,if(v.isEmpty())400 else 650,if(v.isEmpty())(if(now)Blue else Quiet) else Ink,Modifier.weight(1f))
+                Label(if(ko)(if(i==MyInfo.Item.BIRTH)"생년월일·성별" else i.ko) else i.en,13f,600,Color(0xff586477),Modifier.width(92.dp))
+                Label(v.ifEmpty{if(now)(if(ko)"말씀해 주세요" else "Tell me") else if(full)(if(ko)"없음" else "None") else "—"},15f,if(v.isEmpty())400 else 650,if(v.isEmpty())(if(now)Blue else Color(0xff586477)) else Ink,Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(8.dp))
