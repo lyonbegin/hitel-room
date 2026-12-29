@@ -58,7 +58,7 @@ private fun dayOf(t:String)=runCatching{Instant.parse(t).atZone(ZoneId.of("Asia/
             }}
         }
         if(join||Cloud.on("signup"))TextButton({join=!join;note=""},Modifier.testTag("login-mode")){Text(if(join)"이미 계정이 있어요" else "처음이에요 · 회원가입",color=green)}
-        Muted13("로그인하면 쌤 기본 제공 AI를 쓰고, 대화와 수업을 서버에 저장해 다른 폰에서도 이어 갈 수 있어요.",Modifier.padding(top=4.dp))
+        Muted13("로그인하면 대화와 수업을 서버에 저장해 다른 폰에서도 이어 갈 수 있어요.",Modifier.padding(top=4.dp))
     }
 }
 
@@ -79,7 +79,7 @@ private fun dayOf(t:String)=runCatching{Instant.parse(t).atZone(ZoneId.of("Asia/
     Column(Modifier.fillMaxWidth().padding(bottom=18.dp)){
         if(p==null||Cloud.expired){
             Para(if(p==null)"로그인하지 않았어요" else "${p.name}님, 다시 로그인해 주세요",17,25,700)
-            Muted13("로그인하면 기본 제공 AI를 쓰고 기록을 서버에 저장해요.",Modifier.padding(top=2.dp,bottom=10.dp))
+            Muted13("로그인하지 않아도 쌤과 대화할 수 있어요. 로그인하면 기록을 서버에 저장해요.",Modifier.padding(top=2.dp,bottom=10.dp))
             Btn(if(p==null)"로그인 · 회원가입" else "다시 로그인",Modifier.testTag("account-login")){vm.loginSheet=true}
             if(p!=null)TextButton({leaving="out"},Modifier.testTag("account-out")){Text("이 폰에서 로그아웃",color=gray)}
         }else{

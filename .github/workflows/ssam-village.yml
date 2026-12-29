@@ -133,8 +133,10 @@ jobs:
         run: |
           npm install -g bun@1
           psql -c 'create database teamdb'
-          DATABASE_URL="postgres://postgres@127.0.0.1:5432/teamdb" PORT=3902 nohup bun index.ts > /tmp/team.log 2>&1 &
-          for i in $(seq 40); do curl -sf 127.0.0.1:3902/health && exit 0; sleep .5; done; cat /tmp/team.log; exit 1
+          DATABASE_URL="postgres://postgres@127.0.0.1:5432/teamdb" PORT=3902 OPENAI_BASE=http://127.0.0.1:3950 INSECURE_COOKIE=1 nohup bun index.ts > /tmp/team.log 2>&1 &
+          for i in $(seq 40); do curl -sf 127.0.0.1:3902/health && break; sleep .5; done
+          BASE=http://127.0.0.1:3902 nohup bun test/standin.ts > /tmp/standin.log 2>&1 &
+          sleep 4; cat /tmp/standin.log; grep -q 'standin 200 200' /tmp/standin.log || { cat /tmp/team.log; exit 1; }
       - uses: actions/download-artifact@v4
         with:
           name: ssam-village-emulator-apk
@@ -159,6 +161,8 @@ jobs:
             adb install -r apk/ssam.apk
             adb install -r -t apk/tests.apk
             adb reverse tcp:3902 tcp:3902
+            adb shell am instrument -w -r -e server http://127.0.0.1:3902 -e class com.hitel.ssam.GuestTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee team.txt
+            adb logcat -d -s SSAM:W AndroidRuntime:E | tail -60 > runtime.txt; grep -F 'OK (1 test)' team.txt
             adb shell am instrument -w -r -e class com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee village.txt
             adb logcat -d -s SSAM:W AndroidRuntime:E | tail -60 > runtime.txt; grep -F 'OK (1 test)' village.txt
             adb shell am instrument -w -r -e server http://127.0.0.1:3902 -e class com.hitel.ssam.TeamTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee team.txt

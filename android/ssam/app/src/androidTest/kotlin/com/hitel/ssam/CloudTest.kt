@@ -44,9 +44,9 @@ class CloudTest {
     private val fake=object:TutorBackend{override fun respond(query:Request,emit:(String)->Unit)=Output(asUi("연동 답변"),null)}
 
     @Test fun appAndServerWorkTogether(){
-        // 로그인 전: 쓰던 기록은 폰에만 있고, 기본 AI는 로그인하라고 알려 준다
+        // 로그인 전: 쓰던 기록은 폰에만 있고, 기본 AI는 로그인하라고 하지 않는다
         run{injected=fake;open();edit("가입 전 질문");send()};ui.waitUntil(10000){!vm().busy}
-        run{injected=null;edit("두 번째");send()};ui.waitUntil(10000){"로그인" in vm().session.issue};capture("cl-need-login")
+        run{injected=null;edit("두 번째");send()};ui.waitUntil(30000){!vm().busy};assertFalse("로그인" in vm().session.issue)
         // 관리 화면에서 끈 기능과 공지
         ui.waitUntil(20000){Cloud.info.notices.isNotEmpty()}
         assertEquals("연동 공지",Cloud.info.notices.first().title)
@@ -56,8 +56,6 @@ class CloudTest {
         fill("phone1","폰학생");ui.waitUntil(20000){Cloud.signedIn};assertEquals("폰학생",Cloud.person?.name)
         run{configure("한빛중","중2")};sync();capture("cl-account")
         assertTrue(vm().book.sessions.any{it.turns.any{t->t.text=="가입 전 질문"}})
-        // 기본 AI 키는 서버에서 온다
-        net{Cloud.baseKey()}.let{assertEquals("sk-test-key-for-check-only-0001",it.key);assertEquals("gpt-6-luna",it.model)}
         assertFalse(app.getSharedPreferences("ssam_secret",0).all.toString().contains("sk-test"))
         // 책방은 서버의 자료를 보여 준다
         var got=false;run{explore.store.refresh(true){got=true}};ui.waitUntil(20000){got};assertFalse(vm().explore.store.offline);assertEquals("연동 책방",vm().explore.store.data.text("name"))

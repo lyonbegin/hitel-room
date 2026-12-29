@@ -13,7 +13,7 @@ import javax.net.ssl.HttpsURLConnection
 
 /** cloud: 내 키를 넣어 쓰는 것. model: '자동'일 때 쓰는 모델 */
 enum class AiKind(val id:String,val title:String,val detail:String,val model:String="",val cloud:Boolean=false,val prefix:String=""){
-    BASE("base","쌤 기본 제공","로그인하면 바로 쓸 수 있어요.","gpt-6-luna"),
+    BASE("base","쌤 기본 제공","바로 쓸 수 있어요.","gpt-6-luna"),
     OPENAI("openai","내 OpenAI","내 API 키로 써요.","gpt-6-luna",true,"sk-"),
     CLAUDE("claude","내 Claude","내 API 키로 써요.","claude-sonnet-5-6",true,"sk-ant-"),
     GEMINI("gemini","내 Gemini","내 API 키로 써요.","gemini-3.8-flash",true),
@@ -94,19 +94,26 @@ private class Counted(private val id:String,private val real:TutorBackend):Tutor
     override fun cancel(){stopped=true;real.cancel()}
     override fun respond(query:Request,emit:(String)->Unit):Output{
         var ok=false
-        try{return real.respond(query,emit).also{ok=true}}finally{if(!stopped)Cloud.used(id,ok)}
+        try{return real.respond(query,emit).also{ok=true}}finally{if(!stopped&&id!=AiKind.BASE.id)Cloud.used(id,ok)}
     }
 }
-/** 쌤 기본 제공: 관리 서버에 둔 OpenAI 키를 받아서 쓴다 */
+/** 쌤 기본 제공: 쌤 서버가 AI를 대신 부르고 답만 흘려보낸다. 로그인하지 않아도 쓴다. 횟수는 서버가 센다 */
 class BaseTutor(private val folder:File):TutorBackend{
-    @Volatile private var real:TutorBackend?=null
-    override fun cancel(){real?.cancel()}
+    @Volatile private var connection:java.net.HttpURLConnection?=null
+    override fun cancel(){connection?.disconnect()}
     override fun respond(query:Request,emit:(String)->Unit):Output{
-        if(!Cloud.signedIn)throw TutorError("쌤 기본 제공 AI는 로그인하면 쓸 수 있어요. 로그인하거나 AI 설정에서 내 키를 넣어 주세요.")
-        val k=try{Cloud.baseKey()}catch(e:CloudError){throw TutorError(e.message.orEmpty())}catch(e:IOException){throw TutorError("쌤 서버에 연결하지 못했어요. 인터넷을 확인해 주세요.")}
-        try{return OpenAiTutor(folder,k.key,AiKind.BASE,k.model).also{real=it}.respond(query,emit)}
-        // 관리자가 키를 바꿨을 수 있으니 다음에는 새로 받는다
-        catch(e:TutorError){Cloud.forgetKey();throw e}
+        val data=OpenAiTutor(folder).payload(query).toByteArray()
+        val c:java.net.HttpURLConnection
+        val code=try{
+            c=Cloud.open("/v1/ai/chat");connection=c
+            c.requestMethod="POST";c.doOutput=true;c.connectTimeout=20000;c.readTimeout=120000
+            c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Accept","text/event-stream")
+            c.setFixedLengthStreamingMode(data.size);c.outputStream.use{it.write(data)};c.responseCode
+        }catch(e:IOException){connection?.disconnect();connection=null;throw TutorError("쌤 서버에 연결하지 못했어요. 인터넷을 확인해 주세요.")}
+        try{
+            if(code!=200)throw TutorError(runCatching{JsonParser.parseString(c.errorStream.use{it.readBytes().decodeToString()}).asJsonObject["error"].asString}.getOrDefault(aiProblem(AiKind.BASE,code)))
+            return c.inputStream.bufferedReader().use{TutorStream.read(it,emit)}
+        }finally{c.disconnect();connection=null}
     }
 }
 internal fun photoData(folder:File,name:String):String=Base64.getEncoder().encodeToString(File(folder,name).readBytes())

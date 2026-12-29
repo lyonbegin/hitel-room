@@ -73,6 +73,14 @@ object Cloud {
             return Triple(code,text,c.getHeaderField("ETag").orEmpty())
         }finally{c.disconnect()}
     }
+    /** 답이 조금씩 흘러오는 곳에 쓰는 연결. 로그인하지 않았으면 기기 번호만 알린다 */
+    fun open(path:String):HttpURLConnection{
+        if(base.isEmpty())throw IOException("offline")
+        val c=URL(base+path).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects=false;c.setRequestProperty("x-ssam-device",device);c.setRequestProperty("x-ssam-app",appCode.toString())
+        if(token.isNotEmpty())c.setRequestProperty("Authorization","Bearer $token")
+        return c
+    }
     fun ask(method:String,path:String,body:Any?=null):JsonObject{
         val (code,text)=call(method,path,body)
         val o=runCatching{JsonParser.parseString(text).asJsonObject}.getOrNull()
@@ -92,22 +100,13 @@ object Cloud {
     }
     fun settle(p:CloudUser,key:String){
         DeviceKey.save(app,key,"account");token=key
-        prefs().edit().putString("person",json.toJson(p)).commit();person=p;expired=false;baseKey=null
+        prefs().edit().putString("person",json.toJson(p)).commit();person=p;expired=false
     }
     fun leave(){
-        DeviceKey.clear(app,"account");token="";baseKey=null
+        DeviceKey.clear(app,"account");token=""
         prefs().edit().remove("person").commit();person=null;expired=false
     }
 
-    // ---- 기본 AI 키: 아무 AI도 고르지 않았을 때만 받고, 메모리에만 잠깐 둔다
-    class BaseKey(val key:String,val model:String,val at:Long)
-    @Volatile private var baseKey:BaseKey?=null
-    fun baseKey():BaseKey{
-        baseKey?.takeIf{System.currentTimeMillis()-it.at<600_000}?.let{return it}
-        val o=ask("GET","/v1/ai/default")
-        return BaseKey(o.get("key").asString,o.get("model").asString,System.currentTimeMillis()).also{baseKey=it}
-    }
-    fun forgetKey(){baseKey=null}
     fun used(provider:String,ok:Boolean){
         if(!signedIn)return
         scope.launch{runCatching{ask("POST","/v1/ai/usage",mapOf("provider" to provider,"ok" to ok))}}

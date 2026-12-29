@@ -163,7 +163,7 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
         Para("1:1 쌤이 쓸 AI",16,24,700,modifier=Modifier.padding(bottom=6.dp))
         AiKind.entries.filter{it!=AiKind.GEMMA&&(Cloud.offers(it)||Ai.kind==it)}.forEach{k->
             val on=Ai.kind==k
-            val state=when{on->"사용 중";k.cloud->if(k in saved)"키 있음" else "키 추가";else->if(Cloud.signedIn)"" else "로그인 필요"}
+            val state=when{on->"사용 중";k.cloud->if(k in saved)"키 있음" else "키 추가";else->""}
             fun tap(){
                 when{
                     k.cloud->{open=k;if(k in saved)Ai.choose(ctx,k)}
