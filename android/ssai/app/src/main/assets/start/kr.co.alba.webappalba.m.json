@@ -6,19 +6,13 @@
  "with": "카카오톡",
  "enter": [
   {
-   "go": "tap",
-   "labels": [
-    "서비스",
-    "마이",
-    "MY",
-    "마이페이지"
-   ]
+   "go": "spot",
+   "text": "28,21"
   },
   {
    "go": "tap",
    "labels": [
-    "로그인/회원가입",
-    "로그인"
+    "회원가입"
    ]
   }
  ],
@@ -78,14 +72,16 @@
      ]
     }
    ],
-   "go": "wait",
-   "say": "일자리를 찾는 분은 위쪽 ‘개인 회원’이에요. 그 아래 카카오나 네이버 그림을 누르면 가장 쉬워요. 없으면 ‘{key}’를 누르세요.",
-   "en": "Looking for work: use the upper part, personal member. The Kakao or Naver picture is easiest.",
+   "go": "ask",
+   "say": "일자리를 찾는 분은 ‘개인 회원’이에요. 카카오톡으로 가입하는 것이 가장 쉬워요. 카카오톡으로 할까요?",
+   "en": "For finding work, join as a personal member. KakaoTalk is easiest. Use KakaoTalk?",
    "key": {
     "labels": [
-     "개인회원 가입하기"
+     "카카오"
     ]
-   }
+   },
+   "other": "위쪽 ‘개인 회원’ 아래의 그림이나 ‘개인회원 가입하기’를 누르세요. 아래쪽 기업 회원은 사장님용이에요.",
+   "other_en": "Use the upper part, personal member. The lower part is for employers."
   },
   {
    "name": "로그인",

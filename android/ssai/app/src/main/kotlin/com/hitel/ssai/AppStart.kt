@@ -260,7 +260,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
 
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
-        var entered=false;var enteredAt=0L;var entries=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
+        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
         suspend fun tell(name:String,words:String,at:UiNode?){
             val now=stage.now()
@@ -293,18 +293,28 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.tell(t("광고 창이에요. 제가 닫을게요.","This is an advertisement. I will close it."),ad);stage.pause(700);stage.tap(ad);stage.pause(1000);continue
             }
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
+            // Something other than the first screen came up after the way in was taken.
+            if(entered&&scene?.go!="done"&&s.app==table.pkg&&now-enteredAt>2500&&now-since>1200)went=true
+            if(entered&&s.app!=table.pkg)went=true
             if(scene?.go=="done"){
                 if(table.account!="later"||table.enter.isEmpty())return end("됨",t("이제 "+table.app+"을(를) 쓸 수 있어요.",table.app+" is ready."),scene.name)
                 val inside=entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}
                 // Pressed too early or under another window: it is still the first screen, so once more.
-                if(!entered||(!inside&&entries<3&&now-enteredAt>4000&&now-since>1500)){
-                    entered=true;entries++;enteredAt=now;trail+="로그인 화면으로"
+                if(!entered||(!inside&&!went&&entries<3&&now-enteredAt>4000&&now-since>700)){
+                    entered=true;entries++;trail+="로그인 화면으로";step="";stage.tell(t("로그인하는 화면을 열어 볼게요.","I will open the place to log in."),null,entries==1);stage.pause(600)
                     for(m in table.enter){if(!stage.move(m,table.pkg))break;stage.pause(1200)}
-                    stage.pause(1500);continue
+                    stage.pause(1500);enteredAt=stage.now();continue
                 }
                 if(inside)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
+                // The way in is not where it was: the words on the screen are looked at once.
+                if(!went&&now-enteredAt>4000&&helper!=null&&lost==0L){
+                    lost=now
+                    val h=runCatching{helper.explain(table.app,StartTalk.plain(s)+"\n(이 화면에서 로그인이나 회원가입으로 들어가는 단추를 찾는 중)")}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
+                    if(h!=null&&!h.done){trail+="AI 도움";tell("로그인 찾기",h.say,h.press.takeIf{it.isNotBlank()}?.let{p->s.nodes.firstOrNull{it.tap&&AppTalk.squash(it.label).startsWith(AppTalk.squash(p))}})} else lost=now-200_000
+                }
+                if(!went&&lost!=0L&&now-lost<180_000){stage.pause(500);continue}
                 // The way in was taken and the app is back on its own screens.
-                if(now-enteredAt>6000&&now-since>3000)return end(if(table.inside.isEmpty())"됨" else "확인 안 됨",t(table.app+"을(를) 쓸 수 있어요. 로그인이 됐는지는 앱에서 보이는 내 이름으로 확인해 주세요.",table.app+" can be used. Check for your name in the app to see that you are logged in."),step)
+                if(now-enteredAt>6000&&now-since>700)return end(if(table.inside.isEmpty())"됨" else "확인 안 됨",t(table.app+"을(를) 쓸 수 있어요. 로그인이 됐는지는 앱에서 보이는 내 이름으로 확인해 주세요.",table.app+" can be used. Check for your name in the app to see that you are logged in."),step)
                 stage.pause(500);continue
             }
             if(entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}&&now-since>1500)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")

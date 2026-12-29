@@ -116,6 +116,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         "tap"->{val until=hands.now()+6000;var done=false
             while(!done&&hands.now()<until){val s=hands.screen();StartTalk.find(s,StartKey(m.id,m.words,m.labels),pkg)?.let{done=hands.tap(it)};if(!done)hands.pause(400)};done}
         "back"->{hands.back();true}
+        "spot"->{val (x,y)=m.text.split(',').map{it.trim().toInt()};bar.hide();hands.pause(200);hands.spot(x,y)}
         else->false
     }
     override suspend fun scroll():Boolean {
