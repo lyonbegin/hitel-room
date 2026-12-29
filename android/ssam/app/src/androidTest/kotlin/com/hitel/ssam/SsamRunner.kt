@@ -11,8 +11,6 @@ class SsamRunner:AndroidJUnitRunner(){
     override fun callApplicationOnCreate(app:Application){
         Cloud.base=server
         app.getSharedPreferences("ssam_speech",0).edit().clear().putString("stt","PHONE").putString("tts","PHONE").putBoolean("asked",true).commit()
-        // 처음 켰을 때의 소개는 그것만 보는 시험(StartTest)에서 연다
-        app.getSharedPreferences("ssam_start",0).edit().putBoolean("done",true).commit()
         super.callApplicationOnCreate(app)
     }
 }

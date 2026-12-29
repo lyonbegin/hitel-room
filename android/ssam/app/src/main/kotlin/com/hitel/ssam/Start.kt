@@ -1,34 +1,17 @@
 package com.hitel.ssam
 
-// 처음 켰을 때: 이 앱이 무엇인지 세 장으로 보여 주고, 어디에서 공부하는지 묻는다. 그림은 진짜 게임 화면이다
+// 공부하는 곳(학교·학원·혼자). 메뉴의 "공부하는 곳"에서만 연다
 import android.content.Context
-import android.graphics.BitmapFactory
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import kotlinx.coroutines.launch
 
-object Start{
-    var done by mutableStateOf(true)
-        private set
-    private fun prefs(c:Context)=c.applicationContext.getSharedPreferences("ssam_start",0)
-    fun load(c:Context,fresh:Boolean){done=prefs(c).getBoolean("done",false)||!fresh}
-    fun finish(c:Context){prefs(c).edit().putBoolean("done",true).apply();done=true}
-}
 /** 공부하는 곳. 우리 반 마을을 찾을 때만 쓴다 */
 data class Belong(val kind:String="",val school:String="",val grade:String="",val room:String="",val academy:String="",val group:String=""){
     /** 같은 반이면 같은 말이 된다. 반을 적지 않았으면 비어 있다 */
@@ -39,37 +22,6 @@ data class Belong(val kind:String="",val school:String="",val grade:String="",va
             private set
         fun load(c:Context){now=runCatching{json.fromJson(c.applicationContext.getSharedPreferences("ssam_extra",0).getString("belong",null),Belong::class.java)}.getOrNull()?:Belong()}
         fun keep(c:Context,b:Belong){now=b;c.applicationContext.getSharedPreferences("ssam_extra",0).edit().putString("belong",json.toJson(b)).apply()}
-    }
-}
-
-private val night=Color(0xFF2B2459)
-@Composable private fun Art(name:String,modifier:Modifier){
-    val c=LocalContext.current
-    val pic=remember(name){runCatching{c.assets.open("start/$name.webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
-    if(pic!=null)Image(pic,null,modifier,contentScale=ContentScale.Crop)
-}
-@Composable private fun Slide(name:String,title:String,line:String,art:@Composable BoxScope.()->Unit={Art(name,Modifier.fillMaxSize())})=Column(Modifier.fillMaxSize()){
-    Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){art();Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp).background(Brush.verticalGradient(listOf(Color.Transparent,night))))}
-    Text(title,Modifier.fillMaxWidth().padding(horizontal=24.dp),color=Color.White,fontSize=27.sp,lineHeight=37.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-    Text(line,Modifier.fillMaxWidth().padding(start=28.dp,end=28.dp,top=8.dp,bottom=10.dp),color=Color(0xFFD9D3F2),fontSize=16.sp,lineHeight=24.sp,textAlign=TextAlign.Center)
-}
-@Composable fun StartFlow(vm:TutorModel){
-    var asking by rememberSaveable{mutableStateOf(false)}
-    if(asking){BackHandler{asking=false};BelongPage(vm,"어디에서 공부해요?",{asking=false}){Start.finish(it)};return}
-    val pager=rememberPagerState{3};val scope=rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(night).testTag("start")){
-        HorizontalPager(pager,Modifier.weight(1f)){n->when(n){
-            0->Slide("worlds","교재마다 마을이 하나씩","공부하는 만큼 내 마을이 늘어나요")
-            1->Slide("","문제를 풀면 몬을 만나요","셋 가운데 하나를 골라 데려가세요"){
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFB9688E),Color(0xFF5B3F86),night))))
-                Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(0 to 0,18 to 1,11 to 3).forEach{(k,t)->Column(Modifier.weight(1f).background(Color(0x26FFFFFF),RoundedCornerShape(20.dp)).padding(vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    MonPic(k,Modifier.size(104.dp));Text(traits[t],color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)}}}
-            }
-            else->Slide("build","몬들이 일하고 마을을 지어요","몬이 낸 세금은 배터리가 되고, 배터리로 또 공부해요")
-        }}
-        Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.Center){repeat(3){Box(Modifier.padding(4.dp).size(if(it==pager.currentPage)20.dp else 8.dp,8.dp).background(if(it==pager.currentPage)Color.White else Color(0x66FFFFFF),CircleShape))}}
-        Box(Modifier.padding(start=20.dp,end=20.dp,bottom=20.dp).fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFFFD45E)).clickable{if(pager.currentPage<2)scope.launch{pager.animateScrollToPage(pager.currentPage+1)} else asking=true}.testTag("start-next"),contentAlignment=Alignment.Center){
-            Text(if(pager.currentPage<2)"다음" else "시작하기",color=night,fontSize=18.sp,fontWeight=FontWeight.Bold)}
     }
 }
 

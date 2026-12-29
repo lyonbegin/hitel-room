@@ -43,15 +43,14 @@ class MainActivity:ComponentActivity(){
         Cloud.init(this)
         // 앱이 꺼지기 전에 맡겨 둔 새 책 만들기를 이어 간다
         Remake.wake(this)
-        Village.attach(this,model);model.settle();Belong.load(this);Start.load(this,Town.book.villages.isEmpty()&&model.book.classes.isEmpty())
+        Village.attach(this,model);model.settle();Belong.load(this)
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){
                 BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else if(vm.screen==Screen.Reader)vm.leaveBook() else vm.navigate(if(vm.screen==Screen.Tutor)vm.origin else Screen.Home)}
                 Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                     val tutor=vm.screen==Screen.Tutor
-                    if(!Start.done)Box(Modifier.widthIn(max=520.dp).fillMaxSize()){StartFlow(vm)}
-                    else if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}
+                    if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}
                     else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
