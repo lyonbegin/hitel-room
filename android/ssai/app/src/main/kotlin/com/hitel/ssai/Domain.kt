@@ -120,7 +120,9 @@ data class Chat(val id: String = uid(), val title: String, val turns: List<Turn>
                 val call: CallOffer? = null, val past: List<CallOffer>? = null,
                 val job: AppJob? = null, val jobs: List<AppJob>? = null,
                 /** Only a plan is wanted: nothing may be called or pressed. */
-                val dry: Boolean = false, val favor: String = "")
+                val dry: Boolean = false, val favor: String = "",
+                /** The owner's own details are being asked for; see [MyInfoTalk]. */
+                val info: String? = null)
 data class Contact(val id: String = uid(), val name: String, val number: String, val url: String = "", val group: String? = null)
 data class AppState(val schema: Int = 1, val lines: List<PhoneLine> = listOf(PhoneLine(id = "mobile")),
                     val selectedLineId: String = "mobile", val crews: List<Crew> = emptyList(),

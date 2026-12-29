@@ -44,13 +44,21 @@ internal class ReplySession {
 }
 
 /** Owns every running reply, so leaving the chat or rotating the screen does not cancel it. */
-internal class ReplyController(private val store:SsaiStore,private val backend:ChatReplier,private val scope:CoroutineScope) {
+internal class ReplyController(private val store:SsaiStore,private val backend:ChatReplier,private val scope:CoroutineScope,
+    /** What this phone knows by itself about one of the owner's details. */
+    private val guess:(MyInfo.Item)->String={""}) {
     private val sessions=HashMap<String,ReplySession>()
     fun session(chatId:String)=sessions.getOrPut(chatId){ReplySession()}
     private fun chat(id:String)=store.state.chats.find{it.id==id}
     private fun update(id:String,change:(Chat)->Chat){
         val c=chat(id)?:return
         store.update{it.putChat(change(c))}
+    }
+    /** The AI has asked for the owner's details: the first question comes right after its answer. */
+    private fun follow(c:Chat):Chat {
+        val i=c.info?.takeIf{it.startsWith(MyInfoTalk.SOON)}?.removePrefix(MyInfoTalk.SOON)?:return c
+        val first=MyInfo.Item.entries.find{it.name==i.substringBefore('|').substringBefore(',')}?:return c.copy(info=null)
+        return c.copy(info=i,turns=c.turns+Turn("assistant",MyInfoTalk.question(first,java.util.Locale.getDefault().language=="ko",guess(first))))
     }
     fun run(chatId:String) {
         val s=session(chatId)
@@ -90,11 +98,11 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
                 }
                 update(chatId){it.copy(call=asked?.let{o->CallTalk.verified(o,it,SsaiDialogue.contacts(store.state)+PhoneBasics.known()).copy(turn=it.turns.size)}?:it.call,
                     past=if(asked!=null&&it.call!=null&&it.call.status!=CallStatus.OFFERED)it.past.orEmpty()+it.call else it.past,
-                    turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis()).let{n->AppCenter.offer(n,request.turns.last().let{t->t.label?:t.text}.takeIf{t->"\n" !in t}.orEmpty(),jobs)}}
+                    turns=it.turns+answer,plan=proposal?.first?:it.plan,awaitingReply=false,pendingPhoto=null,pendingEffort=null,updated=System.currentTimeMillis()).let{n->AppCenter.offer(n,request.turns.last().let{t->t.label?:t.text}.takeIf{t->"\n" !in t}.orEmpty(),jobs)}.let(::follow)}
                 if(jobs.isNotEmpty())AppCenter.begin(chatId)
-            }catch(e:CancellationException){if(cut)update(chatId){it.copy(awaitingReply=false)};throw e}
+            }catch(e:CancellationException){if(cut)update(chatId){follow(it.copy(awaitingReply=false))};throw e}
             catch(e:Exception){
-                if(cut)update(chatId){it.copy(awaitingReply=false)}
+                if(cut)update(chatId){follow(it.copy(awaitingReply=false))}
                 if(generation==s.generation)s.error=when{
                     e is java.net.SocketTimeoutException->"응답 시간이 길어졌어요."
                     e is java.net.UnknownHostException->"인터넷 연결을 확인해 주세요."
@@ -130,6 +138,6 @@ internal class ReplyController(private val store:SsaiStore,private val backend:C
 internal class SsaiViewModel(application:Application):AndroidViewModel(application) {
     val store=SsaiStore.get(application).also{it.reload()}
     val catalog=Catalog(application)
-    val replies=ReplyController(store,SsaiBackends.create(application),viewModelScope)
+    val replies=ReplyController(store,SsaiBackends.create(application),viewModelScope){MyInfoBox.guess(application,it)}
     init{HomeFeed.start(application);CallCenter.start(application);AppCenter.start(application)}
 }

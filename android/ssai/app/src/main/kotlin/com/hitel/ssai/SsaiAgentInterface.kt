@@ -78,9 +78,25 @@ internal fun responseTurn(output:String):Turn {
         if(session.busy||state.preparing)return
         val photos=if(composer)state.photos else emptyList<String>()
         val text=raw.trim().ifBlank{if(photos.isEmpty())return else "사진 속 내용을 보고 무엇인지 알려 주세요."}
-        val c=current()
+        var c=current()
         if(c.plan?.created?.isNotEmpty()==true)return
         state.silence();state.fault="";session.error="";focusManager.clearFocus()
+        // The owner's own details are answered to the phone, not to the AI, and are not written into the conversation.
+        val info=c.info
+        if(!info.isNullOrEmpty()&&photos.isEmpty()){
+            if(MyInfoTalk.asking(info)){
+                val s=MyInfoTalk.answer(info,text,MyInfoBox.now(ctx),java.util.Locale.getDefault().language=="ko"){MyInfoBox.guess(ctx,it)}
+                val kept=s.now==MyInfoBox.value||MyInfoBox.save(ctx,s.now)
+                if(composer)state.text=""
+                update{it.copy(turns=c.turns+Turn("user",s.said)+Turn("assistant",if(kept)s.reply else "저장하지 못했어요. 다시 한 번 말씀해 주세요."),info=if(kept)s.info else info,
+                    awaitingReply=false,queued=false,updated=System.currentTimeMillis(),draft=null)}
+                return
+            }
+            val again=info.startsWith(MyInfoTalk.REVIEW)&&!MyInfoBox.now(ctx).confirmed&&Regex("확인|화면|보여|네|맞").containsMatchIn(text)
+            update{it.copy(info=if(again)MyInfoTalk.CONFIRM+"|"+MyInfoTalk.app(info) else null)}
+            if(again){if(composer)state.text="";return}
+            c=current()
+        }
         val o=c.call?.takeIf{it.open(c)&&photos.isEmpty()}
         if(o!=null){
             val answer=when(action){"call"->CallConsent.Answer.YES;"nocall"->CallConsent.Answer.NO;""->CallConsent.read(text);"continue"->CallConsent.Answer.OTHER;else->CallConsent.Answer.OTHER}
@@ -130,6 +146,15 @@ internal fun responseTurn(output:String):Turn {
         }
         if(composer){state.text="";state.photos=emptyList()}
         if(local==null)runReply()
+    }
+    // Everything has been said: the screen is shown, once for each time it is asked for.
+    LaunchedEffect(chat.info){
+        val i=chat.info.orEmpty()
+        if(i.startsWith(MyInfoTalk.CONFIRM)||i.startsWith(MyInfoTalk.SHOW)){
+            delay(1400)
+            update{it.copy(info=if(i.startsWith(MyInfoTalk.CONFIRM))MyInfoTalk.REVIEW+"|"+MyInfoTalk.app(i) else null)}
+            nav.go("myInfo",chat.id)
+        }
     }
     LaunchedEffect(chat.id){
         if(chat.photoPanel){state.panel="photo";update{it.copy(photoPanel=false)}}

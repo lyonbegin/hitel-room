@@ -171,6 +171,9 @@ public class CallAccessibilityService extends AccessibilityService {
         try { s.setServiceInfo(info); return true; }
         catch (IllegalStateException | SecurityException e) { return false; }
     }
+    /** Hears the notifications of other apps while the owner is being led through one of them. */
+    public interface NoticeSink { void heard(String app, android.app.Notification notice); }
+    public static volatile NoticeSink noticeSink;
     /** A call is ringing, connected or being placed: other work has to step aside. */
     public static boolean phoneBusy() {
         CallAccessibilityService s = liveService;
@@ -618,6 +621,12 @@ public class CallAccessibilityService extends AccessibilityService {
         }
 
         CharSequence eventPkg = event.getPackageName();
+        NoticeSink sink = noticeSink;
+        if (sink != null && eventPkg != null && event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+                && event.getParcelableData() instanceof android.app.Notification) {
+            try { sink.heard(eventPkg.toString(), (android.app.Notification) event.getParcelableData()); }
+            catch (RuntimeException e) { Log.w(TAG, "NOTICE_SINK", e); }
+        }
         if (diagnosticEventsExpanded && SendEventDiagnostics.shouldExpand(flow.isEnabled(), flow.getStage())) {
             boolean knownSource = CallPackagePolicy.isAllowedPackage(eventPkg)
                     || "com.android.systemui".contentEquals(eventPkg == null ? "" : eventPkg);

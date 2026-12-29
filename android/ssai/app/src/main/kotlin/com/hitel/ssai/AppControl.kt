@@ -1,5 +1,6 @@
 package com.hitel.ssai
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
@@ -358,6 +359,13 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         if(!v.isFocused&&!v.performAction(AccessibilityNodeInfo.ACTION_FOCUS))v.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         return v.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply{putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text)})
     }
+    /** For the boxes of a sign-up. Unlike [type] this also works where the digits are hidden; a password never gets here. */
+    suspend fun put(node:UiNode,text:String):Boolean {
+        val v=info(node)?:return false
+        if(!v.isFocused&&!v.performAction(AccessibilityNodeInfo.ACTION_FOCUS))v.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        delay(120)
+        return v.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply{putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text)})
+    }
     override suspend fun enter():Boolean {
         if(Build.VERSION.SDK_INT<30)return false
         val v=root()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?:return false
@@ -645,6 +653,9 @@ object AppCenter {
         val log=RunLogs.open(app,t.app).apply{put("시작 시각",RunLog.clock(System.currentTimeMillis()));put("일","설치와 가입 안내");put("전에 가입",a.account)}
         live=Live(chatId,t.app,"가입 안내",true)
         val hands=hands{_,_->};val guide=GuideBar(app,::stop)
+        // Read while this app is still on the screen: only now can Android ask.
+        PhoneBasics.allowedAny(app,Manifest.permission.READ_SMS)
+        val inbox=CodeInbox(app)
         val r=try{withContext(Dispatchers.Default){
             var why=""
             if(!InstalledApps.has(app,t.pkg))why=fetch(hands,AppJob(app=t.app,pkg=t.pkg,goal="설치"))
@@ -654,11 +665,11 @@ object AppCenter {
             else if(hands.open(t.pkg)==null&&!hands.resume(t.pkg))StartResult("못 함",t.app+"을(를) 열지 못했어요.")
             else{
                 val ko=java.util.Locale.getDefault().language=="ko"
-                StartGuide(PhoneStage(app,hands,guide,ko),t,a.account,ko,AiRoute.of(app,AiUse.CHAT)?.takeIf{it.url==ActionProtocol.endpoint}?.let{OpenAiHint(it,ko)}).run()
+                StartGuide(PhoneStage(app,hands,guide,ko,inbox),t,a.account,ko,AiRoute.of(app,AiUse.CHAT)?.takeIf{it.url==ActionProtocol.endpoint}?.let{OpenAiHint(it,ko)},me=MyInfoBox.now(app).takeIf{it.confirmed}).run()
             }
         }}catch(e:CancellationException){log.end("취소됨","대화","대화를 닫거나 새 말을 해서 취소됐어요.");throw e}
             catch(e:Exception){android.util.Log.w("AppCenter","SETUP_FAILED",e);log.put("오류",e.stackTraceToString().take(4000));StartResult("못 함","안내하는 중에 문제가 생겨 멈췄어요.")}
-            finally{live=null;CallAccessibilityService.workInApps(false);bar.close();guide.close()}
+            finally{live=null;inbox.close();CallAccessibilityService.workInApps(false);bar.close();guide.close()}
         val lack=t.with.takeIf{it.isNotBlank()&&r.status!="됨"&&!InstalledApps.has(app,InstalledApps.usual(it))}.orEmpty()
         log.put("지나온 화면",r.trail);log.put("OpenAI에 돌려준 값",r);log.end(r.status,r.at,if(r.status=="됨")"" else r.text)
         CallAccessibilityService.live()?.let{back(it,"chat",chatId)}

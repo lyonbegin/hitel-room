@@ -181,6 +181,7 @@ internal fun version(c:Context)=runCatching{c.packageManager.getPackageInfo(c.pa
             row("AI","전화 "+Ai.name(c,AiUse.CALL)+" · 대화 "+Ai.name(c,AiUse.CHAT),SsaiIcons.Chat,"models")
             row("음성","듣기 "+VoicePrefs.stt(c).title+" · 읽기 "+VoicePrefs.tts(c).title,SsaiIcons.Voice,"voice")
             row("통화와 녹음",if(OwnCalls.enabled(c))"내 통화를 글로 남기는 중" else "내 통화 글로 남기기, 녹음 폴더",SsaiIcons.Phone,"recording")
+            row("개인 인증 정보",MyInfoBox.now(c).let{when{it.empty->"가입할 때 쓸 이름, 생년월일, 통신사, 번호";!it.confirmed->"확인해 주세요";it.missing.isEmpty()->"모두 채워짐";else->it.missing.joinToString(", "){m->m.ko}+" 비어 있음"}},SsaiIcons.Profile,"myInfo")
             row("앱 조작",if(AppPrefs.enabled(c))"켜짐" else "꺼짐",SsaiIcons.Grid,"appSettings")
             row("알림 받기",if(CallPrefs.tellAll(c))"모든 전화" else "확인할 전화만",SsaiIcons.Bell,"noticeSettings")
             row("권한 점검",trouble.ifBlank{"전화, 접근성, 문자, 카메라, 마이크, 알림"},Lucide.Check,"permissions")

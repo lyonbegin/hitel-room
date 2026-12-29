@@ -145,6 +145,11 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
     private val assets = context.assets
     private val app = context.applicationContext
     private val memory = java.util.concurrent.ConcurrentHashMap<String,PhoneProtocol.Memory>()
+    /** Conversations in which the owner has been asked to confirm. Going back without it does not hold up the rest. */
+    private val shown=java.util.Collections.synchronizedSet(HashSet<String>())
+    private suspend fun info(id:String,v:String)=kotlinx.coroutines.withContext(Dispatchers.Main){val s=SsaiStore.get(app);s.state.chats.find{it.id==id}?.let{c->s.update{it.putChat(c.copy(info=v))}};Unit}
+    private suspend fun details(id:String,items:List<MyInfo.Item>,name:String)=info(id,MyInfoTalk.begin(items,name,true))
+    private suspend fun show(id:String)=info(id,MyInfoTalk.SHOW+"|")
     override fun replyIn(chat:Chat,onOpen:(()->Unit)->Unit):Flow<String> {
         val route=AiRoute.of(app,AiUse.CHAT)
         val effort=chat.pendingEffort?:"low"
@@ -153,10 +158,10 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
         return flow{
             val have=AppCenter.tables()
             val ways=AppCenter.startable()
-            val tools=BasicTool.definitions+(if(have.isEmpty())emptyList() else listOf<Map<String,Any>>(PhoneTool.definition(have)))+(if(ways.isEmpty())emptyList() else listOf<Map<String,Any>>(StartTool.definition(ways)))
+            val tools=BasicTool.definitions+listOf(MyInfoTool.definition)+(if(have.isEmpty())emptyList() else listOf<Map<String,Any>>(PhoneTool.definition(have)))+(if(ways.isEmpty())emptyList() else listOf<Map<String,Any>>(StartTool.definition(ways)))
             // What stays the same comes first and is told once: how to answer, this phone, its apps and what they can do.
             val base=assets.open("action-prompt.txt").bufferedReader().use{it.readText()}+AppTalk.instruction+
-                (if(have.isEmpty())AppManuals.index() else PhoneTool.intro(android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+", Android "+android.os.Build.VERSION.RELEASE,have))+BasicTool.intro+
+                (if(have.isEmpty())AppManuals.index() else PhoneTool.intro(android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+", Android "+android.os.Build.VERSION.RELEASE,have))+BasicTool.intro+MyInfoTool.intro+
                 StartTool.intro(ways){InstalledApps.has(app,it)}+HomeFeed.known()+AppTalk.known(SkillBook.usable.filter{!AppManuals.has(it.pkg)})
             val turns=chat.turns.filter{it.role in listOf("user","assistant")&&it.text.isNotBlank()}
             require(turns.lastOrNull()?.role=="user"){"질문을 입력해 주세요."}
@@ -193,8 +198,20 @@ internal class OpenAiChatBackend(context: Context):PhoneReplier {
                     if(got!=null)told+=got
                     if(c.name==StartTool.name){
                         val ask=StartTool.read(c.arguments)
-                        val r=if(ask==null)StartResult("못 함","앱 이름을 읽지 못했습니다.") else AppCenter.setup(chat.id,ask)
+                        val me=MyInfoBox.now(app)
+                        val r=if(ask==null)StartResult("못 함","앱 이름을 읽지 못했습니다.")
+                            // Asked for once, before the first app: afterwards the boxes are filled in by the phone.
+                            else if(!me.confirmed&&!me.asked||!me.confirmed&&!me.empty&&shown.add(chat.id)){
+                                details(chat.id,if(me.asked)emptyList() else me.missing,ask.app)
+                                StartResult("정보 먼저","가입 칸을 채울 개인 인증 정보를 앱이 지금 주인에게 직접 묻거나 확인받습니다. 끝나면 앱이 가입을 다시 부탁합니다. ‘가입하기 전에 몇 가지만 확인할게요’처럼 한 문장만 말하고, 정보를 직접 묻지 마세요.")
+                            } else AppCenter.setup(chat.id,ask)
                         told+=PhoneAnswer(ask?.app?:"휴대폰","가입 안내",r.status,r.text);PhoneProtocol.output(c,StartTool.output(ask?.app.orEmpty(),r))
+                    }
+                    else if(c.name==MyInfoTool.name){
+                        val a=BasicTool.args(c.arguments).orEmpty();val me=MyInfoBox.now(app)
+                        val items=MyInfoTool.item(a)?.let{listOf(it)}?:me.missing
+                        if(a["action"]=="show"||items.isEmpty())show(chat.id) else details(chat.id,items,"")
+                        PhoneProtocol.output(c,MyInfoTool.output("됨",me))
                     }
                     else if(c.name in BasicTool.names)PhoneProtocol.output(c,PhoneBasics.run(app,c.name,c.arguments).also{told+=PhoneAnswer("휴대폰","",BasicTool.status(it),BasicTool.told(c.name,it))})
                     else PhoneProtocol.output(c,if(got==null)"{\"error\":\"요청을 읽지 못했습니다. requests에 app, kind, want를 넣어 다시 부르세요.\"}" else PhoneTool.output(got))

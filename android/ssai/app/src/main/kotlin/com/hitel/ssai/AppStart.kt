@@ -50,7 +50,7 @@ object StartTool {
         all.joinToString("\n"){"- "+it.app+(if(has(it.pkg))"" else " (휴대폰에 없음)")+": "+it.join}+
         "\n- 앱을 깔아 달라, 가입해 달라, 로그인이 어렵다는 말이나, 부탁한 일의 결과가 로그인이 필요하다는 것이면 이 함수를 부릅니다. 부탁한 일에 필요한 앱이 휴대폰에 없으면 설치부터 도울지 한 번 물어보고 부릅니다.\n"+
         "- 전에 가입한 적이 있는지 주인이 말했으면 account에 넣고, 모르면 비웁니다. 안내하면서 화면에서 물어봅니다.\n"+
-        "- 전화번호, 인증번호, 비밀번호, 주민등록번호는 주인이 앱에 직접 넣습니다. 대화에서 묻지 마세요.\n- 결과가 '먼저 필요함'이면 그 앱부터 할지 주인에게 물어보세요. '됨'이면 이제 무엇을 할 수 있는지 한 가지 권하세요."
+        "- 이름, 생년월일, 통신사, 전화번호, 이메일은 앱이 처음 한 번 직접 묻고 가입할 때 채워 넣습니다. 문자나 카카오톡으로 온 인증번호도 휴대폰이 받아 넣습니다. 비밀번호는 주인이 넣습니다. 이런 것을 대화에서 묻지 마세요.\n- 결과가 '먼저 필요함'이면 그 앱부터 할지 주인에게 물어보세요. '됨'이면 이제 무엇을 할 수 있는지 한 가지 권하세요."
     fun definition(all:List<StartTable>)=mapOf("type" to "function","name" to name,"strict" to false,"description" to "앱을 설치하고 회원 가입이나 로그인이 끝날 때까지 화면마다 안내합니다. 끝나면 결과가 돌아옵니다.",
         "parameters" to mapOf("type" to "object","required" to listOf("app"),"properties" to mapOf("app" to mapOf("type" to "string","enum" to all.map{it.app}),
             "account" to mapOf("type" to "string","enum" to listOf("new","old"),"description" to "new=처음 가입, old=전에 가입했음. 모르면 비움"))))
@@ -76,6 +76,13 @@ interface StartStage {
     suspend fun move(m:SkillMove,pkg:String):Boolean
     /** Shows more of a list. False when there is no more. */
     suspend fun scroll():Boolean = false
+    /** Puts [text] into a box. False when the box does not take it. */
+    suspend fun fill(node:UiNode,text:String):Boolean = false
+    /** The code that has just come, and by what ("문자로"). It stays until [codeUsed]. */
+    fun code():Pair<String,String>? = null
+    fun codeUsed(){}
+    /** KakaoTalk has just asked the owner to agree to something. */
+    fun knocked():Boolean = false
     fun blocked():String
     suspend fun pause(ms:Long)
     fun now():Long
@@ -87,7 +94,7 @@ data class StartHint(val say:String,val press:String="",val done:Boolean=false)
 /** What a screen is and what to say about it. */
 object StartTalk {
     enum class Field(val ko:String,val en:String){
-        CODE("문자로 온 숫자를 넣어 주세요. 자판 위에 숫자가 보이면 그것을 한 번 누르면 돼요.","Type the code from the text. If it shows above the keyboard, just press it."),
+        CODE("인증번호가 오면 제가 넣을게요. 조금 기다려도 안 들어가면 문자로 온 숫자를 넣어 주세요.","I will fill in the code when it comes. If nothing happens, type it from the text message."),
         PASSWORD("비밀번호를 직접 넣어 주세요. 저는 보지 않아요.","Type the password yourself. I do not look at it."),
         PASSWORD2("방금 넣은 비밀번호를 똑같이 한 번 더 넣어 주세요.","Type the same password once more."),
         PHONE("내 휴대전화 번호를 숫자만 넣어 주세요.","Type your own mobile number, digits only."),
@@ -166,10 +173,56 @@ object StartTalk {
         return Field.OTHER
     }
     /** Whether a box holds enough to go on. */
-    private fun full(n:UiNode,f:Field):Boolean {
+    internal fun full(n:UiNode,f:Field):Boolean {
         if(!n.filled)return false
         val digits=n.label.count{it.isDigit()}
         return when(f){Field.PHONE->digits>=8;Field.CODE->n.secret||digits>=4;Field.BIRTH->n.secret||digits>=6;Field.EMAIL->true;else->true}
+    }
+    private val others=Regex("받는|보호자|추천|대표|회사|상호|영문|동명|friend|company|referr",RegexOption.IGNORE_CASE)
+    /** What goes into a box, from the owner's confirmed details. Null when it is something else, or not certain enough. */
+    fun known(s:Screen,n:UiNode,me:MyInfo):String? {
+        val boxes=s.nodes.filter{it.edit};val i=boxes.indexOf(n);val f=field(s,n)
+        val at=s.nodes.indexOf(n);val near=n.label.takeUnless{n.filled}.orEmpty()+" "+n.hint+" "+n.id.substringAfterLast('/')+" "+s.nodes.subList(maxOf(0,at-3),at).filter{!it.edit}.joinToString(" "){it.label.take(60)}
+        fun kind(b:UiNode?)=b?.let{field(s,it)}
+        val before=boxes.getOrNull(i-1);val after=boxes.getOrNull(i+1)
+        val number=listOf(Field.RRN,Field.BIRTH)
+        // The one digit after the dash: its box follows the one for the date.
+        val digit=kind(before) in number&&(f==Field.RRN||n.secret||f==Field.OTHER)&&f!=Field.PASSWORD2&&(f!=Field.PASSWORD||!Regex("비밀번호|password",RegexOption.IGNORE_CASE).containsMatchIn(near))
+        return when{
+            others.containsMatchIn(n.hint+n.label)->null
+            digit->if(Regex("뒤? ?(7|일곱) ?자리|나머지").containsMatchIn(near))null else me.back
+            f==Field.RRN->when{
+                Regex("13 ?자리|뒤 ?(7|일곱)").containsMatchIn(near)->null
+                after!=null&&(kind(after)==Field.RRN||after.secret)||Regex("앞 ?(6|여섯|자리)|6 ?자리").containsMatchIn(near)->me.birth
+                Regex("7 ?자리").containsMatchIn(near)->me.birth+me.back
+                else->null}
+            f==Field.BIRTH->if(after!=null&&(kind(after)==Field.RRN||after.secret&&kind(after)!=Field.PASSWORD2&&"성별" in near)||Regex("6 ?자리|yymmdd(?!\\w)|(^|[^y])yy[./-]?mm",RegexOption.IGNORE_CASE).containsMatchIn(near)&&!Regex("yyyy",RegexOption.IGNORE_CASE).containsMatchIn(near))me.birth else me.birth8
+            n.secret->null
+            f==Field.NAME->me.name;f==Field.PHONE->me.phone;f==Field.EMAIL->me.email
+            else->null
+        }?.takeIf{it.isNotEmpty()}
+    }
+    /** The owner's phone company in a list of companies. */
+    fun carrier(s:Screen,me:MyInfo):UiNode? {
+        if(me.carrier.isEmpty())return null
+        val all=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&it.head.length<24}.mapNotNull{n->MyInfo.carrier(n.head)?.let{it to n}}
+        if(all.map{it.first}.distinct().size<3)return null
+        return (all.firstOrNull{it.first==me.carrier}?.second?:s.nodes.firstOrNull{"알뜰폰" in me.carrier&&it.tap&&Regex("알뜰폰( ?\\(?MVNO\\)?)?").matches(it.head)})?.takeIf{it.checked!=true}
+    }
+    private val man=words("남|남자|남성|male|man");private val woman=words("여|여자|여성|female|woman")
+    fun sex(s:Screen,me:MyInfo):UiNode? {
+        if(me.back.isEmpty()||s.nodes.none{it.edit&&field(s,it) in listOf(Field.BIRTH,Field.NAME)})return null
+        fun one(r:Regex)=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&r.matches(it.head)}.singleOrNull()
+        val m=one(man)?:return null;val w=one(woman)?:return null
+        return if(m.checked==true||w.checked==true)null else if(me.man)m else w
+    }
+    /** Where a code goes: one box, or a box for every digit. */
+    fun codeBoxes(s:Screen,size:Int):List<UiNode> {
+        val open=s.nodes.filter{it.edit&&!it.filled}
+        val own=open.filter{field(s,it)==Field.CODE}
+        val loose=open.filter{field(s,it) in listOf(Field.CODE,Field.OTHER)}
+        val about=s.nodes.any{Regex("인증 ?번호|인증 ?코드|verification|code",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
+        return when{about&&loose.size==size&&size>1->loose;own.isNotEmpty()->own.take(1);about&&loose.size==1->loose;else->emptyList()}
     }
     private fun button(s:Screen,r:Regex)=s.nodes.filter{it.tap&&!it.edit&&r.matches(it.head.trim(' ','.','!'))}
     /** A screen that is in no table, from what is on it. Null when that is not enough. */
@@ -227,7 +280,7 @@ object StartTalk {
 
 /** Leads the owner through. It does not follow a fixed order: whatever screen comes up is looked up and dealt with. */
 class StartGuide(private val stage:StartStage,private val table:StartTable,private var account:String="",private val ko:Boolean=true,private val helper:StartHelper?=null,
-    private val limitMs:Long=40*60_000L,private val quietMs:Long=8*60_000L) {
+    private val limitMs:Long=40*60_000L,private val quietMs:Long=8*60_000L,private val me:MyInfo?=null) {
     private val trail=mutableListOf<String>()
     private fun t(a:String,b:String)=if(ko||b.isBlank())a else b
     private fun end(status:String,text:String,at:String="")=StartResult(status,text,at=at,trail=trail.toList())
@@ -258,6 +311,36 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             t("직접 고를게요","I will choose"),t("필수만 동의","Only the required"),null)?.also{if(it)trail+="필수 "+required()+"개"}
     }
 
+    private val tried=HashSet<String>()
+    /** Does what needs no asking: a code that has come, and the details the owner has confirmed. True when something was done. */
+    private suspend fun help(s:Screen):Boolean {
+        stage.code()?.let{(digits,from)->
+            val to=StartTalk.codeBoxes(s,digits.length)
+            if(to.isNotEmpty()){
+                stage.codeUsed()
+                val ok=if(to.size==1)stage.fill(to[0],digits) else to.withIndex().all{(i,n)->stage.fill(n,digits[i].toString())}
+                trail+=if(ok)"인증번호 넣음" else "인증번호 못 넣음"
+                stage.pause(500)
+                stage.tell(if(ok)t("$from 온 인증번호를 넣었어요.","I filled in the code that came.") else t("인증번호는 "+digits.toList().joinToString(" ")+"예요. 직접 넣어 주세요.","The code is "+digits.toList().joinToString(" ")+". Please type it."),if(ok)null else to[0])
+                stage.pause(if(ok)1800 else 9000);return true
+            }
+        }
+        if(me==null||StartTalk.permission(s))return false
+        val form=StartTalk.shape(s);val done=mutableListOf<String>()
+        for((i,n) in s.nodes.filter{it.edit}.withIndex()){
+            val f=StartTalk.field(s,n)
+            if(StartTalk.full(n,f)||!tried.add("$form $i"))continue
+            val v=StartTalk.known(s,n,me)?:continue
+            if(stage.fill(n,v)){done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
+        }
+        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")&&stage.tap(it))done+=t("통신사","phone company")}
+        StartTalk.sex(s,me)?.let{if(tried.add("$form sex")&&stage.tap(it))done+=t("성별","sex")}
+        if(done.isEmpty())return false
+        trail+="채움 "+done.distinct().joinToString(",")
+        stage.tell(t(done.distinct().joinToString(", ")+" 칸을 채웠어요.","I filled in: "+done.distinct().joinToString(", ")+"."));stage.pause(1500)
+        return true
+    }
+
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
         var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
@@ -281,6 +364,11 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 if(now-since>1600&&s.app!=table.pkg)tell("허락 창",t("휴대폰이 허락을 묻는 창이 떴어요. 쓰는 데 필요하면 ‘허용’이나 ‘앱 사용 중에만 허용’을 누르세요. 알림은 싫으면 ‘허용 안함’을 눌러도 돼요.","Your phone is asking for permission. Press Allow, or While using the app. You may refuse notifications."),null)
                 stage.pause(400);continue
             }
+            if(s.app!="com.kakao.talk"&&stage.knocked()){
+                trail+="카카오톡 알림"
+                if(stage.choose(t("카카오톡에 확인할 알림이 왔어요. 열어 볼까요?","KakaoTalk has something to confirm. Open it?"),t("아니요","No"),t("네","Yes"))==true)stage.move(SkillMove("app",text="com.kakao.talk"),table.pkg)
+                step="";changed=stage.now();continue
+            }
             if(!ours(s.app)){
                 if(now-since>1500&&step!="다른 앱"){step="다른 앱";trail+=step;stage.away(t("다른 화면으로 나왔어요. 인증번호를 확인했으면 아래 단추로 돌아가세요.","You are in another app. When you have seen the code, go back with the button below."),table.pkg)}
                 stage.pause(600);continue
@@ -292,6 +380,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 pressed["광고"]=(pressed["광고"]?:0)+1;trail+="광고 닫기";step="광고";frame=null
                 stage.tell(t("광고 창이에요. 제가 닫을게요.","This is an advertisement. I will close it."),ad);stage.pause(700);stage.tap(ad);stage.pause(1000);continue
             }
+            if(help(s)){step="";frame=null;changed=stage.now();continue}
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
             // Something other than the first screen came up after the way in was taken.
             if(entered&&scene?.go!="done"&&s.app==table.pkg&&now-enteredAt>2500&&now-since>1200)went=true

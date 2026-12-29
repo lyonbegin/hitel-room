@@ -87,7 +87,11 @@ import kotlinx.coroutines.withTimeoutOrNull
     fun close()=main.post{drop();runCatching{mouth?.stop();mouth?.close()};mouth=null}
 }
 
-internal class PhoneStage(private val app:Context,private val hands:PhoneHands,private val bar:GuideBar,private val ko:Boolean):StartStage {
+internal class PhoneStage(private val app:Context,private val hands:PhoneHands,private val bar:GuideBar,private val ko:Boolean,private val inbox:CodeInbox?=null):StartStage {
+    override suspend fun fill(node:UiNode,text:String)=hands.put(node,text)
+    override fun code()=inbox?.code()?.let{it.digits to it.from}
+    override fun codeUsed(){inbox?.used()}
+    override fun knocked()=inbox?.knocked()==true
     override suspend fun screen()=hands.screen()
     override suspend fun tap(node:UiNode)=hands.tap(node)
     override suspend fun touch(node:UiNode):Boolean {
@@ -116,6 +120,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         "tap"->{val until=hands.now()+6000;var done=false
             while(!done&&hands.now()<until){val s=hands.screen();StartTalk.find(s,StartKey(m.id,m.words,m.labels),pkg)?.let{done=hands.tap(it)};if(!done)hands.pause(400)};done}
         "back"->{hands.back();true}
+        "app"->hands.resume(m.text)
         "spot"->{val (x,y)=m.text.split(',').map{it.trim().toInt()};bar.hide();hands.pause(200);hands.spot(x,y)}
         else->false
     }
