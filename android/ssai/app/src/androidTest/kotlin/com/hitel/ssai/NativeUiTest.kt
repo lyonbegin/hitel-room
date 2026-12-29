@@ -23,6 +23,16 @@ class NativeUiTest {
         compose.onNodeWithText("어느 학년 학생에게 수학을 가르치시나요?",substring=true).assertExists()
     }
 
+    @Test fun chooseOccupationAndSpecialty(){
+        compose.onNodeWithTag("nav-crews").performClick()
+        compose.onNodeWithText("채용").performClick()
+        tap("법률·법무")
+        tap("변호사 비서")
+        tap("상속")
+        compose.onNodeWithText("상속 변호사 비서 역할을 맡겠습니다.",substring=true).assertExists()
+        capture("crew-occupation-interview")
+    }
+
     @Test fun automaticLiveChatFromHomeAndComposer(){
         fun replyReceived(prompt:String,expected:String):Boolean {
             val raw=compose.activity.getSharedPreferences("ssai-native-v1",Context.MODE_PRIVATE).getString("state",null)?:return false

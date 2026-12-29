@@ -101,12 +101,12 @@ private fun ruleCondition(r:Rule)=if(r.booking)listOf(r.day,if(r.at.isBlank())""
     else "‘${r.keyword}’ 문의"
 internal fun crewLabel(c:Crew)=c.live?.let{(if(c.active)"일하는 중" else "쉬는 중")+" · 버전 ${it.number}"}?:"일하기 전"
 internal fun crewStatus(c:Crew)=when{c.draft!=null->if(c.ready())"시험 통과" else if(c.testDay.isNotEmpty())"시험 중" else "시험 필요";c.active->"일하는 중";else->"쉬는 중"}
-internal fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}}.joinToString{it.name}.ifBlank{"없음"}
+internal fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.hasCrew(c.id)}.joinToString{it.name}.ifBlank{"없음"}
 
 @Composable fun CrewScreen(store:SsaiStore,crew:Crew,nav:Navigation,notify:(String)->Unit){
     val s=store.state;val p=crew.shown;var delete by remember{mutableStateOf(false)}
     fun save(c:Crew){store.update{it.putCrew(c)}}
-    val st=state(s,crew,CallPrefs.live(LocalContext.current));val linked=s.lines.filter{l->l.partner==crew.id||l.assignments.any{it.crewId==crew.id}||l.exceptions.any{it.crewId==crew.id}}
+    val st=state(s,crew,CallPrefs.live(LocalContext.current));val linked=s.lines.filter{l->l.hasCrew(crew.id)}
     val asked=s.cards.filter{it.crew==crew.id&&it.questions.isNotEmpty()}
     DetailPage(p.name.ifBlank{"새 크루"},nav,listOf("복사" to {val copy=Crew(draft=p.copy(name=p.name+" 복사"));save(copy);nav.back();nav.go("crew",copy.id)})+(if(crew.history.isEmpty())emptyList() else listOf("이전 버전" to {nav.go("review",crew.id)}))+listOf("삭제" to {delete=true})){
         DeskInfo(p.work)
@@ -124,6 +124,12 @@ internal fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.assignments.any{it.cr
         NoteBox("수습 · 접수만\n용건과 연락처를 받고, 적어 둔 자료로 안내합니다. 예약 확정, 할인, 환불은 사장님이 합니다.")
         DeskHeading("내용")
         DeskCard{
+            DeskRow("대화로 다시 설정","변경 내용을 초안으로 저장하고 시험합니다.",{DeskBadge(icon=SsaiIcons.Chat)}){
+                val previous=s.chats.filter{it.plan?.created==crew.id}.maxByOrNull{it.updated}?.plan?.interview
+                val chat=crew.reopenInterview(previous)
+                store.update{it.putChat(chat)}
+                nav.go("chat",chat.id)
+            }
             DeskRow("소개와 첫인사",s.shop.fill(p.hello),{DeskBadge(icon=SsaiIcons.Profile)}){nav.go("edit",crew.id)}
             DeskRow("가르치기","규칙 ${p.rules.size}개",{DeskBadge(icon=SsaiIcons.Chat)}){nav.go("teach",crew.id)}
             DeskRow("자료","${p.docs.size}개 · 만료 ${p.docs.count{it.until.isNotBlank()&&it.until<LocalDate.now().toString()}}개",{DeskBadge(icon=SsaiIcons.Book)}){nav.go("materials",crew.id)}
@@ -136,7 +142,7 @@ internal fun routes(s:AppState,c:Crew)=s.lines.filter{l->l.assignments.any{it.cr
         DeskHeading("연결")
         DeskCard{
             if(linked.isEmpty())DeskZero("맡은 전화가 없습니다.")
-            linked.forEach{l->DeskRow(l.name,l.assignments.filter{it.crewId==crew.id}.joinToString{a->"${a.digit}번 ${a.title}"}.ifBlank{"정한 번호의 전화"},{DeskBadge(icon=SsaiIcons.Receive)}){nav.go("set",l.id)}}
+            linked.forEach{l->DeskRow(l.name,l.assignments.filter{it.crewId==crew.id}.joinToString{a->"${a.digit}번 ${a.title}"}.ifBlank{"지정한 응대 규칙"},{DeskBadge(icon=SsaiIcons.Receive)}){nav.go("set",l.id)}}
         }
         DeskHeading("결과")
         DeskCard{DeskRow("통화 기록","받은 전화 ${s.records.count{it.crewId==crew.id&&it.realCall}}통 · 확인할 일 ${s.cards.count{it.crew==crew.id&&it.open}}건",{DeskBadge(icon=SsaiIcons.Time)}){nav.go("crewRecords",crew.id)}}
@@ -343,7 +349,7 @@ private const val demoLesson="금요일 저녁에는 여섯 명부터 꼭 제게
         CrewHeading(c,"review",nav)
         DeskHeading("적용할 변경 사항")
         DeskInfo("연결된 응대 세트 · "+routes(s,c))
-        fun docs(p:Profile)=p.docs.joinToString("\n"){x->x.title+" / "+x.parts.map{it.scope.label}.distinct().joinToString()}.ifBlank{"없음"}
+        fun docs(p:Profile)=p.docs.joinToString("\n"){x->x.title+" / "+x.parts.map{it.scope.label}.distinct().joinToString()+(if(x.id=="occupation-facts")" · "+x.parts.filter{it.scope==Scope.QUOTE}.joinToString{it.text} else "")}.ifBlank{"없음"}
         fun rules(p:Profile)=p.rules.joinToString("\n"){ruleCondition(it)+" → "+it.action+" / "+it.reply}.ifBlank{"없음"}
         val fields:List<Pair<String,(Profile)->String>> =listOf("크루 이름" to {p:Profile->p.name},"담당 업무" to {p:Profile->p.work},"소속" to {p:Profile->p.owner},"분야" to {p:Profile->p.kind},
             "손님이 할 만한 말" to {p:Profile->p.keywords},"질문 순서" to {p:Profile->p.ask},"첫인사" to {p:Profile->p.hello},"말투" to {p:Profile->p.style},"내부 지침" to {p:Profile->p.instruction},

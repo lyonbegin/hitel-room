@@ -8,7 +8,7 @@ internal data class Occupation(
 
 internal object Occupations {
     val fields=listOf("종합","민사","형사","이혼·가사","상속","부동산","기업법무","개인회생·파산")
-    val all=buildList {
+    val all=buildList<Occupation> {
         fun group(sector:String, titles:String, work:String, ask:String, question:String, kind:String="기타", caution:String=""){
             titles.split("|").forEach { add(Occupation(sector,it,work,ask,question,kind,caution)) }
         }

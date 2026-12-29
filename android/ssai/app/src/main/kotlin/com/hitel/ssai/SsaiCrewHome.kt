@@ -71,7 +71,7 @@ internal fun crewTabs(nav:Navigation)=listOf<Pair<String,()->Unit>>("우리 팀"
         Label("직업을 고르시면 크루가 필요한 것만 여쭤봅니다.",14f,400,Color(0xff58677e),Modifier.padding(top=6.dp,bottom=15.dp))
         Row(Modifier.fillMaxWidth().heightIn(min=60.dp).border(1.dp,Color(0xffccd6e5),RoundedCornerShape(22.dp)).padding(start=14.dp,end=8.dp),
             verticalAlignment=Alignment.CenterVertically){
-            BasicTextField(work,{work=it.take(300)},Modifier.weight(1f).padding(end=8.dp).testTag("crew-work"),
+            BasicTextField(work,{work=it.take(160)},Modifier.weight(1f).padding(end=8.dp).testTag("crew-work"),
                 textStyle=TextStyle(fontFamily=Pretendard,color=Ink,fontSize=16.sp),cursorBrush=SolidColor(Blue),maxLines=4,
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={start()}),
                 decorationBox={inner->Box{if(work.isEmpty())Label("예: 중고등 수학 강사, 출장 수리기사",15f,400,Color(0xff737f93));inner()}})
@@ -176,7 +176,7 @@ internal fun state(s:AppState,c:Crew,live:Boolean)=when{
     c.live==null->ItemState.TRY
     !c.active->ItemState.OFF
     c.draft!=null||s.cards.any{it.crew==c.id&&it.questions.isNotEmpty()}->ItemState.CHECK
-    s.lines.none{l->l.partner==c.id||l.assignments.any{it.crewId==c.id}||l.exceptions.any{it.crewId==c.id}}||!live->ItemState.OFF
+    s.lines.none{l->l.hasCrew(c.id)}||!live->ItemState.OFF
     else->ItemState.ON
 }
 /** "우리 팀" */

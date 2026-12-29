@@ -45,4 +45,27 @@ class CrewOccupationTest {
         assertNull(old.interview)
         assertEquals("기존",old.profile().name)
     }
+
+    @Test fun revisionDoesNotReplaceAnActiveCrewOrItsMaterials(){
+        val plan=CrewInterview.start(Occupations.custom("학원 강사"),Shop()).plan!!.copy(facts="기존 안내")
+        val manual=Document(title="수업 자료",parts=listOf(Part("내부 메모")))
+        val p=plan.profile()
+        val crew=Crew(draft=p.copy(docs=p.docs+manual)).tested().publish()
+        val change=crew.reopenInterview(plan.interview).plan!!.copy(facts="새 수업 안내")
+        val updated=requireNotNull(crew.revise(change))
+        assertEquals(crew.live,updated.live)
+        assertEquals(crew.id,updated.id)
+        assertEquals("새 수업 안내",updated.shown.docs.last().parts.first().text)
+        assertTrue(manual in updated.shown.docs)
+        assertFalse(updated.ready())
+        assertNull(updated.revise(change))
+        assertNull(crew.copy(id="another").revise(change))
+    }
+
+    @Test fun directRuleCountsAsConnected(){
+        val rule=SetRule(to=Way.CREW,crew="direct")
+        val line=PhoneLine(rules=mapOf("BUSY" to rule))
+        assertTrue(line.hasCrew("direct"))
+        assertFalse(line.hasCrew("other"))
+    }
 }

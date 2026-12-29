@@ -6,7 +6,7 @@ import com.google.gson.Gson
 data class CrewInterview(
     val sector:String, val role:String, val specialty:String,
     val ask:String, val guidance:String, val boundary:String,
-    val reference:String, val next:String
+    val reference:String, val next:String, val editing:String?=null, val snapshot:String?=null
 ) {
     fun prompt(plan:CrewPlan):String {
         val state=mapOf("sector" to sector,"occupation" to role,"specialty" to specialty,
@@ -52,18 +52,53 @@ data class CrewInterview(
                 kind=job.kind,line=line,interview=interview)
             return Chat(title=plan.name+" 만들기",plan=plan,turns=listOf(
                 Turn("user",role+" 역할로 저를 대신해 주세요."),
-                Turn("assistant",role+" 역할로 "+job.work+"을 도와드리겠습니다.\n\n"+question)))
+                Turn("assistant",role+" 역할을 맡겠습니다.\n\n"+question)))
         }
     }
 }
 
 internal fun CrewPlan.profileForRole():Profile {
     val job=requireNotNull(interview)
-    val instructions=listOf(job.boundary,job.guidance,
-        "문의에 필요한 항목만 한 번에 하나씩 질문하세요. 확인되지 않은 내용과 확정 요청은 담당자에게 넘기세요.")
+    val instructions=listOf(job.boundary,job.guidance,INTERVIEW_RULE)
     return Profile(name=name.trim(),owner=owner.trim(),kind=kind,work=work.trim(),
         keywords=keywords.trim(),hello=hello.trim(),ask=job.ask,
         instruction=instructions.filter{it.isNotBlank()}.joinToString("\n"),
-        docs=if(facts.isBlank())emptyList() else listOf(Document(title=name+" 안내",
+        docs=if(facts.isBlank())emptyList() else listOf(Document(id=INTERVIEW_DOC,title=name+" 안내",
             parts=facts.lines().filter{it.isNotBlank()}.map{Part(it,scope=Scope.QUOTE)})))
 }
+
+private const val INTERVIEW_DOC="occupation-facts"
+private const val INTERVIEW_RULE="문의에 필요한 항목만 한 번에 하나씩 질문하세요. 확인되지 않은 내용과 확정 요청은 담당자에게 넘기세요."
+
+// Include the draft as well as the active version. A second editor may have changed either.
+private fun Crew.revision()=java.util.UUID.nameUUIDFromBytes(
+    Gson().toJson(listOf(live?.number,draft,live?.profile)).toByteArray()).toString()
+
+private fun Document.fromInterview()=id==INTERVIEW_DOC && enabled && since.isBlank() &&
+    until.isBlank() && parts.all{it.scope==Scope.QUOTE}
+
+internal fun Crew.reopenInterview(previous:CrewInterview?):Chat {
+    val p=shown
+    val facts=p.docs.firstOrNull{it.fromInterview()}?.parts.orEmpty().joinToString("\n"){it.text}
+    val boundary=previous?.boundary.orEmpty()
+    val question="어떤 내용을 바꾸시겠어요? 현재 응대는 검토 후 적용하실 때까지 유지됩니다."
+    val interview=CrewInterview(previous?.sector?:p.kind,previous?.role?:p.name,previous?.specialty.orEmpty(),
+        p.ask,p.instruction.removePrefix(boundary).removeSuffix(INTERVIEW_RULE).trim(),boundary,"",question,id,revision())
+    val plan=CrewPlan(p.name,p.owner,p.work,p.keywords,p.hello,facts,p.kind,interview=interview)
+    return Chat(title=p.name+" 다시 설정",plan=plan,turns=listOf(
+        Turn("user",p.name+" 설정을 변경하고 싶습니다."),Turn("assistant",question)))
+}
+
+internal fun Crew.revise(plan:CrewPlan):Crew? {
+    val job=plan.interview?:return null
+    if(job.editing!=id||job.snapshot!=revision())return null
+    val p=shown
+    val next=plan.profile()
+    val other=p.docs.filterNot{it.fromInterview()}
+    val updated=next.docs.map{d->if(other.any{it.id==d.id})d.copy(id=uid()) else d}
+    return edit(p.copy(name=next.name,owner=next.owner,work=next.work,keywords=next.keywords,
+        hello=next.hello,ask=next.ask,instruction=next.instruction,docs=other+updated))
+}
+
+internal fun PhoneLine.hasCrew(id:String)=partner==id||assignments.any{it.crewId==id}||
+    exceptions.any{it.crewId==id}||rules.orEmpty().values.any{it.way==Way.CREW&&it.crew==id}

@@ -274,8 +274,8 @@ private val Detail=Color(0xff5b697a)
         Option("만든 크루 보기"){nav.go("crew",plan.created)}
         return
     }
-    if(c.awaitingReply){Note("크루가 답변을 반영하고 있습니다.");return}
     val interview=plan.interview
+    val editing=interview?.editing
     var expanded by rememberSaveable(c.id,c.turns.size){mutableStateOf(plan.facts.isNotBlank())}
     fun change(p:CrewPlan){store.update{s->s.putChat(c.copy(plan=p))}}
     fun save(attach:Boolean,draft:Boolean=false){
@@ -283,7 +283,14 @@ private val Detail=Color(0xff5b697a)
         if(s.chats.find{it.id==c.id}?.plan?.created!="")return
         val p=plan.profile()
         if(listOf(p.name,p.work,p.keywords,p.hello).any{it.isBlank()})return notify("크루 이름, 담당 문의, 키워드와 첫인사를 확인해 주세요.")
-        if(s.crews.any{it.shown.name==p.name||it.live?.profile?.name==p.name})return notify("같은 이름의 크루가 있어요.")
+        if(s.crews.any{it.id!=editing&&(it.shown.name==p.name||it.live?.profile?.name==p.name)})return notify("같은 이름의 크루가 있어요.")
+        if(editing!=null){
+            val changed=s.crew(editing)?.revise(plan)?:return notify("기존 크루가 변경되었거나 삭제되었습니다. 크루에서 다시 시작해 주세요.")
+            store.update{it.putCrew(changed).putChat(c.copy(plan=plan.copy(created=editing),awaitingReply=false,queued=false))}
+            nav.back()
+            nav.go("exam",editing)
+            return
+        }
         if(attach&&s.lines.none{it.id==plan.line})return notify("원래 응대 세트가 삭제되었어요. 연결 없이 저장해 주세요.")
         var crew=Crew(draft=p)
         if(!draft){
@@ -303,9 +310,10 @@ private val Detail=Color(0xff5b697a)
             Icon(if(expanded)Icons.Default.ExpandLess else Icons.Default.ExpandMore,"설정 펼치기")
         }
         if(interview!=null){
+            if(c.awaitingReply)Note("답변을 받지 못했습니다. 설정을 직접 수정하실 수 있습니다.")
             Note(listOf(interview.sector,interview.role,interview.specialty).filter{it.isNotBlank()}.joinToString(" · "))
             Note(plan.work)
-            if(!expanded)Option("설정 확인 및 채용"){expanded=true}
+            if(!expanded)Option(if(editing==null)"설정 확인 및 채용" else "변경 내용 확인"){expanded=true}
         }
         if(expanded){
             Input("크루 이름",plan.name,{change(plan.copy(name=it.take(32)))})
@@ -326,9 +334,12 @@ private val Detail=Color(0xff5b697a)
             Input("고객에게 할 첫인사",plan.hello,{change(plan.copy(hello=it.take(400)))},true)
             Input("고객에게 공개할 안내 내용",plan.facts,{change(plan.copy(facts=it.take(if(interview==null)900 else 3000)))},true)
             Note("첫인사와 공개 안내 내용을 확인해 주세요. 예약은 희망 일정만 접수합니다. 전화 연결은 별도로 저장합니다.")
+            if(editing!=null)Option("변경 초안 저장하고 시험하기",primary=true){save(false,true)}
+            else {
             Option(if(line)"크루 만들고 용건에 연결" else "내 크루 만들기",primary=true){save(line)}
             if(line)Option("연결 없이 만들기"){save(false)}
             Option("시험 전 상태로 저장"){save(false,true)}
+            }
         }
     }
     Option(if(line)"연결하지 않고 응대 세트로" else "크루 목록으로"){if(line){nav.tab("receive");nav.go("sets")}else nav.tab("crews")}
