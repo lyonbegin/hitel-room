@@ -362,7 +362,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it))done+=t("통신사","phone company") else open=it.head}}
         StartTalk.sex(s,me)?.let{if(tried.add("sex "+it.id+it.head)){if(press(it))done+=t("성별","sex")+" ‘"+it.head+"’" else open=it.head}}
         if(open.isNotEmpty()){stage.tell(t("‘$open’은(는) 직접 눌러 주세요.","Please press “$open” yourself."));stage.pause(5000);return true}
-        for((i,n) in s.nodes.filter{it.edit}.withIndex()){
+        // Something was pressed: the boxes are looked up again on the next round.
+        if(done.isEmpty())for((i,n) in s.nodes.filter{it.edit}.withIndex()){
             val f=StartTalk.field(s,n)
             if(StartTalk.full(n,f)||!tried.add("$form $i"))continue
             val v=StartTalk.known(s,n,me)?:continue
