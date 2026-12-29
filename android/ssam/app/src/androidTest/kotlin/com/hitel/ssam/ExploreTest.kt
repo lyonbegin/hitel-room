@@ -66,7 +66,7 @@ class ExploreTest {
         scroll("enroll");capture("xp-detail-2")
         open("materials");ui.onNodeWithTag("query").performTextInput("수학");ui.onNodeWithTag("search").performClick();capture("xp-results")
         ui.runOnUiThread{model().navigate(Screen.Home)}
-        ui.onNodeWithContentDescription("전체 메뉴").performClick();capture("xp-menu")
+        ui.onNodeWithTag("menu").performClick();capture("xp-menu")
         ui.onNodeWithTag("menu-설정").performScrollTo().performClick();capture("set-main")
         ui.onNodeWithTag("set-account").performScrollTo().performClick();ui.onNodeWithTag("account-school").performClick();capture("xp-profile")
         ui.onNodeWithTag("school-search").performTextInput("강서")

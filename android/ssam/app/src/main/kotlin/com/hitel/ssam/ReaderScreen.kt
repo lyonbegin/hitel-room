@@ -210,7 +210,7 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
     var view by remember{mutableStateOf(IntSize.Zero)}
     Column(Modifier.fillMaxSize().background(Color(0xFFE9ECEB)).testTag("reader")){
         Row(Modifier.fillMaxWidth().height(barHeight).background(Color.White).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            if(vm.window)IconButton({vm.leaveBook()},Modifier.testTag("back")){Icon(Icons.Outlined.Close,"교재 닫기")} else BackButton{vm.leaveBook()}
+            if(vm.window)IconButton({vm.leaveBook()},Modifier.testTag("book-close")){Icon(Icons.Outlined.Close,"교재 닫기")} else BackButton{vm.leaveBook()}
             Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable{contents=true}.semantics{contentDescription="목차와 쪽 이동"}){
                 Text(b.title,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Text("${r.page+1} / ${b.pages}쪽 · 목차",Modifier.testTag("place"),fontSize=12.sp,lineHeight=16.sp,color=gray)

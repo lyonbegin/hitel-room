@@ -69,7 +69,7 @@ class VillageTest {
         type("3을 옮겨요");ui.onNodeWithTag("send").performClick();ui.waitUntil(20000){!vm.busy&&vm.session.turns.size==4};ui.runOnIdle{assertNotNull(vm.reader.solving)};capture("vl-talk")
         // 교재는 대화 위의 창이다. 닫으면 하던 대화 그대로다
         ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window};Thread.sleep(2500);capture("vl-window");ui.onNodeWithTag("book-window").assertIsDisplayed()
-        ui.onNodeWithTag("back").performClick();ui.waitUntil(5000){vm.screen==Screen.Tutor};ui.runOnIdle{assertNotNull(vm.reader.solving);assertEquals(4,vm.session.turns.size)}
+        ui.onNodeWithTag("book-close").performClick();ui.waitUntil(5000){vm.screen==Screen.Tutor};ui.runOnIdle{assertNotNull(vm.reader.solving);assertEquals(4,vm.session.turns.size)}
         ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window&&vm.reader.focus!=null};ui.runOnUiThread{vm.reader.tap(Spot(0,0))};ui.waitForIdle();ui.onNodeWithTag("ask-here").performScrollTo().performClick()
         ui.waitUntil(20000){vm.screen==Screen.Tutor&&!vm.busy&&vm.session.turns.size==6};capture("vl-asked")
         // 틀리면 몬은 없고 쌤이 다른 질문을 한다
