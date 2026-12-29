@@ -333,6 +333,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         val m=ctx.resources.displayMetrics;val bar=service?.windows?.firstOrNull{it.type==AccessibilityWindowInfo.TYPE_SYSTEM&&Rect().also(it::getBoundsInScreen).let{r->r.top==0&&r.height()<m.density*60}}?.let{Rect().also(it::getBoundsInScreen).height()}?:(m.density*32).toInt()
         return touch(Path().apply{moveTo(if(right>=0)m.widthPixels-right*m.density else -right*m.density,bar+top*m.density)},80)
     }
+    suspend fun point(x:Float,y:Float)=touch(Path().apply{moveTo(x,y)},80)
     /** Moves the page up a little, with the finger starting at the height given. */
     suspend fun nudge(from:Float):Boolean {
         val m=ctx.resources.displayMetrics;val x=m.widthPixels/2f;val y=from.coerceIn(m.heightPixels*.45f,m.heightPixels*.8f)

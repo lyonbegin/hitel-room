@@ -32,6 +32,8 @@ data class StartTable(val app:String="",@SerializedName("package") val pkg:Strin
     /** From the first screen to the place where one logs in. */
     val enter:List<SkillMove> = emptyList(),
     /** Seen on the screen after [enter] when the owner is logged in. */
+    /** The page puts its hidden round buttons on top of each other: the last one takes the touch, the first is pressed on its word to the right. */
+    val stacked:Boolean=false,
     @SerializedName("in") val inside:List<StartKey> = emptyList(),
     val scenes:List<StartScene> = emptyList())
 
@@ -67,6 +69,10 @@ interface StartStage {
     suspend fun tap(node:UiNode):Boolean
     /** Touches the place itself, with nothing of SSAI over it. */
     suspend fun touch(node:UiNode):Boolean = tap(node)
+    /** Touches just to the right of it, where its word is. */
+    suspend fun beside(node:UiNode):Boolean = touch(node)
+    /** Whether two things are in the very same place, so that a touch cannot tell them apart. */
+    fun same(a:UiNode,b:UiNode):Boolean = false
     /** Says and shows [words], with a frame around [at]. [loud] is false when only the frame moves. */
     suspend fun tell(words:String,at:UiNode?=null,loud:Boolean=true)
     /** Null when nothing was chosen. */
@@ -214,11 +220,12 @@ object StartTalk {
         return (all.firstOrNull{it.first==me.carrier}?.second?:s.nodes.firstOrNull{"알뜰폰" in me.carrier&&it.tap&&Regex("알뜰폰( ?\\(?MVNO\\)?)?").matches(it.head)})?.takeIf{it.checked!=true}
     }
     private val man=words("남|남자|남성|male|man");private val woman=words("여|여자|여성|female|woman")
-    fun sex(s:Screen,me:MyInfo):UiNode? {
+    /** What to press, and the other one. */
+    fun sex(s:Screen,me:MyInfo):Pair<UiNode,UiNode>? {
         if(me.back.isEmpty()||s.nodes.none{it.edit&&field(s,it) in listOf(Field.BIRTH,Field.NAME)})return null
         fun one(r:Regex)=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&r.matches(it.head)}.singleOrNull()
         val m=one(man)?:return null;val w=one(woman)?:return null
-        return if(m.checked==true||w.checked==true)null else if(me.man)m else w
+        return if(m.checked==true||w.checked==true)null else if(me.man)m to w else w to m
     }
     /** Where a code goes: one box, or a box for every digit. */
     fun codeBoxes(s:Screen,size:Int):List<UiNode> {
@@ -360,7 +367,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         var open=""
         // Before anything is typed: the keyboard moves everything about.
         StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it))done+=t("통신사","phone company") else open=it.head}}
-        StartTalk.sex(s,me)?.let{if(tried.add("sex "+it.id+it.head)){if(press(it))done+=t("성별","sex")+" ‘"+it.head+"’" else open=it.head}}
+        StartTalk.sex(s,me)?.let{(it,other)->if(tried.add("sex "+it.id+it.head)){
+            val ok=if(!stage.same(it,other))press(it) else if(!table.stacked)false else if(it.n<other.n)stage.beside(it) else stage.touch(it)
+            if(ok){done+=t("성별","sex")+" ‘"+it.head+"’";stage.pause(400)} else open=it.head
+        }}
         if(open.isNotEmpty()){stage.tell(t("‘$open’은(는) 직접 눌러 주세요.","Please press “$open” yourself."));stage.pause(5000);return true}
         // Something was pressed: the boxes are looked up again on the next round.
         if(done.isEmpty())for((i,n) in s.nodes.filter{it.edit}.withIndex()){

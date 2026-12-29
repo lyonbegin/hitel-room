@@ -95,7 +95,10 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     override fun knocked()=inbox?.knocked()==true
     override suspend fun screen()=hands.screen()
     override suspend fun tap(node:UiNode)=hands.tap(node)
-    override suspend fun touch(node:UiNode):Boolean {
+    override suspend fun touch(node:UiNode)=touch(node,false)
+    override suspend fun beside(node:UiNode)=touch(node,true)
+    override fun same(a:UiNode,b:UiNode)=hands.bounds(a).let{it!=null&&it==hands.bounds(b)}
+    private suspend fun touch(node:UiNode,beside:Boolean):Boolean {
         bar.hide();delay(150)
         // The keyboard is put away and everything has to stand still, or the finger comes down on something else.
         if(hands.keyboard()>0){hands.back();delay(700)}
@@ -103,7 +106,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         repeat(5){
             val s=hands.screen();val n=(s.nodes.firstOrNull{it.label==node.label&&it.id==node.id&&it.tap}?:s.nodes.firstOrNull{it.label==node.label&&it.tap})?:return false
             val r=hands.bounds(n);val over=hands.cover(n,s.nodes)
-            if(r!=null&&over==null){delay(350);if(hands.bounds(n)==r)return hands.touch(n);return@repeat}
+            if(r!=null&&over==null){delay(350);if(hands.bounds(n)==r)return if(beside)hands.point(r.right+r.height()*.8f,r.exactCenterY()) else hands.touch(n);return@repeat}
             hands.nudge(over?.let{it.top-120f}?:9999f);delay(600)
         }
         return false

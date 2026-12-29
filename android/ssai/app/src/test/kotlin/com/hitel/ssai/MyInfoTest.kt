@@ -69,7 +69,7 @@ class MyInfoTest {
         assertEquals("알뜰폰",StartTalk.carrier(s(n("SKT",tap=true),n("KT",tap=true),n("LG U+",tap=true),n("알뜰폰",tap=true)),me)!!.label)
         assertNull(StartTalk.carrier(s(n("KT",tap=true),n("kt 요금제",tap=true)),me))
         val form=arrayOf(n("이름",edit=true,hint="이름"),n("남자",tap=true),n("여자",tap=true))
-        assertEquals("남자",StartTalk.sex(s(*form),me)!!.label);assertEquals("여자",StartTalk.sex(s(*form),me.copy(back="4"))!!.label);assertNull(StartTalk.sex(s(n("남자",tap=true),n("여자",tap=true)),me))
+        assertEquals("남자",StartTalk.sex(s(*form),me)!!.first.label);assertEquals("여자",StartTalk.sex(s(*form),me.copy(back="4"))!!.first.label);assertNull(StartTalk.sex(s(n("남자",tap=true),n("여자",tap=true)),me))
     }
     @Test fun `the code is found in a message`() {
         assertEquals("482913",CodeTalk.code("[알바몬] 인증번호 [482913]를 입력해 주세요."));assertEquals("0417",CodeTalk.code("[Web발신] 캐치테이블 인증번호는 0417 입니다. 문의 1588-1234"))
