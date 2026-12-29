@@ -142,6 +142,10 @@ class AppStartTest {
         assertEquals(listOf("chk0","chk1"),StartTalk.required(s).map{it.id})
         assertEquals("약관",StartTalk.guess(s,true,false)!!.name);assertTrue(StartTalk.guess(s,true,true)!!.name.startsWith("칸 NAME"))
     }
+    @Test fun `coming back to this app is not taken for a permission window`()=runBlocking {
+        val home=screen("com.kakao.taxi",n("w:home_tab_usage_notification",tap=true),n("w:home_tab_myinfo",tap=true))
+        val f=Fake(listOf(screen(StartTalk.OWN),home));assertEquals("됨",StartGuide(f,kakao).run().status);assertEquals(1,f.away);assertTrue(f.told.none{it.startsWith("휴대폰이 허락을")})
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})

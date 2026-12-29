@@ -95,6 +95,8 @@ data class StartHint(val say:String,val press:String="",val done:Boolean=false)
 
 /** What a screen is and what to say about it. */
 object StartTalk {
+    /** The owner has come back to this app in the middle of it, as opposed to a window that cannot be read. */
+    const val OWN="ssai:front"
     enum class Field(val ko:String,val en:String){
         CODE("인증번호가 오면 제가 넣을게요. 조금 기다려도 안 들어가면 문자로 온 숫자를 넣어 주세요.","I will fill in the code when it comes. If nothing happens, type it from the text message."),
         PASSWORD("비밀번호를 직접 넣어 주세요. 저는 보지 않아요.","Type the password yourself. I do not look at it."),
@@ -372,6 +374,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val s=stage.screen()
             val sig=s.signature
             if(sig!=shape){shape=sig;changed=now;since=now}
+            if(s.app==StartTalk.OWN){
+                if(now-since>1500&&step!="SSAI로 나옴"){step="SSAI로 나옴";trail+=step;stage.away(t(table.app+" 가입이 아직 끝나지 않았어요. 이어서 하려면 ‘돌아가기’를 누르세요.",table.app+" is not finished yet. Press Go back to go on."),table.pkg)}
+                stage.pause(600);continue
+            }
             if(s.nodes.isEmpty()){
                 // The phone keeps its own permission window from being read, so what it is can only be told in general.
                 if(now-since>1600&&s.app!=table.pkg)tell("허락 창",t("휴대폰이 허락을 묻는 창이 떴어요. 쓰는 데 필요하면 ‘허용’이나 ‘앱 사용 중에만 허용’을 누르세요. 알림은 싫으면 ‘허용 안함’을 눌러도 돼요.","Your phone is asking for permission. Press Allow, or While using the app. You may refuse notifications."),null)

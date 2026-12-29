@@ -215,7 +215,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
     }
     override suspend fun screen():Screen=withContext(Dispatchers.Default){read()}
     private fun read():Screen {
-        val top=root()?:return Screen(ctx.packageName,emptyList()).also{held=emptyList()}
+        val top=root()?:return Screen(if(service?.rootInActiveWindow?.packageName?.toString()==ctx.packageName)StartTalk.OWN else ctx.packageName,emptyList()).also{held=emptyList()}
         val nodes=ArrayList<UiNode>();val infos=ArrayList<AccessibilityNodeInfo>()
         // Some apps leave the text empty and put the words into the description.
         fun said(v:AccessibilityNodeInfo)=(v.text?.takeIf{it.isNotBlank()}?:v.contentDescription)?.toString()?.trim().orEmpty()
