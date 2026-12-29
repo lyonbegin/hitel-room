@@ -3,7 +3,8 @@ package com.hitel.ssam
 // 마을과 같은 모양의 부품: 얇은 글씨, 타일 그림, 육각 단추. 흰 칸이나 막대를 쓰지 않고 마을 위에 바로 놓는다
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.Text
@@ -75,7 +76,7 @@ private val hexa=GenericShape{s,_->val a=s.height*.32f;moveTo(a,0f);lineTo(s.wid
 /** 마을 위에 덮이는 화면. 뒤의 마을이 비쳐 보인다 */
 @Composable internal fun MoPage(title:String,close:()->Unit,tag:String="mo",exit:String="마을로 돌아가기",foot:@Composable ColumnScope.()->Unit={},body:@Composable ColumnScope.()->Unit){
     BackHandler{close()}
-    Column(Modifier.fillMaxSize().background(moNight).clickable(remember{MutableInteractionSource()},null){}.safeDrawingPadding().testTag(tag),horizontalAlignment=Alignment.CenterHorizontally){
+    Column(Modifier.fillMaxSize().background(moNight).pointerInput(Unit){detectTapGestures{}}.safeDrawingPadding().testTag(tag),horizontalAlignment=Alignment.CenterHorizontally){
         Column(Modifier.weight(1f).widthIn(max=520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=24.dp),horizontalAlignment=Alignment.CenterHorizontally){
             Mo(title,28,modifier=Modifier.padding(top=34.dp,bottom=22.dp).semantics{heading()},align=TextAlign.Center,wide=if(title.length<=6).18f else 0f)
             body();Spacer(Modifier.height(20.dp))
