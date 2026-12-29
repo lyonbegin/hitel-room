@@ -1,6 +1,6 @@
 package com.hitel.ssam
 
-// 강의 중에 몬을 만나는 길: 책의 문제 옆에서 기다리는 몬, 따로 하는 채점, 자기 말로 설명하기, 오늘 수업 마치기
+// 문제를 풀어 몬을 만나는 길: 문제 옆에서 기다리는 몬, 따로 하는 채점, 맞히면 셋 가운데 하나 고르기, 자기 말로 설명하기, 오늘 수업 마치기
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import java.io.File
@@ -36,27 +36,26 @@ fun TutorModel.lessonNow():Pair<Enrollment,Day>?{
     val row=book.classes.find{it.course.id==s.courseId}?:return null
     return row.days.find{it.thread==s.id}?.let{row to it}
 }
-/** 이 대화의 하트 셈에 쓰는 수업 번호. 자유 질문이면 비어 있다 */
+/** 오늘 수업의 대화 번호. 자유 질문이면 비어 있다 */
 val TutorModel.lessonKey get()=lessonNow()?.second?.thread.orEmpty()
-private fun TutorModel.costs()=injected==null&&Ai.kind==AiKind.BASE
-/** 하트가 모자라 물을 수 없는 까닭. 내 API 키를 쓰거나 수업을 고르는 상담이면 하트를 쓰지 않는다 */
+private fun TutorModel.costs()=injected==null||meter
+const val NO_POWER="배터리가 다 됐어요"
+/** 배터리가 없어 물을 수 없는 까닭. 수업을 고르는 상담에는 배터리를 쓰지 않는다 */
 fun TutorModel.heartGate(planning:Boolean=false):String=when{
-    !costs()||planning||Town.book.canAsk(lessonKey)->""
-    lessonKey.isNotEmpty()->"하트가 없어서 오늘 수업을 열 수 없어요. 마을의 세금이 모이면 하트가 생겨요."
-    else->"하트가 없어요. 하트 1개로 자유 질문을 ${TownBook.FREE}번 할 수 있어요. 마을의 세금이 모이면 하트가 생겨요."
+    !costs()||planning||Town.book.canAsk()->""
+    else->"$NO_POWER. 몬들이 낸 세금을 배터리 팩으로 바꿔 주세요."
 }
 /** 답을 받았을 때만 부른다 */
-fun TutorModel.heartPaid(planning:Boolean=false,key:String=lessonKey,name:String=session.name){if(costs()&&!planning)Town.change{it.paid(key,name)}}
+fun TutorModel.heartPaid(planning:Boolean=false){if(costs()&&!planning)Town.change{it.use()}}
 
 // ---- 쪽의 문제와 몬
 fun Reader.chances(vm:TutorModel,page:Int):List<Chance>{
-    val (row,day)=vm.lessonNow()?:return emptyList()
+    val (row,_)=vm.lessonNow()?:return emptyList()
     val code=code?:return emptyList();val b=book?:return emptyList()
     if(row.bookId!=b.id)return emptyList()
     val town=Town.book
-    val all=RemakeText.problems(phrasesNow(page).map{it.text}).map{r->val k="$code|$page|${r.first}";Chance(k,page,r.first,r.last,back=town.missed.any{it.key==k&&it.day<today()},done=k in town.solved)}
-    val seats=all.filter{!it.done}.sortedBy{!it.back}.take(town.left(day.thread)).map{it.key}.toSet()
-    return all.map{if(it.key in seats)it.copy(kind=town.seats[it.key]?:town.seat(it.key)) else it}
+    return RemakeText.problems(phrasesNow(page).map{it.text}).map{r->val k="$code|$page|${r.first}";Chance(k,page,r.first,r.last,back=town.missed.any{it.key==k&&it.day<today()},done=k in town.solved)}
+        .map{if(it.done)it else it.copy(kind=TownBook.picks(it.key)[0].kind)}
 }
 fun Reader.chanceAt(vm:TutorModel,s:Spot?)=s?.let{x->chances(vm,x.page).find{x.at in it.at..it.end}}
 
@@ -73,7 +72,7 @@ internal suspend fun Reader.photoOf(vm:TutorModel,c:Chance):String?{
     return withContext(Dispatchers.IO){runCatching{f.writeBytes(bytes);name}.getOrNull()}
 }
 
-/** 답 내기: 대화와 따로 채점하고, 맞으면 몬이 마을로 간다 */
+/** 답 내기: 대화와 따로 채점하고, 맞으면 몬 셋 가운데 하나를 고른다. 틀리면 쌤이 다른 질문으로 다시 묻는다 */
 fun Reader.hand(vm:TutorModel,c:Chance,answer:String){
     if(grading||vm.busy||answer.isBlank())return
     val (row,day)=vm.lessonNow()?:return
@@ -81,25 +80,34 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String){
     val b=book?:return;val text=phrasesNow(c.page).subList(c.at,(c.end+1).coerceAtMost(phrasesNow(c.page).size)).joinToString("\n"){it.text}
     grading=true
     vm.viewModelScope.launch{
+        var again=false
         try{
             val v=vm.judge(Grader.solve(text.take(4000),answer.trim().take(1500)),photoOf(vm,c))
-            vm.heartPaid(key=day.thread,name=row.course.name)
+            vm.heartPaid()
             if(v.ok){
-                val had=Town.book.mons.size
-                Town.change{t->val p=t.pass(c.key);if(p.left(day.thread)>0)p.meet(Mon(village=row.course.id,key=c.key,how=if(c.back)"다시 풀기" else "문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160))) else p}
-                val mon=Town.book.mons.takeIf{it.size>had}?.last()
+                Town.change{t->val p=t.pass(c.key);p.win(MonOffer(key=c.key,village=row.course.id,how=if(c.back)"다시 풀기" else "문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}
                 vm.step(row.course.id,day.thread,v.why)
-                met=mon;solving=null
-                say((mon?.let{"맞았어요! ${monName(it.kind)}${josa(monName(it.kind))} '${row.course.name}' 마을로 가요."}?:"맞았어요!")+(if(v.why.isNotEmpty())" "+v.why else "")+vm.lessonHint())
+                met=null;solving=null;vm.pickOpen=Town.book.offers.any{it.key==c.key}
+                say("맞았어요!"+(if(v.why.isNotEmpty())" "+v.why else "")+vm.lessonHint())
             }else{
                 Town.change{it.fail(Missed(c.key,row.course.id,b.id,c.page,c.at,text.take(160)))}
-                note=v.why.ifEmpty{"아직 아니에요. 힌트를 보고 다시 풀어 볼까요?"}
+                note=v.why.ifEmpty{"아직 아니에요. 쌤의 질문을 따라 다시 풀어 볼까요?"};again=row.guide?.lead==true
             }
         }catch(e:CancellationException){throw e}
         catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요."}
         finally{grading=false}
+        if(again&&solving?.key==c.key)ask("제 답은 '${answer.trim().take(80)}'인데 아니래요. 다른 질문으로 도와주세요.")
     }
 }
+/** 고른 몬이 마을로 간다 */
+fun TutorModel.takeMon(key:String,n:Int,village:String){
+    val had=Town.book.mons.size;Town.change{it.take(key,n,village)}
+    val m=Town.book.mons.takeIf{it.size>had}?.last()
+    pickOpen=Town.book.offers.isNotEmpty()&&screen!=Screen.Reader
+    if(m!=null&&screen==Screen.Reader){reader.say("${monName(m.kind)}${josa(monName(m.kind))} '${Town.name(m.village)}' 마을로 가요. ${traits[m.trait]}${eul(traits[m.trait])} 잘해요."+lessonHint());reader.met=m}
+    else if(m==null)notice="이 몬은 자리가 없어 데려오지 못했어요. 다른 몬을 골라 주세요."
+}
+fun eul(s:String)=if(josa(s)=="이")"을" else "를"
 fun josa(s:String)=if(s.lastOrNull()?.let{it in '가'..'힣'&&(it-'가')%28!=0}==true)"이" else "가"
 private fun TutorModel.lessonHint():String{
     val d=lessonNow()?.second?:return ""
@@ -128,15 +136,13 @@ fun TutorModel.explain(answer:String,done:(String,Boolean)->Unit){
     viewModelScope.launch{
         try{
             val v=judge(Grader.explain(d.goal,(page+"\n"+talk).trim(),answer.trim().take(2000)),null)
-            heartPaid(key=d.thread,name=row.course.name)
+            heartPaid()
             if(!v.ok){done(v.why.ifEmpty{"조금만 더 자세히 말해 볼까요?"},false);return@launch}
-            val had=Town.book.mons.size
-            Town.change{t->val p=t.pass("say|${d.thread}");if(p.left(d.thread)>0)p.meet(Mon(village=row.course.id,key="say|${d.thread}",how="설명하기",lesson=d.thread,page=-1,quote=d.goal)) else p}
+            Town.change{it.pass("say|${d.thread}")}
             val now=book.classes.find{it.course.id==row.course.id}?.days?.find{it.thread==d.thread}?:d
             val full=now.report.progress>=now.quantity
             if(!now.done&&full)updateDay(row.course.id,now.copy(report=now.report.copy(status="met",required=true,understood=true,feedback=v.why.ifEmpty{"배운 것을 스스로 설명했어요."},question="")))
-            val mon=Town.book.mons.takeIf{it.size>had}?.last()
-            done((mon?.let{"${monName(it.kind)}${josa(monName(it.kind))} 마을로 가요. "}.orEmpty())+v.why+(if(!full&&!now.done)" 남은 문제를 풀면 오늘 수업이 끝나요." else ""),true)
+            done(v.why.ifEmpty{"잘 설명했어요."}+(if(!full&&!now.done)" 남은 문제를 풀면 오늘 수업이 끝나요." else ""),true)
             finishIfDone(row.course.id,d.thread)
         }catch(e:CancellationException){throw e}
         catch(e:Exception){done(if(e is TutorError)e.message.orEmpty() else "확인하지 못했어요. 인터넷 연결을 확인해 주세요.",false)}
@@ -151,10 +157,10 @@ fun TutorModel.finishIfDone(course:String,thread:String){
 
 // ---- 수업과 책 잇기
 val TutorModel.lessonBook get()=lessonNow()?.first?.bookId?.let{id->reader.books.find{it.id==id}}
-fun TutorModel.bind(course:String,b:MyBook,page:Int=b.page){updateClass(course){it.copy(bookId=b.id,bookPage=page,plan=it.plan.copy(book=it.plan.book.ifEmpty{b.title}))}}
-/** 이 책으로 새 수업(마을)을 만든다 */
-fun TutorModel.newClass(b:MyBook,subject:String,count:Int):Enrollment{
-    val id="book-"+(reader.code?.takeIf{reader.book?.id==b.id}?:b.id).take(16)
+fun TutorModel.bind(course:String,b:MyBook,page:Int=b.page){updateClass(course){it.copy(course=if(course.startsWith("book-"))it.course else it.course.copy(name=b.title),bookId=b.id,bookPage=page,plan=it.plan.copy(book=it.plan.book.ifEmpty{b.title}))}}
+/** 이 교재로 새 마을을 만든다. 같은 교재면 어느 폰에서나 같은 번호가 된다 */
+suspend fun TutorModel.newClass(b:MyBook,subject:String,count:Int):Enrollment{
+    val id="book-"+reader.codeOf(b).take(16)
     book.classes.find{it.course.id==id}?.let{bind(id,b);return it}
     val row=Enrollment(Course(id,b.title,"공통·미지정",0,subject,listOf("문제집"),b.title,listOf(b.title)),Plan(subject=subject,goal="문제집",title=b.title,quantity=count,book=b.title,confirmed=true),bookId=b.id,bookPage=b.page)
     addClass(row);return row

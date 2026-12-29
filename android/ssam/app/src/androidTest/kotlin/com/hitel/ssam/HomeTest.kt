@@ -82,6 +82,6 @@ class HomeTest {
         ui.onNodeWithTag("lh4").performScrollTo().performClick();ui.onNodeWithTag("library-add").assertExists();capture("lh-library")
         ui.onNodeWithTag("lh2").performScrollTo().performClick();capture("lh-myplan")
         ui.onNodeWithTag("nav1").performClick();ui.runOnUiThread{ui.activity.model.page("new-village")}
-        scroll("추천 기준");ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
+        ui.onNodeWithTag("home").performScrollToNode(hasText("수학"));ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
     }
 }

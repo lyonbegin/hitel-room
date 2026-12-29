@@ -187,7 +187,8 @@ private object ExamCovers{
         item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){ExamCover(no,210.dp,290.dp)}}
         item{Column(Modifier.padding(top=18.dp,bottom=16.dp)){Para(p.time,22,30,700);Muted13(listOf(p.school,p.about).filter{it.isNotEmpty()}.joinToString(" · "))}}
         if(x.problem.isNotEmpty())item{Trouble(x){vm.keepExam(p)}}
-        item{if(have!=null)Btn("시험지 풀기",Modifier.fillMaxWidth().testTag("exam-open")){vm.openBook(BookCard(have.id,have.page+1))}
+        if(have!=null)item{Btn(if(vm.book.classes.any{it.bookId==have.id})"이 족보의 마을로 가기" else "이 족보로 마을 만들기",Modifier.fillMaxWidth().testTag("exam-raise")){vm.pickedBook(have)};Spacer(Modifier.height(8.dp))}
+        item{if(have!=null)Btn("시험지 풀기",Modifier.fillMaxWidth().testTag("exam-open"),kind="light"){vm.openBook(BookCard(have.id,have.page+1))}
             else Btn(if(now?.first==no)"받는 중 ${now.second}%" else "내 서재에 넣기",Modifier.fillMaxWidth().testTag("exam-keep"),enabled=now==null){x.problem="";vm.keepExam(p)}}
         if(have!=null)item{Muted13("내 서재의 족보에 있어요.",Modifier.padding(top=10.dp))}
         if(more.isNotEmpty()){item{Para("같은 과목 다른 시험",18,26,700,modifier=Modifier.padding(top=28.dp))};items(more,key={it.no}){PaperLine(vm,it)}}

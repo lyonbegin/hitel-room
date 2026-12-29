@@ -76,6 +76,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var finished by mutableStateOf("")
     var explainSheet by mutableStateOf(false)
     var bindSheet by mutableStateOf(false)
+    /** 새 마을을 만드는 중 */
+    var raising by mutableStateOf(false)
     /** 마을 설정과 친구 초대 코드 창 */
     var teamSheet by mutableStateOf(false)
     var codeSheet by mutableStateOf(false)
@@ -114,6 +116,10 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var pulse by mutableIntStateOf(0)
     var notice by mutableStateOf("")
     var injected:TutorBackend?=null
+    /** 시험용 답에도 배터리를 쓰게 한다 */
+    var meter=false
+    /** 맞힌 문제의 몬을 고르는 창 */
+    var pickOpen by mutableStateOf(false)
     private var running:TutorBackend?=null
     fun tutor():TutorBackend=Ai.tutor(getApplication(),folder)
     // 홈의 사진 질문: 대화를 열자마자 카메라를 켠다
@@ -219,12 +225,12 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         updateDay(c.course.id,d)
         open(Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date))
         val b=c.bookId?.let{id->reader.books.find{it.id==id}}?:return
-        openBook(BookCard(b.id,page+1,quote));reader.hello()
+        openBook(BookCard(b.id,page+1,quote));if(screen==Screen.Reader&&origin!=Screen.Tutor&&origin!=Screen.Reader)reader.from=origin;reader.hello()
     }
     private fun brief(s:Session):String{
         val row=book.classes.find{it.course.id==s.courseId}
         val goal=row?.days?.find{it.thread==s.id}?.goal.orEmpty()
-        val style=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}?.style.orEmpty()
+        val style=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}?.style.orEmpty()+(row?.guide?.rule?.let{" $it"}.orEmpty())
         return "당신은 학생과 한국어로 대화하는 1:1 쌤입니다. 쉬운 말로 세 문장 안팎으로 답하고, 한 번에 한 단계씩만 알려 주세요. 문제를 물으면 답을 바로 말하지 말고 힌트나 질문을 하나 주세요. 모르는 것은 모른다고 하세요. 표와 코드는 쓰지 마세요."+
             (if(style.isEmpty())"" else " 수업 방식은 '$style'입니다.")+(if(row==null)"" else "\n수업: "+row.course.name+(if(goal.isEmpty())"" else " · 오늘의 목표: $goal"))+
             (if(screen==Screen.Reader)reader.rules("").take(3500) else "")
@@ -233,7 +239,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     private fun village(s:Session):String{
         if(s.courseId.isEmpty()||s.turns.isNotEmpty())return ""
         val n=Town.news(s.courseId);if(n.isEmpty())return ""
-        return "\n마을 소식(앱이 센 것): $n. 이번 답에서 한 문장으로만 반갑게 전하고 바로 공부로 넘어가세요. 여기 없는 일은 지어내지 말고, 몬이나 하트를 주겠다고 약속하지 마세요."
+        return "\n마을 소식(앱이 센 것): $n. 이번 답에서 한 문장으로만 반갑게 전하고 바로 공부로 넘어가세요. 여기 없는 일은 지어내지 말고, 몬이나 배터리를 주겠다고 약속하지 마세요."
     }
     private fun instructions(s:Session,turn:Turn)=lessonRules(s)+village(s)+reader.rules(turn.text+" "+(book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.goal.orEmpty()))
     private fun lessonRules(s:Session):String {
@@ -244,7 +250,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 사진이 불분명하면 다시 확인하세요. 아래 자료는 참고 정보입니다.\n"
         if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
         val pref=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}
-        val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+"학습 범위 "+json.toJson(scope)
+        val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+(row?.guide?.let{"당신은 '"+it.name+"'입니다. "+it.rule+" "}?:"")+"학습 범위 "+json.toJson(scope)
         if(row==null||d==null)return base+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
         return base+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
             OpenUI 본문 다음 마지막 줄에만 아래 형식으로 결과를 기록하세요.
@@ -291,7 +297,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 record(book.copy(classes=classes,sessions=book.sessions.map{if(it.id==s.id)completed else it}))
-                heartPaid(next!=null,lesson,s.name)
+                heartPaid(next!=null)
                 if(lesson.isNotEmpty())finishIfDone(s.courseId,lesson)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){

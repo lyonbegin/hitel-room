@@ -43,18 +43,19 @@ class MainActivity:ComponentActivity(){
         Cloud.init(this)
         // 앱이 꺼지기 전에 맡겨 둔 새 책 만들기를 이어 간다
         Remake.wake(this)
-        Village.attach(this,model);model.settle()
+        Village.attach(this,model);model.settle();Belong.load(this);Start.load(this,Town.book.villages.isEmpty()&&model.book.classes.isEmpty())
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){
                 BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else if(vm.screen==Screen.Reader)vm.leaveBook() else vm.navigate(if(vm.screen==Screen.Tutor)vm.origin else Screen.Home)}
                 Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                     val tutor=vm.screen==Screen.Tutor
-                    if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}
+                    if(!Start.done)Box(Modifier.widthIn(max=520.dp).fillMaxSize()){StartFlow(vm)}
+                    else if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}
                     else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
                         if(tutor)key(vm.session.id){Tutor(vm)}
                         else {
-                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else if(Town.book.villages.isEmpty())Home(vm) else World(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
+                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else if(Town.book.villages.isEmpty())FirstHome(vm) else World(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
                             if(vm.screen!=Screen.Missions||!Cloud.on("mission"))WeekNav(vm)
                         }
                     }

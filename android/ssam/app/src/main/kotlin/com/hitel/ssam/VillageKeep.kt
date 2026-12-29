@@ -49,7 +49,7 @@ class VillageKeep:Service(){
         val open=PendingIntent.getActivity(this,3,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
         val stop=PendingIntent.getService(this,4,Intent(this,VillageKeep::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_compass).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
-            .setContentTitle(Town.name(Village.course).ifEmpty{"나의 세계"}+" 마을이 살고 있어요").setContentText(Village.rest.ifEmpty{"몬들이 스스로 벌고 짓고 있어요. 내 하트 ${Town.book.hearts}개"})
+            .setContentTitle(Town.name(Village.course).ifEmpty{"나의 세계"}+" 마을이 살고 있어요").setContentText(Village.rest.ifEmpty{"몬들이 스스로 벌고 짓고 있어요. 배터리 ${Town.book.charge}%, 여분 팩 ${Town.book.hearts}개"})
             .addAction(Notification.Action.Builder(null,"그만 돌기",stop).build()).build()
     }
     override fun onDestroy(){on=false;scope.cancel();runCatching{wake?.release()};super.onDestroy()}

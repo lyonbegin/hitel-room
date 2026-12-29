@@ -1,6 +1,6 @@
 package com.hitel.ssam
 
-// 마을 화면. 게임은 assets/village의 웹 화면 하나이고, 여기서 저장, 하트, 몬의 물음을 앱과 잇는다.
+// 마을 화면. 게임은 assets/village의 웹 화면 하나이고, 여기서 저장, 세금, 몬의 물음을 앱과 잇는다.
 // 다른 화면을 보는 동안에도 그림만 쉬고 마을은 계속 산다. 앱을 내리면 멈춘다
 import android.annotation.SuppressLint
 import android.content.Context
@@ -82,9 +82,9 @@ object Village {
         val b=Town.book
         val s=TownCloud.shares.find{it.id==world}
         if(world.isNotEmpty()&&s==null)return
-        val d=if(s!=null)mapOf("hearts" to b.hearts,"villages" to listOf(mapOf("id" to s.id,"name" to s.name)),"mons" to s.mons.map{mapOf("id" to it.id,"kind" to it.kind,"village" to s.id,"key" to if(it.open)it.id else "")},"lands" to s.lands.map{mapOf("id" to it,"village" to s.id)})
-            else{val own=b.villages.filter{it.share.isEmpty()};val ids=own.map{it.id}.toSet();mapOf("hearts" to b.hearts,"villages" to own.map{mapOf("id" to it.id,"name" to it.name)},
-                "mons" to b.mons.filter{it.village in ids}.map{mapOf("id" to it.id,"kind" to it.kind,"village" to it.village,"key" to if(it.page>=0&&it.book.isNotEmpty())it.id else "")},"lands" to b.lands.filter{it.village in ids})}
+        val d=if(s!=null)mapOf("hearts" to b.coins,"villages" to listOf(mapOf("id" to s.id,"name" to s.name)),"mons" to s.mons.map{mapOf("id" to it.id,"kind" to it.kind,"trait" to traitOf(it.trait,it.id),"village" to s.id,"key" to if(it.open)it.id else "")},"lands" to s.lands.map{mapOf("id" to it,"village" to s.id)})
+            else{val own=b.villages.filter{it.share.isEmpty()};val ids=own.map{it.id}.toSet();mapOf("hearts" to b.coins,"villages" to own.map{mapOf("id" to it.id,"name" to it.name)},
+                "mons" to b.mons.filter{it.village in ids}.map{mapOf("id" to it.id,"kind" to it.kind,"trait" to traitOf(it.trait,it.id),"village" to it.village,"key" to if(it.page>=0&&it.book.isNotEmpty())it.id else "")},"lands" to b.lands.filter{it.village in ids})}
         run("G9.sync("+json.toJson(d)+")")
     }
     /** 수업의 마을을 보여 준다. 함께하는 마을이면 그 세계로 옮긴다 */
@@ -108,7 +108,7 @@ object Village {
     var keep by mutableStateOf(false)
         private set
     fun keepOn(on:Boolean){keep=on;app.getSharedPreferences("ssam_village",0).edit().putBoolean("keep",on).apply()}
-    fun loadKeep(c:Context){keep=c.getSharedPreferences("ssam_village",0).getBoolean("keep",false)}
+    fun loadKeep(c:Context){keep=c.getSharedPreferences("ssam_village",0).getBoolean("keep",false);dev=c.getSharedPreferences("ssam_village",0).getBoolean("dev",false)}
     /** 화면 없이 마을을 돌린다. 홈을 열지 않고 앱을 닫았어도 여기서 연다 */
     fun alone(){dark=true;if(web==null){view(app);shown=false};if(ready){run("G9.hide(1)");wake()};pulse();Team.start()}
     fun awake(){if(!::app.isInitialized)return;dark=false;VillageKeep.stop(app);if(web==null)return;Team.start();web?.onResume();if(ready){run(if(shown)"G9.hide(0)" else "G9.hide(1)");wake();pulse()}}
@@ -120,7 +120,7 @@ object Village {
             while(isActive){
                 if(ready){
                     if(!shown||dark)run("G9.beat()")
-                    if(n++%20==0){wake();news()}
+                    if(n%4==0)count();if(n++%20==0){wake();news()}
                 }
                 delay(if(shown&&!dark)1000 else 500)
             }
@@ -130,6 +130,16 @@ object Village {
         val o=runCatching{com.google.gson.JsonParser.parseString(json.fromJson(raw,String::class.java)).asJsonObject}.getOrNull()?:return@run
         Town.notes[v.id]=listOf("마을 ${o["day"].asInt}일째",o["places"].asString.takeIf{it.isNotEmpty()}?.let{"지은 것은 $it"},"모인 세금 ${o["tax"].asInt}").filterNotNull().joinToString(", ")
     }}
+    /** 지금 세계의 마을 은행에 모인 세금 */
+    var purse by mutableIntStateOf(0)
+        private set
+    private fun count()=run("G9.purse()"){purse=it.toDoubleOrNull()?.toInt()?:0}
+    /** 기다리던 세금과 마을 은행의 세금을 모두 걷는다 */
+    fun collect(){Town.change{it.gather()};if(ready)run("G9.collect()"){count()}}
+    /** 개발할 때 보던 표와 기록 단추 */
+    var dev by mutableStateOf(false)
+        private set
+    fun devOn(on:Boolean){dev=on;app.getSharedPreferences("ssam_village",0).edit().putBoolean("dev",on).apply();if(ready)run("G9.dev(${if(on)1 else 0})")}
     /** 두뇌를 켜거나 끈다. Gemma가 없으면 마을도 멈춘다 */
     fun wake(){
         if(!ready)return
@@ -141,7 +151,7 @@ object Village {
     }
     /** 뒤로 가기: 마을 안에서 연 창부터 닫는다 */
     fun back(done:(Boolean)->Unit){if(web==null||!ready){done(false);return};run("G9.shutAll()"){done(it=="1")}}
-    fun close(){beat?.cancel();beat=null;VillageMind.stop();ready=false;life++;at="";rest="";val w=web;web=null;w?.let{(it.parent as? ViewGroup)?.removeView(it);it.destroy()}}
+    fun close(){beat?.cancel();beat=null;VillageMind.stop();ready=false;life++;at="";rest="";purse=0;val w=web;web=null;w?.let{(it.parent as? ViewGroup)?.removeView(it);it.destroy()}}
     /** 다른 계정으로 바꾸기 전에: 저장을 마치고 닫는다 */
     fun leave(){Team.leave();vm=null;close();world=""}
     internal fun play(on:Boolean){run("G9.watch(${if(on)0 else 1})");if(!on)VillageMind.stop();wake()}
@@ -152,7 +162,7 @@ object Village {
         @JavascriptInterface fun load():String=runCatching{file(app).takeIf{it.exists()}?.readText()}.getOrNull().orEmpty()
         @JavascriptInterface fun save(t:String){if(!live||t.length<20||hold||world.isNotEmpty()&&!Team.run)return;synchronized(Village){runCatching{val f=file(app);val n=File(f.path+".new");n.writeText(t);if(!n.renameTo(f)){f.delete();n.renameTo(f)}}.onFailure{android.util.Log.w("SSAM","village save",it)}}}
         @JavascriptInterface fun lost(why:String){if(world.isNotEmpty()){Team.forget(world);return};runCatching{file(app).copyTo(File(app.filesDir,"village/broken.json"),true)};main{problem="저장한 마을을 읽지 못해 몬들을 새 땅에 다시 놓았어요. ($why)"}}
-        @JavascriptInterface fun ready()=main{ready=true;sync();if(want.isNotEmpty())see(want);Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
+        @JavascriptInterface fun ready()=main{ready=true;sync();if(dev)run("G9.dev(1)");if(want.isNotEmpty())see(want);Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
         @JavascriptInterface fun halt(why:String)=main{rest=why.ifEmpty{"Gemma가 멈췄어요."}}
         @JavascriptInterface fun hearts()=main{heartSheet=true}
         @JavascriptInterface fun open()=main{vm?.page("new-village")}

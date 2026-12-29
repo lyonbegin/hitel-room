@@ -48,14 +48,14 @@ class TeamTest {
         ui.runOnUiThread{People.adopt(app,me.id);Cloud.settle(me,key);vm.injected=object:TutorBackend{override fun respond(query:Request,emit:(String)->Unit)=Output("",null)}
             vm.addClass(Enrollment(Course("math-1","중2 수학","중등",2,"수학",listOf("개념"),"일차함수",emptyList()),Plan(subject="수학",title="중2 수학",quantity=3,confirmed=true)));vm.navigate(Screen.Home)}
         until(60000,"마을 열기"){Village.ready};until(20000,"장부 올리기"){Town.book.rows.any{it.id=="gift"}&&TownCloud.problem.isEmpty()}
-        ui.runOnIdle{assertEquals(1,Town.book.mons.size);assertEquals(3,Town.book.hearts)}
+        ui.runOnIdle{assertEquals(1,Town.book.mons.size);assertEquals(TownBook.GIFT,Town.book.hearts);assertEquals(100,Town.book.charge)}
         until(120000,"혼자 돌기"){VillageMind.count>=2}
         // 마을을 친구에게 연다
         ui.onNodeWithTag("team").performClick();capture("tm-sheet");ui.onNodeWithTag("team-open").performScrollTo().performClick()
         until(40000,"친구에게 열기"){TownCloud.shares.size==1&&Village.world.isNotEmpty()};until(60000,"함께하는 마을 움직이기"){Village.ready&&Team.run}
         capture("tm-code");val code=TownCloud.shares[0].code;val id=TownCloud.shares[0].id;ui.runOnUiThread{vm.teamSheet=false}
         val pal=Phone("친구","pal");pal.ask("POST","/v1/share/join",mapOf("code" to code));until(60000,"처음 저장"){Thread.sleep(700);pal.ask("POST","/v1/share/beat",mapOf("id" to id,"can" to false)).get("rev").asInt>=1}
-        pal.ask("POST","/v1/town",mapOf("events" to listOf(mapOf("t" to "mon","eid" to "p1","id" to "pal-1","village" to "math-1","kind" to 3,"key" to "first|math-1","how" to "첫 몬"))))
+        pal.ask("POST","/v1/town",mapOf("events" to listOf(mapOf("t" to "mon","eid" to "p1","id" to "pal-1","village" to "math-1","kind" to 3,"trait" to 2,"key" to "first|math-1","how" to "첫 몬"))))
         until(30000,"친구의 몬이 옴"){TownCloud.shares[0].let{it.members.size==2&&it.mons.size==2}}
         assertFalse(pal.ask("POST","/v1/share/beat",mapOf("id" to id,"can" to true)).get("run").asBoolean)
         val seen=VillageMind.count;until(120000,"둘의 몬이 움직임"){VillageMind.count>seen+1};capture("tm-world")
@@ -67,8 +67,8 @@ class TeamTest {
         var got:JsonObject?=null;until(30000,"친구가 이어받기"){Thread.sleep(700);got=pal.ask("POST","/v1/share/beat",mapOf("id" to id,"can" to true));got!!.get("run").asBoolean}
         val rev=got!!.get("rev").asInt;val save=pal.ask("GET","/v1/share/save?id=$id").get("save").asString;assertEquals(rev+1,pal.ask("POST","/v1/share/save",mapOf("id" to id,"rev" to rev,"save" to save)).get("rev").asInt)
         ui.runOnUiThread{Village.awake()};until(30000,"친구의 폰을 보기"){!Team.run&&"친구의 폰" in Team.note};capture("tm-watch")
-        val before=Town.book.hearts
-        pal.ask("POST","/v1/town",mapOf("events" to listOf(mapOf("t" to "tax","eid" to "p2","village" to id,"id" to "x1","n" to 2))));until(40000,"하트 나누기"){Town.book.hearts==before+1}
+        val before=Town.book.coins
+        pal.ask("POST","/v1/town",mapOf("events" to listOf(mapOf("t" to "tax","eid" to "p2","village" to id,"id" to "x1","n" to 2))));until(40000,"세금 나누기"){Town.book.coins==before+1}
         pal.ask("POST","/v1/share/beat",mapOf("id" to id,"can" to false));until(40000,"다시 이어받기"){Team.run};ui.runOnIdle{assertEquals("",Village.problem)}
         // 나가면 내 몬은 내 마을로 돌아온다
         ui.onNodeWithTag("team").performClick();capture("tm-friends");ui.onNodeWithTag("team-leave").performScrollTo().performClick();ui.onNodeWithTag("sure-go").performClick()

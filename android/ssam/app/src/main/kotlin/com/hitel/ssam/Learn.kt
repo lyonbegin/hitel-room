@@ -393,7 +393,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
         }
         rows.filter{it.key==arg}.forEach{TaskCard(it)}
         LCard{
-            H3("쌤의 수업 방식");Muted(pref.style)
+            H3("쌤의 수업 방식");Muted((e.guide?.let{it.name+" · "}?:"")+pref.style);LLink("쌤 바꾸기 ›"){vm.page("coach-of:"+arg)}
             H3("쌤이 파악한 실력");Muted("답변을 바탕으로 확인 중이에요.")
             H3("쌤이 기억하는 내용");Muted(last?.feedback?:"첫 수업을 마치면 확인한 내용을 여기에 남겨요.")
             LLine("복습이 필요한 목표","${mine.count{it.review}}개");LLine("최근 수업 완료","${mine.count{it.done}}건")

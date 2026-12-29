@@ -55,9 +55,21 @@ private val warnInk=Color(0xFFAC2835)
     onClasses={vm.openClasses(it)},onNav={WeekNav(vm)},onMenu={vm.explore.menu=true},startGroup=vm.missionGroup,startPage=vm.missionPage,vm=vm,top={
         MissionCloud.helping.forEach{h->Row(Modifier.fillMaxWidth().padding(bottom=10.dp).clip(RoundedCornerShape(8.dp)).background(webTint).clickable{who=h.id}.testTag("help").padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Word("${h.student} 학생 응원하기",15,22,700);Sub(helpLine(h),0)};Glyph("chev",webAccent,17.dp)}}
+        WeekCard(vm)
         Box(Modifier.padding(bottom=10.dp).testTag("parent-code")){LinkText(if(MissionCloud.helping.isEmpty())"부모님이신가요? 초대 코드 넣기 ›" else "다른 학생 초대 코드 넣기 ›"){if(Cloud.signedIn)asking=true else vm.loginSheet=true}}
     })
     if(asking)CodeSheet("학생이 보낸 초대 코드","학생의 용돈미션 화면에 있는 8자리 코드예요. 부모님 계정으로 로그인한 폰에서 넣어 주세요.",{asking=false}){c->if(MissionCloud.join(c))"" else MissionCloud.note}
+}
+/** 이번 주에 한 일. 조르기는 메신저로 보낸다. 서버가 없어도 된다 */
+@Composable private fun WeekCard(vm:TutorModel){
+    val c=androidx.compose.ui.platform.LocalContext.current;val from=Week.monday()
+    val days=vm.book.classes.flatMap{it.days}.filter{it.date>=from&&it.report.progress>0}
+    val on=days.map{it.date}.distinct().size;val solved=days.sumOf{it.report.progress};val mons=Town.book.mons.count{it.day>=from&&it.lesson.isNotEmpty()}
+    if(solved==0)return
+    Column(Modifier.padding(bottom=12.dp).fillMaxWidth().background(Color(0xFFFFF8E6),RoundedCornerShape(16.dp)).padding(16.dp).testTag("week-card")){
+        Word("이번 주에 한 일",17,25,700);Para("공부 ${on}일 · 맞힌 문제 ${solved}개 · 새로 온 몬 ${mons}마리",15,23,modifier=Modifier.padding(top=4.dp,bottom=12.dp))
+        Btn("용돈 조르기",Modifier.testTag("ask-week")){sendText(c,"이번 주에 공부를 ${on}일 했고 문제를 ${solved}개 맞혔어요! 용돈 주시면 안 돼요? 🙏")}
+    }
 }
 private fun helpLine(h:Help):String{
     val p=h.state.people.find{it.id==h.pid}?:return "끝난 약속"

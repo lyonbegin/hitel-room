@@ -8,11 +8,12 @@ const open=()=>{const M=Object.create(Math);for(const k of Object.getOwnProperty
  g.window=g;g.globalThis=g;g.self=g;vm.createContext(g);vm.runInContext(eng,g,{filename:'engine.js'});vm.runInContext(src,g,{filename:'screen.js'});return g};
 let g=open(),N=0,land=0;const world={hearts:3,villages:[{id:'a',name:'가'},{id:'b',name:'나'}],mons:[],lands:[]};
 const kinds=[11,0,1,35,12,24,48,13,72,2,3,4];
-for(let d=1;d<=D;d++){const n=Math.min(kinds.length,2+d);while(world.mons.length<n){const i=world.mons.length;world.mons.push({id:'m'+i,kind:kinds[i],village:i%4==3?'b':'a',key:'k'+i})}world.lands.push({id:'l'+d,village:d%3?'a':'b'});world.hearts=hearts;
+for(let d=1;d<=D;d++){const n=Math.min(kinds.length,2+d);while(world.mons.length<n){const i=world.mons.length;world.mons.push({id:'m'+i,trait:i%4,kind:kinds[i],village:i%4==3?'b':'a',key:'k'+i})}world.lands.push({id:'l'+d,village:d%3?'a':'b'});world.hearts=hearts;
  g.G9.sync(JSON.stringify(world));g.G9.sync(JSON.stringify(world));const s=g.sim,t0=Date.now();
  while(s.day<=d){while(s.Q.length){const x=s.Q.shift();N++;let i=0;if(x.v)x.v.forEach((v,k)=>{if(v>x.v[i])i=k});if(rnd()<.15)i=Math.floor(rnd()*x.o.length);x.ok({i,p:x.o.map((_,k)=>k==i?1:0)})}s.tick(1);if(Math.floor(s.clock)%60==0)g.G9.books()}
+ {const b0=g.G9.purse(),h0=hearts,got=g.G9.collect();if(got!=b0||hearts-h0!=got||g.G9.purse()){console.log('틀림: 세금 걷기',b0,got);process.exitCode=1}}
  const a=JSON.stringify([s.day,s.clock,s.E.map(a=>[a.i,a.n,a.w,a.d,a.inventory]),s.fac,s.lots,s.banks,s.cash]);g.G9.save();const size=saved.length;g=open();const z=g.sim,b=JSON.stringify([z.day,z.clock,z.E.map(a=>[a.i,a.n,a.w,a.d,a.inventory]),z.fac,z.lots,z.banks,z.cash]);
- console.log(`${d}일 몬 ${z.E.length} 시설 ${z.fac.length} 땅칸 ${g.G9.S().b.join('/')} 하트 ${hearts} 물음 ${N} 돈 차 ${z.check().toFixed(3)} 저장 ${Math.round(size/1024)}KB 이어짐 ${a==b?'같음':'다름'} 어긋남 ${JSON.stringify(z.fail)} ${z.bug||''} ${Date.now()-t0}ms`);if(a!=b||Math.abs(z.check())>.01)process.exitCode=1}
+ console.log(`${d}일 몬 ${z.E.length} 시설 ${z.fac.length} 땅칸 ${g.G9.S().b.join('/')} 걷은 세금 ${hearts} 물음 ${N} 돈 차 ${z.check().toFixed(3)} 저장 ${Math.round(size/1024)}KB 이어짐 ${a==b?'같음':'다름'} 어긋남 ${JSON.stringify(z.fail)} ${z.bug||''} ${Date.now()-t0}ms`);if(a!=b||Math.abs(z.check())>.01)process.exitCode=1}
 // 마을 하나를 떼어 함께하는 세계로 옮기고, 두 세계를 따로 돌린 뒤 되돌린다. 돈은 어느 세계에서도 새지 않아야 한다
 const play=(g,days)=>{const s=g.sim,e=s.day+days;while(s.day<e){while(s.Q.length){const x=s.Q.shift(),i=Math.floor(rnd()*x.o.length);x.ok({i,p:x.o.map((_,k)=>k==i?1:0)})}s.tick(1);if(Math.floor(s.clock)%60==0)g.G9.books()}};
 const must=(ok,what)=>{if(!ok){console.log('틀림:',what);process.exitCode=1}},solo={...world,villages:[world.villages[1]],mons:world.mons.filter(m=>m.village=='b')},team={hearts,villages:[{id:'s-1',name:'가'}],mons:world.mons.filter(m=>m.village=='a').map(m=>({...m,village:'s-1'})),lands:[]};
@@ -20,6 +21,6 @@ const rich=g=>g.sim.E.map(a=>[a.ch,Math.round(a.w*100)]).sort((a,b)=>a[0]-b[0]).
 g.G9.sync(solo);must(g.sim.E.length==solo.mons.length,'떠난 몬이 남음');must(Math.abs(g.sim.check())<.01,'혼자 하는 세계의 돈');saved='';play(g,2);g.G9.save();const alone=saved;
 saved=forked;const t=open();t.G9.sync(team);must(t.sim.E.length==team.mons.length,'함께하는 몬 수');must(rich(t)==w0,'몬이 가진 돈이 이어짐');must(!/"나"/.test(forked),'다른 마을 이름이 지워짐');
 team.mons.push({id:'friend',kind:99,village:'s-1',key:''});t.G9.sync(team);play(t,2);must(t.sim.E.length==team.mons.length,'친구의 몬');must(Math.abs(t.sim.check())<.01,'함께하는 세계의 돈');t.G9.save();const both=saved;
-const v=open();v.G9.watch(1);v.G9.sync(team);const h0=hearts;play(v,1);must(hearts==h0,'보는 폰은 하트를 만들지 않음');must(saved==both,'보는 폰은 저장하지 않음');v.G9.swap(both);must(JSON.stringify(v.sim.E.map(a=>a.w))==JSON.stringify(t.sim.E.map(a=>a.w)),'받은 저장본과 같음');
+const v=open();v.G9.watch(1);v.G9.sync(team);const h0=hearts;play(v,1);v.G9.collect();must(hearts==h0,'보는 폰은 세금을 걷지 않음');must(saved==both,'보는 폰은 저장하지 않음');v.G9.swap(both);must(JSON.stringify(v.sim.E.map(a=>a.w))==JSON.stringify(t.sim.E.map(a=>a.w)),'받은 저장본과 같음');
 saved=alone;const z=open();z.G9.sync(world);must(z.sim.E.length==world.mons.length,'돌아온 몬');must(Math.abs(z.sim.check())<.01,'돌아온 뒤의 돈');play(z,1);must(Math.abs(z.sim.check())<.01,'하루 뒤의 돈');
 console.log(process.exitCode?'함께하는 세계: 틀린 것이 있음':'함께하는 세계: 떼기, 이어받기, 보기, 돌아오기 모두 맞음');

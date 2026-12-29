@@ -83,7 +83,7 @@ private fun DrawScope.art(kind:String,ink:Color,pop:Color){
     Box(modifier.size(44.dp).clip(CircleShape).clickable{s.like(b)}.testTag("like${b.id}").semantics{contentDescription=if(on)"찜 취소" else "찜하기"},contentAlignment=Alignment.Center){Icon(if(on)Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,null,Modifier.size(22.dp),tint=if(on)Color(0xFFD64550) else mute)}
 }
 private fun TutorModel.open(b:StoreBook)=page("store-book:${b.id}")
-private fun TutorModel.list(p:Pick)=page("store-list:$p")
+internal fun TutorModel.list(p:Pick)=page("store-list:$p")
 @Composable private fun Row1(vm:TutorModel,d:StoreData,b:StoreBook){
     val c=d.course.getValue(b.course);val m=d.mood.getValue(b.mood)
     Row(Modifier.fillMaxWidth().clickable{vm.open(b)}.testTag("srow").padding(start=16.dp,end=8.dp,top=13.dp,bottom=13.dp),verticalAlignment=Alignment.CenterVertically){
@@ -271,18 +271,18 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
     val s=vm.explore.store;val c=d.course.getValue(b.course);val m=d.mood.getValue(b.mood)
     val pdf=vm.pdfOf(b);var ask by remember{mutableStateOf(false)};var tag by remember{mutableStateOf(false)}
     // 보기로 눌렀는지. 아니면 새 책 만들기
-    var look by rememberSaveable{mutableStateOf(false)}
-    fun next(it:MyBook){if(look)vm.viewMine(it) else vm.makeMine(it)}
+    var look by rememberSaveable{mutableStateOf(false)};var raise by rememberSaveable{mutableStateOf(false)}
+    fun next(it:MyBook){if(raise)vm.pickedBook(it) else if(look)vm.viewMine(it) else vm.makeMine(it)}
     val pick=rememberBookPicker(vm){s.link(b,it.id);next(it)};val box=b.subject=="box"
-    if(ask)AlertDialog({ask=false},title={Heading("가지고 있는 PDF를 이어 주세요")},text={Text(if(look)"'${b.title}'의 PDF 파일을 고르면 바로 볼 수 있어요. 내가 산 책의 파일만 써 주세요." else "'${b.title}'의 PDF 파일을 고르면, 이 폰 안에서 뿌리부터 다시 쓴 새 책을 만들어요. 내가 산 책의 파일만 써 주세요.")},
+    if(ask)AlertDialog({ask=false},title={Heading("가지고 있는 PDF를 이어 주세요")},text={Text(if(raise)"'${b.title}'의 PDF 파일을 고르면 이 교재로 마을을 만들어요. 내가 산 책의 파일만 써 주세요." else if(look)"'${b.title}'의 PDF 파일을 고르면 바로 볼 수 있어요. 내가 산 책의 파일만 써 주세요." else "'${b.title}'의 PDF 파일을 고르면, 이 폰 안에서 뿌리부터 다시 쓴 새 책을 만들어요. 내가 산 책의 파일만 써 주세요.")},
         confirmButton={TextButton({ask=false;pick()},Modifier.testTag("link-pick")){Text("PDF 고르기")}},dismissButton={TextButton({ask=false}){Text("나중에")}})
     if(tag)LabelSheet(vm,d,b){tag=false}
     // 서버에서 바로 받을 수 있는 자료
     val ready=d.items[b.id].orEmpty().filter{it.get};var choose by remember{mutableStateOf(false)}
     val getting=s.getting?.takeIf{g->ready.any{it.doc==g.first}}
     fun have(i:StoreItem)=vm.reader.books.any{it.id==s.copies[i.doc]}
-    fun start(see:Boolean){look=see;when{ready.size>1->choose=true;ready.size==1->vm.makeFrom(b,ready[0],::next);pdf!=null->next(pdf);else->ask=true}}
-    if(choose)Sheet(if(look)"어떤 자료를 볼까요?" else "어떤 자료로 만들까요?",{choose=false}){
+    fun start(see:Boolean,village:Boolean=false){look=see;raise=village;when{ready.size>1->choose=true;ready.size==1->vm.makeFrom(b,ready[0],::next);pdf!=null->next(pdf);else->ask=true}}
+    if(choose)Sheet(if(raise)"어떤 자료로 마을을 만들까요?" else if(look)"어떤 자료를 볼까요?" else "어떤 자료로 만들까요?",{choose=false}){
         ready.forEach{i->Row(Modifier.fillMaxWidth().clickable{choose=false;vm.makeFrom(b,i,::next)}.testTag("doc-${i.doc}").padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Text(i.title,fontSize=15.sp,lineHeight=22.sp,color=ink);Text(i.part,fontSize=13.sp,color=mute)}
             if(have(i))Text("받아 둠",Modifier.padding(start=8.dp),fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=leaf)}}
@@ -307,10 +307,11 @@ private fun TutorModel.list(p:Pick)=page("store-list:$p")
         }
         HorizontalDivider(color=hair)
         if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=8.dp),fontSize=14.sp,color=mute)
+        if(!box)Box(Modifier.padding(start=12.dp,end=12.dp,top=10.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{start(false,true)}.testTag("raise"),contentAlignment=Alignment.Center){Text(if(raise&&getting!=null)"받는 중 ${getting.second}%" else if(pdf!=null&&vm.book.classes.any{it.bookId==pdf.id})"이 교재의 마을로 가기" else "이 교재로 마을 만들기",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)}
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Heart(vm,b)
             if(!box)Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp,hair,RoundedCornerShape(12.dp)).clickable{start(true)}.testTag("view-book"),contentAlignment=Alignment.Center){Text(if(look&&getting!=null)"받는 중 ${getting.second}%" else "보기",fontSize=15.sp,fontWeight=FontWeight.Bold,color=ink)}
-            Box(Modifier.weight(1.2f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{start(false)}.testTag("make-mine"),contentAlignment=Alignment.Center){Text(when{getting!=null&&!look->"받는 중 ${getting.second}%";ready.size==1&&have(ready[0])->"새 책 열기";ready.isEmpty()&&pdf!=null->"새 책 열기";else->"새 책 만들기"},fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)}
+            Box(Modifier.weight(1.2f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE3F1EA)).clickable{start(false)}.testTag("make-mine"),contentAlignment=Alignment.Center){Text(when{getting!=null&&!look->"받는 중 ${getting.second}%";ready.size==1&&have(ready[0])->"새 책 열기";ready.isEmpty()&&pdf!=null->"새 책 열기";else->"새 책 만들기"},fontSize=16.sp,fontWeight=FontWeight.Bold,color=leaf)}
         }
     }
 }

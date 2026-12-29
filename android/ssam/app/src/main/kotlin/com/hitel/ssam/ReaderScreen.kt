@@ -96,7 +96,6 @@ private class PdfPages(file:File){
         val vm=LocalReaderModel.current
         val day=vm.lessonNow()?.second
         val chances=remember(rows,day,Town.book,r.code){r.chances(vm,n)}
-        LaunchedEffect(chances.filter{it.kind>=0}.map{it.key}){val k=chances.filter{it.kind>=0}.map{it.key};if(k.isNotEmpty())Town.change{it.sit(k)}}
         chances.forEach{c->
             val q=rows.getOrNull(c.at)?.boxes?.firstOrNull()?:return@forEach
             if(c.done)Icon(Icons.Outlined.CheckCircle,"맞힌 문제",Modifier.offset((wide*q[0]-20.dp).coerceAtLeast(0.dp),high*q[1]-1.dp).size(18.dp),tint=green)
@@ -117,6 +116,7 @@ private class PdfPages(file:File){
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Balloons(vm:TutorModel,r:Reader,mic:(()->Unit)->Unit){
+    if(r.solving!=null)return
     val b=r.bubble?:return
     val live=b.kind==BubbleKind.Talk&&vm.busy
     val words=if(live)spoken(vm.session.partial).ifEmpty{"생각하고 있어요…"} else b.tutor
@@ -149,7 +149,7 @@ private class PdfPages(file:File){
                     if(cut&&!open)Act("더 보기"){open=true}
                     if(b.kind==BubbleKind.Menu){
                         val s=r.focus
-                        r.chanceAt(vm,s)?.takeIf{!it.done}?.let{c->Act("답 내기","solve",true){r.solve(c)}}
+                        r.chanceAt(vm,s)?.takeIf{!it.done}?.let{c->Act("문제 풀기","solve",true){r.solve(c)}}
                         if(s!=null&&r.book?.from!="exam")Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",r.chanceAt(vm,s)==null){r.remakeHere()}
                         Act("무슨 뜻이에요?","meaning"){r.ask("이 문장은 무슨 뜻이에요?")}
                         Act("읽어 주기"){vm.withVoice{r.read(s)}}
@@ -162,8 +162,8 @@ private class PdfPages(file:File){
                         if("AI 설정" in vm.session.issue)Act("AI 설정"){vm.keySheet=true}
                         if(vm.session.issue.isNotEmpty()&&b.mine.isNotBlank())Act("다시 시도",strong=true){r.ask(b.mine)}
                         else Act("대답하기","answer",true){mic{r.talk()}}
-                        r.chanceAt(vm,r.focus)?.takeIf{!it.done&&vm.session.issue.isEmpty()}?.let{c->Act("답 내기","solve",true){r.solve(c)}}
-                        if("하트" in vm.session.issue)Act("내 하트"){Village.heartSheet=true}
+                        r.chanceAt(vm,r.focus)?.takeIf{!it.done&&vm.session.issue.isEmpty()}?.let{c->Act("문제 풀기","solve",true){r.solve(c)}}
+                        if(NO_POWER in vm.session.issue)Act("배터리 채우기"){Village.heartSheet=true}
                         b.jump?.takeIf{it.page>0}?.let{c->Act("${c.page}쪽 보기","jump"){vm.openBook(c)}}
                     }
                     if(!r.playing&&!r.preparing&&r.canResume)Act(if(r.mode=="listen")"이어 듣기" else "이어 읽기","resume"){vm.withVoice{r.carryOn()}}
@@ -280,7 +280,7 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
         HorizontalDivider(color=Color(0xFFE3E4E6))
         // 답을 낼 때는 질문 칸 대신 답 칸을 둔다. 키보드가 올라와도 가리지 않는다
         val solving=r.solving
-        if(solving!=null)SolvePart(vm,r,solving)
+        if(solving!=null)StudyPanel(vm,r,solving,::mic)
         else Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                 if(r.playing||r.preparing){

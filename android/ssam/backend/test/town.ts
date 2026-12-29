@@ -15,25 +15,28 @@ const put = async (who: typeof a, events: object[], more: object = {}) => { cons
 
 // 혼자 하는 마을
 const first = [ev("village", { id: "math", name: "수학" }), ev("mon", { village: "math", id: "m0", kind: 5, key: "first|math", how: "첫 몬" })];
-let s = await put(a, first); eq([s.town.villages.length, s.town.mons.length, s.town.hearts, s.town.free], [1, 1, 3, 10], "첫 마을, 첫 몬, 하트 셋");
-s = await put(a, first); eq([s.town.mons.length, s.town.hearts], [1, 3], "같은 일을 다시 보내도 그대로");
+let s = await put(a, first); eq([s.town.villages.length, s.town.mons.length, s.town.hearts, s.town.free], [1, 1, 1, 50], "첫 마을, 첫 몬, 기본 배터리 팩");
+s = await put(a, first); eq([s.town.mons.length, s.town.hearts], [1, 1], "같은 일을 다시 보내도 그대로");
 s = await put(a, [ev("mon", { village: "math", id: "m9", kind: 6, key: "first|math" }), ev("mon", { village: "math", id: "mx", kind: 7, key: "공짜" })]); eq(s.town.mons.length, 1, "첫 몬은 하나, 수업 없는 몬은 없음");
-s = await put(a, [mon("math", "m1", 5), mon("math", "m2", 9), mon("math", "m3", 9), mon("math", "m4", 12), mon("math", "m1", 20)]); eq(s.town.mons.map((m: any) => m.kind), [5, 29, 9, 33], "한 수업에 셋까지, 같은 번호는 다음 벌로");
-s = await put(a, [ev("open", { id: "L1", name: "수학" }), ev("open", { id: "L1", name: "수학" }), ev("open", { id: "L2", name: "수학" }), ev("open", { id: "L3", name: "수학" }), ev("open", { id: "L4", name: "수학" })]); eq([s.town.hearts, s.town.opened], [0, ["L1", "L2", "L3"]], "하트만큼만 열림");
-s = await put(a, [ev("tax", { village: "math", id: "t1", n: 2 }), ev("tax", { village: "math", id: "t1", n: 2 }), ev("tax", { village: "없는 마을", id: "t2", n: 9 })]); eq(s.town.hearts, 2, "세금은 한 번만");
-s = await put(a, Array.from({ length: 11 }, () => ev("free", {}))); eq([s.town.hearts, s.town.free], [1, 9], "자유 질문 열 번에 하트 하나");
+s = await put(a, [mon("math", "m1", 5), mon("math", "m2", 9), mon("math", "m3", 9), mon("math", "m4", 12), mon("math", "m1", 20)]); eq(s.town.mons.map((m: any) => m.kind), [5, 29, 9, 33, 12], "문제마다 하나씩 한도 없이, 같은 번호는 다음 벌로");
+s = await put(a, [mon("math", "m1b", 5, { key: "k-m1" }), mon("math", "m5", 2, { trait: 3 })]); eq([s.town.mons.length, s.town.mons.at(-1).trait], [6, 3], "같은 문제로 두 번은 안 되고, 성향이 남음");
+s = await put(a, Array.from({ length: 50 }, () => ev("free", {}))); eq([s.town.hearts, s.town.free], [1, 0], "팩 하나로 질문 쉰 번"); s = await put(a, [ev("free", {})]); eq([s.town.hearts, s.town.free], [0, 49], "다 쓰면 다음 팩"); s = await put(a, Array.from({ length: 60 }, () => ev("free", {}))); eq([s.town.hearts, s.town.free], [0, 0], "팩이 없으면 더 못 씀");
+s = await put(a, [ev("tax", { village: "math", id: "t1", n: 250 }), ev("tax", { village: "math", id: "t1", n: 250 }), ev("tax", { village: "없는 마을", id: "t2", n: 9 })]); eq(s.town.coins, 250, "세금은 한 번만");
+s = await put(a, [ev("swap", { id: "s1" }), ev("swap", { id: "s1" }), ev("swap", { id: "s2" })]); eq([s.town.hearts, s.town.coins], [1, 50], "세금 200을 팩 하나로, 모자라면 안 됨"); s = await put(a, [ev("free", {}), ev("spend", { id: "p1", n: 40, name: "빌려주기" }), ev("spend", { id: "p2", n: 40, name: "빌려주기" })]); eq([s.town.hearts, s.town.free, s.town.coins], [0, 49, 10], "새 팩 쓰기, 있는 만큼만 빌려주기");
+s = await put(a, [ev("drip", { id: "d1", n: 100 }), ev("drip", { id: "d1", n: 100 }), ev("drip", { id: "d2", n: 99999 })]); eq(s.town.coins, 10 + (6 + 2 * 6) * 25, "꺼 둔 동안의 세금은 몬 수에 맞는 하루치까지");
 s = await put(a, [ev("fail", { id: "q1", village: "math", book: "b", page: 3, at: 1, quote: "어려운 문제" }), ev("fail", { id: "q2", village: "math" }), ev("pass", { id: "q1" }), ev("land", { id: "L1", village: "math" })]); eq([s.town.solved, s.town.missed.map((m: any) => m.key), s.town.lands], [["q1"], ["q2"], [{ id: "L1", village: "math" }]], "푼 문제와 틀린 문제, 땅");
-s = await put(a, [ev("tax", { village: "math", id: "big1", n: 100 }), ev("tax", { village: "math", id: "big2", n: 100 }), ev("tax", { village: "math", id: "big3", n: 100 })]); eq(s.town.hearts, 1 + 198, "하루에 생기는 하트의 끝");
-s = await put(b, [ev("village", { id: "eng", name: "영어" })], { seed: { hearts: 7, free: 4, opened: ["old"] } }); eq([s.town.hearts, s.town.free, s.town.opened], [7, 4, ["old"]], "로그인 전에 모은 하트는 한 번만"); s = await put(b, [], { seed: { hearts: 300 } }); eq(s.town.hearts, 7, "두 번은 안 됨");
+s = await put(a, [ev("tax", { village: "math", id: "big1", n: 9000 }), ev("tax", { village: "math", id: "big2", n: 9000 }), ev("tax", { village: "math", id: "big3", n: 100 })]); eq(s.town.coins, 460 + 9750, "하루에 생기는 세금의 끝");
+s = await put(b, [ev("village", { id: "eng", name: "영어" })], { seed: { hearts: 7, free: 4, coins: 90 } }); eq([s.town.hearts, s.town.free, s.town.coins], [7, 4, 90], "로그인 전에 모은 팩과 세금은 한 번만"); s = await put(b, [], { seed: { hearts: 300 } }); eq(s.town.hearts, 7, "두 번은 안 됨");
 
 // 함께하는 마을
 const course = { course: { id: "math", name: "수학" }, plan: { subject: "수학" }, book: "문제집" };
 eq((await a("POST", "/v1/share", { village: "math", course: { course: { id: "eng" } } })).s, 400, "다른 수업은 안 됨");
-const made = (await a("POST", "/v1/share", { village: "math", course })).o, sh = made.shares[0]; eq([sh.members.length, sh.owner, sh.mons.length, sh.village, made.town.villages[0].share === sh.id, sh.code.length], [1, true, 4, "math", true, 8], "열기");
+const made = (await a("POST", "/v1/share", { village: "math", course, circle: "학교|한빛 중|2|3" + tail })).o, sh = made.shares[0]; eq([sh.members.length, sh.owner, sh.mons.length, sh.village, made.town.villages[0].share === sh.id, sh.code.length], [1, true, 6, "math", true, 8], "열기");
 eq((await a("POST", "/v1/share", { village: "math", course })).s, 409, "두 번 열지 않음");
+eq((await b("GET", "/v1/share/circle?key=" + encodeURIComponent("학교|한빛중|2|3" + tail))).o.villages, [{ name: "수학", n: 1, full: false }], "우리 반 마을은 이름과 사람 수만"); eq((await b("GET", "/v1/share/circle?key=")).o.villages, [], "반이 없으면 아무것도 안 보임");
 eq((await b("POST", "/v1/share/join", { code: "AAAAAAAA" })).s, 404, "틀린 코드"); eq((await b("GET", "/v1/share/save?id=" + sh.id)).s, 404, "남은 볼 수 없음"); eq((await b("POST", "/v1/share/beat", { id: sh.id, can: true })).s, 404, "남은 움직일 수 없음");
 const jb = (await b("POST", "/v1/share/join", { code: sh.code.toLowerCase().replace(/(....)/, "$1-") })).o; eq([jb.course.course.name, jb.shares[0].members.map((m: any) => m.name), jb.town.villages.find((v: any) => v.id === "math").share], ["수학", ["alpha", "bravo"], sh.id], "들어가기"); eq(jb.shares[0].mons.some((m: any) => m.open || "quote" in m), false, "친구가 푼 문제는 안 보임");
-s = await put(b, [ev("mon", { village: "math", id: "bm0", kind: 5, key: "first|math" }), mon("math", "m1", 9)]); const kinds = s.shares[0].mons.map((m: any) => m.kind); eq([kinds.length, new Set(kinds).size, kinds.at(-2) % 24, kinds.at(-1) % 24], [6, 6, 5, 9], "같은 마을에 같은 번호가 없음");
+s = await put(b, [ev("mon", { village: "math", id: "bm0", kind: 5, key: "first|math" }), mon("math", "m1", 9)]); const kinds = s.shares[0].mons.map((m: any) => m.kind); eq([kinds.length, new Set(kinds).size, kinds.at(-2) % 24, kinds.at(-1) % 24], [8, 8, 5, 9], "같은 마을에 같은 번호가 없음");
 await c("POST", "/v1/share/join", { code: sh.code });
 // 한 번에 한 대
 const save = (t: string) => Buffer.from(Bun.gzipSync(Buffer.from(t.repeat(20)))).toString("base64");
@@ -42,9 +45,9 @@ const beat = async (who: typeof a, can = true) => (await who("POST", "/v1/share/
 eq([(await beat(a)).run, (await beat(b)).run, (await beat(a)).near], [true, false, 1], "한 대만 움직임");
 eq((await b("POST", "/v1/share/save", { id: sh.id, rev: 1, save: save("끼어들기") })).s, 409, "차례가 아니면 저장 못 함"); eq((await a("POST", "/v1/share/save", { id: sh.id, rev: 0, save: save("옛것") })).s, 409, "옛 저장본 위에는 못 씀");
 const got = (await b("GET", "/v1/share/save?id=" + sh.id)).o; eq([got.rev, Buffer.from(Bun.gunzipSync(Buffer.from(got.save, "base64"))).toString().startsWith("처음")], [1, true], "받아 보기");
-const h = async (who: typeof a) => (await beat(who, false)).hearts, before = [await h(b), await h(c)]; await beat(a);
-s = await put(a, [ev("tax", { village: sh.id, id: "g1", n: 4 }), ev("tax", { village: sh.id, id: "g1", n: 4 })]); eq([s.town.hearts, await h(b), await h(c)], [201, before[0] + 1, before[1] + 1], "넷을 셋이 나누면 2, 1, 1");
-await beat(a); s = await put(a, [ev("tax", { village: sh.id, id: "g2", n: 1 })]); eq([s.town.hearts, await h(b)], [201, before[0] + 2], "남은 하나는 다음 차례부터");
+const h = async (who: typeof a) => (await beat(who, false)).coins, before = [await h(b), await h(c)]; await beat(a);
+s = await put(a, [ev("tax", { village: sh.id, id: "g1", n: 4 }), ev("tax", { village: sh.id, id: "g1", n: 4 })]); eq([s.town.coins, await h(b), await h(c)], [10212, before[0] + 1, before[1] + 1], "넷을 셋이 나누면 2, 1, 1");
+await beat(a); s = await put(a, [ev("tax", { village: sh.id, id: "g2", n: 1 })]); eq([s.town.coins, await h(b)], [10212, before[0] + 2], "남은 하나는 다음 차례부터");
 await put(b, [ev("tax", { village: sh.id, id: "g3", n: 50 })]); eq(await h(b), before[0] + 2, "움직이지 않는 폰의 세금은 안 셈");
 await beat(a); eq((await a("POST", "/v1/share/save", { id: sh.id, rev: 1, save: save("나감"), last: true })).o.rev, 2, "나가면서 저장"); eq([(await beat(b)).run, (await beat(a)).run, (await beat(b)).rev], [true, false, 2], "다음 폰이 이어받음");
 s = await put(b, [], { today: [{ village: "math", progress: 2, quantity: 3 }] }); eq(s.shares[0].members[1].today.progress, 2, "친구의 오늘 진도");
@@ -52,7 +55,7 @@ eq((await a("GET", "/v1/town/world?have=0")).o, { rev: 0, save: "" }, "아직 �
 // 내보내기와 나가기
 eq((await b("POST", "/v1/share/leave", { id: sh.id, seat: sh.members[0].seat })).s, 403, "주인만 내보냄"); const cs = (await beat(a)).share.members[2].seat, kicked = (await a("POST", "/v1/share/leave", { id: sh.id, seat: cs })).o; eq([kicked.shares[0].members.length, kicked.shares[0].code !== sh.code], [2, true], "내보내면 코드도 바뀜");
 eq((await c("POST", "/v1/share/join", { code: sh.code })).s, 404, "옛 코드로는 못 들어옴"); eq((await b("POST", "/v1/share/code", { id: sh.id })).s, 403, "코드는 주인만");
-const gone = (await a("POST", "/v1/share/leave", { id: sh.id })).o; eq([gone.shares.length, gone.town.villages[0].share, gone.town.mons.length], [0, "", 4], "나가도 내 몬은 내 것"); eq((await beat(b)).share.owner, true, "다음 학생이 주인"); eq((await b("POST", "/v1/share/leave", { id: sh.id })).o.shares.length, 0, "모두 나가면 닫힘"); eq((await b("GET", "/v1/share/save?id=" + sh.id)).s, 404, "저장본도 없음");
+const gone = (await a("POST", "/v1/share/leave", { id: sh.id })).o; eq([gone.shares.length, gone.town.villages[0].share, gone.town.mons.length], [0, "", 6], "나가도 내 몬은 내 것"); eq((await beat(b)).share.owner, true, "다음 학생이 주인"); eq((await b("POST", "/v1/share/leave", { id: sh.id })).o.shares.length, 0, "모두 나가면 닫힘"); eq((await b("GET", "/v1/share/save?id=" + sh.id)).s, 404, "저장본도 없음");
 
 // 용돈미션
 const day = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10), kst = new Date(Date.now() + 9 * 36e5), mon0 = day(kst.toISOString().slice(0, 10), -((kst.getUTCDay() + 6) % 7));

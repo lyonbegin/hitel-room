@@ -13,11 +13,13 @@ import java.util.zip.*
 data class Goal(val progress:Int=0,val quantity:Int=0,val done:Boolean=false)
 /** 함께하는 친구. seat는 마을 안에서만 쓰는 번호 */
 data class Friend(val seat:Int=0,val name:String="",val me:Boolean=false,val here:Boolean=false,val today:Goal?=null,val mons:Int=0)
-data class TeamMon(val id:String="",val kind:Int=0,val who:Int=0,val mine:Boolean=false,val open:Boolean=false)
+data class TeamMon(val id:String="",val kind:Int=0,val trait:Int=-1,val who:Int=0,val mine:Boolean=false,val open:Boolean=false)
 /** 친구에게 건네는 수업. 책 파일은 보내지 않는다 */
 data class Lent(val course:Course?=null,val plan:Plan?=null,val book:String="")
 data class Share(val id:String="",val code:String="",val name:String="",val course:Lent=Lent(),val village:String="",val rev:Int=0,val owner:Boolean=false,val runner:Int=0,
     val members:List<Friend> = emptyList(),val mons:List<TeamMon> = emptyList(),val lands:List<String> = emptyList())
+
+data class Near(val name:String="",val n:Int=0,val full:Boolean=false)
 
 internal fun shown(code:String)=if(code.length==8)code.take(4)+"-"+code.drop(4) else code
 internal fun netWhy(e:Throwable)=when(e){is CloudError->if(e.code==404&&e.message=="없는 주소예요")"쌤 서버가 아직 이 기능을 하지 못해요." else e.message.orEmpty();is IOException->"인터넷 연결을 확인해 주세요.";else->{android.util.Log.w("SSAM","team ${e.javaClass.name} ${e.message} at ${e.stackTrace.take(4).joinToString(" < "){it.fileName+":"+it.lineNumber}}");"잠깐 문제가 생겼어요. 다시 해 주세요."}}
@@ -52,11 +54,11 @@ object TownCloud {
         val o=mutableListOf<Map<String,Any?>>()
         fun e(t:String,vararg x:Pair<String,Any?>){o+=mapOf("t" to t,"eid" to uid())+x}
         val had=a.villages.associateBy{it.id};for(v in b.villages)if(had[v.id]?.name!=v.name)e("village","id" to v.id,"name" to v.name)
-        val open=a.rows.map{it.id}.toSet()
-        for(r in b.rows.asReversed())if(r.id !in open){if(r.id.startsWith("open|"))e("open","id" to r.id.drop(5),"name" to r.why.removeSuffix(" 수업 열기"));if(r.id.startsWith("spend|"))e("spend","id" to r.id.drop(6),"name" to r.why)}
+        val paid=a.taxes.map{it.id}.toSet()
+        for(r in b.taxes.asReversed())if(r.id !in paid)when(r.id.substringBefore('|')){"drip"->e("drip","id" to r.id.drop(5),"n" to r.n);"swap"->e("swap","id" to r.id.drop(5));"spend"->e("spend","id" to r.id.drop(6),"n" to -r.n,"name" to r.why)}
         if(a.free!=b.free)e("free")
         val mons=a.mons.map{it.id}.toSet()
-        for(m in b.mons)if(m.id !in mons)e("mon","id" to m.id,"kind" to m.kind,"village" to m.village,"key" to m.key.ifEmpty{m.id},"how" to m.how,"lesson" to m.lesson,"book" to m.book,"page" to m.page,"at" to m.at,"quote" to m.quote)
+        for(m in b.mons)if(m.id !in mons)e("mon","id" to m.id,"kind" to m.kind,"trait" to m.trait,"village" to m.village,"key" to m.key.ifEmpty{m.id},"how" to m.how,"lesson" to m.lesson,"book" to m.book,"page" to m.page,"at" to m.at,"quote" to m.quote)
         for(l in b.lands)if(l !in a.lands)e("land","id" to l.id,"village" to l.village)
         val done=a.solved.toSet();for(k in b.solved)if(k !in done)e("pass","id" to k)
         val miss=a.missed.map{it.key}.toSet();for(m in b.missed)if(m.key !in miss)e("fail","id" to m.key,"village" to m.village,"book" to m.book,"page" to m.page,"at" to m.at,"quote" to m.quote)
@@ -78,11 +80,11 @@ object TownCloud {
         try{
             do{
                 again=false
-                // 처음 올릴 때는 이 폰의 장부를 통째로 보낸다. 마을과 몬은 겹치지 않는 것만 더해지고, 하트는 서버에 장부가 없을 때 한 번만 옮겨진다
+                // 처음 올릴 때는 이 폰의 장부를 통째로 보낸다. 마을과 몬은 겹치지 않는 것만 더해지고, 세금과 배터리 팩은 서버에 장부가 없을 때 한 번만 옮겨진다
                 val book=Town.book;val first=!linked
-                val send=if(first)events(TownBook(),book).filter{it["t"] !in setOf("open","free","spend")} else out
+                val send=if(first)events(TownBook(),book).filter{it["t"] !in setOf("free","spend","swap","drip")} else out
                 val body=mutableMapOf<String,Any?>("events" to send,"today" to days())
-                if(first&&(book.villages.isNotEmpty()||book.hearts>0))body["seed"]=mapOf("hearts" to book.hearts,"free" to book.free,"opened" to book.opened)
+                if(first&&(book.villages.isNotEmpty()||book.hearts>0))body["seed"]=mapOf("hearts" to book.hearts,"free" to book.free,"coins" to book.coins)
                 val o=withContext(Dispatchers.IO){Cloud.ask("POST","/v1/town",body)}
                 if(born!=life)return false
                 if(first){linked=true;out=events(book,Town.book)} else out=out.drop(send.size)
@@ -98,8 +100,8 @@ object TownCloud {
     private fun accept(o:JsonObject){
         val b=runCatching{json.fromJson(o.get("town"),TownBook::class.java)}.getOrNull()?:return
         shares=o.getAsJsonArray("shares").mapNotNull{runCatching{json.fromJson(it,Share::class.java)}.getOrNull()};store()
-        val met=b.mons.map{it.key}.toSet()
-        Town.keep(b.copy(seats=Town.book.seats.filterKeys{it !in met}))
+        val met=b.mons.map{it.key}.toSet();val old=Town.book
+        Town.keep(b.copy(taxes=old.taxes,since=old.since,offers=old.offers.filter{it.key !in met},rule=old.rule))
         if(Village.world.isNotEmpty()&&shares.none{it.id==Village.world}){Village.enter("");Village.problem="함께하던 마을에서 나왔어요. 내 몬들은 내 마을로 돌아왔어요."}
     }
     /** 함께하는 마을 하나의 새 소식 */
@@ -113,7 +115,7 @@ object TownCloud {
         else if(Village.world.isNotEmpty()||!Village.ready)"마을이 열린 다음에 다시 눌러 주세요."
         else if(!now())problem.ifEmpty{"서버와 맞추는 중이에요. 잠시 후 다시 눌러 주세요."}
         else{
-            val o=ask("/v1/share",mapOf("village" to course,"course" to Lent(row.course,row.plan,row.plan.book)))
+            val o=ask("/v1/share",mapOf("village" to course,"circle" to Belong.now.key,"course" to Lent(row.course,row.plan,row.plan.book)))
             val id=o.get("id").asString
             val text=runCatching{json.fromJson(Village.call("G9.fork(${json.toJson(course)},${json.toJson(id)})"),String::class.java)}.getOrNull().orEmpty()
             Team.plant(id,text);accept(o);Village.look(course);""
@@ -126,8 +128,12 @@ object TownCloud {
         val l=json.fromJson(o.get("course"),Lent::class.java);val c=l.course!!
         if(vm.book.classes.none{it.course.id==c.id})vm.addClass(Enrollment(c,l.plan?:Plan(subject=c.subject,title=c.name,confirmed=true)))
         else Town.change{b->b.settle(vm.book.classes.map{it.course.id to it.course.name})}
+        // 같은 교재가 이 폰에 있으면 바로 잇는다
+        if(vm.book.classes.find{it.course.id==c.id}?.bookId==null)vm.reader.books.find{"book-"+vm.reader.codeOf(it).take(16)==c.id}?.let{vm.bind(c.id,it)}
         now();Village.look(c.id);""
     }catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
+    /** 우리 반에 이미 있는 마을: 이름과 사람 수. 서버가 아직 모르거나 끊겼으면 null */
+    suspend fun near(key:String):List<Near>?=if(key.isEmpty()||!Cloud.signedIn)null else try{withContext(Dispatchers.IO){Cloud.ask("GET","/v1/share/circle?key="+android.net.Uri.encode(key))}.getAsJsonArray("villages").map{json.fromJson(it,Near::class.java)}}catch(e:CancellationException){throw e}catch(e:Exception){null}
     suspend fun leave(id:String,seat:Int=0):String=withContext(Dispatchers.Main.immediate){try{if(seat==0&&Village.world==id)suspendCancellableCoroutine<Unit>{k->Village.enter(""){if(k.isActive)k.resumeWith(Result.success(Unit))}};accept(ask("/v1/share/leave",mapOf("id" to id,"seat" to seat)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
     suspend fun recode(id:String):String=withContext(Dispatchers.Main.immediate){try{accept(ask("/v1/share/code",mapOf("id" to id)));""}catch(e:CancellationException){throw e}catch(e:Exception){netWhy(e)}}
 }
@@ -204,7 +210,7 @@ object Team {
             if(have(id)<0)have(id,0)
             Village.play(false)
         }
-        if(o.get("hearts").asInt!=Town.book.hearts)TownCloud.soon(200)
+        if(o.get("hearts").asInt!=Town.book.hearts||o.get("coins")?.asInt!=Town.book.coins)TownCloud.soon(200)
         if(run&&System.currentTimeMillis()-sent>(if(near>0)20_000 else 60_000)||run&&rev==0)upload(id,false)
     }
     private suspend fun upload(id:String,last:Boolean){

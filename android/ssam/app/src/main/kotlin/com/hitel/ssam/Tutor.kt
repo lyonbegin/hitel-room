@@ -117,7 +117,7 @@ import android.graphics.SurfaceTexture
     Column(Modifier.fillMaxSize()){
         TopBar("1:1 쌤",{vm.navigate(vm.origin)}){
             IconButton({vm.open()}){Icon(Icons.Outlined.Add,"새 대화")}
-            HeartMark(Town.book.hearts)
+            BatteryMark()
             Text("목록",Modifier.clickable{panel="목록"}.padding(12.dp),fontSize=14.sp)
         }
         if(d!=null||s.scope.isNotEmpty()){
@@ -125,8 +125,8 @@ import android.graphics.SurfaceTexture
                 Modifier.padding(10.dp).fillMaxWidth().background(Color(0xFFF5F5F5),RoundedCornerShape(8.dp)).clickable{panel="자료"}.padding(10.dp),fontSize=13.sp,color=ink)
         }
         if(d!=null)Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
-            Text(if(d.done)"오늘 수업 완료" else "만날 수 있는 몬 ${Town.book.left(d.thread)}",Modifier.weight(1f).padding(start=6.dp),fontSize=13.sp,color=gray)
-            if(vm.canExplain())TextButton({vm.explainSheet=true},Modifier.testTag("explain-open")){Text("설명하고 몬 만나기",color=green)}
+            Text(if(d.done)"오늘 수업 완료" else "오늘 데려온 몬 ${Town.book.from(d.thread).size}",Modifier.weight(1f).padding(start=6.dp),fontSize=13.sp,color=gray)
+            if(vm.canExplain())TextButton({vm.explainSheet=true},Modifier.testTag("explain-open")){Text("배운 것 설명하기",color=green)}
             vm.lessonBook?.let{b->TextButton({vm.openBook(BookCard(b.id,(lesson?.bookPage?:0)+1))},Modifier.testTag("open-book")){Text("책 펴기",color=green)}}
         }
         if(empty){
@@ -149,7 +149,7 @@ import android.graphics.SurfaceTexture
                 Text(s.issue,Modifier.fillMaxWidth(),color=Color(0xFFB83424),fontSize=13.sp,lineHeight=19.sp)
                 Row{
                     if("로그인" in s.issue&&!Cloud.signedIn)TextButton({vm.loginSheet=true}){Text("로그인")}
-                    if("하트" in s.issue)TextButton({vm.navigate(Screen.Home)}){Text("마을 보기")}
+                    if(NO_POWER in s.issue)TextButton({Village.heartSheet=true}){Text("배터리 채우기")}
                     if("AI 설정" in s.issue)TextButton({vm.keySheet=true}){Text("AI 설정")}
                     TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도")}
                 }

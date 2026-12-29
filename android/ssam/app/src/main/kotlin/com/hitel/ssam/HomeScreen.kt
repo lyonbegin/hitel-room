@@ -72,17 +72,50 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     if(image!=null)Image(image,null,modifier,contentScale=ContentScale.Crop) else Box(modifier.background(Color(0xFF243242)))
 }
 
-/** 새 마을 만들기: 수업을 고르면 그 수업의 마을이 생긴다 */
+/** 새 마을 만들기: 교재를 고르면 그 교재의 마을이 생긴다. 아래에는 쌤 홈의 추천 수업이 그대로 있다 */
 @Composable fun NewVillage(vm:TutorModel)=Column(Modifier.fillMaxSize()){
     TopBar("새 마을 만들기",{vm.back()})
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        for((label,go) in listOf<Pair<String,()->Unit>>("내 책으로" to {vm.openLearning("library")},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"쌤 찾기" to {vm.enter(Filter())},"초대 코드로" to {if(Cloud.signedIn)vm.codeSheet=true else vm.loginSheet=true}))BoxBtn(label,Modifier.testTag("from-$label"),size=14,height=40.dp){go()}
+    Box(Modifier.weight(1f)){Home(vm,false){VillageHead(vm)}}
+}
+/** 마을이 아직 없을 때의 홈 */
+@Composable fun FirstHome(vm:TutorModel)=Home(vm){Column{Para("첫 마을을 만들어요",24,33,700,modifier=Modifier.padding(top=6.dp));Muted13("교재를 고르면 그 교재 이름으로 마을이 생겨요.");VillageHead(vm)}}
+/** 과목에 맞는 문제집 목록으로 */
+fun TutorModel.shopFor(subject:String){
+    val d=runCatching{explore.store.data}.getOrNull();val s=d?.subjects?.find{it.name==subject}
+    if(s!=null&&d.list(Pick(subject=s.code)).isNotEmpty())list(Pick(subject=s.code)) else page("books")
+}
+@Composable private fun Gate(title:String,line:String,icon:String,back:Color,tint:Color,modifier:Modifier,go:()->Unit)=Column(modifier.clip(RoundedCornerShape(20.dp)).background(back).clickable(onClick=go).padding(18.dp)){
+    Line(icon,tint,34.dp);Spacer(Modifier.height(16.dp));Para(title,20,28,700);Para(line,14,20,400,webMuted)
+}
+@Composable private fun VillageHead(vm:TutorModel){
+    val pick=rememberBookPicker(vm){vm.pickedBook(it)}
+    val key=Belong.now.key
+    val near by produceState<List<Near>?>(null,key,Cloud.signedIn){value=TownCloud.near(key)}
+    Column(Modifier.padding(top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Gate("문제집","쌤 책방에서 골라요","book",Color(0xFFE3F1EA),Color(0xFF00836C),Modifier.weight(1f).fillMaxHeight().testTag("from-books")){vm.page("books")}
+            Gate("학교 족보","우리 학교 시험지로","exam",Color(0xFFECEBFB),Color(0xFF5A4FD0),Modifier.weight(1f).fillMaxHeight().testTag("from-school")){vm.page("school")}
+        }
+        val mine=vm.reader.books.take(6)
+        if(mine.isNotEmpty()){
+            Para("내 서재",17,25,700,modifier=Modifier.padding(top=6.dp))
+            mine.forEach{b->Row(Modifier.fillMaxWidth().clickable{vm.pickedBook(b)}.testTag("shelf-pick").padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Line(if(b.from=="exam")"exam" else "book",navy,24.dp);Spacer(Modifier.width(12.dp));Para(b.title,16,23,600,modifier=Modifier.weight(1f));Para(if(vm.book.classes.any{it.bookId==b.id})"마을 있음 ›" else "마을 만들기 ›",13,18,600,webAccent)}}
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            BoxBtn("내 PDF 넣기",Modifier.weight(1f).testTag("from-pdf"),size=15,height=46.dp){pick()}
+            BoxBtn("초대 코드로",Modifier.weight(1f).testTag("from-code"),size=15,height=46.dp){if(Cloud.signedIn)vm.codeSheet=true else vm.loginSheet=true}
+        }
+        if(!near.isNullOrEmpty()){
+            Para("우리 반에 있는 마을",17,25,700,modifier=Modifier.padding(top=6.dp))
+            near!!.forEach{n->Row(Modifier.fillMaxWidth().clickable(enabled=!n.full){vm.codeSheet=true}.padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically){Para(n.name,16,23,600,modifier=Modifier.weight(1f));Para(if(n.full)"${n.n}명 · 가득 참" else "${n.n}명 · 코드로 들어가기 ›",13,18,600,if(n.full)webMuted else webAccent)}}
+        }
+        if(vm.notice.isNotEmpty())Muted13(vm.notice)
     }
-    Box(Modifier.weight(1f)){Home(vm)}
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Home(vm:TutorModel){
+@Composable fun Home(vm:TutorModel,bar:Boolean=true,head:(@Composable ()->Unit)?=null){
+    var wish by remember{mutableStateOf<Ask?>(null)}
     val data=vm.data
     val book=vm.book
     var active by rememberSaveable{mutableStateOf("추천")}
@@ -112,7 +145,8 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
         return ask(c.sub,g,c.need,i,c.grade,c.title,c.min,c.units.map{it.first()})
     }
     fun photoFor(s:String,n:Int)=(data.subjectArt[s]?:listOf(6)).let{it[n%it.size]}
-    fun start(a:Ask)=vm.start(Plan(a.sub,a.grade,a.goal.ifEmpty{"전체 강좌"},a.title,a.minutes,units=a.units),a.request)
+    // 수업을 누르면 교재부터 고른다. 교재 이름이 마을 이름이 된다
+    fun start(a:Ask){if(head!=null)wish=a else vm.start(Plan(a.sub,a.grade,a.goal.ifEmpty{"전체 강좌"},a.title,a.minutes,units=a.units),a.request)}
     fun find(){
         vm.search(search.trim());search=""
     }
@@ -191,7 +225,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     val front=label.isEmpty()&&goal.isEmpty()
     val names=data.goals.keys.toList()
     LazyColumn(Modifier.fillMaxSize().testTag("home"),state=list,contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{Row(Modifier.fillMaxWidth().height(barHeight),verticalAlignment=Alignment.CenterVertically){
+        if(bar)item{Row(Modifier.fillMaxWidth().height(barHeight),verticalAlignment=Alignment.CenterVertically){
             Canvas(Modifier.size(28.dp,23.dp)){
                 listOf(Color(0xFF35C3DC),Color(0xFF3868EA),Color(0xFF6A5AE0)).forEachIndexed{i,c->
                     val x=size.width*(.12f+i*.32f);drawLine(c,Offset(x,size.height),Offset(x+size.width*.17f,0f),size.width*.2f)
@@ -207,6 +241,7 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
             }
             MenuButton(Modifier.offset(x=12.dp)){vm.explore.menu=true}
         }}
+        if(head!=null)item{Column{head();Heading("추천 수업",20)}}
         item{Row(verticalAlignment=Alignment.CenterVertically){
             Row(Modifier.weight(1f).height(46.dp).background(Color(0xFFF8F9FD),RoundedCornerShape(16.dp)).border(1.dp,Color(0xFFDFE4F0),RoundedCornerShape(16.dp)).padding(start=13.dp),verticalAlignment=Alignment.CenterVertically){
                 BasicTextField(search,{search=it},Modifier.weight(1f),singleLine=true,textStyle=TextStyle(fontSize=14.sp,color=navy),
@@ -298,6 +333,13 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
             }}
         }
     }
+    wish?.let{a->Sheet("이 공부에 쓸 교재",{wish=null}){
+        Para(a.title,18,26,700);if(a.caption.isNotEmpty())Muted13(a.caption,Modifier.padding(bottom=8.dp))
+        SheetRow((if(a.sub.isEmpty())"" else a.sub+" ")+"문제집 고르기",Modifier.testTag("wish-books")){wish=null;vm.shopFor(a.sub)}
+        SheetRow("학교 족보에서 고르기"){wish=null;vm.page("school")}
+        SheetRow("내 서재에서 고르기"){wish=null;vm.openLearning("library")}
+        SheetRow("1:1 쌤과 이야기하며 정하기",Modifier.testTag("consult")){wish=null;vm.start(Plan(a.sub,a.grade,a.goal.ifEmpty{"전체 강좌"},a.title,a.minutes,units=a.units),a.request)}
+    }}
     if(sheet)AlertDialog(onDismissRequest={sheet=false},title={Heading("전체 과목")},text={
         FlowRow(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){subjects.forEach{s->chip(s,s==active){tab(s)}}}
     },confirmButton={TextButton({sheet=false}){Text("닫기")}})

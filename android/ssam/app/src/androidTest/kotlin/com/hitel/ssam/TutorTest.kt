@@ -49,8 +49,8 @@ class TutorTest {
         ui.onNodeWithText("무엇이든 물어보세요").assertExists()
         capture("free")
         ui.onNodeWithContentDescription("뒤로").performClick()
-        ui.onNodeWithText("수학").performClick()
-        ui.onNodeWithTag("example0").performScrollTo().performClick()
+        ui.onNodeWithTag("home").performScrollToNode(hasText("수학"));ui.onNodeWithText("수학").performClick()
+        ui.onNodeWithTag("home").performScrollToNode(hasTestTag("example0"));ui.onNodeWithTag("example0").performClick();ui.onNodeWithTag("consult").performScrollTo().performClick()
         ui.waitUntil(10000){!vm.busy}
         capture("plan")
         ui.onNodeWithTag("course0").performScrollTo().performClick()
