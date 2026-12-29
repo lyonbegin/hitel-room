@@ -13,6 +13,8 @@ import org.junit.rules.ExternalResource
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
+/** 굴러가는 화면 안이면 굴려서 보이게 한 뒤 누른다 */
+private fun SemanticsNodeInteraction.press(){try{performScrollTo()}catch(e:AssertionError){if("Scroll" !in e.message.orEmpty())throw e};performClick()}
 /** 교재로 용돈미션을 만들고, 마을 쌤과 문답으로 풀고, 맞혀 얻은 몬을 마을로 보내고, 하루를 마쳐 길이 이어지고, 7일을 해내 용돈을 받는 것까지. Gemma와 쌤은 시험용 답이다 */
 class VillageTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
@@ -51,13 +53,13 @@ class VillageTest {
         // 서재의 책에서 새 마을을 만들고 쌤을 고르면 마을이 생기고 첫 몬과 배터리를 받는다
         ui.runOnUiThread{vm.openBook(BookCard(row!!.id,1))}
         ui.waitUntil(20000){vm.reader.phrasesNow(0).isNotEmpty()&&vm.reader.code!=null}
-        ui.onNodeWithTag("bind").performClick();capture("vl-bind");ui.onNodeWithTag("bind-new").performScrollTo().performClick()
+        ui.onNodeWithTag("bind").performClick();capture("vl-bind");ui.onNodeWithTag("bind-new").press()
         // 쌤 → 금액 → 이 폰에서 승인
-        ui.waitUntil(10000){vm.mo.startsWith("coach:")&&vm.reader.problemsIn(row!!)==4};ui.onNodeWithTag("coach-concept").performScrollTo().performClick();capture("vl-coach");ui.onNodeWithTag("coach-go").assertIsDisplayed();ui.onNodeWithTag("coach-go").performClick()
-        ui.onNodeWithTag("more").performScrollTo().performClick();capture("vl-terms");ui.onNodeWithTag("terms-go").assertIsDisplayed();ui.onNodeWithTag("terms-go").performClick()
+        ui.waitUntil(10000){vm.mo.startsWith("coach:")&&vm.reader.problemsIn(row!!)==4};ui.onNodeWithTag("coach-concept").press();capture("vl-coach");ui.onNodeWithTag("coach-go").assertIsDisplayed();ui.onNodeWithTag("coach-go").performClick()
+        ui.onNodeWithTag("more").press();capture("vl-terms");ui.onNodeWithTag("terms-go").assertIsDisplayed();ui.onNodeWithTag("terms-go").performClick()
         ui.waitUntil(20000){vm.mo.startsWith("sent:")};capture("vl-sent");val id=vm.book.classes[0].course.id
         ui.runOnIdle{assertEquals("ask",Quests.now(id)!!.state);assertEquals(6000,Quests.now(id)!!.amount);assertEquals(4,Quests.now(id)!!.count);assertEquals(1,Town.book.villages.size);assertEquals(1,Town.book.mons.size);assertEquals(TownBook.GIFT,Town.book.hearts)}
-        ui.onNodeWithTag("approve-here").performScrollTo().performClick();ui.runOnIdle{assertEquals("run",Quests.now(id)!!.state)};ui.onNodeWithTag("mo-close").performClick()
+        ui.onNodeWithTag("approve-here").press();ui.runOnIdle{assertEquals("run",Quests.now(id)!!.state)};ui.onNodeWithTag("mo-close").performClick()
         // 내 세계에 마을이 서 있고, 누르면 문답 수업이 열린다. 교재가 아니라 대화가 먼저다
         ui.waitUntil(60000){Village.ready};Thread.sleep(5000);capture("vl-all");vm.meter=true
         ui.runOnUiThread{kotlinx.coroutines.MainScope().launch{Village.call("document.querySelector('.v9').click()")}}
@@ -70,7 +72,7 @@ class VillageTest {
         // 교재는 대화 위의 창이다. 닫으면 하던 대화 그대로다
         ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window};Thread.sleep(2500);capture("vl-window");ui.onNodeWithTag("book-window").assertIsDisplayed()
         ui.onNodeWithTag("book-close").performClick();ui.waitUntil(5000){vm.screen==Screen.Tutor};ui.runOnIdle{assertNotNull(vm.reader.solving);assertEquals(4,vm.session.turns.size)}
-        ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window&&vm.reader.focus!=null};ui.runOnUiThread{vm.reader.tap(Spot(0,0))};ui.waitForIdle();ui.onNodeWithTag("ask-here").performScrollTo().performClick()
+        ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window&&vm.reader.focus!=null};ui.runOnUiThread{vm.reader.tap(Spot(0,0))};ui.waitForIdle();ui.onNodeWithTag("ask-here").press()
         ui.waitUntil(20000){vm.screen==Screen.Tutor&&!vm.busy&&vm.session.turns.size==6};capture("vl-asked")
         // 틀리면 몬은 없고 쌤이 다른 질문을 한다
         type("x=7");ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){!vm.busy&&!vm.reader.grading&&vm.session.turns.size==8};capture("vl-wrong")
@@ -91,7 +93,7 @@ class VillageTest {
         ui.runOnIdle{assertEquals(5,Town.book.mons.size);assertEquals(4,vm.lessonNow()!!.second.report.progress);assertEquals(1,Quests.now(id)!!.days);assertEquals(5,Town.book.mons.map{it.kind}.distinct().size)}
         ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("day-end"));capture("vl-day");ui.onNodeWithTag("explain-open").performClick();ui.onNodeWithTag("explain").performTextInput("기울기는 x가 1 커질 때 y가 변하는 양이에요. 3x면 3씩 커져요.");capture("vl-explain")
         ui.onNodeWithTag("explain-go").performClick();ui.waitUntil(10000){vm.finished.isNotEmpty()};capture("vl-finish");ui.runOnIdle{assertTrue(vm.lessonNow()!!.second.done);assertEquals(1,Town.book.lands.size)}
-        ui.onNodeWithTag("see-village").performScrollTo().performClick()
+        ui.onNodeWithTag("see-village").press()
         // 마을에서 몬 다섯이 폰 안의 두뇌로 움직인다
         ui.waitUntil(60000){Village.ready&&vm.visit==id};ui.waitUntil(90000){VillageMind.count>=8};Thread.sleep(6000);capture("vl-world");ui.onNodeWithTag("to-world").performClick();ui.waitUntil(5000){vm.visit.isEmpty()};Thread.sleep(4000);capture("vl-all-2")
         val seen=VillageMind.count
@@ -99,11 +101,11 @@ class VillageTest {
         ui.onNodeWithTag("hearts").performClick();ui.waitUntil(10000){Village.heartSheet&&ui.onAllNodesWithTag("heart-count").fetchSemanticsNodes().size==1};capture("vl-hearts")
         // 세금을 걷어 팩으로 바꾼다
         val packs=Town.book.hearts;ui.runOnIdle{Town.change{it.copy(since=System.currentTimeMillis()-86_400_000)}};ui.runOnUiThread{Village.collect()};ui.waitUntil(10000){Town.book.coins>=TownBook.PACK};capture("vl-tax")
-        ui.onNodeWithTag("swap").performScrollTo().performClick();ui.waitUntil(5000){Town.book.hearts==packs+1}
+        ui.onNodeWithTag("swap").press();ui.waitUntil(5000){Town.book.hearts==packs+1}
         ui.runOnUiThread{Village.heartSheet=false};ui.waitForIdle()
         // 7일을 다 해내면 용돈을 받고 다음 미션이 이어진다
         ui.runOnIdle{vm.updateClass(id){e->val d=e.days.last();e.copy(days=(1..6).map{n->d.copy(date=java.time.LocalDate.parse(today()).minusDays(n.toLong()).toString(),thread="old$n")}+d)};Quests.backdate(id,6)}
-        ui.runOnIdle{assertEquals(listOf("won","ask"),Quests.of(id).map{it.state})};ui.onNodeWithTag("my-money").performClick();capture("vl-money");ui.onNodeWithTag("pay-here").performScrollTo().performClick();ui.onNodeWithTag("got").performScrollTo().performClick()
+        ui.runOnIdle{assertEquals(listOf("won","ask"),Quests.of(id).map{it.state})};ui.onNodeWithTag("my-money").performClick();capture("vl-money");ui.onNodeWithTag("pay-here").press();ui.onNodeWithTag("got").press()
         ui.runOnIdle{assertEquals(listOf("got","run"),Quests.of(id).map{it.state});assertEquals(6000,Quests.received);vm.mo="quests"};capture("vl-quests");ui.onNodeWithTag("quest-past").assertExists();ui.runOnIdle{vm.mo=""}
         // 다른 화면을 보는 동안에도 산다
         ui.runOnUiThread{vm.openClasses()};ui.waitUntil(60000){VillageMind.count>seen+3};capture("vl-classes")
