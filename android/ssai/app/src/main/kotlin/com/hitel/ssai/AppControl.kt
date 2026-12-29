@@ -374,6 +374,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         touch(Path().apply{moveTo(x,y);lineTo(x,y-90)},300);delay(250);touch(Path().apply{moveTo(x,y-90);lineTo(x,y)},300)
         return true
     }
+    fun installed(pkg:String)=ctx.packageManager.getLaunchIntentForPackage(pkg)!=null
     /** For the boxes of a sign-up. Unlike [type] this also works where the digits are hidden; a password never gets here. */
     suspend fun put(node:UiNode,text:String):Boolean {
         val v=info(node)?:return false

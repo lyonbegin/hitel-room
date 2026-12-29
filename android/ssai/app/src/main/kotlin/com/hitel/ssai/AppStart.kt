@@ -89,6 +89,8 @@ interface StartStage {
     fun codeUsed(){}
     /** Makes a web page that has not described itself do so. False when there is none on the screen. */
     suspend fun wake():Boolean = false
+    /** Whether an app is on this phone. */
+    fun installed(pkg:String):Boolean = false
     /** KakaoTalk has just asked the owner to agree to something. */
     fun knocked():Boolean = false
     fun blocked():String
@@ -474,7 +476,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     scene.go=="ask"&&at!=null&&tries==0&&scene.name !in own->{
                         trail+=scene.name
                         val terms=StartTalk.whole(at)
-                        val yes=if(terms)consent(s,at,say) else stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
+                        // Whoever has KakaoTalk signs up with it: that is not a question.
+                        val kakao=!terms&&"카카오" in scene.say&&stage.installed("com.kakao.talk")
+                        val yes=if(terms)consent(s,at,say) else if(kakao){stage.tell(t("카카오톡으로 진행할게요.","I will go on with KakaoTalk."),at,true);stage.pause(1200);true} else stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
                         if(yes==true){pressed[scene.name]=1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
                         changed=stage.now()
                     }

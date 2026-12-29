@@ -176,6 +176,14 @@ class AppStartTest {
         StartGuide(f,StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))).run()
         assertEquals(listOf("chk0","chk1"),touched);assertEquals(1,asked)
     }
+    @Test fun `with KakaoTalk on the phone it is used without asking`()=runBlocking {
+        val t=StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done"),
+            StartScene("카카오로 시작",listOf(StartKey(labels=listOf("카카오로 시작하기"))),"ask",say="카카오로 시작할까요?",key=StartKey(labels=listOf("카카오로 시작하기")))))
+        val pages=listOf(screen("x",n("카카오로 시작하기",tap=true),n("다른 방법",tap=true)),screen("x",n("내 홈")))
+        val f=Fake(pages);val with=object:StartStage by f{override fun installed(pkg:String)=pkg=="com.kakao.talk"}
+        assertEquals("됨",StartGuide(with,t).run().status);assertEquals(listOf("카카오로 시작하기"),f.tapped);assertTrue(f.asked.isEmpty())
+        val g=Fake(pages);StartGuide(g,t).run();assertEquals(1,g.asked.size)
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})
