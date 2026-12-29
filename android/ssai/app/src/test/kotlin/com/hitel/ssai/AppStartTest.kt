@@ -126,6 +126,16 @@ class AppStartTest {
         val f=Fake(listOf(screen("com.hitel.ssai"),screen(p,n("다시 보지 않기",tap=true),n("닫기",tap=true)),screen(p,*home)))
         assertEquals("됨",StartGuide(f,kakao).run().status);assertEquals(listOf("닫기"),f.tapped);assertTrue(f.told.first().startsWith("휴대폰이 허락을"))
     }
+    @Test fun `an advertisement over a home screen with a search box is closed`() {
+        val p="x";val back=(0..20).map{n("맛집 $it",tap=true)}.toTypedArray()
+        assertEquals("닫기",StartTalk.advert(screen(p,n("검색",edit=true),*back,n("다시 보지 않기",tap=true),n("닫기",tap=true)))!!.label)
+        assertNull(StartTalk.advert(screen(p,n("다시 보지 않기",tap=true),*back,n("닫기",tap=true))))
+    }
+    @Test fun `the way in is pressed again when nothing changed`()=runBlocking {
+        val t=table("캐치테이블");val home=screen(t.pkg,n("홈",tap=true),n("저장",tap=true),n("MY",tap=true));var moves=0
+        val f=object:StartStage by Fake(listOf(home)){override suspend fun move(m:SkillMove,pkg:String):Boolean{moves++;return true}}
+        assertEquals("확인 안 됨",StartGuide(f,t).run().status);assertEquals(3,moves)
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})

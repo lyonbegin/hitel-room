@@ -322,6 +322,16 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         if(r.isEmpty)return false
         return touch(Path().apply{moveTo(r.exactCenterX(),r.exactCenterY())},if(long)700 else 80)
     }
+    /** The button lying over the middle of a line, as at the bottom of a list of terms. */
+    fun cover(node:UiNode,nodes:List<UiNode>):Rect? {
+        val r=bounds(node)?:return null;val x=r.centerX();val y=r.centerY()
+        return nodes.filter{it.n!=node.n&&it.tap&&it.label!=node.label}.mapNotNull(::bounds).filter{it.height()<r.height()*4&&x in it.left..it.right&&y in it.top-60..it.bottom&&it.top>r.top}.minByOrNull{it.top}
+    }
+    /** Moves the page up a little, with the finger starting at the height given. */
+    suspend fun nudge(from:Float):Boolean {
+        val m=ctx.resources.displayMetrics;val x=m.widthPixels/2f;val y=from.coerceIn(m.heightPixels*.45f,m.heightPixels*.8f)
+        return touch(Path().apply{moveTo(x,y);lineTo(x,y-m.heightPixels*.2f)},500)
+    }
     suspend fun touch(node:UiNode):Boolean {
         val r=bounds(node)?:return false
         return touch(Path().apply{moveTo(r.exactCenterX(),r.exactCenterY())},80)
@@ -645,7 +655,7 @@ object AppCenter {
             catch(e:Exception){android.util.Log.w("AppCenter","SETUP_FAILED",e);log.put("오류",e.stackTraceToString().take(4000));StartResult("못 함","안내하는 중에 문제가 생겨 멈췄어요.")}
             finally{live=null;CallAccessibilityService.workInApps(false);bar.close();guide.close()}
         val lack=t.with.takeIf{it.isNotBlank()&&r.status!="됨"&&!InstalledApps.has(app,InstalledApps.usual(it))}.orEmpty()
-        log.put("지나온 화면",r.trail);log.put("OpenAI에 돌려준 값",r);log.end(if(r.status in listOf("됨","확인 안 됨"))"됨" else r.status,r.at,if(r.status=="됨")"" else r.text)
+        log.put("지나온 화면",r.trail);log.put("OpenAI에 돌려준 값",r);log.end(r.status,r.at,if(r.status=="됨")"" else r.text)
         CallAccessibilityService.live()?.let{back(it,"chat",chatId)}
         r.copy(first=lack)
     }

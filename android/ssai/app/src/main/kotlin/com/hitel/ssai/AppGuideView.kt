@@ -90,7 +90,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class PhoneStage(private val app:Context,private val hands:PhoneHands,private val bar:GuideBar,private val ko:Boolean):StartStage {
     override suspend fun screen()=hands.screen()
     override suspend fun tap(node:UiNode)=hands.tap(node)
-    override suspend fun touch(node:UiNode):Boolean{bar.hide();delay(150);return hands.touch(node)}
+    override suspend fun touch(node:UiNode):Boolean {
+        bar.hide();delay(150)
+        // A line under the big button is brought out first: a touch there would press the button instead.
+        repeat(5){
+            val s=hands.screen();val n=s.nodes.firstOrNull{it.label==node.label&&it.tap}?:return false
+            val r=hands.bounds(n);val over=hands.cover(n,s.nodes)
+            if(r!=null&&over==null)return hands.touch(n)
+            hands.nudge(over?.let{it.top-120f}?:9999f);delay(600)
+        }
+        return false
+    }
     override suspend fun tell(words:String,at:UiNode?,loud:Boolean){bar.show(words,at?.let(hands::bounds),hands.keyboard(),loud,ko)}
     override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean? {
         val r=at?.let(hands::bounds);val k=hands.keyboard()
@@ -110,9 +120,8 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     }
     override suspend fun scroll():Boolean {
         val s=hands.screen();val list=s.nodes.filter{it.scroll}
-        if(list.isEmpty())return false
         val was=s.signature
-        if(!hands.scroll(list.last(),"down"))return false
+        if(!(if(list.isEmpty())hands.nudge(9999f) else hands.scroll(list.last(),"down")))return false
         delay(500);return hands.screen().signature!=was
     }
     override fun blocked()=hands.blocked()

@@ -209,7 +209,11 @@ object StartTalk {
     private val hush=Regex("(다시|그만|안) ?보(지|기)|보지 ?않(기|음)|오늘 ?(하루|은) ?|\\d+ ?일(간| ?동안)|don.t show again",RegexOption.IGNORE_CASE)
     private val shut=words("닫기|close")
     /** The button that closes an advertisement: only where the same window also offers not to show it again. */
-    fun advert(s:Screen):UiNode? = if(s.nodes.any{it.edit}||s.nodes.none{hush.containsMatchIn(it.label)&&it.label.length<24})null else s.nodes.lastOrNull{it.tap&&shut.matches(it.head.trim())}
+    fun advert(s:Screen):UiNode? {
+        // A search box may still be there behind the window, so only the place next to the "not again" text counts.
+        val at=s.nodes.indices.filter{hush.containsMatchIn(s.nodes[it].label)&&s.nodes[it].label.length<24}
+        return s.nodes.withIndex().lastOrNull{(i,n)->n.tap&&!n.edit&&shut.matches(n.head.trim())&&at.any{kotlin.math.abs(it-i)<=6}}?.value
+    }
     /** The boxes on a screen that still need something; null when there are no boxes. */
     fun missing(s:Screen):List<UiNode>? = s.nodes.filter{it.edit}.map{it to field(s,it)}.filter{it.second!=Field.SEARCH}.takeIf{it.isNotEmpty()}?.filter{!full(it.first,it.second)}?.map{it.first}
     /** The shape of a screen, without what is typed or counted in it. */
@@ -256,7 +260,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
 
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
-        var entered=false;var enteredAt=0L;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
+        var entered=false;var enteredAt=0L;var entries=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
         suspend fun tell(name:String,words:String,at:UiNode?){
             val now=stage.now()
@@ -291,12 +295,14 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
             if(scene?.go=="done"){
                 if(table.account!="later"||table.enter.isEmpty())return end("됨",t("이제 "+table.app+"을(를) 쓸 수 있어요.",table.app+" is ready."),scene.name)
-                if(!entered){
-                    entered=true;enteredAt=now;trail+="로그인 화면으로"
+                val inside=entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}
+                // Pressed too early or under another window: it is still the first screen, so once more.
+                if(!entered||(!inside&&entries<3&&now-enteredAt>4000&&now-since>1500)){
+                    entered=true;entries++;enteredAt=now;trail+="로그인 화면으로"
                     for(m in table.enter){if(!stage.move(m,table.pkg))break;stage.pause(1200)}
                     stage.pause(1500);continue
                 }
-                if(table.inside.any{StartTalk.find(s,it,table.pkg)!=null})return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
+                if(inside)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
                 // The way in was taken and the app is back on its own screens.
                 if(now-enteredAt>6000&&now-since>3000)return end(if(table.inside.isEmpty())"됨" else "확인 안 됨",t(table.app+"을(를) 쓸 수 있어요. 로그인이 됐는지는 앱에서 보이는 내 이름으로 확인해 주세요.",table.app+" can be used. Check for your name in the app to see that you are logged in."),step)
                 stage.pause(500);continue
