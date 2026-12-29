@@ -83,13 +83,13 @@ const PAGES = {
   devices: ["기기", async () => [list("/devices", "기종, 아이디, 앱 버전", (rows) => table(["기종", "안드로이드", "앱 버전", "고객", "마지막 사용"], rows.map((r) => ({ go: r.account_id && (() => (location.hash = "account/" + r.account_id)), cells: [r.model || "-", r.android || "-", `${r.app_name} (${r.app_code})`, r.login || "로그인 안 함", when(r.last_at)] }))))]],
   ai: ["AI 쌤", async () => {
     const o = await api("GET", "/ai"), s = o.set, key = o.keys[0];
-    const on = box(s.default_on), model = h("input", { value: s.model }), lim = h("input", { type: "number", min: 0, value: s.daily_limit }), ps = Object.fromEntries(Object.keys(s.providers).map((k) => [k, box(s.providers[k])]));
+    const on = box(s.default_on), open = box(s.open), model = h("input", { value: s.model }), lim = h("input", { type: "number", min: 0, value: s.daily_limit }), ps = Object.fromEntries(Object.keys(s.providers).map((k) => [k, box(s.providers[k])]));
     const typed = h("input", { type: "password", autocomplete: "off", placeholder: "sk-…", "aria-label": "OpenAI 키" }), note = h("p.small", { "aria-live": "polite" });
     return [card("기본 OpenAI 키", h("p.soft", {}, "고객이 AI를 따로 고르지 않았을 때만 로그인한 앱에 내려가요. 사용 한도를 건 전용 키를 넣어 주세요."),
         h("p", {}, key ? [tag("등록됨", "ok"), ` ${key.hint} · ${when(key.updated_at)}`] : tag("없음", "warn")),
         can("owner") && h("form", { onsubmit: act(async () => { await api("PUT", "/ai/key", { key: typed.value }); typed.value = ""; show(); }, "키를 저장했어요") }, F(key ? "새 키로 바꾸기" : "키 넣기", typed), h("div.row", {}, h("button.main", {}, "키 저장"), key && h("button", { type: "button", onclick: act(async () => { note.textContent = "확인하고 있어요…"; const r = await api("POST", "/ai/check", {}); note.className = "small " + (r.ok ? "ok" : "bad"); note.textContent = r.note; }) }, "연결 확인"), key && h("button.danger", { type: "button", onclick: () => sure("기본 키를 지울까요?", "지우면 AI를 고르지 않은 고객은 답을 받을 수 없어요.", "지우기", async () => { await api("DELETE", "/ai/key"); show(); }) }, "지우기")), note)),
-      card("기본 AI 설정", h("form", { onsubmit: act(() => api("PUT", "/ai", { default_on: on.checked, model: model.value, daily_limit: lim.value, providers: Object.fromEntries(Object.entries(ps).map(([k, b]) => [k, b.checked])) }), "저장했어요") },
-        C("기본 AI 제공하기", on), h("div.two", {}, F("모델", model), F("한 사람이 하루에 쓸 수 있는 횟수 (0은 제한 없음)", lim)), h("p.soft.small", {}, "고객이 앱에서 고를 수 있는 AI"), Object.entries(ps).map(([k, b]) => C(AI[k], b)), can("editor") && h("button.main", {}, "저장"))),
+      card("기본 AI 설정", h("form", { onsubmit: act(() => api("PUT", "/ai", { open: open.checked, default_on: on.checked, model: model.value, daily_limit: lim.value, providers: Object.fromEntries(Object.entries(ps).map(([k, b]) => [k, b.checked])) }), "저장했어요") },
+        C("로그인 없이도 쌤과 대화하기", open), C("기본 AI 제공하기", on), h("div.two", {}, F("모델", model), F("한 사람이 하루에 쓸 수 있는 횟수 (0은 제한 없음)", lim)), h("p.soft.small", {}, "고객이 앱에서 고를 수 있는 AI"), Object.entries(ps).map(([k, b]) => C(AI[k], b)), can("editor") && h("button.main", {}, "저장"))),
       card("최근 14일 사용", table(["날짜", "AI", "#답변", "#실패", "#고객"], o.usage.map((u) => [u.day, AI[u.provider] || u.provider, n(u.calls), n(u.failed), n(u.people)])))];
   }],
   store: ["책방", async (only) => {

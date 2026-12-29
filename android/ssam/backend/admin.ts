@@ -140,7 +140,7 @@ export async function admin(req: Request, url: URL, ip: string): Promise<Respons
     case "PUT /ai": {
       const b = await body(req), old = await setting("ai"), model = text(b.model, 80);
       if (!/^[\w.:-]+$/.test(model)) throw bad("모델 이름을 확인해 주세요");
-      const v = { default_on: !!b.default_on, model, daily_limit: num(b.daily_limit, 0, 100000), providers: Object.fromEntries(Object.keys(old.providers).map((k) => [k, !!b.providers?.[k]])) };
+      const v = { open: typeof b.open === "boolean" ? b.open : old.open, default_on: !!b.default_on, model, daily_limit: num(b.daily_limit, 0, 100000), providers: Object.fromEntries(Object.keys(old.providers).map((k) => [k, !!b.providers?.[k]])) };
       await keep("ai", v); await log("AI 설정 변경", "", v); return reply({ ok: true });
     }
     case "PUT /ai/key": {

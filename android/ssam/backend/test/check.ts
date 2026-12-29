@@ -55,6 +55,17 @@ eq((await a0("GET", "/v1/ai/default")).s, 401, "로그인 안 하면 키 없음"
 await a("POST", "/v1/ai/usage", { provider: "base" }); eq((await a("POST", "/v1/ai/usage", { provider: "base" })).o.used, 2, "사용 기록"); eq((await a("GET", "/v1/ai/default")).s, 429, "하루 한도");
 const acc = (await adm("GET", "/accounts?q=kim")).o.rows[0].id;
 eq((await adm("PATCH", "/accounts/" + acc, { ai_limit: 5 })).s, 200, "개인 한도"); eq((await a("GET", "/v1/ai/default")).o.limit, 5, "개인 한도 적용");
+// 쌤 대화: 로그인 없이, 키 없이
+const said = async (f: typeof a, more: any = {}) => { const r = await fetch(BASE + "/v1/ai/chat", { method: "POST", headers: { "content-type": "application/json", ...(f === a ? { authorization: "Bearer " + join.o.token } : {}), "x-ssam-device": more.device ?? "guest-1" }, body: JSON.stringify({ messages: [{ role: "system", content: "쌤" }, { role: "user", content: more.say ?? "안녕" }], model: "gpt-expensive", reasoning_effort: "low", ...more.body }) }); return { s: r.status, t: await r.text(), h: r.headers }; };
+const c1 = await said(a0); eq([c1.s, c1.t.includes("로그인 없이도"), c1.t.includes("[DONE]"), c1.t.includes("sk-"), c1.h.get("content-type")], [200, true, true, false, "text/event-stream; charset=utf-8"], "로그인 없이 쌤 대화");
+eq([seen.body.model, seen.body.reasoning_effort, seen.auth], ["gpt-6-luna", "low", "Bearer sk-test-key-for-check-only-0001"], "모델은 서버가 정함");
+eq((await said(a0, { say: "오래 생각해 줘" })).t.includes("[DONE]"), true, "12초 쉬어도 끊기지 않음");
+eq((await said(a0)).s, 429, "폰마다 하루 한도"); eq((await said(a0, { device: "guest-2", say: "고장" })).s, 502, "AI가 거절하면 까닭"); eq((await said(a0, { device: "" })).s, 400, "기기 번호 없음");
+eq((await said(a0, { device: "guest-2", body: { messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "https://example.com/a.png" } }] }] } })).s, 400, "남의 주소 그림은 안 받음");
+eq([(await said(a)).s, (await a("GET", "/v1/ai/default")).o.used], [200, 3], "로그인하면 계정으로 셈");
+const aiSet = { default_on: true, model: "gpt-6-luna", daily_limit: 2, providers: { openai: true, claude: true, gemini: false, gemma: true } };
+await adm("PUT", "/ai", { ...aiSet, open: false }); eq([(await said(a0, { device: "guest-3" })).s, (await said(a)).s], [401, 200], "관리자가 끄면 로그인해야");
+await adm("PUT", "/ai", aiSet); eq((await said(a0, { device: "guest-3" })).s, 401, "칸 없이 저장해도 그대로"); await adm("PUT", "/ai", { ...aiSet, open: true });
 // 동기화: 두 기기
 const s1 = await a("POST", "/v1/sync", { since: 0, items: [{ kind: "session", id: "s1", data: { name: "첫 대화" } }, { kind: "class", id: "c1", data: { course: { name: "중2 수학", subject: "수학" }, plan: { teacher: "수리" }, days: [{ report: { status: "met" } }] } }, { kind: "profile", id: "me", data: { school: "한빛중", grade: "중2" } }] });
 eq([s1.s, s1.o.items.length], [200, 0], "올리기");

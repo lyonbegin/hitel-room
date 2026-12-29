@@ -9,10 +9,10 @@ import { missions } from "./missions";
 
 type Me = { id: string; login: string; name: string; hash: string };
 const DAYS = 90;
-const device = (req: Request) => text(req.headers.get("x-ssam-device"), 64);
+export const device = (req: Request) => text(req.headers.get("x-ssam-device"), 64);
 const code = (req: Request) => Math.max(0, Math.min(1e6, Number(req.headers.get("x-ssam-app")) || 0));
 
-async function me(req: Request): Promise<Me> {
+export async function me(req: Request): Promise<Me> {
   const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!t) throw new Stop(401, "로그인이 필요해요");
   const hash = sha(t);

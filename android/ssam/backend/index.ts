@@ -5,6 +5,7 @@ import { plant } from "./store";
 import { bucketOrigin, bucketOn, allow } from "./bucket";
 import { bulk } from "./bulk";
 import { hand } from "./hand";
+import { chat } from "./chat";
 import { sweep, think } from "./files";
 import { look, tidyCovers } from "./covers";
 import { sweepExams } from "./exams";
@@ -29,6 +30,8 @@ const server = Bun.serve({
       if ((path === "/bulk.py" || path === "/exams.py") && req.method === "GET") return await bulk(req, path);
       if (!ready) throw new Stop(503, "준비 중이에요");
       url.pathname = path;
+      // 쌤이 오래 생각해도 끊기지 않게 기다리는 시간을 없앤다
+      if (path === "/v1/ai/chat") { s.timeout(req, 0); return await chat(req, ip); }
       if (path === "/v1/hand/ai-key") return await hand(req, ip);
       if (path.startsWith("/v1/bulk/")) return await bulk(req, path);
       if (path.startsWith("/v1/")) return await app(req, path, ip);
