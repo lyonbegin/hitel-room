@@ -248,7 +248,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
     fun add(n:Int){
         vm.addCourse(n);change{paused.remove(webKey(n))};go("teacher",webKey(n))
     }
-    fun toMission(page:String="missions"){vm.openMission(g,page)}
+    fun toMission(page:String="missions"){if(g==0)vm.openMission() else vm.openPromise(g,page)}
 
     // 부모 일일 보고 (허용한 항목만)
     fun daily():Daily?{
@@ -581,7 +581,7 @@ private fun validDay(s:String)=runCatching{LocalDate.parse(s)}.isSuccess
             // 위쪽 탭 네 개까지가 첫 화면이다
             val top=labels.take(5).any{it.first==view}
             Column(Modifier.fillMaxSize()){
-            TopBar(if(top)"나의 수업" else labels.find{it.first==view}?.second?:when(view){"teacher"->"쌤 상세";"result"->"수업 기록";"dialogues"->"나의 대화";else->"나의 수업"},if(top)null else {{go(back)}}){
+            TopBar(if(top)"나의 수업" else labels.find{it.first==view}?.second?:when(view){"teacher"->"쌤 상세";"result"->"수업 기록";"dialogues"->"나의 대화";else->"나의 수업"},if(top&&g>0)null else if(top){{vm.navigate(Screen.Home)}} else {{go(back)}}){
                 if(top)MenuButton{vm.explore.menu=true}
             }
             Column(Modifier.weight(1f).fillMaxWidth().testTag("learn").verticalScroll(rememberScrollState()).padding(start=18.dp,end=18.dp,top=8.dp,bottom=40.dp)){

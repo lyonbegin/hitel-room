@@ -35,7 +35,7 @@ class StoreTest {
     @Test fun browseTheStoreAndMakeMyBook(){
         val vm=ui.activity.model;val s=vm.explore.store
         val door=serve{sample()};s.server=door to "k";var ok=false;ui.runOnUiThread{s.refresh(true){ok=true}};ui.waitUntil(15000){ok};assertFalse(s.offline)
-        ui.onNodeWithText("쌤 책방").performClick();ui.onNodeWithTag("store").assertExists();ui.runOnUiThread{s.stand("m21")}
+        ui.runOnUiThread{ui.activity.model.page("books")};ui.onNodeWithTag("store").assertExists();ui.runOnUiThread{s.stand("m21")}
         ui.onNodeWithText("일차함수 롤러코스터").assertExists();capture("st-home1")
         page().performScrollToIndex(2);capture("st-home2");page().performScrollToIndex(4);capture("st-home3");page().performScrollToIndex(6);capture("st-home4");page().performScrollToIndex(7);capture("st-home5")
         // 고등은 학기 대신 과목으로 고른다
@@ -57,7 +57,7 @@ class StoreTest {
         to("wide-search");ui.onNodeWithTag("wide-search").performClick();assertEquals("results",at());ui.runOnUiThread{vm.back()};ui.waitForIdle();page().performScrollToIndex(1)
         // 내 PDF를 이으면 단추가 바뀌고, 누르면 그 책에서 만들기가 열린다
         ui.onAllNodesWithTag("srow").onFirst().performClick();val own=s.data.book.getValue(at().substringAfter(':').toInt())
-        ui.onNodeWithTag("make-mine").performClick();ui.onNodeWithTag("link-pick").assertExists();ui.onNodeWithText("나중에").performClick()
+        ui.onNodeWithTag("make-mine").performClick();ui.onNodeWithText("아직 준비 중인 책이에요").assertExists();ui.onNodeWithTag("not-yet").performClick()
         val f=File(app.cacheDir,"내 문제집.pdf").also{f->val doc=PdfDocument();val p=doc.startPage(PdfDocument.PageInfo.Builder(420,594,1).create());p.canvas.drawText("1. x + 3 = 5를 풀어라.",40f,80f,Paint().apply{textSize=15f});doc.finishPage(p);f.outputStream().use(doc::writeTo);doc.close()}
         var row:MyBook?=null;ui.runOnUiThread{vm.reader.import(Uri.fromFile(f)){row=it;s.link(own,it.id)}};ui.waitUntil(20000){row!=null}
         // 보기는 만들기 창 없이 같은 리더에서 원본을 연다

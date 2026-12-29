@@ -32,15 +32,12 @@ import androidx.compose.ui.unit.*
 @Composable private fun MainMenu(vm:TutorModel){
     val x=vm.explore
     fun close(){x.menu=false}
-    // 홈·나의 수업·1:1 쌤·용돈미션은 하단 바에 있어서 여기에는 넣지 않는다
-    val places=listOf<Pair<String,()->Unit>>(
-        "새 마을 만들기" to {vm.page("new-village")},"공부하는 곳" to {vm.page("belong")},"쌤 찾기" to {vm.enter(Filter())},"쌤 책방" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 서재" to {vm.openLearning("library")},"알림" to {vm.page("notifications")})
-    // 체험 예시를 보는 동안의 메뉴
+    // 평소의 메뉴는 MoPages의 햄버거다. 여기는 체험 예시를 보는 동안에만 쓴다
     val example=listOf<Pair<String,()->Unit>>(
         "체험 종료" to {vm.endExample()},"쌤 과정 전체" to {vm.enter(Filter())},"자료 탐색" to {vm.page("books")},"학교 시험 족보" to {vm.page("school")},"내 교재" to {vm.page("my-books")},
         "기간별 과정" to {vm.page("timed")},"맞춤 학습" to {vm.page("personal")},"인쇄 자료 찾기" to {vm.page("print-search")},"알림" to {vm.page("notifications")})
     Sheet("전체 메뉴",::close){
-        (if(x.example)example else places).forEach{(label,go)->SheetRow(label,Modifier.testTag("menu-$label"),tilePaths[label]?:tilePaths.getValue("자료")){close();go()}}
+        example.forEach{(label,go)->SheetRow(label,Modifier.testTag("menu-$label"),tilePaths[label]?:tilePaths.getValue("자료")){close();go()}}
         Spacer(Modifier.height(18.dp))
         SheetRow("설정",Modifier.testTag("menu-설정"),tilePaths.getValue("설정")){close();vm.page("settings")}
     }
@@ -157,7 +154,7 @@ import androidx.compose.ui.unit.*
 // 어느 화면에서든 뜨는 창들
 @Composable fun Overlays(vm:TutorModel){
     val x=vm.explore
-    if(x.menu)MainMenu(vm)
+    if(x.menu){if(x.example)MainMenu(vm) else LaunchedEffect(Unit){x.menu=false;vm.mo="menu"}}
     if(x.profileSheet)ProfileSheet(vm)
     if(vm.keySheet)Sheet("AI 설정",{vm.keySheet=false}){AiSettings(vm)}
     if(vm.loginSheet)LoginSheet(vm){vm.loginSheet=false}

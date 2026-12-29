@@ -30,11 +30,13 @@ class SettingsTest {
     private fun backs(n:Int)=ui.onAllNodesWithContentDescription("뒤로").assertCountEquals(n)
 
     @Test fun menuIsOnlyOnFirstScreens(){
-        for((go,name) in listOf<Pair<TutorModel.()->Unit,String>>({t:TutorModel->t.navigate(Screen.Home)} to "home",{t:TutorModel->t.openClasses()} to "classes",{t:TutorModel->t.navigate(Screen.Together)} to "together",{t:TutorModel->t.openMission()} to "mission")){
-            run(go);menus(1);backs(0);for(i in 0..3)ui.onNodeWithTag("nav$i").assertExists();capture("bar-$name")
+        for((go,name) in listOf<Pair<TutorModel.()->Unit,String>>({t:TutorModel->t.navigate(Screen.Together)} to "together",{t:TutorModel->t.openPromise()} to "mission")){
+            run(go);menus(1);backs(0);ui.onNodeWithTag("call-ssam").assertExists();capture("bar-$name")
         }
+        // 내 세계에는 쌤과 용돈미션, 햄버거만 있다
+        run{navigate(Screen.Home)};listOf("call-ssam","new-quest","menu","hearts","my-mons","my-money").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};capture("bar-home");run{openClasses()};menus(1);backs(1);capture("bar-classes")
         for(p in listOf("academies","books","store-likes","school","my-books","notifications","settings","settings-ai")){
-            run{navigate(Screen.Home);page(p)};menus(0);backs(1);ui.onNodeWithTag("nav0").assertExists();capture("bar-$p")
+            run{navigate(Screen.Home);page(p)};menus(0);backs(1);ui.onNodeWithTag("call-ssam").assertExists();capture("bar-$p")
         }
         run{openLearning("reports")};menus(0);backs(1)
         // 들어온 자리로 돌아간다
@@ -43,7 +45,7 @@ class SettingsTest {
     @Test fun settingsKeepWhatWasChosen(){
         run{navigate(Screen.Home)}
         ui.onNodeWithTag("menu").performClick();capture("set-menu")
-        ui.onNodeWithTag("menu-학교 시험 족보").assertExists()
+        ui.onNodeWithTag("menu-내 미션").assertExists();ui.onNodeWithTag("menu-나의 수업").assertExists()
         ui.onNodeWithTag("menu-설정").performScrollTo().performClick()
         for((row,name) in listOf("set-account" to "account","set-ai" to "ai","set-voice" to "voice","set-study" to "study","set-make" to "make","set-alarm" to "alarm","set-storage" to "storage","set-about" to "about")){
             ui.onNodeWithTag(row).performScrollTo().performClick();capture("set-$name");systemBack();ui.onNodeWithTag("set-account").assertExists()

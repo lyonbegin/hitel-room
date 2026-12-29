@@ -12,6 +12,7 @@ import { app } from "./app";
 import { admin } from "./admin";
 import { TOWN, tidyTowns } from "./town";
 import { MISSIONS } from "./missions";
+import { QUESTS } from "./quests";
 
 let ready = false;
 const files: Record<string, [string, string]> = { "/admin": ["index.html", "text/html; charset=utf-8"], "/admin/app.js": ["app.js", "text/javascript; charset=utf-8"], "/admin/style.css": ["style.css", "text/css; charset=utf-8"] };
@@ -44,7 +45,7 @@ const server = Bun.serve({
 console.log("listening", server.port);
 for (let i = 0; !ready; i++) {
   if (!env.DATABASE_URL) { console.error("DATABASE_URL이 없어요"); break; }
-  try { await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(72116)`; await tx.unsafe(SCHEMA); await tx.unsafe(FILES); await tx.unsafe(TOWN); await tx.unsafe(MISSIONS); }); await plant(); ready = true; console.log("ready"); }
+  try { await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(72116)`; await tx.unsafe(SCHEMA); await tx.unsafe(FILES); await tx.unsafe(TOWN); await tx.unsafe(MISSIONS); await tx.unsafe(QUESTS); }); await plant(); ready = true; console.log("ready"); }
   catch (e) { console.error("setup failed", (e as Error).message); if (i > 20) process.exit(1); await Bun.sleep(3000); }
 }
 if (bucketOn()) {

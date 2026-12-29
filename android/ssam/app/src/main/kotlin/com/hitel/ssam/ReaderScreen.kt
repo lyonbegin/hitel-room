@@ -116,7 +116,6 @@ private class PdfPages(file:File){
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Balloons(vm:TutorModel,r:Reader,mic:(()->Unit)->Unit){
-    if(r.solving!=null)return
     val b=r.bubble?:return
     val live=b.kind==BubbleKind.Talk&&vm.busy
     val words=if(live)spoken(vm.session.partial).ifEmpty{"생각하고 있어요…"} else b.tutor
@@ -149,7 +148,8 @@ private class PdfPages(file:File){
                     if(cut&&!open)Act("더 보기"){open=true}
                     if(b.kind==BubbleKind.Menu){
                         val s=r.focus
-                        r.chanceAt(vm,s)?.takeIf{!it.done}?.let{c->Act("문제 풀기","solve",true){r.solve(c)}}
+                        r.chanceAt(vm,s)?.takeIf{!it.done}?.let{c->Act("이 문제를 쌤과 풀기","solve",true){r.solve(c)}}
+                        if(vm.window)Act("이 부분 물어보기","ask-here"){r.ask("이 부분을 모르겠어요.")}
                         if(s!=null&&r.book?.from!="exam")Act(if(Remake.of(r.book?.id.orEmpty(),s.page,RemakeText.around(r.phrasesNow(s.page).map{it.text},s.at).first)!=null)"우리식 해설 보기" else "우리식으로 풀기","remake-here",r.chanceAt(vm,s)==null){r.remakeHere()}
                         Act("무슨 뜻이에요?","meaning"){r.ask("이 문장은 무슨 뜻이에요?")}
                         Act("읽어 주기"){vm.withVoice{r.read(s)}}
@@ -210,15 +210,15 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
     var view by remember{mutableStateOf(IntSize.Zero)}
     Column(Modifier.fillMaxSize().background(Color(0xFFE9ECEB)).testTag("reader")){
         Row(Modifier.fillMaxWidth().height(barHeight).background(Color.White).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            BackButton{vm.leaveBook()}
+            if(vm.window)IconButton({vm.leaveBook()},Modifier.testTag("back")){Icon(Icons.Outlined.Close,"교재 닫기")} else BackButton{vm.leaveBook()}
             Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable{contents=true}.semantics{contentDescription="목차와 쪽 이동"}){
                 Text(b.title,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Text("${r.page+1} / ${b.pages}쪽 · 목차",Modifier.testTag("place"),fontSize=12.sp,lineHeight=16.sp,color=gray)
             }
             IconButton({r.pausePlay();vm.voiceSetup=true}){Icon(Icons.Outlined.RecordVoiceOver,"음성 설정")}
-            IconButton({vm.openChat()}){Icon(Icons.Outlined.ChatBubbleOutline,"1:1 쌤 대화")}
+            if(!vm.window)IconButton({vm.openChat()}){Icon(Icons.Outlined.ChatBubbleOutline,"쌤과 대화")}
         }
-        LessonBand(vm,r)
+        if(!vm.window)LessonBand(vm,r)
         // 족보는 풀기만 한다. 새 책을 만들지 않는다
         if(r.book?.from!="exam")ViewSwitch(vm,r)
         HorizontalDivider(color=Color(0xFFE3E4E6))
@@ -278,10 +278,7 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
         }
         if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.fillMaxWidth().background(Color.White).clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=6.dp),color=gray,fontSize=13.sp)
         HorizontalDivider(color=Color(0xFFE3E4E6))
-        // 답을 낼 때는 질문 칸 대신 답 칸을 둔다. 키보드가 올라와도 가리지 않는다
-        val solving=r.solving
-        if(solving!=null)StudyPanel(vm,r,solving,::mic)
-        else Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                 if(r.playing||r.preparing){
                     Act("멈춤","pause",true){r.toggle()}
@@ -306,7 +303,7 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
                 // 보내는 동안 엔진이 보관하는 초안은 이미 풍선에 보이므로 입력창에는 다시 적지 않는다
                 BasicTextField(if(vm.busy)androidx.compose.ui.text.input.TextFieldValue("") else value,{value=it;vm.edit(it.text)},Modifier.weight(1f).testTag("ask"),readOnly=vm.busy,maxLines=3,textStyle=TextStyle(fontSize=16.sp,lineHeight=23.sp,color=ink),
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={go()}),
-                    decorationBox={inner->if(value.text.isEmpty()||vm.busy)Text(when{vm.busy->"쌤이 생각하고 있어요";r.playing->"듣다가 물어보세요…";r.focus!=null->"이 문장에 대해 물어보세요…";else->"쌤에게 물어보세요…"},fontSize=16.sp,color=gray,maxLines=1);inner()})
+                    decorationBox={inner->if(value.text.isEmpty()||vm.busy)Text(when{vm.busy->"쌤이 생각하고 있어요";r.playing->"듣다가 물어보세요…";r.focus!=null->"이 부분에 대해 물어보세요…";else->"쌤에게 물어보세요…"},fontSize=16.sp,color=gray,maxLines=1);inner()})
                 IconButton({mic{r.talk()}},Modifier.size(44.dp).testTag("mic"),enabled=!vm.busy){Icon(if(r.hearing)Icons.Outlined.Stop else Icons.Outlined.MicNone,if(r.hearing)"말하기 끝" else "말로 물어보기",tint=green)}
                 val ready=value.text.isNotBlank()
                 IconButton({if(vm.busy)vm.stop() else go()},Modifier.size(44.dp).background(if(vm.busy||ready)green else Color(0xFFD6DAD9),CircleShape).testTag("ask-send"),enabled=vm.busy||ready){

@@ -43,23 +43,30 @@ class MainActivity:ComponentActivity(){
         Cloud.init(this)
         // 앱이 꺼지기 전에 맡겨 둔 새 책 만들기를 이어 간다
         Remake.wake(this)
-        Village.attach(this,model);model.settle();Belong.load(this)
+        Village.attach(this,model);model.settle();Quests.touch(model.book.classes);Belong.load(this)
         setContent {
             val vm=model
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){
-                BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else if(vm.screen==Screen.Reader)vm.leaveBook() else vm.navigate(if(vm.screen==Screen.Tutor)vm.origin else Screen.Home)}
-                Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
-                    val tutor=vm.screen==Screen.Tutor
-                    if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}
-                    else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
-                        if(tutor)key(vm.session.id){Tutor(vm)}
-                        else {
-                            Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->if(vm.explore.example)ExampleHome(vm) else if(Town.book.villages.isEmpty())FirstHome(vm) else World(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
-                            if(vm.screen!=Screen.Missions||!Cloud.on("mission"))WeekNav(vm)
+                BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else if(vm.screen==Screen.Reader)vm.leaveBook() else vm.navigate(if(vm.screen==Screen.Tutor&&vm.lessonKey.isEmpty())vm.origin else Screen.Home)}
+                val sample=vm.explore.example;val class9=vm.screen==Screen.Tutor&&vm.session.courseId.isNotEmpty()
+                Box(Modifier.fillMaxSize().background(Color.White)){
+                    // 내 세계와 수업은 화면 끝까지 채운다. 교재는 수업 위에 창으로 뜬다
+                    if(vm.screen==Screen.Home&&!sample)World(vm)
+                    else if(class9||vm.window)LessonScreen(vm)
+                    if(vm.window)Box(Modifier.fillMaxSize().background(Color(0x99301A45)).safeDrawingPadding().imePadding().padding(horizontal=10.dp,vertical=18.dp),contentAlignment=Alignment.TopCenter){Box(Modifier.widthIn(max=900.dp).fillMaxSize().clip(RoundedCornerShape(10.dp)).testTag("book-window")){ReaderScreen(vm)}}
+                    else if(!(vm.screen==Screen.Home&&!sample)&&!class9)Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
+                        val tutor=vm.screen==Screen.Tutor
+                        if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}
+                        else Column(Modifier.widthIn(max=if(tutor)520.dp else 466.dp).fillMaxSize()){
+                            if(tutor)key(vm.session.id){Tutor(vm)}
+                            else {
+                                Box(Modifier.weight(1f)){when(vm.screen){Screen.Home->ExampleHome(vm);Screen.Together->if(Cloud.on("together"))Together(vm) else Resting(vm,"함께");Screen.Missions->if(Cloud.on("mission"))Missions(vm) else Resting(vm,"용돈미션");Screen.Explore->ExploreScreens(vm);else->Learn(vm)}}
+                                if(vm.screen!=Screen.Missions||!Cloud.on("mission"))WeekNav(vm)
+                            }
                         }
                     }
+                    MoHost(vm)
                     Overlays(vm)
-                    BackHandler(vm.screen==Screen.Home&&Town.book.villages.isNotEmpty()&&!vm.explore.example){Village.back{if(!it)finish()}}
                     ReminderClock(vm)
                     CloudGate(vm)
                 }

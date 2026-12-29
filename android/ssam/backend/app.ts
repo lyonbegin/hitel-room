@@ -6,6 +6,7 @@ import { appFile } from "./files";
 import { app as exams } from "./exams";
 import { town } from "./town";
 import { missions } from "./missions";
+import { quests } from "./quests";
 
 type Me = { id: string; login: string; name: string; hash: string };
 const DAYS = 90;
@@ -166,7 +167,7 @@ export async function app(req: Request, path: string, ip: string): Promise<Respo
       return reply({ ok: true });
     }
   }
-  const more = await town(at, a.id, device(req), () => body(req, 5_000_000), new URL(req.url).searchParams) ?? await missions(at, a.id, () => body(req, 400_000));
+  const more = await town(at, a.id, device(req), () => body(req, 5_000_000), new URL(req.url).searchParams) ?? await missions(at, a.id, () => body(req, 400_000)) ?? await quests(at, a.id, () => body(req, 400_000));
   if (more) return reply(more);
   throw new Stop(404, "없는 주소예요");
 }

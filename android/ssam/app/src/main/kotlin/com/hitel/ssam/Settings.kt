@@ -113,6 +113,9 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
     Group("앱"){
         SetRow("공지와 문의","set-help",icon=SetIcon.TALK){vm.page("settings-help")}
         SetRow("알림","set-alarm",if(cfg.daily)cfg.time else "꺼짐",icon=SetIcon.BELL){vm.page("reminder-settings")}
+        // 7일 미션이 생기기 전에 하던 주간 약속. 하던 것이 있을 때만 보인다
+        if(remember{runCatching{json.fromJson(ctx.getSharedPreferences("ssam_extra",0).getString("mission-0",null),MissionState::class.java).phase!="new"}.getOrDefault(false)})SetRow("예전 용돈 약속","set-old-mission",icon=SetIcon.TALK){vm.openPromise()}
+        SetRow("체험 예시","set-example",icon=SetIcon.BOOK){vm.startExample();vm.navigate(Screen.Home)}
         SetRow("저장 공간","set-storage",icon=SetIcon.DISK){vm.page("settings-storage")}
         SetRow("앱 정보","set-about",version(ctx),icon=SetIcon.INFO){vm.page("settings-about")}
     }

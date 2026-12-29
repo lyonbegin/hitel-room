@@ -367,7 +367,7 @@ private fun termName(v:String)=when(v){"전체"->v;"1"->"1학기";"2"->"2학기"
     if(drop){
         if(vm.isBound(c.id))Sheet("용돈미션에 참여 중이에요",{drop=false}){
             Para("미션 관리에서 과목을 변경하거나 미션을 종료한 뒤 빼주세요.",modifier=Modifier.padding(bottom=14.dp))
-            Btn("용돈미션 보기"){drop=false;vm.openMission(0,"missions")}
+            Btn("용돈미션 보기"){drop=false;vm.openMission()}
         } else Sheet("학습에서 빼기",{drop=false}){
             Para(c.shownTitle()+" 과정의 교재 선택과 주차별 진도가 삭제됩니다.",modifier=Modifier.padding(bottom=14.dp))
             Btn("취소",kind="gray"){drop=false}

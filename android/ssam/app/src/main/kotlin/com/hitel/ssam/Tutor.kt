@@ -54,7 +54,7 @@ import android.graphics.SurfaceTexture
             })
     }
 }
-@Composable private fun RenderTurn(vm:TutorModel,s:Session,t:Turn,stream:Boolean=false){
+@Composable internal fun RenderTurn(vm:TutorModel,s:Session,t:Turn,stream:Boolean=false){
     val handler=LocalUriHandler.current
     if(t.role=="user"){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
@@ -115,7 +115,7 @@ import android.graphics.SurfaceTexture
     LaunchedEffect(Unit){vm.welcomeVoice()}
     LaunchedEffect(vm.pulse){if(vm.pulse!=0){delay(1400);vm.pulse=0}}
     Column(Modifier.fillMaxSize()){
-        TopBar("1:1 쌤",{vm.navigate(vm.origin)}){
+        TopBar("쌤",{vm.navigate(vm.origin)}){
             IconButton({vm.open()}){Icon(Icons.Outlined.Add,"새 대화")}
             BatteryMark()
             Text("목록",Modifier.clickable{panel="목록"}.padding(12.dp),fontSize=14.sp)
@@ -123,11 +123,6 @@ import android.graphics.SurfaceTexture
         if(d!=null||s.scope.isNotEmpty()){
             Text(listOfNotNull(lesson?.course?.name,d?.goal,d?.let{it.report.progress.toString()+"/"+it.quantity},if(s.scope.isNotEmpty())"선택 문항 "+s.scope.size+"개" else null).joinToString(" · ")+"  〉",
                 Modifier.padding(10.dp).fillMaxWidth().background(Color(0xFFF5F5F5),RoundedCornerShape(8.dp)).clickable{panel="자료"}.padding(10.dp),fontSize=13.sp,color=ink)
-        }
-        if(d!=null)Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
-            Text(if(d.done)"오늘 수업 완료" else "오늘 데려온 몬 ${Town.book.from(d.thread).size}",Modifier.weight(1f).padding(start=6.dp),fontSize=13.sp,color=gray)
-            if(vm.canExplain())TextButton({vm.explainSheet=true},Modifier.testTag("explain-open")){Text("배운 것 설명하기",color=green)}
-            vm.lessonBook?.let{b->TextButton({vm.openBook(BookCard(b.id,(lesson?.bookPage?:0)+1))},Modifier.testTag("open-book")){Text("책 펴기",color=green)}}
         }
         if(empty){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){

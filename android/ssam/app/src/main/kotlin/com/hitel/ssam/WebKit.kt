@@ -269,38 +269,14 @@ private fun DrawScope.face(){
     }
 }
 
-// 웹 함께 화면의 하단 메뉴
-// 하단 바는 이것 하나만 쓴다. 안쪽 화면에서는 들어온 탭에 불이 켜진다
+// 안쪽 화면 어디에서나 쌤을 부르고, 내 세계로 돌아간다. 아래 메뉴는 두지 않는다
 @Composable fun WeekNav(vm:TutorModel){
-    // 함께는 메뉴에서 뺐다. 친구와 함께 하기는 마을 안에 만든다
-    val tabs=listOf(Screen.Home,Screen.Classes,Screen.Tutor,Screen.Missions)
-    val at=(if(vm.screen==Screen.Explore)vm.explore.from else vm.screen).let{if(it in tabs)it else Screen.Home}
-    Column(Modifier.fillMaxWidth().background(Color.White)){
-        HorizontalDivider(thickness=1.dp,color=webRule)
-        Row(Modifier.fillMaxWidth().height(58.dp)){
-            listOf("홈" to "home","나의 수업" to "bag","1:1 쌤" to "","용돈미션" to "coin").forEachIndexed{i,(label,icon)->
-                val on=at==tabs[i]
-                val color=if(on)webAccent else Color(0xFF555555)
-                Box(Modifier.weight(1f).fillMaxHeight().testTag("nav$i").clickable{
-                    when(i){0->vm.navigate(Screen.Home);1->vm.openClasses();2->vm.open();else->vm.openMission()}
-                }){
-                    if(i==2){
-                        Canvas(Modifier.align(Alignment.TopCenter).padding(top=7.dp).size(19.dp)){
-                            // viewBox 3 3 54 54
-                            val k=size.width/54f
-                            scale(k,k,Offset.Zero){translate(-3f,-1f){
-                                drawPath(navBody,Color(0xFF5049A6));drawCircle(Color(0xFFB6E95E),5f,Offset(46f,10f))
-                                drawPath(navFace,Color.White,style=Stroke(3f))
-                            }}
-                        }
-                        Word(label,12,18,500,color,Modifier.align(Alignment.BottomCenter).padding(bottom=7.dp))
-                    }else Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                        Glyph(icon,color,23.dp);Word(label,12,18,if(on)600 else 400,color)
-                    }
-                }
-            }
+    Box(Modifier.fillMaxWidth().background(Color.White)){
+        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.heightIn(min=52.dp).clickable{vm.endExampleIfAny();vm.navigate(Screen.Home)}.testTag("to-world").padding(horizontal=12.dp),contentAlignment=Alignment.Center){Mo("내 세계",16,moInk,bold=true)}
+            Spacer(Modifier.weight(1f))
         }
+        Row(Modifier.align(Alignment.Center).heightIn(min=52.dp).clickable{vm.mo="ssam"}.testTag("call-ssam").padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){MoIcon("쌤",moInk,42.dp);Mo("쌤",17,moInk,Modifier.padding(start=6.dp),true)}
     }
 }
-private val navBody=webPath("M9 21Q5 1 24 8Q49 -1 49 17Q67 37 46 42Q29 65 19 45Q-5 42 9 21")
-private val navFace=webPath("M22 23v5m14-5v5m-11 6q4 5 9 0")
+internal fun TutorModel.endExampleIfAny(){if(explore.example)endExample()}

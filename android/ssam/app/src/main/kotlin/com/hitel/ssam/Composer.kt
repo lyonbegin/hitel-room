@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 import kotlinx.coroutines.delay
 
-@Composable fun Composer(vm:TutorModel,empty:Boolean,panel:String,show:(String)->Unit){
+@Composable fun Composer(vm:TutorModel,empty:Boolean,panel:String,show:(String)->Unit,send:()->Unit={vm.send()}){
     val ctx=LocalContext.current
     val s=vm.session
     val voice=remember{Voice(ctx,vm)}
@@ -70,17 +70,17 @@ import kotlinx.coroutines.delay
             }
         }
     }
-    Column(Modifier.padding(start=16.dp,end=16.dp,bottom=16.dp,top=4.dp).fillMaxWidth().border(1.dp,Color(0xFFBDBDBD),RoundedCornerShape(18.dp)).padding(start=15.dp,end=10.dp,top=14.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Column(Modifier.padding(start=16.dp,end=16.dp,bottom=16.dp,top=4.dp).fillMaxWidth().border(1.dp,Color(0xFFBDBDBD),RoundedCornerShape(18.dp)).background(Color.White,RoundedCornerShape(18.dp)).padding(start=15.dp,end=10.dp,top=14.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         if(s.photos.isNotEmpty()&&!vm.busy)Thumbnails(vm,s.photos,true)
         BasicTextField(value,{next->value=next;vm.edit(next.text)},Modifier.fillMaxWidth().heightIn(min=25.dp).testTag("draft").onFocusChanged{focus=it.isFocused}.onPreviewKeyEvent{e->
-            if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter&&!e.isShiftPressed&&value.composition==null&&ready&&!vm.busy){vm.send();true}else false
+            if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter&&!e.isShiftPressed&&value.composition==null&&ready&&!vm.busy){send();true}else false
         },readOnly=vm.busy||voice.listening,maxLines=5,textStyle=TextStyle(fontSize=16.sp,lineHeight=24.sp,color=ink),
             decorationBox={inner->if(value.text.isEmpty())Text(if(s.courseId.isBlank())"쌤에게 질문하세요…" else "제가 생각한 방법은…",fontSize=16.sp,color=gray);inner()})
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text("설명   "+effortNames[vm.book.effort],Modifier.weight(1f).clickable(enabled=!vm.busy){show("설명")}.padding(vertical=12.dp),color=green,fontWeight=FontWeight.Bold,fontSize=12.sp)
             IconButton({show("음성")},Modifier.size(42.dp),enabled=!vm.busy&&!voice.listening&&!loading){Icon(Icons.Outlined.MicNone,"음성 입력")}
             IconButton({show("첨부")},Modifier.size(42.dp),enabled=!vm.busy&&!voice.listening&&!loading){Icon(Icons.Outlined.Add,"첨부")}
-            IconButton({if(vm.busy)vm.stop() else vm.send()},Modifier.size(44.dp).background(if(vm.busy||ready)green else Color(0xFFD6DAD9),CircleShape).testTag("send"),enabled=ready||vm.busy){
+            IconButton({if(vm.busy)vm.stop() else send()},Modifier.size(44.dp).background(if(vm.busy||ready)green else Color(0xFFD6DAD9),CircleShape).testTag("send"),enabled=ready||vm.busy){
                 Icon(if(vm.busy)Icons.Outlined.Stop else Icons.Outlined.ArrowUpward,if(vm.busy)"중지" else "보내기",tint=Color.White)
             }
         }

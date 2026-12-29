@@ -72,47 +72,16 @@ private data class Ask(val sub:String,val goal:String,val title:String,val reque
     if(image!=null)Image(image,null,modifier,contentScale=ContentScale.Crop) else Box(modifier.background(Color(0xFF243242)))
 }
 
-/** 새 마을 만들기: 교재를 고르면 그 교재의 마을이 생긴다. 아래에는 쌤 홈의 추천 수업이 그대로 있다 */
+/** 추천 수업: 쌤 홈의 수업들. 고르면 그 공부에 쓸 교재부터 정한다 */
 @Composable fun NewVillage(vm:TutorModel)=Column(Modifier.fillMaxSize()){
-    TopBar("새 마을 만들기",{vm.back()})
-    Box(Modifier.weight(1f)){Home(vm,false){VillageHead(vm)}}
+    TopBar("추천 수업",{vm.back()})
+    Box(Modifier.weight(1f)){Home(vm,false){Muted13("하고 싶은 공부를 고르면 거기에 맞는 교재를 찾아요.",Modifier.padding(top=8.dp))}}
 }
-/** 마을이 아직 없을 때의 홈 */
-@Composable fun FirstHome(vm:TutorModel)=Home(vm){Column{Para("첫 마을을 만들어요",24,33,700,modifier=Modifier.padding(top=6.dp));Muted13("교재를 고르면 그 교재 이름으로 마을이 생겨요.");VillageHead(vm)}}
 /** 과목에 맞는 문제집 목록으로 */
 fun TutorModel.shopFor(subject:String){
     val d=runCatching{explore.store.data}.getOrNull();val s=d?.subjects?.find{it.name==subject}
     if(s!=null&&d.list(Pick(subject=s.code)).isNotEmpty())list(Pick(subject=s.code)) else page("books")
 }
-@Composable private fun Gate(title:String,line:String,icon:String,back:Color,tint:Color,modifier:Modifier,go:()->Unit)=Column(modifier.clip(RoundedCornerShape(20.dp)).background(back).clickable(onClick=go).padding(18.dp)){
-    Line(icon,tint,34.dp);Spacer(Modifier.height(16.dp));Para(title,20,28,700);Para(line,14,20,400,webMuted)
-}
-@Composable private fun VillageHead(vm:TutorModel){
-    val pick=rememberBookPicker(vm){vm.pickedBook(it)}
-    val key=Belong.now.key
-    val near by produceState<List<Near>?>(null,key,Cloud.signedIn){value=TownCloud.near(key)}
-    Column(Modifier.padding(top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            Gate("문제집","쌤 책방에서 골라요","book",Color(0xFFE3F1EA),Color(0xFF00836C),Modifier.weight(1f).fillMaxHeight().testTag("from-books")){vm.page("books")}
-            Gate("학교 족보","우리 학교 시험지로","exam",Color(0xFFECEBFB),Color(0xFF5A4FD0),Modifier.weight(1f).fillMaxHeight().testTag("from-school")){vm.page("school")}
-        }
-        val mine=vm.reader.books.take(6)
-        if(mine.isNotEmpty()){
-            Para("내 서재",17,25,700,modifier=Modifier.padding(top=6.dp))
-            mine.forEach{b->Row(Modifier.fillMaxWidth().clickable{vm.pickedBook(b)}.testTag("shelf-pick").padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Line(if(b.from=="exam")"exam" else "book",navy,24.dp);Spacer(Modifier.width(12.dp));Para(b.title,16,23,600,modifier=Modifier.weight(1f));Para(if(vm.book.classes.any{it.bookId==b.id})"마을 있음 ›" else "마을 만들기 ›",13,18,600,webAccent)}}
-        }
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            BoxBtn("내 PDF 넣기",Modifier.weight(1f).testTag("from-pdf"),size=15,height=46.dp){pick()}
-            BoxBtn("초대 코드로",Modifier.weight(1f).testTag("from-code"),size=15,height=46.dp){if(Cloud.signedIn)vm.codeSheet=true else vm.loginSheet=true}
-        }
-        if(!near.isNullOrEmpty()){
-            Para("우리 반에 있는 마을",17,25,700,modifier=Modifier.padding(top=6.dp))
-            near!!.forEach{n->Row(Modifier.fillMaxWidth().clickable(enabled=!n.full){vm.codeSheet=true}.padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically){Para(n.name,16,23,600,modifier=Modifier.weight(1f));Para(if(n.full)"${n.n}명 · 가득 참" else "${n.n}명 · 코드로 들어가기 ›",13,18,600,if(n.full)webMuted else webAccent)}}
-        }
-        if(vm.notice.isNotEmpty())Muted13(vm.notice)
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Home(vm:TutorModel,bar:Boolean=true,head:(@Composable ()->Unit)?=null){
     var wish by remember{mutableStateOf<Ask?>(null)}
@@ -241,7 +210,7 @@ fun TutorModel.shopFor(subject:String){
             }
             MenuButton(Modifier.offset(x=12.dp)){vm.explore.menu=true}
         }}
-        if(head!=null)item{Column{head();Heading("추천 수업",20)}}
+        if(head!=null)item{Column{head();Spacer(Modifier.height(10.dp))}}
         item{Row(verticalAlignment=Alignment.CenterVertically){
             Row(Modifier.weight(1f).height(46.dp).background(Color(0xFFF8F9FD),RoundedCornerShape(16.dp)).border(1.dp,Color(0xFFDFE4F0),RoundedCornerShape(16.dp)).padding(start=13.dp),verticalAlignment=Alignment.CenterVertically){
                 BasicTextField(search,{search=it},Modifier.weight(1f),singleLine=true,textStyle=TextStyle(fontSize=14.sp,color=navy),
@@ -302,8 +271,8 @@ fun TutorModel.shopFor(subject:String){
                 item{heading("수능까지 한 걸음씩","예시 보기"){pick("수능")}}
                 item{Column{listOf(9,21).forEach{row(course(it))}}}
             }
-            item{heading("이번 주 용돈미션","약속 보기"){vm.navigate(Screen.Missions)}}
-            item{banner(17,"공부한 날을 기록해요","이번 주 공부 약속"){vm.navigate(Screen.Missions)}}
+            item{heading("이번 주 용돈미션","약속 보기"){vm.openMission()}}
+            item{banner(17,"공부한 날을 기록해요","이번 주 공부 약속"){vm.openMission()}}
             item{heading("공부 목적별로 찾기")}
             item{FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){names.forEach{g->chip(g){pick(g)}}}}
             item{heading("전체 과목")}
@@ -313,7 +282,7 @@ fun TutorModel.shopFor(subject:String){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     T("학교 시험 족보",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("school")}.padding(vertical=14.dp))
                     T("쌤 책방",14,Color(0xFF40547A),modifier=Modifier.clickable{vm.page("books")}.padding(vertical=14.dp))
-                    T("체험 예시 불러오기",14,Color(0xFF40547A),modifier=Modifier.testTag("load-samples").clickable{vm.startExample()}.padding(vertical=14.dp))
+                    T("체험 예시 불러오기",14,Color(0xFF40547A),modifier=Modifier.testTag("load-samples").clickable{vm.startExample();vm.navigate(Screen.Home)}.padding(vertical=14.dp))
                 }
             }}
         }else{

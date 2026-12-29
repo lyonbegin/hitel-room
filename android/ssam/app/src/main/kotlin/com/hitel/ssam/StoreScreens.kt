@@ -172,9 +172,8 @@ internal fun TutorModel.list(p:Pick)=page("store-list:$p")
                 if(!all&&rows.size>show.size)Text("다른 상태도 있어요 ${rows.size-show.size}가지",Modifier.fillMaxWidth().clickable{all=true}.testTag("moods-all").padding(top=16.dp),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=mute,textAlign=TextAlign.Center)}}
         "path"->{val steps=remember(d,c.code){d.path(here,k.opts.getAsJsonArray("moods")?.map{it.asString}.orEmpty())}
             if(steps.size>1){H(k.title,k.note);PathView(vm,d,c,steps)}}
-        "mine"->{val pick=rememberBookPicker(vm){vm.openBook(BookCard(it.id,1))};H(k.title,if(vm.reader.books.isEmpty())"" else k.note,"내 PDF 넣기"){pick()}
-            if(vm.reader.books.isEmpty())Text("아직 펴 둔 책이 없어요. 내 PDF를 넣으면 여기서 이어 볼 수 있어요.",Modifier.padding(horizontal=16.dp),fontSize=15.sp,lineHeight=22.sp,color=mute)
-            else Column(Modifier.padding(horizontal=16.dp)){BookRows(vm)}}
+        "mine"->if(vm.reader.books.isNotEmpty()){H(k.title,k.note)
+            Column(Modifier.padding(horizontal=16.dp)){BookRows(vm)}}
         "series"->{val rows=remember(d,c.level){d.series(Pick(level=c.level)).take(max(12))}
             if(rows.isNotEmpty()){H(k.title,k.note);Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){rows.chunked(2).forEach{two->Column(verticalArrangement=Arrangement.spacedBy(8.dp)){two.forEach{(name,n)->Row(Modifier.clip(CircleShape).border(1.dp,hair,CircleShape).clickable{vm.list(Pick(level=c.level,series=name))}.testTag("series-$name").padding(horizontal=16.dp,vertical=10.dp)){Text(name,fontSize=15.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,color=ink);Text(" $n",fontSize=14.sp,lineHeight=21.sp,color=mute)}}}}}}}
         "shelf"->{val rows=remember(d,c.code){d.list(here)}
@@ -273,16 +272,15 @@ internal fun TutorModel.list(p:Pick)=page("store-list:$p")
     // 보기로 눌렀는지. 아니면 새 책 만들기
     var look by rememberSaveable{mutableStateOf(false)};var raise by rememberSaveable{mutableStateOf(false)}
     fun next(it:MyBook){if(raise)vm.pickedBook(it) else if(look)vm.viewMine(it) else vm.makeMine(it)}
-    val pick=rememberBookPicker(vm){s.link(b,it.id);next(it)};val box=b.subject=="box"
-    if(ask)AlertDialog({ask=false},title={Heading("가지고 있는 PDF를 이어 주세요")},text={Text(if(raise)"'${b.title}'의 PDF 파일을 고르면 이 교재로 마을을 만들어요. 내가 산 책의 파일만 써 주세요." else if(look)"'${b.title}'의 PDF 파일을 고르면 바로 볼 수 있어요. 내가 산 책의 파일만 써 주세요." else "'${b.title}'의 PDF 파일을 고르면, 이 폰 안에서 뿌리부터 다시 쓴 새 책을 만들어요. 내가 산 책의 파일만 써 주세요.")},
-        confirmButton={TextButton({ask=false;pick()},Modifier.testTag("link-pick")){Text("PDF 고르기")}},dismissButton={TextButton({ask=false}){Text("나중에")}})
+    val box=b.subject=="box"
+    if(ask)AlertDialog({ask=false},title={Heading("아직 준비 중인 책이에요")},text={Text("'${b.title}'은 아직 앱에서 받을 수 없어요. 열리면 바로 볼 수 있어요.")},confirmButton={TextButton({ask=false},Modifier.testTag("not-yet")){Text("확인")}})
     if(tag)LabelSheet(vm,d,b){tag=false}
     // 서버에서 바로 받을 수 있는 자료
     val ready=d.items[b.id].orEmpty().filter{it.get};var choose by remember{mutableStateOf(false)}
     val getting=s.getting?.takeIf{g->ready.any{it.doc==g.first}}
     fun have(i:StoreItem)=vm.reader.books.any{it.id==s.copies[i.doc]}
     fun start(see:Boolean,village:Boolean=false){look=see;raise=village;when{ready.size>1->choose=true;ready.size==1->vm.makeFrom(b,ready[0],::next);pdf!=null->next(pdf);else->ask=true}}
-    if(choose)Sheet(if(raise)"어떤 자료로 마을을 만들까요?" else if(look)"어떤 자료를 볼까요?" else "어떤 자료로 만들까요?",{choose=false}){
+    if(choose)Sheet(if(raise)"어떤 자료로 할까요?" else if(look)"어떤 자료를 볼까요?" else "어떤 자료로 만들까요?",{choose=false}){
         ready.forEach{i->Row(Modifier.fillMaxWidth().clickable{choose=false;vm.makeFrom(b,i,::next)}.testTag("doc-${i.doc}").padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Text(i.title,fontSize=15.sp,lineHeight=22.sp,color=ink);Text(i.part,fontSize=13.sp,color=mute)}
             if(have(i))Text("받아 둠",Modifier.padding(start=8.dp),fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=leaf)}}
@@ -307,7 +305,7 @@ internal fun TutorModel.list(p:Pick)=page("store-list:$p")
         }
         HorizontalDivider(color=hair)
         if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=8.dp),fontSize=14.sp,color=mute)
-        if(!box)Box(Modifier.padding(start=12.dp,end=12.dp,top=10.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{start(false,true)}.testTag("raise"),contentAlignment=Alignment.Center){Text(if(raise&&getting!=null)"받는 중 ${getting.second}%" else if(pdf!=null&&vm.book.classes.any{it.bookId==pdf.id})"이 교재의 마을로 가기" else "이 교재로 마을 만들기",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)}
+        if(!box)Box(Modifier.padding(start=12.dp,end=12.dp,top=10.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(leaf).clickable{start(false,true)}.testTag("raise"),contentAlignment=Alignment.Center){Text(if(raise&&getting!=null)"받는 중 ${getting.second}%" else if(pdf!=null&&vm.book.classes.any{it.bookId==pdf.id})"이 교재의 마을로 가기" else if(ready.isEmpty()&&pdf==null)"준비 중인 책이에요" else "이 교재로 용돈미션 만들기",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)}
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
             Heart(vm,b)
             if(!box)Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp,hair,RoundedCornerShape(12.dp)).clickable{start(true)}.testTag("view-book"),contentAlignment=Alignment.Center){Text(if(look&&getting!=null)"받는 중 ${getting.second}%" else "보기",fontSize=15.sp,fontWeight=FontWeight.Bold,color=ink)}

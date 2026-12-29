@@ -27,8 +27,8 @@ class HomeTest {
     }
     private fun scroll(text:String)=ui.onNodeWithTag("home").performScrollToNode(hasText(text))
     @Test fun homeMatchesWebSections(){
-        ui.runOnUiThread{ui.activity.model.navigate(Screen.Home)}
-        listOf("홈","나의 수업","1:1 쌤","용돈미션").forEachIndexed{i,label->ui.onNodeWithTag("nav$i").assertTextEquals(label)}
+        ui.runOnUiThread{ui.activity.model.page("new-village")}
+        ui.onNodeWithTag("call-ssam").assertIsDisplayed();ui.onNodeWithTag("to-world").assertIsDisplayed()
         capture("web-home-1")
         listOf("지금 내게 필요한 공부","내 문제집 그대로","새 학기를 한발 먼저").forEach{scroll(it)}
         capture("web-home-2")
@@ -49,7 +49,7 @@ class HomeTest {
         ui.onNodeWithTag("tab0").performScrollTo().performClick()
         ui.onNodeWithText("파이썬 알고리즘").performScrollTo()
         ui.activity.getSharedPreferences("ssam_extra",0).edit().clear().commit()
-        ui.onNodeWithTag("nav3").performClick();ui.onNodeWithText("부모님 페이지",substring=true).assertExists()
+        ui.runOnUiThread{ui.activity.model.openPromise()};ui.onNodeWithText("부모님 페이지",substring=true).assertExists()
         capture("wm-new")
         fun help()=ui.onNodeWithContentDescription("도움말과 목업 안내").performClick()
         fun demo(n:Int){help();ui.onNodeWithText("상황별 보기").performScrollTo().performClick();ui.onNodeWithText(Week.labels[n-1]).performScrollTo().performClick()}
@@ -76,12 +76,12 @@ class HomeTest {
         go("대화 및 메모");capture("lh-notes")
         go("부모 일일 보고");capture("lh-reports")
         // 내 수업: 쌤 선택 → 오늘의 수업
-        ui.onNodeWithTag("nav1").performClick();capture("lh-new")
+        ui.runOnUiThread{ui.activity.model.openClasses()};capture("lh-new")
         ui.onNodeWithTag("add0").performScrollTo().performClick();capture("lh-added")
         ui.onNodeWithTag("lh0").performScrollTo().performClick();capture("lh-today")
         ui.onNodeWithTag("lh4").performScrollTo().performClick();ui.onNodeWithTag("library-add").assertExists();capture("lh-library")
         ui.onNodeWithTag("lh2").performScrollTo().performClick();capture("lh-myplan")
-        ui.onNodeWithTag("nav1").performClick();ui.runOnUiThread{ui.activity.model.page("new-village")}
+        ui.runOnUiThread{ui.activity.model.openClasses();ui.activity.model.page("new-village")}
         ui.onNodeWithTag("home").performScrollToNode(hasText("수학"));ui.onNodeWithText("수학").performClick();scroll("수학 수업 예시");capture("web-home-math")
     }
 }

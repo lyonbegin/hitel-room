@@ -39,7 +39,7 @@ class ExampleTest {
     private fun close(){ui.onNodeWithContentDescription("닫기").performClick();ui.waitForIdle()}
 
     @Test fun alertsAndPrint(){
-        ui.onNodeWithTag("bell").performClick();capture("ex-real-notifications")
+        run{page("notifications")};capture("ex-real-notifications")
         tap("알림 설정");capture("ex-real-settings")
         scroll("preview-note");tag("preview-note");capture("ex-real-note")
         assertEquals(1,model().unread)
@@ -52,7 +52,7 @@ class ExampleTest {
     }
 
     @Test fun exampleHomeAndClasses(){
-        ui.onNodeWithTag("home").performScrollToNode(hasTestTag("load-samples"))
+        run{page("new-village")};ui.onNodeWithTag("home").performScrollToNode(hasTestTag("load-samples"))
         tag("load-samples")
         capture("ex-home")
         listOf("rail-book","resume","pick-특강","season4","resume-card","new-0,0","compare-goal","compare-book","paper","summary").forEachIndexed{i,t->
@@ -87,7 +87,7 @@ class ExampleTest {
         open("reminder-settings");capture("ex-settings")
         run{endExample()}
         capture("ex-ended")
-        ui.onNodeWithTag("home").assertExists()
+        ui.onNodeWithTag("world").assertExists()
     }
 
     @Test fun timedAndPersonal(){

@@ -63,7 +63,7 @@ object Village {
             web=w
             w.layoutParams=ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
             w.settings.apply{javaScriptEnabled=true;allowFileAccess=true;allowContentAccess=false;blockNetworkLoads=true;setSupportZoom(false);textZoom=100}
-            w.setBackgroundColor(0xFFFBE7D2.toInt());w.overScrollMode=android.view.View.OVER_SCROLL_NEVER;w.isVerticalScrollBarEnabled=false
+            w.setBackgroundColor(0xFFFBE7D2.toInt());w.clipToOutline=true;w.overScrollMode=android.view.View.OVER_SCROLL_NEVER;w.isVerticalScrollBarEnabled=false
             w.webViewClient=object:WebViewClient(){
                 override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
                 // 그림을 그리는 쪽이 죽어도 앱은 살려 둔다. 마을은 저장본에서 다시 연다
@@ -86,6 +86,20 @@ object Village {
             else{val own=b.villages.filter{it.share.isEmpty()};val ids=own.map{it.id}.toSet();mapOf("hearts" to b.coins,"villages" to own.map{mapOf("id" to it.id,"name" to it.name)},
                 "mons" to b.mons.filter{it.village in ids}.map{mapOf("id" to it.id,"kind" to it.kind,"trait" to traitOf(it.trait,it.id),"village" to it.village,"key" to if(it.page>=0&&it.book.isNotEmpty())it.id else "")},"lands" to b.lands.filter{it.village in ids})}
         run("G9.sync("+json.toJson(d)+")")
+    }
+    /** 화면의 모습: all 내 세계, full 마을 하나, mini 수업 중의 작은 마을. top은 위쪽 알림 줄의 높이 */
+    private var kind="";private var high=0
+    fun frame(v:String,top:Int){kind=v;high=top;if(ready)pose()}
+    private var press=""
+    /** 마을 화면의 단추를 대신 누른다: books 살림, mons 가방, fast 빠르기 */
+    fun panel(k:String){press=k;if(ready&&kind=="full")tapPanel()}
+    private fun tapPanel(){val k=press;press="";if(k.isNotEmpty())scope.launch{delay(700);run("G9.panel(${json.toJson(k)})")}}
+    private fun pose(){
+        if(kind.isEmpty())return
+        val rows=if(kind=="all")Town.book.villages.map{v->
+            val e=vm?.book?.classes?.find{it.course.id==v.id};val d=e?.day();val q=Quests.now(v.id);val left=d?.let{it.report.progress<it.quantity}==true
+            mapOf("id" to v.id,"name" to Quests.shown(v.id),"sub" to (if(d==null)"" else if(left)"${d.report.progress}/${d.quantity}" else "오늘 끝"),"steps" to (q?.days?:-1),"done" to !left,"wait" to (q?.state=="ask"),"size" to 4+(TownCloud.shares.find{it.id==v.share}?.lands?.size?:0)*6)} else null
+        run("G9.screen(${json.toJson(kind)},${rows?.let{json.toJson(it)}?:"null"},$high)");if(kind=="full")tapPanel()
     }
     /** 수업의 마을을 보여 준다. 함께하는 마을이면 그 세계로 옮긴다 */
     fun look(village:String){
@@ -162,10 +176,11 @@ object Village {
         @JavascriptInterface fun load():String=runCatching{file(app).takeIf{it.exists()}?.readText()}.getOrNull().orEmpty()
         @JavascriptInterface fun save(t:String){if(!live||t.length<20||hold||world.isNotEmpty()&&!Team.run)return;synchronized(Village){runCatching{val f=file(app);val n=File(f.path+".new");n.writeText(t);if(!n.renameTo(f)){f.delete();n.renameTo(f)}}.onFailure{android.util.Log.w("SSAM","village save",it)}}}
         @JavascriptInterface fun lost(why:String){if(world.isNotEmpty()){Team.forget(world);return};runCatching{file(app).copyTo(File(app.filesDir,"village/broken.json"),true)};main{problem="저장한 마을을 읽지 못해 몬들을 새 땅에 다시 놓았어요. ($why)"}}
-        @JavascriptInterface fun ready()=main{ready=true;sync();if(dev)run("G9.dev(1)");if(want.isNotEmpty())see(want);Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
+        @JavascriptInterface fun ready()=main{ready=true;sync();if(dev)run("G9.dev(1)");if(want.isNotEmpty())see(want);pose();Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
         @JavascriptInterface fun halt(why:String)=main{rest=why.ifEmpty{"Gemma가 멈췄어요."}}
         @JavascriptInterface fun hearts()=main{heartSheet=true}
-        @JavascriptInterface fun open()=main{vm?.page("new-village")}
+        @JavascriptInterface fun open()=main{vm?.mo="make"}
+        @JavascriptInterface fun pick(id:String)=main{vm?.enterVillage(id)}
         @JavascriptInterface fun cur(v:String)=main{at=v}
         @JavascriptInterface fun spend(n:Int,why:String):Boolean=runBlocking(Dispatchers.Main){live&&Town.spend(n,why)}
         @JavascriptInterface fun heart(village:String,n:Int,id:String)=main{Town.tax(village,n,id)}

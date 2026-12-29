@@ -88,7 +88,7 @@ fun TutorModel.enter(filter:Filter){explore.filter=filter;page("academies")}
             "personal-unit"->PersonalUnit(vm)
             "personal-help"->PersonalHelp(vm)
             "my-class"->MyClass(vm)
-            else->if(page.startsWith("coach:"))CoachPage(vm,page.substringAfter(':')) else if(page.startsWith("coach-of:"))CoachChange(vm,page.substringAfter(':')) else if(page.startsWith("mission:"))MissionPage(vm,page.substringAfter(':')) else if(page=="belong")BelongPage(vm,"공부하는 곳",{vm.back()}){vm.back()} else if(page.startsWith("school-of:"))ExamSchoolPage(vm,page.substringAfter(':')) else if(page.startsWith("exam:"))ExamPage(vm,page.substringAfter(':')) else if(page.startsWith("settings"))SettingsScreens(vm,page) else if(page.startsWith("store"))StoreScreens(vm,page) else FindCourses(vm)
+            else->if(page.startsWith("coach-of:"))CoachChange(vm,page.substringAfter(':')) else if(page=="belong")BelongPage(vm,"공부하는 곳",{vm.back()}){vm.back()} else if(page.startsWith("school-of:"))ExamSchoolPage(vm,page.substringAfter(':')) else if(page.startsWith("exam:"))ExamPage(vm,page.substringAfter(':')) else if(page.startsWith("settings"))SettingsScreens(vm,page) else if(page.startsWith("store"))StoreScreens(vm,page) else FindCourses(vm)
         }
     }
 }

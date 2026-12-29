@@ -45,10 +45,11 @@ class TutorTest {
             assertEquals(21,vm.data.subjects.size)
         }
         capture("home")
-        ui.onNodeWithText("1:1 쌤").performClick()
+        // 쌤을 부르면 지금 할 일을 먼저 말하고, 그냥 물어볼 수도 있다
+        ui.onNodeWithTag("call-ssam").performClick();ui.onNodeWithTag("homeroom-say").assertIsDisplayed();ui.onNodeWithTag("homeroom-ask").assertIsDisplayed();capture("homeroom");ui.runOnUiThread{vm.mo="";vm.open()}
         ui.onNodeWithText("무엇이든 물어보세요").assertExists()
         capture("free")
-        ui.onNodeWithContentDescription("뒤로").performClick()
+        ui.onNodeWithContentDescription("뒤로").performClick();ui.runOnUiThread{vm.page("new-village")}
         ui.onNodeWithTag("home").performScrollToNode(hasText("수학"));ui.onNodeWithText("수학").performClick()
         ui.onNodeWithTag("home").performScrollToNode(hasTestTag("example0"));ui.onNodeWithTag("example0").performClick();ui.onNodeWithTag("consult").performScrollTo().performClick()
         ui.waitUntil(10000){!vm.busy}
@@ -72,11 +73,11 @@ class TutorTest {
         ui.onNodeWithText("힌트").performClick()
         ui.waitUntil(10000){count.get()==4&&!vm.busy}
         ui.runOnIdle{assertEquals(4,vm.session.turns.size)}
-        ui.onNodeWithContentDescription("뒤로").performClick()
+        ui.onNodeWithTag("back").performClick();ui.runOnIdle{assertEquals(Screen.Home,vm.screen)}
         capture("done")
         val enrolled=vm.book.classes.single().course.name
         ui.activity.getSharedPreferences("ssam_extra",0).edit().clear().commit()
-        ui.runOnUiThread{vm.navigate(Screen.Missions)}
+        ui.runOnUiThread{vm.openPromise()}
         ui.onNodeWithText(enrolled).assertExists()
         capture("mission-enrolled")
     }

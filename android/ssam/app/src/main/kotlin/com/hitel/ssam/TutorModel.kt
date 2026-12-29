@@ -9,7 +9,7 @@ import java.io.File
 
 enum class Screen { Home, Classes, Tutor, Together, Missions, Explore, Reader }
 class TutorModel(app:Application):AndroidViewModel(app) {
-    init{Cloud.init(app);Town.load(app)}
+    init{Cloud.init(app);Town.load(app);Quests.load(app)}
     /** 다른 계정으로 바뀌어 더는 쓰지 않는 화면 자료. 폰에 다시 적지 않는다 */
     var gone=false
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
@@ -25,6 +25,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     // 대화에서 열면 그 대화를, 책장에서 바로 열면 그 책의 대화를 이어 간다
     fun openBook(c:BookCard){
         val b=reader.books.find{it.id==c.book}?:return
+        // 수업 중에 그 교재를 보려는 것이면 대화 위에 창으로 띄운다. 풀던 문제는 그대로 둔다
+        if(screen==Screen.Tutor&&lessonKey.isNotEmpty()&&reader.book?.id==b.id){reader.from=Screen.Tutor;navigate(Screen.Reader);reader.show(c.page-1,c.quote.orEmpty());return}
         if(busy)return
         if(screen!=Screen.Reader)reader.from=screen
         // 수업에 묶은 책은 오늘 수업의 대화로 이어 간다. 그래야 진도가 남고 몬을 만난다
@@ -38,8 +40,26 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         if(screen!=Screen.Reader)navigate(Screen.Reader)
         reader.open(b,c.page-1,c.quote.orEmpty(),c.mode.orEmpty())
     }
-    fun leaveBook(){reader.close();navigate(reader.from)}
-    fun openChat(){reader.close();navigate(Screen.Tutor)}
+    /** 수업 대화 위에 뜬 교재 창인지. 창을 닫아도 풀던 문제는 그대로다 */
+    val window get()=screen==Screen.Reader&&reader.from==Screen.Tutor&&lessonKey.isNotEmpty()
+    fun leaveBook(){if(!window)reader.close();navigate(reader.from)}
+    fun openChat(){if(lessonKey.isEmpty())reader.close();navigate(Screen.Tutor)}
+    /** 마을 위에 덮인 화면(MoPages)의 이름과, 크게 보고 있는 마을 */
+    var mo by mutableStateOf("")
+    var visit by mutableStateOf("")
+    /** 친구를 부를 마을 */
+    var teamFor=""
+    /** 새 마을의 과목 */
+    var makeSubject=""
+    /** 수업 중에 마을을 크게 보고 있는지 */
+    var villageOpen by mutableStateOf(false)
+    /** 마을로 날아가는 몬 */
+    var flying by mutableStateOf<Flight?>(null)
+    /** 교재에서 다음 문제를 찾는 중 */
+    var finding by mutableStateOf(false)
+    fun see(village:String,panel:String=""){navigate(Screen.Home);mo="";visit=village;if(panel.isNotEmpty())Village.panel(panel)}
+    /** 마을을 눌렀다: 그 마을 쌤과 바로 수업한다. 수업에서 뺀 마을은 구경만 한다 */
+    fun enterVillage(id:String){book.classes.find{it.course.id==id}?.let(::lesson)?:see(id)}
     // 자료탐색·학교 시험 족보·쌤 찾기 화면 이동
     fun page(name:String){
         val pages=explore.pages
@@ -105,7 +125,9 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var missionPage="missions"
         private set
     fun openClasses(group:Int=0){learnGroup=group;learn="today";navigate(Screen.Classes)}
-    fun openMission(group:Int=0,page:String="missions"){missionGroup=group;missionPage=page;navigate(Screen.Missions)}
+    fun openMission(){navigate(Screen.Home);visit="";mo="money"}
+    /** 예전 주간 약속. 하던 것이 있으면 설정에서 연다 */
+    fun openPromise(group:Int=0,page:String="missions"){missionGroup=group;missionPage=page;navigate(Screen.Missions)}
     fun addCourse(number:Int){
         val row=webEnrollment(number)
         if(book.classes.none{it.course.id==row.course.id})record(book.copy(classes=book.classes+row))
@@ -143,14 +165,16 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     private fun record(state:Notebook,fast:Boolean=false){
         val classes=book.classes!==state.classes
         book=state;saving?.cancel()
-        if(classes)settle()
+        if(classes){settle();Quests.touch(state.classes)}
         if(fast)saving=viewModelScope.launch{delay(350);save()} else save()
         Sync.soon(this)
     }
     /** 다른 폰에서 온 기록을 받아들인다 */
-    fun take(change:(Notebook)->Notebook){book=change(book);save();settle()}
+    fun take(change:(Notebook)->Notebook){book=change(book);save();settle();Quests.touch(book.classes)}
     /** 수업마다 마을 하나 */
     fun settle(){if(!gone)Town.change{it.settle(book.classes.map{c->c.course.id to c.course.name})}}
+    /** 쌤에게 묻지 않고 앱이 대화에 적는 말. 배터리를 쓰지 않는다 */
+    fun jot(vararg t:Turn){val s=session;change(s.copy(turns=s.turns+t))}
     fun change(s:Session,fast:Boolean=false){
         if(s.id!=book.current)return
         record(book.copy(sessions=book.sessions.map{if(it.id==s.id)s else it}),fast)
@@ -168,7 +192,11 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun setEffort(index:Int){record(book.copy(effort=index))}
     fun navigate(next:Screen){
         // 책과 대화를 오갈 때는 받던 답을 끝까지 받는다
-        if(!(screen==Screen.Reader&&next==Screen.Tutor||screen==Screen.Tutor&&next==Screen.Reader))stop()
+        val near=screen==Screen.Reader&&next==Screen.Tutor||screen==Screen.Tutor&&next==Screen.Reader
+        if(!near)stop()
+        // 수업을 나가면 대화 뒤에 펴 두었던 교재도 덮는다
+        if(next!=Screen.Tutor&&next!=Screen.Reader&&(screen==Screen.Tutor||screen==Screen.Reader)){reader.quit();villageOpen=false;flying=null}
+        if(next!=Screen.Home)visit=""
         if(next==Screen.Tutor&&screen==Screen.Reader){if(reader.from!=Screen.Tutor)origin=reader.from}
         else if(next==Screen.Tutor&&screen!=Screen.Tutor)origin=screen
         screen=next;notice="";pulse=0
@@ -219,13 +247,14 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val s=book.sessions.find{it.id==d.thread}?:Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date)
         record(book.copy(current=s.id,sessions=listOf(s)+book.sessions.filterNot{it.id==s.id}))
     }
-    /** 오늘 수업. 묶어 둔 책이 있으면 이어서 볼 쪽을 바로 편다 */
+    /** 오늘 수업: 마을 쌤과의 문답이 열린다. 교재는 뒤에 펴 두고, 볼 때만 창으로 띄운다 */
     fun lesson(c:Enrollment,page:Int=c.bookPage,quote:String=""){
         val d=c.day()
         updateDay(c.course.id,d)
         open(Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date))
-        val b=c.bookId?.let{id->reader.books.find{it.id==id}}?:return
-        openBook(BookCard(b.id,page+1,quote));if(screen==Screen.Reader&&origin!=Screen.Tutor&&origin!=Screen.Reader)reader.from=origin;reader.hello()
+        mo="";villageOpen=false
+        val b=c.bookId?.let{id->reader.books.find{it.id==id}};if(b==null){reader.quit();return}
+        reader.open(b,page);study(page,quote)
     }
     private fun brief(s:Session):String{
         val row=book.classes.find{it.course.id==s.courseId}
@@ -233,7 +262,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val style=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}?.style.orEmpty()+(row?.guide?.rule?.let{" $it"}.orEmpty())
         return "당신은 학생과 한국어로 대화하는 1:1 쌤입니다. 쉬운 말로 세 문장 안팎으로 답하고, 한 번에 한 단계씩만 알려 주세요. 문제를 물으면 답을 바로 말하지 말고 힌트나 질문을 하나 주세요. 모르는 것은 모른다고 하세요. 표와 코드는 쓰지 마세요."+
             (if(style.isEmpty())"" else " 수업 방식은 '$style'입니다.")+(if(row==null)"" else "\n수업: "+row.course.name+(if(goal.isEmpty())"" else " · 오늘의 목표: $goal"))+
-            (if(screen==Screen.Reader)reader.rules("").take(3500) else "")
+            (if(screen==Screen.Reader&&!window)reader.rules("").take(3500) else reader.coaching())+(if(s.courseId.isEmpty()&&s.plan==null&&!s.id.startsWith("book-"))standing() else "")
     }
     /** 앱이 센 마을 소식 한 줄. 수업의 첫 답에서만 꺼내게 한다 */
     private fun village(s:Session):String{
@@ -241,7 +270,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val n=Town.news(s.courseId);if(n.isEmpty())return ""
         return "\n마을 소식(앱이 센 것): $n. 이번 답에서 한 문장으로만 반갑게 전하고 바로 공부로 넘어가세요. 여기 없는 일은 지어내지 말고, 몬이나 배터리를 주겠다고 약속하지 마세요."
     }
-    private fun instructions(s:Session,turn:Turn)=lessonRules(s)+village(s)+reader.rules(turn.text+" "+(book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.goal.orEmpty()))
+    private fun instructions(s:Session,turn:Turn)=lessonRules(s)+village(s)+reader.coaching()+reader.rules(turn.text+" "+(book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.goal.orEmpty()))
     private fun lessonRules(s:Session):String {
         val p=s.plan
         val row=book.classes.find{it.course.id==s.courseId}
@@ -251,7 +280,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
         val pref=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}
         val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+(row?.guide?.let{"당신은 '"+it.name+"'입니다. "+it.rule+" "}?:"")+"학습 범위 "+json.toJson(scope)
-        if(row==null||d==null)return base+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
+        if(row==null||d==null)return base+(if(s.id.startsWith("book-"))"" else standing())+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
         return base+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
             OpenUI 본문 다음 마지막 줄에만 아래 형식으로 결과를 기록하세요.
             SSAM_RESULT {"status":"waiting","understood":false,"required":false,"progress":0,"feedback":"학습 근거와 피드백","question":"확인 질문","next":"다음 목표"}
@@ -289,7 +318,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                 val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=reader.check(result.card)),draft="",photos=emptyList(),partial="",issue="",retry=null)
                 val classes=book.classes.map{row->
                     val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
-                    if(row.course.id!=s.courseId||d==null||result.receipt==null)row else {
+                    if(row.course.id!=s.courseId||d==null||result.receipt==null||row.bookId!=null&&reader.books.any{it.id==row.bookId})row else {
                         val day=d.accept(result.receipt)
                         if(day.done&&!d.done)pulse=5
                         if(day.report.status=="review")pulse=6

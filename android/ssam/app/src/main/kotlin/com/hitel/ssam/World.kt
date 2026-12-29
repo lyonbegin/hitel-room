@@ -2,6 +2,7 @@ package com.hitel.ssam
 
 // 홈: 내 마을들. 가운데는 살아 있는 마을 화면이고, 아래에는 지금 보는 마을의 오늘 수업이 있다
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -16,7 +17,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
@@ -36,92 +37,59 @@ private val amber=Color(0xFFE59B1A)
         drawRoundRect(webInk,androidx.compose.ui.geometry.Offset(w+s*.3f,h*.3f),androidx.compose.ui.geometry.Size(size.width-w-s*.3f,h*.4f),androidx.compose.ui.geometry.CornerRadius(s*.6f))
         val x=(w-s*4)*percent.coerceIn(0,100)/100f;if(x>0)drawRoundRect(color,androidx.compose.ui.geometry.Offset(s*2,s*2),androidx.compose.ui.geometry.Size(x,h-s*4),androidx.compose.ui.geometry.CornerRadius(h*.12f))}
 }
-@Composable internal fun BatteryMark(modifier:Modifier=Modifier,go:()->Unit={Village.heartSheet=true}){
+@Composable internal fun BatteryMark(tint:Color=ink,modifier:Modifier=Modifier,go:()->Unit={Village.heartSheet=true}){
     val b=Town.book
-    Row(modifier.clip(CircleShape).clickable(onClick=go).testTag("hearts").semantics{contentDescription="배터리 ${b.charge}%, 여분 팩 ${b.hearts}개"}.padding(horizontal=8.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
-        Cell(b.charge,Modifier.size(26.dp,14.dp));Spacer(Modifier.width(5.dp))
-        Text("${b.charge}%",fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold,color=ink)
-        if(b.hearts>0)Text(" +${b.hearts}",fontSize=13.sp,lineHeight=20.sp,color=gray)
+    Row(modifier.heightIn(min=48.dp).clickable(onClick=go).testTag("hearts").semantics{contentDescription="배터리 ${b.charge}%, 여분 팩 ${b.hearts}개"}.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+        Cell(b.charge,Modifier.size(28.dp,15.dp));Mo("${b.charge}%",18,tint,Modifier.padding(start=5.dp),true)
     }
 }
 
+/** 내 세계: 모든 마을과 지금 미션의 길. visit가 있으면 그 마을 하나를 크게 본다 */
 @Composable fun World(vm:TutorModel){
-    val town=Town.book
-    val c=LocalContext.current
-    Column(Modifier.fillMaxSize().background(Color.White).testTag("world")){
-        Row(Modifier.fillMaxWidth().height(barHeight).padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
-            Text("나의 세계",Modifier.weight(1f),style=webStyle(20,28,700,webInk))
-            BatteryMark()
-            IconButton({vm.teamSheet=true},Modifier.testTag("team")){Icon(Icons.Outlined.Group,"친구와 함께 하기, 마을 설정",tint=webInk)}
-            IconButton({vm.page("new-village")},Modifier.testTag("new-village")){Icon(Icons.Outlined.Add,"새 마을 만들기",tint=webInk)}
-            IconButton({vm.page("notifications")},Modifier.testTag("bell")){Box{Icon(Icons.Outlined.Notifications,"알림",tint=webInk);if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(heartRed,CircleShape))}}
-            MenuButton{vm.explore.menu=true}
+    val c=LocalContext.current;val one=vm.visit
+    val rows=Quests.rows;val classes=vm.book.classes;val town=Town.book
+    BackHandler(one.isNotEmpty()){Village.back{if(!it)vm.visit=""}}
+    Box(Modifier.fillMaxSize().background(Color(0xFFFBE7D2)).testTag("world")){
+        key(Village.world){
+            AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
+            DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
         }
-        if(TownCloud.shares.isNotEmpty())Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Chip("내 마을",Village.world.isEmpty(),Modifier.testTag("world-mine")){Village.enter("")}
-            TownCloud.shares.forEach{s->Chip("${s.name} · ${s.members.size}명",Village.world==s.id,Modifier.testTag("world-team")){Village.enter(s.id)}}
+        if(!Village.ready)Box(Modifier.fillMaxSize().background(Color(0xFFFBE7D2)),contentAlignment=Alignment.Center){Mo("마을로 가는 중",17,moInk)}
+        // 첫 화면은 언제나 내 마을들이다. 함께하는 마을은 그 마을에 들어갔을 때만 연다
+        LaunchedEffect(one,vm.teamSheet,Village.world){if(one.isEmpty()&&!vm.teamSheet&&Village.world.isNotEmpty())Village.enter("")}
+        val top=with(LocalDensity.current){WindowInsets.statusBars.getTop(this).toDp().value.toInt()}
+        LaunchedEffect(one,rows,classes,town.villages,town.lands.size,Quests.names,Village.ready,top){if(one.isEmpty())Village.frame("all",top) else{Village.look(one);Village.frame("full",top)}}
+        Column(Modifier.fillMaxSize().safeDrawingPadding()){
+            if(one.isEmpty())Row(Modifier.fillMaxWidth().padding(start=8.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
+                BatteryMark(moInk)
+                Status("내 몬 ${town.mons.size}마리","my-mons",{vm.mo="mons"}){MoIcon("몬",moInk,34.dp);Mo("${town.mons.size}",18,moInk,Modifier.padding(start=3.dp),true);if(town.offers.isNotEmpty())Gem(true,10.dp,Color.Transparent)}
+                Status("받은 용돈 ${won9(Quests.received)}","my-money",{vm.mo="money"}){Coin();Mo("%,d".format(Quests.received),18,moInk,Modifier.padding(start=5.dp),true);if(Quests.owed.isNotEmpty())Box(Modifier.padding(start=4.dp)){Gem(true,10.dp,Color.Transparent)}}
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(52.dp).clickable{vm.mo="menu"}.testTag("menu").semantics{contentDescription="메뉴"},contentAlignment=Alignment.Center){Canvas(Modifier.size(24.dp)){for(k in 0..2)drawLine(moInk,androidx.compose.ui.geometry.Offset(0f,size.height*(.2f+k*.3f)),androidx.compose.ui.geometry.Offset(size.width,size.height*(.2f+k*.3f)),1.8.dp.toPx())};if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).padding(8.dp)){Gem(true,10.dp,Color.Transparent)}}
+            } else Row(Modifier.fillMaxWidth()){Box(Modifier.size(56.dp).clickable{vm.visit=""}.testTag("to-world").semantics{contentDescription="내 세계로"},contentAlignment=Alignment.Center){Canvas(Modifier.size(22.dp)){val w=2.dp.toPx();drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.1f),androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),w);drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.9f),w)}}}
+            WorldNote(vm)
+            Spacer(Modifier.weight(1f))
+            if(one.isEmpty())Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(22.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.Bottom){
+                MoTile("쌤",moInk,92.dp,18,tag="call-ssam"){vm.mo="ssam"}
+                MoTile("용돈미션",moInk,70.dp,16,tag="new-quest",title="+ 용돈미션"){vm.mo="make"}
+            } else classes.find{it.course.id==one}?.let{e->Box(Modifier.fillMaxWidth().padding(end=12.dp,bottom=128.dp),contentAlignment=Alignment.BottomEnd){Bubble9("${e.guide?.name?:"쌤"}과 공부하기","visit-lesson"){vm.lesson(e)}}}
         }
-        Box(Modifier.weight(1f).fillMaxWidth()){
-            key(Village.world){
-                AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
-                DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
-            }
-            if(!Village.ready)Box(Modifier.fillMaxSize().background(Color(0xFFFBE7D2)),contentAlignment=Alignment.Center){Text("마을로 가는 중…",fontSize=15.sp,color=Color(0xFF5A3A52))}
-        }
-        if(Village.ready&&Village.rest.isNotEmpty())Row(Modifier.fillMaxWidth().background(Color(0xFFFFF7E3)).padding(start=16.dp,end=8.dp,top=4.dp,bottom=4.dp).testTag("rest"),verticalAlignment=Alignment.CenterVertically){
-            Text(Village.rest,Modifier.weight(1f).padding(vertical=6.dp),fontSize=14.sp,lineHeight=20.sp,color=Color(0xFF6B4E12))
-            if(Gemma.fits&&Gemma.now()==null)TextButton({vm.gemmaSheet=true},Modifier.testTag("get-gemma")){Text(Gemma.progress.values.firstOrNull()?.let{"받는 중 ${(it*100).toInt()}%"}?:"받기")}
-            else if(Gemma.now()!=null&&!Remake.running&&Village.world.isEmpty())TextButton({Village.wake()}){Text("다시")}
-        }
-        if(Village.problem.isNotEmpty())Text(Village.problem,Modifier.fillMaxWidth().clickable{Village.problem=""}.padding(horizontal=16.dp,vertical=6.dp),fontSize=13.sp,lineHeight=19.sp,color=gray)
-        TaxStrip(vm)
-        LessonStrip(vm)
-        if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=6.dp),fontSize=13.sp,lineHeight=19.sp,color=gray)
     }
-    LaunchedEffect(Unit){Gemma.check(c);Village.wake()}
+    LaunchedEffect(Unit){Gemma.check(c);Village.wake();Quests.soon(300)}
 }
-
-/** 몬들이 낸 세금과 아직 고르지 않은 몬 */
-@Composable private fun TaxStrip(vm:TutorModel){
-    val b=Town.book
-    var now by remember{mutableLongStateOf(System.currentTimeMillis())}
-    LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(20_000);now=System.currentTimeMillis()}}
-    val watching=Village.world.isNotEmpty()&&!Team.run
-    val sum=b.waiting(now)+(if(watching)0 else Village.purse)
-    if(b.offers.isNotEmpty())Row(Modifier.fillMaxWidth().background(Color(0xFFEAF4F0)).clickable{vm.pickOpen=true}.testTag("offers").padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-        b.offers.last().picks.forEach{MonPic(it.kind,Modifier.size(30.dp))}
-        Text("데려갈 몬을 골라 주세요 ${b.offers.size}번",Modifier.weight(1f).padding(start=8.dp),fontSize=15.sp,lineHeight=21.sp,fontWeight=FontWeight.Bold,color=green);Text("고르기 ›",fontSize=14.sp,color=green)
-    }
-    HorizontalDivider(thickness=1.dp,color=webRule)
-    Row(Modifier.fillMaxWidth().padding(start=16.dp,end=12.dp,top=4.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
-        Text("모인 세금",fontSize=14.sp,lineHeight=20.sp,color=gray);Text(" $sum",Modifier.weight(1f).testTag("tax-now"),fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=ink)
-        TextButton({now=System.currentTimeMillis();if(!watching)Village.collect() else Town.change{it.gather()};Village.heartSheet=true},Modifier.testTag("collect"),enabled=sum>0){Text("걷기",fontSize=15.sp,fontWeight=FontWeight.Bold,color=if(sum>0)green else gray)}
-    }
-}
-
-/** 지금 보는 마을의 오늘 수업 */
-@Composable private fun LessonStrip(vm:TutorModel){
-    val at=Village.course
-    val c=LocalContext.current
-    val pay=remember(at,vm.book.classes,MissionCloud.rev){weekPay(c)}
-    val e=vm.book.classes.find{it.course.id==at}
-    HorizontalDivider(thickness=1.dp,color=webRule)
-    Row(Modifier.fillMaxWidth().heightIn(min=64.dp).padding(start=16.dp,end=12.dp,top=8.dp,bottom=8.dp).testTag("strip"),verticalAlignment=Alignment.CenterVertically){
-        if(e==null)Text(if(Town.book.villages.any{it.id==at})"수업에서 뺀 마을이에요. 몬들은 그대로 살아요." else "마을을 좌우로 넘겨 보세요.",Modifier.weight(1f),fontSize=14.sp,lineHeight=20.sp,color=gray)
-        else{
-            val d=e.day();val b=e.bookId?.let{id->vm.reader.books.find{it.id==id}}
-            Column(Modifier.weight(1f)){
-                Text(if(d.done)"오늘 수업을 마쳤어요" else "오늘 목표 ${d.report.progress} / ${d.quantity}",fontSize=13.sp,lineHeight=18.sp,color=if(d.done)green else gray,fontWeight=FontWeight.SemiBold)
-                Text(d.goal,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1,overflow=TextOverflow.Ellipsis)
-                if(b==null)Text("교재를 이으면 문제마다 몬을 만나요 ›",Modifier.clickable{vm.binding=e.course.id;vm.bindSheet=true}.testTag("bind-book").padding(vertical=4.dp),fontSize=13.sp,lineHeight=18.sp,color=green)
-                else Text((e.guide?.let{"${it.name} · "}?:"")+"${b.title} · ${e.bookPage+1}쪽",fontSize=13.sp,lineHeight=18.sp,color=gray,maxLines=1,overflow=TextOverflow.Ellipsis)
-                if(pay.isNotEmpty())Text(pay,Modifier.clickable{vm.openMission()}.testTag("week-pay").padding(top=2.dp),fontSize=13.sp,lineHeight=18.sp,color=webAccent,fontWeight=FontWeight.SemiBold)
-            }
-            Spacer(Modifier.width(10.dp))
-            Button({if(b!=null&&d.report.progress==0)vm.page("mission:"+e.course.id) else vm.lesson(e)},Modifier.testTag("start-lesson"),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=green),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp)){
-                Text(if(d.done)"더 하기" else if(d.report.progress>0)"이어서" else "오늘 미션",fontSize=15.sp,fontWeight=FontWeight.Bold)
-            }
-        }
+@Composable private fun Status(say:String,tag:String,go:()->Unit,body:@Composable RowScope.()->Unit)=Row(Modifier.heightIn(min=52.dp).clickable(onClick=go).testTag(tag).semantics{contentDescription=say}.padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,content=body)
+@Composable private fun Coin()=Canvas(Modifier.size(24.dp)){val s=1.4.dp.toPx();drawCircle(moGold,size.width/2-s);drawCircle(moInk,size.width/2-s,style=androidx.compose.ui.graphics.drawscope.Stroke(s));val w=size.width
+    val p=androidx.compose.ui.graphics.Path().apply{moveTo(w*.27f,w*.34f);lineTo(w*.38f,w*.68f);lineTo(w*.5f,w*.38f);lineTo(w*.62f,w*.68f);lineTo(w*.73f,w*.34f);moveTo(w*.24f,w*.5f);lineTo(w*.76f,w*.5f)};drawPath(p,moInk,style=androidx.compose.ui.graphics.drawscope.Stroke(s))}
+/** 마을 위의 말풍선 하나. 누르면 대화로 간다 */
+@Composable internal fun Bubble9(text:String,tag:String,modifier:Modifier=Modifier,go:()->Unit)=Box(modifier.widthIn(max=250.dp).clip(RoundedCornerShape(18.dp)).background(moCream).clickable(onClick=go).testTag(tag).padding(horizontal=16.dp,vertical=12.dp)){Mo(text,16,moInk,bold=true,lines=3)}
+/** 몬이 쉬는 까닭이나 알릴 말 한 줄 */
+@Composable private fun WorldNote(vm:TutorModel){
+    val line=Village.problem.ifEmpty{vm.notice};val sleepy=Village.ready&&Village.rest.isNotEmpty()&&Town.book.mons.isNotEmpty()
+    if(line.isNotEmpty())Mo(line,15,moInk,Modifier.fillMaxWidth().clickable{Village.problem="";vm.notice=""}.padding(horizontal=24.dp,vertical=4.dp),bold=true,align=TextAlign.Center)
+    else if(sleepy)Row(Modifier.fillMaxWidth().testTag("rest"),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+        val load=Gemma.progress.values.firstOrNull()
+        if(Gemma.fits&&Gemma.now()==null){Mo("몬들이 자고 있어요",15,moInk);MoLink(load?.let{"깨우는 중 ${(it*100).toInt()}%"}?:"깨우기",Modifier.testTag("get-gemma"),moInk,15){vm.gemmaSheet=true}}
+        else Mo(Village.rest,15,moInk,Modifier.padding(horizontal=24.dp),align=TextAlign.Center)
     }
 }
 
@@ -142,7 +110,7 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
 /** 마을 설정: 친구와 함께 하기, 앱을 꺼도 돌기 */
 @Composable internal fun TeamSheet(vm:TutorModel){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
-    val at=Village.course;val s=TownCloud.shares.find{it.village==at}
+    val at=vm.teamFor.ifEmpty{Village.course};val s=TownCloud.shares.find{it.village==at}
     var note by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var sure by remember{mutableStateOf<Friend?>(null)}
     fun act(go:suspend ()->String){if(busy)return;busy=true;note="";scope.launch{note=go();busy=false}}
     if(vm.codeSheet){CodeSheet("친구의 마을에 들어가기","친구가 보낸 8자리 코드예요. 같은 수업이 내 수업에도 생겨요.",{vm.codeSheet=false}){code->TownCloud.join(vm,code).also{if(it.isEmpty()){vm.teamSheet=false;vm.navigate(Screen.Home)}}};return}
@@ -157,7 +125,7 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
             Para("초대 코드",15,22,600)
             Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
                 Text(shown(s.code),Modifier.weight(1f).testTag("team-code"),fontSize=26.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,color=ink,letterSpacing=2.sp)
-                BoxBtn("보내기",size=14,height=42.dp){sendText(c,"쌤 마을에서 '${s.name}' 마을을 함께 키우자! 새 마을 만들기에서 초대 코드를 넣어 줘: ${shown(s.code)}")}
+                BoxBtn("보내기",size=14,height=42.dp){sendText(c,"쌤 마을에서 '${s.name}' 마을을 함께 키우자! 용돈미션 만들기의 친구 코드에 넣어 줘: ${shown(s.code)}")}
             }
             Para("함께하는 친구 ${s.members.size}명",17,25,700,modifier=Modifier.padding(top=14.dp,bottom=4.dp))
             s.members.forEach{f->Row(Modifier.fillMaxWidth().padding(vertical=9.dp).testTag("friend"),verticalAlignment=Alignment.CenterVertically){
@@ -189,7 +157,11 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
             Column(Modifier.weight(1f)){Text("${b.charge}%",fontSize=28.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold,color=ink);Text("여분 팩 ${b.hearts}개",Modifier.testTag("heart-count"),fontSize=15.sp,lineHeight=21.sp,color=gray)}
         }
         Muted13("쌤이 질문에 답하거나 답을 채점할 때마다 줄어요. 다 쓰면 여분 팩이 저절로 들어와요.",Modifier.padding(top=8.dp))
-        Row(Modifier.padding(top=18.dp).fillMaxWidth().background(Color(0xFFFFF8E6),RoundedCornerShape(16.dp)).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+        var now by remember{mutableLongStateOf(System.currentTimeMillis())};LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(20_000);now=System.currentTimeMillis()}}
+        val sum=b.waiting(now)+(if(Village.world.isNotEmpty()&&!Team.run)0 else Village.purse)
+        Row(Modifier.padding(top=18.dp).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("몬들이 모아 둔 세금",fontSize=14.sp,lineHeight=20.sp,color=gray);Text("$sum",Modifier.testTag("tax-now"),fontSize=26.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,color=ink)}
+            Button({now=System.currentTimeMillis();if(Village.world.isEmpty()||Team.run)Village.collect() else Town.change{it.gather()}},Modifier.testTag("collect"),enabled=sum>0,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=green)){Text("걷기",fontSize=16.sp,fontWeight=FontWeight.Bold)}}
+        Row(Modifier.padding(top=12.dp).fillMaxWidth().background(Color(0xFFFFF8E6),RoundedCornerShape(16.dp)).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Text("걷은 세금",fontSize=14.sp,lineHeight=20.sp,color=gray);Text("${b.coins}",Modifier.testTag("coins"),fontSize=26.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,color=ink);Text("세금 ${TownBook.PACK} → 팩 1개",fontSize=14.sp,lineHeight=20.sp,color=gray)}
             Button({Town.change{it.swap()}},Modifier.testTag("swap"),enabled=b.coins>=TownBook.PACK,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=green)){Text("바꾸기",fontSize=16.sp,fontWeight=FontWeight.Bold)}
         }
@@ -229,9 +201,9 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
         Spacer(Modifier.height(12.dp))
         Detail("새로 온 몬",if(mons.isEmpty())"없음" else "${mons.size}마리");Detail("마을 땅","넓어졌어요");Detail("배터리","${Town.book.charge}% + 여분 ${Town.book.hearts}개")
         Spacer(Modifier.height(14.dp))
-        Btn("마을 보기",Modifier.testTag("see-village")){close();if(vm.screen==Screen.Reader)vm.reader.close();vm.navigate(Screen.Home);row?.let{Village.look(it.course.id)}}
+        Btn("마을 보기",Modifier.testTag("see-village")){close();row?.let{vm.see(it.course.id)}}
         Spacer(Modifier.height(8.dp));Btn("더 공부하기",kind="light"){close()}
-        Spacer(Modifier.height(8.dp));Btn("용돈 조르기",Modifier.testTag("ask-money"),kind="gray"){close();if(vm.screen==Screen.Reader)vm.reader.close();vm.openMission()}
+        Spacer(Modifier.height(8.dp));Btn("용돈 조르기",Modifier.testTag("ask-money"),kind="gray"){close();vm.openMission()}
     }
 }
 
@@ -239,17 +211,17 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
 @Composable internal fun BindSheet(vm:TutorModel){
     val course=vm.book.classes.find{it.course.id==vm.binding}
     fun close(){vm.bindSheet=false;vm.binding=""}
-    val pick=rememberBookPicker(vm){b->if(course!=null){vm.bind(course.course.id,b,0);close()}}
     if(course!=null)Sheet("수업에 쓸 책",::close){
         Muted13("책을 묶으면 수업을 열 때 이어서 볼 쪽이 바로 펴지고, 문제마다 몬을 만날 수 있어요.",Modifier.padding(bottom=8.dp))
         vm.reader.books.forEach{b->SheetRow(b.title,Modifier.testTag("bind-pick")){vm.bind(course.course.id,b);close()}}
-                Spacer(Modifier.height(10.dp));Btn("내 책 파일 넣기"){pick()}
+        if(vm.reader.books.isEmpty())Para("내 서재에 받아 둔 교재가 없어요.",16,24)
+        Spacer(Modifier.height(10.dp));Btn("쌤 책방에서 받기"){close();vm.page("books")}
     }else{
         val b=vm.reader.book?:return
         Sheet("이 책으로 수업하기",::close){
             Para(b.title,17,25,700)
             Spacer(Modifier.height(14.dp))
-            Btn("새 마을 만들기",Modifier.testTag("bind-new")){close();vm.reader.close();vm.navigate(Screen.Home);vm.page("coach:"+b.id)}
+            Btn("이 교재로 용돈미션 만들기",Modifier.testTag("bind-new")){close();vm.pickedBook(b)}
             val mine=vm.book.classes.filter{c->c.bookId==null||vm.reader.books.none{it.id==c.bookId}}
             if(mine.isNotEmpty()){
                 Para("이미 있는 수업에 묶기",15,22,700,modifier=Modifier.padding(top=20.dp))

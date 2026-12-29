@@ -67,7 +67,7 @@ class ReaderTest {
         assertEquals(2,row!!.pages)
 
         // 평소처럼 쌤과 대화하다가 교재 카드를 받는다
-        ui.onNodeWithText("1:1 쌤").performClick()
+        ui.runOnUiThread{vm.open()}
         ui.onNodeWithTag("draft").performTextInput("과거형 milk 문장이 헷갈려요")
         ui.onNodeWithTag("send").performClick()
         ui.waitUntil(10000){!vm.busy&&vm.session.turns.size==2}
