@@ -76,6 +76,26 @@
    "other_en": "Choose the way you like and press it."
   },
   {
+   "name": "카카오 그림",
+   "marks": [
+    {
+     "id": "btnKakao"
+    },
+    {
+     "id": "btnReg"
+    }
+   ],
+   "go": "ask",
+   "say": "카카오톡을 쓰고 있으면 노란 카카오 그림이 가장 쉬워요. 카카오로 할까요?",
+   "en": "If you use KakaoTalk, the yellow Kakao picture is easiest. Use Kakao?",
+   "key": {
+    "id": "btnKakao"
+   },
+   "other": "처음이면 아래 ‘가입하기’를, 가입했으면 아이디와 비밀번호를 넣고 ‘로그인’을 누르세요.",
+   "other_en": "New: press join below. Otherwise type your ID and password.",
+   "all": true
+  },
+  {
    "name": "위치 약관",
    "marks": [
     {

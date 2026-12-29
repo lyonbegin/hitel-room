@@ -76,7 +76,7 @@ class AppStartTest {
         val terms=screen("com.towneers.www",n("전체 동의",checked=false,tap=true),n("(필수) 이용약관",checked=false,tap=true),n("다음",tap=true))
         val home=screen("com.towneers.www",n("w:main_tab_home",tap=true),n("w:main_tab_more",tap=true));val t=tables.first{it.pkg=="com.towneers.www"}
         val no=Fake(listOf(terms,home)){false};StartGuide(no,t).run();assertTrue(no.tapped.isEmpty());assertEquals(1,no.asked.size)
-        val yes=Fake(listOf(terms,home));StartGuide(yes,t).run();assertEquals(listOf("전체 동의"),yes.tapped)
+        val yes=Fake(listOf(terms,home));StartGuide(yes,t).run();assertEquals(listOf("(필수) 이용약관"),yes.tapped)
     }
     private fun table(app:String)=tables.first{it.app==app}
     /** The whole way through Toss, for somebody who has never used it. */
@@ -104,7 +104,7 @@ class AppStartTest {
             screen(p,n("이름을 입력해 주세요"),n("이력서에 표시될 이름이에요. 실명을 적어 주세요."),n("이름",edit=true,hint="이름"),n("다음",tap=true)),
             terms(false),terms(true),screen(p,n("홈",tap=true),n("마이페이지",tap=true)),screen(p,n("로그아웃",tap=true))))
         val r=StartGuide(f,table("알바몬")).run()
-        assertEquals("됨",r.status);assertEquals(listOf("카카오로 계속하기","모두 동의합니다."),f.tapped);assertEquals(2,f.asked.size)
+        assertEquals("됨",r.status);assertEquals(listOf("카카오로 계속하기","(필수) 만 15세 이상입니다."),f.tapped);assertEquals(2,f.asked.size)
         assertTrue(f.told.any{"알바몬 시작하기" in it})
     }
     @Test fun `the code is asked for before it is typed`()=runBlocking {
@@ -120,6 +120,15 @@ class AppStartTest {
         fun s()=listOf(screen(p,n("로그인 방식을 선택해 주세요."),n("간편인증\n네이버, 카카오, 금융기관 등의 전자서명으로 로그인",tap=true),n("회원가입",tap=true)))
         assertEquals("회원가입",StartTalk.find(s()[0],table("정부24").scenes[0].key!!,p)!!.label)
         assertTrue(StartTalk.find(s()[0],table("정부24").scenes[0].old!!,p)!!.label.startsWith("간편인증"))
+    }
+    @Test fun `an advertisement is closed and a window that cannot be read is mentioned`()=runBlocking {
+        val p="com.kakao.taxi";val home=arrayOf(n("w:home_tab_usage_notification",tap=true),n("w:home_tab_myinfo",tap=true))
+        val f=Fake(listOf(screen("com.hitel.ssai"),screen(p,n("다시 보지 않기",tap=true),n("닫기",tap=true)),screen(p,*home)))
+        assertEquals("됨",StartGuide(f,kakao).run().status);assertEquals(listOf("닫기"),f.tapped);assertTrue(f.told.first().startsWith("휴대폰이 허락을"))
+    }
+    @Test fun `only what is required`() {
+        val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
+        assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})
     }
     @Test fun `saving a coupang account is never pressed for the owner`() {
         assertTrue(table("쿠팡").scenes.filter{s->s.marks.any{it.id=="confirm_button"}}.all{it.go=="wait"})

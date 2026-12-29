@@ -72,6 +72,8 @@ interface StartStage {
     /** Shows a button that brings the app back; the owner has gone to look at a message. */
     suspend fun away(words:String,back:String)
     suspend fun move(m:SkillMove,pkg:String):Boolean
+    /** Shows more of a list. False when there is no more. */
+    suspend fun scroll():Boolean = false
     fun blocked():String
     suspend fun pause(ms:Long)
     fun now():Long
@@ -83,7 +85,7 @@ data class StartHint(val say:String,val press:String="",val done:Boolean=false)
 /** What a screen is and what to say about it. */
 object StartTalk {
     enum class Field(val ko:String,val en:String){
-        CODE("문자로 온 인증번호 숫자를 여기에 넣어 주세요.","Type the code from the text message here."),
+        CODE("문자로 온 숫자를 넣어 주세요. 자판 위에 숫자가 보이면 그것을 한 번 누르면 돼요.","Type the code from the text. If it shows above the keyboard, just press it."),
         PASSWORD("비밀번호를 직접 넣어 주세요. 저는 보지 않아요.","Type the password yourself. I do not look at it."),
         PASSWORD2("방금 넣은 비밀번호를 똑같이 한 번 더 넣어 주세요.","Type the same password once more."),
         PHONE("내 휴대전화 번호를 숫자만 넣어 주세요.","Type your own mobile number, digits only."),
@@ -111,9 +113,9 @@ object StartTalk {
     private fun words(r:String)=Regex("^($r)$",RegexOption.IGNORE_CASE)
     private val all=Regex("(전체|모두|전부) ?(에 ?)?(동의|선택)|약관 ?전체|agree to all|accept all|agree all|select all",RegexOption.IGNORE_CASE)
     private val later=words("건너뛰기|나중에|나중에 ?하기|나중에 ?할게요|다음에|다음에 ?하기|다음에 ?할게요|지금은 ?안 ?할래요|skip|not now|later|maybe later")
-    private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|인증 ?완료|본인 ?인증하기|가입|가입하기|가입 ?완료|회원 ?가입|로그인|로그인하기|시작|(.{1,8} )?시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
+    private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|입력 ?완료|인증 ?완료|본인 ?인증하기|가입|가입하기|가입 ?완료|회원 ?가입|로그인|로그인하기|시작|(.{1,8} )?시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
 
-    private val send=words("인증번호 ?(받기|요청|요청하기|전송|발송)|인증 ?요청|인증 ?문자 ?받기|get (verification )?code|send (verification )?code")
+    private val send=words("인증번호 ?(받기|요청|요청하기|전송|발송)|인증 ?요청|인증 ?문자 ?받기|인증|get (verification )?code|send (verification )?code")
     private val asks=Regex(".*(permissioncontroller|packageinstaller)$")
     fun permission(s:Screen)=asks.matches(s.app)
     private val why=listOf(Regex("알림|notification",RegexOption.IGNORE_CASE) to ("알림을 보내도 되는지 묻는 창이에요. 새 소식을 받으려면 ‘허용’을 누르세요." to "It asks to send notifications. Press Allow to get news."),
@@ -157,6 +159,8 @@ object StartTalk {
         if(n.secret)return Field.PASSWORD
         val before=s.nodes.subList(maxOf(0,i-6),i).asReversed().filter{it.label.isNotBlank()&&!it.edit}
         before.take(2).firstNotNullOfOrNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}}?.let{return it.first}
+        // Some apps draw the name of the box after it, over the box.
+        s.nodes.drop(i+1).take(2).takeWhile{!it.edit&&!it.tap}.firstNotNullOfOrNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}}?.let{return it.first}
         return Field.OTHER
     }
     /** Whether a box holds enough to go on. */
@@ -188,11 +192,22 @@ object StartTalk {
         if(agree!=null&&!agreed)return Step("약관","ask",t("약관이 나왔어요. ‘필수’라고 적힌 것만 동의하면 쓸 수 있어요. 모두 동의하면 빠르지만 광고 소식도 올 수 있어요. 모두 동의할까요?","These are the terms. Only the ones marked required are needed. Agreeing to all is quicker but may bring advertising. Agree to all?"),agree,
             t("‘필수’라고 적힌 것을 하나씩 누른 뒤, 아래 단추를 누르세요.","Press each one marked required, then the button below."),agree)
         val go=button(s,next).lastOrNull()
+        if(boxes.any{it.second==Field.PHONE}&&boxes.none{it.second==Field.CODE})button(s,send).firstOrNull()?.let{return Step("번호 받기","wait",t("‘"+it.head+"’을(를) 누르면 문자로 숫자가 와요.","Press “"+it.head+"” to get the code by text."),it)}
         if(boxes.isNotEmpty()||agree!=null||s.nodes.any{it.checked!=null&&all.containsMatchIn(it.label)})
             return if(go!=null)Step("단추 "+go.head,"wait",t("다 됐으면 ‘"+go.head+"’을 누르세요.","When it is all filled in, press “"+go.head+"”."),go) else null
         button(s,later).firstOrNull()?.let{return Step("건너뛰기 "+it.head,"wait",t("지금 안 해도 되는 화면이에요. ‘"+it.head+"’를 누르면 넘어가요.","This can be left for later. Press “"+it.head+"”."),it)}
         return null
     }
+    private val must=Regex("[(\\[（]? ?(필수|required) ?[)\\]）]",RegexOption.IGNORE_CASE)
+    private val may=Regex("선택[)\\]）]|optional",RegexOption.IGNORE_CASE)
+    /** The consents an app cannot do without, one line each. */
+    fun required(s:Screen)=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&it.label.length<90&&must.containsMatchIn(it.label)&&!may.containsMatchIn(it.label)&&it.checked!=true}
+    /** Whether a button agrees to everything at once. */
+    fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
+    private val hush=Regex("(다시|그만|안) ?보(지|기)|보지 ?않(기|음)|오늘 ?(하루|은) ?|\\d+ ?일(간| ?동안)|don.t show again",RegexOption.IGNORE_CASE)
+    private val shut=words("닫기|close")
+    /** The button that closes an advertisement: only where the same window also offers not to show it again. */
+    fun advert(s:Screen):UiNode? = if(s.nodes.any{it.edit}||s.nodes.none{hush.containsMatchIn(it.label)&&it.label.length<24})null else s.nodes.lastOrNull{it.tap&&shut.matches(it.head.trim())}
     /** The boxes on a screen that still need something; null when there are no boxes. */
     fun missing(s:Screen):List<UiNode>? = s.nodes.filter{it.edit}.map{it to field(s,it)}.filter{it.second!=Field.SEARCH}.takeIf{it.isNotEmpty()}?.filter{!full(it.first,it.second)}?.map{it.first}
     /** The shape of a screen, without what is typed or counted in it. */
@@ -214,6 +229,26 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     private fun ours(p:String)=p==table.pkg||StartTalk.permission(Screen(p,emptyList()))||p in setOf("com.google.android.gms","com.android.chrome","com.sec.android.app.sbrowser","com.kakao.talk","com.nhn.android.search","android",
         "com.sktelecom.tauth","com.kt.ktauth","com.lguplus.smartotp","com.android.settings","com.google.android.webview","com.samsung.android.samsungpassautofill")
 
+    /** Presses only the consents that are needed, further down the list as well. */
+    private suspend fun required():Int {
+        val done=HashSet<String>()
+        for(page in 0..4){
+            for(k in 0..14){
+                val n=StartTalk.required(stage.screen()).firstOrNull{AppTalk.squash(it.label) !in done}?:break
+                done+=AppTalk.squash(n.label);stage.tap(n);stage.pause(450)
+            }
+            if(!stage.scroll())break
+            stage.pause(500)
+        }
+        return done.size
+    }
+    /** Asks once, then agrees for the owner. Null when nothing was chosen. */
+    private suspend fun consent(s:Screen,whole:UiNode,say:String):Boolean? {
+        if(StartTalk.required(s).isEmpty())return stage.choose(say,t("직접 고를게요","I will choose"),t("모두 동의","Agree to all"),whole)?.also{if(it)stage.tap(whole)}
+        return stage.choose(t("약관이에요. 꼭 필요한 ‘필수’만 제가 골라 누를까요? 광고 동의는 빼 놓을게요.","These are the terms. Shall I press only the required ones and leave out advertising?"),
+            t("직접 고를게요","I will choose"),t("필수만 동의","Only the required"),null)?.also{if(it)trail+="필수 "+required()+"개"}
+    }
+
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
         var entered=false;var enteredAt=0L;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
@@ -232,13 +267,22 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val s=stage.screen()
             val sig=s.signature
             if(sig!=shape){shape=sig;changed=now;since=now}
-            if(s.nodes.isEmpty()){stage.pause(400);continue}
+            if(s.nodes.isEmpty()){
+                // The phone keeps its own permission window from being read, so what it is can only be told in general.
+                if(now-since>1600&&s.app!=table.pkg)tell("허락 창",t("휴대폰이 허락을 묻는 창이 떴어요. 쓰는 데 필요하면 ‘허용’이나 ‘앱 사용 중에만 허용’을 누르세요. 알림은 싫으면 ‘허용 안함’을 눌러도 돼요.","Your phone is asking for permission. Press Allow, or While using the app. You may refuse notifications."),null)
+                stage.pause(400);continue
+            }
             if(!ours(s.app)){
                 if(now-since>1500&&step!="다른 앱"){step="다른 앱";trail+=step;stage.away(t("다른 화면으로 나왔어요. 인증번호를 확인했으면 아래 단추로 돌아가세요.","You are in another app. When you have seen the code, go back with the button below."),table.pkg)}
                 stage.pause(600);continue
             }
             // A screen that is still being drawn is not judged yet.
             if(now-since<700){stage.pause(250);continue}
+            val ad=if(s.app==table.pkg)StartTalk.advert(s) else null
+            if(ad!=null&&(pressed["광고"]?:0)<6){
+                pressed["광고"]=(pressed["광고"]?:0)+1;trail+="광고 닫기";step="광고";frame=null
+                stage.tell(t("광고 창이에요. 제가 닫을게요.","This is an advertisement. I will close it."),ad);stage.pause(700);stage.tap(ad);stage.pause(1000);continue
+            }
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
             if(scene?.go=="done"){
                 if(table.account!="later"||table.enter.isEmpty())return end("됨",t("이제 "+table.app+"을(를) 쓸 수 있어요.",table.app+" is ready."),scene.name)
@@ -271,11 +315,13 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     // Asked once only: pressing "agree to all" a second time would take it back.
                     scene.go=="ask"&&at!=null&&tries==0&&scene.name !in own->{
                         trail+=scene.name
-                        val yes=stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
-                        if(yes==true){pressed[scene.name]=1;stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
+                        val terms=StartTalk.whole(at)
+                        val yes=if(terms)consent(s,at,say) else stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
+                        if(yes==true){pressed[scene.name]=1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
                         changed=stage.now()
                     }
-                    on!=null->if(on.name==step||now-since>(if(on.name.startsWith("단추"))2500 else 900))tell(on.name,on.say,on.at)
+                    on!=null&&on.name.startsWith("단추")&&scene.name !in trail&&step!=scene.name->if(now-since>900)tell(scene.name,t("미리 적힌 것이 맞는지 먼저 보세요. 다르면 고치고, 맞으면 ‘"+on.at?.head.orEmpty()+"’을 누르세요.","Something is filled in already. Check it, change it if wrong, then press “"+on.at?.head.orEmpty()+"”."),on.at)
+                    on!=null->if(step==scene.name&&said>changed-1&&now-changed<20_000){} else if(on.name==step||now-since>(if(on.name.startsWith("단추"))2500 else 900))tell(on.name,on.say,on.at)
                     scene.go=="ask"&&scene.name in own&&scene.other.isNotEmpty()->tell(scene.name,t(scene.other,scene.otherEn),null)
                     scene.go=="ask"&&tries>0->if(now-since>4000)tell(scene.name+" 다시",t("화면이 그대로면 표시한 곳을 직접 눌러 주세요.","If nothing changed, press the framed place yourself."),at)
                     else->tell(scene.name,say,at?:left?.firstOrNull())
@@ -287,9 +333,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             if(g!=null){
                 if(g.go=="ask"&&g.key!=null){
                     trail+=g.name
-                    val yes=stage.choose(g.say,t("직접 고를게요","I will choose"),t("모두 동의","Agree to all"),g.at)
+                    val yes=consent(s,g.key,g.say)
                     agreed=agreed+form;changed=stage.now()
-                    if(yes==true){stage.tap(g.key);stage.pause(700);step=""} else tell("약관 직접",g.other,null)
+                    if(yes==true){stage.pause(700);step="";agreed=agreed+StartTalk.shape(stage.screen())} else tell("약관 직접",g.other,null)
                 }
                 // Somebody is still typing: the next thing is said when the hands are still.
                 else if(g.name==step||now-since>(if(g.name.startsWith("단추"))2500 else 900))tell(g.name,g.say,g.at)

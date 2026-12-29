@@ -105,6 +105,13 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         "back"->{hands.back();true}
         else->false
     }
+    override suspend fun scroll():Boolean {
+        val s=hands.screen();val list=s.nodes.filter{it.scroll}
+        if(list.isEmpty())return false
+        val was=s.signature
+        if(!hands.scroll(list.last(),"down"))return false
+        delay(500);return hands.screen().signature!=was
+    }
     override fun blocked()=hands.blocked()
     override suspend fun pause(ms:Long)=hands.pause(ms)
     override fun now()=SystemClock.elapsedRealtime()

@@ -354,7 +354,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
     override suspend fun home(){service?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)}
     override suspend fun confirm(question:String):Boolean {
         val s=service?:return false
-        return withTimeoutOrNull(60_000){suspendCancellableCoroutine{k->
+        return withTimeoutOrNull(180_000){suspendCancellableCoroutine{k->
             bar.show(s,question,"누르지 않기" to {if(k.isActive)k.resume(false)},"누르기" to {if(k.isActive)k.resume(true)})
         }}==true
     }
@@ -721,7 +721,7 @@ object AppCenter {
                 hands.pause(300)
             }
             val about=page1!!.nodes.takeWhile{it.n!=button.n}.map{it.label.trim()}.filter{it.length in 2..60&&!Regex("뒤로|검색|더보기|옵션|navigate|search|more|google play|share|공유",RegexOption.IGNORE_CASE).containsMatchIn(it)}.distinct().take(2)
-            if(!hands.confirm("Play 스토어의 이 앱을 설치할까요?\n"+about.joinToString(" · ").ifBlank{job.app}))return "설치하지 않았어요."
+            if(!hands.confirm(job.app+"을(를) Play 스토어에서 설치할까요?"))return "설치하지 않았어요."
             if(!hands.tap(button))return "설치 버튼을 누르지 못했어요."
         }
         val until=hands.now()+600_000
