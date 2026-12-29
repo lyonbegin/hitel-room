@@ -309,7 +309,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 // The way in is not where it was: the words on the screen are looked at once.
                 if(!went&&now-enteredAt>4000&&helper!=null&&lost==0L){
                     lost=now
-                    val h=runCatching{helper.explain(table.app,StartTalk.plain(s)+"\n(이 화면에서 로그인이나 회원가입으로 들어가는 단추를 찾는 중)")}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
+                    val h=runCatching{helper!!.explain(table.app,StartTalk.plain(s)+"\n(이 화면에서 로그인이나 회원가입으로 들어가는 단추를 찾는 중)")}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
                     if(h!=null&&!h.done){trail+="AI 도움";tell("로그인 찾기",h.say,h.press.takeIf{it.isNotBlank()}?.let{p->s.nodes.firstOrNull{it.tap&&AppTalk.squash(it.label).startsWith(AppTalk.squash(p))}})} else lost=now-200_000
                 }
                 if(!went&&lost!=0L&&now-lost<180_000){stage.pause(500);continue}
