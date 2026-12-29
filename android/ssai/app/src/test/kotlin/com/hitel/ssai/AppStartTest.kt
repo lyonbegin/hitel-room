@@ -136,6 +136,12 @@ class AppStartTest {
         val f=object:StartStage by Fake(listOf(home)){override suspend fun move(m:SkillMove,pkg:String):Boolean{moves++;return true}}
         assertEquals("확인 안 됨",StartGuide(f,t).run().status);assertEquals(3,moves)
     }
+    @Test fun `a box that only says agree is known by the words beside it`() {
+        val s=screen("x",n("이용약관에 모두 동의합니다.",checked=false,tap=true),n("[필수] 만 15세 이상입니다.",id="chk0",checked=false,tap=true),n("동의",id="chk1",checked=false,tap=true),n("[필수] 서비스 이용약관 동의",tap=true),
+            n("동의",id="chk3",checked=false,tap=true),n("[선택] 개인정보 수집 및 이용 동의",tap=true),n("이름",edit=true,hint="이름"))
+        assertEquals(listOf("chk0","chk1"),StartTalk.required(s).map{it.id})
+        assertEquals("약관",StartTalk.guess(s,true,false)!!.name);assertTrue(StartTalk.guess(s,true,true)!!.name.startsWith("칸 NAME"))
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})

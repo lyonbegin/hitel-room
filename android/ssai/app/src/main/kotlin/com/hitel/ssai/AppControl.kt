@@ -359,6 +359,20 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         if(!v.isFocused&&!v.performAction(AccessibilityNodeInfo.ACTION_FOCUS))v.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         return v.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply{putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text)})
     }
+    /** A web view describes its page only once it is asked in earnest: it is given the focus, and moved a finger's breadth and back. */
+    suspend fun wake():Boolean {
+        fun web(v:AccessibilityNodeInfo,level:Int):AccessibilityNodeInfo? {
+            if(v.className?.toString().orEmpty().endsWith("WebView"))return v
+            if(level>30)return null
+            for(i in 0 until v.childCount)v.getChild(i)?.let{web(it,level+1)}?.let{return it}
+            return null
+        }
+        val w=root()?.let{web(it,0)}?:return false
+        w.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);delay(200);w.performAction(AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS)
+        val r=Rect().also(w::getBoundsInScreen);val x=r.exactCenterX();val y=r.exactCenterY()
+        touch(Path().apply{moveTo(x,y);lineTo(x,y-90)},300);delay(250);touch(Path().apply{moveTo(x,y-90);lineTo(x,y)},300)
+        return true
+    }
     /** For the boxes of a sign-up. Unlike [type] this also works where the digits are hidden; a password never gets here. */
     suspend fun put(node:UiNode,text:String):Boolean {
         val v=info(node)?:return false

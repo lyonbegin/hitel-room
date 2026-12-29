@@ -89,6 +89,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal class PhoneStage(private val app:Context,private val hands:PhoneHands,private val bar:GuideBar,private val ko:Boolean,private val inbox:CodeInbox?=null):StartStage {
     override suspend fun fill(node:UiNode,text:String)=hands.put(node,text)
+    override suspend fun wake()=hands.wake()
     override fun code()=inbox?.code()?.let{it.digits to it.from}
     override fun codeUsed(){inbox?.used()}
     override fun knocked()=inbox?.knocked()==true

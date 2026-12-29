@@ -81,6 +81,8 @@ interface StartStage {
     /** The code that has just come, and by what ("문자로"). It stays until [codeUsed]. */
     fun code():Pair<String,String>? = null
     fun codeUsed(){}
+    /** Makes a web page that has not described itself do so. False when there is none on the screen. */
+    suspend fun wake():Boolean = false
     /** KakaoTalk has just asked the owner to agree to something. */
     fun knocked():Boolean = false
     fun blocked():String
@@ -237,6 +239,9 @@ object StartTalk {
         val boxes=s.nodes.filter{it.edit}.map{it to field(s,it)}.filter{it.second!=Field.SEARCH}
         val left=boxes.firstOrNull{!full(it.first,it.second)}
         val agree=s.nodes.firstOrNull{!it.edit&&it.checked!=true&&it.label.length<60&&all.containsMatchIn(it.label)&&(it.tap||it.checked!=null)}
+        // Terms at the top of a form are dealt with before its boxes.
+        if(left!=null&&agree!=null&&!agreed&&s.nodes.indexOf(agree)<s.nodes.indexOf(left.first)&&required(s).isNotEmpty())
+            return Step("약관","ask",t("약관이 나왔어요. 모두 동의할까요?","These are the terms. Agree to all?"),agree,t("‘필수’라고 적힌 것을 하나씩 누르세요.","Press each one marked required."),agree)
         if(left!=null){
             // A code can only be typed once it has been asked for.
             if(left.second==Field.CODE)button(s,send).firstOrNull()?.let{return Step("번호 받기","wait",t("‘"+it.head+"’를 누르면 문자로 숫자가 와요.","Press “"+it.head+"” to get the code by text."),it)}
@@ -256,7 +261,15 @@ object StartTalk {
     private val must=Regex("[(\\[（]? ?(필수|required) ?[)\\]）]",RegexOption.IGNORE_CASE)
     private val may=Regex("선택[)\\]）]|optional",RegexOption.IGNORE_CASE)
     /** The consents an app cannot do without, one line each. */
-    fun required(s:Screen)=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&it.label.length<90&&must.containsMatchIn(it.label)&&!may.containsMatchIn(it.label)&&it.checked!=true}
+    fun required(s:Screen):List<UiNode> {
+        // Some pages have a box that only says "agree", and the words next to it, which open the text of the terms.
+        fun beside(i:Int)=if(must.containsMatchIn(s.nodes[i].label)||may.containsMatchIn(s.nodes[i].label))s.nodes[i].label
+            else s.nodes.drop(i+1).take(2).takeWhile{it.checked==null&&!it.edit}.joinToString(" "){it.label}
+        val boxes=s.nodes.withIndex().filter{(i,n)->n.checked!=null&&!n.edit&&n.label.length<90&&beside(i).let{must.containsMatchIn(it)&&!may.containsMatchIn(it)}}
+        val texts=boxes.map{squash(beside(it.index))}
+        return s.nodes.withIndex().filter{(i,n)->if(n.checked!=null)boxes.any{it.index==i}&&n.checked!=true
+            else !n.edit&&n.tap&&n.label.length<90&&must.containsMatchIn(n.label)&&!may.containsMatchIn(n.label)&&texts.none{squash(n.label) in it}}.map{it.value}
+    }
     /** Whether a button agrees to everything at once. */
     fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
     private val hush=Regex("(다시|그만|안) ?보(지|기)|보지 ?않(기|음)|오늘 ?(하루|은) ?|\\d+ ?일(간| ?동안)|don.t show again",RegexOption.IGNORE_CASE)
@@ -293,8 +306,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         val done=HashSet<String>()
         for(page in 0..4){
             for(k in 0..14){
-                val n=StartTalk.required(stage.screen()).firstOrNull{AppTalk.squash(it.label) !in done}?:break
-                done+=AppTalk.squash(n.label)
+                val n=StartTalk.required(stage.screen()).firstOrNull{it.id+AppTalk.squash(it.label) !in done}?:break
+                done+=n.id+AppTalk.squash(n.label)
                 // Boxes drawn by a web page take a touch, not a click.
                 if(n.checked==null)stage.touch(n) else stage.tap(n)
                 stage.pause(450)
@@ -343,7 +356,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
 
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
-        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
+        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
         suspend fun tell(name:String,words:String,at:UiNode?){
             val now=stage.now()
@@ -453,6 +466,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
             // Nothing is known about this screen. It may be on its way to another one.
             if(now-since<3000){stage.pause(400);continue}
+            // A web page sometimes says nothing about itself until it is stirred.
+            if(s.nodes.count{it.label.isNotBlank()}<6&&woken<4&&stage.wake()){woken++;stage.pause(1500);continue}
             if(helper!=null&&hinted!=form&&trail.count{it.startsWith("AI")}<25){
                 hinted=form;hint=runCatching{helper!!.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
                 if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")

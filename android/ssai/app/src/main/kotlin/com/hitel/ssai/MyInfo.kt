@@ -148,6 +148,7 @@ internal object MyInfoBox {
         when(i){
             MyInfo.Item.CARRIER->MyInfo.carrier(t.simOperatorName.orEmpty())?:MyInfo.carrier(t.networkOperatorName.orEmpty()).orEmpty()
             MyInfo.Item.PHONE->@Suppress("DEPRECATION") MyInfo.read(i,t.line1Number.orEmpty())?.let{MyInfo(phone=it).shown(i)}.orEmpty()
+            MyInfo.Item.EMAIL->MyInfo.read(i,Desk.account?.login.orEmpty()).orEmpty()
             else->""
         }
     }.getOrDefault("")
