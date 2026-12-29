@@ -286,7 +286,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             // Nothing is known about this screen. It may be on its way to another one.
             if(now-since<3000){stage.pause(400);continue}
             if(helper!=null&&hinted!=form&&trail.count{it.startsWith("AI")}<25){
-                hinted=form;hint=runCatching{helper.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
+                hinted=form;hint=runCatching{helper!!.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
                 if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")
                 if(hint!=null)trail+="AI 도움"
                 changed=stage.now()
