@@ -82,12 +82,15 @@ import kotlinx.coroutines.withTimeoutOrNull
     }
     private fun speak(words:String,ko:Boolean){runCatching{val m=mouth?:Mouths.create(app).also{mouth=it};m.speak(words.replace(Regex("[‘’“”]"),""),if(ko)"ko-KR" else "en-US"){why->if(why.isNotEmpty())Log.w("GuideBar","SPEAK $why")}}}
     private fun drop(){frame(null);box?.let{v->runCatching{wm()?.removeView(v)}};box=null;text=null;keys=null;owner=null}
+    /** Takes everything off the screen for a moment; the next sentence brings it back. */
+    fun hide()=main.post{drop()}
     fun close()=main.post{drop();runCatching{mouth?.stop();mouth?.close()};mouth=null}
 }
 
 internal class PhoneStage(private val app:Context,private val hands:PhoneHands,private val bar:GuideBar,private val ko:Boolean):StartStage {
     override suspend fun screen()=hands.screen()
     override suspend fun tap(node:UiNode)=hands.tap(node)
+    override suspend fun touch(node:UiNode):Boolean{bar.hide();delay(150);return hands.touch(node)}
     override suspend fun tell(words:String,at:UiNode?,loud:Boolean){bar.show(words,at?.let(hands::bounds),hands.keyboard(),loud,ko)}
     override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean? {
         val r=at?.let(hands::bounds);val k=hands.keyboard()

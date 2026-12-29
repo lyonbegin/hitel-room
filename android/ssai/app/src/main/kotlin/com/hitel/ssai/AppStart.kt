@@ -65,6 +65,8 @@ data class StartResult(val status:String,val text:String,
 interface StartStage {
     suspend fun screen():Screen
     suspend fun tap(node:UiNode):Boolean
+    /** Touches the place itself, with nothing of SSAI over it. */
+    suspend fun touch(node:UiNode):Boolean = tap(node)
     /** Says and shows [words], with a frame around [at]. [loud] is false when only the frame moves. */
     suspend fun tell(words:String,at:UiNode?=null,loud:Boolean=true)
     /** Null when nothing was chosen. */
@@ -113,7 +115,7 @@ object StartTalk {
     private fun words(r:String)=Regex("^($r)$",RegexOption.IGNORE_CASE)
     private val all=Regex("(전체|모두|전부) ?(에 ?)?(동의|선택)|약관 ?전체|agree to all|accept all|agree all|select all",RegexOption.IGNORE_CASE)
     private val later=words("건너뛰기|나중에|나중에 ?하기|나중에 ?할게요|다음에|다음에 ?하기|다음에 ?할게요|지금은 ?안 ?할래요|skip|not now|later|maybe later")
-    private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|입력 ?완료|인증 ?완료|본인 ?인증하기|가입|가입하기|가입 ?완료|회원 ?가입|로그인|로그인하기|시작|(.{1,8} )?시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
+    private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기|진행하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|입력 ?완료|인증 ?완료|본인 ?인증하기|가입|가입하기|가입 ?완료|회원 ?가입|로그인|로그인하기|시작|(.{1,8} )?시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
 
     private val send=words("인증번호 ?(받기|요청|요청하기|전송|발송)|인증 ?요청|인증 ?문자 ?받기|인증|get (verification )?code|send (verification )?code")
     private val asks=Regex(".*(permissioncontroller|packageinstaller)$")
@@ -235,7 +237,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         for(page in 0..4){
             for(k in 0..14){
                 val n=StartTalk.required(stage.screen()).firstOrNull{AppTalk.squash(it.label) !in done}?:break
-                done+=AppTalk.squash(n.label);stage.tap(n);stage.pause(450)
+                done+=AppTalk.squash(n.label)
+                // Boxes drawn by a web page take a touch, not a click.
+                if(n.checked==null)stage.touch(n) else stage.tap(n)
+                stage.pause(450)
             }
             if(!stage.scroll())break
             stage.pause(500)

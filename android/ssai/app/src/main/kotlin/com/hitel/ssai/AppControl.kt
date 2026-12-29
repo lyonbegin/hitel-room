@@ -322,6 +322,10 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         if(r.isEmpty)return false
         return touch(Path().apply{moveTo(r.exactCenterX(),r.exactCenterY())},if(long)700 else 80)
     }
+    suspend fun touch(node:UiNode):Boolean {
+        val r=bounds(node)?:return false
+        return touch(Path().apply{moveTo(r.exactCenterX(),r.exactCenterY())},80)
+    }
     private suspend fun touch(path:Path,ms:Long):Boolean {
         val s=service?:return false
         bar.seeThrough(true);delay(60)
@@ -631,7 +635,8 @@ object AppCenter {
             if(!InstalledApps.has(app,t.pkg))why=fetch(hands,AppJob(app=t.app,pkg=t.pkg,goal="설치"))
             bar.close()
             if(why.isNotEmpty())StartResult(if(halt)"멈춤" else "설치 안 됨",why)
-            else if(hands.open(t.pkg)==null)StartResult("못 함",t.app+"을(를) 열지 못했어요.")
+            // A permission window may come up before the app itself does.
+            else if(hands.open(t.pkg)==null&&!hands.resume(t.pkg))StartResult("못 함",t.app+"을(를) 열지 못했어요.")
             else{
                 val ko=java.util.Locale.getDefault().language=="ko"
                 StartGuide(PhoneStage(app,hands,guide,ko),t,a.account,ko,AiRoute.of(app,AiUse.CHAT)?.takeIf{it.url==ActionProtocol.endpoint}?.let{OpenAiHint(it,ko)}).run()

@@ -46,6 +46,24 @@
    "other_en": "Press only the required location terms, then the start button."
   },
   {
+   "name": "광고 거부 알림",
+   "marks": [
+    {
+     "labels": [
+      "마케팅정보 앱 푸시 알림 거부 안내"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "광고 알림을 안 받기로 했다는 안내예요. 넘길게요.",
+   "en": "It confirms that you get no advertising. I will go on.",
+   "key": {
+    "labels": [
+     "확인"
+    ]
+   }
+  },
+  {
    "name": "카카오 방법",
    "marks": [
     {
