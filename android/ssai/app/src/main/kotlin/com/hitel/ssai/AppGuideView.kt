@@ -95,7 +95,8 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     override fun codeUsed(){inbox?.used()}
     override fun knocked()=inbox?.knocked()==true
     override suspend fun screen()=hands.screen()
-    override suspend fun tap(node:UiNode)=hands.tap(node)
+    /** Only the phone's own widgets are clicked by program. In a page drawn by WebView that does nothing, or brings the page and its app down (seen with WebView 134). */
+    override suspend fun tap(node:UiNode)=if(':' in node.id){bar.hide();hands.tap(node)} else touch(node,false)
     override suspend fun touch(node:UiNode)=touch(node,false)
     override suspend fun beside(node:UiNode)=touch(node,true)
     override fun same(a:UiNode,b:UiNode)=hands.bounds(a).let{it!=null&&it==hands.bounds(b)}
@@ -125,7 +126,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     override suspend fun move(m:SkillMove,pkg:String):Boolean=when(m.go){
         "link"->hands.link(m.text,pkg)
         "tap"->{val until=hands.now()+6000;var done=false
-            while(!done&&hands.now()<until){val s=hands.screen();StartTalk.find(s,StartKey(m.id,m.words,m.labels),pkg)?.let{done=hands.tap(it)};if(!done)hands.pause(400)};done}
+            while(!done&&hands.now()<until){val s=hands.screen();StartTalk.find(s,StartKey(m.id,m.words,m.labels),pkg)?.let{done=tap(it)};if(!done)hands.pause(400)};done}
         "back"->{hands.back();true}
         "app"->hands.resume(m.text)
         "spot"->{val (x,y)=m.text.split(',').map{it.trim().toInt()};bar.hide();hands.pause(200);hands.spot(x,y)}

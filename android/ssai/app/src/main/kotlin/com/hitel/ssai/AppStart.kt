@@ -396,7 +396,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
 
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
-        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var seen=false;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
+        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var seen=false;var acted=-60_000L;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
         suspend fun tell(name:String,words:String,at:UiNode?){
             val now=stage.now()
@@ -415,7 +415,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             if(s.app==table.pkg)seen=true
             if(s.app==StartTalk.OWN){
                 // It has not come up at all yet: it is opened again before the owner is bothered.
-                if(!seen&&reopened<3&&now-since>1500){reopened++;trail+="다시 열기";stage.move(SkillMove("app",text=table.pkg),table.pkg);stage.pause(4000);since=stage.now();continue}
+                // Or it fell over just after something was pressed for the owner.
+                if((!seen||now-acted<9000)&&reopened<3&&now-since>1500){reopened++;trail+="다시 열기";stage.move(SkillMove("app",text=table.pkg),table.pkg);stage.pause(4000);since=stage.now();continue}
                 if(now-since>1500&&step!="SSAI로 나옴"){step="SSAI로 나옴";trail+=step;stage.away(t(table.app+" 가입이 아직 끝나지 않았어요. 이어서 하려면 ‘돌아가기’를 누르세요.",table.app+" is not finished yet. Press Go back to go on."),table.pkg)}
                 stage.pause(600);continue
             }
@@ -441,7 +442,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.tell(t("광고 창이에요. 제가 닫을게요.","This is an advertisement. I will close it."),ad);stage.pause(700)
                 // Drawn by a web page it wants a finger; if one way does nothing the other is tried.
                 if((':' !in ad.id)==(pressed["광고"]!!%2==1))stage.touch(ad) else stage.tap(ad)
-                stage.pause(1000);continue
+                acted=stage.now();stage.pause(1000);continue
             }
             val form=StartTalk.shape(s);val dealt=form in agreed||s.nodes.any{it.id+it.label in settled}
             if(help(s,dealt)){step="";frame=null;changed=stage.now();continue}
@@ -455,7 +456,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 // Pressed too early or under another window: it is still the first screen, so once more.
                 if(!entered||(!inside&&!went&&entries<3&&now-enteredAt>4000&&now-since>700)){
                     entered=true;entries++;trail+="로그인 화면으로";step="";stage.tell(t("로그인하는 화면을 열어 볼게요.","I will open the place to log in."),null,entries==1);stage.pause(600)
-                    for(m in table.enter){if(!stage.move(m,table.pkg))break;stage.pause(1200)}
+                    for(m in table.enter){acted=stage.now();if(!stage.move(m,table.pkg))break;stage.pause(1200)}
+                    acted=stage.now()
                     stage.pause(1500);enteredAt=stage.now();continue
                 }
                 if(inside)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
