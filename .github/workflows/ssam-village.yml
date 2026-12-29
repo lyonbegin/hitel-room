@@ -220,7 +220,7 @@ jobs:
       - name: Show how the real Gemma chose
         if: always()
         run: |
-          head -9 out/village-real.txt | sed 's/^/::notice::/' || true
+          head -9 out/village-real.txt | sed 's/^/::notice::/' || true; grep -m2 -hE 'AssertionError|고른 수' test.txt | cut -c1-600 | sed 's/^/::notice::/' || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

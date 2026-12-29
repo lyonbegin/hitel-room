@@ -21,11 +21,11 @@ class StartTest {
     private fun capture(name:String){ui.waitForIdle();Thread.sleep(1200);val b=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot();File(ui.activity.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}}
     @Test fun theFirstOpeningLeadsToATextbook(){
         assertFalse(Start.done)
-        for(n in 1..3){capture("st-$n");ui.onNodeWithTag("start-next").performClick();ui.waitForIdle();Thread.sleep(800)}
+        for(n in 1..3){capture("st-$n");ui.onNodeWithTag("start-next").assertIsDisplayed();ui.onNodeWithTag("start-next").performClick();ui.waitForIdle();Thread.sleep(800)}
         ui.onNodeWithTag("belong-학교").performClick();ui.onNodeWithTag("belong-school").performTextInput("한빛중학교");ui.onNodeWithText("중등").performScrollTo().performClick();ui.onNodeWithText("2").performScrollTo().performClick()
-        ui.onNodeWithTag("belong-room").performScrollTo().performTextInput("3");capture("st-belong");ui.onNodeWithTag("belong-go").performClick()
+        ui.onNodeWithTag("belong-room").performScrollTo().performTextInput("3");capture("st-belong");ui.onNodeWithTag("belong-go").assertIsDisplayed();ui.onNodeWithTag("belong-go").performClick()
         ui.waitForIdle();ui.runOnIdle{assertTrue(Start.done);assertEquals("학교|한빛중학교|중2|3",Belong.now.key);assertEquals("중2",ui.activity.model.book.grade)}
-        ui.onNodeWithTag("from-books").assertExists();ui.onNodeWithTag("from-school").assertExists();capture("st-home")
+        ui.onNodeWithTag("from-books").assertExists();ui.onNodeWithTag("from-school").assertIsDisplayed();capture("st-home")
         // 추천 수업을 누르면 교재부터 고른다
         ui.onNodeWithTag("home").performScrollToNode(hasTestTag("hero"));ui.onAllNodesWithTag("hero").onFirst().performClick();ui.onNodeWithTag("wish-books").assertExists();capture("st-wish")
     }
