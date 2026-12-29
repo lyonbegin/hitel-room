@@ -24,7 +24,7 @@ class VillageTest {
     @get:Rule(order=1) val ui=createAndroidComposeRule<MainActivity>()
     private fun capture(name:String){ui.waitForIdle();Thread.sleep(1200);val b=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot();File(ui.activity.getExternalFilesDir(null),"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}}
     /** 화면 높이에서 차지하는 만큼 */
-    private fun share(tag:String)=ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.height/ui.onRoot().fetchSemanticsNode().size.height
+    private fun share(tag:String)=ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.height/ui.activity.window.decorView.height
     private fun sample():File{
         val doc=PdfDocument()
         listOf(listOf("1. 다음 일차방정식을 푸시오.","2x + 3 = 11","","2. y = 3x + 2의 기울기를 구하시오.","","3. 넓이가 25인 정사각형의 한 변의 길이를 구하시오.","","4. 5 - 9의 값을 구하시오."),listOf("일차함수의 기울기","기울기는 x가 1 커질 때 y가 변하는 양이다.")).forEachIndexed{n,rows->
