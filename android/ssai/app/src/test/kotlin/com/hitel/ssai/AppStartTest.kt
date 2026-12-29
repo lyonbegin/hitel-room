@@ -144,7 +144,12 @@ class AppStartTest {
     }
     @Test fun `coming back to this app is not taken for a permission window`()=runBlocking {
         val home=screen("com.kakao.taxi",n("w:home_tab_usage_notification",tap=true),n("w:home_tab_myinfo",tap=true))
-        val f=Fake(listOf(screen(StartTalk.OWN),home));assertEquals("됨",StartGuide(f,kakao).run().status);assertEquals(1,f.away);assertTrue(f.told.none{it.startsWith("휴대폰이 허락을")})
+val f=Fake(listOf(home));var reads=0;var back=0
+        val g=object:StartStage by f{
+            override suspend fun screen()=if(reads++<1)screen("com.kakao.taxi",n("불러오는 중")) else if(back==0)screen(StartTalk.OWN) else home
+            override suspend fun away(words:String,back_:String){back++}
+        }
+        assertEquals("됨",StartGuide(g,kakao).run().status);assertEquals(1,back);assertTrue(f.told.none{it.startsWith("휴대폰이 허락을")})
     }
     @Test fun `a click that does nothing is followed by a touch`()=runBlocking {
         var on=false;var clicks=0;var touches=0;var clock=0L
