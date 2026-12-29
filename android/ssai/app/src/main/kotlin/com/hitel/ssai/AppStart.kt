@@ -107,7 +107,7 @@ object StartTalk {
         ADDRESS("사는 동네나 주소를 넣어 주세요.","Type your area or address."),
         SEARCH("",""),OTHER("이 칸을 채워 주세요.","Fill in this box.")}
     private val kinds=listOf(
-        Field.CODE to Regex("인증번호|인증 ?코드|확인 ?코드|otp|passcode|verif|auth_?num|cert_?num|sms_?code|(^|[^a-z])code|6자리",RegexOption.IGNORE_CASE),
+        Field.CODE to Regex("인증번호|인증 ?코드|확인 ?코드|otp|passcode|verif|auth_?num|cert_?num|sms_?code|(^|[^a-z])code|(?<!생년월일 )(?<!생년월일)(?<!번호 )(?<!앞 )(?<!앞)6자리",RegexOption.IGNORE_CASE),
         Field.PASSWORD2 to Regex("비밀번호 ?(재|확인|다시|한 ?번)|(confirm|re-?enter|repeat).{0,8}password|password.{0,3}(confirm|check|again|2$)",RegexOption.IGNORE_CASE),
         Field.PASSWORD to Regex("비밀번호|password|passwd|(^|[^a-z])pw([^a-z]|$)",RegexOption.IGNORE_CASE),
         Field.RRN to Regex("주민등록|주민번호|외국인등록|registration_number|resident",RegexOption.IGNORE_CASE),
