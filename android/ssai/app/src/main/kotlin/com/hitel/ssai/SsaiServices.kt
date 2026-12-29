@@ -274,6 +274,8 @@ private val Detail=Color(0xff5b697a)
         Option("만든 크루 보기"){nav.go("crew",plan.created)}
         return
     }
+    if(c.awaitingReply){Note("크루가 답변을 반영하고 있습니다.");return}
+    val interview=plan.interview
     var expanded by rememberSaveable(c.id,c.turns.size){mutableStateOf(plan.facts.isNotBlank())}
     fun change(p:CrewPlan){store.update{s->s.putChat(c.copy(plan=p))}}
     fun save(attach:Boolean,draft:Boolean=false){
@@ -300,14 +302,30 @@ private val Detail=Color(0xff5b697a)
             Text(plan.name+" 설정 확인",Modifier.weight(1f),fontWeight=FontWeight.Bold)
             Icon(if(expanded)Icons.Default.ExpandLess else Icons.Default.ExpandMore,"설정 펼치기")
         }
+        if(interview!=null){
+            Note(listOf(interview.sector,interview.role,interview.specialty).filter{it.isNotBlank()}.joinToString(" · "))
+            Note(plan.work)
+            if(!expanded)Option("설정 확인 및 채용"){expanded=true}
+        }
         if(expanded){
             Input("크루 이름",plan.name,{change(plan.copy(name=it.take(32)))})
             Input("가게 또는 담당자",plan.owner,{change(plan.copy(owner=it.take(64)))})
+            if(interview!=null){
+                Note("고객에게 물어볼 내용 · "+interview.ask)
+                if(interview.boundary.isNotBlank())Note(interview.boundary)
+                Fold("세부 설정"){
+                    Input("고객에게 물어볼 내용",interview.ask,{change(plan.copy(interview=interview.copy(ask=it.take(400))))},true)
+                    Input("내부 응대 기준",interview.guidance,{change(plan.copy(interview=interview.copy(guidance=it.take(1200))))},true)
+                    Input("업무 범위",plan.work,{change(plan.copy(work=it.take(300)))},true)
+                    Input("연결 키워드",plan.keywords,{change(plan.copy(keywords=it.take(180)))})
+                }
+            }else{
             Input("담당 문의",plan.work,{change(plan.copy(work=it.take(300)))},true)
             Input("담당 문의 키워드 · 쉼표로 구분",plan.keywords,{change(plan.copy(keywords=it.take(180)))})
+            }
             Input("고객에게 할 첫인사",plan.hello,{change(plan.copy(hello=it.take(400)))},true)
-            Input("고객에게 공개할 안내 내용",plan.facts,{change(plan.copy(facts=it.take(900)))},true)
-            Note("만들면 수습으로 시작합니다. 확정하지 않고 접수만 해요.")
+            Input("고객에게 공개할 안내 내용",plan.facts,{change(plan.copy(facts=it.take(if(interview==null)900 else 3000)))},true)
+            Note("첫인사와 공개 안내 내용을 확인해 주세요. 예약은 희망 일정만 접수합니다. 전화 연결은 별도로 저장합니다.")
             Option(if(line)"크루 만들고 용건에 연결" else "내 크루 만들기",primary=true){save(line)}
             if(line)Option("연결 없이 만들기"){save(false)}
             Option("시험 전 상태로 저장"){save(false,true)}

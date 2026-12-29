@@ -16,11 +16,11 @@ class NativeUiTest {
     @Test fun openUiAndCrewCatalog(){
         compose.onNodeWithTag("nav-crews").performClick()
         compose.onNodeWithText("채용").performClick()
-        compose.onNodeWithText("어떤 문의를 대신 받을까요?").assertExists()
+        compose.onNodeWithText("어떤 직업을 대신할까요?").assertExists()
         compose.onNodeWithText("SSAI 추천 크루").assertExists()
         capture("crews-hire")
         compose.onNodeWithTag("crew-template-0-0").performScrollTo().performClick()
-        compose.onNodeWithText("고객에게 어떤 이름으로 인사할까요? 가게 이름이나 선생님 이름을 알려 주세요.").assertExists()
+        compose.onNodeWithText("어느 학년 학생에게 수학을 가르치시나요?",substring=true).assertExists()
     }
 
     @Test fun automaticLiveChatFromHomeAndComposer(){

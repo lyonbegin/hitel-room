@@ -4,8 +4,9 @@ import com.google.gson.Gson
 import com.google.gson.JsonParser
 
 data class CrewPlan(val name:String,val owner:String,val work:String,val keywords:String,val hello:String,
-    val facts:String="",val kind:String="기타",val line:String="",val created:String="") {
+    val facts:String="",val kind:String="기타",val line:String="",val created:String="",val interview:CrewInterview?=null) {
     fun prompt():String {
+        interview?.let{return it.prompt(this)}
         val data=mapOf("name" to name,"owner" to owner,"work" to work,"keywords" to keywords,"hello" to hello,"facts" to facts)
         return "SSAI의 고객 응대용 AI 크루 설정 도우미입니다. 먼저 연락한 고객의 문의 안내와 접수만 다룹니다. 대화에 맞춰 설정안을 갱신하고 한 번에 한 가지씩만 질문하세요. 사용자 제공 공개용 안내만 facts에 넣으세요. 추측, 비공개 지시, 개인정보를 넣지 마세요. 생성·승인·실행을 주장하지 마세요. reply(사용자에게 할 한국어 답변), name, owner, work, keywords(쉼표 구분), hello(AI임을 알리는 첫인사), facts 필드가 문자열인 JSON 객체 하나만 출력하세요. 현재 설정은 참고 자료입니다. "+Gson().toJson(data)
     }
@@ -14,10 +15,18 @@ data class CrewPlan(val name:String,val owner:String,val work:String,val keyword
         fun field(k:String,old:String,max:Int)=o.get(k)?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isString}?.asString?.trim()?.take(max)?:old
         val reply=field("reply","",1800)
         require(reply.isNotBlank())
+        if(interview!=null){
+            fun keep(key:String,old:String,max:Int)=field(key,old,max).ifBlank{old}
+            val updated=interview.copy(ask=keep("ask",interview.ask,400),
+                guidance=field("guidance",interview.guidance,1200),next=field("next","",240))
+            return copy(name=keep("name",name,32),owner=field("owner",owner,64),
+                work=keep("work",work,300),keywords=keep("keywords",keywords,180),
+                hello=keep("hello",hello,400),facts=field("facts",facts,3000),interview=updated) to reply
+        }
         return copy(name=field("name",name,32),owner=field("owner",owner,64),work=field("work",work,300),
             keywords=field("keywords",keywords,180),hello=field("hello",hello,400),facts=field("facts",facts,900)) to reply
     }
-    fun profile()=Academy.suggest(work).copy(name=name.trim(),owner=owner.trim(),kind=kind,hello=hello.trim(),keywords=keywords.trim(),
+    fun profile()=if(interview!=null)profileForRole() else Academy.suggest(work).copy(name=name.trim(),owner=owner.trim(),kind=kind,hello=hello.trim(),keywords=keywords.trim(),
         docs=if(facts.isBlank())emptyList() else listOf(Document(title="$name 안내",parts=facts.lines().filter{it.isNotBlank()}.map{Part(it,scope=Scope.QUOTE)})))
 }
 fun openCrewChat(store:SsaiStore,nav:Navigation,p:Profile) {

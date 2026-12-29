@@ -29,54 +29,92 @@ import androidx.compose.ui.unit.sp
 /** The inner menu of the crew tab. */
 internal fun crewTabs(nav:Navigation)=listOf<Pair<String,()->Unit>>("우리 팀" to {nav.tab("crews")},"채용" to {nav.tab("create")})
 
-private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.name+" 크루",keywords=t.keywords,
-    kind=when{"보험" in t.name->"보험";"은행" in t.name->"기타";else->t.kind})
-
-/** "채용": describe the calls to hand over, or start from an example. */
 @Composable fun CrewBuilderScreen(store:SsaiStore,catalog:Catalog,nav:Navigation,notify:(String)->Unit){
     var work by rememberSaveable{mutableStateOf("")}
     var sector by rememberSaveable{mutableIntStateOf(-1)}
     var choosing by remember{mutableStateOf(false)}
     var advanced by rememberSaveable{mutableStateOf(false)}
-    val fromReceive=nav.stack.any{it.page in listOf("set","flow","keypad")}
-    fun start(){openCrewChat(store,nav,Academy.suggest(work).copy(name="내 크루"))}
+    var group by rememberSaveable{mutableStateOf("")}
+    var legal by rememberSaveable{mutableStateOf("")}
+    val source=nav.stack.lastOrNull{it.page in listOf("set","flow","keypad","assignment")}
+    val fromReceive=source!=null
+    val line=source?.id?.substringBefore('|')?.ifBlank{store.state.line().id}.orEmpty()
+    fun hire(job:Occupation,field:String="",tags:String=""){
+        val chat=CrewInterview.start(job,store.state.shop,field,line,tags)
+        store.update{it.putChat(chat)}
+        nav.go("chat",chat.id)
+    }
+    fun pick(job:Occupation){
+        if(job.sector=="법률·법무")legal=job.title else hire(job)
+    }
+    fun start(){if(work.isBlank())notify("직업을 선택하거나 직접 적어 주세요.") else pick(Occupations.custom(work))}
+    if(group.isNotBlank())Sheet(group,{group=""}){
+        Occupations.all.filter{it.sector==group}.forEach{job->
+            ChoiceRow(job.title,SsaiIcons.Next,false){group="";pick(job)}
+        }
+    }
+    if(legal.isNotBlank())Sheet("전문 분야 · 선택 사항",{legal=""}){
+        Occupations.fields.forEach{f->ChoiceRow(f,SsaiIcons.Next,false){
+            val job=Occupations.all.first{it.title==legal}
+            legal=""
+            hire(job,f)
+        }}
+    }
     DeskPage("AI 크루",nav,if(fromReceive)emptyList() else crewTabs(nav),1,back=fromReceive){
         Spacer(Modifier.height(20.dp))
         if(fromReceive)Row(Modifier.fillMaxWidth().padding(bottom=18.dp).background(Color(0xffeef3ff),RoundedCornerShape(14.dp)).padding(horizontal=13.dp,vertical=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Icon(SsaiIcons.Receive,null,Modifier.size(20.dp),tint=Color(0xff274ddb))
-            Label(store.state.line().name,14f,700,Color(0xff274ddb),Modifier.weight(1f))
+            Label(store.state.lines.find{it.id==line}?.name?:"응대 세트",14f,700,Color(0xff274ddb),Modifier.weight(1f))
         }
-        Label("어떤 문의를 대신 받을까요?",22f,800,Color(0xff142138))
-        Label("맡길 일을 말하면 그 일을 할 크루를 만듭니다.",14f,400,Color(0xff58677e),Modifier.padding(top=6.dp,bottom=15.dp))
+        Label("어떤 직업을 대신할까요?",22f,800,Color(0xff142138))
+        Label("직업을 고르시면 크루가 필요한 것만 여쭤봅니다.",14f,400,Color(0xff58677e),Modifier.padding(top=6.dp,bottom=15.dp))
         Row(Modifier.fillMaxWidth().heightIn(min=60.dp).border(1.dp,Color(0xffccd6e5),RoundedCornerShape(22.dp)).padding(start=14.dp,end=8.dp),
             verticalAlignment=Alignment.CenterVertically){
             BasicTextField(work,{work=it.take(300)},Modifier.weight(1f).padding(end=8.dp).testTag("crew-work"),
                 textStyle=TextStyle(fontFamily=Pretendard,color=Ink,fontSize=16.sp),cursorBrush=SolidColor(Blue),maxLines=4,
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={start()}),
-                decorationBox={inner->Box{if(work.isEmpty())Label("예: 학부모에게 과외비와 시간 안내",15f,400,Color(0xff737f93));inner()}})
+                decorationBox={inner->Box{if(work.isEmpty())Label("예: 중고등 수학 강사, 출장 수리기사",15f,400,Color(0xff737f93));inner()}})
             Box(Modifier.size(38.dp).clip(CircleShape).background(Blue).clickable{start()},contentAlignment=Alignment.Center){
-                Icon(SsaiIcons.Arrow,"액션에서 내 크루 만들기",Modifier.size(20.dp),tint=Color.White)
+                Icon(SsaiIcons.Arrow,"이 직업으로 시작하기",Modifier.size(20.dp),tint=Color.White)
             }
         }
-        val team=Packs.all.filter{it.sector==store.state.shop.sector}.ifEmpty{Packs.all}.flatMap{p->p.crews.map{p to it}}
-        if(!fromReceive){
-            DeskHeading("SSAI 추천 크루")
-            DeskCard{team.forEach{(p,k)->
-                val has=store.state.crews.any{it.shown.name==k.profile.name}
-                DeskRow(k.profile.name,p.sector+" · "+k.profile.work,{DeskBadge(icon=SsaiIcons.Agent)},!has){
-                    if(has)store.state.crews.first{it.shown.name==k.profile.name}.let{nav.go("crew",it.id)}
-                    else{store.update{Packs.apply(it,p,set=false,favors=false)};store.state.crews.find{it.shown.name==k.profile.name}?.let{nav.go("crew",it.id)};notify("채용했습니다. 응대 세트의 용건 메뉴에 연결하면 전화를 받습니다.")}
-                }
-            }}
+        val roles=Occupations.all
+        val matches=roles.filter{work.isNotBlank()&&(it.title.contains(work.trim(),true)||it.sector.contains(work.trim(),true))}
+        if(work.isNotBlank()){
+            DeskHeading("직업 검색")
+            DeskCard{
+                matches.take(6).forEach{job->DeskRow(job.title,job.sector){pick(job)}}
+                if(matches.none{it.title==work.trim()})DeskRow("직접 입력한 직업으로 시작",work.trim()){start()}
+            }
         }
+        DeskHeading("SSAI 추천 크루")
+        val recommended=when{
+            store.state.shop.personal->"개인"
+            else->store.state.shop.sector.substringBefore('·').takeIf{it.isNotBlank()}
+        }
+        val common=listOf("개인 비서","학원 강사","수리센터 직원","병원 코디네이터")
+        val suggestions=(roles.filter{recommended!=null&&it.sector.contains(recommended)}.take(1)+
+            roles.filter{it.title in common}).distinctBy{it.title}.take(4)
+        DeskCard{suggestions.forEach{job->
+            DeskRow(job.title,job.work,{DeskBadge(icon=SsaiIcons.Agent)}){pick(job)}
+        }}
+        DeskHeading("업종으로 찾기")
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            roles.map{it.sector}.distinct().chunked(2).forEach{pair->
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    pair.forEach{title->DeskButton(title,Modifier.weight(1f),background=Color(0xffeef3ff),color=Blue){group=title}}
+                }
+            }
+        }
+        fun template(t:CrewTemplate,s:Sector){hire(Occupations.template(t,s.name),tags=t.keywords)}
         if(sector==-1){
             val width=LocalConfiguration.current.screenWidthDp.coerceAtMost(520)-36
             LazyRow(Modifier.padding(top=20.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 itemsIndexed(catalog.sectors.take(4)){i,s->
                     val t=s.templates.first()
                     Box(Modifier.width((width*.89f).dp).height((width*.89f/1.78f).coerceAtLeast(175f).dp).clip(RoundedCornerShape(22.dp)).background(Color(0xff283e66))
-                        .testTag("crew-featured-$i").clickable{openCrewChat(store,nav,templateProfile(t))}){
+                        .testTag("crew-featured-$i").clickable{template(t,s)}){
                         Photo(t.photo,Modifier.matchParentSize())
                         Box(Modifier.matchParentSize().background(Brush.verticalGradient(.07f to Color.Transparent,1f to Color(0xde061125))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -91,7 +129,7 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
             }
         }
         Row(Modifier.fillMaxWidth().padding(top=20.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
-            Label("업종별 응대 예시",18f,750,modifier=Modifier.weight(1f))
+            Label("기존 업종별 예시",18f,750,modifier=Modifier.weight(1f))
             Row(Modifier.heightIn(min=38.dp).clip(RoundedCornerShape(8.dp)).clickable{choosing=true},verticalAlignment=Alignment.CenterVertically){
                 Label("전체 업종",13f,600,Blue);Spacer(Modifier.width(5.dp));Icon(SsaiIcons.Grid,null,Modifier.size(17.dp),tint=Blue)
             }
@@ -104,7 +142,7 @@ private fun templateProfile(t:CrewTemplate)=Academy.suggest(t.work).copy(name=t.
             if(sector==-1||sector==i){
                 Label(s.name,14f,750,Blue,Modifier.padding(top=26.dp))
                 s.templates.forEachIndexed{j,t->
-                    Row(Modifier.fillMaxWidth().heightIn(min=70.dp).testTag("crew-template-$i-$j").clickable{openCrewChat(store,nav,templateProfile(t))}.padding(vertical=13.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min=70.dp).testTag("crew-template-$i-$j").clickable{template(t,s)}.padding(vertical=13.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         if(j==0)Box(Modifier.size(68.dp,72.dp).clip(RoundedCornerShape(14.dp))){Photo(t.photo,Modifier.matchParentSize())}
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
