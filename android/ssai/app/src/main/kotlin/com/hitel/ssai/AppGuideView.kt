@@ -99,7 +99,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         bar.hide();delay(150)
         // A line under the big button is brought out first: a touch there would press the button instead.
         repeat(5){
-            val s=hands.screen();val n=s.nodes.firstOrNull{it.label==node.label&&it.tap}?:return false
+            val s=hands.screen();val n=(s.nodes.firstOrNull{it.label==node.label&&it.id==node.id&&it.tap}?:s.nodes.firstOrNull{it.label==node.label&&it.tap})?:return false
             val r=hands.bounds(n);val over=hands.cover(n,s.nodes)
             if(r!=null&&over==null)return hands.touch(n)
             hands.nudge(over?.let{it.top-120f}?:9999f);delay(600)

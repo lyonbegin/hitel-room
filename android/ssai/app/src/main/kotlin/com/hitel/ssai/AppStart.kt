@@ -269,8 +269,10 @@ object StartTalk {
             else s.nodes.drop(i+1).take(2).takeWhile{it.checked==null&&!it.edit}.joinToString(" "){it.label}
         val boxes=s.nodes.withIndex().filter{(i,n)->n.checked!=null&&!n.edit&&n.label.length<90&&beside(i).let{must.containsMatchIn(it)&&!may.containsMatchIn(it)}}
         val texts=boxes.map{squash(beside(it.index))}
+        // Where there are real boxes the words beside them only open the text.
+        val real=s.nodes.indices.any{s.nodes[it].checked!=null&&!s.nodes[it].edit&&beside(it).let{w->must.containsMatchIn(w)||may.containsMatchIn(w)}}
         return s.nodes.withIndex().filter{(i,n)->if(n.checked!=null)boxes.any{it.index==i}&&n.checked!=true
-            else !n.edit&&n.tap&&n.label.length<90&&must.containsMatchIn(n.label)&&!may.containsMatchIn(n.label)&&texts.none{squash(n.label) in it}}.map{it.value}
+            else !real&& !n.edit&&n.tap&&n.label.length<90&&must.containsMatchIn(n.label)&&!may.containsMatchIn(n.label)&&texts.none{squash(n.label) in it}}.map{it.value}
     }
     /** Whether a button agrees to everything at once. */
     fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
@@ -303,6 +305,17 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     private fun ours(p:String)=p==table.pkg||StartTalk.permission(Screen(p,emptyList()))||p in setOf("com.google.android.gms","com.android.chrome","com.sec.android.app.sbrowser","com.kakao.talk","com.nhn.android.search","android",
         "com.sktelecom.tauth","com.kt.ktauth","com.lguplus.smartotp","com.android.settings","com.google.android.webview","com.samsung.android.samsungpassautofill")
 
+    /** Presses something that is to be chosen, and looks whether it is. A web page answers a click with yes and often does nothing; there a touch is needed. */
+    private suspend fun press(n:UiNode):Boolean {
+        suspend fun on():Boolean? {stage.pause(450);return stage.screen().nodes.firstOrNull{it.id==n.id&&it.label==n.label&&it.checked!=null}?.checked}
+        val web=n.checked==null||':' !in n.id
+        for(finger in listOf(web,!web)){
+            if(!(if(finger)stage.touch(n) else stage.tap(n)))continue
+            // Without a mark to look at, one press has to do.
+            if(on()!=false||n.checked==null)return true
+        }
+        return false
+    }
     /** Presses only the consents that are needed, further down the list as well. */
     private suspend fun required():Int {
         val done=HashSet<String>()
@@ -310,9 +323,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             for(k in 0..14){
                 val n=StartTalk.required(stage.screen()).firstOrNull{it.id+AppTalk.squash(it.label) !in done}?:break
                 done+=n.id+AppTalk.squash(n.label)
-                // Boxes drawn by a web page take a touch, not a click.
-                if(n.checked==null)stage.touch(n) else stage.tap(n)
-                stage.pause(450)
+                press(n)
             }
             if(!stage.scroll())break
             stage.pause(500)
@@ -348,8 +359,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val v=StartTalk.known(s,n,me)?:continue
             if(stage.fill(n,v)){done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
         }
-        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")&&stage.tap(it))done+=t("통신사","phone company")}
-        StartTalk.sex(s,me)?.let{if(tried.add("$form sex")&&stage.tap(it))done+=t("성별","sex")}
+        var open=""
+        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it))done+=t("통신사","phone company") else open=it.head}}
+        StartTalk.sex(s,me)?.let{if(tried.add("sex "+it.id+it.head)){if(press(it))done+=t("성별","sex") else open=it.head}}
+        if(open.isNotEmpty()){stage.tell(t("‘$open’은(는) 직접 눌러 주세요.","Please press “$open” yourself."));stage.pause(5000);return true}
         if(done.isEmpty())return false
         trail+="채움 "+done.distinct().joinToString(",")
         stage.tell(t(done.distinct().joinToString(", ")+" 칸을 채웠어요.","I filled in: "+done.distinct().joinToString(", ")+"."));stage.pause(1500)

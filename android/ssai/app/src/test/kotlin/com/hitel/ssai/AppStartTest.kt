@@ -146,6 +146,20 @@ class AppStartTest {
         val home=screen("com.kakao.taxi",n("w:home_tab_usage_notification",tap=true),n("w:home_tab_myinfo",tap=true))
         val f=Fake(listOf(screen(StartTalk.OWN),home));assertEquals("됨",StartGuide(f,kakao).run().status);assertEquals(1,f.away);assertTrue(f.told.none{it.startsWith("휴대폰이 허락을")})
     }
+    @Test fun `a click that does nothing is followed by a touch`()=runBlocking {
+        var on=false;var clicks=0;var touches=0;var clock=0L
+        val f=object:StartStage by Fake(emptyList()){
+            override suspend fun screen()=if(clock>90_000)screen("x",n("내 홈")) else screen("x",n("모두 동의합니다.",id="x:id/all",checked=false,tap=true),n("[필수] 이용약관",id="x:id/a",checked=on,tap=true),n("다음",tap=true))
+            override suspend fun tap(node:UiNode):Boolean{clicks++;return true}
+            override suspend fun touch(node:UiNode):Boolean{touches++;on=true;return true}
+            override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?=true
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun scroll()=false
+            override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=""
+        }
+        assertEquals("됨",StartGuide(f,StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))).run().status)
+        assertEquals(1 to 1,clicks to touches)
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})
