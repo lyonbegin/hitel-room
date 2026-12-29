@@ -186,7 +186,7 @@ object StartTalk {
     }
     /** Whether a box holds enough to go on. */
     internal fun full(n:UiNode,f:Field):Boolean {
-        if(!n.filled)return false
+        if(!n.filled||n.hint.isNotEmpty()&&n.label==n.hint)return false
         val digits=n.label.count{it.isDigit()}
         return when(f){Field.PHONE->digits>=8;Field.CODE->n.secret||digits>=4;Field.BIRTH->n.secret||digits>=6;Field.EMAIL->true;else->true}
     }
@@ -231,7 +231,8 @@ object StartTalk {
     }
     /** Where a code goes: one box, or a box for every digit. */
     fun codeBoxes(s:Screen,size:Int):List<UiNode> {
-        val open=s.nodes.filter{it.edit&&!it.filled}
+        // A web page passes off the pale words in an empty box as what is written there.
+        val open=s.nodes.filter{it.edit&&(!it.filled||it.label==it.hint||field(s,it)==Field.CODE&&!full(it,Field.CODE)||field(s,it)==Field.OTHER&&Regex("자리|입력|숫자|enter|digit",RegexOption.IGNORE_CASE).containsMatchIn(it.label))}
         val own=open.filter{field(s,it)==Field.CODE}
         val loose=open.filter{field(s,it) in listOf(Field.CODE,Field.OTHER)}
         val about=s.nodes.any{Regex("인증 ?번호|인증 ?코드|verification|code",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
@@ -299,6 +300,8 @@ object StartTalk {
     }
     /** The boxes on a screen that still need something; null when there are no boxes. */
     fun missing(s:Screen):List<UiNode>? = s.nodes.filter{it.edit}.map{it to field(s,it)}.filter{it.second!=Field.SEARCH}.takeIf{it.isNotEmpty()}?.filter{!full(it.first,it.second)}?.map{it.first}
+    /** What has to stand still before a screen is judged: a clock that counts down does not matter, what is being typed does. */
+    fun still(s:Screen)=shape(s)*31+s.nodes.filter{it.edit}.joinToString("|"){it.label}.hashCode()
     /** The shape of a screen, without what is typed or counted in it. */
     fun shape(s:Screen)=(s.app+s.nodes.filter{it.own||it.tap||it.edit}.joinToString("|"){it.id+(if(it.edit)"" else it.label.filterNot{c->c.isDigit()}.take(24))}).hashCode()
     /** For the chat AI: the words on the screen, never what the owner typed. */
@@ -395,7 +398,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     }
 
     suspend fun run():StartResult {
-        val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
+        val start=stage.now();var step="";var shape=0;var calm=0;var said=0L;var changed=start;var since=start
         var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var seen=false;var acted=-60_000L;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
         suspend fun tell(name:String,words:String,at:UiNode?){
@@ -411,7 +414,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             if(now-start>limitMs||now-changed>quietMs)return end("멈춤",t("오래 움직임이 없어 안내를 멈췄어요. 다시 부르면 이어서 할게요.","Nothing happened for a long time, so I stopped. Call me again and I will go on."),step)
             val s=stage.screen()
             val sig=s.signature
-            if(sig!=shape){shape=sig;changed=now;since=now}
+            if(sig!=shape){shape=sig;changed=now}
+            StartTalk.still(s).let{if(it!=calm){calm=it;since=now}}
             if(s.app==table.pkg)seen=true
             if(s.app==StartTalk.OWN){
                 // It has not come up at all yet: it is opened again before the owner is bothered.

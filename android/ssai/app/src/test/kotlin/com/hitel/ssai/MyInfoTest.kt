@@ -76,6 +76,11 @@ class MyInfoTest {
         assertEquals("553201",CodeTalk.code("[카카오] 인증번호: 553201 타인에게 알려주지 마세요 2026"))
         assertEquals("",CodeTalk.code("[국민카드] 결제 인증번호 123456"));assertEquals("",CodeTalk.code("내일 1830에 만나"));assertEquals("",CodeTalk.code("택배가 010-1234-5678로"))
         assertTrue(CodeTalk.asks("카카오톡 본인인증 요청이 왔습니다"));assertFalse(CodeTalk.asks("(광고) 본인인증하고 쿠폰 받기"))
+        assertEquals("600485",CodeTalk.code("[Web발신]\r\n캐치테이블 본인확인 인증번호: [600485]"))
+        // CatchTable: the pale words are given as if they had been typed, and a clock runs beside the box.
+        fun page(clock:String)=s(n("인증번호"),n("6자리 숫자",edit=true,filled=true),n(clock),n("다시 받기",tap=true),n("입력 완료",tap=true))
+        assertEquals(1,StartTalk.codeBoxes(page("1:55"),6).size);assertEquals(StartTalk.still(page("1:55")),StartTalk.still(page("1:54")))
+        assertEquals(0,StartTalk.codeBoxes(s(n("인증번호"),n("600485",edit=true,filled=true,hint="6자리 숫자")),6).size)
         val six=(1..6).map{n("",edit=true)}.toTypedArray()
         assertEquals(6,StartTalk.codeBoxes(s(n("인증번호를 입력해 주세요"),*six),6).size)
     }

@@ -60,7 +60,13 @@ internal class CodeInbox(private val app:Context):AutoCloseable {
         take(text,from,pkg+text.hashCode())
         if(pkg=="com.kakao.talk"&&CodeTalk.asks(text))knock=true
     }
-    fun code():Code?=code
+    @Volatile private var asked=0L
+    /** Looks for itself as well now and then: a message may be stored a moment after the phone has told of it. */
+    fun code():Code? {
+        val now=System.currentTimeMillis()
+        if(code==null&&now-asked>2_000&&may()){asked=now;Thread{look()}.start()}
+        return code
+    }
     fun used(){code=null}
     /** KakaoTalk wants the owner to agree to something. True once. */
     fun knocked():Boolean=knock.also{knock=false}
