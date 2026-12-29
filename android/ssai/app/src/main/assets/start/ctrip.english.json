@@ -2,11 +2,13 @@
  "app": "트립닷컴",
  "package": "ctrip.english",
  "account": "later",
- "join": "가입하지 않아도 찾아볼 수 있고, 예약에는 계정이 필요합니다. 이메일로 온 번호를 넣거나 구글 계정으로 됩니다. 비밀번호를 만들지 않아도 됩니다.",
+ "join": "가입하지 않아도 찾아볼 수 있고, 예약에는 계정이 필요합니다. 카카오톡, 네이버, 구글 계정으로 바로 되고, 이메일로도 됩니다. 이메일로 하면 메일로 온 번호를 넣습니다.",
+ "with": "카카오톡",
  "enter": [
   {
    "go": "tap",
    "labels": [
+    "My 계정",
     "계정",
     "내 계정",
     "마이페이지",
@@ -19,10 +21,8 @@
    "labels": [
     "로그인/회원가입",
     "로그인 / 회원가입",
-    "로그인 또는 회원가입",
+    "Sign in/register",
     "Sign in / Register",
-    "Sign In/Register",
-    "Sign in or Register",
     "로그인"
    ]
   }
@@ -31,13 +31,63 @@
   {
    "labels": [
     "로그아웃",
-    "Sign out",
-    "회원정보 관리",
-    "Manage account"
+    "Sign out"
    ]
   }
  ],
  "scenes": [
+  {
+   "name": "로그인",
+   "marks": [
+    {
+     "labels": [
+      "카카오톡 계정으로 계속하기",
+      "카카오 계정으로 계속하기",
+      "카카오로 계속하기",
+      "카카오톡으로 계속하기"
+     ]
+    },
+    {
+     "labels": [
+      "네이버 계정으로 계속하기",
+      "구글 계정으로 계속하기",
+      "이메일 계정으로 계속하기"
+     ]
+    }
+   ],
+   "go": "ask",
+   "say": "카카오톡을 쓰고 있으면 카카오톡으로 하는 것이 가장 쉬워요. 카카오톡 계정으로 할까요?",
+   "en": "If you use KakaoTalk, that is easiest. Continue with KakaoTalk?",
+   "key": {
+    "labels": [
+     "카카오톡 계정으로 계속하기",
+     "카카오 계정으로 계속하기",
+     "카카오로 계속하기",
+     "카카오톡으로 계속하기"
+    ]
+   },
+   "other": "네이버나 구글 단추를 누르거나, 이메일 주소를 넣고 ‘계속하기’를 누르세요.",
+   "other_en": "Press Naver or Google, or type your email and continue."
+  },
+  {
+   "name": "로그인 영어",
+   "marks": [
+    {
+     "labels": [
+      "Continue with Google",
+      "Continue with email"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "구글 단추를 누르거나, 이메일 주소를 넣고 계속하세요.",
+   "en": "Press Google, or type your email and continue.",
+   "key": {
+    "labels": [
+     "Continue with Google"
+    ]
+   }
+  },
   {
    "name": "홈",
    "marks": [
@@ -49,6 +99,7 @@
     },
     {
      "labels": [
+      "My 계정",
       "계정",
       "내 계정",
       "마이페이지",

@@ -20,20 +20,6 @@
  ],
  "scenes": [
   {
-   "name": "권한 안내",
-   "marks": [
-    {
-     "id": "confirm_button"
-    }
-   ],
-   "go": "tap",
-   "say": "쿠팡이 쓰는 권한을 알려 주는 화면이에요. 넘길게요.",
-   "en": "This only explains what the app uses. I will go on.",
-   "key": {
-    "id": "confirm_button"
-   }
-  },
-  {
    "name": "소개",
    "marks": [
     {
@@ -48,25 +34,67 @@
    }
   },
   {
+   "name": "지문 로그인 권함",
+   "marks": [
+    {
+     "words": [
+      "biometric_registration_popup_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "다음부터 지문으로 로그인하겠느냐는 화면이에요. 안 해도 괜찮아요. 싫으면 ‘{key}’을(를) 누르세요.",
+   "en": "It offers fingerprint sign-in. You may press “{key}”.",
+   "key": {
+    "words": [
+     "biometric_registration_popup_do_later"
+    ]
+   }
+  },
+  {
+   "name": "로그인 성공",
+   "marks": [
+    {
+     "words": [
+      "easy_auto_login_bottom_sheet_title_success_c",
+      "easy_auto_login_bottom_sheet_cta_success_d"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "로그인이 됐어요. 이 창은 닫아도 돼요.",
+   "en": "You are signed in. You can close this."
+  },
+  {
    "name": "로그인",
    "marks": [
     {
-     "labels": [
-      "로그인"
-     ]
-    },
-    {
+     "words": [
+      "description_join"
+     ],
      "labels": [
       "회원가입",
       "이메일로 회원가입",
       "회원 가입"
      ]
+    },
+    {
+     "words": [
+      "description_login"
+     ],
+     "labels": [
+      "로그인",
+      "이메일 로그인"
+     ]
     }
    ],
    "go": "wait",
-   "say": "쿠팡이 처음이면 ‘회원가입’을, 가입했으면 이메일과 비밀번호를 넣고 ‘로그인’을 누르세요.",
-   "en": "New to Coupang: press Sign up. Otherwise type your email and password and log in.",
+   "say": "쿠팡이 처음이면 ‘회원가입’을 누르세요. 가입했으면 이메일과 비밀번호를 넣고 ‘로그인’을 누르세요. 비밀번호를 잊었으면 ‘휴대폰번호로 로그인’도 돼요.",
+   "en": "New to Coupang: press Sign up. Otherwise type your email and password, or sign in with your mobile number.",
    "key": {
+    "words": [
+     "description_join"
+    ],
     "labels": [
      "회원가입",
      "이메일로 회원가입",
@@ -74,8 +102,12 @@
     ]
    },
    "old": {
+    "words": [
+     "description_login"
+    ],
     "labels": [
-     "로그인"
+     "로그인",
+     "이메일 로그인"
     ]
    },
    "all": true
@@ -98,6 +130,28 @@
     }
    ],
    "go": "done",
+   "all": true
+  },
+  {
+   "name": "권한 안내",
+   "marks": [
+    {
+     "id": "confirm_button"
+    },
+    {
+     "labels": [
+      "확인",
+      "OK",
+      "Confirm"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "쿠팡이 쓰는 권한을 알려 주는 화면이에요. ‘{key}’을(를) 누르세요.",
+   "en": "This only explains what the app uses. Press “{key}”.",
+   "key": {
+    "id": "confirm_button"
+   },
    "all": true
   }
  ]

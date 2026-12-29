@@ -2,7 +2,7 @@
  "app": "정부24",
  "package": "kr.go.minwon.m",
  "account": "later",
- "join": "가입하지 않고 비회원으로 되는 민원도 많습니다. 로그인은 간편인증(카카오톡, 네이버, 토스, PASS)이 가장 쉽고, 이름, 생년월일, 휴대전화 번호를 넣은 뒤 고른 앱에서 확인을 누릅니다.",
+ "join": "가입하지 않고 비회원으로 되는 민원도 있습니다. 가입은 약관 동의, 회원정보 입력, 완료 세 단계입니다. 로그인은 카카오나 네이버로 확인하는 간편인증이 가장 쉽습니다.",
  "with": "카카오톡",
  "enter": [
   {
@@ -21,42 +21,85 @@
  ],
  "scenes": [
   {
-   "name": "인증 고르기",
+   "name": "로그인 방법",
    "marks": [
     {
      "labels": [
-      "간편인증",
-      "간편인증 로그인",
-      "간편 인증"
+      "로그인 방식을 선택해 주세요."
      ]
     }
    ],
    "go": "wait",
-   "say": "‘간편인증’을 누르세요. 카카오톡이나 네이버로 확인할 수 있어 가장 쉬워요.",
-   "en": "Press simple authentication; you can confirm with KakaoTalk or Naver.",
+   "say": "정부24가 처음이면 아래로 내려 ‘회원가입’을 누르세요. 가입했으면 ‘간편인증’을 누르세요. 카카오나 네이버로 확인할 수 있어요.",
+   "en": "New: scroll down and press sign up. Otherwise press simple authentication; Kakao or Naver will do.",
    "key": {
     "labels": [
-     "간편인증",
-     "간편인증 로그인",
-     "간편 인증"
+     "회원가입"
+    ]
+   },
+   "old": {
+    "labels": [
+     "네이버, 카카오, 금융기관 등의 전자서명으로 로그인",
+     "간편인증"
     ]
    }
+  },
+  {
+   "name": "가입 약관",
+   "marks": [
+    {
+     "labels": [
+      "모두 동의합니다."
+     ]
+    },
+    {
+     "labels": [
+      "정부24 이용 약관 (필수)",
+      "정부24 이용 약관"
+     ]
+    }
+   ],
+   "go": "ask",
+   "say": "‘필수’ 두 개만 동의하면 가입할 수 있어요. 모두 동의하면 받을 수 있는 지원금 알림도 와요. 모두 동의할까요?",
+   "en": "Only the two marked required are needed. Agreeing to all also brings notices about benefits. Agree to all?",
+   "key": {
+    "labels": [
+     "모두 동의합니다."
+    ]
+   },
+   "other": "‘필수’라고 적힌 위의 두 개를 누르고, 맨 아래 ‘동의하기’를 누르세요.",
+   "other_en": "Press the two marked required, then the button at the bottom.",
+   "all": true
+  },
+  {
+   "name": "간편인증 고르기",
+   "marks": [
+    {
+     "labels": [
+      "간편인증 로그인",
+      "민간인증서",
+      "이용하실 인증서를 선택하세요"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "카카오톡이나 네이버 그림을 누르고, 이름과 생년월일, 휴대전화 번호를 넣은 뒤 ‘인증 요청’을 누르세요.",
+   "en": "Press the KakaoTalk or Naver picture, type your name, date of birth and number, then request."
   },
   {
    "name": "홈",
    "marks": [
     {
      "labels": [
-      "홈"
+      "로그인"
      ]
     },
     {
      "labels": [
+      "회원가입",
+      "통합검색",
       "전체메뉴",
-      "전체 메뉴",
-      "메뉴",
-      "마이",
-      "MyGOV"
+      "전체 메뉴"
      ]
     }
    ],

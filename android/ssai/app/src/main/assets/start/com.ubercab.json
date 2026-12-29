@@ -2,8 +2,31 @@
  "app": "Uber",
  "package": "com.ubercab",
  "account": "need",
- "join": "휴대전화 번호나 구글 계정으로 가입합니다. 번호로 하면 문자로 온 숫자를 넣고 이름을 적습니다. 비밀번호가 없어도 됩니다. 결제 카드는 나중에 넣어도 됩니다.",
+ "join": "휴대전화 번호나 이메일을 넣고, 문자로 온 숫자를 넣은 뒤 이름을 적습니다. 구글 계정으로도 됩니다. 비밀번호가 없어도 됩니다. 결제 카드는 나중에 넣어도 됩니다.",
  "scenes": [
+  {
+   "name": "번호 넣기",
+   "marks": [
+    {
+     "labels": [
+      "What's your phone number or email?",
+      "Enter phone number or email",
+      "전화번호 또는 이메일을 입력하세요",
+      "휴대전화 번호 또는 이메일을 입력하세요"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "내 휴대전화 번호를 넣고 ‘계속’을 누르세요. 앞의 나라 번호가 82인지 보세요. 구글 단추를 눌러도 돼요.",
+   "en": "Type your mobile number and press Continue. You can also use Google.",
+   "key": {
+    "labels": [
+     "Enter phone number or email",
+     "전화번호 또는 이메일을 입력하세요",
+     "휴대전화 번호 또는 이메일을 입력하세요"
+    ]
+   }
+  },
   {
    "name": "홈",
    "marks": [

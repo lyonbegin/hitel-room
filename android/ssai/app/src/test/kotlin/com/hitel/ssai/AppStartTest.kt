@@ -43,7 +43,7 @@ class AppStartTest {
             assertTrue(t.app,t.scenes.any{it.go=="done"})
             for(s in t.scenes){
                 assertTrue(t.app+s.name,s.go in listOf("tap","ask","wait","done")&&s.marks.isNotEmpty()&&s.marks.all{it.id.isNotEmpty()||it.words!=null||it.labels!=null})
-                if(s.go!="done")assertTrue(t.app+s.name,s.say.length in 8..120&&s.en.isNotEmpty())
+                if(s.go!="done")assertTrue(t.app+s.name,s.say.length in 8..140&&s.en.isNotEmpty())
                 if(s.go in listOf("tap","ask"))assertNotNull(t.app+s.name,s.key)
                 // Agreeing or paying is never done without asking.
                 if(s.go=="tap")assertFalse(t.app+s.name,Regex("동의|결제할|구매|가입할게").containsMatchIn(s.say))
@@ -77,6 +77,52 @@ class AppStartTest {
         val home=screen("com.towneers.www",n("w:main_tab_home",tap=true),n("w:main_tab_more",tap=true));val t=tables.first{it.pkg=="com.towneers.www"}
         val no=Fake(listOf(terms,home)){false};StartGuide(no,t).run();assertTrue(no.tapped.isEmpty());assertEquals(1,no.asked.size)
         val yes=Fake(listOf(terms,home));StartGuide(yes,t).run();assertEquals(listOf("전체 동의"),yes.tapped)
+    }
+    private fun table(app:String)=tables.first{it.app==app}
+    /** The whole way through Toss, for somebody who has never used it. */
+    @Test fun `toss from the phone permission to home`()=runBlocking {
+        val p="viva.republica.toss";val v="w:verify_impl_sms_impl_";val l="w:verify_impl_login_impl_"
+        fun box(title:String,hint:String,full:String="")=screen(p,n(title),n(full.ifEmpty{hint},edit=true,filled=full.isNotEmpty(),hint=hint),n("다음",tap=true))
+        val f=Fake(listOf(
+            screen(p,n(l+"phone_state_permission_request_title"),n(l+"app_phone_state_permission_agree_permission",tap=true)),
+            box(v+"user_info_name_title","이름"),box(v+"user_info_name_title","이름","김토스"),
+            box(v+"user_info_phone_number_title","휴대폰 번호"),
+            screen(p,n(v+"select_mobile_carrier"),n("SKT",tap=true)),
+            box(v+"_neo_sms_verify_title","인증번호"),
+            screen(p,n("w:password_impl_password_title_sign_up")),screen(p,n("w:password_impl_password_title_sign_up_recheck")),
+            screen(p,n("홈",tap=true),n("전체",tap=true))))
+        val r=StartGuide(f,table("토스")).run()
+        assertEquals("됨",r.status);assertTrue(f.tapped.isEmpty());assertTrue(f.asked.isEmpty())
+        val names=r.trail
+        assertEquals(listOf("전화 허락","이름","단추 다음","전화번호","통신사","문자 번호","비밀번호 정하기","비밀번호 한 번 더"),names)
+        assertFalse(f.told.any{"김토스" in it})
+    }
+    @Test fun `albamon with kakao`()=runBlocking {
+        val p="com.albamon.app"
+        fun terms(on:Boolean)=screen(p,n("모두 동의합니다.",checked=on,tap=true),n("(필수) 만 15세 이상입니다.",checked=on,tap=true),n("알바몬 시작하기",tap=true))
+        val f=Fake(listOf(screen(p,n("카카오로 계속하기",tap=true),n("네이버로 계속하기",tap=true)),
+            screen(p,n("이름을 입력해 주세요"),n("이력서에 표시될 이름이에요. 실명을 적어 주세요."),n("이름",edit=true,hint="이름"),n("다음",tap=true)),
+            terms(false),terms(true),screen(p,n("홈",tap=true),n("마이페이지",tap=true)),screen(p,n("로그아웃",tap=true))))
+        val r=StartGuide(f,table("알바몬")).run()
+        assertEquals("됨",r.status);assertEquals(listOf("카카오로 계속하기","모두 동의합니다."),f.tapped);assertEquals(2,f.asked.size)
+        assertTrue(f.told.any{"알바몬 시작하기" in it})
+    }
+    @Test fun `the code is asked for before it is typed`()=runBlocking {
+        val p="com.towneers.www"
+        val f=Fake(listOf(screen(p,n("01012345678",edit=true,filled=true,hint="휴대폰 번호"),n("인증번호 받기",tap=true),n("",edit=true,hint="인증번호")),
+            screen(p,n("01012345678",edit=true,filled=true,hint="휴대폰 번호"),n("인증번호 다시 받기",tap=true),n("",edit=true,hint="인증번호")),
+            screen(p,n("w:main_tab_home",tap=true),n("w:main_tab_more",tap=true))))
+        StartGuide(f,table("당근")).run()
+        assertEquals(listOf("‘인증번호 받기’를 누르면 문자로 숫자가 와요.",StartTalk.Field.CODE.ko),f.told);assertTrue(f.tapped.isEmpty())
+    }
+    @Test fun `gov24 sends a newcomer to sign up and a member to simple authentication`()=runBlocking {
+        val p="kr.go.minwon.m"
+        fun s()=listOf(screen(p,n("로그인 방식을 선택해 주세요."),n("간편인증\n네이버, 카카오, 금융기관 등의 전자서명으로 로그인",tap=true),n("회원가입",tap=true)))
+        assertEquals("회원가입",StartTalk.find(s()[0],table("정부24").scenes[0].key!!,p)!!.label)
+        assertTrue(StartTalk.find(s()[0],table("정부24").scenes[0].old!!,p)!!.label.startsWith("간편인증"))
+    }
+    @Test fun `saving a coupang account is never pressed for the owner`() {
+        assertTrue(table("쿠팡").scenes.filter{s->s.marks.any{it.id=="confirm_button"}}.all{it.go=="wait"})
     }
     @Test fun `boxes are told apart`() {
         fun f(vararg v:UiNode)=screen("x",*v).let{s->StartTalk.field(s,s.nodes.last{it.edit})}

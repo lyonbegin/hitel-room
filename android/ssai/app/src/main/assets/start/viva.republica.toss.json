@@ -2,19 +2,423 @@
  "app": "토스",
  "package": "viva.republica.toss",
  "account": "need",
- "join": "이름, 통신사, 휴대전화 번호, 주민등록번호를 넣고 문자로 확인합니다. 그다음 약관에 동의하고 토스에서 쓸 비밀번호를 정합니다. 본인 이름으로 된 휴대전화가 있어야 합니다. 외국인은 외국인등록증이나 여권이 필요합니다.",
+ "join": "이름, 주민등록번호 앞자리와 뒤 첫 숫자, 통신사, 휴대전화 번호를 넣고 문자로 온 여섯 자리 숫자로 확인합니다. 그다음 약관에 동의하고 토스에서 쓸 비밀번호를 정합니다. 본인 이름으로 된 휴대전화가 있어야 합니다. 외국인은 외국인등록번호나 전자 여권이 필요합니다.",
  "scenes": [
+  {
+   "name": "나라 고르기",
+   "marks": [
+    {
+     "words": [
+      "user_onboarding_common_region_selection_title_v2"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "어느 나라에서 쓸지 고르는 화면이에요. 한국에 있으면 ‘대한민국’을 누르세요.",
+   "en": "Choose the country. In Korea, press South Korea.",
+   "key": {
+    "labels": [
+     "대한민국",
+     "한국",
+     "South Korea",
+     "Korea"
+    ]
+   }
+  },
+  {
+   "name": "국적 고르기",
+   "marks": [
+    {
+     "words": [
+      "user_onboarding_overseas_features_nationality_select_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "국적을 고르는 화면이에요. 한국 사람이면 ‘한국 국적’을, 아니면 ‘다른 국가’를 누르세요.",
+   "en": "Choose your nationality.",
+   "key": {
+    "words": [
+     "user_onboarding_overseas_features_nationality_select_korean_title"
+    ]
+   }
+  },
+  {
+   "name": "외국인등록증 있는지",
+   "marks": [
+    {
+     "words": [
+      "user_onboarding_overseas_features_arc_number_intro_korean_id_title",
+      "user_onboarding_overseas_common_sign_up_guide_sheet_korean_id_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "외국인등록증이 있으면 ‘있어요’를, 없으면 ‘없어요’를 누르세요.",
+   "en": "Press Yes if you have an alien registration card, otherwise No.",
+   "key": {
+    "words": [
+     "user_onboarding_overseas_common_arc_option_has_arc_title"
+    ]
+   }
+  },
+  {
+   "name": "전자 여권",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_foreigner_epassport_check_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "여권 겉장에 네모난 칩 그림이 있는지 보세요. 있으면 ‘있어요’를 누르세요.",
+   "en": "Look for the chip mark on your passport cover. Press yes if it is there.",
+   "key": {
+    "words": [
+     "verify_impl_login_impl_foreigner_epassport_check_cta_yes"
+    ]
+   }
+  },
+  {
+   "name": "여권 찍기",
+   "marks": [
+    {
+     "words": [
+      "user_onboarding_visitor_passport_intro_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "여권을 사진으로 찍는 단계예요. 여권을 펴 놓고 ‘{key}’를 누르세요.",
+   "en": "Now a photo of your passport. Open it and press “{key}”.",
+   "key": {
+    "words": [
+     "user_onboarding_visitor_passport_intro_cta"
+    ]
+   }
+  },
+  {
+   "name": "전화 허락",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_phone_state_permission_request_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "내 번호가 맞는지 보려고 전화 허락을 묻는 화면이에요. ‘{key}’를 누르세요.",
+   "en": "It needs phone access to check your number. Press “{key}”.",
+   "key": {
+    "words": [
+     "verify_impl_login_impl_app_phone_state_permission_agree_permission"
+    ]
+   }
+  },
+  {
+   "name": "나쁜 앱 검사",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_app_scan_guide_variant_title",
+      "verify_impl_login_impl_app_scan_neo_guide_check_malware_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "휴대폰에 나쁜 앱이 있는지 토스가 살펴보는 화면이에요. ‘{key}’을(를) 누르세요.",
+   "en": "Toss checks the phone for harmful apps. Press “{key}”.",
+   "key": {
+    "words": [
+     "verify_impl_login_impl_app_scan_guide_variant_cta",
+     "verify_impl_login_impl_next"
+    ]
+   }
+  },
+  {
+   "name": "정보 다시 보기",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_user_info_in_your_name_error_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "넣은 정보가 통신사에 있는 것과 달라요. 통신사와 번호를 다시 보고 ‘{key}’를 누르세요.",
+   "en": "What you typed does not match your carrier. Check it and press “{key}”.",
+   "key": {
+    "words": [
+     "verify_impl_login_impl_user_info_in_your_name_error_postive_button"
+    ]
+   }
+  },
+  {
+   "name": "내 이름 휴대폰",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_in_your_name_subtitle"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "토스는 내 이름으로 된 휴대폰만 돼요. 가족 이름으로 된 휴대폰이면 여기서 멈추고 통신사에 물어보세요.",
+   "en": "Toss only works with a phone in your own name. If it is in a relative’s name, ask your carrier."
+  },
+  {
+   "name": "문자 번호",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl__neo_sms_verify_title",
+      "verify_impl_sms_impl_sms_verification_title",
+      "user_onboarding_visitor_verify_phone_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "문자로 온 여섯 자리 숫자를 넣어 주세요. 이 숫자는 다른 사람에게 알려 주지 마세요.",
+   "en": "Type the 6 digits from the text message. Never tell them to anyone."
+  },
+  {
+   "name": "문자가 안 올 때",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_sms_verify_guide_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "문자가 안 올 때 나오는 화면이에요. ‘{key}’를 누르면 다시 보내 줘요.",
+   "en": "For when no text arrives. Press “{key}” to send it again.",
+   "key": {
+    "words": [
+     "verify_impl_sms_impl_retry_receive_message"
+    ]
+   }
+  },
+  {
+   "name": "인증 전화",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_core_impl_ars_verification_initial_guide",
+      "ars_verification_progress"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "전화가 오면 받아서, 화면에 보이는 숫자를 전화기에서 누르세요.",
+   "en": "Answer the call and press the number shown on the screen."
+  },
+  {
+   "name": "외국인등록번호",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_foreigner_sign_up_rrn_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "외국인등록번호를 넣는 칸이에요. 직접 넣어 주세요. 저는 보지 않아요.",
+   "en": "Type your alien registration number yourself. I do not look at it."
+  },
+  {
+   "name": "주민번호",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_user_info_rrn_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "주민등록번호 앞 여섯 자리와 뒤의 첫 숫자 하나만 넣으세요. 직접 넣어 주세요. 저는 보지 않아요.",
+   "en": "Type the first 6 digits and the first digit of the rest. I do not look at it."
+  },
+  {
+   "name": "통신사",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_select_mobile_carrier",
+      "user_onboarding_common_mobile_carrier_picker_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "쓰고 있는 통신사를 고르세요. 싼 요금제면 ‘알뜰폰’이라고 적힌 것 가운데서 골라요.",
+   "en": "Choose your carrier. Budget plans are listed under MVNO."
+  },
+  {
+   "name": "전화번호",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_user_info_phone_number_title",
+      "verify_impl_sms_impl_mt_title_1",
+      "verify_impl_sms_impl_verification_user_info_phone_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "내 휴대전화 번호를 숫자만 넣어 주세요.",
+   "en": "Type your own mobile number, digits only."
+  },
+  {
+   "name": "이름",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_user_info_name_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "이름을 넣어 주세요. 성과 이름을 신분증에 있는 그대로 넣어요. 외국인이면 ‘외국인으로 가입하기’를 누르세요.",
+   "en": "Type your full name as on your ID. Not Korean: press the button for foreign nationals."
+  },
+  {
+   "name": "이름 확인",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_user_info_warning_name_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "성과 이름을 다 넣었는지 묻는 창이에요. 맞으면 ‘{key}’를 누르세요.",
+   "en": "It asks whether the full name is right. If so, press “{key}”.",
+   "key": {
+    "words": [
+     "verify_impl_login_impl_user_info_warning_name_pass"
+    ]
+   }
+  },
+  {
+   "name": "정보 기억",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_sms_impl_sms_neo_login_consent_variant2_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "넣은 정보를 기억하겠느냐는 화면이에요. 안 해도 돼요. 싫으면 ‘{key}’를 누르세요.",
+   "en": "It offers to remember this. You may press “{key}”.",
+   "key": {
+    "words": [
+     "verify_impl_sms_impl_sms_neo_login_consent_variant2_buttom_button"
+    ]
+   }
+  },
+  {
+   "name": "비밀번호 정하기",
+   "marks": [
+    {
+     "words": [
+      "password_impl_password_title_sign_up",
+      "password_impl_password_title_sign_up_overseas",
+      "password_impl_global_password_title_sign_up"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "토스에서 쓸 비밀번호를 정하세요. 돈을 보낼 때도 써요. 생일이나 전화번호는 쓰지 말고, 저는 보지 않아요.",
+   "en": "Choose a PIN for Toss. Do not use your birthday or number. I do not look at it."
+  },
+  {
+   "name": "비밀번호 한 번 더",
+   "marks": [
+    {
+     "words": [
+      "password_impl_password_title_sign_up_recheck",
+      "password_impl_global_password_title_sign_up_recheck"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "방금 정한 비밀번호를 똑같이 한 번 더 누르세요.",
+   "en": "Press the same PIN once more."
+  },
+  {
+   "name": "비밀번호 다름",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_create_password_wrong_password_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "두 번 넣은 비밀번호가 서로 달라요. 다시 정해 주세요.",
+   "en": "The two PINs were different. Choose again."
+  },
+  {
+   "name": "알림 허락",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_onboarding_agree_term_premission_title",
+      "user_onboarding_visitor_welcome_notification_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "돈이 들어오면 알려 주는 알림이에요. 광고는 따로 동의해야만 와요. 켜 두는 것이 좋아요.",
+   "en": "Notices about your money. Advertising needs a separate consent."
+  },
+  {
+   "name": "계정 잠김",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_guest_blocked_title",
+      "user_onboarding_overseas_guest_blocked_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "비밀번호를 여러 번 틀려 계정이 잠겼어요. 본인 확인을 하면 풀려요. ‘{key}’를 누르세요.",
+   "en": "The account is locked. Confirm who you are to unlock it. Press “{key}”.",
+   "key": {
+    "words": [
+     "verify_impl_login_impl_guest_blocked_cta_title"
+    ]
+   }
+  },
+  {
+   "name": "가입 끝",
+   "marks": [
+    {
+     "words": [
+      "verify_impl_login_impl_tossplore_content_title"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "가입이 끝났어요. 계좌 연결은 나중에 해도 돼요. 위의 닫기나 건너뛰기를 누르세요.",
+   "en": "You have joined. Linking an account can wait; close this."
+  },
   {
    "name": "홈",
    "marks": [
     {
      "labels": [
-      "홈"
+      "홈",
+      "Home"
      ]
     },
     {
      "labels": [
-      "전체"
+      "전체",
+      "All"
      ]
     }
    ],

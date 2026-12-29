@@ -2,15 +2,15 @@
  "app": "알바몬",
  "package": "com.albamon.app",
  "account": "later",
- "join": "가입하지 않아도 일자리를 볼 수 있습니다. 지원하려면 개인회원으로 가입합니다. 카카오나 네이버로 하는 것이 가장 쉽습니다.",
+ "join": "가입하지 않아도 일자리를 볼 수 있습니다. 지원하려면 개인회원으로 가입합니다. 카카오나 네이버로 하면 이름, 휴대전화 번호 확인, 약관 동의만 합니다. 아이디로 하면 아이디, 이메일, 비밀번호도 정합니다.",
  "with": "카카오톡",
  "enter": [
   {
    "go": "tap",
    "labels": [
+    "마이페이지",
     "MY",
-    "마이",
-    "마이페이지"
+    "마이"
    ]
   }
  ],
@@ -38,13 +38,29 @@
    }
   },
   {
+   "name": "가입 그만둘지 묻는 창",
+   "marks": [
+    {
+     "labels": [
+      "회원가입을 중단하시겠어요?"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "가입을 그만두겠느냐고 묻는 창이에요. 계속하려면 ‘{key}’를 누르세요.",
+   "en": "It asks whether to stop signing up. Press “{key}” to go on.",
+   "key": {
+    "labels": [
+     "계속 진행하기"
+    ]
+   }
+  },
+  {
    "name": "카카오로 시작",
    "marks": [
     {
      "labels": [
-      "카카오로 바로시작",
-      "카카오로 시작하기",
-      "카카오로 바로 시작"
+      "카카오로 계속하기"
      ]
     }
    ],
@@ -53,19 +69,163 @@
    "en": "If you use KakaoTalk, starting with Kakao is easiest. Start with Kakao?",
    "key": {
     "labels": [
-     "카카오로 바로시작",
-     "카카오로 시작하기",
-     "카카오로 바로 시작"
+     "카카오로 계속하기"
     ]
    },
    "other": "원하는 방법을 골라 누르세요.",
    "other_en": "Choose the way you like and press it."
   },
   {
+   "name": "위치 약관",
+   "marks": [
+    {
+     "labels": [
+      "(선택) 위치기반서비스 이용약관 보기",
+      "위치 동의 일러스트"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "가까운 일자리를 보려면 ‘동의할게요’를 누르세요. 안 해도 되니 싫으면 ‘다음에’를 누르세요.",
+   "en": "Agree to see jobs near you, or press later. It is optional.",
+   "key": {
+    "labels": [
+     "동의할게요"
+    ]
+   }
+  },
+  {
+   "name": "어떤 일",
+   "marks": [
+    {
+     "labels": [
+      "어떤 알바를 선호하세요?"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "어떤 일이 좋은지 고르는 화면이에요. 하나를 누르고 ‘다음’을 누르세요.",
+   "en": "Choose the kind of work you like and press Next.",
+   "key": {
+    "labels": [
+     "다음"
+    ]
+   }
+  },
+  {
+   "name": "관심 낱말",
+   "marks": [
+    {
+     "labels": [
+      "관심 있는 키워드",
+      "관심 있는 키워드 1개 이상 선택해 주세요"
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "관심 있는 낱말을 몇 개 누르고 아래 단추를 누르세요. 나중에 바꿀 수 있어요.",
+   "en": "Press a few words you like, then the button below. You can change them later."
+  },
+  {
+   "name": "아이디 정하기",
+   "marks": [
+    {
+     "labels": [
+      "6~16자 영문 소문자, 숫자만 사용해 주세요."
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "쓸 아이디를 정하세요. 영어 작은 글자와 숫자로 여섯 자가 넘게 넣고 ‘다음’을 누르세요. 종이에 적어 두세요.",
+   "en": "Choose an ID of 6 to 16 small letters and digits. Write it down.",
+   "key": {
+    "labels": [
+     "아이디"
+    ]
+   }
+  },
+  {
+   "name": "이메일 넣기",
+   "marks": [
+    {
+     "labels": [
+      "사용하실 이메일을 입력해 주세요."
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "이메일 주소를 넣고 ‘다음’을 누르세요.",
+   "en": "Type your email and press Next.",
+   "key": {
+    "labels": [
+     "이메일"
+    ]
+   }
+  },
+  {
+   "name": "비밀번호 정하기",
+   "marks": [
+    {
+     "labels": [
+      "8~16자, 영문, 숫자, 특수문자를 조합해 주세요."
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "비밀번호를 정하세요. 영어, 숫자, 느낌표 같은 기호를 섞어 여덟 자가 넘게 넣으세요. 저는 보지 않아요. 종이에 적어 두세요.",
+   "en": "Choose a password of 8 to 16 letters, digits and signs. I do not look. Write it down.",
+   "key": {
+    "labels": [
+     "비밀번호"
+    ]
+   }
+  },
+  {
+   "name": "이름 넣기",
+   "marks": [
+    {
+     "labels": [
+      "이력서에 표시될 이름이에요. 실명을 적어 주세요."
+     ]
+    }
+   ],
+   "go": "wait",
+   "say": "신분증에 있는 이름을 넣고 ‘다음’을 누르세요. 이력서에 나오는 이름이에요.",
+   "en": "Type your real name and press Next. It goes on your resume.",
+   "key": {
+    "labels": [
+     "이름"
+    ]
+   }
+  },
+  {
+   "name": "약관",
+   "marks": [
+    {
+     "labels": [
+      "모두 동의합니다."
+     ]
+    }
+   ],
+   "go": "ask",
+   "say": "이용에 꼭 필요한 약관이에요. 모두 동의를 누를까요? 광고 소식 동의가 함께 들어 있을 수 있어요.",
+   "en": "These are the terms. Agree to all? This may include advertising news.",
+   "key": {
+    "labels": [
+     "모두 동의합니다."
+    ]
+   },
+   "other": "‘필수’라고 적힌 것을 하나씩 누른 뒤, 맨 아래 단추를 누르세요.",
+   "other_en": "Press each one marked required, then the button at the bottom."
+  },
+  {
    "name": "처음 화면",
    "marks": [
     {
      "id": "tv_reg"
+    },
+    {
+     "id": "tv_login"
     }
    ],
    "go": "wait",
@@ -88,11 +248,9 @@
     },
     {
      "labels": [
+      "마이페이지",
       "MY",
-      "마이",
-      "전체메뉴",
-      "메뉴",
-      "마이페이지"
+      "마이"
      ]
     }
    ],
