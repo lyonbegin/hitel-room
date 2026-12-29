@@ -270,7 +270,7 @@ object StartTalk {
         val boxes=s.nodes.withIndex().filter{(i,n)->n.checked!=null&&!n.edit&&n.label.length<90&&beside(i).let{must.containsMatchIn(it)&&!may.containsMatchIn(it)}}
         val texts=boxes.map{squash(beside(it.index))}
         // Where there are real boxes the words beside them only open the text.
-        val real=s.nodes.indices.any{s.nodes[it].checked!=null&&!s.nodes[it].edit&&beside(it).let{w->must.containsMatchIn(w)||may.containsMatchIn(w)}}
+        val real=s.nodes.indices.any{s.nodes[it].checked!=null&&!s.nodes[it].edit&&!must.containsMatchIn(s.nodes[it].label)&&!may.containsMatchIn(s.nodes[it].label)&&beside(it).let{w->must.containsMatchIn(w)||may.containsMatchIn(w)}}
         return s.nodes.withIndex().filter{(i,n)->if(n.checked!=null)boxes.any{it.index==i}&&n.checked!=true
             else !real&& !n.edit&&n.tap&&n.label.length<90&&must.containsMatchIn(n.label)&&!may.containsMatchIn(n.label)&&texts.none{squash(n.label) in it}}.map{it.value}
     }
