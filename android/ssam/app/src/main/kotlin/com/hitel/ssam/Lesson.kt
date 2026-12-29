@@ -117,7 +117,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         if(quiz!=null&&s.draft.isNotBlank()&&!vm.busy&&!r.grading)Box(Modifier.heightIn(min=46.dp).clip(RoundedCornerShape(4.dp)).background(grape).clickable{keys?.hide();focus.clearFocus();r.hand(vm,quiz,s.draft)}.testTag("hand").padding(horizontal=16.dp,vertical=11.dp)){Mo("이게 답이에요",16,bold=true)}
         else if(quiz==null&&vm.canExplain()&&met)MoLink("배운 것 설명하기",Modifier.testTag("explain-open"),grape,16){vm.explainSheet=true}
     }
-    Composer(vm,s.turns.isEmpty(),panel,{panel=it}){val t=s.draft.trim();if(quiz!=null&&t.isNotEmpty())r.ask(t) else vm.send()}
+    Composer(vm,s.turns.isEmpty(),panel,{val t=s.draft.trim();if(quiz!=null&&t.isNotEmpty())r.ask(t) else vm.send()}){panel=it}
     if(panel in listOf("목록","자료"))LessonSheet(vm,panel){panel=""}
     if(panel=="책")BookSheet(vm){panel=""}
 }

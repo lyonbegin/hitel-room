@@ -226,6 +226,8 @@ class Reader(private val vm:TutorModel){
         if(vm.lessonNow()?.first?.guide?.lead!=false&&vm.heartGate().isEmpty())lead()
         else vm.viewModelScope.launch{val shot=photoOf(vm,c);if(solving?.key==c.key&&talked(c).isEmpty())vm.jot(Turn("user",LEAD,listOfNotNull(shot),place=place(Spot(c.page,c.at))),Turn("assistant",asUi("먼저 스스로 풀어 볼래? 막히면 나한테 물어봐.")))}
     }
+    /** 물을 자리를 이 문제로 맞춘다 */
+    fun aim(c:Chance){focus=Spot(c.page,c.at)}
     fun lead()=ask(LEAD)
     /** 이 문제를 두고 나눈 말 */
     fun talked(c:Chance):List<Pair<String,String>>{

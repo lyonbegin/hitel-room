@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 import kotlinx.coroutines.delay
 
-@Composable fun Composer(vm:TutorModel,empty:Boolean,panel:String,show:(String)->Unit,send:()->Unit={vm.send()}){
+@Composable fun Composer(vm:TutorModel,empty:Boolean,panel:String,send:()->Unit={vm.send()},show:(String)->Unit){
     val ctx=LocalContext.current
     val s=vm.session
     val voice=remember{Voice(ctx,vm)}
