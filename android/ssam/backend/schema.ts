@@ -43,8 +43,15 @@ create sequence if not exists ssam.doc_seq;
 create table if not exists ssam.uploads(id bigserial primary key, name text not null, size bigint not null, doc text not null, known boolean not null default false, file_key text not null default '', tag text not null default '', status text not null default 'sending', note text not null default '', guess jsonb, tried int not null default 0, source text not null default 'web', by_admin text not null default '', created_at timestamptz not null default now(), sent_at timestamptz);
 create index if not exists uploads_status on ssam.uploads(status,id);
 create index if not exists uploads_same on ssam.uploads(name,size);
--- 앱에서 파일을 받아도 되는 책. 배포 권리를 확인한 책만 관리자가 켠다
+-- 앱에서 파일을 받아도 되는 책. 처음부터 열려 있고, 관리자가 책마다 끈다
 alter table ssam.books add column if not exists share boolean not null default false;
+-- 기본이 꺼짐이던 때의 책을 한 번만 모두 연다. 기본값이 켜짐으로 바뀐 뒤에는 돌지 않으므로 관리자가 끈 책은 그대로 꺼져 있다
+do $$ begin
+  if (select column_default from information_schema.columns where table_schema='ssam' and table_name='books' and column_name='share')='false' then
+    update ssam.books set share=true where not share;
+    alter table ssam.books alter column share set default true;
+  end if;
+end $$;
 create table if not exists ssam.covers(doc text primary key, book_id int not null, rank int not null, key text not null, status text not null default 'sending', note text not null default '', tried int not null default 0, at timestamptz not null default now());
 create index if not exists covers_book on ssam.covers(book_id,status);
 create sequence if not exists ssam.exam_seq;

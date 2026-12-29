@@ -81,10 +81,11 @@ const bare = shelf.items.slice(0, 3).map((i: any) => i[0]), filled = shelf.items
 await link(BASE, cmd.token, filled);
 const got = await a("GET", "/v1/shelf"); eq([got.s, got.o.books.length, got.o.items.length, got.o.items.some((i: any) => bare.includes(i[0]))], [200, new Set(shelf.items.slice(3).map((i: any) => i[1])).size, filled.length, false], "파일이 있는 것만 책방에");
 eq((await call("GET", "/v1/shelf", undefined, { authorization: "Bearer " + join.o.token, "if-none-match": got.r.headers.get("etag")! })).s, 304, "바뀐 것 없음");
-// 앱에서 파일 받기: 로그인, 그리고 관리자가 허용한 책만
+// 앱에서 파일 받기: 처음부터 열려 있고, 관리자가 끈 책만 막힌다
 const pick = got.o.items[0], file = "/v1/file?doc=" + pick[0];
-eq([pick[5], (await a("GET", file)).s], [0, 403], "처음에는 받기가 꺼져 있음"); eq((await a0("GET", file)).s, 403, "로그인 안 해도 허용 안 한 책은 못 받음");
+eq([pick[5], got.o.items.every((i: any) => i[5] === 1), (await a("GET", file)).s], [1, true, 200], "처음부터 모두 받을 수 있음");
 const owned = (await adm("GET", "/books?q=" + encodeURIComponent(got.o.books.find((x: any) => x[0] === pick[1])[1]))).o.rows.find((x: any) => x.id === pick[1]);
+eq((await adm("PUT", "/books/" + owned.id, { ...owned, share: false })).s, 200, "관리자가 끄기"); eq([(await a("GET", file)).s, (await a0("GET", file)).s, (await a("GET", "/v1/shelf")).o.items.find((x: any) => x[0] === pick[0])[5]], [403, 403, 0], "끈 책은 못 받음");
 eq((await adm("PUT", "/books/" + owned.id, { ...owned, share: true })).s, 200, "받기 허용");
 eq((await a("GET", "/v1/shelf")).o.items.find((x: any) => x[0] === pick[0])[5], 1, "앱에 받을 수 있다고 알림");
 eq((await a0("GET", "/v1/shelf")).o.items.length, filled.length, "책방은 로그인 없이"); eq((await a0("GET", file)).s, 200, "허용한 책은 로그인 없이"); eq((await a0("POST", "/v1/label", {})).s, 401, "이름표 제안은 로그인");
