@@ -97,11 +97,13 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     override suspend fun tap(node:UiNode)=hands.tap(node)
     override suspend fun touch(node:UiNode):Boolean {
         bar.hide();delay(150)
+        // The keyboard is put away and everything has to stand still, or the finger comes down on something else.
+        if(hands.keyboard()>0){hands.back();delay(700)}
         // A line under the big button is brought out first: a touch there would press the button instead.
         repeat(5){
             val s=hands.screen();val n=(s.nodes.firstOrNull{it.label==node.label&&it.id==node.id&&it.tap}?:s.nodes.firstOrNull{it.label==node.label&&it.tap})?:return false
             val r=hands.bounds(n);val over=hands.cover(n,s.nodes)
-            if(r!=null&&over==null)return hands.touch(n)
+            if(r!=null&&over==null){delay(350);if(hands.bounds(n)==r)return hands.touch(n);return@repeat}
             hands.nudge(over?.let{it.top-120f}?:9999f);delay(600)
         }
         return false

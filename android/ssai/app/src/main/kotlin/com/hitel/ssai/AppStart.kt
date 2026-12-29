@@ -264,15 +264,15 @@ object StartTalk {
     private val may=Regex("선택[)\\]）]|optional",RegexOption.IGNORE_CASE)
     /** The consents an app cannot do without, one line each. */
     fun required(s:Screen):List<UiNode> {
-        // Some pages have a box that only says "agree", and the words next to it, which open the text of the terms.
-        fun beside(i:Int)=if(must.containsMatchIn(s.nodes[i].label)||may.containsMatchIn(s.nodes[i].label))s.nodes[i].label
-            else s.nodes.drop(i+1).take(2).takeWhile{it.checked==null&&!it.edit}.joinToString(" "){it.label}
-        val boxes=s.nodes.withIndex().filter{(i,n)->n.checked!=null&&!n.edit&&n.label.length<90&&beside(i).let{must.containsMatchIn(it)&&!may.containsMatchIn(it)}}
-        val texts=boxes.map{squash(beside(it.index))}
-        // Where there are real boxes the words beside them only open the text.
-        val real=s.nodes.indices.any{s.nodes[it].checked!=null&&!s.nodes[it].edit&&!must.containsMatchIn(s.nodes[it].label)&&!may.containsMatchIn(s.nodes[it].label)&&beside(it).let{w->must.containsMatchIn(w)||may.containsMatchIn(w)}}
-        return s.nodes.withIndex().filter{(i,n)->if(n.checked!=null)boxes.any{it.index==i}&&n.checked!=true
-            else !real&& !n.edit&&n.tap&&n.label.length<90&&must.containsMatchIn(n.label)&&!may.containsMatchIn(n.label)&&texts.none{squash(n.label) in it}}.map{it.value}
+        // Some web pages do not tell whether a box is ticked, only that it is one.
+        fun box(n:UiNode)=!n.edit&&(n.checked!=null||n.cls==".CheckBox")
+        // Some have a box that only says "agree", and the words next to it, which open the text of the terms.
+        fun named(n:UiNode)=must.containsMatchIn(n.label)||may.containsMatchIn(n.label)
+        fun beside(i:Int)=if(named(s.nodes[i]))s.nodes[i].label else s.nodes.drop(i+1).take(2).takeWhile{!box(it)&&!it.edit}.joinToString(" "){it.label}
+        fun needed(w:String)=must.containsMatchIn(w)&&!may.containsMatchIn(w)
+        val apart=s.nodes.indices.any{box(s.nodes[it])&&!named(s.nodes[it])&&beside(it).let{w->must.containsMatchIn(w)||may.containsMatchIn(w)}}
+        return s.nodes.withIndex().filter{(i,n)->if(box(n))n.checked!=true&&n.label.length<90&&needed(beside(i))
+            else !apart&&!n.edit&&n.tap&&n.label.length<90&&needed(n.label)}.map{it.value}
     }
     /** Whether a button agrees to everything at once. */
     fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
@@ -318,17 +318,17 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     }
     /** Presses only the consents that are needed, further down the list as well. */
     private suspend fun required():Int {
-        val done=HashSet<String>()
+        var count=0;val done=HashSet<String>()
         for(page in 0..4){
             for(k in 0..14){
-                val n=StartTalk.required(stage.screen()).firstOrNull{it.id+AppTalk.squash(it.label) !in done}?:break
-                done+=n.id+AppTalk.squash(n.label)
+                val n=StartTalk.required(stage.screen()).firstOrNull{val k=it.id+AppTalk.squash(it.label);k !in done&&(it.checked!=null||k !in ticked)}?:break
+                val k=n.id+AppTalk.squash(n.label);done+=k;ticked+=k;count++
                 press(n)
             }
             if(!stage.scroll())break
             stage.pause(500)
         }
-        return done.size
+        return count
     }
     /** Asks once, then agrees for the owner. Null when nothing was chosen. */
     private suspend fun consent(s:Screen,whole:UiNode,say:String):Boolean? {
@@ -338,6 +338,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     }
 
     private val tried=HashSet<String>()
+    /** Boxes pressed that do not tell their state: a second press would take it back. */
+    private val ticked=HashSet<String>()
+    /** "Agree to all" buttons that have been dealt with, also when the page around them changes. */
+    private val settled=HashSet<String>()
     /** Does what needs no asking: a code that has come, and the details the owner has confirmed. True when something was done. */
     private suspend fun help(s:Screen):Boolean {
         stage.code()?.let{(digits,from)->
@@ -353,19 +357,20 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         }
         if(me==null||StartTalk.permission(s))return false
         val form=StartTalk.shape(s);val done=mutableListOf<String>()
+        var open=""
+        // Before anything is typed: the keyboard moves everything about.
+        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it))done+=t("통신사","phone company") else open=it.head}}
+        StartTalk.sex(s,me)?.let{if(tried.add("sex "+it.id+it.head)){if(press(it))done+=t("성별","sex")+" ‘"+it.head+"’" else open=it.head}}
+        if(open.isNotEmpty()){stage.tell(t("‘$open’은(는) 직접 눌러 주세요.","Please press “$open” yourself."));stage.pause(5000);return true}
         for((i,n) in s.nodes.filter{it.edit}.withIndex()){
             val f=StartTalk.field(s,n)
             if(StartTalk.full(n,f)||!tried.add("$form $i"))continue
             val v=StartTalk.known(s,n,me)?:continue
             if(stage.fill(n,v)){done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
         }
-        var open=""
-        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it))done+=t("통신사","phone company") else open=it.head}}
-        StartTalk.sex(s,me)?.let{if(tried.add("sex "+it.id+it.head)){if(press(it))done+=t("성별","sex") else open=it.head}}
-        if(open.isNotEmpty()){stage.tell(t("‘$open’은(는) 직접 눌러 주세요.","Please press “$open” yourself."));stage.pause(5000);return true}
         if(done.isEmpty())return false
-        trail+="채움 "+done.distinct().joinToString(",")
-        stage.tell(t(done.distinct().joinToString(", ")+" 칸을 채웠어요.","I filled in: "+done.distinct().joinToString(", ")+"."));stage.pause(1500)
+        trail+="채움 "+done.distinct().joinToString(","){it.substringBefore(" ‘")}
+        stage.tell(t(done.distinct().joinToString(", ")+" 칸을 채웠어요. 맞는지 보세요.","I filled in: "+done.distinct().joinToString(", ")+". Please check."));stage.pause(1500)
         return true
     }
 
@@ -471,11 +476,12 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.pause(400);continue
             }
             val form=StartTalk.shape(s)
-            val g=StartTalk.guess(s,ko,form in agreed)
+            val g=StartTalk.guess(s,ko,form in agreed||s.nodes.any{it.id+it.label in settled})
             if(g!=null){
                 if(g.go=="ask"&&g.key!=null){
                     trail+=g.name
                     val yes=consent(s,g.key,g.say)
+                    settled+=g.key.id+g.key.label
                     agreed=agreed+form;changed=stage.now()
                     if(yes==true){stage.pause(700);step="";agreed=agreed+StartTalk.shape(stage.screen())} else tell("약관 직접",g.other,null)
                 }

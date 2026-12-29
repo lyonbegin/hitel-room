@@ -160,6 +160,22 @@ class AppStartTest {
         assertEquals("됨",StartGuide(f,StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))).run().status)
         assertEquals(1 to 1,clicks to touches)
     }
+    @Test fun `web boxes that hide their state are pressed once`()=runBlocking {
+        fun b(l:String,id:String)=UiNode(++no,l,id,cls=".CheckBox",tap=true)
+        var clock=0L;val touched=mutableListOf<String>()
+        val page={screen("x",b("이용약관에 모두 동의합니다.","allAgree"),b("[필수] 만 15세 이상입니다.","chk0"),b("동의","chk1"),n("[필수] 서비스 이용약관 동의"+(if(touched.size>1)" 펼침" else ""),tap=true),b("동의","chk3"),n("[선택] 광고성 정보 수신 동의",tap=true),n("이름",edit=true,hint="이름"))}
+        var asked=0
+        val f=object:StartStage by Fake(emptyList()){
+            override suspend fun screen()=if(clock>90_000)screen("x",n("내 홈")) else page()
+            override suspend fun touch(node:UiNode):Boolean{touched+=node.id;return true}
+            override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?{asked++;return true}
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun scroll()=false
+            override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=""
+        }
+        StartGuide(f,StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))).run()
+        assertEquals(listOf("chk0","chk1"),touched);assertEquals(1,asked)
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})
