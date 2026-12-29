@@ -237,7 +237,11 @@ object StartTalk {
         val about=s.nodes.any{Regex("인증 ?번호|인증 ?코드|verification|code",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
         return when{about&&loose.size==size&&size>1->loose;own.isNotEmpty()->own.take(1);about&&loose.size==1->loose;else->emptyList()}
     }
-    private fun button(s:Screen,r:Regex)=s.nodes.filter{it.tap&&!it.edit&&r.matches(it.head.trim(' ','.','!'))}
+    private val taken=Regex("이미 ?(사용 ?중|사용되|가입된|가입되어|등록된|등록되어|존재)|already (in use|registered|exists|taken)",RegexOption.IGNORE_CASE)
+    /** What the app says when an address or a number belongs to an account already. */
+    fun taken(s:Screen):String? = s.nodes.firstOrNull{!it.edit&&it.label.length<80&&'?' !in it.label&&taken.containsMatchIn(it.label)}?.label
+    // A box to tick is never the button to go on with, whatever it says.
+    private fun button(s:Screen,r:Regex)=s.nodes.filter{it.tap&&!it.edit&&it.checked==null&&it.cls!=".CheckBox"&&it.cls!=".RadioButton"&&r.matches(it.head.trim(' ','.','!'))}
     /** A screen that is in no table, from what is on it. Null when that is not enough. */
     fun guess(s:Screen,ko:Boolean,agreed:Boolean):Step? {
         fun t(a:String,b:String)=if(ko)a else b
@@ -351,8 +355,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     private val ticked=HashSet<String>()
     /** "Agree to all" buttons that have been dealt with, also when the page around them changes. */
     private val settled=HashSet<String>()
+    private val warned=HashSet<String>()
     /** Does what needs no asking: a code that has come, and the details the owner has confirmed. True when something was done. */
-    private suspend fun help(s:Screen):Boolean {
+    private suspend fun help(s:Screen,agreed:Boolean):Boolean {
         stage.code()?.let{(digits,from)->
             val to=StartTalk.codeBoxes(s,digits.length)
             if(to.isNotEmpty()){
@@ -365,6 +370,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
         }
         if(me==null||StartTalk.permission(s))return false
+        // The terms come first where they are at the top: once something is typed they are out of sight.
+        if(StartTalk.guess(s,ko,agreed)?.let{it.go=="ask"&&it.key!=null}==true)return false
         val form=StartTalk.shape(s);val done=mutableListOf<String>()
         var open=""
         // Before anything is typed: the keyboard moves everything about.
@@ -389,7 +396,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
 
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var said=0L;var changed=start;var since=start
-        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
+        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var seen=false;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
         suspend fun tell(name:String,words:String,at:UiNode?){
             val now=stage.now()
@@ -405,7 +412,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val s=stage.screen()
             val sig=s.signature
             if(sig!=shape){shape=sig;changed=now;since=now}
+            if(s.app==table.pkg)seen=true
             if(s.app==StartTalk.OWN){
+                // It has not come up at all yet: it is opened again before the owner is bothered.
+                if(!seen&&reopened<3&&now-since>1500){reopened++;trail+="다시 열기";stage.move(SkillMove("app",text=table.pkg),table.pkg);stage.pause(4000);since=stage.now();continue}
                 if(now-since>1500&&step!="SSAI로 나옴"){step="SSAI로 나옴";trail+=step;stage.away(t(table.app+" 가입이 아직 끝나지 않았어요. 이어서 하려면 ‘돌아가기’를 누르세요.",table.app+" is not finished yet. Press Go back to go on."),table.pkg)}
                 stage.pause(600);continue
             }
@@ -428,9 +438,13 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val ad=if(s.app==table.pkg)StartTalk.advert(s) else null
             if(ad!=null&&(pressed["광고"]?:0)<6){
                 pressed["광고"]=(pressed["광고"]?:0)+1;trail+="광고 닫기";step="광고";frame=null
-                stage.tell(t("광고 창이에요. 제가 닫을게요.","This is an advertisement. I will close it."),ad);stage.pause(700);stage.tap(ad);stage.pause(1000);continue
+                stage.tell(t("광고 창이에요. 제가 닫을게요.","This is an advertisement. I will close it."),ad);stage.pause(700)
+                // Drawn by a web page it wants a finger; if one way does nothing the other is tried.
+                if((':' !in ad.id)==(pressed["광고"]!!%2==1))stage.touch(ad) else stage.tap(ad)
+                stage.pause(1000);continue
             }
-            if(help(s)){step="";frame=null;changed=stage.now();continue}
+            val form=StartTalk.shape(s);val dealt=form in agreed||s.nodes.any{it.id+it.label in settled}
+            if(help(s,dealt)){step="";frame=null;changed=stage.now();continue}
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
             // Something other than the first screen came up after the way in was taken.
             if(entered&&scene?.go!="done"&&s.app==table.pkg&&now-enteredAt>2500&&now-since>1200)went=true
@@ -490,8 +504,12 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 }
                 stage.pause(400);continue
             }
-            val form=StartTalk.shape(s)
-            val g=StartTalk.guess(s,ko,form in agreed||s.nodes.any{it.id+it.label in settled})
+            StartTalk.taken(s)?.takeIf{it !in warned&&now-since>900}?.let{
+                warned+=it;trail+="이미 가입됨"
+                stage.tell(t("‘"+it.take(40)+"’라고 나왔어요. 전에 가입하셨을 수 있어요. 전에 만든 계정으로 로그인하거나, 그 칸을 다른 것으로 바꿔 주세요.","The app says “"+it.take(40)+"”. You may have an account already: log in with it, or change that box."))
+                stage.pause(9000);step="";changed=stage.now()
+            }
+            val g=StartTalk.guess(s,ko,dealt)
             if(g!=null){
                 if(g.go=="ask"&&g.key!=null){
                     trail+=g.name

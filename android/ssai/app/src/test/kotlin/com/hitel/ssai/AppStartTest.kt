@@ -184,6 +184,19 @@ class AppStartTest {
         assertEquals("됨",StartGuide(with,t).run().status);assertEquals(listOf("카카오로 시작하기"),f.tapped);assertTrue(f.asked.isEmpty())
         val g=Fake(pages);StartGuide(g,t).run();assertEquals(1,g.asked.size)
     }
+    @Test fun `a box to tick is not the button to go on, and an address in use is told`() {
+        val s=screen("x",UiNode(++no,"동의","chk5",cls=".CheckBox",tap=true),n("[선택] 광고성 정보 수신 동의",tap=true),n("a@b.c",edit=true,filled=true,hint="이메일"),n("이미 사용중인 이메일입니다."),n("가입하기",tap=true))
+        assertEquals("가입하기",StartTalk.guess(s,true,true)!!.at!!.label);assertEquals("이미 사용중인 이메일입니다.",StartTalk.taken(s))
+        assertNull(StartTalk.taken(screen("x",n("이미 가입하셨나요? 로그인",tap=true))))
+    }
+    @Test fun `an app that did not come up is opened again`()=runBlocking {
+        var opened=0;val home=screen("x",n("내 홈"))
+        val f=object:StartStage by Fake(listOf(home)){
+            override suspend fun screen()=if(opened<2)screen(StartTalk.OWN) else home
+            override suspend fun move(m:SkillMove,pkg:String):Boolean{if(m.go=="app")opened++;return true}
+        }
+        assertEquals("됨",StartGuide(f,StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))).run().status);assertEquals(2,opened)
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})
