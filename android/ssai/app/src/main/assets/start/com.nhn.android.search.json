@@ -5,8 +5,12 @@
  "join": "로그인하지 않아도 검색은 됩니다. 네이버 아이디가 필요합니다. 처음이면 회원가입에서 아이디, 비밀번호, 이름, 생년월일, 휴대전화 번호를 넣고 문자로 온 번호로 확인합니다.",
  "enter": [
   {
-   "go": "link",
-   "text": "naversearchapp://nidlogin"
+   "go": "tap",
+   "id": "slideMenuView"
+  },
+  {
+   "go": "tap",
+   "id": "profileLayout"
   }
  ],
  "refuse": true,

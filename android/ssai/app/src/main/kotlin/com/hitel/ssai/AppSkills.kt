@@ -17,7 +17,9 @@ data class UiNode(val n:Int,val label:String="",val id:String="",val cls:String=
     val tap:Boolean=false,val edit:Boolean=false,val scroll:Boolean=false,val checked:Boolean?=null,val secret:Boolean=false,
     val focused:Boolean=false,val depth:Int=0,val own:Boolean=true,
     /** For a box: whether something has been typed into it, and what it says when it is empty. */
-    val filled:Boolean=false,val hint:String="") {
+    val filled:Boolean=false,val hint:String="",
+    /** A consent known to be required, though what can be read does not say so. */
+    val must:Boolean=false) {
     /** The first line: the name of a menu entry, without the description under it, which may change. */
     val head get()=label.trim().substringBefore('\n').trim()
 }

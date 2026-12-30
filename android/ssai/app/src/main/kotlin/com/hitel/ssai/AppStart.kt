@@ -37,6 +37,8 @@ data class StartTable(val app:String="",@SerializedName("package") val pkg:Strin
     val stacked:Boolean=false,
     /** The permissions this app asks for at the start are not needed to sign up: its windows are left without an answer. */
     val refuse:Boolean=false,
+    /** Terms that are marked required on the screen, where the app leaves that mark out of what can be read. */
+    val must:List<String>?=null,
     @SerializedName("in") val inside:List<StartKey> = emptyList(),
     val scenes:List<StartScene> = emptyList())
 
@@ -370,13 +372,19 @@ object StartTalk {
         fun named(n:UiNode)=must.containsMatchIn(n.label)||may.containsMatchIn(n.label)
         // A box with a name of its own ("agree to all ...") is judged by that, not by the line after it.
         fun beside(i:Int)=if(named(s.nodes[i])||s.nodes[i].label.trim().length>8)s.nodes[i].label else s.nodes.drop(i+1).take(2).takeWhile{!box(it)&&!it.edit}.joinToString(" "){it.label}
+        s.nodes.filter{it.must}.takeIf{it.isNotEmpty()}?.let{own->return own.filter{it.checked!=true}}
         fun needed(w:String)=!all.containsMatchIn(w.trim().take(16))&&must.containsMatchIn(w)&&!may.containsMatchIn(w)
         val apart=s.nodes.indices.any{box(s.nodes[it])&&!named(s.nodes[it])&&beside(it).let{w->must.containsMatchIn(w)||may.containsMatchIn(w)}}
         return s.nodes.withIndex().filter{(i,n)->if(box(n))n.checked!=true&&n.label.length<90&&needed(beside(i))
             else !apart&&!n.edit&&n.tap&&n.label.length<90&&needed(n.label)}.map{it.value}
     }
     /** A page of terms, whatever has been ticked on it. */
-    fun terms(s:Screen)=s.nodes.any{!it.edit&&must.containsMatchIn(it.label)&&(it.tap||it.checked!=null)}
+    fun terms(s:Screen)=s.nodes.any{it.must||!it.edit&&must.containsMatchIn(it.label)&&(it.tap||it.checked!=null)}
+    /** Marks the terms that the table knows to be required. */
+    fun marked(s:Screen,t:StartTable):Screen {
+        val names=t.must?.map(::squash)?:return s
+        return if(s.nodes.none{squash(it.label) in names})s else s.copy(nodes=s.nodes.map{if((it.cls==".CheckBox"||it.checked!=null)&&squash(it.label) in names)it.copy(must=true) else it})
+    }
     /** Whether a button agrees to everything at once. */
     fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
     private val hush=Regex("(다시|그만|안) ?보(지|기)|보지 ?않(기|음)|오늘 ?(하루|은) ?|\\d+ ?일(간| ?동안)|don.t show again",RegexOption.IGNORE_CASE)
@@ -404,8 +412,9 @@ object StartTalk {
 }
 
 /** Leads the owner through. It does not follow a fixed order: whatever screen comes up is looked up and dealt with. */
-class StartGuide(private val stage:StartStage,private val table:StartTable,private var account:String="",private val ko:Boolean=true,private val helper:StartHelper?=null,
+class StartGuide(phone:StartStage,private val table:StartTable,private var account:String="",private val ko:Boolean=true,private val helper:StartHelper?=null,
     private val limitMs:Long=40*60_000L,private val quietMs:Long=8*60_000L,private val me:MyInfo?=null) {
+    private val stage=object:StartStage by phone{override suspend fun screen()=StartTalk.marked(phone.screen(),table)}
     private val trail=mutableListOf<String>()
     private fun t(a:String,b:String)=if(ko||b.isBlank())a else b
     private fun end(status:String,text:String,at:String="")=StartResult(status,text,at=at,trail=trail.toList())

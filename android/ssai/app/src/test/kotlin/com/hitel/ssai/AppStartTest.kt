@@ -264,6 +264,22 @@ val f=Fake(listOf(home));var reads=0;var back=0
             StartGuide(f,t,me=sure).run();assertEquals(name,if(name=="네이버")3 else 0,moved)
         }
     }
+    @Test fun `terms marked required only to the eye are ticked and advertising is not`()=runBlocking {
+        val t=table("쿠팡");fun box(a:String)=n(a,tap=true).copy(cls=".CheckBox")
+        val page=screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),box("모두 동의"),n("*선택 정보 포함"),box("만 14세 이상입니다"),box("쿠팡 이용약관 동의"),n("약관 대화상자 열기",tap=true),box("전자금융거래 이용약관 동의"),box("개인정보 제3자 제공 동의"),
+            box("쿠팡페이 개인(신용)정보 제3자 제공 동의"),box("마케팅 목적의 개인정보 수집 및 이용 동의"),box("광고성 정보 수신 동의"),box("이메일"),box("SMS, SNS (카카오톡)"),box("앱 푸시"),n("다음",tap=true))
+        val tapped=mutableListOf<String>();var clock=0L
+        val f=object:StartStage by Fake(emptyList()){
+            override suspend fun screen()=if("다음" in tapped)screen(t.pkg,n("주문목록",tap=true),n("w:gnb_item_home",tap=true),n("w:gnb_item_mycoupang",tap=true)) else page
+            override suspend fun tap(node:UiNode):Boolean{tapped+=node.label;return true}
+            override suspend fun touch(node:UiNode)=tap(node)
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun move(m:SkillMove,pkg:String)=true
+            override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=if(clock>200_000)"끝" else ""
+        }
+        StartGuide(f,t,me=sure).run()
+        assertEquals(t.must!!+"다음",tapped)
+    }
     @Test fun `a table in the folder takes the place of the one inside`() {
         val dir=java.nio.file.Files.createTempDirectory("start").toFile();val was=files.map{it.readText()}
         try{
