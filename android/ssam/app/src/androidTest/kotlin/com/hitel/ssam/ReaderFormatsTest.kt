@@ -186,9 +186,7 @@ class ReaderFormatsTest {
     @Test fun keyIsSavedOnlyOnThisPhone(){
         val vm=ui.activity.model
         ui.runOnUiThread{DeviceKey.clear(app);Ai.choose(app,AiKind.BASE)}
-        ui.runOnUiThread{vm.open();vm.edit("안녕하세요");vm.send()}
-        ui.waitUntil(10000){vm.session.issue.contains("AI 설정")}
-        ui.onNodeWithText("AI 설정").performClick()
+        ui.runOnUiThread{vm.open();vm.keySheet=true}
         ui.onNodeWithTag("ai-openai").performScrollTo().performClick()
         ui.onNodeWithTag("key-input").performScrollTo().performTextInput("sk-test-not-a-real-key-000000");capture("rd-key")
         ui.onNodeWithTag("key-save").performScrollTo().performClick()

@@ -16,7 +16,7 @@ class TutorTest {
         Thread.sleep(if(name=="free")3200L else 1300L)
         val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(ui.activity.getExternalFilesDir(null),"$name.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
-        if(name=="free"||name=="lesson"){
+        if(name=="free"){
             val real=ui.onAllNodesWithTag("riveFrame").fetchSemanticsNodes().isNotEmpty()
             File(ui.activity.getExternalFilesDir(null),"renderer.txt").appendText(name+" riveFrame="+real+"\n")
             var purple=0

@@ -45,8 +45,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun leaveBook(){if(!window)reader.close();navigate(reader.from)}
     fun openChat(){if(lessonKey.isEmpty())reader.close();navigate(Screen.Tutor)}
     /** 마을 위에 덮인 화면(MoPages)의 이름과, 크게 보고 있는 마을 */
-    var moTrace="";private var mo_ by mutableStateOf("")
-    var mo get()=mo_;set(v){if(v.isEmpty()&&mo_.isNotEmpty())moTrace=Throwable(mo_).stackTraceToString().take(1800);mo_=v}
+    var mo by mutableStateOf("")
     var visit by mutableStateOf("")
     /** 친구를 부를 마을 */
     var teamFor=""

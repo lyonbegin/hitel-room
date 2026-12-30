@@ -105,9 +105,9 @@ private fun DrawScope.side(left:Boolean,c:Color=Color.White){val w=2.dp.toPx();v
 @Composable internal fun Up(label:String,tag:String,on:Boolean=true,go:()->Unit)=Row(Modifier.heightIn(min=56.dp).alpha(if(on)1f else .55f).clip(CircleShape).clickable(enabled=on,onClick=go).testTag(tag).padding(start=6.dp,end=18.dp),verticalAlignment=Alignment.CenterVertically){
     Canvas(Modifier.size(42.dp)){drawCircle(Color(0x33000000));drawCircle(Color.White,size.width/2-1.dp.toPx(),style=Stroke(1.6.dp.toPx()));arc(Color.White,true)};Wh(label,19,Modifier.padding(start=12.dp),bold=true,lines=1)}
 @Composable private fun Dots(n:Int,at:Int)=Row(Modifier.padding(vertical=8.dp).semantics{contentDescription="$n 가운데 ${at+1}"},horizontalArrangement=Arrangement.spacedBy(6.dp)){
-    val from=(at-6).coerceIn(0,(n-13).coerceAtLeast(0));for(i in from until minOf(n,from+13))Canvas(Modifier.size(9.dp)){val p=Path().apply{moveTo(size.width/2,0f);lineTo(size.width,size.height/2);lineTo(size.width/2,size.height);lineTo(0f,size.height/2);close()};if(i==at)drawPath(p,Color.White) else drawPath(p,Color(0xBFFFFFFF),style=Stroke(1.dp.toPx()))}}
+    val from=(at-6).coerceIn(0,(n-13).coerceAtLeast(0));for(i in from until minOf(n,from+13))Canvas(Modifier.size(9.dp)){val p=Path().apply{moveTo(size.width/2,0f);lineTo(size.width,size.height/2);lineTo(size.width/2,size.height);lineTo(0f,size.height/2);this.close()};if(i==at)drawPath(p,Color.White) else drawPath(p,Color(0xBFFFFFFF),style=Stroke(1.dp.toPx()))}}
 /** 별점처럼 보이는 마름모 다섯 칸 */
-@Composable private fun Rate(name:String,n:Int)=Column(Modifier.semantics(true){contentDescription="$name 5점 가운데 ${n}점"},horizontalAlignment=Alignment.CenterHorizontally){Wh(name,15);Row(Modifier.padding(top=3.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){repeat(5){i->Canvas(Modifier.size(11.dp)){val p=Path().apply{moveTo(size.width/2,0f);lineTo(size.width,size.height/2);lineTo(size.width/2,size.height);lineTo(0f,size.height/2);close()};if(i<n)drawPath(p,Color.White) else drawPath(p,Color.White,style=Stroke(1.dp.toPx()))}}}}
+@Composable private fun Rate(name:String,n:Int)=Column(Modifier.semantics(true){contentDescription="$name 5점 가운데 ${n}점"},horizontalAlignment=Alignment.CenterHorizontally){Wh(name,15);Row(Modifier.padding(top=3.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){repeat(5){i->Canvas(Modifier.size(11.dp)){val p=Path().apply{moveTo(size.width/2,0f);lineTo(size.width,size.height/2);lineTo(size.width/2,size.height);lineTo(0f,size.height/2);this.close()};if(i<n)drawPath(p,Color.White) else drawPath(p,Color.White,style=Stroke(1.dp.toPx()))}}}}
 
 /** 말로 고르는 줄. 더하기는 사진, 마이크는 말하기, 오른쪽 동그라미는 보내기(비어 있으면 쌤과 대화) */
 @Composable internal fun SayBar(vm:TutorModel,hint:String,say:(String)->Unit){
@@ -131,13 +131,13 @@ private fun DrawScope.side(left:Boolean,c:Color=Color.White){val w=2.dp.toPx();v
 internal class Glance(val name:String,val now:String,val go:()->Unit)
 internal class Item(val title:String,val sub:String="",val tag:String="",val on:Boolean=false,val go:()->Unit)
 
-@Composable internal fun ScenePage(vm:TutorModel,pic:String,ask:String,tag:String,crumb:String,back:()->Unit,close:()->Unit,hint:String,say:(String)->Unit=vm::sayPick,move:((Int)->Unit)?=null,steps:List<Glance> = emptyList(),items:List<Item> = emptyList(),
+@Composable internal fun ScenePage(vm:TutorModel,pic:String,ask:String,tag:String,crumb:String,back:()->Unit,close:()->Unit,hint:String,say:(String)->Unit=vm::sayPick,move:((Int)->Unit)?=null,steps:List<Glance> = emptyList(),items:List<Item> = emptyList(),lift:Float=0f,
     stage:@Composable BoxWithConstraintsScope.()->Unit={},body:@Composable ColumnScope.()->Unit){
     var wide by remember{mutableStateOf(false)};val deep by animateColorAsState(deepOf(pic),tween(500),label="deep")
     BackHandler{if(wide)wide=false else back()}
     val slip=with(LocalDensity.current){44.dp.toPx()};val turn by rememberUpdatedState(move)
     Box(Modifier.fillMaxSize().background(deep).pointerInput(Unit){var x=0f;var done=false;detectHorizontalDragGestures(onDragStart={x=0f;done=false}){_,k->x+=k;if(!done&&abs(x)>slip){done=true;turn?.invoke(if(x<0)1 else -1)}}}.testTag(tag)){
-        Crossfade(pic,animationSpec=tween(520),label="scene"){Scenery(it)}
+        Crossfade(pic,Modifier.fillMaxSize().graphicsLayer{translationY=-lift*size.height},animationSpec=tween(520),label="scene"){Scenery(it)}
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to deep.copy(alpha=.62f),.2f to deep.copy(alpha=0f),.46f to deep.copy(alpha=0f),.66f to deep.copy(alpha=.74f),.82f to deep.copy(alpha=.95f),1f to deep)))
         BoxWithConstraints(Modifier.fillMaxSize()){stage()}
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),horizontalAlignment=Alignment.CenterHorizontally){
@@ -151,7 +151,7 @@ internal class Item(val title:String,val sub:String="",val tag:String="",val on:
             }
         }
         if(items.isNotEmpty())Column(Modifier.align(Alignment.CenterEnd).offset(y=(-10).dp).clip(RoundedCornerShape(topStart=18.dp,bottomStart=18.dp)).background(deep.copy(alpha=.6f)).border(1.dp,Color(0x80FFFFFF),RoundedCornerShape(topStart=18.dp,bottomStart=18.dp)).clickable{wide=true}.testTag("glance").semantics{contentDescription="한눈에 고르기"}.padding(horizontal=10.dp,vertical=13.dp),horizontalAlignment=Alignment.CenterHorizontally){
-            Canvas(Modifier.size(22.dp,18.dp)){for(i in 0..2){val y=size.height*(.14f+i*.36f);val r=size.height*.11f;drawPath(Path().apply{moveTo(r*1.4f,y-r*1.3f);lineTo(r*2.8f,y);lineTo(r*1.4f,y+r*1.3f);lineTo(0f,y);close()},Color.White);drawLine(Color.White,Offset(size.width*.42f,y),Offset(size.width,y),1.6.dp.toPx(),StrokeCap.Round)}};Wh("한눈에",13,Modifier.padding(top=5.dp),bold=true)}
+            Canvas(Modifier.size(22.dp,18.dp)){for(i in 0..2){val y=size.height*(.14f+i*.36f);val r=size.height*.11f;drawPath(Path().apply{moveTo(r*1.4f,y-r*1.3f);lineTo(r*2.8f,y);lineTo(r*1.4f,y+r*1.3f);lineTo(0f,y);this.close()},Color.White);drawLine(Color.White,Offset(size.width*.42f,y),Offset(size.width,y),1.6.dp.toPx(),StrokeCap.Round)}};Wh("한눈에",13,Modifier.padding(top=5.dp),bold=true)}
         AnimatedVisibility(wide,enter=slideInHorizontally{it}+fadeIn(),exit=slideOutHorizontally{it}+fadeOut()){
             Row(Modifier.fillMaxSize()){
                 Box(Modifier.weight(.17f).fillMaxHeight().background(deep.copy(alpha=.35f)).clickable{wide=false}.testTag("glance-close").semantics{contentDescription="닫기"})
@@ -169,7 +169,7 @@ internal class Item(val title:String,val sub:String="",val tag:String="",val on:
 @Composable internal fun Turner(n:Int,at:Int,title:String,sub:String,move:(Int)->Unit,dots:Boolean=true,extra:@Composable ()->Unit={}){
     Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled=n>1){move(-1)}.alpha(if(n>1)1f else 0f).testTag("prev").semantics{contentDescription="앞의 것"},contentAlignment=Alignment.Center){Canvas(Modifier.size(44.dp)){side(true)}}
-        AnimatedContent(Triple(at,title,sub),Modifier.weight(1f),transitionSpec={(slideInHorizontally{(it*.35f).toInt()*(if(targetState.first>=initialState.first)1 else -1)}+fadeIn()) togetherWith fadeOut(tween(120)) using SizeTransform(false)},label="name"){(_,t,s)->Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Wh(t,if(t.length>16)23 else if(t.length>10)27 else 32,bold=true,lines=2,modifier=Modifier.testTag("pick-title"));if(s.isNotEmpty())Wh(s,17,Modifier.padding(top=2.dp),lines=3)}}
+        AnimatedContent(Triple(at,title,sub),Modifier.weight(1f),transitionSpec={(slideInHorizontally{(it*.35f).toInt()*(if(targetState.first>=initialState.first)1 else -1)}+fadeIn()) togetherWith fadeOut(tween(120)) using SizeTransform(false)},label="name"){(_,t,s)->Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Wh(t,if(t.length>16)23 else if(t.length>10)27 else 32,bold=true,lines=2,modifier=Modifier.testTag("pick-title"));if(s.isNotEmpty())Wh(s,16,Modifier.padding(top=2.dp),lines=3)}}
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled=n>1){move(1)}.alpha(if(n>1)1f else 0f).testTag("turn").semantics{contentDescription="다음 것"},contentAlignment=Alignment.Center){Canvas(Modifier.size(44.dp)){side(false)}}
     }
     extra();if(dots&&n>1)Dots(n,at)
@@ -299,7 +299,7 @@ private fun coachIn(t:String,l:List<Coach>)=when{Regex("다정|친절|천천히|
     var pick by androidx.compose.runtime.saveable.rememberSaveable(book){mutableStateOf(if(b.from=="exam")"exam" else "concept")}
     val list=coachesFor(subject);val i=list.indexOfFirst{it.id==pick}.coerceAtLeast(0);val c=list[i];val w=whoOf(c);val mv={v:Int->pick=list[(i+v+list.size)%list.size].id}
     ScenePage(vm,"stage","누구랑 할까?","coach",shortName(b.title),close,close,"다정한 쌤이 좋아",say={t->val s=subjectList.find{it in t};if(s!=null)subject=s else{val k=coachIn(t,list);if(k!=null)pick=list[k].id else vm.sayPick(t)}},move=mv,
-        items=list.map{x->Item("${whoOf(x).name}, ${x.name}",x.line,"glance-c${x.id}",x==c){pick=x.id}}+subjectList.filter{it!=subject}.map{x->Item("과목을 ${x}으로","지금은 $subject"){subject=x}},stage={Figure(faceOf(c),.5f,.65f,if(faceOf(c)==2).33f else .285f)}){
+        items=list.map{x->Item("${whoOf(x).name}, ${x.name}",x.line,"glance-c${x.id}",x==c){pick=x.id}}+subjectList.filter{it!=subject}.map{x->Item("과목을 ${x}으로","지금은 $subject"){subject=x}},lift=.055f,stage={Figure(faceOf(c),.5f,.592f,if(faceOf(c)==2).33f else .285f)}){
         Turner(list.size,i,w.name,c.line,mv,dots=false){Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=9.dp),horizontalArrangement=Arrangement.SpaceEvenly){Rate("빠르기",w.fast);Rate("꼼꼼함",w.close);Rate("다정함",w.warm)}}
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),horizontalArrangement=Arrangement.SpaceEvenly){list.forEach{x->Box(Modifier.size(48.dp).clip(CircleShape).clickable{pick=x.id}.testTag("coach-${x.id}").semantics{contentDescription=x.name;selected=x==c},contentAlignment=Alignment.Center){Box(Modifier.size(42.dp).clip(CircleShape).background(if(x==c)Color(0x66FFFFFF) else Color(0x26FFFFFF)).then(if(x==c)Modifier.border(1.6.dp,Color.White,CircleShape) else Modifier).padding(5.dp)){WhoPic(faceOf(x),Modifier.fillMaxSize())}}}}
         Up("이 쌤 만나기","coach-go"){vm.makeSubject=subject;vm.mo="meet:${b.id}|${c.id}"}
