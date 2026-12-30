@@ -1,9 +1,5 @@
 package com.hitel.ssam
 
-/** 시험하는 동안 로그인을 권하는 단추와 메뉴를 감춘다. 다시 켜려면 true로 바꾼다 */
-internal const val LOGIN=false
-internal const val LATER="친구와 함께 하기는 아직 준비 중이에요."
-
 // 로그인, 가입, 로그아웃, 비밀번호, 탈퇴, 공지와 문의, 버전 안내
 import android.content.Intent
 import android.net.Uri
@@ -23,6 +19,10 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.*
+
+/** 시험하는 동안 로그인을 권하는 단추와 메뉴를 감춘다. 다시 켜려면 true로 바꾼다 */
+internal const val LOGIN=false
+internal const val LATER="친구와 함께 하기는 아직 준비 중이에요."
 
 private val wrong=Color(0xFFB3261E)
 private fun why(e:Exception)=when(e){is CloudError->e.message.orEmpty();is IOException->"인터넷 연결을 확인해 주세요.";else->"잠깐 문제가 생겼어요. 다시 시도해 주세요."}

@@ -183,11 +183,11 @@ fun shortName(title:String):String{
     val vague=first.length<2||Regex("(초|중|고)?(등|학)?\\d?|중학|고등").matches(first)||first in subjects9
     return (if(vague&&second!=null)"$first $second" else first).take(10)
 }
-private fun gradeOf(title:String)=Regex("(초|중|고)(?:등|학교|학)?\\s*(?:수학|영어|국어|과학|사회|역사)?\\s*(\\d)").find(title)?.let{it.groupValues[1]+it.groupValues[2]}
+private fun gradeMark(title:String)=Regex("(초|중|고)(?:등|학교|학)?\\s*(?:수학|영어|국어|과학|사회|역사)?\\s*(\\d)").find(title)?.let{it.groupValues[1]+it.groupValues[2]}
 fun shortNames(all:List<Pair<String,String>>):Map<String,String>{
     val short=all.associate{(id,t)->id to shortName(t)}.toMutableMap()
     for((_,same) in all.groupBy{short.getValue(it.first)}.filter{it.value.size>1}){
-        val marks=same.map{(_,t)->listOf(gradeOf(t),subjects9.find{it in t},t.takeLast(4).trim())}
+        val marks=same.map{(_,t)->listOf(gradeMark(t),subjects9.find{it in t},t.takeLast(4).trim())}
         val k=(0..2).firstOrNull{i->marks.all{it[i]!=null}&&marks.map{it[i]}.distinct().size==marks.size}
         same.forEachIndexed{i,(id,_)->short[id]=short.getValue(id)+" "+(k?.let{marks[i][it]}?:"${i+1}")}
     }
