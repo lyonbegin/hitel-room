@@ -242,6 +242,8 @@ object StartTalk {
         val f=s.nodes.filter{it.edit}.map{field(s,it)}
         return Field.PHONE in f&&(Field.RRN in f||Field.BIRTH in f)&&s.nodes.none{n->!n.edit&&(MyInfo.carriers.any{squash(it)==squash(n.head)}||company.matches(n.head.trim())||"통신사" in n.label)}
     }
+    /** The way in with nothing but the mobile number, where KakaoTalk does not get through. */
+    fun byPhone(s:Screen)=s.nodes.firstOrNull{it.tap&&!it.edit&&it.head.length<24&&Regex("(휴대폰|휴대전화|핸드폰|전화)( ?번호)?(로|으로) .*(가입|시작|계속)|(sign ?up|continue|start) with (phone|mobile).*",RegexOption.IGNORE_CASE).matches(it.head.trim())}
     private val company=words("(이동)?통신사( ?(를|을))?( ?선택(하기|해 ?주세요|하세요)?)?")
     private val refused=Regex("(정보|이름|명의|번호|생년월일).{0,12}(일치하지 ?않|다릅니다|맞지 ?않)|do(es)? not match",RegexOption.IGNORE_CASE)
     /** The check of who the owner is did not go through. */
@@ -297,7 +299,7 @@ object StartTalk {
         if(agree!=null&&!agreed)return Step("약관","ask",t("약관이 나왔어요. ‘필수’라고 적힌 것만 동의하면 쓸 수 있어요. 모두 동의하면 빠르지만 광고 소식도 올 수 있어요. 모두 동의할까요?","These are the terms. Only the ones marked required are needed. Agreeing to all is quicker but may bring advertising. Agree to all?"),agree,
             t("‘필수’라고 적힌 것을 하나씩 누른 뒤, 아래 단추를 누르세요.","Press each one marked required, then the button below."),agree)
         val go=button(s,next).lastOrNull()
-        if(boxes.any{it.second==Field.PHONE}&&boxes.none{it.second==Field.CODE})button(s,send).firstOrNull()?.let{return Step("번호 받기","wait",t("‘"+it.head+"’을(를) 누르면 문자로 숫자가 와요.","Press “"+it.head+"” to get the code by text."),it)}
+        if(boxes.any{it.second==Field.PHONE||it.second==Field.EMAIL}&&boxes.none{it.second==Field.CODE})button(s,send).firstOrNull()?.let{return Step("번호 받기","wait",t("‘"+it.head+"’을(를) 누르면 문자로 숫자가 와요.","Press “"+it.head+"” to get the code by text."),it)}
         if(boxes.isNotEmpty()||agree!=null||s.nodes.any{it.checked!=null&&all.containsMatchIn(it.label)})
             return if(go!=null)Step("단추 "+go.head,"wait",t("다 됐으면 ‘"+go.head+"’을 누르세요.","When it is all filled in, press “"+go.head+"”."),go) else null
         // Kakao says first what the app wants to know; the consent comes on the page after it.
@@ -403,6 +405,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     /** The check failed with what is on the form: it is not sent again until something is different. Five failures lock it. */
     private var failed=false
     private var halves=0
+    /** KakaoTalk did not get through, so the mobile number is used. */
+    private var phone=false
     /** The button that led to the page now open, when that page is a web page. */
     private var led=""
     private var redone=0
@@ -552,6 +556,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.pause(500);continue
             }
             if(entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}&&now-since>1500)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
+            if(phone&&s.app==table.pkg)StartTalk.byPhone(s)?.let{b->
+                if((pressed["번호로 "+form]?:0)<2&&now-since>900){pressed["번호로 "+form]=(pressed["번호로 "+form]?:0)+1;trail+="번호로 가입";stage.tell(t("휴대폰 번호로 가입할게요.","I will sign up with the mobile number."),b);stage.pause(900);press(b);load(s,"");stage.pause(6000);changed=stage.now();continue}}
             if(scene!=null){
                 if(scene.old!=null&&scene.key!=null&&account.isEmpty()){
                     // Without asking: if there is an account already, the app will say so.
@@ -570,13 +576,13 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                         stage.tell(say,at,true);stage.pause(900);stage.tap(at);stage.pause(1200)
                     }
                     // Asked once only: pressing "agree to all" a second time would take it back.
-                    scene.go=="ask"&&at!=null&&tries==0&&scene.name !in own->{
+                    scene.go=="ask"&&at!=null&&(tries==0||auto&&tries<3&&!StartTalk.whole(at)&&now-since>5000)&&scene.name !in own->{
                         trail+=scene.name
                         val terms=StartTalk.whole(at)
                         // Whoever has KakaoTalk signs up with it: that is not a question.
                         val kakao=!terms&&"카카오" in scene.say&&stage.installed("com.kakao.talk")
                         val yes=if(terms)consent(s,at,say) else if(kakao){stage.tell(t("카카오톡으로 진행할게요.","I will go on with KakaoTalk."),at,true);stage.pause(1200);true} else if(auto&&!terms){stage.tell(t("제가 누를게요.","I will press it."),at,true);stage.pause(1200);true} else stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
-                        if(yes==true){pressed[scene.name]=1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
+                        if(yes==true){pressed[scene.name]=tries+1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
                         changed=stage.now()
                     }
                     on?.at!=null&&goOn.matches(on.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
@@ -599,6 +605,12 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 if(auto)s.nodes.lastOrNull{it.tap&&it.head.trim()=="확인"}?.let{press(it);stage.pause(900)}
                 ;step="";changed=stage.now()
             }
+            // The address belongs to another Kakao account. The app itself often takes a mobile number as well.
+            if(auto&&!phone&&s.app=="com.kakao.talk"&&StartTalk.taken(s)!=null&&now-since>900){
+                phone=true;trail+="카카오 대신 번호로";stage.tell(t("이 이메일은 다른 카카오계정에서 쓰고 있어요. 휴대폰 번호로 가입할게요.","That address belongs to another Kakao account. I will use the mobile number."));stage.pause(1500)
+                for(k in 0..6){if(stage.screen().app==table.pkg)break;stage.move(SkillMove("back"),table.pkg);stage.pause(1500)}
+                step="";changed=stage.now();continue
+            }
             StartTalk.taken(s)?.takeIf{it !in warned&&now-since>900}?.let{
                 warned+=it;trail+="이미 가입됨";if(auto)account="old"
                 stage.tell(t("‘"+it.take(40)+"’라고 나왔어요. 전에 가입하셨을 수 있어요. 전에 만든 계정으로 로그인하거나, 그 칸을 다른 것으로 바꿔 주세요.","The app says “"+it.take(40)+"”. You may have an account already: log in with it, or change that box."))
@@ -615,7 +627,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 }
                 // Nothing is decided here: something that can be left for later, or a code sent to the owner's own confirmed number.
                 else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name=="이어 가기"||goOn.matches(g.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&ready(s)&&me!=null&&me.phone.isNotEmpty()&&
-                        s.nodes.any{it.edit&&StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone})){
+                        s.nodes.any{it.edit&&(StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone||StartTalk.field(s,it)==StartTalk.Field.EMAIL&&me.email.isNotEmpty()&&it.label.trim()==me.email)})){
                     pressed[g.name+form]=1;trail+=g.name;step="";frame=null
                     stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name=="이어 가기")t("다음으로 갈게요.","I will go on.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
                     stage.pause(1100);press(g.at);load(s,g.name+form);acted=stage.now();changed=stage.now();stage.pause(900)

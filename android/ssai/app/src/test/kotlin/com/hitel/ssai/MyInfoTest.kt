@@ -128,6 +128,23 @@ class MyInfoTest {
         }
         assertEquals("됨",StartGuide(stage,t,me=me).run().status);assertEquals(1 to 2,backs to goes)
     }
+    @Test fun `an address of another Kakao account leads to the mobile number`()=runBlocking {
+        val k=StartKey(labels=listOf("카카오로 회원가입"))
+        val t=StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done"),StartScene("카카오로 시작",listOf(k),"ask",say="카카오로 시작할까요?",key=k)))
+        var clock=0L;var at=0;val hit=mutableListOf<String>()
+        val stage=object:StartStage {
+            override suspend fun screen()=when{at==2||clock>300_000->Screen("x",listOf(UiNode(1,"내 홈")));at==1->Screen("com.kakao.talk",listOf(UiNode(1,"a.b@c.kr",edit=true,filled=true,hint="이메일 입력"),UiNode(2,"이미 카카오계정에 사용 중인 이메일입니다."),UiNode(3,"인증요청",tap=true)));else->Screen("x",listOf(UiNode(1,"카카오로 회원가입",tap=true),UiNode(2,"휴대폰번호로 회원가입",tap=true)))}
+            override suspend fun tap(node:UiNode):Boolean{hit+=node.label;if(at==0)at=node.n;return true}
+            override suspend fun touch(node:UiNode)=tap(node)
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?=null
+            override fun installed(pkg:String)=true
+            override suspend fun away(words:String,back:String){};override suspend fun move(m:SkillMove,pkg:String):Boolean{if(m.go=="back"&&at==1)at=0;return true}
+            override fun blocked()="";override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock
+        }
+        val r=StartGuide(stage,t,me=me).run()
+        assertEquals("됨",r.status);assertEquals(r.trail.toString(),"휴대폰번호로 회원가입",hit.last());assertEquals("카카오로 회원가입",hit.first())
+    }
     @Test fun `two tabs are not the name of the box under them`() {
         assertEquals(listOf(null),known(n("이메일"),n("",tap=true),n("휴대폰번호"),n("휴대폰번호"),n("",edit=true)))
         assertEquals(listOf("a.b@c.kr","01012345678"),known(n("이메일"),n("",edit=true),n("휴대폰번호"),n("",edit=true)))
