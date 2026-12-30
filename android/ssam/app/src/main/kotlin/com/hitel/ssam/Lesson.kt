@@ -93,13 +93,13 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     fun book(){keys?.hide();val b=vm.lessonBook?:return;val c=quiz;vm.openBook(BookCard(b.id,(c?.page?:r.page)+1,c?.let{r.quoteAt(b.id,it.page,it.at)}))}
     val name=vm.lessonBook?.title?.let(::fullName)?:Quests.shown(row.course.id)
     // 위는 한 줄뿐이다: 강의와 마을을 오가는 단추, 지금 하는 것, 배터리, 메뉴
-    Row(Modifier.fillMaxWidth().height(50.dp).padding(start=10.dp),verticalAlignment=Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().height(48.dp).padding(start=12.dp,end=2.dp),verticalAlignment=Alignment.CenterVertically){
         Switch9(LocalNight.current,false){keys?.hide();focus.clearFocus();vm.villageOpen=true}
-        Column(Modifier.weight(1f).clickable(enabled=vm.lessonBook!=null){book()}.padding(start=10.dp)){
-            Mo(name,15,moText,bold=true,lines=1)
-            Mo((quiz?.let{c->markOf(r,c.page,c.at)+", "}?:"")+"${d.report.progress}/${d.quantity}",13,moText,Modifier.testTag("today"),lines=1)
+        Row(Modifier.weight(1f).height(44.dp).clickable(enabled=vm.lessonBook!=null){book()}.padding(start=12.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
+            Mo(name,15,moText,Modifier.weight(1f,false),bold=true,lines=1)
+            Mo("${d.report.progress}/${d.quantity}",13,Color(0xFF6A6F88),Modifier.padding(start=7.dp).testTag("today").semantics{contentDescription="오늘 ${d.quantity}문제 가운데 ${d.report.progress}문제"},bold=true,lines=1)
         }
-        BatterySpot();MenuSpot(vm)
+        BatterySpot();MenuThin(vm)
     }
     Box(Modifier.weight(1f).fillMaxWidth()){
     LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
@@ -113,11 +113,12 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         else if(quiz==null&&!vm.busy&&!vm.finding&&!r.grading&&vm.flying==null&&s.turns.isNotEmpty()&&row.bookId!=null)item(key="next"){if(met)DayEnd(vm,row,d) else Column(Modifier.fillMaxWidth()){MoGoDark("다음 문제","next"){vm.nextProblem()}}}
     }
     }
-    val issue=if(vm.busy)"" else r.note.ifEmpty{s.issue}
+    // 내가 멈춘 것은 알리지 않는다. 연결이 안 된 것처럼 알아야 할 것만 보인다
+    val issue=if(vm.busy)"" else r.note.ifEmpty{s.issue.takeUnless{it in quietIssues}.orEmpty()}
     if(issue.isNotEmpty())Column(Modifier.fillMaxWidth().padding(horizontal=18.dp)){
         Mo(issue,15,moText,Modifier.testTag("grade-note"),bold=true)
         Row{if(NO_POWER in issue)MoLink("배터리 채우기",color=moText,size=15){Village.heartSheet=true};if("AI 설정" in issue)MoLink("AI 설정",color=moText,size=15){vm.keySheet=true}
-            if(s.issue.isNotEmpty())MoLink("다시 시도",Modifier.testTag("retry"),moText,15){vm.retry()}}
+            if(s.issue.isNotEmpty()&&s.issue !in quietIssues)MoLink("다시 시도",Modifier.testTag("retry"),moText,15){vm.retry()}}
     }
     if(vm.notice.isNotEmpty())Mo(vm.notice,14,moText,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=18.dp,vertical=4.dp))
     val tell=quiz==null&&vm.canExplain()&&met

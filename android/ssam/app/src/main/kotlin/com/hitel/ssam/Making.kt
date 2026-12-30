@@ -247,10 +247,8 @@ private object Subs{private val mem=android.util.LruCache<String,ImageBitmap>(48
     @Composable fun Voice()=MicDot("say-mic",if(hearing)"다 말했어요" else "말하기",hearing){vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)hear() else ask.launch(Manifest.permission.RECORD_AUDIO)}}
     @Composable fun Send()=GoDot(send,if(t.isBlank())"쌤과 대화하기" else "보내기",if(t.isBlank())0 else 1){if(t.isBlank())idle() else go()}
     val look=if(glass)Modifier.glass() else Modifier.clip(barShape).background(Color(0x1FFFFFFF)).border(1.2.dp,Color(0xBFFFFFFF),barShape)
-    if(nav)Column(Modifier.fillMaxWidth().padding(horizontal=12.dp).padding(bottom=6.dp).then(look).padding(start=6.dp,end=6.dp,top=9.dp,bottom=3.dp)){
-        Write(Modifier.fillMaxWidth().padding(horizontal=11.dp),16)
-        Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically){Photo();NavIcons(vm,true);Spacer(Modifier.weight(1f));Voice();Send()}
-    }else Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=8.dp).heightIn(min=48.dp).then(look).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically){Photo();Write(Modifier.weight(1f).padding(horizontal=8.dp,vertical=9.dp),16);Voice();Send()}
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).padding(bottom=if(nav)0.dp else 8.dp).heightIn(min=48.dp).then(look).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically){Photo();Write(Modifier.weight(1f).padding(horizontal=8.dp,vertical=9.dp),16);Voice();Spacer(Modifier.width(4.dp));Send()}
+    if(nav)NavRow(vm,true)
 }
 /** 흰 테두리 단추 */
 @Composable internal fun Pill(label:String,tag:String,modifier:Modifier=Modifier,strong:Boolean=true,on:Boolean=true,go:()->Unit)=Box(modifier.fillMaxWidth().heightIn(min=52.dp).alpha(if(on)1f else .55f).clip(barShape).background(if(strong)Color(0x4DFFFFFF) else Color(0x1FFFFFFF)).border(1.2.dp,Color(0xCCFFFFFF),barShape).clickable(enabled=on,onClick=go).testTag(tag).padding(horizontal=18.dp,vertical=12.dp),contentAlignment=Alignment.Center){Wh(label,18,bold=true,lines=2)}

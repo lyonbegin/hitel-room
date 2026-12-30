@@ -118,16 +118,16 @@ import kotlinx.coroutines.delay
         }
     }
     if(s.photos.isNotEmpty()&&!vm.busy)Box(Modifier.padding(horizontal=20.dp,vertical=6.dp)){Thumbnails(vm,s.photos,true)}
-    // 위는 글, 아래는 작은 아이콘 줄. 한 칸 안에 모아 자리를 줄인다
-    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp).padding(bottom=6.dp).then(if(white)Modifier.cloud() else Modifier.glass()).padding(start=6.dp,end=6.dp,top=9.dp,bottom=3.dp)){
-        BasicTextField(value,edit,Modifier.fillMaxWidth().padding(horizontal=11.dp).testTag("draft").onFocusChanged{focus(it.isFocused)}.onPreviewKeyEvent{e->
+    // 얇은 입력칸 한 줄, 그 아래 작은 메뉴 줄
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).heightIn(min=48.dp).then(if(white)Modifier.cloud() else Modifier.glass()).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically){
+        PlusDot("attach","첨부",free){show("첨부")}
+        BasicTextField(value,edit,Modifier.weight(1f).padding(horizontal=8.dp,vertical=9.dp).testTag("draft").onFocusChanged{focus(it.isFocused)}.onPreviewKeyEvent{e->
             if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter&&!e.isShiftPressed&&value.composition==null&&ready&&!vm.busy){send();true}else false
         },readOnly=vm.busy||voice.listening,maxLines=5,textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=16.sp,lineHeight=22.sp,color=pen),cursorBrush=androidx.compose.ui.graphics.SolidColor(pen),
-            decorationBox={inner->if(value.text.isEmpty())Say9(if(voice.listening)"듣고 있어요…" else if(s.courseId.isBlank())"쌤에게 물어보세요" else "네 생각을 말해 보세요",16,left=true);inner()})
-        Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically){
-            PlusDot("attach","첨부",free){show("첨부")};NavIcons(vm,false);Spacer(Modifier.weight(1f))
-            MicDot("mic","음성 입력",voice.listening,free||voice.listening){if(voice.listening)voice.finish() else show("음성")}
-            GoDot("send",if(vm.busy)"중지" else if(ready)"보내기" else "말로 하기",if(vm.busy)2 else if(ready)1 else 0,vm.busy||ready||free){if(vm.busy)vm.stop() else if(ready)send() else show("음성")}
-        }
+            decorationBox={inner->if(value.text.isEmpty()){val hint=if(voice.listening)"듣고 있어요…" else if(s.courseId.isBlank())"쌤에게 물어보세요" else "네 생각을 말해 보세요";if(white)Mo(hint,16,Color(0xFF7C8198),lines=1) else Say9(hint,16,left=true)};inner()})
+        MicDot("mic","음성 입력",voice.listening,free||voice.listening){if(voice.listening)voice.finish() else show("음성")}
+        Spacer(Modifier.width(4.dp))
+        GoDot("send",if(vm.busy)"중지" else if(ready)"보내기" else "말로 하기",if(vm.busy)2 else if(ready)1 else 0,vm.busy||ready||free){if(vm.busy)vm.stop() else if(ready)send() else show("음성")}
     }
+    NavRow(vm,false)
 }

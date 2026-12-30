@@ -57,7 +57,7 @@ class MainActivity:ComponentActivity(){
                     if(vm.screen==Screen.Tutor&&!class9){val deep=deepOf("mood");Scenery("mood",true);Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(deep.copy(alpha=.45f),deep.copy(alpha=.72f),deep.copy(alpha=.9f)))))}
                     if(vm.screen==Screen.Home&&!sample)World(vm)
                     else if(class9||vm.window)LessonScreen(vm)
-                    if(vm.window)Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(bottom=88.dp),contentAlignment=Alignment.TopCenter){Box(Modifier.widthIn(max=900.dp).fillMaxSize().background(Color.White).testTag("book-window")){ReaderScreen(vm)}}
+                    if(vm.window)Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(bottom=98.dp),contentAlignment=Alignment.TopCenter){Box(Modifier.widthIn(max=900.dp).fillMaxSize().background(Color.White).testTag("book-window")){ReaderScreen(vm)}}
                     else if(!(vm.screen==Screen.Home&&!sample)&&!class9)Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                         val tutor=vm.screen==Screen.Tutor
                         if(vm.screen==Screen.Reader)Box(Modifier.widthIn(max=900.dp).fillMaxSize()){ReaderScreen(vm)}

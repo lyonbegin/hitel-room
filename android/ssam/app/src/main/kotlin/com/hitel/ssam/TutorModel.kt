@@ -8,6 +8,8 @@ import kotlinx.coroutines.*
 import java.io.File
 
 enum class Screen { Home, Classes, Tutor, Together, Missions, Explore, Reader }
+/** 학생이 스스로 멈춘 것이라 화면에 알리지 않는 말 */
+internal val quietIssues=setOf("답변을 중지했어요.","전송이 중단됐어요.")
 class TutorModel(app:Application):AndroidViewModel(app) {
     init{Cloud.init(app);Town.load(app);Quests.load(app)}
     /** 다른 계정으로 바뀌어 더는 쓰지 않는 화면 자료. 폰에 다시 적지 않는다 */
@@ -355,7 +357,9 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val b=running
         running=null
         viewModelScope.launch(Dispatchers.IO){b?.cancel()}
-        change(session.copy(issue="답변을 중지했어요."))
+        val t=session.retry
+        // 문제를 꺼내다 멈췄으면 문제는 대화에 남기고, 내 말을 보내다 멈췄으면 적은 글을 입력칸에 돌려준다
+        change(if(t?.text==LEAD)session.copy(turns=session.turns+t,retry=null,draft="",photos=emptyList(),partial="",issue="") else session.copy(partial="",issue=""))
     }
     override fun onCleared(){reader.close();running?.cancel();super.onCleared()}
 }

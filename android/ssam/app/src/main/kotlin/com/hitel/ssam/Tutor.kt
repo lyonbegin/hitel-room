@@ -145,7 +145,7 @@ import android.graphics.SurfaceTexture
             }
             if(s.plan!=null&&!vm.busy)item{PlanCard(vm,s,s.plan)}
         }
-        if(!vm.busy&&s.issue.isNotBlank()){
+        if(!vm.busy&&s.issue.isNotBlank()&&s.issue !in quietIssues){
             Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)){
                 Wh(s.issue,15,Modifier.fillMaxWidth(),bold=true,align=TextAlign.Start)
                 Row{
