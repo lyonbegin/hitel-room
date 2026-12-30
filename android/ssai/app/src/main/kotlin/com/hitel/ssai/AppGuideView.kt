@@ -91,6 +91,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     override suspend fun fill(node:UiNode,text:String)=hands.put(node,text)
     override suspend fun wake()=hands.wake()
     override suspend fun enter()=hands.enter()
+    override suspend fun bottom():Boolean{bar.hide();delay(300);return hands.bottom()}
     override fun installed(pkg:String)=hands.installed(pkg)
     override fun code()=inbox?.code()?.let{it.digits to it.from}
     override fun codeUsed(){inbox?.used()}

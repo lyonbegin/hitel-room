@@ -91,6 +91,8 @@ interface StartStage {
     suspend fun wake():Boolean = false
     /** The key at the bottom right of the keyboard, for the box the cursor is in. */
     suspend fun enter():Boolean = false
+    /** Touches the wide button at the bottom of a web page. */
+    suspend fun bottom():Boolean = false
     /** Whether an app is on this phone. */
     fun installed(pkg:String):Boolean = false
     /** KakaoTalk has just asked the owner to agree to something. */
@@ -329,12 +331,15 @@ object StartTalk {
         fun box(n:UiNode)=!n.edit&&(n.checked!=null||n.cls==".CheckBox")
         // Some have a box that only says "agree", and the words next to it, which open the text of the terms.
         fun named(n:UiNode)=must.containsMatchIn(n.label)||may.containsMatchIn(n.label)
-        fun beside(i:Int)=if(named(s.nodes[i]))s.nodes[i].label else s.nodes.drop(i+1).take(2).takeWhile{!box(it)&&!it.edit}.joinToString(" "){it.label}
-        fun needed(w:String)=must.containsMatchIn(w)&&!may.containsMatchIn(w)
+        // A box with a name of its own ("agree to all ...") is judged by that, not by the line after it.
+        fun beside(i:Int)=if(named(s.nodes[i])||s.nodes[i].label.trim().length>8)s.nodes[i].label else s.nodes.drop(i+1).take(2).takeWhile{!box(it)&&!it.edit}.joinToString(" "){it.label}
+        fun needed(w:String)=!all.containsMatchIn(w.trim().take(16))&&must.containsMatchIn(w)&&!may.containsMatchIn(w)
         val apart=s.nodes.indices.any{box(s.nodes[it])&&!named(s.nodes[it])&&beside(it).let{w->must.containsMatchIn(w)||may.containsMatchIn(w)}}
         return s.nodes.withIndex().filter{(i,n)->if(box(n))n.checked!=true&&n.label.length<90&&needed(beside(i))
             else !apart&&!n.edit&&n.tap&&n.label.length<90&&needed(n.label)}.map{it.value}
     }
+    /** A page of terms, whatever has been ticked on it. */
+    fun terms(s:Screen)=s.nodes.any{!it.edit&&must.containsMatchIn(it.label)&&(it.tap||it.checked!=null)}
     /** Whether a button agrees to everything at once. */
     fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
     private val hush=Regex("(다시|그만|안) ?보(지|기)|보지 ?않(기|음)|오늘 ?(하루|은) ?|\\d+ ?일(간| ?동안)|don.t show again",RegexOption.IGNORE_CASE)
@@ -653,6 +658,12 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 // Somebody is still typing: the next thing is said when the hands are still.
                 else if(g.name==step||now-since>(if(g.name.startsWith("단추"))2500 else 900))tell(g.name,g.say,g.at)
                 stage.pause(400);continue
+            }
+            // All the required terms are ticked, but the page does not tell of the button that has come up under them.
+            if(auto&&now-since>1500&&StartTalk.terms(s)&&s.nodes.none{it.edit}&&s.nodes.any{it.cls==".WebView"}&&own(s)&&(pressed["바닥 $form"]?:0)<3){
+                val k=(pressed["바닥 $form"]?:0)+1;pressed["바닥 $form"]=k
+                if(k==1)stage.wake() else{trail+="맨 아래 단추";stage.tell(t("필수 약관에 동의했으니 아래 단추를 누를게요.","The required terms are ticked, so I will press the button below."));stage.pause(1200);stage.bottom();acted=stage.now();changed=stage.now();stage.pause(4000)}
+                stage.pause(1500);continue
             }
             // Nothing is known about this screen. It may be on its way to another one.
             if(now-since<3000){stage.pause(400);continue}

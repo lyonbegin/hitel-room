@@ -60,6 +60,8 @@ class MyInfoTest {
         assertEquals(listOf("900101","1","홍길동","01012345678"),known(n("생년월일/성별을 입력해 주세요"),n("",tap=true),n("",edit=true),n("",tap=true),n("",edit=true),n("이름"),n("",edit=true),n("휴대폰 번호"),n("",edit=true)))
         assertEquals("900101",known(n("생년월일/성별을 입력해 주세요"),n("",edit=true),n("생년월일"),n("",edit=true)).first())
         val sheet=s(n("모두 동의\n아래의 필수 및 선택 항목에 모두 동의합니다. (선택 항목을 포함하며, 선택 항목은 동의하지 않아도 서비스 이용이 가능합니다.)",tap=true),n("(필수) 서비스 이용 약관",tap=true),n("(선택) 광고성 정보 수신 동의",tap=true),n("확인",tap=true))
+        fun box(l:String)=UiNode(++no,l,cls=".CheckBox",tap=true)
+        assertEquals(listOf("(필수) 서비스 이용 약관 보기"),StartTalk.required(s(n("모두 동의"),box("모두 동의 아래의 필수 및 선택 항목에 모두 동의합니다."),n("(필수) 서비스 이용 약관"),n("서비스 이용 약관 보기",tap=true),box("(필수) 서비스 이용 약관 보기"),n("(선택) 광고성 정보 수신 동의"),box("(선택) 광고성 정보 수신 동의 보기"))).map{it.label})
         assertEquals("약관",StartTalk.guess(sheet,true,false)!!.name);assertEquals("단추 확인",StartTalk.guess(sheet,true,true)!!.name)
         assertEquals(listOf("홍길동","19900101","a.b@c.kr","01012345678"),known(n("이름",edit=true,hint="이름"),n("생년월일",edit=true,hint="생년월일"),n("이메일",edit=true,hint="이메일"),n("휴대폰",edit=true,hint="휴대폰 ('-' 없이 입력하세요.)")))
         // A date and then a password: the password is the owner's.

@@ -333,6 +333,11 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         val m=ctx.resources.displayMetrics;val bar=service?.windows?.firstOrNull{it.type==AccessibilityWindowInfo.TYPE_SYSTEM&&Rect().also(it::getBoundsInScreen).let{r->r.top==0&&r.height()<m.density*60}}?.let{Rect().also(it::getBoundsInScreen).height()}?:(m.density*32).toInt()
         return touch(Path().apply{moveTo(if(right>=0)m.widthPixels-right*m.density else -right*m.density,bar+top*m.density)},80)
     }
+    suspend fun bottom():Boolean {
+        val r=screen().nodes.filter{it.cls==".WebView"}.mapNotNull(::bounds).maxByOrNull{it.height()}?:return false
+        val m=ctx.resources.displayMetrics;val nav=root()?.let{t->fun find(v:AccessibilityNodeInfo,l:Int):Int?{if(v.viewIdResourceName.orEmpty().endsWith("navigationBarBackground"))return Rect().also(v::getBoundsInScreen).top;if(l>6)return null;for(i in 0 until v.childCount)v.getChild(i)?.let{find(it,l+1)}?.let{return it};return null};find(t,0)}
+        return point(r.exactCenterX(),minOf(r.bottom,nav?:r.bottom,m.heightPixels)-28*m.density)
+    }
     suspend fun point(x:Float,y:Float)=touch(Path().apply{moveTo(x,y)},80)
     /** Moves the page up a little, with the finger starting at the height given. */
     suspend fun nudge(from:Float):Boolean {
