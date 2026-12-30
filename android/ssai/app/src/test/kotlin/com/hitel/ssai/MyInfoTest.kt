@@ -114,6 +114,20 @@ class MyInfoTest {
         val f=arrayOf(n("이름",edit=true,hint="이름"),n("주민등록번호 앞 6자리",edit=true,hint="주민등록번호 앞 6자리"),n("휴대폰 번호",edit=true,hint="휴대폰 번호"))
         assertTrue(StartTalk.halfRead(s(*f)));assertFalse(StartTalk.halfRead(s(n("SKT",tap=true),*f)));assertEquals("selectNation",StartTalk.otherCarrier(s(n("",id="selectNation",tap=true),*f),me)!!.id)
     }
+    @Test fun `a web page that stays empty is left and entered again`()=runBlocking {
+        val t=StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))
+        var clock=0L;var inside=false;var backs=0;var goes=0;val web=UiNode(9,"본인인증",cls=".WebView")
+        val stage=object:StartStage {
+            override suspend fun screen()=if(goes>1||clock>200_000)Screen("x",listOf(UiNode(1,"내 홈"))) else if(inside)Screen("com.kakao.talk",listOf(web)) else Screen("com.kakao.talk",listOf(web,UiNode(1,"추가 정보를 입력해 주세요"),UiNode(2,"계속하기",tap=true)))
+            override suspend fun tap(node:UiNode)=touch(node);override suspend fun touch(node:UiNode):Boolean{goes++;inside=true;return true}
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?=null
+            override suspend fun wake()=true
+            override suspend fun away(words:String,back:String){};override suspend fun move(m:SkillMove,pkg:String):Boolean{if(m.go=="back"){backs++;inside=false};return true}
+            override fun blocked()="";override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock
+        }
+        assertEquals("됨",StartGuide(stage,t,me=me).run().status);assertEquals(1 to 2,backs to goes)
+    }
     @Test fun `two tabs are not the name of the box under them`() {
         assertEquals(listOf(null),known(n("이메일"),n("",tap=true),n("휴대폰번호"),n("휴대폰번호"),n("",edit=true)))
         assertEquals(listOf("a.b@c.kr","01012345678"),known(n("이메일"),n("",edit=true),n("휴대폰번호"),n("",edit=true)))

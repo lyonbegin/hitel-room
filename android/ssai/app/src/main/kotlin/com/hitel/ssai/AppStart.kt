@@ -362,8 +362,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         val web=n.checked==null||':' !in n.id
         for(finger in listOf(web,!web)){
             if(!(if(finger)stage.touch(n) else stage.tap(n)))continue
-            // Without a mark to look at, one press has to do.
-            if(on()!=false||n.checked==null)return true
+            // Without a mark to look at, one press has to do. Nothing is read then: a web page that is read while it loads stays empty (WebView 134).
+            if(n.checked==null)return true
+            if(on()!=false)return true
         }
         return false
     }
@@ -402,6 +403,11 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     /** The check failed with what is on the form: it is not sent again until something is different. Five failures lock it. */
     private var failed=false
     private var halves=0
+    /** The button that led to the page now open, when that page is a web page. */
+    private var led=""
+    private var redone=0
+    /** After a button on a web page the next page is left alone until it is there. */
+    private suspend fun load(s:Screen,name:String){if(s.nodes.any{it.cls==".WebView"}){led=name;stage.pause(7500)} else led=""}
     /** Buttons that lead on, up to the one that signs up. Paying and passwords stay with the owner. */
     private val goOn=Regex("단추 (다음|다음으로|확인|완료|(입력|인증|가입) ?완료|인증 ?확인|(본인 ?)?인증하기|계속|계속하기|동의|동의하기|동의하고 ?.{2,6}|(회원 ?)?가입|가입하기|(.{1,8} )?시작하기|next|continue|agree|sign ?up)",RegexOption.IGNORE_CASE)
     private val auto=me?.confirmed==true
@@ -575,7 +581,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     }
                     on?.at!=null&&goOn.matches(on.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
                         pressed[scene.name+" 다음"]=1;trail+=scene.name+" 다음";step="";frame=null
-                        stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);stage.pause(1100);press(on.at!!);acted=stage.now();changed=stage.now();stage.pause(900)
+                        stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);stage.pause(1100);press(on.at!!);load(s,scene.name+" 다음");acted=stage.now();changed=stage.now();stage.pause(900)
                     }
                     on!=null&&on.name.startsWith("단추")&&scene.name !in trail&&step!=scene.name->if(now-since>900)tell(scene.name,t("미리 적힌 것이 맞는지 먼저 보세요. 다르면 고치고, 맞으면 ‘"+on.at?.head.orEmpty()+"’을 누르세요.","Something is filled in already. Check it, change it if wrong, then press “"+on.at?.head.orEmpty()+"”."),on.at)
                     on!=null->if(step==scene.name&&said>changed-1&&now-changed<20_000){} else if(on.name==step||now-since>(if(on.name.startsWith("단추"))2500 else 900))tell(on.name,on.say,on.at)
@@ -612,7 +618,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                         s.nodes.any{it.edit&&StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone})){
                     pressed[g.name+form]=1;trail+=g.name;step="";frame=null
                     stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name=="이어 가기")t("다음으로 갈게요.","I will go on.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
-                    stage.pause(1100);press(g.at);acted=stage.now();changed=stage.now();stage.pause(900)
+                    stage.pause(1100);press(g.at);load(s,g.name+form);acted=stage.now();changed=stage.now();stage.pause(900)
                 }
                 // Somebody is still typing: the next thing is said when the hands are still.
                 else if(g.name==step||now-since>(if(g.name.startsWith("단추"))2500 else 900))tell(g.name,g.say,g.at)
@@ -620,6 +626,11 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
             // Nothing is known about this screen. It may be on its way to another one.
             if(now-since<3000){stage.pause(400);continue}
+            // It stays empty when it was read too early: back to the page before, and in again.
+            if(led.isNotEmpty()&&redone<4&&(woken[form]?:0)>=1&&s.nodes.count{it.label.isNotBlank()}<6&&s.nodes.any{it.cls==".WebView"}){
+                redone++;trail+="다시 들어가기";pressed.remove(led);led="";stage.tell(t("화면이 덜 떠서 다시 열게요.","The page did not load properly. I will open it again."))
+                stage.move(SkillMove("back"),table.pkg);stage.pause(4000);step="";changed=stage.now();continue
+            }
             // A web page sometimes says nothing about itself until it is stirred.
             if(s.nodes.count{it.label.isNotBlank()}<6&&(woken[form]?:0)<4&&now-stirred>2500){stirred=now;woken[form]=(woken[form]?:0)+1;if(stage.wake()){trail+="화면 깨우기";stage.pause(1500);continue}}
             if(helper!=null&&hinted!=form&&s.nodes.count{it.label.isNotBlank()&&(it.own||it.tap)}>=2&&trail.count{it.startsWith("AI")}<25){
