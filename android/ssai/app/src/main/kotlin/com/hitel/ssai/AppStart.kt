@@ -423,6 +423,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     /** The check failed with what is on the form: it is not sent again until something is different. Five failures lock it. */
     private var failed=false
     private var halves=0
+    /** A page of nothing but terms was left with its button. If it comes back its boxes are empty again. */
+    private var leftTerms=false
     /** KakaoTalk did not get through, so the mobile number is used. */
     private var phone=false
     /** The button that led to the page now open, when that page is a web page. */
@@ -486,6 +488,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val odd=n.filled&&!n.secret&&f in listOf(StartTalk.Field.BIRTH,StartTalk.Field.RRN)&&StartTalk.known(s,n,me)?.let{it!=n.label.filter(Char::isDigit)}==true
             if(StartTalk.full(n,f)&&!nick&&!odd||!tried.add("$form $i"))continue
             val v=StartTalk.known(s,n,me)?:continue
+            // It is there already, as the one digit after a date: typing it again sets some forms off once more.
+            if(n.filled&&(n.label.trim()==v||v.all(Char::isDigit)&&n.label.filter(Char::isDigit)==v))continue
             if(stage.fill(n,v)){done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
         }
         if(done.isEmpty())return false
@@ -547,6 +551,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 if((':' !in ad.id)==(pressed["광고"]!!%2==1))stage.touch(ad) else stage.tap(ad)
                 acted=stage.now();stage.pause(1000);continue
             }
+            if(leftTerms&&s.nodes.any{it.edit}&&!StartTalk.terms(s)){leftTerms=false;ticked.clear();settled.clear();agreed=emptySet();pressed.keys.removeAll{it.startsWith("단추")||it.startsWith("바닥")}}
             val form=StartTalk.shape(s);val dealt=form in agreed||s.nodes.any{it.id+it.label in settled}
             if(help(s,dealt)){step="";frame=null;changed=stage.now();continue}
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
@@ -653,7 +658,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                         s.nodes.any{it.edit&&(StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone||StartTalk.field(s,it)==StartTalk.Field.EMAIL&&me.email.isNotEmpty()&&it.label.trim()==me.email)})){
                     pressed[g.name+form]=1;trail+=g.name;step="";frame=null
                     stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name=="이어 가기")t("다음으로 갈게요.","I will go on.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
-                    stage.pause(1100);press(g.at);load(s,g.name+form);acted=stage.now();changed=stage.now();stage.pause(900)
+                    stage.pause(1100);press(g.at);if(StartTalk.terms(s)&&s.nodes.none{it.edit})leftTerms=true;load(s,g.name+form);acted=stage.now();changed=stage.now();stage.pause(900)
                 }
                 // Somebody is still typing: the next thing is said when the hands are still.
                 else if(g.name==step||now-since>(if(g.name.startsWith("단추"))2500 else 900))tell(g.name,g.say,g.at)
@@ -662,7 +667,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             // All the required terms are ticked, but the page does not tell of the button that has come up under them.
             if(auto&&now-since>1500&&StartTalk.terms(s)&&s.nodes.none{it.edit}&&s.nodes.any{it.cls==".WebView"}&&own(s)&&(pressed["바닥 $form"]?:0)<3){
                 val k=(pressed["바닥 $form"]?:0)+1;pressed["바닥 $form"]=k
-                if(k==1)stage.wake() else{trail+="맨 아래 단추";stage.tell(t("필수 약관에 동의했으니 아래 단추를 누를게요.","The required terms are ticked, so I will press the button below."));stage.pause(1200);stage.bottom();acted=stage.now();changed=stage.now();stage.pause(4000)}
+                if(k==1)stage.wake() else{trail+="맨 아래 단추";stage.tell(t("필수 약관에 동의했으니 아래 단추를 누를게요.","The required terms are ticked, so I will press the button below."));stage.pause(1200);stage.bottom();leftTerms=true;acted=stage.now();changed=stage.now();stage.pause(4000)}
                 stage.pause(1500);continue
             }
             // Nothing is known about this screen. It may be on its way to another one.
