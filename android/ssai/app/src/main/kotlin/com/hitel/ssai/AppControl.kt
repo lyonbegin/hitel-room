@@ -326,7 +326,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
     /** The button lying over the middle of a line, as at the bottom of a list of terms. */
     fun cover(node:UiNode,nodes:List<UiNode>):Rect? {
         val r=bounds(node)?:return null;val x=r.centerX();val y=r.centerY()
-        return nodes.filter{it.n!=node.n&&it.tap&&it.label!=node.label}.mapNotNull(::bounds).filter{it.height()<r.height()*4&&x in it.left..it.right&&y in it.top-60..it.bottom&&it.top>r.top}.minByOrNull{it.top}
+        return nodes.filter{it.n!=node.n&&it.tap&&it.label!=node.label}.mapNotNull(::bounds).filter{it.height()<r.height()*4&&x in it.left..it.right&&y in it.top-60..it.bottom&&it.top>r.top&&it.top<r.bottom-2}.minByOrNull{it.top}
     }
     /** Touches a button that has a picture but no name: its place, in dp from the right (below zero: from the left) and from the top of the app. */
     suspend fun spot(right:Int,top:Int):Boolean {
