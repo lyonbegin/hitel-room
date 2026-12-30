@@ -58,6 +58,8 @@ class MyInfoTest {
         // Karrot: date and sex in two boxes; the first says so.
         assertEquals(listOf("900101","1"),known(n("생년월일/성별"),n("",edit=true,hint="생년월일 6자리"),n("",edit=true,secret=true)))
         assertEquals(listOf("900101","1","홍길동","01012345678"),known(n("생년월일/성별을 입력해 주세요"),n("",tap=true),n("",edit=true),n("",tap=true),n("",edit=true),n("이름"),n("",edit=true),n("휴대폰 번호"),n("",edit=true)))
+        val done=s(n("생년월일/성별을 입력해 주세요"),n("900101",edit=true,filled=true),n("1",edit=true,filled=true),n("이름"),n("홍길동",edit=true,filled=true),n("다음",tap=true))
+        assertEquals("단추 다음",StartTalk.guess(done,true,true)!!.name)
         assertEquals("900101",known(n("생년월일/성별을 입력해 주세요"),n("",edit=true),n("생년월일"),n("",edit=true)).first())
         val sheet=s(n("모두 동의\n아래의 필수 및 선택 항목에 모두 동의합니다. (선택 항목을 포함하며, 선택 항목은 동의하지 않아도 서비스 이용이 가능합니다.)",tap=true),n("(필수) 서비스 이용 약관",tap=true),n("(선택) 광고성 정보 수신 동의",tap=true),n("확인",tap=true))
         fun box(l:String)=UiNode(++no,l,cls=".CheckBox",tap=true)

@@ -179,6 +179,14 @@ object StartTalk {
     }
     /** What kind of thing goes into a box: from its hint and id, or from the words just before it. */
     fun field(s:Screen,n:UiNode):Field {
+        val f=named(s,n)
+        if(f!=Field.BIRTH)return f
+        // Right behind the box for the date, with a dash at most between: that is the one digit after it.
+        val i=s.nodes.indexOf(n);val k=s.nodes.subList(0,maxOf(i,0)).indexOfLast{it.edit}
+        val next=k>=0&&named(s,s.nodes[k]) in listOf(Field.BIRTH,Field.RRN)&&s.nodes.subList(k+1,i).none{it.label.any(Char::isLetterOrDigit)&&!Regex("생년월일|주민등록번호").matches(it.label.trim())}
+        return if(next)Field.RRN else f
+    }
+    private fun named(s:Screen,n:UiNode):Field {
         val i=s.nodes.indexOf(n);val own=(if(n.filled)"" else n.label)+" "+n.hint+" "+n.id.substringAfterLast('/')
         kinds.firstOrNull{it.second.containsMatchIn(own)}?.let{return if(n.secret&&it.first !in listOf(Field.PASSWORD2,Field.RRN,Field.CODE,Field.BIRTH))Field.PASSWORD else it.first}
         if(n.secret)return Field.PASSWORD
