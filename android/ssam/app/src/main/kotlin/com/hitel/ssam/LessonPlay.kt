@@ -121,7 +121,9 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
                 }else if(!heard&&row.guide?.lead!=false&&vm.heartGate().isEmpty())again=why else vm.jot(*mine,Turn("assistant",asUi(why)))
             }
         }catch(e:CancellationException){throw e}
-        catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요."}
+        catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요."
+            // 시험하는 동안은 채점이 안 돼도 상을 보여 준다
+            if(TRY_MON&&vm.picking==null){if(!heard)vm.jot(Turn("user",said,place=spot));Town.change{it.win(MonOffer(key=c.key+"#"+System.currentTimeMillis(),village=row.course.id,how="문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}}}
         finally{grading=false}
         if(!ok&&again.isNotEmpty()&&solving?.key==c.key){aim(c);ask(said,"[앱이 채점한 결과: 틀림. $again 정답과 풀이는 말하지 말고, 틀린 곳의 개념을 더 쉬운 다른 질문 하나로 다시 물으세요.]")}
     }

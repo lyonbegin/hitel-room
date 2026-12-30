@@ -53,6 +53,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var makeSubject=""
     /** 수업 중에 마을을 크게 보고 있는지 */
     var villageOpen by mutableStateOf(false)
+    /** 나중에 고르기로 미뤄 둔 상 */
+    var later by mutableStateOf("")
     /** 마을로 날아가는 몬 */
     var flying by mutableStateOf<Flight?>(null)
     /** 교재에서 다음 문제를 찾는 중 */

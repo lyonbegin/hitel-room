@@ -44,7 +44,8 @@ data class TownBook(val villages:List<TownHouse> = emptyList(),val mons:List<Mon
         fun picks(key:String):List<Pick3>{
             val h=MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).map{it.toInt() and 255}
             val kinds=(0 until 24).toMutableList();val able=traits.indices.toMutableList()
-            return (0 until 3).map{Pick3(kinds.removeAt((h[it*2]*256+h[it*2+1])%kinds.size),able.removeAt(h[it+8]%able.size))}
+            // 셋의 생김새가 서로 다르게 한다
+            return (0 until 3).map{val k=kinds.removeAt((h[it*2]*256+h[it*2+1])%kinds.size);kinds.removeAll{x->x%5==k%5};Pick3(k,able.removeAt(h[it+8]%able.size))}
         }
     }
     fun of(village:String)=mons.filter{it.village==village}
