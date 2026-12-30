@@ -14,6 +14,14 @@ class StreamTest {
         assertEquals(3,out.receipt?.progress)
         assertEquals(content.substringBefore('\n'),out.source)
     }
+    /** 화면에 그릴 글 안에 기록을 적어도 보이지 않고, 기록은 읽는다 */
+    @Test fun receiptInsideTheDrawnTextIsReadNotShown(){
+        val note="SSAM_RESULT {\"status\":\"waiting\",\"understood\":false,\"required\":false,\"progress\":0,\"feedback\":\"공을 셌어\",\"question\":\"몇 개?\",\"next\":\"확률\",\"answer\":\"5\"}"
+        val raw="root = Col([a,b])\na = Text(\"몇 개일까?\")\nb = Text("+json.toJson(note)+")"
+        val out=TutorStream.finish(raw,true);assertFalse(out.source,"SSAM" in out.source||"status" in out.source);assertTrue("몇 개일까?" in out.source);assertTrue(out.source.endsWith("b = Text(\"\")"))
+        assertEquals("공을 셌어",out.receipt?.feedback);assertEquals("5",out.receipt?.answer)
+        for(n in raw.indices)assertFalse("status" in TutorStream.visible(raw.take(n)))
+    }
     private fun claude(vararg rows:String)=rows.joinToString(""){"event: x\ndata: $it\n\n"}.reader().buffered()
     private val piece=content.chunked(5).map{json.toJson(mapOf("type" to "content_block_delta","index" to 1,"delta" to mapOf("type" to "text_delta","text" to it)))}
     @Test fun claudeStreamIsReadTheSameWay(){

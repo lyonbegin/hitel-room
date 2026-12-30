@@ -12,12 +12,30 @@ fun asUi(t:String)="root = Col([answer])\nanswer = Text("+json.toJson(t)+")"
 data class Output(val source:String,val receipt:Receipt?,val card:BookCard?=null,val raw:String="")
 class TutorError(message:String):Exception(message)
 object TutorStream {
-    private val marker=Regex("""(?m)^[\t ]*SSAM_(RESULT|BOOK)\b""")
+    private val marker=Regex("SSAM_(RESULT|BOOK)\\b")
+    private class Seg(val kind:String,val from:Int,val to:Int,val text:String)
+    /** 앱이 읽을 기록(SSAM_RESULT, SSAM_BOOK)의 자리. 줄 맨 앞이 아니라 화면에 그릴 글 안에 적어도 찾는다 */
+    private fun segs(raw:String):List<Seg>{
+        val out=mutableListOf<Seg>();var from=0
+        while(true){
+            val m=marker.find(raw,from)?:break
+            var k=m.range.last+1;while(k<raw.length&&(raw[k].isWhitespace()||raw[k] in ":`*="||raw[k]=='\\'&&raw.getOrNull(k+1)=='n')){k+=if(raw[k]=='\\')2 else 1}
+            var end=raw.length;var text=""
+            if(k<raw.length&&raw[k]=='{'){var depth=0;for(x in k until raw.length){if(raw[x]=='{')depth++ else if(raw[x]=='}'&&--depth==0){end=x+1;break}};text=raw.substring(k,end)}
+            else if(k<raw.length)end=raw.indexOf('\n',m.range.first).let{if(it<0)raw.length else it}
+            out+=Seg(m.groupValues[1],m.range.first,end,text);from=end
+        }
+        return out
+    }
     fun visible(raw:String):String {
-        val body=marker.find(raw)?.let{raw.take(it.range.first)} ?: raw
+        val b=StringBuilder();var at=0
+        for(x in segs(raw)){b.append(raw,at,x.from);while(b.isNotEmpty()&&b.last() in "`* \t")b.setLength(b.length-1);while(b.endsWith("\\n"))b.setLength(b.length-2);at=x.to;while(at<raw.length&&raw[at] in "`*")at++}
+        b.append(raw,at,raw.length)
+        val body=b.toString().replace(Regex("SSAM_?[A-Z]*$"),"")
         val last=body.substringAfterLast('\n').trimStart()
         return if(last.isNotEmpty()&&listOf("SSAM_RESULT","SSAM_BOOK").any{it.startsWith(last)})body.dropLast(last.length).trimEnd() else body.trim()
     }
+    private fun data(text:String)=runCatching{json.fromJson(text,JsonObject::class.java)}.getOrNull()?:runCatching{json.fromJson(text.replace("\\\"","\"").replace("\\n"," "),JsonObject::class.java)}.getOrNull()
     fun read(input:BufferedReader,emit:(String)->Unit):Output {
         val buffer=StringBuilder()
         var done=false
@@ -74,16 +92,15 @@ object TutorStream {
     fun finish(raw:String,done:Boolean):Output {
         val body=visible(raw)
         if(!done||body.isBlank())throw TutorError("답변을 끝까지 받지 못했어요.")
-        val marks=marker.findAll(raw).toList()
-        fun tail(kind:String)=marks.indexOfFirst{it.groupValues[1]==kind}.takeIf{it>=0}?.let{i->raw.substring(marks[i].range.last+1,marks.getOrNull(i+1)?.range?.first?:raw.length).trim()}
-        val card=tail("BOOK")?.let{runCatching{json.fromJson(it,BookCard::class.java)}.getOrNull()}
-        val receipt=tail("RESULT")?.let{ text->runCatching {
-            val o=json.fromJson(text,JsonObject::class.java)
+        val all=segs(raw)
+        val card=all.firstOrNull{it.kind=="BOOK"}?.let{x->data(x.text)?.let{o->runCatching{json.fromJson(o,BookCard::class.java)}.getOrNull()}}
+        val receipt=all.lastOrNull{it.kind=="RESULT"}?.let{x->runCatching {
+            val o=data(x.text)!!
             require(listOf("understood","required").all{o.getAsJsonPrimitive(it).isBoolean})
             require(o.getAsJsonPrimitive("progress").isNumber&&o["progress"].asString.matches(Regex("[0-9]+")))
             require(listOf("status","feedback").all{o.getAsJsonPrimitive(it).isString})
             Receipt(o["status"].asString,o["progress"].asInt,o["required"].asBoolean,o["understood"].asBoolean,o["feedback"].asString,
-                o.get("next")?.takeIf{it.isJsonPrimitive}?.asString.orEmpty(),o.get("question")?.takeIf{it.isJsonPrimitive}?.asString.orEmpty())
+                o.get("next")?.takeIf{it.isJsonPrimitive}?.asString.orEmpty(),o.get("question")?.takeIf{it.isJsonPrimitive}?.asString.orEmpty(),o.get("answer")?.takeIf{it.isJsonPrimitive}?.asString.orEmpty().trim().take(300))
         }.getOrNull()}
         return Output(if(Regex("""^root\s*=""").containsMatchIn(body))body else asUi(body),receipt,card,body)
     }

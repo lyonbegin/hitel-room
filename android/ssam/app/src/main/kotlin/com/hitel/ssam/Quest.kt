@@ -172,9 +172,12 @@ object Quests{
 
 private val drop1=Regex("\\([^)]*\\)|\\[[^\\]]*\\]|【[^】]*】|\\d{2}\\s*개정|개정판|\\b20\\d{2}(학년도|년)?|문제집|교재|기출문제|족보|자습서|[_·|]")
 private val subjects9=listOf("수학","영어","국어","과학","사회","역사","한국사","물리","화학","생명","지구","한문","기술")
+private fun wide9(t:String)=t.replace(Regex("확\\s*[-–—·_/]?\\s*통(?![가-힣])"),"확률과 통계")
+/** 화면 위에 적는 교재 이름. 줄이지 않는다 */
+fun fullName(title:String)=wide9(title.removeSuffix(".pdf")).replace(drop1," ").split(Regex("\\s+")).filter{w->w.any{it.isLetterOrDigit()}}.joinToString(" ").ifEmpty{title.trim()}
 /** 교재 이름을 마을 이름으로 줄인다. 겹치면 학년이나 과목을 붙인다 */
 fun shortName(title:String):String{
-    val t=title.replace(drop1," ").replace(Regex("\\s+")," ").trim().ifEmpty{title.trim()}
+    val t=fullName(title);if(t.startsWith("확률과 통계"))return "확률과 통계"
     val words=t.split(' ')
     val school=words.find{Regex(".{1,8}(초|중|고)(등?학교)?").matches(it)&&it.length>2}
     if(school!=null){val s=school.replace(Regex("(초|중|고)등?학교$"),"$1");val sub=subjects9.find{it in t};return if(sub!=null&&sub !in s)"$s $sub" else s}

@@ -284,10 +284,11 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+(row?.guide?.let{"당신은 '"+it.name+"'입니다. "+it.rule+" "}?:"")+"학습 범위 "+json.toJson(scope)
         if(row==null||d==null)return base+(if(s.id.startsWith("book-"))"" else standing())+"\n자유 질문입니다. 진도나 수업 완료를 기록하지 마세요."
         return base+"\n"+row.plan.teacher+"쌤 · "+row.course.name+" · "+row.plan.description+" · 교재 "+row.plan.book+"\n오늘의 학습 "+json.toJson(d)+"""
-            OpenUI 본문 다음 마지막 줄에만 아래 형식으로 결과를 기록하세요.
+            OpenUI 본문이 끝난 다음 새 줄에만 아래 형식으로 결과를 기록하세요. 화면에 그리는 Text 안에는 쓰지 마세요.
             SSAM_RESULT {"status":"waiting","understood":false,"required":false,"progress":0,"feedback":"학습 근거와 피드백","question":"확인 질문","next":"다음 목표"}
             progress는 실제 완료한 누적 개수입니다. 필수 수량 전체를 마치고 학생이 스스로 설명하고 확인에 답했을 때만 met 및 두 값을 true로 반환하세요. 복습은 review, 확인 중은 waiting입니다.
-        """.trimIndent()
+            feedback은 학생에게 보이는 한 문장입니다. 학생이 방금 알아낸 것이나 지금 배우는 개념을 학생에게 말하듯 쓰세요. next는 다음에 할 것을 짧게 쓰세요.
+        """.trimIndent()+(if(row.bookId!=null)"\n이 수업에서는 결과 JSON에 \"answer\"도 넣으세요. 학생의 마지막 말이 중간 질문에 대한 답이 아니라 지금 푸는 문제의 최종 답일 때만 그 답을 그대로 적고, 아니면 빈칸으로 둡니다. answer를 적을 때 본문은 '확인해 볼게.' 한마디만 쓰세요. 맞고 틀림은 앱이 채점합니다." else "")
     }
     fun send(turn:Turn=Turn("user",session.draft.trim(),session.photos),plan:Plan?=null,retrying:Boolean=false){
         val old=session
@@ -297,7 +298,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
             name=if(old.name=="자유 질문"&&old.turns.isEmpty())turn.text.take(24).ifEmpty{"사진 질문"} else old.name)
         val gate=heartGate(next!=null)
         if(gate.isNotEmpty()){change(s.copy(issue=gate));return}
-        val lesson=lessonKey
+        val lesson=lessonKey;val quiz=reader.solving;var tried=""
         change(s);busy=true;pulse=0
         val backend=injected?:tutor()
         val attempt=++serial
@@ -317,7 +318,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 if(!active())return@launch
-                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=reader.check(result.card)),draft="",photos=emptyList(),partial="",issue="",retry=null)
+                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=reader.check(result.card),note=result.receipt),draft="",photos=emptyList(),partial="",issue="",retry=null)
                 val classes=book.classes.map{row->
                     val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
                     if(row.course.id!=s.courseId||d==null||result.receipt==null||row.bookId!=null&&reader.books.any{it.id==row.bookId})row else {
@@ -328,12 +329,14 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 record(book.copy(classes=classes,sessions=book.sessions.map{if(it.id==s.id)completed else it}))
-                heartPaid(next!=null)
+                heartPaid(next!=null);if(lesson.isNotEmpty())tried=result.receipt?.answer.orEmpty()
                 if(lesson.isNotEmpty())finishIfDone(s.courseId,lesson)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
                 if(active())change(session.copy(issue=if(e is TutorError)e.message.orEmpty() else "응답을 받지 못했어요. 연결을 확인해 주세요."))
             }finally{if(active()){busy=false;running=null}}
+            // 대화로 낸 최종 답이면 이어서 채점한다
+            if(tried.isNotEmpty()&&quiz!=null&&serial==attempt&&session.id==s.id&&reader.solving?.key==quiz.key)reader.hand(this@TutorModel,quiz,tried,true)
         }
     }
     fun retry(){

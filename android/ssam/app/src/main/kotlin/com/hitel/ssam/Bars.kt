@@ -46,11 +46,13 @@ internal fun Modifier.cloud()=clip(barShape).background(Color(0xFFF5F6FB)).borde
 internal fun Modifier.glass()=clip(barShape).background(Color(0x38FFFFFF)).border(1.2.dp,Color(0xCCFFFFFF),barShape)
 
 // ---- 위의 줄: 메뉴, 배터리, 몬, 용돈
-@Composable internal fun TopRow(vm:TutorModel){
-    val b=Town.book;val ink9=LocalPen.current
-    Row(Modifier.fillMaxWidth().height(54.dp).padding(start=8.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically){
+@Composable internal fun TopRow(vm:TutorModel)=Row(Modifier.fillMaxWidth().height(54.dp).padding(start=8.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically){MenuSpot(vm);Spacer(Modifier.weight(1f));Status9(vm)}
+@Composable internal fun MenuSpot(vm:TutorModel){val ink9=LocalPen.current
         Spot9("menu","메뉴",{vm.mo="menu"}){Canvas(Modifier.size(24.dp)){val w=2.dp.toPx();drawLine(ink9,Offset(size.width*.04f,size.height*.32f),Offset(size.width*.96f,size.height*.32f),w,StrokeCap.Round);drawLine(ink9,Offset(size.width*.04f,size.height*.68f),Offset(size.width*.6f,size.height*.68f),w,StrokeCap.Round)};if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).padding(9.dp)){Gem(true,10.dp,Color.Transparent)}}
-        Spacer(Modifier.weight(1f))
+}
+/** 배터리, 몬, 용돈 */
+@Composable internal fun RowScope.Status9(vm:TutorModel){
+    val b=Town.book;val ink9=LocalPen.current
         Spot9("hearts","배터리 ${b.charge}%, 여분 팩 ${b.hearts}개",{Village.heartSheet=true}){
             Canvas(Modifier.size(34.dp)){val w=3.dp.toPx();val o=Offset(w/2,w/2);val z=Size(size.width-w,size.height-w);drawArc(ink9.copy(alpha=.3f),0f,360f,false,o,z,style=Stroke(w));drawArc(ink9,-90f,3.6f*b.charge.coerceIn(0,100),false,o,z,style=Stroke(w,cap=StrokeCap.Round))}
             androidx.compose.material3.Text("${b.charge}",color=ink9,style=androidx.compose.ui.text.TextStyle(fontFamily=moFont,fontWeight=androidx.compose.ui.text.font.FontWeight.Medium,fontSize=(if(b.charge>99)11 else 13).sp))}
@@ -62,7 +64,6 @@ internal fun Modifier.glass()=clip(barShape).background(Color(0x38FFFFFF)).borde
         Spot9("my-money","받은 용돈 ${won9(Quests.received)}",{vm.mo="money"}){
             Canvas(Modifier.size(30.dp)){val s=size.width;val p=pen();drawCircle(ink9,s*.44f,style=p);drawPath(Path().apply{moveTo(s*.28f,s*.36f);lineTo(s*.39f,s*.66f);lineTo(s*.5f,s*.4f);lineTo(s*.61f,s*.66f);lineTo(s*.72f,s*.36f);moveTo(s*.25f,s*.5f);lineTo(s*.75f,s*.5f)},ink9,style=pen(1.6f))}
             if(Quests.owed.isNotEmpty())Box(Modifier.align(Alignment.TopEnd).padding(9.dp)){Gem(true,10.dp,Color.Transparent)}}
-    }
 }
 @Composable private fun Spot9(tag:String,say:String,go:()->Unit,body:@Composable BoxScope.()->Unit)=Box(Modifier.size(50.dp).clip(CircleShape).clickable(onClick=go).testTag(tag).semantics{contentDescription=say},contentAlignment=Alignment.Center,content=body)
 

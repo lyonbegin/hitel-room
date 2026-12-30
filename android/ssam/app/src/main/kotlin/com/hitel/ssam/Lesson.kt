@@ -31,7 +31,7 @@ private val sheet=RoundedCornerShape(18.dp)
 
 /** 화면 안의 자리. 몬이 날아갈 때 쓴다 */
 /** 위의 아이콘 줄과 마을 이름 줄의 높이 */
-private val HEAD=112.dp
+private val HEAD=60.dp
 private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutableStateOf(Offset.Zero);val cards=mutableStateMapOf<Int,Offset>()}
 
 @Composable fun LessonScreen(vm:TutorModel){
@@ -87,30 +87,30 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     LaunchedEffect(s.turns.size,vm.busy,s.partial.length/60,offer?.key,vm.finding,r.grading){delay(40);val n=list.layoutInfo.totalItemsCount;if(n>0)list.animateScrollToItem(n-1)}
     val lead=s.turns.lastOrNull{it.role=="user"&&it.text==LEAD}?:s.retry?.takeIf{it.text==LEAD}
     fun book(){keys?.hide();val b=vm.lessonBook?:return;val c=quiz;vm.openBook(BookCard(b.id,(c?.page?:r.page)+1,c?.let{r.quoteAt(b.id,it.page,it.at)}))}
-    val typing=WindowInsets.ime.getBottom(LocalDensity.current)>0
-    if(!typing)TopRow(vm)
-    Row(Modifier.fillMaxWidth().height(58.dp).padding(start=4.dp,end=14.dp),verticalAlignment=Alignment.CenterVertically){
+    val name=vm.lessonBook?.title?.let(::fullName)?:Quests.shown(row.course.id)
+    Row(Modifier.fillMaxWidth().height(60.dp).padding(start=4.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.size(44.dp).clickable{vm.navigate(Screen.Home)}.testTag("back").semantics{contentDescription="내 세계로"},contentAlignment=Alignment.Center){Chevron(moText)}
-        BookMark9(Quests.shown(row.course.id),Modifier.clickable(enabled=vm.lessonBook!=null){book()})
+        BookMark9(name,Modifier.clickable(enabled=vm.lessonBook!=null){book()})
         Column(Modifier.weight(1f).padding(start=11.dp)){
-            Mo(Quests.shown(row.course.id),20,moText,bold=true,lines=1)
-            Row(Modifier.testTag("today"),verticalAlignment=Alignment.CenterVertically){
-                Mo((quiz?.let{c->"${c.page+1}쪽"+(numberOf(r.phrasesNow(c.page).getOrNull(c.at)?.text.orEmpty()).let{if(it.isEmpty())"" else " ${it}번"})+", "}?:"")+"오늘 ${d.report.progress} / ${d.quantity}",15,moText,lines=1)
-                if(d.quantity<=7){Spacer(Modifier.width(8.dp));Pips(d.report.progress,d.quantity,12.dp,moText)}
-            }
+            Mo(name,19,moText,bold=true,lines=1)
+            Mo((quiz?.let{c->markOf(r,c.page,c.at)+", "}?:"")+"오늘 ${d.report.progress} / ${d.quantity}",14,moText,Modifier.testTag("today"),lines=1)
         }
+        MenuSpot(vm)
     }
     if(party)Spacer(Modifier.height(tall))
-    else if(lead!=null)BookCard9(vm,lead,quiz,typing){book()}
-    else if(vm.lessonBook!=null)Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp).clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{book()}.testTag("open-book").padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Mo("교재 보기",17,moText,Modifier.weight(1f),bold=true);Wide()}
-    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("talk"),list,contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
+    Box(Modifier.weight(1f).fillMaxWidth()){
+    LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=if(party)8.dp else 48.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
+        if(lead==null&&vm.lessonBook!=null)item(key="book"){Row(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{book()}.testTag("open-book").padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Mo("교재 보기",17,moText,Modifier.weight(1f),bold=true);Wide()}}
         if(s.turns.isEmpty()&&!vm.busy)item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Face(LocalNight.current,Modifier.size(130.dp));Mo(if(row.bookId==null)"오늘은 ${d.goal}. 무엇부터 볼까?" else "안녕! 오늘은 ${d.quantity}문제를 같이 풀 거야.",18,moText,bold=true,align=TextAlign.Center)}}
-        items(s.turns.filter{it.id!=lead?.id},key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else Said(t){Column{RenderTurn(vm,s,t);if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}}
-        if(vm.busy&&s.retry!=null&&s.retry.id!=lead?.id)item(key="retry"){RenderTurn(vm,s,s.retry)}
+        items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t,t.id==lead?.id){book()} else Said(t){Column{RenderTurn(vm,s,t);t.note?.let{if(it.answer.isEmpty())Note9(it)};if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}}
+        if(vm.busy&&s.retry!=null)item(key="retry"){if(s.retry.text==LEAD)ProblemCard(vm,s.retry,true){book()} else RenderTurn(vm,s,s.retry)}
         if(s.partial.isNotBlank())item(key="partial"){Said(null){if(s.partial.startsWith("root"))RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true) else Mo(s.partial,17,moText)}}
         if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=moText,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "교재에서 문제를 찾고 있어",16,moText,Modifier.padding(start=10.dp))}}
         if(offer!=null&&vm.flying==null)item(key="pick"){Pick(vm,offer,at)}
         else if(quiz==null&&!vm.busy&&!vm.finding&&!r.grading&&vm.flying==null&&s.turns.isNotEmpty()&&row.bookId!=null)item(key="next"){if(met)DayEnd(vm,row,d) else Column(Modifier.fillMaxWidth()){MoGoDark("다음 문제","next"){vm.nextProblem()}}}
+    }
+        // 배터리, 몬, 용돈은 자리를 차지하지 않고 대화 위에 떠 있다
+        if(!party)Row(Modifier.align(Alignment.TopEnd).padding(end=6.dp).height(44.dp).clip(barShape).background(Color(0xCCFFFFFF)).alpha(.6f).testTag("float"),verticalAlignment=Alignment.CenterVertically){Status9(vm)}
     }
     val issue=if(vm.busy)"" else r.note.ifEmpty{s.issue}
     if(issue.isNotEmpty())Column(Modifier.fillMaxWidth().padding(horizontal=18.dp)){
@@ -125,8 +125,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         Spacer(Modifier.weight(1f))
         if(tell)MoLink("배운 것 설명하기",Modifier.testTag("explain-open"),moText,16){vm.explainSheet=true}
     }
-    Composer(vm,s.turns.isEmpty(),panel,{val t=s.draft.trim();if(quiz!=null&&t.isNotEmpty())r.ask(t) else vm.send()}){panel=it}
-    NavRow(vm,"nest","마을 크게 보기"){keys?.hide();vm.villageOpen=true}
+    Composer(vm,s.turns.isEmpty(),panel,{val t=s.draft.trim();val a=answerIn(t);if(quiz!=null&&a!=null&&s.photos.isEmpty()&&!r.grading){vm.edit("");keys?.hide();r.hand(vm,quiz,a)} else if((quiz!=null||vm.window)&&t.isNotEmpty()&&s.photos.isEmpty()){vm.edit("");r.ask(t)} else{if(vm.window)vm.leaveBook();vm.send()}}){panel=it}
     if(panel in listOf("목록","자료"))LessonSheet(vm,panel){panel=""}
     if(panel=="책")BookSheet(vm){panel=""}
 }
@@ -136,40 +135,37 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
 /** 크게 보기 표시 */
 @Composable private fun Wide()=Canvas(Modifier.size(20.dp)){val w=1.9.dp.toPx();val s=size.width;for((a,b) in listOf(1 to -1,-1 to 1)){val e=Offset(s*(.5f+.42f*a),s*(.5f+.42f*b));drawLine(moText,Offset(s*(.5f+.1f*a),s*(.5f+.1f*b)),e,w,StrokeCap.Round);drawLine(moText,e,Offset(e.x-s*.28f*a,e.y),w,StrokeCap.Round);drawLine(moText,e,Offset(e.x,e.y-s*.28f*b),w,StrokeCap.Round)}}
 /** 문장 맨 앞의 문제 번호 */
-internal fun numberOf(t:String)=Regex("^\\s*(?:\\[|\\()?0*(\\d{1,4})").find(t)?.groupValues?.get(1).orEmpty()
+internal fun numberOf(t:String)=Regex("^\\s*(?:문제\\s*)?[\\[(]?0*(\\d{1,4})\\s*[.)\\]]").find(t)?.groupValues?.get(1).orEmpty()
+/** 몇 번 문제인지. 글 속의 숫자를 번호로 잘못 읽지 않도록 옆 문제의 번호와 이어지는지 본다. 모르면 빈칸 */
+internal fun numberIn(all:List<String>,k:Int):String{
+    val own=numberOf(all.getOrElse(k){""}).toIntOrNull();val next=all.getOrNull(k+1)?.let(::numberOf)?.toIntOrNull();val prev=all.getOrNull(k-1)?.let(::numberOf)?.toIntOrNull()
+    if(own!=null&&(next==null&&prev==null||next==own+1||prev==own-1))return "$own"
+    val guess=next?.minus(1)?:prev?.plus(1)?:return ""
+    return if(Regex("(?<!\\d)0*$guess(?!\\d)").containsMatchIn(all.getOrElse(k){""}))"$guess" else ""
+}
+/** "29번", 번호를 모르면 "1쪽" */
+private fun markOf(r:Reader,page:Int,at:Int):String{
+    val rows=r.phrasesNow(page).map{it.text};val spans=RemakeText.problems(rows);val k=spans.indexOfFirst{at in it}
+    return numberIn(spans.map{x->rows.subList(x.first,(x.last+1).coerceAtMost(rows.size)).joinToString(" ")},k).let{if(it.isEmpty())"${page+1}쪽" else "${it}번"}
+}
 private val now9=Color(0xFF3F55B5)
-/** 지금 푸는 교재. 앞뒤 문제는 흐리게, 지금 문제는 테두리 안에 있고 답도 그 안에서 낸다 */
-@Composable private fun BookCard9(vm:TutorModel,t:Turn,quiz:Chance?,typing:Boolean,go:()->Unit){
+/** 문제. 대화의 한 칸이라 말과 함께 올라간다. 누르면 교재가 크게 덮인다 */
+@Composable private fun ProblemCard(vm:TutorModel,t:Turn,now:Boolean,go:()->Unit){
     val (book,page,line)=t.place?.split('|')?.takeIf{it.size==3}?:return
-    val r=vm.reader;val n=page.toInt();val rows=r.phrasesNow(n);val keys=LocalSoftwareKeyboardController.current;val focus=LocalFocusManager.current
+    val r=vm.reader;val n=page.toInt();val at=line.toInt()
     val pic=remember(t.photos){t.photos.firstOrNull()?.let{BitmapFactory.decodeFile(File(vm.folder,it).path)?.asImageBitmap()}}
-    val spans=remember(rows){RemakeText.problems(rows.map{it.text})};val k=spans.indexOfFirst{line.toInt() in it}
-    fun words(i:Int)=spans.getOrNull(i)?.let{x->rows.subList(x.first,(x.last+1).coerceAtMost(rows.size)).joinToString(" "){it.text}}.orEmpty()
-    val unit=r.toc.lastOrNull{it.page<=n}?.title?.trim().orEmpty().ifEmpty{"${n+1}쪽"}
-    val mine=quiz?.takeIf{it.page==n&&line.toInt() in it.at..it.end}
-    @Composable fun Near(s:String)=Mo(s,15,Color(0xFF767B94),Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=5.dp),lines=1)
-    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp).clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).testTag("problem").padding(horizontal=10.dp,vertical=6.dp)){
-        Row(Modifier.fillMaxWidth().heightIn(min=44.dp).clickable{go()}.testTag("open-book").padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){Mo(unit,16,moText,Modifier.weight(1f),bold=true,lines=1);Wide()}
-        if(k>0&&!typing)Near(words(k-1))
-        Column(Modifier.fillMaxWidth().clip(nest).background(Color(0xFFFFF3D3)).border(1.6.dp,now9,nest).padding(horizontal=12.dp,vertical=9.dp)){
-            if(pic!=null)Image(pic,"교재의 문제",Modifier.fillMaxWidth().heightIn(max=if(typing)90.dp else 150.dp).clickable{go()},contentScale=ContentScale.Fit)
-            else Mo(words(k).ifEmpty{r.quoteAt(book,n,line.toInt())}.ifEmpty{"교재의 문제"},17,moText,Modifier.fillMaxWidth().clickable{go()},bold=true,lines=5)
-            if(mine!=null)key(mine.key){
-                var a by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf("")};val free=!vm.busy&&!r.grading
-                fun hand(x:String){if(x.isNotBlank()&&free){keys?.hide();focus.clearFocus();r.hand(vm,mine,x.trim())}}
-                val marks=remember(rows){val w=words(k);"①②③④⑤".filter{it in w}.map{it.toString()}.takeIf{it.size>1}.orEmpty()}
-                Row(Modifier.fillMaxWidth().padding(top=7.dp),verticalAlignment=Alignment.CenterVertically){
-                    if(marks.isNotEmpty())marks.forEach{m->Box(Modifier.weight(1f).height(46.dp).clickable(enabled=free){hand(m)}.testTag("mark$m"),contentAlignment=Alignment.Center){Mo(m,24,moText,bold=true)}}
-                    else{
-                        androidx.compose.foundation.text.BasicTextField(a,{a=it.take(200)},Modifier.weight(1f).testTag("answer"),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(fontFamily=moFont,fontWeight=androidx.compose.ui.text.font.FontWeight.Medium,fontSize=17.sp,color=moText),cursorBrush=SolidColor(moText),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Done),keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={hand(a)}),
-                            decorationBox={inner->Box(Modifier.fillMaxWidth().height(46.dp).clip(barShape).background(Color.White).drawBehind{drawRoundRect(Color(0xFF9AA0B8),cornerRadius=androidx.compose.ui.geometry.CornerRadius(size.height/2),style=Stroke(1.2.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),4.dp.toPx()))))}.padding(horizontal=18.dp),contentAlignment=Alignment.CenterStart){if(a.isEmpty())Mo("답",17,Color(0xFF7C8198));inner()}})
-                        val on=a.isNotBlank()&&free
-                        Box(Modifier.padding(start=10.dp).size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if(on)now9 else Color(0xFFC3BBA8)).clickable(enabled=on){hand(a)}.testTag("hand").semantics{contentDescription="이 답으로 내기"},contentAlignment=Alignment.Center){Canvas(Modifier.size(20.dp)){val w=2.6.dp.toPx();drawLine(Color.White,Offset(size.width*.08f,size.height*.54f),Offset(size.width*.38f,size.height*.84f),w,StrokeCap.Round);drawLine(Color.White,Offset(size.width*.38f,size.height*.84f),Offset(size.width*.94f,size.height*.18f),w,StrokeCap.Round)}}
-                    }
-                }
-            }
-        }
-        if(k>=0&&k<spans.lastIndex&&!typing)Near(words(k+1))
+    val mark=if(r.book?.id==book)remember(r.phrasesNow(n)){markOf(r,n,at)} else "${n+1}쪽"
+    fun open(){if(now)go() else if(r.books.any{it.id==book})vm.openBook(BookCard(book,n+1,r.quoteAt(book,n,at)))}
+    Column(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(if(now)1.6.dp else 1.dp,if(now)now9 else Color(0xFFE6E0CF),sheet).clickable{open()}.testTag(if(now)"open-book" else "problem-old").padding(horizontal=12.dp,vertical=8.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=34.dp),verticalAlignment=Alignment.CenterVertically){Mo(mark,16,moText,Modifier.weight(1f),bold=true,lines=1);Wide()}
+        if(pic!=null)Image(pic,"교재의 문제",Modifier.fillMaxWidth().heightIn(max=if(now)420.dp else 160.dp).testTag("problem"),contentScale=ContentScale.Fit)
+        else Mo(r.quoteAt(book,n,at).ifEmpty{"교재의 문제"},17,moText,Modifier.testTag("problem").padding(vertical=4.dp),lines=6)
+    }
+}
+/** 쌤이 답과 함께 남긴 공부 기록(SSAM_RESULT). 글자 그대로가 아니라 읽을 수 있게 보인다 */
+@Composable private fun Note9(n:Receipt){if(n.feedback.isBlank())return
+    Column(Modifier.fillMaxWidth().padding(top=8.dp).drawBehind{drawRect(now9,size=androidx.compose.ui.geometry.Size(3.dp.toPx(),size.height))}.padding(start=13.dp,top=2.dp,bottom=2.dp).testTag("note")){
+        Mo(n.feedback,15,Color(0xFF4A5070));if(n.next.isNotBlank())Mo("다음: "+n.next,15,Color(0xFF4A5070),bold=true)
     }
 }
 /** 쌤의 말 아래 그림 단추: 듣기, 교재, 힌트 */
@@ -179,16 +175,6 @@ private val now9=Color(0xFF3F55B5)
     One("read","읽어 주기",{vm.readAsk=t.text}){p->val s=size.width;drawPath(Path().apply{moveTo(s*.2f,s*.1f);lineTo(s*.88f,s*.5f);lineTo(s*.2f,s*.9f);close()},c,style=p)}
     if(vm.lessonBook!=null)One("turn-book","교재 보기",book){p->val s=size.width;drawPath(Path().apply{moveTo(s*.5f,s*.22f);cubicTo(s*.36f,s*.12f,s*.18f,s*.1f,s*.04f,s*.14f);lineTo(s*.04f,s*.82f);cubicTo(s*.18f,s*.78f,s*.36f,s*.8f,s*.5f,s*.9f);cubicTo(s*.64f,s*.8f,s*.82f,s*.78f,s*.96f,s*.82f);lineTo(s*.96f,s*.14f);cubicTo(s*.82f,s*.1f,s*.64f,s*.12f,s*.5f,s*.22f);lineTo(s*.5f,s*.9f)},c,style=p)}
     One("hint","힌트",{val say="힌트 하나만 줘.";if(quiz)vm.reader.ask(say,"[학생이 힌트를 눌렀습니다. 정답과 풀이 전체는 말하지 말고, 바로 다음 한 걸음만 떠올리게 하는 힌트를 하나 주세요.]") else vm.send(Turn("user",say))}){p->val s=size.width;drawArc(c,140f,260f,false,Offset(s*.18f,s*.04f),androidx.compose.ui.geometry.Size(s*.64f,s*.64f),style=p);drawLine(c,Offset(s*.26f,s*.56f),Offset(s*.36f,s*.76f),p.width,StrokeCap.Round);drawLine(c,Offset(s*.74f,s*.56f),Offset(s*.64f,s*.76f),p.width,StrokeCap.Round);drawLine(c,Offset(s*.36f,s*.76f),Offset(s*.64f,s*.76f),p.width,StrokeCap.Round);drawLine(c,Offset(s*.4f,s*.93f),Offset(s*.6f,s*.93f),p.width,StrokeCap.Round)}
-}
-/** 지난 문제. 대화 안에 작게 남는다 */
-@Composable private fun ProblemCard(vm:TutorModel,t:Turn){
-    val (book,page,line)=t.place?.split('|')?.takeIf{it.size==3}?:return
-    val pic=remember(t.photos){t.photos.firstOrNull()?.let{BitmapFactory.decodeFile(File(vm.folder,it).path)?.asImageBitmap()}}
-    Column(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{if(vm.reader.books.any{it.id==book})vm.openBook(BookCard(book,page.toInt()+1,vm.reader.quoteAt(book,page.toInt(),line.toInt())))}.testTag("problem-old").padding(horizontal=14.dp,vertical=10.dp)){
-        Mo("${page.toInt()+1}쪽",14,Color(0xFF5A6080),bold=true)
-        if(pic!=null)Image(pic,"교재의 문제",Modifier.fillMaxWidth().heightIn(max=110.dp),contentScale=ContentScale.Fit)
-        else Mo(vm.reader.quoteAt(book,page.toInt(),line.toInt()).ifEmpty{"교재의 문제"},16,moText,Modifier.padding(vertical=4.dp),lines=3)
-    }
 }
 @Composable private fun Pick(vm:TutorModel,o:MonOffer,at:Places)=Column(Modifier.fillMaxWidth().testTag("pick-row"),horizontalAlignment=Alignment.CenterHorizontally){
     Mo("누구를 마을로 보낼까?",20,moText,Modifier.padding(bottom=10.dp),bold=true)

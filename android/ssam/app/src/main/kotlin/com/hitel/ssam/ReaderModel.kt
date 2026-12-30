@@ -147,9 +147,9 @@ fun parseCast(raw:String,count:Int)=castRow.findAll(raw).mapNotNull{m->
 
 private val quoted=Regex("\"((?:[^\"\\\\]|\\\\.)*)(?:\"|$)")
 // OpenUI 답변에서 말로 읽을 글만 꺼낸다
-fun spoken(source:String)=if(!Regex("^\\s*root\\s*=").containsMatchIn(source))source.trim() else quoted.findAll(source).mapNotNull{
+fun spoken(raw:String)=TutorStream.visible(raw).let{source->if(!Regex("^\\s*root\\s*=").containsMatchIn(source))source.trim() else quoted.findAll(source).mapNotNull{
     runCatching{json.fromJson("\""+it.groupValues[1].trimEnd('\\')+"\"",String::class.java)}.getOrNull()
-}.filter{hangul(it)||it.trim().contains(' ')}.joinToString(" ").trim()
+}.filter{hangul(it)||it.trim().contains(' ')}.joinToString(" ").trim()}
 
 private class GlyphReader(private val w:Float,private val h:Float):PDFTextStripper(){
     val lines=mutableListOf<MutableList<PdfGlyph>>(mutableListOf())
@@ -703,7 +703,7 @@ class Reader(private val vm:TutorModel){
         if(vm.lessonKey.isEmpty())return ""
         val c=solving?:return "";val rows=phrasesNow(c.page)
         val text=rows.subList(c.at.coerceAtMost(rows.size),(c.end+1).coerceAtMost(rows.size)).joinToString(" "){it.text}.take(1500)
-        return "\n학생은 지금 교재 ${c.page+1}쪽의 이 문제를 풀고 있습니다: "+text+"\n소크라테스처럼 문답으로 가르치세요. 이 문제에 쓰이는 개념을 묻는 것부터 시작해, 학생의 답을 받아 다음 질문으로 이어 가세요. 그림이나 고를 수 있는 단추가 도움이 되면 쓰세요. 정답도 풀이 전체도 말하지 말고, 답에 가까워지는 짧은 질문을 한 번에 하나만 하세요. 학생이 맞게 답하면 짧게 인정하고 다음 질문을, 틀리면 같은 곳을 더 쉬운 다른 질문으로 물으세요. 학생이 최종 답을 말하면 맞았는지 알려 주지 말고 '이게 답이에요' 단추를 눌러 보라고 하세요. 진도와 몬은 앱이 셉니다."
+        return "\n학생은 지금 교재 ${c.page+1}쪽의 이 문제를 풀고 있습니다: "+text+"\n소크라테스처럼 문답으로 가르치세요. 이 문제에 쓰이는 개념을 묻는 것부터 시작해, 학생의 답을 받아 다음 질문으로 이어 가세요. 그림이나 고를 수 있는 단추가 도움이 되면 쓰세요. 정답도 풀이 전체도 말하지 말고, 답에 가까워지는 짧은 질문을 한 번에 하나만 하세요. 학생이 맞게 답하면 짧게 인정하고 다음 질문을, 틀리면 같은 곳을 더 쉬운 다른 질문으로 물으세요. 학생이 최종 답을 말하면 맞았는지 알려 주지 말고 확인해 보겠다고만 하세요. 채점과 진도와 몬은 앱이 셉니다."
     }
     private fun cards(query:String):String{
         if(books.isEmpty())return "\n학생이 올린 책 파일이 없습니다. 책의 쪽수나 문장을 지어내지 마세요. 학생이 교재를 펴 달라고 하면 본문 다음 줄에 SSAM_BOOK {\"mode\":\"add\"} 를 쓰세요."

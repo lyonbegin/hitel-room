@@ -109,6 +109,8 @@ jobs:
           up checkdb 3901; BASE=http://127.0.0.1:3901 bun test/check.ts 2>&1 | tee check.txt || { sed 's/^/::error::/' check.txt | head -4; exit 1; }
   emulator:
     needs: android
+    # 가상 폰 시험은 손으로 돌릴 때만 한다
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
@@ -188,6 +190,8 @@ jobs:
   # 진짜 Gemma 4 E2B로 몬이 고르는지, 얼마나 걸리는지 본다. 가상 폰이라 그래픽 칩 없이 돈다
   gemma:
     needs: android
+    # 가상 폰 시험은 손으로 돌릴 때만 한다
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

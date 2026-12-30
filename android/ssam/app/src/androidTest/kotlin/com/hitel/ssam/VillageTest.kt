@@ -67,31 +67,31 @@ class VillageTest {
         ui.runOnUiThread{kotlinx.coroutines.MainScope().launch{Village.call("document.querySelector('.v9').click()")}}
         ui.waitUntil(20000){vm.screen==Screen.Tutor&&vm.lessonNow()!=null};ui.waitUntil(30000){vm.reader.solving!=null&&!vm.busy&&vm.session.turns.size==2}
         ui.runOnIdle{assertEquals(LEAD,vm.session.turns[0].text);assertEquals(1,vm.session.turns[0].photos.size);assertEquals("concept",vm.lessonNow()!!.first.coach);assertEquals(TownBook.FREE-1,Town.book.free);assertFalse(vm.window)}
-        Thread.sleep(3000);capture("vl-lesson");listOf("lesson","talk","nest","open-book","draft","send","today").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};ui.onNodeWithTag("problem").assertExists();assertTrue("대화 ${share("talk")}",share("talk")>.24f)
+        Thread.sleep(3000);capture("vl-lesson");listOf("lesson","talk","open-book","draft","send","today").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};ui.onNodeWithTag("problem").assertExists();assertTrue("대화 ${share("talk")}",share("talk")>.6f)
         // 문답: 답하면 다음 질문이 온다
-        fun answer(t:String){ui.onNodeWithTag("answer").performTextReplacement(t);ui.waitForIdle()}
+        fun answer(t:String){ui.onNodeWithTag("draft").performTextReplacement("답은 $t");ui.waitForIdle()}
         fun type(t:String){ui.onNodeWithTag("draft").performTextReplacement(t);ui.waitForIdle()}
         type("3을 옮겨요");ui.onNodeWithTag("send").performClick();ui.waitUntil(20000){!vm.busy&&vm.session.turns.size==4};ui.runOnIdle{assertNotNull(vm.reader.solving)};capture("vl-talk")
         // 교재는 대화 위의 창이다. 닫으면 하던 대화 그대로다
-        ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window};Thread.sleep(2500);capture("vl-window");ui.onNodeWithTag("book-window").assertIsDisplayed()
+        ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("open-book"));ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window};Thread.sleep(2500);capture("vl-window");ui.onNodeWithTag("book-window").assertIsDisplayed()
         ui.onNodeWithTag("book-close").performClick();ui.waitUntil(5000){vm.screen==Screen.Tutor};ui.runOnIdle{assertNotNull(vm.reader.solving);assertEquals(4,vm.session.turns.size)}
-        ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window&&vm.reader.focus!=null};ui.runOnUiThread{vm.reader.tap(Spot(0,0))};ui.waitForIdle();ui.onNodeWithTag("ask-here").press()
+        ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("open-book"));ui.onNodeWithTag("open-book").performClick();ui.waitUntil(10000){vm.window&&vm.reader.focus!=null};ui.runOnUiThread{vm.reader.tap(Spot(0,0))};ui.waitForIdle();ui.onNodeWithTag("ask-here").press()
         ui.waitUntil(20000){vm.screen==Screen.Tutor&&!vm.busy&&vm.session.turns.size==6};capture("vl-asked")
         // 틀리면 몬은 없고 쌤이 다른 질문을 한다
-        answer("x=7");ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){!vm.busy&&!vm.reader.grading&&vm.session.turns.size==8};capture("vl-wrong")
+        answer("x=7");ui.onNodeWithTag("send").performClick();ui.waitUntil(20000){!vm.busy&&!vm.reader.grading&&vm.session.turns.size==8};capture("vl-wrong")
         ui.runOnIdle{assertEquals("x=7",vm.session.turns[6].text);assertTrue("틀림" in vm.session.turns[6].hidden);assertEquals(1,Town.book.mons.size);assertEquals(1,Town.book.missed.size);assertTrue(Town.book.offers.isEmpty())}
         // 맞히면 셋 가운데 하나를 고르고, 고른 몬이 마을로 날아간다
-        answer("x=4");ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};Thread.sleep(3000);ui.onNodeWithTag("party").assertExists();capture("vl-pick");val three=vm.picking!!.picks;assertEquals(3,three.map{it.trait}.distinct().size);assertEquals(3,three.map{it.kind}.distinct().size)
+        answer("x=4");ui.onNodeWithTag("send").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};Thread.sleep(3000);ui.onNodeWithTag("party").assertExists();capture("vl-pick");val three=vm.picking!!.picks;assertEquals(3,three.map{it.trait}.distinct().size);assertEquals(3,three.map{it.kind}.distinct().size)
         fun choose(n:Int){ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("pick-row"));ui.onNodeWithTag("mon-pick$n").performClick()}
         // 마을이 계속 그려지는 동안 시계를 세우면 시험이 끝없이 기다린다. 날아갔는지는 결과로 본다
         choose(1)
         ui.waitUntil(10000){Town.book.mons.size==2&&vm.flying==null};capture("vl-landed");ui.runOnIdle{assertEquals(three[1].trait,Town.book.mons.last().trait);assertEquals(three[1].kind,Town.book.mons.last().kind%24);assertEquals(id,Town.book.mons.last().village);assertEquals(1,vm.lessonNow()!!.second.report.progress);assertTrue(Town.book.missed.isEmpty())}
         ui.waitUntil(8000){ui.onAllNodesWithTag("party").fetchSemanticsNodes().isEmpty()}
         // 수업 중에 마을을 크게 보고 하던 대화로 돌아온다
-        ui.onNodeWithTag("nest").performClick();ui.waitUntil(5000){vm.villageOpen};Thread.sleep(5000);capture("vl-village");ui.onNodeWithTag("talk-bubble").performClick();ui.waitUntil(5000){!vm.villageOpen};val said=vm.session.turns.size
+        ui.onNodeWithTag("menu").performClick();ui.onNodeWithTag("nest").performClick();ui.waitUntil(5000){vm.villageOpen};Thread.sleep(5000);capture("vl-village");ui.onNodeWithTag("talk-bubble").performClick();ui.waitUntil(5000){!vm.villageOpen};val said=vm.session.turns.size
         for((i,a) in listOf(1 to "기울기는 3이에요",2 to "한 변은 5",3 to "답은 -4")){
             ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("next"));ui.onNodeWithTag("next").performClick();ui.waitUntil(30000){vm.reader.solving!=null&&!vm.busy&&!vm.finding}
-            answer(a);ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};choose(i%3);ui.waitUntil(15000){Town.book.mons.size==i+2&&vm.flying==null}
+            answer(a);ui.onNodeWithTag("send").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};choose(i%3);ui.waitUntil(15000){Town.book.mons.size==i+2&&vm.flying==null}
         }
         assertTrue(vm.session.turns.size>said)
         // 오늘 분량을 풀면 길이 한 칸 이어진다. 설명하기는 하고 싶을 때 한다

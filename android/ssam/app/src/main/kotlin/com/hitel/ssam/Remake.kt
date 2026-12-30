@@ -178,6 +178,14 @@ object Remake {
     private fun area(all:List<Phrase>,span:IntRange):RectF{
         val boxes=span.flatMap{all.getOrNull(it)?.boxes.orEmpty()}
         if(boxes.isEmpty())return RectF(0f,0f,1f,1f)
+        // 오른쪽 단에서 시작하는 문제가 있으면 두 단짜리 쪽이다. 푸는 문제가 있는 단만 자른다
+        val head=boxes[0];val two=all.any{it.boxes.isNotEmpty()&&it.boxes[0][0]>=.44f&&RemakeText.starts(it.text)}&&all.any{it.boxes.isNotEmpty()&&it.boxes[0][0]<.3f}
+        if(two){
+            val right=head[0]>=.44f;fun inside(b:List<Float>)=(b[0]>=.44f)==right
+            val own=boxes.filter{inside(it)&&it[1]>=head[1]-.01f};val up=head[1];val foot=own.maxOfOrNull{it[3]}?:head[3]
+            val under=all.indices.filter{it>span.last}.flatMap{all[it].boxes}.filter{inside(it)&&it[1]>up+.005f}.minOfOrNull{it[1]}
+            return RectF(if(right).49f else 0f,(up-.012f).coerceAtLeast(0f),if(right)1f else .51f,(maxOf(foot,minOf(under?:1f,foot+.3f))+.004f).coerceAtMost(1f))
+        }
         val l=boxes.minOf{it[0]};val r=boxes.maxOf{it[2]};val top=boxes.minOf{it[1]}
         // 문제 옆이나 아래의 그림까지 들어오도록 같은 단의 다음 글 앞까지 넓힌다
         val side=when{r<=.56f->0f to .53f;l>=.44f->.47f to 1f;else->0f to 1f}

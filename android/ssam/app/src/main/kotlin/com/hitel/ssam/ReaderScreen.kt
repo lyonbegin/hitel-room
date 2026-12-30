@@ -220,7 +220,7 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
         }
         if(!vm.window)LessonBand(vm,r)
         // 족보는 풀기만 한다. 새 책을 만들지 않는다
-        if(r.book?.from!="exam")ViewSwitch(vm,r)
+        if(r.book?.from!="exam"&&(!vm.window||r.view=="made"))ViewSwitch(vm,r)
         HorizontalDivider(color=Color(0xFFE3E4E6))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged{view=it}
             .pointerInput(Unit){awaitEachGesture{
@@ -277,8 +277,9 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
             }
         }
         if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.fillMaxWidth().background(Color.White).clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=6.dp),color=gray,fontSize=13.sp)
-        HorizontalDivider(color=Color(0xFFE3E4E6))
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        // 수업 위에 덮인 교재에는 입력창이 없다. 아래에 보이는 대화 입력창 하나만 쓴다
+        if(!vm.window||r.playing||r.preparing)HorizontalDivider(color=Color(0xFFE3E4E6))
+        if(!vm.window||r.playing||r.preparing)Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                 if(r.playing||r.preparing){
                     Act("멈춤","pause",true){r.toggle()}
@@ -295,7 +296,7 @@ private val LocalReaderModel=compositionLocalOf<TutorModel>{error("리더 밖")}
                     else if(!Speech.settled)Text("음성 설정 ›",Modifier.clickable{vm.voiceSetup=true}.padding(8.dp),fontSize=12.sp,color=green)
                 }
             }
-            Row(Modifier.fillMaxWidth().border(1.dp,Color(0xFFBDBDBD),RoundedCornerShape(24.dp)).padding(start=16.dp,end=5.dp,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically){
+            if(!vm.window)Row(Modifier.fillMaxWidth().border(1.dp,Color(0xFFBDBDBD),RoundedCornerShape(24.dp)).padding(start=16.dp,end=5.dp,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically){
                 val draft=vm.session.draft
                 var value by remember{mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(draft))}
                 LaunchedEffect(draft){if(draft!=value.text)value=androidx.compose.ui.text.input.TextFieldValue(draft,TextRange(draft.length))}

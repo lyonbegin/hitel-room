@@ -67,17 +67,21 @@ private suspend fun TutorModel.judge(system:Pair<String,String>,photo:String?):V
 /** 문제 부분의 사진을 만들어 둔다. 대화와 함께 보내고, 같은 문제는 다시 만들지 않는다 */
 internal suspend fun Reader.photoOf(vm:TutorModel,c:Chance):String?{
     val b=book?:return null
-    val name="page-"+c.key.hashCode().toUInt().toString(16)+".jpg";val f=File(vm.folder,name)
+    val name="page-"+(c.key+"|2").hashCode().toUInt().toString(16)+".jpg";val f=File(vm.folder,name)
     if(f.length()>0)return name
     val bytes=Remake.snip(b.id,c.page,phrasesNow(c.page),c.at..c.end)?:return null
     return withContext(Dispatchers.IO){runCatching{f.writeBytes(bytes);name}.getOrNull()}
 }
 
 /** 답 내기: 대화와 따로 채점한다. 맞으면 몬 셋 가운데 하나를 고르고, 틀리면 쌤이 다른 질문으로 다시 묻는다 */
-fun Reader.hand(vm:TutorModel,c:Chance,answer:String){
+/** 대화에 적은 말이 바로 답인지: "답은 5", "③" */
+internal fun answerIn(t:String):String?{val s=t.trim();if(Regex("[?？]|모르|뭐|무엇|알려|왜|맞").containsMatchIn(s))return null;Regex("^(?:정답|답)(?:은|이|\\s*[:：=]|\\s)\\s*(.+)$").find(s)?.let{return it.groupValues[1].removeSuffix("이에요").removeSuffix("예요").removeSuffix("입니다").trim().ifEmpty{null}};return s.takeIf{Regex("^[①-⑤]$").matches(it)}}
+/** heard: 이미 대화에 적힌 답이다. 학생의 말을 다시 적지 않고 배터리도 더 쓰지 않는다 */
+fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
     if(grading||vm.busy||answer.isBlank())return
     val (row,day)=vm.lessonNow()?:return
-    val gate=vm.heartGate();if(gate.isNotEmpty()){note=gate;return}
+    if(vm.window)vm.leaveBook()
+    val gate=if(heard)"" else vm.heartGate();if(gate.isNotEmpty()){note=gate;return}
     val b=book?:return;val text=phrasesNow(c.page).subList(c.at,(c.end+1).coerceAtMost(phrasesNow(c.page).size)).joinToString("\n"){it.text}
     val said=answer.trim();val spot="${b.id}|${c.page}|${c.at}"
     grading=true;note=""
@@ -85,16 +89,17 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String){
         var again="";var ok=false
         try{
             val v=vm.judge(Grader.solve(text.take(4000),said.take(1500)),photoOf(vm,c))
-            vm.heartPaid()
+            if(!heard)vm.heartPaid()
+            val mine=if(heard)emptyArray() else arrayOf(Turn("user",said,place=spot))
             if(v.ok){
                 ok=true;solving=null
-                vm.jot(Turn("user",said,place=spot),Turn("assistant",asUi("맞았어! "+v.why)))
+                vm.jot(*mine,Turn("assistant",asUi("맞았어! "+v.why)))
                 Town.change{t->t.pass(c.key).win(MonOffer(key=c.key,village=row.course.id,how=if(c.back)"다시 풀기" else "문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}
                 vm.step(row.course.id,day.thread,v.why)
             }else{
                 Town.change{it.fail(Missed(c.key,row.course.id,b.id,c.page,c.at,text.take(160)))}
                 val why=v.why.ifEmpty{"아직 아니야. 어디서 달라졌는지 다시 볼까?"}
-                if(row.guide?.lead!=false&&vm.heartGate().isEmpty())again=why else vm.jot(Turn("user",said,place=spot),Turn("assistant",asUi(why)))
+                if(!heard&&row.guide?.lead!=false&&vm.heartGate().isEmpty())again=why else vm.jot(*mine,Turn("assistant",asUi(why)))
             }
         }catch(e:CancellationException){throw e}
         catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요."}

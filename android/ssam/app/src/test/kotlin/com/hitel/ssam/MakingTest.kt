@@ -17,5 +17,5 @@ class MakingTest{
         for(g in listOf("초1","초4","중2","고1","고3"))subjectsOf(d,g).forEach{s->assertTrue("$g $s",File("src/main/assets/sub/${artOf(s,g)}.webp").exists())}}
     @Test fun hints(){hintsIn("한빛중 2학년",d).let{assertEquals("중2",it["grade"]);assertEquals("한빛중",it["school"])};assertEquals("eng",hintsIn("영어 할래",d)["subject"]);assertEquals("school",hintsIn("시험이 코앞이야",d)["mood"]);assertTrue(hintsIn("안녕",d).isEmpty())}
     @Test fun guide(){assertEquals("math",Guide.read("네. {\"subject\":\"math\",\"say\":\"수학이지?\"}")!!["subject"]);assertNull(Guide.read("그냥 글"));assertTrue(Guide.system(d).startsWith("SSAM_GUIDE"))}
-    @Test fun problemNumber(){assertEquals("3",numberOf("3. 넓이가 25인"));assertEquals("12",numberOf("012 다음"));assertEquals("",numberOf("다음을 구하시오"))}
+    @Test fun problemNumber(){assertEquals("3",numberOf("3. 넓이가 25인"));assertEquals("12",numberOf("012. 다음"));assertEquals("29",numberIn(listOf("(2020년) 29. 숫자 3, 3, 4","30. 숫자 1"),0));assertEquals("",numberIn(listOf("3. 숫자","30. 숫자"),0));assertEquals("5",answerIn("답은 5예요"));assertEquals("③",answerIn("③"));assertNull(answerIn("2개"));assertNull(answerIn("답을 모르겠어"));assertEquals("확률과 통계",shortName("확 - 통 기출문제.pdf"));assertEquals("",numberOf("다음을 구하시오"))}
 }

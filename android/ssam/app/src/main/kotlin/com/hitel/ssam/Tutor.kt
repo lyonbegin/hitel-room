@@ -72,7 +72,7 @@ import android.graphics.SurfaceTexture
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(night<0&&!white)Text("쌤",fontWeight=FontWeight.Bold,fontSize=14.sp,color=green)
             IntelligentUITheme(darkTheme=night>=0){
-                OpenUIView(source=t.text,isStreaming=stream,library=OpenUILibrary.IntelligentUI,
+                OpenUIView(source=remember(t.text){TutorStream.visible(t.text)},isStreaming=stream,library=OpenUILibrary.IntelligentUI,
                     modifier=Modifier.fillMaxWidth(),state=render,onAction={event->
                         if(!vm.busy&&vm.session.id==s.id)when(event){
                             is OpenUIActionEvent.ContinueConversation->{
