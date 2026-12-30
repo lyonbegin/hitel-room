@@ -235,19 +235,22 @@ private object Subs{private val mem=android.util.LruCache<String,ImageBitmap>(48
     }
 }
 /** 말로 고르는 줄. 더하기는 사진, 마이크는 말하기, 오른쪽 동그라미는 보내기(비어 있으면 쌤과 대화) */
-@Composable internal fun SayBar(vm:TutorModel,hint:String,glass:Boolean=false,field:String="say",send:String="say-send",typed:(String)->Unit={},idle:()->Unit={vm.mo="";vm.open()},say:(String)->Unit){
+@Composable internal fun SayBar(vm:TutorModel,hint:String,glass:Boolean=false,nav:Boolean=false,field:String="say",send:String="say-send",typed:(String)->Unit={},idle:()->Unit={vm.mo="";vm.open()},say:(String)->Unit){
     val ctx=LocalContext.current;val scope=rememberCoroutineScope();val keys=LocalSoftwareKeyboardController.current
     var t by remember{mutableStateOf("")};var hearing by remember{mutableStateOf(false)}
     fun go(){val x=t.trim();if(x.isNotEmpty()){keys?.hide();t="";say(x)}}
     fun hear(){if(hearing){Ears.finish();return};hearing=true;scope.launch{try{val x=Ears.hear(ctx,"ko-KR"){t=it};if(x.isNullOrBlank())vm.notice="음성을 인식하지 못했어요." else{t="";say(x)}}catch(e:TutorError){vm.notice=e.message.orEmpty()}finally{hearing=false}}}
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)hear() else vm.notice="마이크 권한이 필요해요."}
-    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=10.dp).heightIn(min=56.dp).then(if(glass)Modifier.glass() else Modifier.clip(barShape).background(Color(0x1FFFFFFF)).border(1.2.dp,Color(0xBFFFFFFF),barShape)).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-        PlusDot("say-photo","사진으로 묻기"){vm.mo="";vm.askPhoto()}
-        BasicTextField(t,{t=it.take(300);typed(t)},Modifier.weight(1f).padding(horizontal=8.dp,vertical=12.dp).testTag(field),textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=17.sp,lineHeight=23.sp,color=Color.White),maxLines=3,cursorBrush=SolidColor(Color.White),
-            keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={go()}),decorationBox={inner->if(t.isEmpty())Wh(if(hearing)"듣고 있어요…" else hint,17,align=TextAlign.Start,lines=1);inner()})
-        MicDot("say-mic",if(hearing)"다 말했어요" else "말하기",hearing){vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)hear() else ask.launch(Manifest.permission.RECORD_AUDIO)}}
-        GoDot(send,if(t.isBlank())"쌤과 대화하기" else "보내기",if(t.isBlank())0 else 1){if(t.isBlank())idle() else go()}
-    }
+    @Composable fun Write(modifier:Modifier,size:Int)=BasicTextField(t,{t=it.take(300);typed(t)},modifier.testTag(field),textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=size.sp,lineHeight=(size+6).sp,color=Color.White),maxLines=3,cursorBrush=SolidColor(Color.White),
+        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={go()}),decorationBox={inner->if(t.isEmpty())Wh(if(hearing)"듣고 있어요…" else hint,size,align=TextAlign.Start,lines=1);inner()})
+    @Composable fun Photo()=PlusDot("say-photo","사진으로 묻기"){vm.mo="";vm.askPhoto()}
+    @Composable fun Voice()=MicDot("say-mic",if(hearing)"다 말했어요" else "말하기",hearing){vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)hear() else ask.launch(Manifest.permission.RECORD_AUDIO)}}
+    @Composable fun Send()=GoDot(send,if(t.isBlank())"쌤과 대화하기" else "보내기",if(t.isBlank())0 else 1){if(t.isBlank())idle() else go()}
+    val look=if(glass)Modifier.glass() else Modifier.clip(barShape).background(Color(0x1FFFFFFF)).border(1.2.dp,Color(0xBFFFFFFF),barShape)
+    if(nav)Column(Modifier.fillMaxWidth().padding(horizontal=12.dp).padding(bottom=6.dp).then(look).padding(start=6.dp,end=6.dp,top=9.dp,bottom=3.dp)){
+        Write(Modifier.fillMaxWidth().padding(horizontal=11.dp),16)
+        Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically){Photo();NavIcons(vm,true);Spacer(Modifier.weight(1f));Voice();Send()}
+    }else Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=8.dp).heightIn(min=48.dp).then(look).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically){Photo();Write(Modifier.weight(1f).padding(horizontal=8.dp,vertical=9.dp),16);Voice();Send()}
 }
 /** 흰 테두리 단추 */
 @Composable internal fun Pill(label:String,tag:String,modifier:Modifier=Modifier,strong:Boolean=true,on:Boolean=true,go:()->Unit)=Box(modifier.fillMaxWidth().heightIn(min=52.dp).alpha(if(on)1f else .55f).clip(barShape).background(if(strong)Color(0x4DFFFFFF) else Color(0x1FFFFFFF)).border(1.2.dp,Color(0xCCFFFFFF),barShape).clickable(enabled=on,onClick=go).testTag(tag).padding(horizontal=18.dp,vertical=12.dp),contentAlignment=Alignment.Center){Wh(label,18,bold=true,lines=2)}

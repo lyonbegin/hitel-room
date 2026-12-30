@@ -67,8 +67,7 @@ private val amber=Color(0xFFE59B1A)
             WorldNote(vm)
             Spacer(Modifier.weight(1f))
             if(one.isEmpty()){
-                SayBar(vm,"쌤에게 물어보세요",glass=true,send="call-ssam",idle={vm.mo="ssam"}){vm.askSsam(it)}
-                NavRow(vm){vm.mo=""}
+                SayBar(vm,"쌤에게 물어보세요",glass=true,nav=true,send="call-ssam",idle={vm.mo="ssam"}){vm.askSsam(it)}
             } else classes.find{it.course.id==one}?.let{e->Box(Modifier.fillMaxWidth().padding(end=12.dp,bottom=128.dp),contentAlignment=Alignment.BottomEnd){Bubble9("${e.guide?.name?:"쌤"}과 공부하기","visit-lesson"){vm.lesson(e)}}}
         }
     }

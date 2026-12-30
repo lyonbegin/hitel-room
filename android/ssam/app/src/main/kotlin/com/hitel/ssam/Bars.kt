@@ -38,7 +38,7 @@ private val soft9=Color(0x40FFFFFF)
         1->{drawLine(c,Offset(s*.5f,s*.3f),Offset(s*.5f,s*.7f),w,StrokeCap.Round);drawPath(Path().apply{moveTo(s*.34f,s*.46f);lineTo(s*.5f,s*.3f);lineTo(s*.66f,s*.46f)},c,style=pen(2f))}
         else->drawRoundRect(c,Offset(s*.36f,s*.36f),Size(s*.28f,s*.28f),CornerRadius(s*.05f))
     }}
-@Composable private fun Dot(tag:String,say:String,on:Boolean,go:()->Unit,draw:DrawScope.(Color,Color)->Unit)=Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled=on,onClick=go).testTag(tag).semantics{contentDescription=say},contentAlignment=Alignment.Center){val p=LocalPen.current;Canvas(Modifier.size(38.dp)){draw(p,if(p==Color.White)soft9 else Color(0xFFE7E9F4))}}
+@Composable private fun Dot(tag:String,say:String,on:Boolean,go:()->Unit,draw:DrawScope.(Color,Color)->Unit)=Box(Modifier.size(40.dp).clip(CircleShape).clickable(enabled=on,onClick=go).testTag(tag).semantics{contentDescription=say},contentAlignment=Alignment.Center){val p=LocalPen.current;Canvas(Modifier.size(34.dp)){draw(p,if(p==Color.White)soft9 else Color(0xFFE7E9F4))}}
 /** 뒤의 그림이 비치는 투명한 입력창의 모양. 까맣지 않다 */
 internal val barShape=RoundedCornerShape(28.dp)
 /** 흰 화면의 입력창. 옅은 회색에 얇은 선 */
@@ -67,54 +67,39 @@ internal fun Modifier.glass()=clip(barShape).background(Color(0x38FFFFFF)).borde
 }
 @Composable private fun Spot9(tag:String,say:String,go:()->Unit,body:@Composable BoxScope.()->Unit)=Box(Modifier.size(50.dp).clip(CircleShape).clickable(onClick=go).testTag(tag).semantics{contentDescription=say},contentAlignment=Alignment.Center,content=body)
 
-/** 마을을 뜻하는 상자 그림 */
-private fun DrawScope.cube9(s:Float,ink9:Color){
-            fun face(a:Float,b:Float,c:Float,d:Float,e:Float,f:Float,g:Float,h:Float,k:Float)=drawPath(Path().apply{moveTo(s*a,s*b);lineTo(s*c,s*d);lineTo(s*e,s*f);lineTo(s*g,s*h);close()},ink9.copy(alpha=k))
-            face(.5f,.06f,.84f,.24f,.5f,.42f,.16f,.24f,1f);face(.16f,.29f,.47f,.46f,.47f,.92f,.16f,.74f,.92f);face(.84f,.29f,.53f,.46f,.53f,.92f,.84f,.74f,.66f)
-}
+/** 집 그림 */
+private fun DrawScope.house9(s:Float,color:Color){val p=pen(1.9f)
+    drawPath(Path().apply{moveTo(s*.06f,s*.5f);lineTo(s*.5f,s*.1f);lineTo(s*.94f,s*.5f)},color,style=p)
+    drawPath(Path().apply{moveTo(s*.2f,s*.42f);lineTo(s*.2f,s*.92f);lineTo(s*.8f,s*.92f);lineTo(s*.8f,s*.42f)},color,style=p)
+    drawPath(Path().apply{moveTo(s*.42f,s*.92f);lineTo(s*.42f,s*.64f);lineTo(s*.58f,s*.64f);lineTo(s*.58f,s*.92f)},color,style=p)}
 /** 홈으로 가는 단추. 집 그림과 글자를 함께 쓴다 */
 @Composable internal fun HomeSpot(tag:String,color:Color,modifier:Modifier=Modifier,go:()->Unit)=Column(modifier.size(48.dp,52.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick=go).testTag(tag).semantics(true){contentDescription="홈으로 가기"},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-    Canvas(Modifier.size(23.dp)){val s=size.width;val p=pen(2f)
-        drawPath(Path().apply{moveTo(s*.06f,s*.5f);lineTo(s*.5f,s*.1f);lineTo(s*.94f,s*.5f)},color,style=p)
-        drawPath(Path().apply{moveTo(s*.2f,s*.42f);lineTo(s*.2f,s*.92f);lineTo(s*.8f,s*.92f);lineTo(s*.8f,s*.42f)},color,style=p)
-        drawPath(Path().apply{moveTo(s*.42f,s*.92f);lineTo(s*.42f,s*.64f);lineTo(s*.58f,s*.64f);lineTo(s*.58f,s*.92f)},color,style=p)}
+    Canvas(Modifier.size(23.dp)){house9(size.width,color)}
     Mo("홈",13,color,bold=true,lines=1)
 }
 /** 강의와 마을을 오가는 두 칸. 두 화면에서 같은 모양이고, 지금 있는 쪽이 진하다 */
 @Composable internal fun Switch9(face:Int,village:Boolean,go:(Boolean)->Unit){
     val dark=Color(0xFF22284E)
-    @Composable fun Half(name:String,tag:String,on:Boolean,to:Boolean,pic:@Composable ()->Unit)=Row(Modifier.clip(CircleShape).background(if(!on)Color.Transparent else if(village)Color.White else dark).clickable(enabled=!on){go(to)}.testTag(tag).semantics{contentDescription=name+"로 가기";selected=on}.height(42.dp).padding(start=4.dp,end=11.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFDDEBE4)),contentAlignment=Alignment.Center){pic()}
+    @Composable fun Half(name:String,tag:String,on:Boolean,to:Boolean,pic:@Composable ()->Unit)=Row(Modifier.clip(CircleShape).background(if(!on)Color.Transparent else if(village)Color.White else dark).clickable(enabled=!on){go(to)}.testTag(tag).semantics{contentDescription=name+"로 가기";selected=on}.height(36.dp).padding(start=4.dp,end=10.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.size(28.dp).clip(CircleShape).background(Color(0xFFDDEBE4)),contentAlignment=Alignment.Center){pic()}
         Mo(name,16,if(on!=village)Color.White else dark,Modifier.padding(start=5.dp),bold=true,lines=1)}
     Row(Modifier.clip(CircleShape).background(if(village)Color(0xC40B2A30) else Color(0xFFE7E9F6)).padding(3.dp).testTag("switch"),verticalAlignment=Alignment.CenterVertically){
-        Half("강의","to-talk",!village,false){Face(face,Modifier.size(29.dp))}
+        Half("강의","to-talk",!village,false){Face(face,Modifier.size(25.dp))}
         Half("마을","nest",village,true){SubPic("village",Modifier.fillMaxSize())}
     }
 }
-/** 강의 화면의 배터리, 몬, 용돈. 무엇인지 알 수 있게 그림과 숫자를 함께 쓴다 */
-@Composable internal fun Status10(vm:TutorModel,modifier:Modifier=Modifier){
-    val b=Town.book;val ink9=LocalPen.current
-    @Composable fun One(tag:String,say:String,mark:Boolean,go:()->Unit,body:@Composable RowScope.()->Unit)=Box(Modifier.clip(CircleShape).clickable(onClick=go).testTag(tag).semantics{contentDescription=say}){
-        Row(Modifier.height(44.dp).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,content=body)
-        if(mark)Box(Modifier.align(Alignment.TopEnd).padding(top=5.dp)){Gem(true,9.dp,Color.Transparent)}}
-    Row(modifier.clip(CircleShape).background(Color(0xF0FFFFFF)).padding(horizontal=3.dp).testTag("float"),verticalAlignment=Alignment.CenterVertically){
-        One("hearts","배터리 ${b.charge}%, 여분 팩 ${b.hearts}개",false,{Village.heartSheet=true}){Cell(b.charge,Modifier.size(26.dp,14.dp));Mo("${b.charge}%",14,ink9,Modifier.padding(start=4.dp),bold=true,lines=1)}
-        One("my-mons","내 몬 ${b.mons.size}마리",b.offers.isNotEmpty(),{vm.mo="mons"}){MonPic(b.mons.lastOrNull()?.kind?:0,Modifier.size(22.dp));Mo("${b.mons.size}",14,ink9,Modifier.padding(start=2.dp),bold=true,lines=1)}
-        One("my-money","받은 용돈 ${won9(Quests.received)}",Quests.owed.isNotEmpty(),{vm.mo="money"}){Mo("₩ "+"%,d".format(Quests.received),14,ink9,bold=true,lines=1)}
-    }
-}
+/** 강의 화면의 배터리. 그림만 두고, 누르면 자세히 나온다 */
+@Composable internal fun BatterySpot()=Box(Modifier.size(40.dp,44.dp).clip(CircleShape).clickable{Village.heartSheet=true}.testTag("hearts").semantics{contentDescription="배터리 ${Town.book.charge}%, 여분 팩 ${Town.book.hearts}개"},contentAlignment=Alignment.Center){Cell(Town.book.charge,Modifier.size(28.dp,15.dp))}
 
-// ---- 맨 아래의 줄: 마을, 내 미션, 내 서재, 친구
-@Composable internal fun NavRow(vm:TutorModel,village:String="nav-village",say:String="마을",go:()->Unit){
+// ---- 입력칸 안의 메뉴 아이콘: 홈, 내 미션, 내 서재, 친구
+@Composable internal fun RowScope.NavIcons(vm:TutorModel,home:Boolean){
+    // 글을 적는 동안에는 자리를 비운다
     if(WindowInsets.ime.getBottom(LocalDensity.current)>0)return
     val ink9=LocalPen.current
-    Row(Modifier.fillMaxWidth().padding(horizontal=26.dp).padding(bottom=6.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-        Nav9(village,say,true,go){s->
-            cube9(s,ink9)}
+        Nav9("nav-village","홈",home,{vm.mo="";if(!home)vm.navigate(Screen.Home)}){s->house9(s,ink9)}
         Nav9("nav-quests","내 미션",false,{vm.mo="quests"}){s->drawPath(Path().apply{moveTo(s*.06f,s*.9f);lineTo(s*.32f,s*.9f);lineTo(s*.32f,s*.7f);lineTo(s*.52f,s*.7f);lineTo(s*.52f,s*.5f);lineTo(s*.72f,s*.5f);lineTo(s*.72f,s*.08f);lineTo(s*.95f,s*.17f);lineTo(s*.72f,s*.27f);moveTo(s*.72f,s*.5f);lineTo(s*.72f,s*.9f);lineTo(s*.32f,s*.9f)},ink9,style=pen())}
         Nav9("nav-shelf","내 서재",false,{vm.openLearning("library")}){s->val p=pen();drawRect(ink9,Offset(s*.08f,s*.14f),Size(s*.2f,s*.74f),style=p);drawRect(ink9,Offset(s*.28f,s*.14f),Size(s*.2f,s*.74f),style=p);rotate(-14f,Offset(s*.72f,s*.5f)){drawRect(ink9,Offset(s*.6f,s*.14f),Size(s*.21f,s*.74f),style=p)};drawLine(ink9,Offset(s*.1f,s*.32f),Offset(s*.47f,s*.32f),1.6.dp.toPx())}
         Nav9("nav-friends","친구",false,{vm.mo="friends"}){s->val p=pen();drawCircle(ink9,s*.16f,Offset(s*.38f,s*.3f),style=p);drawPath(Path().apply{moveTo(s*.08f,s*.88f);cubicTo(s*.08f,s*.62f,s*.2f,s*.56f,s*.38f,s*.56f);cubicTo(s*.56f,s*.56f,s*.68f,s*.62f,s*.68f,s*.88f);close()},ink9,style=p);drawArc(ink9,-80f,170f,false,Offset(s*.52f,s*.16f),Size(s*.28f,s*.28f),style=p);drawPath(Path().apply{moveTo(s*.76f,s*.58f);cubicTo(s*.9f,s*.62f,s*.94f,s*.74f,s*.94f,s*.86f)},ink9,style=p)}
-    }
 }
-@Composable private fun Nav9(tag:String,say:String,on:Boolean,go:()->Unit,draw:DrawScope.(Float)->Unit)=Box(Modifier.size(70.dp,48.dp).clip(CircleShape).clickable(onClick=go).testTag(tag).semantics{contentDescription=say;selected=on},contentAlignment=Alignment.Center){
-    if(on)Box(Modifier.size(68.dp,42.dp).clip(CircleShape).background(LocalPen.current.let{if(it==Color.White)soft9 else Color(0xFFE7E9F4)}).border(1.dp,LocalPen.current.copy(alpha=if(LocalPen.current==Color.White).6f else .12f),CircleShape));Canvas(Modifier.size(25.dp)){draw(size.width)}}
+@Composable private fun Nav9(tag:String,say:String,on:Boolean,go:()->Unit,draw:DrawScope.(Float)->Unit)=Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick=go).testTag(tag).semantics{contentDescription=say;selected=on},contentAlignment=Alignment.Center){
+    if(on)Box(Modifier.size(36.dp,34.dp).clip(CircleShape).background(LocalPen.current.let{if(it==Color.White)soft9 else Color(0xFFE7E9F4)}).border(1.dp,LocalPen.current.copy(alpha=if(LocalPen.current==Color.White).6f else .12f),CircleShape));Canvas(Modifier.size(21.dp)){draw(size.width)}}

@@ -92,17 +92,17 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     val lead=s.turns.lastOrNull{it.role=="user"&&it.text==LEAD}?:s.retry?.takeIf{it.text==LEAD}
     fun book(){keys?.hide();val b=vm.lessonBook?:return;val c=quiz;vm.openBook(BookCard(b.id,(c?.page?:r.page)+1,c?.let{r.quoteAt(b.id,it.page,it.at)}))}
     val name=vm.lessonBook?.title?.let(::fullName)?:Quests.shown(row.course.id)
-    Row(Modifier.fillMaxWidth().height(60.dp).padding(start=4.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically){
-        HomeSpot("back",moText){keys?.hide();vm.navigate(Screen.Home)}
-        BookMark9(name,Modifier.clickable(enabled=vm.lessonBook!=null){book()})
-        Column(Modifier.weight(1f).padding(start=11.dp)){
-            Mo(name,19,moText,bold=true,lines=1)
-            Mo((quiz?.let{c->markOf(r,c.page,c.at)+", "}?:"")+"오늘 ${d.report.progress} / ${d.quantity}",14,moText,Modifier.testTag("today"),lines=1)
+    // 위는 한 줄뿐이다: 강의와 마을을 오가는 단추, 지금 하는 것, 배터리, 메뉴
+    Row(Modifier.fillMaxWidth().height(50.dp).padding(start=10.dp),verticalAlignment=Alignment.CenterVertically){
+        Switch9(LocalNight.current,false){keys?.hide();focus.clearFocus();vm.villageOpen=true}
+        Column(Modifier.weight(1f).clickable(enabled=vm.lessonBook!=null){book()}.padding(start=10.dp)){
+            Mo(name,15,moText,bold=true,lines=1)
+            Mo((quiz?.let{c->markOf(r,c.page,c.at)+", "}?:"")+"${d.report.progress}/${d.quantity}",13,moText,Modifier.testTag("today"),lines=1)
         }
-        MenuSpot(vm)
+        BatterySpot();MenuSpot(vm)
     }
     Box(Modifier.weight(1f).fillMaxWidth()){
-    LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=58.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
+    LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
         if(lead==null&&vm.lessonBook!=null)item(key="book"){Row(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{book()}.testTag("open-book").padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Mo("교재 보기",17,moText,Modifier.weight(1f),bold=true);Wide()}}
         if(s.turns.isEmpty()&&!vm.busy)item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Face(LocalNight.current,Modifier.size(130.dp));Mo(if(row.bookId==null)"오늘은 ${d.goal}. 무엇부터 볼까?" else "안녕! 오늘은 ${d.quantity}문제를 같이 풀 거야.",18,moText,bold=true,align=TextAlign.Center)}}
         items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t,t.id==lead?.id){book()} else Said(t){Column{RenderTurn(vm,s,t);t.note?.let{if(it.answer.isEmpty())Note9(it)};if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}}
@@ -112,11 +112,6 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         if(offer!=null&&vm.flying==null)item(key="pick"){MoGoDark("상으로 받은 몬 고르기","pick-open"){keys?.hide();vm.later=""}}
         else if(quiz==null&&!vm.busy&&!vm.finding&&!r.grading&&vm.flying==null&&s.turns.isNotEmpty()&&row.bookId!=null)item(key="next"){if(met)DayEnd(vm,row,d) else Column(Modifier.fillMaxWidth()){MoGoDark("다음 문제","next"){vm.nextProblem()}}}
     }
-        // 두 칸 단추와 배터리, 몬, 용돈은 자리를 차지하지 않고 대화 위에 떠 있다
-        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start=12.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically){
-            Switch9(LocalNight.current,false){keys?.hide();focus.clearFocus();vm.villageOpen=true}
-            Box(Modifier.weight(1f),contentAlignment=Alignment.CenterEnd){Status10(vm)}
-        }
     }
     val issue=if(vm.busy)"" else r.note.ifEmpty{s.issue}
     if(issue.isNotEmpty())Column(Modifier.fillMaxWidth().padding(horizontal=18.dp)){
