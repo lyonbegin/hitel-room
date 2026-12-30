@@ -67,14 +67,21 @@ internal fun Modifier.glass()=clip(barShape).background(Color(0x38FFFFFF)).borde
 }
 @Composable private fun Spot9(tag:String,say:String,go:()->Unit,body:@Composable BoxScope.()->Unit)=Box(Modifier.size(50.dp).clip(CircleShape).clickable(onClick=go).testTag(tag).semantics{contentDescription=say},contentAlignment=Alignment.Center,content=body)
 
+/** 마을을 뜻하는 상자 그림 */
+private fun DrawScope.cube9(s:Float,ink9:Color){
+            fun face(a:Float,b:Float,c:Float,d:Float,e:Float,f:Float,g:Float,h:Float,k:Float)=drawPath(Path().apply{moveTo(s*a,s*b);lineTo(s*c,s*d);lineTo(s*e,s*f);lineTo(s*g,s*h);close()},ink9.copy(alpha=k))
+            face(.5f,.06f,.84f,.24f,.5f,.42f,.16f,.24f,1f);face(.16f,.29f,.47f,.46f,.47f,.92f,.16f,.74f,.92f);face(.84f,.29f,.53f,.46f,.53f,.92f,.84f,.74f,.66f)
+}
+/** 수업에서 이 마을의 게임 화면으로 간다 */
+@Composable internal fun VillageSpot(go:()->Unit){val ink9=LocalPen.current;Spot9("nest","마을로 가기",go){Canvas(Modifier.size(28.dp)){cube9(size.width,ink9)}}}
+
 // ---- 맨 아래의 줄: 마을, 내 미션, 내 서재, 친구
 @Composable internal fun NavRow(vm:TutorModel,village:String="nav-village",say:String="마을",go:()->Unit){
     if(WindowInsets.ime.getBottom(LocalDensity.current)>0)return
     val ink9=LocalPen.current
     Row(Modifier.fillMaxWidth().padding(horizontal=26.dp).padding(bottom=6.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
         Nav9(village,say,true,go){s->
-            fun face(a:Float,b:Float,c:Float,d:Float,e:Float,f:Float,g:Float,h:Float,k:Float)=drawPath(Path().apply{moveTo(s*a,s*b);lineTo(s*c,s*d);lineTo(s*e,s*f);lineTo(s*g,s*h);close()},ink9.copy(alpha=k))
-            face(.5f,.06f,.84f,.24f,.5f,.42f,.16f,.24f,1f);face(.16f,.29f,.47f,.46f,.47f,.92f,.16f,.74f,.92f);face(.84f,.29f,.53f,.46f,.53f,.92f,.84f,.74f,.66f)}
+            cube9(s,ink9)}
         Nav9("nav-quests","내 미션",false,{vm.mo="quests"}){s->drawPath(Path().apply{moveTo(s*.06f,s*.9f);lineTo(s*.32f,s*.9f);lineTo(s*.32f,s*.7f);lineTo(s*.52f,s*.7f);lineTo(s*.52f,s*.5f);lineTo(s*.72f,s*.5f);lineTo(s*.72f,s*.08f);lineTo(s*.95f,s*.17f);lineTo(s*.72f,s*.27f);moveTo(s*.72f,s*.5f);lineTo(s*.72f,s*.9f);lineTo(s*.32f,s*.9f)},ink9,style=pen())}
         Nav9("nav-shelf","내 서재",false,{vm.openLearning("library")}){s->val p=pen();drawRect(ink9,Offset(s*.08f,s*.14f),Size(s*.2f,s*.74f),style=p);drawRect(ink9,Offset(s*.28f,s*.14f),Size(s*.2f,s*.74f),style=p);rotate(-14f,Offset(s*.72f,s*.5f)){drawRect(ink9,Offset(s*.6f,s*.14f),Size(s*.21f,s*.74f),style=p)};drawLine(ink9,Offset(s*.1f,s*.32f),Offset(s*.47f,s*.32f),1.6.dp.toPx())}
         Nav9("nav-friends","친구",false,{vm.mo="friends"}){s->val p=pen();drawCircle(ink9,s*.16f,Offset(s*.38f,s*.3f),style=p);drawPath(Path().apply{moveTo(s*.08f,s*.88f);cubicTo(s*.08f,s*.62f,s*.2f,s*.56f,s*.38f,s*.56f);cubicTo(s*.56f,s*.56f,s*.68f,s*.62f,s*.68f,s*.88f);close()},ink9,style=p);drawArc(ink9,-80f,170f,false,Offset(s*.52f,s*.16f),Size(s*.28f,s*.28f),style=p);drawPath(Path().apply{moveTo(s*.76f,s*.58f);cubicTo(s*.9f,s*.62f,s*.94f,s*.74f,s*.94f,s*.86f)},ink9,style=p)}

@@ -201,7 +201,7 @@ internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);
 @Composable private fun MenuPage(vm:TutorModel,close:()->Unit)=MoPage("메뉴",close,"menu-page"){
     var friends by remember{mutableStateOf(false)}
     fun go(f:()->Unit){close();f()}
-    if(vm.screen==Screen.Tutor&&vm.lessonNow()!=null){MoPick("마을 보기","지금 수업의 마을",modifier=Modifier.testTag("nest")){close();vm.villageOpen=true};Spacer(Modifier.height(10.dp))}
+    if(vm.screen==Screen.Tutor&&vm.lessonNow()!=null){MoPick("마을 보기","지금 수업의 마을",modifier=Modifier.testTag("menu-마을")){close();vm.villageOpen=true};Spacer(Modifier.height(10.dp))}
     MoPick("내 미션","지금 미션과 지난 미션, 받은 용돈",modifier=Modifier.testTag("menu-내 미션")){vm.mo="quests"};Spacer(Modifier.height(22.dp))
     listOf(listOf("나의 수업","내 서재","학교와 반"),listOf("살림","친구","알림"),(if(LOGIN)listOf("계정","설정") else listOf("설정"))).forEach{r->Row(Modifier.fillMaxWidth().padding(bottom=14.dp),horizontalArrangement=Arrangement.SpaceEvenly){r.forEach{n->MoTile(n,width=80.dp,tag="menu-$n",dot=n=="알림"&&vm.unread>0){when(n){
         "나의 수업"->go{vm.openClasses()};"내 서재"->go{vm.openLearning("library")};"학교와 반"->go{vm.page("belong")}

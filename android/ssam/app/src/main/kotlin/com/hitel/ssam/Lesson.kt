@@ -95,6 +95,8 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
             Mo(name,19,moText,bold=true,lines=1)
             Mo((quiz?.let{c->markOf(r,c.page,c.at)+", "}?:"")+"오늘 ${d.report.progress} / ${d.quantity}",14,moText,Modifier.testTag("today"),lines=1)
         }
+        // 수업과 마을의 게임 화면을 한 번에 오간다
+        VillageSpot{keys?.hide();focus.clearFocus();vm.villageOpen=true}
         MenuSpot(vm)
     }
     if(party)Spacer(Modifier.height(tall))
