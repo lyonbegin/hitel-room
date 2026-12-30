@@ -175,6 +175,8 @@ class MyInfoTest {
         val old=s(n("어떤 계정으로 로그인할까요?"),n("010-9999-8888\n2026.09.03 가입",tap=true),n("010-1234-5678\n2022.08.26 가입",tap=true),n("새 계정 만들기",tap=true))
         assertEquals("010-1234-5678",StartTalk.guess(old,true,false,"01012345678")!!.at!!.head)
         assertFalse(StartTalk.safe(s(n("사용했던 닉네임을 골라주세요"),n("김밍",tap=true)),"김밍"));assertFalse(StartTalk.safe(s,"위로 이동"))
+        assertEquals("확인",StartTalk.guess(s(n("문자로 받은\n인증번호 6자리를 알려주세요"),n("2"),n("6"),n("0"),n("1"),n("0"),n("3"),n("문자가 안 오나요?",tap=true),n("확인",tap=true)),true,true)!!.at!!.label)
+        assertNotNull(StartTalk.advert(s(n("7일간 보지 않기",tap=true),n("Close Button",tap=true))))
         assertTrue(StartTalk.safe(s,"30초 만에 인증하기"));assertFalse(StartTalk.safe(s,"결제하기"));assertFalse(StartTalk.safe(s(n("월 4,900원")),"시작하기"))
     }
     @Test fun `two tabs are not the name of the box under them`() {

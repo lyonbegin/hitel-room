@@ -137,7 +137,7 @@ object StartTalk {
         Field.ADDRESS to Regex("주소|동네|address",RegexOption.IGNORE_CASE))
     private fun words(r:String)=Regex("^($r)$",RegexOption.IGNORE_CASE)
     private val all=Regex("(전체|모두|전부) ?(에 ?)?(동의|선택)|약관 ?전체|agree to all|accept all|agree all|select all",RegexOption.IGNORE_CASE)
-    private val later=words("건너뛰기|나중에|나중에 ?하기|나중에 ?할게요|다음에|다음에 ?하기|다음에 ?할게요|지금은 ?안 ?할래요|skip|not now|later|maybe later")
+    private val later=words("건너뛰기|안 ?하기|안 ?할래요|나중에|나중에 ?하기|나중에 ?할게요|다음에|다음에 ?하기|다음에 ?할게요|지금은 ?안 ?할래요|skip|not now|later|maybe later")
     private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기|진행하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|입력 ?완료|인증 ?완료|본인 ?인증하기|가입|가입하기|가입 ?완료(하기)?|회원 ?가입|로그인|로그인하기|시작|(.{1,8} )?시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
 
     private val send=words("인증번호 ?(받기|요청|요청하기|전송|발송)|인증 ?요청|인증 ?문자 ?받기|인증|get (verification )?code|send (verification )?code")
@@ -332,6 +332,9 @@ object StartTalk {
         // Kakao says first what the app wants to know; the consent comes on the page after it.
         if(s.app=="com.kakao.talk"&&s.nodes.none{it.checked!=null}&&s.nodes.any{Regex("추가 ?정보|본인 ?(확인|인증)").containsMatchIn(it.label)})
             button(s,words("계속하기|계속")).singleOrNull()?.let{return Step("이어 가기","wait",t("‘"+it.head+"’를 누르면 다음으로 가요.","Press “"+it.head+"” to go on."),it)}
+        // The code stands in boxes of the app's own making, one digit in each: only the button is left.
+        if(s.nodes.none{it.edit}&&s.nodes.count{Regex("\\d").matches(it.label.trim())&&!it.tap}>=4&&s.nodes.any{"인증번호" in it.label.replace(" ","")})
+            button(s,words("확인|다음|인증하기|완료")).lastOrNull()?.let{return Step("이어 가기","wait",t("‘"+it.head+"’을 누르세요.","Press “"+it.head+"”."),it)}
         // A window with nothing in it but a sentence and one button.
         s.nodes.filter{it.tap&&!it.edit}.singleOrNull()?.takeIf{n->s.nodes.none{it.cls==".WebView"||it.checked!=null}&&words("확인|닫기|알겠어요|ok|close|got it").matches(n.head.trim())&&s.nodes.count{it.label.isNotBlank()}<6&&!pays(s)}?.let{return Step("이어 가기","wait",t("‘"+it.head+"’을 누르면 닫혀요.","Press “"+it.head+"” to close it."),it)}
         button(s,later).firstOrNull()?.let{return Step("건너뛰기 "+it.head,"wait",t("지금 안 해도 되는 화면이에요. ‘"+it.head+"’를 누르면 넘어가요.","This can be left for later. Press “"+it.head+"”."),it)}
@@ -357,7 +360,7 @@ object StartTalk {
     /** Whether a button agrees to everything at once. */
     fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
     private val hush=Regex("(다시|그만|안) ?보(지|기)|보지 ?않(기|음)|오늘 ?(하루|은) ?|\\d+ ?일(간| ?동안)|don.t show again",RegexOption.IGNORE_CASE)
-    private val shut=words("닫기|close")
+    private val shut=words("닫기( ?버튼)?|close( button)?")
     /** The button that closes an advertisement: only where the same window also offers not to show it again. */
     fun advert(s:Screen):UiNode? {
         // A window laid over the app by its message service: the button to close is the one inside it.
@@ -485,7 +488,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         var open=""
         if(me.carrier.isNotEmpty()&&StartTalk.halfRead(s)&&halves<4){halves++;trail+="덜 읽힌 화면";stage.wake();stage.pause(1800);return true}
         // Before anything is typed: the keyboard moves everything about.
-        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it)){failed=false;done+=t("통신사","phone company")} else open=it.head}}
+        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")||tried.add("$form carrier again")){if(press(it)){failed=false;done+=t("통신사","phone company")} else open=it.head}}
         if(done.isEmpty())StartTalk.otherCarrier(s,me)?.let{if(tried.count{k->k.endsWith(" company")}<4&&tried.add("$form company")){
             trail+="통신사 목록 열기";stage.tell(t("통신사를 ‘"+me.carrier+"’(으)로 바꿀게요.","I will change the phone company to "+me.carrier+"."),it);stage.pause(700);press(it);stage.pause(900);return true}}
         StartTalk.sex(s,me)?.let{(it,other)->if(tried.add("sex "+it.id+it.head)){
@@ -581,6 +584,14 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);stage.pause(1100);press(on.at!!);load(s,scene.name+" 다음");acted=stage.now();changed=stage.now();stage.pause(900)
             }
             on!=null&&on.name.startsWith("단추")&&scene.name !in trail&&step!=scene.name->if(now-since>900)tell(scene.name,t("미리 적힌 것이 맞는지 먼저 보세요. 다르면 고치고, 맞으면 ‘"+on.at?.head.orEmpty()+"’을 누르세요.","Something is filled in already. Check it, change it if wrong, then press “"+on.at?.head.orEmpty()+"”."),on.at)
+            auto&&scene.go=="wait"&&(pressed[scene.name+" 끝"]?:0)<1&&now-since>900&&s.nodes.none{it.edit}&&StartTalk.guess(s,ko,true)?.let{it.name=="이어 가기"&&it.at!=null}==true->{
+                pressed[scene.name+" 끝"]=1;trail+=scene.name+" 끝";val b=StartTalk.guess(s,ko,true)!!.at!!;stage.pause(700);press(b);acted=stage.now();changed=stage.now();stage.pause(900)
+            }
+            // The button the table points at is pressed too, unless something is still to be filled in or it costs something.
+            auto&&scene.go=="wait"&&at!=null&&!at.edit&&at.checked==null&&left.isNullOrEmpty()&&(left==null||own(s)&&ready(s))&&StartTalk.safe(s,at.head)&&(pressed[scene.name+" 스스로"]?:0)<2&&now-since>(if((pressed[scene.name+" 스스로"]?:0)==0)900 else 6000)->{
+                pressed[scene.name+" 스스로"]=(pressed[scene.name+" 스스로"]?:0)+1;trail+=scene.name+" 스스로";step="";frame=null
+                stage.tell(t("‘"+at.head.take(20)+"’을(를) 누를게요.","I will press “"+at.head.take(20)+"”."),at);stage.pause(1000);stage.tap(at);load(s,scene.name);acted=stage.now();changed=stage.now();stage.pause(900)
+            }
             on!=null->if(step==scene.name&&said>changed-1&&now-changed<20_000){} else if(on.name==step||now-since>(if(on.name.startsWith("단추"))2500 else 900))tell(on.name,on.say,on.at)
             scene.go=="ask"&&scene.name in own&&scene.other.isNotEmpty()->tell(scene.name,t(scene.other,scene.otherEn),null)
             scene.go=="ask"&&tries>0->if(now-since>4000)tell(scene.name+" 다시",t("화면이 그대로면 표시한 곳을 직접 눌러 주세요.","If nothing changed, press the framed place yourself."),at)
