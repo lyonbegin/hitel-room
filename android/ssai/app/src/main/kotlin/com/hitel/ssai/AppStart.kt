@@ -204,7 +204,7 @@ object StartTalk {
         val boxes=s.nodes.filter{it.edit};val i=boxes.indexOf(n);val f=field(s,n)
         val at=s.nodes.indexOf(n);val near=n.label.takeUnless{n.filled}.orEmpty()+" "+n.hint+" "+n.id.substringAfterLast('/')+" "+s.nodes.subList(maxOf(0,at-3),at).filter{!it.edit}.joinToString(" "){it.label.take(60)}
         // The box for one more digit stands right behind it, with nothing but a dash between: so there are six digits here.
-        val pair=boxes.getOrNull(i+1)?.let{b->field(s,b) in listOf(Field.OTHER,Field.RRN,Field.BIRTH)&&s.nodes.subList(at+1,s.nodes.indexOf(b)).none{it.label.any(Char::isLetterOrDigit)}}==true
+        val pair=boxes.getOrNull(i+1)?.let{b->field(s,b) in listOf(Field.OTHER,Field.RRN,Field.BIRTH)&&s.nodes.subList(at+1,s.nodes.indexOf(b)).none{it.label.any(Char::isLetterOrDigit)&&!Regex("생년월일|주민등록번호").matches(it.label.trim())}}==true||s.nodes.any{Regex("생년월일 ?[/·,] ?성별").containsMatchIn(it.label)}
         fun kind(b:UiNode?)=b?.let{field(s,it)}
         val before=boxes.getOrNull(i-1);val after=boxes.getOrNull(i+1)
         val number=listOf(Field.RRN,Field.BIRTH)
@@ -294,7 +294,9 @@ object StartTalk {
             s.nodes.drop(i+1).take(2).firstOrNull{it.tap&&!it.edit&&it.label.isNotBlank()}?.let{return Step("이어 가기","wait",t("지금 있는 곳은 ‘"+it.head+"’이에요. 누르세요.","You are in “"+it.head+"”. Press it."),it)}}
         val boxes=s.nodes.filter{it.edit}.map{it to field(s,it)}.filter{it.second!=Field.SEARCH}
         val left=boxes.firstOrNull{!full(it.first,it.second)}
-        val agree=s.nodes.firstOrNull{!it.edit&&it.checked!=true&&it.label.length<60&&all.containsMatchIn(it.label)&&(it.tap||it.checked!=null)}
+        val agree=s.nodes.firstOrNull{!it.edit&&it.checked!=true&&it.head.length<60&&it.label.length<200&&all.containsMatchIn(it.head)&&(it.tap||it.checked!=null)}
+            // Some lists have no line for all of them, or it cannot be pressed.
+            ?:required(s).firstOrNull()
         // Terms at the top of a form are dealt with before its boxes.
         if(left!=null&&agree!=null&&!agreed&&s.nodes.indexOf(agree)<s.nodes.indexOf(left.first)&&required(s).isNotEmpty())
             return Step("약관","ask",t("약관이 나왔어요. 모두 동의할까요?","These are the terms. Agree to all?"),agree,t("‘필수’라고 적힌 것을 하나씩 누르세요.","Press each one marked required."),agree)
@@ -475,7 +477,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             val f=StartTalk.field(s,n)
             // A nickname from the account used is no name for a contract or a resume: the confirmed one goes there.
             val nick=f==StartTalk.Field.NAME&&n.filled&&me.name.isNotEmpty()&&n.label.trim()!=me.name
-            if(StartTalk.full(n,f)&&!nick||!tried.add("$form $i"))continue
+            // Half a date, or digits from another time.
+            val odd=n.filled&&!n.secret&&f in listOf(StartTalk.Field.BIRTH,StartTalk.Field.RRN)&&StartTalk.known(s,n,me)?.let{it!=n.label.filter(Char::isDigit)}==true
+            if(StartTalk.full(n,f)&&!nick&&!odd||!tried.add("$form $i"))continue
             val v=StartTalk.known(s,n,me)?:continue
             if(stage.fill(n,v)){done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
         }
@@ -659,6 +663,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
             // A web page sometimes says nothing about itself until it is stirred.
             if(s.nodes.count{it.label.isNotBlank()}<6&&(woken[form]?:0)<4&&now-stirred>2500){stirred=now;woken[form]=(woken[form]?:0)+1;if(stage.wake()){trail+="화면 깨우기";stage.pause(1500);continue}}
+            if(hinted!=form)println("SSAI_SCREEN "+s.app+"\n"+StartTalk.plain(s).take(3500))
             if(helper!=null&&hinted!=form&&s.nodes.count{it.label.isNotBlank()&&(it.own||it.tap)}>=2&&trail.count{it.startsWith("AI")}<25){
                 hinted=form;hint=runCatching{helper!!.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
                 if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")
@@ -667,7 +672,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
             val h=hint.takeIf{hinted==form}
             // The button the AI points at is pressed as well, once, as long as it costs nothing and takes nothing away.
-            if(auto&&h!=null&&h.press.isNotBlank()&&(pressed["AI $form"]?:0)<1&&StartTalk.safe(s,h.press))s.nodes.firstOrNull{it.tap&&!it.edit&&it.checked==null&&AppTalk.squash(it.label).startsWith(AppTalk.squash(h.press))}?.let{b->
+            if(auto&&h!=null&&h.press.isNotBlank()&&(pressed["AI $form"]?:0)<1&&StartTalk.safe(s,h.press)&&(s.nodes.none{it.edit&&StartTalk.field(s,it)!=StartTalk.Field.SEARCH}||own(s)&&ready(s)))s.nodes.firstOrNull{it.tap&&!it.edit&&it.checked==null&&AppTalk.squash(it.label).startsWith(AppTalk.squash(h.press))}?.let{b->
                 pressed["AI $form"]=1;trail+="AI가 고른 단추 "+StartTalk.hide(b.head.take(16));stage.tell(t("‘"+b.head.take(20)+"’을(를) 누를게요.","I will press “"+b.head.take(20)+"”."),b);stage.pause(1100);press(b);load(s,"AI $form");acted=stage.now();changed=stage.now();stage.pause(900);continue}
             tell("모르는 화면 $form",h?.say?:t("화면에 나온 말을 읽고 하나를 골라 누르세요. 어려우면 ‘그만하기’를 눌러도 돼요.","Read what the screen says and choose one. You can also stop here."),
                 h?.press?.takeIf{it.isNotBlank()}?.let{p->s.nodes.firstOrNull{it.tap&&AppTalk.squash(it.label).startsWith(AppTalk.squash(p))}})
