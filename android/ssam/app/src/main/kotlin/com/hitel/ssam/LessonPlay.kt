@@ -80,7 +80,7 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String){
     val gate=vm.heartGate();if(gate.isNotEmpty()){note=gate;return}
     val b=book?:return;val text=phrasesNow(c.page).subList(c.at,(c.end+1).coerceAtMost(phrasesNow(c.page).size)).joinToString("\n"){it.text}
     val said=answer.trim();val spot="${b.id}|${c.page}|${c.at}"
-    grading=true;note="";vm.edit("")
+    grading=true;note=""
     vm.viewModelScope.launch{
         var again="";var ok=false
         try{
@@ -97,7 +97,7 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String){
                 if(row.guide?.lead!=false&&vm.heartGate().isEmpty())again=why else vm.jot(Turn("user",said,place=spot),Turn("assistant",asUi(why)))
             }
         }catch(e:CancellationException){throw e}
-        catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요.";vm.edit(said)}
+        catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요."}
         finally{grading=false}
         if(!ok&&again.isNotEmpty()&&solving?.key==c.key){aim(c);ask(said,"[앱이 채점한 결과: 틀림. $again 정답과 풀이는 말하지 말고, 틀린 곳의 개념을 더 쉬운 다른 질문 하나로 다시 물으세요.]")}
     }

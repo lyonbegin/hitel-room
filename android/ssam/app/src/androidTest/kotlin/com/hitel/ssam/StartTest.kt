@@ -26,7 +26,7 @@ class StartTest {
         listOf("say","call-ssam","menu","hearts","my-mons","my-money","nav-village","nav-quests","nav-shelf","nav-friends").forEach{ui.onNodeWithTag(it).assertIsDisplayed()}
         // 빈 땅을 누르면 용돈미션 만들기가 열린다
         ui.runOnUiThread{kotlinx.coroutines.MainScope().launch{Village.call("document.querySelector('.v9').click()")}};ui.waitUntil(10000){vm.mo=="make"};capture("st-make")
-        listOf("from-books","from-school","from-shelf","from-code").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};ui.onNodeWithTag("mo-close").performClick()
+        ui.onNodeWithTag("make-grade").assertIsDisplayed();ui.onNodeWithTag("grade-중2").assertIsDisplayed();ui.onNodeWithTag("ask").assertIsDisplayed();ui.onNodeWithTag("mo-close").performClick()
         // 쌤을 부르면 할 일을 먼저 말한다. 화면을 찾는 말이면 데려다준다
         ui.onNodeWithTag("call-ssam").performClick();ui.onNodeWithTag("homeroom-say").assertIsDisplayed();capture("st-ssam");ui.onNodeWithTag("homeroom-ask").performTextInput("알림 보여 줘");ui.onNodeWithTag("homeroom-send").performClick()
         ui.waitForIdle();ui.runOnIdle{assertEquals("notifications",vm.explore.pages.last());vm.navigate(Screen.Home)}

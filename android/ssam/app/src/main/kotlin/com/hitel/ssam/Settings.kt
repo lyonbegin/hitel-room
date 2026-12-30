@@ -103,7 +103,7 @@ private fun version(c:android.content.Context)=runCatching{c.packageManager.getP
     val ctx=LocalContext.current
     val base=remember{loadHub(ctx).base}
     val cfg=vm.demo.cfg
-    Group{SetRow("내 계정","set-account",Cloud.person?.let{if(Cloud.expired)"다시 로그인" else it.name}?:"로그인","학교·학년, 관심 과목, 보유 교재",SetIcon.PERSON){vm.page("settings-account")}}
+    Group{SetRow("내 계정","set-account",Cloud.person?.let{if(Cloud.expired)"다시 로그인" else it.name}?:if(LOGIN)"로그인" else vm.book.grade,"학교·학년, 관심 과목, 보유 교재",SetIcon.PERSON){vm.page("settings-account")}}
     Group("쌤"){
         SetRow("AI","set-ai",Ai.kind.title,icon=SetIcon.SPARK){vm.page("settings-ai")}
         SetRow("음성","set-voice",Speech.tts?.title?:"고르지 않음",icon=SetIcon.MIC){vm.page("settings-voice")}

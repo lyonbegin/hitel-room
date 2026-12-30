@@ -56,7 +56,7 @@ private val warnInk=Color(0xFFAC2835)
         MissionCloud.helping.forEach{h->Row(Modifier.fillMaxWidth().padding(bottom=10.dp).clip(RoundedCornerShape(8.dp)).background(webTint).clickable{who=h.id}.testTag("help").padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Word("${h.student} 학생 응원하기",15,22,700);Sub(helpLine(h),0)};Glyph("chev",webAccent,17.dp)}}
         WeekCard(vm)
-        Box(Modifier.padding(bottom=10.dp).testTag("parent-code")){LinkText(if(MissionCloud.helping.isEmpty())"부모님이신가요? 초대 코드 넣기 ›" else "다른 학생 초대 코드 넣기 ›"){if(Cloud.signedIn)asking=true else vm.loginSheet=true}}
+        if(LOGIN||Cloud.signedIn)Box(Modifier.padding(bottom=10.dp).testTag("parent-code")){LinkText(if(MissionCloud.helping.isEmpty())"부모님이신가요? 초대 코드 넣기 ›" else "다른 학생 초대 코드 넣기 ›"){if(Cloud.signedIn)asking=true else vm.loginSheet=true}}
     })
     if(asking)CodeSheet("학생이 보낸 초대 코드","학생의 용돈미션 화면에 있는 8자리 코드예요. 부모님 계정으로 로그인한 폰에서 넣어 주세요.",{asking=false}){c->if(MissionCloud.join(c))"" else MissionCloud.note}
 }

@@ -109,7 +109,8 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
     fun act(go:suspend ()->String){if(busy)return;busy=true;note="";scope.launch{note=go();busy=false}}
     if(vm.codeSheet){CodeSheet("친구의 마을에 들어가기","친구가 보낸 8자리 코드예요. 같은 수업이 내 수업에도 생겨요.",{vm.codeSheet=false}){code->TownCloud.join(vm,code).also{if(it.isEmpty()){vm.teamSheet=false;vm.navigate(Screen.Home)}}};return}
     Sheet(Town.name(at).ifEmpty{"마을 설정"},{if(!busy)vm.teamSheet=false}){
-        if(!Cloud.signedIn){Para("로그인하면 친구와 마을을 함께 키울 수 있어요.",16,24);Spacer(Modifier.height(12.dp));Btn("로그인"){vm.teamSheet=false;vm.loginSheet=true}}
+        if(!LOGIN&&!Cloud.signedIn)Para(LATER,16,24)
+        else if(!Cloud.signedIn){Para("로그인하면 친구와 마을을 함께 키울 수 있어요.",16,24);Spacer(Modifier.height(12.dp));Btn("로그인"){vm.teamSheet=false;vm.loginSheet=true}}
         else if(s==null&&!Cloud.on("together"))Muted13("친구와 함께 하기는 잠시 쉬고 있어요.")
         else if(s==null){
             Para("친구와 함께 하기",17,25,700)

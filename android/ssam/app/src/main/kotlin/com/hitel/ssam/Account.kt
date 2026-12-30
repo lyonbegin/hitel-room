@@ -1,5 +1,9 @@
 package com.hitel.ssam
 
+/** 시험하는 동안 로그인을 권하는 단추와 메뉴를 감춘다. 다시 켜려면 true로 바꾼다 */
+internal const val LOGIN=false
+internal const val LATER="친구와 함께 하기는 아직 준비 중이에요."
+
 // 로그인, 가입, 로그아웃, 비밀번호, 탈퇴, 공지와 문의, 버전 안내
 import android.content.Intent
 import android.net.Uri

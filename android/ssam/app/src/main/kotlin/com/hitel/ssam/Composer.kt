@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
         if(s.draft!=value.text)value=TextFieldValue(s.draft,TextRange(s.draft.length))
         typing=s.draft.isNotEmpty();delay(700);typing=false
     }
+    LaunchedEffect(vm.readAsk){if(vm.readAsk.isNotEmpty()){voice.read(vm.readAsk);vm.readAsk=""}}
     LaunchedEffect(vm.busy){if(vm.busy){voice.cancel();if(voice.speaking)voice.hush()}}
     val pose=when {
         voice.listening->7
@@ -102,25 +103,27 @@ import kotlinx.coroutines.delay
 
 /** 수업과 쌤 대화의 입력창. 첫 화면과 같은 투명한 흰 테두리 한 줄이다. 더하기는 사진과 책, 마이크는 말하기, 흰 동그라미는 보내기 */
 @Composable private fun Bar(vm:TutorModel,voice:Voice,value:TextFieldValue,edit:(TextFieldValue)->Unit,focus:(Boolean)->Unit,ready:Boolean,loading:Boolean,send:()->Unit,show:(String)->Unit){
+    val pen=LocalPen.current;val white=pen!=Color.White
+    @Composable fun Say9(t:String,size:Int,m:Modifier=Modifier,bold:Boolean=false,left:Boolean=false)=if(white)Mo(t,size,pen,m,bold,lines=1) else Wh(t,size,m,bold=bold,align=if(left)androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,lines=1)
     val s=vm.session;val last=s.turns.lastOrNull{it.role=="assistant"};val free=!vm.busy&&!voice.listening&&!loading
     if(voice.listening)Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).height(64.dp),verticalAlignment=Alignment.CenterVertically){
-        Canvas(Modifier.weight(1f).height(44.dp)){val w=size.width/32;for(i in 0..31){val h=(voice.rms+5).coerceIn(1f,15f)/15f*size.height*(.3f+.7f*abs(sin(i+voice.rms)));drawRect(Color.White,androidx.compose.ui.geometry.Offset(w*i,(size.height-h)/2),androidx.compose.ui.geometry.Size(w*.6f,h))}}
-        MoLink("취소",size=16){voice.cancel()};MoLink("완료",size=16){voice.finish()}
+        Canvas(Modifier.weight(1f).height(44.dp)){val w=size.width/32;for(i in 0..31){val h=(voice.rms+5).coerceIn(1f,15f)/15f*size.height*(.3f+.7f*abs(sin(i+voice.rms)));drawRect(pen,androidx.compose.ui.geometry.Offset(w*i,(size.height-h)/2),androidx.compose.ui.geometry.Size(w*.6f,h))}}
+        MoLink("취소",color=pen,size=16){voice.cancel()};MoLink("완료",color=pen,size=16){voice.finish()}
     }else{
         val line=when{loading->"사진을 준비하고 있어요";vm.busy&&s.partial.isNotEmpty()->"";vm.busy->"생각하고 있어요";voice.speaking->"설명을 읽고 있어요";else->""}
-        if(line.isNotEmpty()||s.turns.isNotEmpty())Row(Modifier.fillMaxWidth().padding(horizontal=18.dp).height(44.dp),verticalAlignment=Alignment.CenterVertically){
-            Wh(line,14,Modifier.weight(1f),align=androidx.compose.ui.text.style.TextAlign.Start,lines=1)
-            Box(Modifier.heightIn(min=44.dp).clickable(enabled=!vm.busy){show("설명")}.testTag("effort").padding(horizontal=8.dp),contentAlignment=Alignment.Center){Wh("설명 ${effortNames[vm.book.effort]}",14,bold=true)}
-            if(!vm.busy&&last!=null)Box(Modifier.heightIn(min=44.dp).clickable{voice.read(last.text)}.testTag("read").padding(horizontal=8.dp),contentAlignment=Alignment.Center){Wh(if(voice.speaking)"그만 읽기" else "읽어 주기",14,bold=true)}
+        if(line.isNotEmpty()||s.turns.isNotEmpty()&&!white)Row(Modifier.fillMaxWidth().padding(horizontal=18.dp).height(44.dp),verticalAlignment=Alignment.CenterVertically){
+            Say9(line,14,Modifier.weight(1f),left=true)
+            if(!white)Box(Modifier.heightIn(min=44.dp).clickable(enabled=!vm.busy){show("설명")}.testTag("effort").padding(horizontal=8.dp),contentAlignment=Alignment.Center){Wh("설명 ${effortNames[vm.book.effort]}",14,bold=true)}
+            if(!vm.busy&&last!=null&&(!white||voice.speaking))Box(Modifier.heightIn(min=44.dp).clickable{voice.read(last.text)}.testTag(if(white)"read-stop" else "read").padding(horizontal=8.dp),contentAlignment=Alignment.Center){Say9(if(voice.speaking)"그만 읽기" else "읽어 주기",14,bold=true)}
         }
     }
     if(s.photos.isNotEmpty()&&!vm.busy)Box(Modifier.padding(horizontal=20.dp,vertical=6.dp)){Thumbnails(vm,s.photos,true)}
-    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=8.dp).heightIn(min=56.dp).glass().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=8.dp).heightIn(min=56.dp).then(if(white)Modifier.cloud() else Modifier.glass()).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
         PlusDot("attach","첨부",free){show("첨부")}
         BasicTextField(value,edit,Modifier.weight(1f).padding(horizontal=8.dp,vertical=12.dp).testTag("draft").onFocusChanged{focus(it.isFocused)}.onPreviewKeyEvent{e->
             if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter&&!e.isShiftPressed&&value.composition==null&&ready&&!vm.busy){send();true}else false
-        },readOnly=vm.busy||voice.listening,maxLines=5,textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=17.sp,lineHeight=24.sp,color=Color.White),cursorBrush=androidx.compose.ui.graphics.SolidColor(Color.White),
-            decorationBox={inner->if(value.text.isEmpty())Wh(if(voice.listening)"듣고 있어요…" else if(s.courseId.isBlank())"쌤에게 물어보세요" else "네 생각을 말해 보세요",17,align=androidx.compose.ui.text.style.TextAlign.Start,lines=1);inner()})
+        },readOnly=vm.busy||voice.listening,maxLines=5,textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=17.sp,lineHeight=24.sp,color=pen),cursorBrush=androidx.compose.ui.graphics.SolidColor(pen),
+            decorationBox={inner->if(value.text.isEmpty())Say9(if(voice.listening)"듣고 있어요…" else if(s.courseId.isBlank())"쌤에게 물어보세요" else "네 생각을 말해 보세요",17,left=true);inner()})
         MicDot("mic","음성 입력",voice.listening,free||voice.listening){if(voice.listening)voice.finish() else show("음성")}
         GoDot("send",if(vm.busy)"중지" else if(ready)"보내기" else "말로 하기",if(vm.busy)2 else if(ready)1 else 0,vm.busy||ready||free){if(vm.busy)vm.stop() else if(ready)send() else show("음성")}
     }

@@ -98,6 +98,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var bindSheet by mutableStateOf(false)
     /** 새 마을을 만드는 중 */
     var raising by mutableStateOf(false)
+    /** 이 말을 소리 내어 읽어 달라. 입력창이 받아서 읽는다 */
+    var readAsk by mutableStateOf("")
     /** 마을 설정과 친구 초대 코드 창 */
     var teamSheet by mutableStateOf(false)
     var codeSheet by mutableStateOf(false)

@@ -57,10 +57,10 @@ import android.graphics.SurfaceTexture
     }
 }
 @Composable internal fun RenderTurn(vm:TutorModel,s:Session,t:Turn,stream:Boolean=false){
-    val handler=LocalUriHandler.current;val night=LocalNight.current
+    val handler=LocalUriHandler.current;val white=LocalPen.current!=Color.White;val night=if(white)-1 else LocalNight.current
     if(t.role=="user"){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-            Column(Modifier.widthIn(max=310.dp).background(if(night>=0)Color(0x4DFFFFFF) else Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
+            Column(Modifier.widthIn(max=310.dp).background(if(night>=0)Color(0x4DFFFFFF) else if(white)Color(0xFFE7E9F6) else Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
                 if(t.photos.isNotEmpty())Thumbnails(vm,t.photos,false)
                 if(t.text.isNotEmpty())Text(t.text,color=if(night>=0)Color.White else ink,fontSize=16.sp,lineHeight=24.sp)
                 t.place?.split('|')?.takeIf{it.size==3}?.let{(id,n,at)->if(vm.reader.books.any{it.id==id})
@@ -70,7 +70,7 @@ import android.graphics.SurfaceTexture
     }else{
         val render=rememberOpenUIState(t.state)
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            if(night<0)Text("쌤",fontWeight=FontWeight.Bold,fontSize=14.sp,color=green)
+            if(night<0&&!white)Text("쌤",fontWeight=FontWeight.Bold,fontSize=14.sp,color=green)
             IntelligentUITheme(darkTheme=night>=0){
                 OpenUIView(source=t.text,isStreaming=stream,library=OpenUILibrary.IntelligentUI,
                     modifier=Modifier.fillMaxWidth(),state=render,onAction={event->
@@ -147,7 +147,7 @@ import android.graphics.SurfaceTexture
             Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)){
                 Wh(s.issue,15,Modifier.fillMaxWidth(),bold=true,align=TextAlign.Start)
                 Row{
-                    if("로그인" in s.issue&&!Cloud.signedIn)TextButton({vm.loginSheet=true}){Text("로그인",color=Color.White,fontWeight=FontWeight.Bold)}
+                    if(LOGIN&&"로그인" in s.issue&&!Cloud.signedIn)TextButton({vm.loginSheet=true}){Text("로그인",color=Color.White,fontWeight=FontWeight.Bold)}
                     if(NO_POWER in s.issue)TextButton({Village.heartSheet=true}){Text("배터리 채우기",color=Color.White,fontWeight=FontWeight.Bold)}
                     if("AI 설정" in s.issue)TextButton({vm.keySheet=true}){Text("AI 설정",color=Color.White,fontWeight=FontWeight.Bold)}
                     TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도",color=Color.White,fontWeight=FontWeight.Bold)}

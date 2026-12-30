@@ -48,6 +48,8 @@ class Exams{
         val o=net{ask(query.trim(),level,region)}?:return
         schools=rows(o);levels=o.getAsJsonArray("levels").map{it.asString};regions=o.getAsJsonArray("regions").map{it.asString};total=o.get("total").asInt
     }
+    /** 이름으로 학교를 찾는다. 족보 화면에서 찾던 것은 건드리지 않는다 */
+    suspend fun named(name:String):List<ExamSchool>{val o=net{ask(name,"","")}?:return emptyList();return rows(o)}
     /** 내 학교가 족보에 있으면 찾아 준다 */
     suspend fun mine(p:Profile?):ExamSchool?{
         val name=p?.school?.trim()?.ifEmpty{null}?:return null

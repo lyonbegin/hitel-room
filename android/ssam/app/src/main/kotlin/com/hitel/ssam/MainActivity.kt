@@ -49,6 +49,9 @@ class MainActivity:ComponentActivity(){
             MaterialTheme(colorScheme=lightColorScheme(primary=blue,background=Color.White,surface=Color.White,onSurface=ink)){
                 BackHandler(vm.screen!=Screen.Home){if(vm.screen==Screen.Explore)vm.back() else if(vm.screen==Screen.Reader)vm.leaveBook() else vm.navigate(if(vm.screen==Screen.Tutor&&vm.lessonKey.isEmpty())vm.origin else Screen.Home)}
                 val sample=vm.explore.example;val class9=vm.screen==Screen.Tutor&&vm.session.courseId.isNotEmpty()
+                // 그림이 깔린 화면에서는 위아래 줄의 글씨가 희고, 흰 화면에서는 어둡다
+                val dim=!sample&&(vm.screen==Screen.Home||vm.mo.isNotEmpty())||vm.screen==Screen.Tutor&&(!class9||vm.villageOpen)
+                SideEffect{androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply{isAppearanceLightStatusBars=!dim;isAppearanceLightNavigationBars=!dim}}
                 Box(Modifier.fillMaxSize().background(Color.White)){
                     // 내 세계와 수업은 화면 끝까지 채운다. 교재는 수업 위에 창으로 뜬다
                     if(vm.screen==Screen.Tutor&&!class9){val deep=deepOf("mood");Scenery("mood",true);Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(deep.copy(alpha=.45f),deep.copy(alpha=.72f),deep.copy(alpha=.9f)))))}

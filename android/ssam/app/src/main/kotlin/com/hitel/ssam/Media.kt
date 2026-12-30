@@ -120,6 +120,7 @@ class Voice(val ctx:Context,val vm:TutorModel){
             TextButton({show("");runCatching{camera.launch(uri)}.onFailure{vm.notice="카메라를 열 수 없어요."}},enabled=s.photos.size<3){Text("사진 촬영")}
             TextButton({show("책")}){Text("내 책 펴기")}
             TextButton({show("자료")}){Text("연습 문항 고르기")}
+            TextButton({show("설명")}){Text("설명 깊이: ${effortNames[vm.book.effort]}")}
         }
     },confirmButton={TextButton({show("")}){Text("닫기")}})
 }

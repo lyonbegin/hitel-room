@@ -30,7 +30,7 @@ internal val moRust=Color(0xFFBC5236)
 internal val moGold=Color(0xFFFFD45E)
 
 @Composable internal fun Mo(text:String,size:Int,color:Color=moCream,modifier:Modifier=Modifier,bold:Boolean=false,align:TextAlign=TextAlign.Start,wide:Float=0f,lines:Int=Int.MAX_VALUE)=
-    Text(text,modifier,color=if(color==moGold)Color.White else color,textAlign=align,maxLines=lines,overflow=TextOverflow.Ellipsis,style=TextStyle(fontFamily=moFont,fontWeight=if(bold||color==moGold)FontWeight.Medium else FontWeight.Light,fontSize=size.sp,lineHeight=(size*1.42f).sp,letterSpacing=wide.em,lineBreak=LineBreak.Heading,shadow=if(color==moText)null else Shadow(Color(0x66000000),Offset(0f,1.5f),6f)))
+    Text(text,modifier,color=if(color==moGold)Color.White else color,textAlign=align,maxLines=lines,overflow=TextOverflow.Ellipsis,style=TextStyle(fontFamily=moFont,fontWeight=if(bold||color==moGold)FontWeight.Medium else FontWeight.Light,fontSize=size.sp,lineHeight=(size*1.42f).sp,letterSpacing=wide.em,lineBreak=LineBreak.Heading,shadow=if(color.luminance()<.6f)null else Shadow(Color(0x66000000),Offset(0f,1.5f),6f)))
 
 // 타일 그림. 66×62 칸에 그린다. f: 채움, e: 겹치는 곳은 비움, s: 선
 private const val T1="M33 26l31 17-31 17L2 43z"

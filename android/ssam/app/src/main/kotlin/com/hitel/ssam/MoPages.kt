@@ -68,7 +68,7 @@ internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);
             Face(STAR,Modifier.size(64.dp));Spacer(Modifier.height(10.dp))
             Mo(when{first!=null&&first.second?.state=="run"->"${vm.nameOf(first.first.course.id)}, 오늘 ${first.third}문제 남았어. ${first.second!!.days+1}일째야. 갈까?"
                 first!=null->"${vm.nameOf(first.first.course.id)}부터 해 볼까? 오늘 ${first.third}문제야."
-                vm.book.classes.isEmpty()->"안녕! 용돈미션을 하나 만들면 첫 마을이 생겨. 같이 골라 볼까?"
+                vm.book.classes.isEmpty()->"안녕! 용돈미션부터 하나 만들어 볼까?"
                 else->"오늘 할 것을 다 했어. 멋지다! 더 하고 싶은 게 있어?"},20,bold=true,align=TextAlign.Center,modifier=Modifier.padding(horizontal=24.dp).testTag("homeroom-say"))
             if(owed.isNotEmpty())Mo("받을 용돈 ${won9(owed.sumOf{it.amount})}이 기다리고 있어.",16,moGold,Modifier.padding(top=6.dp),align=TextAlign.Center)
             Spacer(Modifier.height(18.dp))
@@ -99,7 +99,7 @@ internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);
             else{
                 if(link!=null&&link.code.isNotEmpty()){Mo("${q.who}의 폰에서 앱을 열고 이 코드를 넣으면 이어져요",16,align=TextAlign.Center);Mo(shown(link.code),30,bold=true,wide=.08f,modifier=Modifier.padding(vertical=8.dp).testTag("quest-code"))
                     MoLink("코드 보내기"){sendText(c,"쌤 용돈미션: $name 교재를 7일 동안 하루도 빠짐없이 하면 ${won9(q.amount)}! 앱에 로그인하고 '내 미션'에서 이 코드를 넣어 승인해 주세요: ${shown(link.code)}")}}
-                else if(!Cloud.signedIn)Mo("로그인하면 ${q.who}의 폰에서 승인할 수 있어요.",16,align=TextAlign.Center)
+                else if(LOGIN&&!Cloud.signedIn)Mo("로그인하면 ${q.who}의 폰에서 승인할 수 있어요.",16,align=TextAlign.Center)
                 MoLink("${q.who}가 이 폰에서 승인하기",Modifier.padding(top=8.dp).testTag("approve-here")){Quests.here(q)}
             }
             Mo("승인을 기다리는 동안에도 공부하고 몬을 모을 수 있어요.",15,align=TextAlign.Center,modifier=Modifier.padding(top=14.dp))
@@ -149,7 +149,7 @@ internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);
         }
         if(only.isNotEmpty())Manage(vm,v.id,now,close)
     }
-    if(only.isEmpty())MoLink("부모님이신가요? 학생의 코드 넣기",Modifier.padding(top=20.dp).testTag("parent-code"),size=16){if(Cloud.signedIn)asking=true else vm.loginSheet=true}
+    if(only.isEmpty()&&(LOGIN||Cloud.signedIn))MoLink("부모님이신가요? 학생의 코드 넣기",Modifier.padding(top=20.dp).testTag("parent-code"),size=16){if(Cloud.signedIn)asking=true else vm.loginSheet=true}
     if(Quests.note.isNotEmpty())Mo(Quests.note,15,moGold,Modifier.padding(top=12.dp),align=TextAlign.Center)
 }
 /** 마을 하나의 이름, 쌤, 미션을 고친다 */
@@ -202,13 +202,14 @@ internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);
     var friends by remember{mutableStateOf(false)}
     fun go(f:()->Unit){close();f()}
     MoPick("내 미션","지금 미션과 지난 미션, 받은 용돈",modifier=Modifier.testTag("menu-내 미션")){vm.mo="quests"};Spacer(Modifier.height(22.dp))
-    listOf(listOf("나의 수업","내 서재","학교와 반"),listOf("살림","친구","알림"),listOf("계정","설정")).forEach{r->Row(Modifier.fillMaxWidth().padding(bottom=14.dp),horizontalArrangement=Arrangement.SpaceEvenly){r.forEach{n->MoTile(n,width=80.dp,tag="menu-$n",dot=n=="알림"&&vm.unread>0){when(n){
+    listOf(listOf("나의 수업","내 서재","학교와 반"),listOf("살림","친구","알림"),(if(LOGIN)listOf("계정","설정") else listOf("설정"))).forEach{r->Row(Modifier.fillMaxWidth().padding(bottom=14.dp),horizontalArrangement=Arrangement.SpaceEvenly){r.forEach{n->MoTile(n,width=80.dp,tag="menu-$n",dot=n=="알림"&&vm.unread>0){when(n){
         "나의 수업"->go{vm.openClasses()};"내 서재"->go{vm.openLearning("library")};"학교와 반"->go{vm.page("belong")}
-        "살림"->go{val v=Village.at.ifEmpty{Town.book.villages.lastOrNull()?.id.orEmpty()};if(v.isEmpty())vm.notice="마을을 먼저 만들어 주세요." else vm.see(v,"books")}
+        "살림"->go{val v=Village.at.ifEmpty{Town.book.villages.lastOrNull()?.id.orEmpty()};if(v.isEmpty())vm.notice="용돈미션을 먼저 만들어 주세요." else vm.see(v,"books")}
         "친구"->friends=!friends;"알림"->go{vm.page("notifications")};"계정"->go{vm.page("settings-account")};else->go{vm.page("settings")}}}}}}
     if(friends)Friends(vm)
 }
 @Composable private fun Friends(vm:TutorModel)=Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
         Mo(if(Town.book.villages.isEmpty())"마을을 만들면 친구와 함께 키울 수 있어요." else "어느 마을을 함께 키울까요?",17,bold=true);Town.book.villages.forEach{v->val s=TownCloud.shares.find{it.village==v.id};MoPick(vm.nameOf(v.id),if(s==null)"혼자 키우는 마을" else "${s.members.size}명이 함께",modifier=Modifier.testTag("friend-village")){vm.teamFor=v.id;vm.teamSheet=true}}
-        MoLink("친구의 코드로 들어가기",Modifier.testTag("friend-code"),size=16){if(Cloud.signedIn)vm.codeSheet=true else vm.loginSheet=true}
+        MoLink("친구의 코드로 들어가기",Modifier.testTag("friend-code"),size=16){if(Cloud.signedIn)vm.codeSheet=true else if(LOGIN)vm.loginSheet=true else vm.notice=LATER}
+        if(vm.notice.isNotEmpty())Mo(vm.notice,16,modifier=Modifier.clickable{vm.notice=""},bold=true)
     }
