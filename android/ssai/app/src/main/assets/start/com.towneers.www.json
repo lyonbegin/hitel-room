@@ -126,19 +126,6 @@
    }
   },
   {
-   "name": "약관",
-   "marks": [
-    {
-     "words": [
-      "signup_account_terms_agreement_title"
-     ]
-    }
-   ],
-   "go": "wait",
-   "say": "당근을 쓰는 데 필요한 약관이에요. ‘필수’라고 적힌 것에 동의하고 아래 단추를 누르세요.",
-   "en": "Agree to the ones marked required, then press the button below."
-  },
-  {
    "name": "계정 고르기",
    "marks": [
     {

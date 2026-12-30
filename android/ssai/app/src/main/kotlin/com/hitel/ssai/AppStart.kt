@@ -203,6 +203,8 @@ object StartTalk {
     fun known(s:Screen,n:UiNode,me:MyInfo):String? {
         val boxes=s.nodes.filter{it.edit};val i=boxes.indexOf(n);val f=field(s,n)
         val at=s.nodes.indexOf(n);val near=n.label.takeUnless{n.filled}.orEmpty()+" "+n.hint+" "+n.id.substringAfterLast('/')+" "+s.nodes.subList(maxOf(0,at-3),at).filter{!it.edit}.joinToString(" "){it.label.take(60)}
+        // The box for one more digit stands right behind it, with nothing but a dash between: so there are six digits here.
+        val pair=boxes.getOrNull(i+1)?.let{b->field(s,b) in listOf(Field.OTHER,Field.RRN,Field.BIRTH)&&s.nodes.subList(at+1,s.nodes.indexOf(b)).none{it.label.any(Char::isLetterOrDigit)}}==true
         fun kind(b:UiNode?)=b?.let{field(s,it)}
         val before=boxes.getOrNull(i-1);val after=boxes.getOrNull(i+1)
         val number=listOf(Field.RRN,Field.BIRTH)
@@ -216,7 +218,7 @@ object StartTalk {
                 after!=null&&(kind(after)==Field.RRN||after.secret)||Regex("앞 ?(6|여섯|자리)|6 ?자리").containsMatchIn(near)->me.birth
                 Regex("7 ?자리").containsMatchIn(near)->me.birth+me.back
                 else->null}
-            f==Field.BIRTH->if(after!=null&&(kind(after)==Field.RRN||after.secret&&kind(after)!=Field.PASSWORD2&&"성별" in near)||Regex("6 ?자리|yymmdd(?!\\w)|(^|[^y])yy[./-]?mm",RegexOption.IGNORE_CASE).containsMatchIn(near)&&!Regex("yyyy",RegexOption.IGNORE_CASE).containsMatchIn(near))me.birth else me.birth8
+            f==Field.BIRTH->if(pair||after!=null&&(kind(after)==Field.RRN||after.secret&&kind(after)!=Field.PASSWORD2&&"성별" in near)||Regex("6 ?자리|yymmdd(?!\\w)|(^|[^y])yy[./-]?mm",RegexOption.IGNORE_CASE).containsMatchIn(near)&&!Regex("yyyy",RegexOption.IGNORE_CASE).containsMatchIn(near))me.birth else me.birth8
             n.secret->null
             f==Field.NAME->me.name;f==Field.PHONE->me.phone;f==Field.EMAIL->me.email
             else->null

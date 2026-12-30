@@ -57,6 +57,7 @@ class MyInfoTest {
         assertEquals(listOf("900101","1"),known(n("주민등록번호"),n("",id="a:id/rrn1",edit=true),n("",id="a:id/rrn2",edit=true,secret=true)))
         // Karrot: date and sex in two boxes; the first says so.
         assertEquals(listOf("900101","1"),known(n("생년월일/성별"),n("",edit=true,hint="생년월일 6자리"),n("",edit=true,secret=true)))
+        assertEquals(listOf("900101","1","홍길동","01012345678"),known(n("생년월일/성별을 입력해 주세요"),n("",tap=true),n("",edit=true),n("",tap=true),n("",edit=true),n("이름"),n("",edit=true),n("휴대폰 번호"),n("",edit=true)))
         assertEquals(listOf("홍길동","19900101","a.b@c.kr","01012345678"),known(n("이름",edit=true,hint="이름"),n("생년월일",edit=true,hint="생년월일"),n("이메일",edit=true,hint="이메일"),n("휴대폰",edit=true,hint="휴대폰 ('-' 없이 입력하세요.)")))
         // A date and then a password: the password is the owner's.
         assertEquals(listOf("19900101",null),known(n("생년월일",edit=true,hint="생년월일"),n("비밀번호"),n("",edit=true,secret=true,hint="비밀번호")))
