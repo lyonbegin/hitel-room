@@ -501,7 +501,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var calm=0;var said=0L;var changed=start;var since=start
         var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;val woken=HashMap<Int,Int>();var stirred=0L;var seen=false;var acted=-60_000L;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
-        var hint:StartHint?=null;var hinted=0;var frame:Int?=null
+        var hint:StartHint?=null;var printed=0;var hinted=0;var frame:Int?=null
         // Nothing is sent off while the wrong company is chosen, or after it was turned down.
         fun ready(s:Screen)=!failed&&(me==null||StartTalk.otherCarrier(s,me)==null)
         suspend fun tell(name:String,words:String,at:UiNode?){
@@ -673,13 +673,13 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             // Nothing is known about this screen. It may be on its way to another one.
             if(now-since<3000){stage.pause(400);continue}
             // It stays empty when it was read too early: back to the page before, and in again.
-            if(led.isNotEmpty()&&redone<4&&(woken[form]?:0)>=1&&s.nodes.count{it.label.isNotBlank()}<6&&s.nodes.any{it.cls==".WebView"}){
-                redone++;trail+="다시 들어가기";pressed.remove(led);led="";stage.tell(t("화면이 덜 떠서 다시 열게요.","The page did not load properly. I will open it again."))
+            if(auto&&redone<4&&(woken[form]?:0)>=(if(led.isNotEmpty())1 else 2)&&s.nodes.count{it.label.isNotBlank()}<6&&s.nodes.any{it.cls==".WebView"}){
+                redone++;trail+="다시 들어가기";pressed.keys.removeAll{it==led||it.startsWith("단추")};led="";stage.tell(t("화면이 덜 떠서 다시 열게요.","The page did not load properly. I will open it again."))
                 stage.move(SkillMove("back"),table.pkg);stage.pause(4000);step="";changed=stage.now();continue
             }
             // A web page sometimes says nothing about itself until it is stirred.
             if(s.nodes.count{it.label.isNotBlank()}<6&&(woken[form]?:0)<4&&now-stirred>2500){stirred=now;woken[form]=(woken[form]?:0)+1;if(stage.wake()){trail+="화면 깨우기";stage.pause(1500);continue}}
-            if(hinted!=form)println("SSAI_SCREEN "+s.app+"\n"+StartTalk.plain(s).take(3500))
+            if(printed!=form)println("SSAI_SCREEN "+s.app+"\n"+StartTalk.plain(s).take(3500));printed=form
             if(helper!=null&&hinted!=form&&s.nodes.count{it.label.isNotBlank()&&(it.own||it.tap)}>=2&&trail.count{it.startsWith("AI")}<25){
                 hinted=form;hint=runCatching{helper!!.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
                 if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")
