@@ -74,12 +74,11 @@ import android.graphics.SurfaceTexture
             IntelligentUITheme(darkTheme=night>=0){
                 OpenUIView(source=remember(t.text){TutorStream.visible(t.text)},isStreaming=stream,library=OpenUILibrary.IntelligentUI,
                     modifier=Modifier.fillMaxWidth(),state=render,onAction={event->
-                        if(!vm.busy&&vm.session.id==s.id)when(event){
+                        if(vm.session.id==s.id)when(event){
                             is OpenUIActionEvent.ContinueConversation->{
                                 val hidden=listOfNotNull(event.context?.toJson(),event.formState?.toJson()).joinToString("\n")
                                 val msg=event.message.ifBlank{"선택한 내용 확인"}
-                                if(vm.session.draft.isBlank()&&vm.session.photos.isEmpty())vm.send(Turn("user",msg,hidden=hidden))
-                                else vm.notice="작성 중인 질문을 먼저 확인해 주세요."
+                                vm.choose(msg,hidden)
                             }
                             is OpenUIActionEvent.OpenUrl->{
                                 if(event.url.startsWith("https://")||event.url.startsWith("http://"))
@@ -90,6 +89,9 @@ import android.graphics.SurfaceTexture
                         }
                     },onStateUpdate={if(!stream)vm.saveForm(s.id,t.id,render.toJson())})
             }
+            // AI가 고르는 칸만 그리고 보내는 단추를 빠뜨렸으면 앱이 단추를 붙인다
+            if(!stream&&vm.session.turns.lastOrNull()?.id==t.id)pickedIn(t.text,t.state).takeIf{it.isNotEmpty()}?.joinToString(", ")?.let{v->
+                Box(Modifier.background(Color(0xFF22284E),RoundedCornerShape(24.dp)).clickable{vm.choose(v,t.state.orEmpty())}.testTag("send-pick").padding(horizontal=20.dp,vertical=12.dp)){Text("$v 고르기",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1)}}
             t.card?.let{if(!stream)BookCardView(vm,it)}
         }
     }

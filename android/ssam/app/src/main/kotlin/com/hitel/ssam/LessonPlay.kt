@@ -73,9 +73,25 @@ internal suspend fun Reader.photoOf(vm:TutorModel,c:Chance):String?{
     return withContext(Dispatchers.IO){runCatching{f.writeBytes(bytes);name}.getOrNull()}
 }
 
+/** 시험하는 동안: 틀린 답에도 몬 고르기를 보여 준다. 공개하기 전에 false로 바꾼다 */
+internal const val TRY_MON=true
+/** 대화에 적은 말이 바로 답인지: "답은 5", "③", "3번" */
+internal fun answerIn(t:String):String?{val s=t.trim();if(Regex("[?？]|모르|뭐|무엇|알려|왜|맞").containsMatchIn(s))return null;Regex("^(?:정답|답)(?:은|이|\\s*[:：=]|\\s)\\s*(.+)$").find(s)?.let{return it.groupValues[1].removeSuffix("이에요").removeSuffix("예요").removeSuffix("입니다").trim().ifEmpty{null}};return Regex("^([①-⑤]|[1-5]\\s*번)(?=$|[\\s.,:)이])").find(s)?.let{s}}
+/** 쌤이 준 선택지를 눌렀다. 문제의 보기를 고른 것이면 답으로 채점하고, 아니면 대화로 보낸다. 적던 글이 있어도 막지 않는다 */
+internal fun TutorModel.choose(said:String,hidden:String=""){
+    if(busy||reader.grading){notice="쌤이 생각하고 있어. 잠깐만 기다려 줘.";return}
+    val c=reader.solving;val a=if(lessonKey.isNotEmpty())answerIn(said) else null
+    if(c!=null&&a!=null)reader.hand(this,c,a) else send(Turn("user",said,hidden=hidden))
+}
+/** 고르기만 있고 보내는 단추가 없는 그림에서 학생이 고른 말. 그림의 글에 있는 보기만 꺼낸다 */
+internal fun pickedIn(source:String,state:String?):List<String>{
+    if(state.isNullOrBlank()||!Regex("\\b(RadioGroup|SegmentedControl|Select|Checkbox|Slider|Input|TextArea)\\(").containsMatchIn(source)||Regex("\\bButton\\(|@ToAssistant").containsMatchIn(source))return emptyList()
+    val out=mutableListOf<String>()
+    fun walk(e:com.google.gson.JsonElement){when{e.isJsonObject->e.asJsonObject.entrySet().forEach{walk(it.value)};e.isJsonArray->e.asJsonArray.forEach(::walk);e.isJsonPrimitive->e.asString.let{v->if(v.isNotBlank()&&source.contains(json.toJson(v)))out+=v}}}
+    runCatching{walk(com.google.gson.JsonParser.parseString(state))}
+    return out.distinct().take(6)
+}
 /** 답 내기: 대화와 따로 채점한다. 맞으면 몬 셋 가운데 하나를 고르고, 틀리면 쌤이 다른 질문으로 다시 묻는다 */
-/** 대화에 적은 말이 바로 답인지: "답은 5", "③" */
-internal fun answerIn(t:String):String?{val s=t.trim();if(Regex("[?？]|모르|뭐|무엇|알려|왜|맞").containsMatchIn(s))return null;Regex("^(?:정답|답)(?:은|이|\\s*[:：=]|\\s)\\s*(.+)$").find(s)?.let{return it.groupValues[1].removeSuffix("이에요").removeSuffix("예요").removeSuffix("입니다").trim().ifEmpty{null}};return s.takeIf{Regex("^[①-⑤]$").matches(it)}}
 /** heard: 이미 대화에 적힌 답이다. 학생의 말을 다시 적지 않고 배터리도 더 쓰지 않는다 */
 fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
     if(grading||vm.busy||answer.isBlank())return
@@ -94,12 +110,15 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
             if(v.ok){
                 ok=true;solving=null
                 vm.jot(*mine,Turn("assistant",asUi("맞았어! "+v.why)))
-                Town.change{t->t.pass(c.key).win(MonOffer(key=c.key,village=row.course.id,how=if(c.back)"다시 풀기" else "문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}
+                Town.change{t->t.pass(c.key).win(MonOffer(key=prize(c.key),village=row.course.id,how=if(c.back)"다시 풀기" else "문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}
                 vm.step(row.course.id,day.thread,v.why)
             }else{
                 Town.change{it.fail(Missed(c.key,row.course.id,b.id,c.page,c.at,text.take(160)))}
                 val why=v.why.ifEmpty{"아직 아니야. 어디서 달라졌는지 다시 볼까?"}
-                if(!heard&&row.guide?.lead!=false&&vm.heartGate().isEmpty())again=why else vm.jot(*mine,Turn("assistant",asUi(why)))
+                if(TRY_MON){
+                    vm.jot(*mine,Turn("assistant",asUi(why)))
+                    Town.change{it.win(MonOffer(key=c.key+"#"+System.currentTimeMillis(),village=row.course.id,how="문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}
+                }else if(!heard&&row.guide?.lead!=false&&vm.heartGate().isEmpty())again=why else vm.jot(*mine,Turn("assistant",asUi(why)))
             }
         }catch(e:CancellationException){throw e}
         catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요."}
@@ -107,6 +126,8 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
         if(!ok&&again.isNotEmpty()&&solving?.key==c.key){aim(c);ask(said,"[앱이 채점한 결과: 틀림. $again 정답과 풀이는 말하지 말고, 틀린 곳의 개념을 더 쉬운 다른 질문 하나로 다시 물으세요.]")}
     }
 }
+/** 몬을 받을 번호. 문제 하나에 한 번이지만, 시험하는 동안은 이미 받았어도 또 준다 */
+private fun prize(key:String)=if(TRY_MON&&(Town.book.mons.any{it.key==key}||Town.book.offers.any{it.key==key}))key+"#"+System.currentTimeMillis() else key
 /** 마을로 날아가는 몬. 닿으면 마을에 내려서고 장부에 적힌다 */
 data class Flight(val key:String,val n:Int,val kind:Int)
 /** 이 수업에서 맞혔지만 아직 고르지 않은 몬 */

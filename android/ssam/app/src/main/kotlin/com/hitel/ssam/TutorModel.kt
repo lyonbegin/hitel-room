@@ -278,7 +278,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val row=book.classes.find{it.course.id==s.courseId}
         val d=row?.days?.find{it.thread==s.id}
         val scope=data.quizzes.filter{it.id in s.scope}.map{listOf(it.id,it.unit,it.question,it.choices)}
-        val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 사진이 불분명하면 다시 확인하세요. 아래 자료는 참고 정보입니다.\n"
+        val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 고르게 할 때는 보기마다 Button을 하나씩 두어 누르면 바로 보내지게 하고, 보내는 Button이 없는 RadioGroup, SegmentedControl, Select는 쓰지 마세요. 사진이 불분명하면 다시 확인하세요. 아래 자료는 참고 정보입니다.\n"
         if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
         val pref=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}
         val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+(row?.guide?.let{"당신은 '"+it.name+"'입니다. "+it.rule+" "}?:"")+"학습 범위 "+json.toJson(scope)
@@ -288,7 +288,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
             SSAM_RESULT {"status":"waiting","understood":false,"required":false,"progress":0,"feedback":"학습 근거와 피드백","question":"확인 질문","next":"다음 목표"}
             progress는 실제 완료한 누적 개수입니다. 필수 수량 전체를 마치고 학생이 스스로 설명하고 확인에 답했을 때만 met 및 두 값을 true로 반환하세요. 복습은 review, 확인 중은 waiting입니다.
             feedback은 학생에게 보이는 한 문장입니다. 학생이 방금 알아낸 것이나 지금 배우는 개념을 학생에게 말하듯 쓰세요. next는 다음에 할 것을 짧게 쓰세요.
-        """.trimIndent()+(if(row.bookId!=null)"\n이 수업에서는 결과 JSON에 \"answer\"도 넣으세요. 학생의 마지막 말이 중간 질문에 대한 답이 아니라 지금 푸는 문제의 최종 답일 때만 그 답을 그대로 적고, 아니면 빈칸으로 둡니다. answer를 적을 때 본문은 '확인해 볼게.' 한마디만 쓰세요. 맞고 틀림은 앱이 채점합니다." else "")
+        """.trimIndent()+(if(row.bookId!=null)"\n이 수업에서는 결과 JSON에 \"answer\"도 넣으세요. 학생의 마지막 말이 중간 질문에 대한 답이 아니라 지금 푸는 문제의 최종 답일 때만 그 답을 그대로 적고, 아니면 빈칸으로 둡니다. 최종 답이 맞았다고 직접 말하지 말고 반드시 answer에 적어 앱에 넘기세요. answer를 적을 때 본문은 '확인해 볼게.' 한마디만 쓰세요. 맞고 틀림은 앱이 채점합니다." else "")
     }
     fun send(turn:Turn=Turn("user",session.draft.trim(),session.photos),plan:Plan?=null,retrying:Boolean=false){
         val old=session
@@ -329,7 +329,10 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 record(book.copy(classes=classes,sessions=book.sessions.map{if(it.id==s.id)completed else it}))
-                heartPaid(next!=null);if(lesson.isNotEmpty())tried=result.receipt?.answer.orEmpty()
+                heartPaid(next!=null);if(lesson.isNotEmpty()){
+                    val was=book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.report?.progress?:0
+                    // AI가 answer를 빠뜨리고 스스로 끝났다고 적었으면 학생의 마지막 말을 답으로 채점한다
+                    tried=result.receipt?.let{n->n.answer.ifEmpty{if(turn.text!=LEAD&&(n.status=="met"||n.progress>was))turn.text else ""}}.orEmpty()}
                 if(lesson.isNotEmpty())finishIfDone(s.courseId,lesson)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){

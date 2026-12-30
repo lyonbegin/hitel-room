@@ -129,6 +129,10 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         Spacer(Modifier.weight(1f))
         if(tell)MoLink("배운 것 설명하기",Modifier.testTag("explain-open"),moText,16){vm.explainSheet=true}
     }
+    // 적은 글을 최종 답으로 바로 낸다. 글을 적는 동안에만 보인다
+    if(quiz!=null&&s.draft.isNotBlank()&&!vm.busy&&!r.grading&&s.photos.isEmpty())Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=6.dp),horizontalArrangement=Arrangement.End){
+        Box(Modifier.clip(barShape).background(now9).clickable{val a=s.draft.trim();vm.edit("");keys?.hide();focus.clearFocus();r.hand(vm,quiz,answerIn(a)?:a)}.testTag("hand").padding(horizontal=20.dp,vertical=12.dp)){Mo("정답으로 내기",16,Color.White,bold=true)}
+    }
     Composer(vm,s.turns.isEmpty(),panel,{val t=s.draft.trim();val a=answerIn(t);if(quiz!=null&&a!=null&&s.photos.isEmpty()&&!r.grading){vm.edit("");keys?.hide();r.hand(vm,quiz,a)} else if((quiz!=null||vm.window)&&t.isNotEmpty()&&s.photos.isEmpty()){vm.edit("");r.ask(t)} else{if(vm.window)vm.leaveBook();vm.send()}}){panel=it}
     if(panel in listOf("목록","자료"))LessonSheet(vm,panel){panel=""}
     if(panel=="책")BookSheet(vm){panel=""}

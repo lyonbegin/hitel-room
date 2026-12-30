@@ -18,4 +18,7 @@ class MakingTest{
     @Test fun hints(){hintsIn("한빛중 2학년",d).let{assertEquals("중2",it["grade"]);assertEquals("한빛중",it["school"])};assertEquals("eng",hintsIn("영어 할래",d)["subject"]);assertEquals("school",hintsIn("시험이 코앞이야",d)["mood"]);assertTrue(hintsIn("안녕",d).isEmpty())}
     @Test fun guide(){assertEquals("math",Guide.read("네. {\"subject\":\"math\",\"say\":\"수학이지?\"}")!!["subject"]);assertNull(Guide.read("그냥 글"));assertTrue(Guide.system(d).startsWith("SSAM_GUIDE"))}
     @Test fun problemNumber(){assertEquals("3",numberOf("3. 넓이가 25인"));assertEquals("12",numberOf("012. 다음"));assertEquals("29",numberIn(listOf("(2020년) 29. 숫자 3, 3, 4","30. 숫자 1"),0));assertEquals("",numberIn(listOf("3. 숫자","30. 숫자"),0));assertEquals("5",answerIn("답은 5예요"));assertEquals("③",answerIn("③"));assertNull(answerIn("2개"));assertNull(answerIn("답을 모르겠어"));assertEquals("확률과 통계",shortName("확 - 통 기출문제.pdf"));assertEquals("",numberOf("다음을 구하시오"))}
+    @Test fun choices(){assertEquals("3번",answerIn("3번"));assertEquals("② 10",answerIn("② 10"));assertNull(answerIn("12개"));assertNull(answerIn("3번 다시 볼래?"))
+        val src="root = Col([q,r])\nq = Text(\"몇 개?\")\n\$a = null\nr = RadioGroup(\$a, [\"2개\", \"3개\"])"
+        assertEquals(listOf("3개"),pickedIn(src,"{\"values\":{\"\$a\":\"3개\"}}"));assertTrue(pickedIn(src,null).isEmpty());assertTrue(pickedIn(src+"\nb = Button(\"보내기\")","{\"a\":\"3개\"}").isEmpty())}
 }
