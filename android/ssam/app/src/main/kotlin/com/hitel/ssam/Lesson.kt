@@ -57,7 +57,8 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
             if(!open){val edge=Color.White;Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to edge,.2f to Color.Transparent,.8f to Color.Transparent,1f to edge)));Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to edge,.12f to Color.Transparent,.88f to Color.Transparent,1f to edge)).testTag("party"))}
         }
         if(open)Column(Modifier.fillMaxSize().safeDrawingPadding()){
-            Box(Modifier.padding(start=12.dp,top=6.dp)){Switch9(row.guide?.let(::faceOf)?:3,true){vm.villageOpen=false}}
+            Row(Modifier.fillMaxWidth().padding(start=12.dp,end=12.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically){Switch9(row.guide?.let(::faceOf)?:3,true){vm.villageOpen=false};Spacer(Modifier.weight(1f))
+                HomeSpot("village-home",Color.White,Modifier.background(Color(0xC40B2A30),RoundedCornerShape(14.dp))){vm.navigate(Screen.Home)}}
             Spacer(Modifier.weight(1f))
             // 쌤의 말풍선은 마을을 가려서 두지 않는다. 돌아가는 길은 위의 두 칸 단추다
             Box(Modifier.fillMaxWidth().padding(bottom=126.dp)){WorldNote(vm)}
@@ -70,7 +71,6 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     val ctx9=LocalContext.current
     LaunchedEffect(Unit){vm.welcomeVoice();Gemma.check(ctx9);Village.wake()}
 }
-@Composable private fun Chevron(c:Color)=Canvas(Modifier.size(22.dp)){val w=2.dp.toPx();drawLine(c,Offset(size.width*.7f,size.height*.1f),Offset(size.width*.25f,size.height*.5f),w,StrokeCap.Round);drawLine(c,Offset(size.width*.25f,size.height*.5f),Offset(size.width*.7f,size.height*.9f),w,StrokeCap.Round)}
 
 /** 고른 몬이 곡선을 그리며 마을로 날아간다 */
 @Composable private fun Fly(f:Flight,at:Places,land:()->Unit){
@@ -93,7 +93,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     fun book(){keys?.hide();val b=vm.lessonBook?:return;val c=quiz;vm.openBook(BookCard(b.id,(c?.page?:r.page)+1,c?.let{r.quoteAt(b.id,it.page,it.at)}))}
     val name=vm.lessonBook?.title?.let(::fullName)?:Quests.shown(row.course.id)
     Row(Modifier.fillMaxWidth().height(60.dp).padding(start=4.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.size(44.dp).clickable{vm.navigate(Screen.Home)}.testTag("back").semantics{contentDescription="내 세계로"},contentAlignment=Alignment.Center){Chevron(moText)}
+        HomeSpot("back",moText){keys?.hide();vm.navigate(Screen.Home)}
         BookMark9(name,Modifier.clickable(enabled=vm.lessonBook!=null){book()})
         Column(Modifier.weight(1f).padding(start=11.dp)){
             Mo(name,19,moText,bold=true,lines=1)

@@ -72,6 +72,14 @@ private fun DrawScope.cube9(s:Float,ink9:Color){
             fun face(a:Float,b:Float,c:Float,d:Float,e:Float,f:Float,g:Float,h:Float,k:Float)=drawPath(Path().apply{moveTo(s*a,s*b);lineTo(s*c,s*d);lineTo(s*e,s*f);lineTo(s*g,s*h);close()},ink9.copy(alpha=k))
             face(.5f,.06f,.84f,.24f,.5f,.42f,.16f,.24f,1f);face(.16f,.29f,.47f,.46f,.47f,.92f,.16f,.74f,.92f);face(.84f,.29f,.53f,.46f,.53f,.92f,.84f,.74f,.66f)
 }
+/** 홈으로 가는 단추. 집 그림과 글자를 함께 쓴다 */
+@Composable internal fun HomeSpot(tag:String,color:Color,modifier:Modifier=Modifier,go:()->Unit)=Column(modifier.size(48.dp,52.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick=go).testTag(tag).semantics(true){contentDescription="홈으로 가기"},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+    Canvas(Modifier.size(23.dp)){val s=size.width;val p=pen(2f)
+        drawPath(Path().apply{moveTo(s*.06f,s*.5f);lineTo(s*.5f,s*.1f);lineTo(s*.94f,s*.5f)},color,style=p)
+        drawPath(Path().apply{moveTo(s*.2f,s*.42f);lineTo(s*.2f,s*.92f);lineTo(s*.8f,s*.92f);lineTo(s*.8f,s*.42f)},color,style=p)
+        drawPath(Path().apply{moveTo(s*.42f,s*.92f);lineTo(s*.42f,s*.64f);lineTo(s*.58f,s*.64f);lineTo(s*.58f,s*.92f)},color,style=p)}
+    Mo("홈",13,color,bold=true,lines=1)
+}
 /** 강의와 마을을 오가는 두 칸. 두 화면에서 같은 모양이고, 지금 있는 쪽이 진하다 */
 @Composable internal fun Switch9(face:Int,village:Boolean,go:(Boolean)->Unit){
     val dark=Color(0xFF22284E)

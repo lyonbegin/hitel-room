@@ -201,6 +201,7 @@ internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);
 @Composable private fun MenuPage(vm:TutorModel,close:()->Unit)=MoPage("메뉴",close,"menu-page"){
     var friends by remember{mutableStateOf(false)}
     fun go(f:()->Unit){close();f()}
+    if(vm.screen!=Screen.Home){MoPick("홈으로","첫 화면",modifier=Modifier.testTag("menu-홈")){close();vm.navigate(Screen.Home)};Spacer(Modifier.height(10.dp))}
     if(vm.screen==Screen.Tutor&&vm.lessonNow()!=null){MoPick("마을 보기","지금 수업의 마을",modifier=Modifier.testTag("menu-마을")){close();vm.villageOpen=true};Spacer(Modifier.height(10.dp))}
     MoPick("Gemma 고르기",Gemma.progress.values.firstOrNull()?.let{"받는 중 ${(it*100).toInt()}%"}?:Gemma.now()?.let{"지금 ${it.title}, 몬을 움직이는 AI"}?:"아직 없어요. 몬이 움직이려면 필요해요",modifier=Modifier.testTag("menu-gemma")){vm.gemmaSheet=true};Spacer(Modifier.height(10.dp))
     MoPick("내 미션","지금 미션과 지난 미션, 받은 용돈",modifier=Modifier.testTag("menu-내 미션")){vm.mo="quests"};Spacer(Modifier.height(22.dp))
