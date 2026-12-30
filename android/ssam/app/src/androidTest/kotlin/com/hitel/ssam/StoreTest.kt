@@ -70,6 +70,27 @@ class StoreTest {
         ui.runOnUiThread{vm.reader.remove(row!!.id)};ui.onNodeWithText("새 책 만들기").assertExists()
         assertTrue(s.shopUrl(own).startsWith("https://search.kyobobook.co.kr/search?keyword="));assertEquals("https://a.b/c",s.shopUrl(own.copy(buy="https://a.b/c")))
     }
+    /** 마을 만들기: 어디서 → 학년 → 과정 → 상태 → 책을 한 화면씩 고르고, 말로도 고른다 */
+    @Test fun pickABookStepByStep(){
+        val vm=ui.activity.model;val s=vm.explore.store;val m=Making
+        s.server=serve{sample()} to "k";var ok=false;ui.runOnUiThread{s.refresh(true){ok=true}};ui.waitUntil(15000){ok}
+        fun mo(x:String){ui.waitUntil(8000){vm.mo==x};ui.waitForIdle()}
+        fun go()=ui.onNodeWithTag("step-go").assertIsDisplayed().performClick()
+        fun glance(tag:String){ui.onNodeWithTag("glance").performClick();ui.waitForIdle();ui.onNodeWithTag("glance-list").performScrollToNode(hasTestTag(tag));capture("mk-glance-$tag");ui.onNodeWithTag(tag).performClick();ui.waitForIdle()}
+        ui.runOnUiThread{vm.navigate(Screen.Home);vm.mo="make"};ui.waitForIdle();capture("mk-where")
+        ui.onNodeWithTag("from-shelf").performClick();ui.waitForIdle();ui.onNodeWithTag("from-books").performClick();ui.waitForIdle();go();mo("make:level");capture("mk-level")
+        glance("glance-m");go();mo("make:course");assertEquals("m",m.level);capture("mk-course");glance("glance-m21");go();mo("make:mood");assertEquals("m21",m.course);capture("mk-mood")
+        glance("mood-type");go();mo("make:book");assertEquals("type",m.mood);capture("mk-book");ui.onNodeWithTag("pick-title").assertIsDisplayed()
+        // 옆으로 밀면 다음 책이 나온다
+        val n=s.data.list(Pick(course="m21",mood="type")).size;if(n>1){ui.onNodeWithTag("make-book").performTouchInput{swipeLeft(centerX+width*.3f,centerX-width*.3f)};ui.waitForIdle();assertEquals(1,m.at["book"])}
+        // 자세히 보기에서 돌아오면 고르던 자리 그대로다
+        ui.onNodeWithTag("book-more").performClick();ui.onNodeWithTag("store-detail").assertExists();ui.runOnUiThread{vm.back()};ui.waitForIdle();assertEquals("make:book",vm.mo);ui.onNodeWithTag("make-book").assertExists()
+        ui.onNodeWithTag("back-step").performClick();mo("make:mood")
+        // 말로 고르기
+        ui.onNodeWithTag("say").performTextInput("중1 2학기");ui.onNodeWithTag("say-send").performClick();ui.waitForIdle();assertEquals("make:mood",vm.mo);assertEquals("m12",m.course)
+        val title=s.data.books.first{it.series.isNotEmpty()}.series;ui.onNodeWithTag("say").performTextInput("$title 찾아 줘");ui.onNodeWithTag("say-send").performClick();mo("make:book");assertTrue(m.found.isNotEmpty());capture("mk-said")
+        ui.runOnUiThread{vm.mo="make:school"};ui.waitForIdle();capture("mk-school");ui.onNodeWithTag("mo-close").performClick();ui.waitForIdle();assertEquals("",vm.mo)
+    }
     private fun serve(shelf:()->String):String{
         val door=ServerSocket(0,20,InetAddress.getByName("127.0.0.1"))
         thread(isDaemon=true){while(true)runCatching{door.accept().use{k->val r=k.getInputStream().bufferedReader();while(r.readLine().orEmpty().isNotEmpty()){};val b=shelf().encodeToByteArray();k.getOutputStream().let{o->o.write("HTTP/1.1 200 OK\r\nETag: \"s\"\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".encodeToByteArray());o.write(b);o.flush()}}}}

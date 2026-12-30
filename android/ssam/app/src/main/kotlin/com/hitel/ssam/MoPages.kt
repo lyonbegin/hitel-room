@@ -1,6 +1,6 @@
 package com.hitel.ssam
 
-// 마을 위에 덮이는 화면들: 담임 쌤, 용돈미션 만들기, 용돈, 몬, 내 미션, 햄버거. vm.mo에 적힌 이름의 화면이 뜬다
+// 마을 위에 덮이는 화면들: 내 쌤, 용돈, 몬, 내 미션, 햄버거. 용돈미션 만들기는 Making.kt에 있다. vm.mo에 적힌 이름의 화면이 뜬다
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -23,8 +23,9 @@ import kotlinx.coroutines.launch
     val key=at.substringBefore(':');val arg=at.substringAfter(':',"")
     when(key){
         "ssam"->Homeroom(vm,::close)
-        "make"->MakePage(vm,::close)
+        "make"->MakeSteps(vm,arg,::close)
         "coach"->CoachPick(vm,arg,::close)
+        "meet"->MeetPage(vm,arg.substringBefore('|'),arg.substringAfter('|'),::close)
         "terms"->TermsPage(vm,arg.substringBefore('|'),arg.substringAfter('|'),::close)
         "sent"->SentPage(vm,arg,::close)
         "money"->MoneyPage(vm,::close)
@@ -61,7 +62,7 @@ internal fun TutorModel.standing():String{
     fun go(t:String,free:Boolean=false){if(t.isBlank())return;keys?.hide();val r=if(free)null else roadOf(t);if(r!=null){close();r.second(vm)} else{close();vm.open(Session());vm.send(Turn("user",t.trim()))}}
     Column(Modifier.fillMaxSize()){
         Box(Modifier.weight(1f).fillMaxWidth().clickable(remember{androidx.compose.foundation.interaction.MutableInteractionSource()},null,onClick=close))
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x008A4F93),Color(0xF08A4F93),Color(0xFA4A2A66)))).navigationBarsPadding().imePadding().padding(horizontal=24.dp).padding(top=54.dp,bottom=16.dp).testTag("homeroom"),horizontalAlignment=Alignment.CenterHorizontally){
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x001D4A57),Color(0xE61D4A57),Color(0xFA123640)))).navigationBarsPadding().imePadding().padding(horizontal=24.dp).padding(top=54.dp,bottom=16.dp).testTag("homeroom"),horizontalAlignment=Alignment.CenterHorizontally){
             val first=left.firstOrNull()
             Mo(when{first!=null&&first.second?.state=="run"->"${vm.nameOf(first.first.course.id)}, 오늘 ${first.third}문제 남았어. ${first.second!!.days+1}일째야. 갈까?"
                 first!=null->"${vm.nameOf(first.first.course.id)}부터 해 볼까? 오늘 ${first.third}문제야."
@@ -84,60 +85,16 @@ internal fun TutorModel.standing():String{
     }
 }
 
-// ---- 용돈미션 만들기: 교재 → 마을 쌤 → 금액 → 부모님
-@Composable private fun MakePage(vm:TutorModel,close:()->Unit)=MoPage("용돈미션 만들기",close,"make"){
-    var shelf by rememberSaveable{mutableStateOf(false)}
-    val near by produceState<List<Near>?>(null,Belong.now.key,Cloud.signedIn){value=TownCloud.near(Belong.now.key)}
-    Mo("교재를 고르면 그 이름으로 마을이 생겨요",17,align=TextAlign.Center);Spacer(Modifier.height(24.dp))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){MoTile("문제집",tag="from-books",width=88.dp){vm.mo="";vm.page("books")};MoTile("학교 족보",tag="from-school",width=88.dp){vm.mo="";vm.page("school")}}
-    Spacer(Modifier.height(18.dp))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){MoTile("내 서재",tag="from-shelf",width=88.dp){shelf=!shelf};MoTile("친구",tag="from-code",width=88.dp,title="친구 코드"){if(Cloud.signedIn)vm.codeSheet=true else vm.loginSheet=true}}
-    if(shelf)Column(Modifier.padding(top=18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(vm.reader.books.isEmpty())Mo("받아 둔 교재가 아직 없어요.",16,align=TextAlign.Center,modifier=Modifier.fillMaxWidth())
-        vm.reader.books.take(30).forEach{b->MoPick(b.title,if(b.from=="exam")"족보" else "${b.pages}쪽",if(vm.book.classes.any{it.bookId==b.id})"마을 있음" else "",modifier=Modifier.testTag("shelf-pick")){vm.pickedBook(b)}}
-        MoLink("내 서재 열기",size=15){vm.mo="";vm.openLearning("library")}
-    }
-    if(!near.isNullOrEmpty())Column(Modifier.padding(top=22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Mo("우리 반에 있는 마을",17,bold=true);near!!.forEach{n->MoPick(n.name,"${n.n}명",if(n.full)"가득 참" else "코드로 들어가기"){if(!n.full)vm.codeSheet=true}}}
-    MoLink("추천 수업에서 고르기",Modifier.padding(top=14.dp).testTag("from-lessons")){vm.mo="";vm.page("new-village")}
-}
-@Composable private fun CoachPick(vm:TutorModel,book:String,close:()->Unit){
-    val b=vm.reader.books.find{it.id==book}
-    if(b==null){LaunchedEffect(Unit){close()};return}
-    var subject by rememberSaveable(book){mutableStateOf(vm.guessSubject(b.title))}
-    var pick by rememberSaveable(book){mutableStateOf(if(b.from=="exam")"exam" else "concept")}
-    val list=coachesFor(subject);val c=list.find{it.id==pick}?:list.first()
-    MoPage("누구와 할까?",close,"coach",foot={MoGo("${c.name}과 하기",Modifier.testTag("coach-go")){vm.makeSubject=subject;vm.mo="terms:${b.id}|${c.id}"}}){
-        Mo(shortName(b.title),19,bold=true,align=TextAlign.Center);Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.Center){subjectList.forEach{s->Box(Modifier.heightIn(min=46.dp).clickable{subject=s}.padding(horizontal=11.dp),contentAlignment=Alignment.Center){Mo(s,17,if(s==subject)moGold else moCream,bold=s==subject)}}}
-        Column(Modifier.padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){list.forEach{x->MoPick(x.name,x.line,"하루 ${vm.reader.dose(b,x)}문제",x.id==c.id,Modifier.testTag("coach-${x.id}")){pick=x.id}}}
-    }
-}
-private val payers=listOf("엄마","아빠","할머니","할아버지","선생님")
 @Composable private fun Amount(n:Int,set:(Int)->Unit)=Row(verticalAlignment=Alignment.CenterVertically){
     Box(Modifier.size(56.dp).clickable{set((n-1000).coerceAtLeast(0))}.testTag("less"),contentAlignment=Alignment.Center){Mo("−",32)}
     Mo(if(n==0)"용돈 없이" else won9(n),32,align=TextAlign.Center,modifier=Modifier.widthIn(min=170.dp).testTag("amount"))
     Box(Modifier.size(56.dp).clickable{set((n+1000).coerceAtMost(100_000))}.testTag("more"),contentAlignment=Alignment.Center){Mo("+",32)}
 }
-/** book이 마을 번호면 있는 마을에 새 미션을 건다 */
-@Composable private fun TermsPage(vm:TutorModel,book:String,coach:String,close:()->Unit){
-    val b=vm.reader.books.find{it.id==book};val row=vm.book.classes.find{it.course.id==book};val old=row?.let{Quests.now(it.course.id)?.takeIf{q->q.state=="ask"}}
-    if(b==null&&row==null){LaunchedEffect(Unit){close()};return}
-    val c=coaches.find{it.id==coach}?:row?.guide?:coaches[0]
-    var amount by rememberSaveable{mutableIntStateOf(old?.amount?:Quests.rows.lastOrNull()?.amount?:5000)};var who by rememberSaveable{mutableStateOf(old?.who?:Quests.rows.lastOrNull()?.who?:"엄마")}
-    val count=b?.let{vm.reader.dose(it,c)}?:row!!.plan.quantity.coerceAtLeast(1)
-    MoPage("7일 해내면 얼마?",close,"terms",foot={MoGo(if(vm.raising)"마을을 만들고 있어요…" else if(amount==0)"바로 시작하기" else "${who}에게 보내기",Modifier.testTag("terms-go"),!vm.raising){
-        if(b!=null)vm.raise(b,vm.makeSubject.ifEmpty{vm.guessSubject(b.title)},c){id->vm.quest(id,c,count,amount,who)} else vm.quest(row!!.course.id,c,count,amount,who)}}){
-        Mo("${b?.let{shortName(it.title)}?:vm.nameOf(book)}, ${c.name}과 하루 ${count}문제",18,align=TextAlign.Center)
-        Pips(0,QuestRule.LENGTH,22.dp,modifier=Modifier.padding(top=18.dp,bottom=20.dp));Amount(amount){amount=it}
-        if(amount>0){Mo("누가 주나요?",17,modifier=Modifier.padding(top=22.dp,bottom=4.dp));Row(Modifier.horizontalScroll(rememberScrollState())){payers.forEach{p->Box(Modifier.heightIn(min=48.dp).clickable{who=p}.testTag("payer-$p").padding(horizontal=12.dp),contentAlignment=Alignment.Center){Mo(p,18,if(p==who)moGold else moCream,bold=p==who)}}}}
-        Mo("하루라도 못 하면 첫날부터 다시 시작해요. 마을과 몬은 그대로 남아요.",15,align=TextAlign.Center,modifier=Modifier.padding(top=18.dp))
-    }
-}
 @Composable private fun SentPage(vm:TutorModel,village:String,close:()->Unit){
     val q=Quests.now(village);val c=LocalContext.current;val row=vm.book.classes.find{it.course.id==village}
     if(q==null){LaunchedEffect(Unit){close()};return}
     val link=Quests.link(q.pid);val name=vm.nameOf(village)
-    MoPage(if(q.state=="run")"미션 시작!" else "${q.who}의 승인을 기다려요",close,"sent",exit="내 세계 보기",foot={MoGo("${row?.guide?.name?:"쌤"}과 공부하러 가기",Modifier.testTag("sent-go")){close();row?.let{vm.lesson(it)}}}){
+    MoPage(if(q.state=="run")"미션 시작!" else "${q.who}의 승인을 기다려요",close,"sent",exit="내 세계 보기",pic="pay",foot={MoGo("${row?.guide?.name?:"쌤"}과 공부하러 가기",Modifier.testTag("sent-go")){close();row?.let{vm.lesson(it)}}}){
         Mo("$name, 7일 해내면 ${if(q.amount==0)"성공" else won9(q.amount)}",19,bold=true,align=TextAlign.Center);Pips(q.days,7,22.dp,modifier=Modifier.padding(vertical=20.dp))
         if(q.state=="ask"){
             if(link!=null&&link.linked)Mo("${link.name}님의 폰으로 보냈어요. 승인하면 그날부터 7일을 세요.",17,align=TextAlign.Center)
@@ -153,7 +110,7 @@ private val payers=listOf("엄마","아빠","할머니","할아버지","선생�
 }
 
 // ---- 용돈: 받을 것, 기다리는 것, 지금 하는 것
-@Composable private fun MoneyPage(vm:TutorModel,close:()->Unit)=MoPage("용돈",close,"money",foot={if(Quests.rows.isEmpty())MoGo("용돈미션 만들기",Modifier.testTag("money-make")){vm.mo="make"}}){
+@Composable private fun MoneyPage(vm:TutorModel,close:()->Unit)=MoPage("용돈",close,"money",pic="pay",foot={if(Quests.rows.isEmpty())MoGo("용돈미션 만들기",Modifier.testTag("money-make")){vm.mo="make"}}){
     val c=LocalContext.current;LaunchedEffect(Unit){Quests.pull()}
     Mo(won9(Quests.received),40,modifier=Modifier.testTag("received"));Mo("지금까지 받은 용돈",16)
     val owed=Quests.owed;val live=Quests.rows.filter{it.state=="run"||it.state=="ask"}
@@ -176,7 +133,7 @@ private val payers=listOf("엄마","아빠","할머니","할아버지","선생�
 }
 
 // ---- 내 미션: 마을마다 지금 미션과 지난 미션. 부모님이면 응원하는 학생이 먼저 보인다
-@Composable private fun QuestsPage(vm:TutorModel,only:String,close:()->Unit)=MoPage(if(only.isEmpty())"내 미션" else vm.nameOf(only),close,"quests"){
+@Composable private fun QuestsPage(vm:TutorModel,only:String,close:()->Unit)=MoPage(if(only.isEmpty())"내 미션" else vm.nameOf(only),close,"quests",pic="course0"){
     LaunchedEffect(Unit){Quests.pull()}
     var asking by remember{mutableStateOf(false)}
     if(asking)CodeSheet("학생이 보낸 코드","학생의 미션 화면에 있는 8자리 코드예요. 부모님 계정으로 로그인한 폰에서 넣어 주세요.",{asking=false}){Quests.join(it)}
@@ -231,7 +188,7 @@ private val payers=listOf("엄마","아빠","할머니","할아버지","선생�
 
 // ---- 몬: 내 전리품
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun MonsPage(vm:TutorModel,close:()->Unit)=MoPage("내 몬 ${Town.book.mons.size}",close,"mons"){
+@Composable private fun MonsPage(vm:TutorModel,close:()->Unit)=MoPage("내 몬 ${Town.book.mons.size}",close,"mons",pic="stage"){
     val b=Town.book;var on by remember{mutableStateOf<Mon?>(null)}
     if(b.offers.isNotEmpty())MoPick("데려갈 몬 고르기","맞힌 문제에서 기다리고 있어요","${b.offers.size}번",modifier=Modifier.testTag("offers")){vm.pickOpen=true}
     if(b.mons.isEmpty())Mo("문제를 맞히면 몬을 데려와요.",17)

@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 internal val heartRed=Color(0xFFE8524F)
 @Composable internal fun MonPic(kind:Int,modifier:Modifier=Modifier){
     val c=LocalContext.current
-    val pic=remember(kind){runCatching{c.assets.open("mons/${kind%monNames.size}.webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
+    val pic=remember(kind){runCatching{c.assets.open("mons/${kind%5}.webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
     if(pic!=null)Image(pic,monName(kind),modifier,contentScale=ContentScale.Fit) else Spacer(modifier)
 }
 private val amber=Color(0xFFE59B1A)
@@ -49,12 +49,12 @@ private val amber=Color(0xFFE59B1A)
     val c=LocalContext.current;val one=vm.visit
     val rows=Quests.rows;val classes=vm.book.classes;val town=Town.book
     BackHandler(one.isNotEmpty()){Village.back{if(!it)vm.visit=""}}
-    Box(Modifier.fillMaxSize().background(Color(0xFFFBE7D2)).testTag("world")){
+    Box(Modifier.fillMaxSize().background(Color(0xFF2F7F92)).testTag("world")){
         key(Village.turn){
             AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
             DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
         }
-        if(!Village.ready)Box(Modifier.fillMaxSize().background(Color(0xFFFBE7D2)),contentAlignment=Alignment.Center){Mo("마을로 가는 중",17,moInk)}
+        if(!Village.ready)Box(Modifier.fillMaxSize().background(Color(0xFF2F7F92)),contentAlignment=Alignment.Center){Mo("마을로 가는 중",17,moInk)}
         // 첫 화면은 언제나 내 마을들이다. 함께하는 마을은 그 마을에 들어갔을 때만 연다
         LaunchedEffect(one,vm.teamSheet,Village.world){if(one.isEmpty()&&!vm.teamSheet&&Village.world.isNotEmpty())Village.enter("")}
         val top=with(LocalDensity.current){WindowInsets.statusBars.getTop(this).toDp().value.toInt()}
@@ -78,10 +78,10 @@ private val amber=Color(0xFFE59B1A)
     LaunchedEffect(Unit){Gemma.check(c);Village.wake();Quests.soon(300)}
 }
 @Composable private fun Status(say:String,tag:String,go:()->Unit,body:@Composable RowScope.()->Unit)=Row(Modifier.heightIn(min=52.dp).clickable(onClick=go).testTag(tag).semantics{contentDescription=say}.padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,content=body)
-@Composable private fun Coin()=Canvas(Modifier.size(24.dp)){val s=1.4.dp.toPx();drawCircle(moGold,size.width/2-s);drawCircle(moInk,size.width/2-s,style=androidx.compose.ui.graphics.drawscope.Stroke(s));val w=size.width
+@Composable private fun Coin()=Canvas(Modifier.size(24.dp)){val s=1.4.dp.toPx();drawCircle(moGold,size.width/2-s);drawCircle(Color.White,size.width/2-s,style=androidx.compose.ui.graphics.drawscope.Stroke(s));val w=size.width
     val p=androidx.compose.ui.graphics.Path().apply{moveTo(w*.27f,w*.34f);lineTo(w*.38f,w*.68f);lineTo(w*.5f,w*.38f);lineTo(w*.62f,w*.68f);lineTo(w*.73f,w*.34f);moveTo(w*.24f,w*.5f);lineTo(w*.76f,w*.5f)};drawPath(p,moInk,style=androidx.compose.ui.graphics.drawscope.Stroke(s))}
 /** 마을 위의 말풍선 하나. 누르면 대화로 간다 */
-@Composable internal fun Bubble9(text:String,tag:String,modifier:Modifier=Modifier,go:()->Unit)=Box(modifier.widthIn(max=250.dp).clip(RoundedCornerShape(18.dp)).background(moCream).clickable(onClick=go).testTag(tag).padding(horizontal=16.dp,vertical=12.dp)){Mo(text,16,moInk,bold=true,lines=3)}
+@Composable internal fun Bubble9(text:String,tag:String,modifier:Modifier=Modifier,go:()->Unit)=Box(modifier.widthIn(max=250.dp).clip(RoundedCornerShape(18.dp)).background(moRust).clickable(onClick=go).testTag(tag).padding(horizontal=16.dp,vertical=12.dp)){Mo(text,16,moInk,bold=true,lines=3)}
 /** 몬이 쉬는 까닭이나 알릴 말 한 줄 */
 @Composable private fun WorldNote(vm:TutorModel){
     val line=Village.problem.ifEmpty{vm.notice};val sleepy=Village.ready&&Village.rest.isNotEmpty()&&Town.book.mons.isNotEmpty()

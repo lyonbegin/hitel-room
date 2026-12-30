@@ -25,9 +25,10 @@ import kotlinx.coroutines.*
 import java.io.File
 import kotlin.math.roundToInt
 
-private val paper=Brush.verticalGradient(listOf(Color(0xFFFFEBDC),Color(0xFFFFF7EC),Color(0xFFFFFAF3)))
 private val nest=RoundedCornerShape(14.dp)
-private val grape=Color(0xFF6B3F88)
+/** 수업 화면의 배경. 마을마다 다른 그림을 멀리 흐리게 깐다 */
+private val lands=listOf("shop","level2","course0","stage","pay","exam","intro","book0")
+private val sheet=RoundedCornerShape(18.dp)
 
 /** 화면 안의 자리. 몬이 날아갈 때 쓴다 */
 private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutableStateOf(Offset.Zero);val cards=mutableStateMapOf<Int,Offset>()}
@@ -40,7 +41,9 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     var glow by remember{mutableStateOf(false)}
     BackHandler(open){Village.back{if(!it)vm.villageOpen=false}}
     LaunchedEffect(course,open,Village.ready,top){Village.look(course);Village.frame(if(open)"full" else "mini",top.value.toInt())}
-    Box(Modifier.fillMaxSize().background(paper).onGloballyPositioned{at.root=it.positionInRoot()}.testTag("lesson")){
+    Box(Modifier.fillMaxSize().onGloballyPositioned{at.root=it.positionInRoot()}.testTag("lesson")){
+        val land=lands[(vm.book.classes.indexOf(row)).coerceAtLeast(0)%lands.size];val deep=deepOf(land)
+        Scenery(land,true);Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(deep.copy(alpha=.55f),deep.copy(alpha=.78f),deep.copy(alpha=.9f)))))
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(open)Modifier.alpha(0f).clearAndSetSemantics{} else Modifier),horizontalAlignment=Alignment.CenterHorizontally){Column(Modifier.widthIn(max=620.dp).fillMaxWidth()){Talk(vm,row,d,at)}}
         // 이 마을의 지금 모습. 자리만 바뀌고 같은 마을 화면이 계속 산다
         Box(if(open)Modifier.fillMaxSize() else Modifier.align(Alignment.TopEnd).padding(top=top+8.dp,end=12.dp).size(112.dp).onGloballyPositioned{at.nest=it.positionInRoot()+Offset(it.size.width/2f,it.size.height/2f)}){
@@ -93,56 +96,57 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     }
     LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("talk"),list,contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
         if(s.turns.isEmpty()&&!vm.busy)item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Buddy(1,120);Mo(if(row.bookId==null)"오늘은 ${d.goal}. 무엇부터 볼까?" else "안녕! 오늘은 ${d.quantity}문제를 같이 풀 거야.",18,moInk,bold=true,align=TextAlign.Center)}}
-        items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else RenderTurn(vm,s,t)}
+        items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else if(t.role=="user")RenderTurn(vm,s,t) else Paper{RenderTurn(vm,s,t)}}
         if(vm.busy&&s.retry!=null)item(key="retry"){if(s.retry.text==LEAD)ProblemCard(vm,s.retry) else RenderTurn(vm,s,s.retry)}
-        if(s.partial.isNotBlank())item(key="partial"){if(s.partial.startsWith("root"))RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true) else Mo(s.partial,17,moInk)}
-        if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=grape,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "교재에서 문제를 찾고 있어",16,moInk,Modifier.padding(start=10.dp))}}
+        if(s.partial.isNotBlank())item(key="partial"){if(s.partial.startsWith("root"))Paper{RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true)} else Mo(s.partial,17,moInk)}
+        if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=Color.White,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "교재에서 문제를 찾고 있어",16,moInk,Modifier.padding(start=10.dp))}}
         if(offer!=null&&vm.flying==null)item(key="pick"){Pick(vm,offer,at)}
         else if(quiz==null&&!vm.busy&&!vm.finding&&!r.grading&&vm.flying==null&&s.turns.isNotEmpty()&&row.bookId!=null)item(key="next"){if(met)DayEnd(vm,row,d) else Column(Modifier.fillMaxWidth()){MoGoDark("다음 문제","next"){vm.nextProblem()}}}
     }
     val issue=if(vm.busy)"" else r.note.ifEmpty{s.issue}
     if(issue.isNotEmpty())Column(Modifier.fillMaxWidth().padding(horizontal=18.dp)){
-        Mo(issue,15,Color(0xFFA32D1C),Modifier.testTag("grade-note"),bold=true)
-        Row{if("로그인" in issue&&!Cloud.signedIn)MoLink("로그인",color=grape,size=15){vm.loginSheet=true};if(NO_POWER in issue)MoLink("배터리 채우기",color=grape,size=15){Village.heartSheet=true};if("AI 설정" in issue)MoLink("AI 설정",color=grape,size=15){vm.keySheet=true}
-            if(s.issue.isNotEmpty())MoLink("다시 시도",Modifier.testTag("retry"),grape,15){vm.retry()}}
+        Mo(issue,15,Color.White,Modifier.testTag("grade-note"),bold=true)
+        Row{if("로그인" in issue&&!Cloud.signedIn)MoLink("로그인",size=15){vm.loginSheet=true};if(NO_POWER in issue)MoLink("배터리 채우기",size=15){Village.heartSheet=true};if("AI 설정" in issue)MoLink("AI 설정",size=15){vm.keySheet=true}
+            if(s.issue.isNotEmpty())MoLink("다시 시도",Modifier.testTag("retry"),size=15){vm.retry()}}
     }
     if(vm.notice.isNotEmpty())Mo(vm.notice,14,moInk,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=18.dp,vertical=4.dp))
     // 고르는 문제면 보기를 바로 누를 수 있다
     val marks=remember(quiz?.key,r.page){quiz?.let{c->val t=r.phrasesNow(c.page).let{p->p.subList(c.at.coerceAtMost(p.size),(c.end+1).coerceAtMost(p.size))}.joinToString(" "){it.text};"①②③④⑤".filter{it in t}.map{it.toString()}}.orEmpty().takeIf{it.size>1}.orEmpty()}
     Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
-        if(vm.lessonBook!=null)MoLink("교재 보기",Modifier.testTag("open-book"),grape,16){keys?.hide();val b=vm.lessonBook!!;val c=quiz;vm.openBook(BookCard(b.id,(c?.page?:r.page)+1,c?.let{r.quoteAt(b.id,it.page,it.at)}))}
-        else MoLink("교재 잇기",Modifier.testTag("bind-book"),grape,16){vm.binding=row.course.id;vm.bindSheet=true}
+        if(vm.lessonBook!=null)MoLink("교재 보기",Modifier.testTag("open-book"),size=16){keys?.hide();val b=vm.lessonBook!!;val c=quiz;vm.openBook(BookCard(b.id,(c?.page?:r.page)+1,c?.let{r.quoteAt(b.id,it.page,it.at)}))}
+        else MoLink("교재 잇기",Modifier.testTag("bind-book"),size=16){vm.binding=row.course.id;vm.bindSheet=true}
         marks.forEach{m->Box(Modifier.size(44.dp).clickable(enabled=!vm.busy&&!r.grading){quiz?.let{r.hand(vm,it,m)}}.testTag("mark$m"),contentAlignment=Alignment.Center){Mo(m,23,moInk,bold=true)}}
         Spacer(Modifier.weight(1f))
-        if(quiz!=null&&s.draft.isNotBlank()&&!vm.busy&&!r.grading)Box(Modifier.heightIn(min=46.dp).clip(RoundedCornerShape(4.dp)).background(grape).clickable{keys?.hide();focus.clearFocus();r.hand(vm,quiz,s.draft)}.testTag("hand").padding(horizontal=16.dp,vertical=11.dp)){Mo("이게 답이에요",16,bold=true)}
-        else if(quiz==null&&vm.canExplain()&&met)MoLink("배운 것 설명하기",Modifier.testTag("explain-open"),grape,16){vm.explainSheet=true}
+        if(quiz!=null&&s.draft.isNotBlank()&&!vm.busy&&!r.grading)Box(Modifier.heightIn(min=46.dp).clip(RoundedCornerShape(4.dp)).background(moRust).clickable{keys?.hide();focus.clearFocus();r.hand(vm,quiz,s.draft)}.testTag("hand").padding(horizontal=16.dp,vertical=11.dp)){Mo("이게 답이에요",16,bold=true)}
+        else if(quiz==null&&vm.canExplain()&&met)MoLink("배운 것 설명하기",Modifier.testTag("explain-open"),size=16){vm.explainSheet=true}
     }
     Composer(vm,s.turns.isEmpty(),panel,{val t=s.draft.trim();if(quiz!=null&&t.isNotEmpty())r.ask(t) else vm.send()}){panel=it}
     if(panel in listOf("목록","자료"))LessonSheet(vm,panel){panel=""}
     if(panel=="책")BookSheet(vm){panel=""}
 }
 
+@Composable private fun Paper(body:@Composable ()->Unit)=Box(Modifier.fillMaxWidth().shadow(6.dp,sheet).clip(sheet).background(Color(0xFFFFFBF2)).padding(horizontal=15.dp,vertical=12.dp)){body()}
 /** 지금 푸는 교재의 그 부분. 누르면 교재 창이 그 자리로 열린다 */
 @Composable private fun ProblemCard(vm:TutorModel,t:Turn){
     val (book,page,line)=t.place?.split('|')?.takeIf{it.size==3}?:return
     val pic=remember(t.photos){t.photos.firstOrNull()?.let{BitmapFactory.decodeFile(File(vm.folder,it).path)?.asImageBitmap()}}
     fun open(){if(vm.reader.books.any{it.id==book})vm.openBook(BookCard(book,page.toInt()+1,vm.reader.quoteAt(book,page.toInt(),line.toInt())))}
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color.White).border(1.2.dp,Color(0x336B3F88),RoundedCornerShape(6.dp)).clickable{open()}.testTag("problem").padding(12.dp)){
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color.White).border(1.2.dp,Color(0x33284A55),RoundedCornerShape(6.dp)).clickable{open()}.testTag("problem").padding(12.dp)){
         if(pic!=null)Image(pic,"교재의 문제",Modifier.fillMaxWidth().heightIn(max=230.dp),contentScale=ContentScale.Fit)
-        else Mo(vm.reader.quoteAt(book,page.toInt(),line.toInt()).ifEmpty{"교재의 문제"},17,moInk)
-        Mo("${page.toInt()+1}쪽, 교재에서 크게 보기",14,grape,Modifier.padding(top=8.dp),bold=true)
+        else Mo(vm.reader.quoteAt(book,page.toInt(),line.toInt()).ifEmpty{"교재의 문제"},17,moText)
+        Mo("${page.toInt()+1}쪽, 교재에서 크게 보기",14,moText,Modifier.padding(top=8.dp),bold=true)
     }
 }
 @Composable private fun Pick(vm:TutorModel,o:MonOffer,at:Places)=Column(Modifier.fillMaxWidth().testTag("pick-row"),horizontalAlignment=Alignment.CenterHorizontally){
     Mo("누구를 마을로 보낼까?",20,moInk,Modifier.padding(bottom=10.dp),bold=true)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){o.picks.forEachIndexed{i,p->
-        Column(Modifier.weight(1f).clip(nest).background(Color(0xB3FFFFFF)).clickable{vm.flying=Flight(o.key,i,p.kind)}.testTag("mon-pick$i").padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
+        Column(Modifier.weight(1f).clip(nest).background(Color(0x38FFFFFF)).clickable{vm.flying=Flight(o.key,i,p.kind)}.testTag("mon-pick$i").padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
             MonPic(p.kind,Modifier.size(88.dp).onGloballyPositioned{at.cards[i]=it.positionInRoot()+Offset(it.size.width/2f,it.size.height/2f)})
-            Mo(traits[p.trait],19,grape,bold=true);Mo(traitSay[p.trait],13,moInk,Modifier.padding(horizontal=4.dp),align=TextAlign.Center)
+            Mo(traits[p.trait],19,bold=true);Mo(traitSay[p.trait],13,moInk,Modifier.padding(horizontal=4.dp),align=TextAlign.Center)
         }}}
     Mo("이 마을에는 ${traits[Town.book.need(o.village)]}${eul(traits[Town.book.need(o.village)])} 잘하는 몬이 적어요",15,moInk,Modifier.padding(top=10.dp),align=TextAlign.Center)
 }
-@Composable private fun MoGoDark(label:String,tag:String,go:()->Unit)=Box(Modifier.fillMaxWidth().heightIn(min=54.dp).clip(RoundedCornerShape(4.dp)).background(grape).clickable(onClick=go).testTag(tag).padding(14.dp),contentAlignment=Alignment.Center){Mo(label,18,bold=true)}
+@Composable private fun MoGoDark(label:String,tag:String,go:()->Unit)=Box(Modifier.fillMaxWidth().heightIn(min=54.dp).clip(RoundedCornerShape(4.dp)).background(moRust).clickable(onClick=go).testTag(tag).padding(14.dp),contentAlignment=Alignment.Center){Mo(label,18,bold=true)}
 /** 오늘 분량을 다 풀었다 */
 @Composable private fun DayEnd(vm:TutorModel,row:Enrollment,d:Day){
     val id=row.course.id;val q=Quests.now(id);val won=Quests.of(id).lastOrNull{it.state=="won"&&it.at==today()}
@@ -152,6 +156,6 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         else Mo(if(q==null)"이 마을에 용돈미션을 걸면 하루하루가 길이 돼" else "승인을 받으면 그날부터 길이 이어져",16,moInk,Modifier.padding(vertical=10.dp),align=TextAlign.Center)
         Spacer(Modifier.height(14.dp))
         MoGoDark(if(won!=null)"용돈 받으러 가기" else if(q==null)"용돈미션 걸기" else "내 세계로 가기","day-home"){vm.navigate(Screen.Home);if(won!=null)vm.mo="money" else if(q==null)vm.mo="terms:$id|${row.coach.orEmpty()}"}
-        MoLink("더 풀래",Modifier.testTag("more-problems"),grape,16){vm.nextProblem()}
+        MoLink("더 풀래",Modifier.testTag("more-problems"),size=16){vm.nextProblem()}
     }
 }

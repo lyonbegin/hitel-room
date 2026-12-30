@@ -47,6 +47,10 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/ssam.apk
           cp app/build/outputs/apk/androidTest/debug/*.apk dist/tests.apk
+      - name: Look at the answer theme
+        if: always()
+        run: |
+          f=$(find ~/.gradle -name 'openui-intelligent-ui*.aar' | head -1); echo "$f"; mkdir -p /tmp/o && cd /tmp/o && unzip -qo "$f" && javap -cp classes.jar $(unzip -l classes.jar | grep -oE 'com/openui/intelligentui/[A-Za-z]*Theme[A-Za-z]*\.class' | sed 's/.class//;s#/#.#g') | grep -v '^Compiled' | cut -c1-300 | head -60 | sed 's/^/THEME /'
       - uses: actions/upload-artifact@v4
         with:
           name: ssam-village-emulator-apk

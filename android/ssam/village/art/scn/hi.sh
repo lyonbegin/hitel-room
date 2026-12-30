@@ -1,0 +1,2 @@
+cd /tmp/w/scn; while pgrep -f low.sh >/dev/null; do sleep 2; done; mkdir -p lo; cp *.png lo/; export PCT=100 SPP=28
+for f in shop stage level "course 0" mood book exam intro pay "course 1" "course 2"; do set -- $f; s=$(date +%s); IDX=${2:-0} OUTP=/tmp/w/scn/$1.png timeout 3000 python3 $1.py > hlog_$1$2.txt 2>&1; echo "$f $? $(( $(date +%s)-s ))s" >> hi.log; cp $1*.png hi/; done; echo HIEND >> hi.log

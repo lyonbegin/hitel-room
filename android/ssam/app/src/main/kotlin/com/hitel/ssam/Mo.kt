@@ -22,13 +22,15 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 
 internal val moFont=FontFamily(Font(R.font.gothic_light,FontWeight.Light),Font(R.font.gothic_medium,FontWeight.Medium))
-internal val moInk=Color(0xFF22284E)
-internal val moCream=Color(0xFFFFFAF0)
+/** 흰 종이 위에 쓰는 글씨. 그림 위의 글씨는 모두 흰색이다 */
+internal val moText=Color(0xFF22284E)
+internal val moInk=Color.White
+internal val moCream=Color.White
+internal val moRust=Color(0xFFBC5236)
 internal val moGold=Color(0xFFFFD45E)
-internal val moNight=Brush.verticalGradient(listOf(Color(0xF28A4F93),Color(0xFA4A2A66)))
 
 @Composable internal fun Mo(text:String,size:Int,color:Color=moCream,modifier:Modifier=Modifier,bold:Boolean=false,align:TextAlign=TextAlign.Start,wide:Float=0f,lines:Int=Int.MAX_VALUE)=
-    Text(text,modifier,color=color,textAlign=align,maxLines=lines,overflow=TextOverflow.Ellipsis,style=TextStyle(fontFamily=moFont,fontWeight=if(bold)FontWeight.Medium else FontWeight.Light,fontSize=size.sp,lineHeight=(size*1.42f).sp,letterSpacing=wide.em,lineBreak=LineBreak.Heading))
+    Text(text,modifier,color=if(color==moGold)Color.White else color,textAlign=align,maxLines=lines,overflow=TextOverflow.Ellipsis,style=TextStyle(fontFamily=moFont,fontWeight=if(bold||color==moGold)FontWeight.Medium else FontWeight.Light,fontSize=size.sp,lineHeight=(size*1.42f).sp,letterSpacing=wide.em,lineBreak=LineBreak.Heading,shadow=if(color==moText)null else Shadow(Color(0x66000000),Offset(0f,1.5f),6f)))
 
 // 타일 그림. 66×62 칸에 그린다. f: 채움, e: 겹치는 곳은 비움, s: 선
 private const val T1="M33 26l31 17-31 17L2 43z"
@@ -64,7 +66,7 @@ internal fun Modifier.tap(tag:String="",on:Boolean=true,go:()->Unit)=this.clicka
 }
 private val hexa=GenericShape{s,_->val a=s.height*.32f;moveTo(a,0f);lineTo(s.width-a,0f);lineTo(s.width,s.height/2);lineTo(s.width-a,s.height);lineTo(a,s.height);lineTo(0f,s.height/2);close()}
 /** 한 화면에 하나만 두는 큰 단추 */
-@Composable internal fun MoGo(label:String,modifier:Modifier=Modifier,on:Boolean=true,go:()->Unit)=Box(modifier.fillMaxWidth().heightIn(min=56.dp).alpha(if(on)1f else .45f).clip(hexa).background(moCream).clickable(enabled=on,onClick=go).padding(horizontal=26.dp,vertical=12.dp),contentAlignment=Alignment.Center){Mo(label,18,Color(0xFF4A2A66),bold=true,align=TextAlign.Center)}
+@Composable internal fun MoGo(label:String,modifier:Modifier=Modifier,on:Boolean=true,go:()->Unit)=Box(modifier.fillMaxWidth().heightIn(min=56.dp).alpha(if(on)1f else .45f).clip(hexa).background(moRust).clickable(enabled=on,onClick=go).padding(horizontal=26.dp,vertical=12.dp),contentAlignment=Alignment.Center){Mo(label,18,bold=true,align=TextAlign.Center)}
 /** 밑줄 단추 */
 @Composable internal fun MoLink(label:String,modifier:Modifier=Modifier,color:Color=moCream,size:Int=17,go:()->Unit)=Box(modifier.heightIn(min=48.dp).clickable(onClick=go).padding(horizontal=6.dp),contentAlignment=Alignment.Center){
     Mo(label,size,color,Modifier.drawBehind{drawLine(color,Offset(0f,this.size.height),Offset(this.size.width,this.size.height),1.2.dp.toPx())}.padding(bottom=2.dp),bold=true)}
@@ -74,14 +76,16 @@ private val hexa=GenericShape{s,_->val a=s.height*.32f;moveTo(a,0f);lineTo(s.wid
     if(tail.isNotEmpty())Mo(tail,16,modifier=Modifier.padding(start=12.dp),bold=true)
 }
 /** 마을 위에 덮이는 화면. 뒤의 마을이 비쳐 보인다 */
-@Composable internal fun MoPage(title:String,close:()->Unit,tag:String="mo",exit:String="마을로 돌아가기",foot:@Composable ColumnScope.()->Unit={},body:@Composable ColumnScope.()->Unit){
+@Composable internal fun MoPage(title:String,close:()->Unit,tag:String="mo",exit:String="마을로 돌아가기",pic:String="shop",foot:@Composable ColumnScope.()->Unit={},body:@Composable ColumnScope.()->Unit){
     BackHandler{close()}
-    Column(Modifier.fillMaxSize().background(moNight).pointerInput(Unit){detectTapGestures{}}.safeDrawingPadding().testTag(tag),horizontalAlignment=Alignment.CenterHorizontally){
+    Box(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures{}}){
+    val deep=deepOf(pic);Scenery(pic,true);Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(deep.copy(alpha=.62f),deep.copy(alpha=.8f),deep.copy(alpha=.94f)))))
+    Column(Modifier.fillMaxSize().safeDrawingPadding().testTag(tag),horizontalAlignment=Alignment.CenterHorizontally){
         Column(Modifier.weight(1f).widthIn(max=520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=24.dp),horizontalAlignment=Alignment.CenterHorizontally){
             Mo(title,28,modifier=Modifier.padding(top=34.dp,bottom=22.dp).semantics{heading()},align=TextAlign.Center,wide=if(title.length<=6).18f else 0f)
             body();Spacer(Modifier.height(20.dp))
         }
         Column(Modifier.widthIn(max=520.dp).fillMaxWidth().padding(horizontal=24.dp).padding(bottom=14.dp),horizontalAlignment=Alignment.CenterHorizontally){foot();if(exit.isNotEmpty())MoLink(exit,Modifier.testTag("mo-close"),go=close)}
-    }
+    }}
 }
 internal fun won9(n:Int)="%,d원".format(n)

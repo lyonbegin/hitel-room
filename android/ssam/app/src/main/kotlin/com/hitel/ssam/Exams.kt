@@ -60,7 +60,7 @@ class Exams{
     }
 }
 /** 시험지를 받아 내 서재에 넣는다. 한 번 받은 것은 다시 받지 않는다 */
-fun TutorModel.keepExam(p:ExamPaper){
+fun TutorModel.keepExam(p:ExamPaper,then:(MyBook)->Unit={}){
     val x=explore.exams;val s=explore.store
     if(x.getting!=null||examBook(p.no)!=null)return
     x.getting=p.no to 0
@@ -72,7 +72,7 @@ fun TutorModel.keepExam(p:ExamPaper){
                 val out=File(dir,"${p.school} ${p.time} ${tail(p.grade,"학년")} ${p.subject}".replace(Regex("[^가-힣A-Za-z0-9 ._()-]")," ").replace(Regex("\\s+")," ").trim().take(60)+".pdf")
                 fetchFile(o.get("url").asString,o.get("size").asLong,out){n->if(x.getting?.second!=n)x.getting=p.no to n};out
             }
-            reader.import(Uri.fromFile(file),"exam"){row->file.delete();s.copied("exam-"+p.no,row.id)}
+            reader.import(Uri.fromFile(file),"exam"){row->file.delete();s.copied("exam-"+p.no,row.id);then(row)}
         }catch(e:CancellationException){throw e}
         catch(e:CloudError){x.problem=e.message.orEmpty()}
         catch(e:Exception){android.util.Log.w("SSAM","exam file",e);x.problem="시험지를 받지 못했어요. 인터넷 연결을 확인해 주세요."}
@@ -105,7 +105,7 @@ private object ExamCovers{
         return null
     }
 }
-@Composable private fun ExamCover(no:String,w:Dp,h:Dp){
+@Composable internal fun ExamCover(no:String,w:Dp,h:Dp){
     val ctx=LocalContext.current.applicationContext
     val pic by produceState(ExamCovers.ready(no),no){if(value==null)value=ExamCovers.load(ctx,no)}
     val shape=RoundedCornerShape(5.dp);val m=Modifier.size(w,h).clip(shape).border(1.dp,Color(0xFFDDE2E4),shape);val p=pic

@@ -55,7 +55,7 @@ fun TutorModel.raise(b:MyBook,subject:String,c:Coach,then:(String)->Unit){
 fun TutorModel.quest(village:String,c:Coach,count:Int,amount:Int,who:String){
     val old=Quests.now(village)
     if(old==null)Quests.make(village,Quests.shown(village),c.id,count,amount,who) else if(old.state=="ask")Quests.edit(old,count,amount,c.id)
-    navigate(Screen.Home);mo="sent:$village"
+    navigate(Screen.Home);Making.fresh();mo="sent:$village"
 }
 /** 교재를 골랐다. 이미 이 교재의 마을이 있으면 그 마을로, 없으면 가르칠 쌤을 고르러 간다 */
 fun TutorModel.pickedBook(b:MyBook){

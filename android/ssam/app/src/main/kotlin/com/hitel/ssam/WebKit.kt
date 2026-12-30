@@ -273,10 +273,10 @@ private fun DrawScope.face(){
 @Composable fun WeekNav(vm:TutorModel){
     Box(Modifier.fillMaxWidth().background(Color.White)){
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(Modifier.heightIn(min=52.dp).clickable{vm.endExampleIfAny();vm.navigate(Screen.Home)}.testTag("to-world").padding(horizontal=12.dp),contentAlignment=Alignment.Center){Mo("내 세계",16,moInk,bold=true)}
+            Box(Modifier.heightIn(min=52.dp).clickable{vm.endExampleIfAny();vm.navigate(Screen.Home)}.testTag("to-world").padding(horizontal=12.dp),contentAlignment=Alignment.Center){Mo("내 세계",16,moText,bold=true)}
             Spacer(Modifier.weight(1f))
         }
-        Row(Modifier.align(Alignment.Center).heightIn(min=52.dp).clickable{vm.mo="ssam"}.testTag("call-ssam").padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){MoIcon("쌤",moInk,42.dp);Mo("쌤",17,moInk,Modifier.padding(start=6.dp),true)}
+        Row(Modifier.align(Alignment.Center).heightIn(min=52.dp).clickable{vm.mo="ssam"}.testTag("call-ssam").padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){MoIcon("쌤",moText,42.dp);Mo("쌤",17,moText,Modifier.padding(start=6.dp),true)}
     }
 }
 internal fun TutorModel.endExampleIfAny(){if(explore.example)endExample()}
