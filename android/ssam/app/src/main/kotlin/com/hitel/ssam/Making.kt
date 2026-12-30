@@ -163,7 +163,7 @@ internal class Item(val title:String,val sub:String="",val tag:String="",val on:
     }
 }
 /** 옆으로 넘기며 고르는 이름 자리: 화살표, 큰 이름, 한 줄 설명, 차례 */
-@Composable internal fun Turner(n:Int,at:Int,title:String,sub:String,move:(Int)->Unit,dots:Boolean=true,extra:@Composable ColumnScope.()->Unit={}){
+@Composable internal fun Turner(n:Int,at:Int,title:String,sub:String,move:(Int)->Unit,dots:Boolean=true,extra:@Composable ()->Unit={}){
     Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled=n>1){move(-1)}.alpha(if(n>1)1f else 0f).testTag("prev").semantics{contentDescription="앞의 것"},contentAlignment=Alignment.Center){Canvas(Modifier.size(44.dp)){side(true)}}
         AnimatedContent(Triple(at,title,sub),Modifier.weight(1f),transitionSpec={(slideInHorizontally{(it*.35f).toInt()*(if(targetState.first>=initialState.first)1 else -1)}+fadeIn()) togetherWith fadeOut(tween(120)) using SizeTransform(false)},label="name"){(_,t,s)->Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Wh(t,if(t.length>16)23 else if(t.length>10)27 else 32,bold=true,lines=2,modifier=Modifier.testTag("pick-title"));if(s.isNotEmpty())Wh(s,17,Modifier.padding(top=2.dp),lines=3)}}
