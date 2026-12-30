@@ -5,7 +5,7 @@ from PIL import Image
 sys.path.insert(0,'/tmp/w/bake')
 from look import tone
 _d=open('/tmp/w/diy/diy.py').read();exec(_d[_d.index('PAL={'):_d.index('K=sys.argv[1]')])
-ORD=['1','3','5','8','7','2','4','6'] # 마을 차례마다의 색
+ORD=['4','3','5','8','7','2','1','6'] # 마을 차례마다의 색
 def pj(Q):d=dict(co=Q['r'][0],pk=Q['w'][1],te=Q['t'][1],gr=Q['t'][0],bl=Q['m'][2],ye=Q['a'][0],cr=Q['w'][0],wh='#f3ead8',nv=Q['tr'],wa=Q['s2'],wi=Q['tr']);d['or']=Q['r'][1];return d
 def sky(Q):return dict(a=Q['s1'],b=Q['s2'],c=Q['f'],s=Q['f'],ink='#fff')
 out=sys.argv[1];os.makedirs(out,exist_ok=True)
@@ -49,7 +49,13 @@ def one(K_,first):
   i=ORD.index(K_);open(f'{out}/art{i}.js','w').write(f'(window.ARTC||=[])[{i}]="{U(c)}"');print('색',K_,'->',i,W,Hh,len(c)//1024,'KB',flush=True)
   if first:
     base_M=M;d=enc(Image.fromarray(u8(D)),lossless=True);fb=cv2.resize(cv2.imread('/tmp/w/pw/hanji.png',0),(512,512),interpolation=cv2.INTER_AREA);f=enc(Image.fromarray(fb).convert('RGB'),quality=80)
-    B=[enc(Image.open(f'/tmp/w/diy/bk{k}.png').convert('RGB').resize((540,1156),Image.LANCZOS),quality=84) for k in ORD]
+    def back(k):
+      a=np.asarray(Image.open(f'/tmp/w/diy/bk{k}.png').convert('RGB').resize((540,1156),Image.LANCZOS)).astype(float)/255
+      if k=='4':
+        # 첫 화면: 확정 시안처럼 밝은 노랑에서 주황으로
+        y=np.linspace(0,1,a.shape[0])[:,None,None];top,mid,low=[np.array(v)/255 for v in((250,206,92),(243,160,66),(206,92,48))];g=np.where(y<.5,top*(1-y*2)+mid*y*2,mid*(2-y*2)+low*(y*2-1));l=(a@np.array([.35,.5,.15]))[...,None];b=cv2.GaussianBlur(l[...,0],(0,0),70)[...,None];a=np.clip(g*(1+(l-b)*1.35)*.80+a*.22,0,1)
+      return Image.fromarray(u8(a))
+    B=[enc(back(k),quality=86) for k in ORD]
     open(f'{out}/art.js','w').write('window.ART='+json.dumps(dict(P=[pj(PAL[k]) for k in ORD],S=[sky(PAL[k]) for k in ORD],m=M,d=U(d),f=U(f),b=[U(b) for b in B],p=[U(b) for b in ports]),separators=(',',':')))
     print('조각',len(M),'깊이',len(d)//1024,'배경',[len(b)//1024 for b in B],flush=True)
   else:

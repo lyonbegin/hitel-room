@@ -11,7 +11,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import app.rive.runtime.kotlin.RiveAnimationView
@@ -58,7 +60,7 @@ import android.graphics.SurfaceTexture
     val handler=LocalUriHandler.current;val night=LocalNight.current
     if(t.role=="user"){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-            Column(Modifier.widthIn(max=310.dp).background(if(night>=0)moRust else Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
+            Column(Modifier.widthIn(max=310.dp).background(if(night>=0)Color(0x4DFFFFFF) else Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
                 if(t.photos.isNotEmpty())Thumbnails(vm,t.photos,false)
                 if(t.text.isNotEmpty())Text(t.text,color=if(night>=0)Color.White else ink,fontSize=16.sp,lineHeight=24.sp)
                 t.place?.split('|')?.takeIf{it.size==3}?.let{(id,n,at)->if(vm.reader.books.any{it.id==id})
@@ -114,49 +116,56 @@ import android.graphics.SurfaceTexture
     }
     LaunchedEffect(Unit){vm.welcomeVoice()}
     LaunchedEffect(vm.pulse){if(vm.pulse!=0){delay(1400);vm.pulse=0}}
-    Column(Modifier.fillMaxSize()){
-        TopBar("쌤",{vm.navigate(vm.origin)}){
-            IconButton({vm.open()}){Icon(Icons.Outlined.Add,"새 대화")}
-            BatteryMark()
-            Text("목록",Modifier.clickable{panel="목록"}.padding(12.dp),fontSize=14.sp)
+    CompositionLocalProvider(LocalNight provides STAR){Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.size(48.dp).clickable{vm.navigate(vm.origin)}.testTag("back").semantics{contentDescription="뒤로"},contentAlignment=Alignment.Center){Icon(Icons.Outlined.ArrowBackIosNew,null,Modifier.size(21.dp),tint=Color.White)}
+            Wh("쌤",20,Modifier.weight(1f).padding(start=2.dp),bold=true,align=TextAlign.Start)
+            IconButton({vm.open()}){Icon(Icons.Outlined.Add,"새 대화",tint=Color.White)}
+            BatteryMark(moInk)
+            Box(Modifier.heightIn(min=48.dp).clickable{panel="목록"}.padding(horizontal=10.dp),contentAlignment=Alignment.Center){Wh("지난 대화",15,bold=true)}
         }
         if(d!=null||s.scope.isNotEmpty()){
             Text(listOfNotNull(lesson?.course?.name,d?.goal,d?.let{it.report.progress.toString()+"/"+it.quantity},if(s.scope.isNotEmpty())"선택 문항 "+s.scope.size+"개" else null).joinToString(" · ")+"  〉",
-                Modifier.padding(10.dp).fillMaxWidth().background(Color(0xFFF5F5F5),RoundedCornerShape(8.dp)).clickable{panel="자료"}.padding(10.dp),fontSize=13.sp,color=ink)
+                Modifier.padding(10.dp).fillMaxWidth().background(Color(0x33FFFFFF),RoundedCornerShape(12.dp)).clickable{panel="자료"}.padding(12.dp),fontSize=14.sp,color=Color.White)
         }
         if(empty){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                 Buddy(if(s.draft.isEmpty())1 else 4,140,((s.draft.length%30)/15f-1f))
-                Heading(if(d==null)"무엇이든 물어보세요" else "오늘의 목표를 함께 풀어봐요",17)
-                if(d!=null)Text(d.goal,Modifier.padding(18.dp),color=gray)
+                Wh(if(d==null)"무엇이든 물어보세요" else "오늘의 목표를 함께 풀어봐요",22,Modifier.padding(top=6.dp),bold=true)
+                if(d!=null)Wh(d.goal,16,Modifier.padding(18.dp))
             }
         }else LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)){
-            items(s.turns,key={it.id}){t->RenderTurn(vm,s,t)}
+            items(s.turns,key={it.id}){t->Said(t){RenderTurn(vm,s,t)}}
             if(vm.busy&&s.retry!=null)item{RenderTurn(vm,s,s.retry)}
             if(s.partial.isNotBlank())item(key="partial"){
-                if(s.partial.startsWith("root"))RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true)
-                else Text(s.partial)
+                if(s.partial.startsWith("root"))Said(null){RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true)}
+                else Said(null){Wh(s.partial,17,align=TextAlign.Start)}
             }
             if(s.plan!=null&&!vm.busy)item{PlanCard(vm,s,s.plan)}
         }
         if(!vm.busy&&s.issue.isNotBlank()){
             Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)){
-                Text(s.issue,Modifier.fillMaxWidth(),color=Color(0xFFB83424),fontSize=13.sp,lineHeight=19.sp)
+                Wh(s.issue,15,Modifier.fillMaxWidth(),bold=true,align=TextAlign.Start)
                 Row{
-                    if("로그인" in s.issue&&!Cloud.signedIn)TextButton({vm.loginSheet=true}){Text("로그인")}
-                    if(NO_POWER in s.issue)TextButton({Village.heartSheet=true}){Text("배터리 채우기")}
-                    if("AI 설정" in s.issue)TextButton({vm.keySheet=true}){Text("AI 설정")}
-                    TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도")}
+                    if("로그인" in s.issue&&!Cloud.signedIn)TextButton({vm.loginSheet=true}){Text("로그인",color=Color.White,fontWeight=FontWeight.Bold)}
+                    if(NO_POWER in s.issue)TextButton({Village.heartSheet=true}){Text("배터리 채우기",color=Color.White,fontWeight=FontWeight.Bold)}
+                    if("AI 설정" in s.issue)TextButton({vm.keySheet=true}){Text("AI 설정",color=Color.White,fontWeight=FontWeight.Bold)}
+                    TextButton(vm::retry,Modifier.testTag("retry")){Text("다시 시도",color=Color.White,fontWeight=FontWeight.Bold)}
                 }
             }
         }
-        if(vm.notice.isNotEmpty())Text(vm.notice,Modifier.clickable{vm.notice=""}.padding(horizontal=16.dp),color=gray,fontSize=13.sp)
+        if(vm.notice.isNotEmpty())Wh(vm.notice,14,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=4.dp),align=TextAlign.Start)
         Composer(vm,empty,panel){panel=it}
-    }
+    }}
     if(panel in listOf("목록","자료"))LessonSheet(vm,panel){panel=""}
     if(panel=="책")BookSheet(vm){panel=""}
 }
 
+/** 가르치는 이의 말 앞에는 얼굴이 나온다 */
+@Composable internal fun Said(t:Turn?,body:@Composable ()->Unit){
+    val k=LocalNight.current
+    if(k<0||t?.role=="user")body() else Row(Modifier.fillMaxWidth()){Face(k,Modifier.padding(top=2.dp).size(42.dp));Box(Modifier.weight(1f).padding(start=10.dp)){body()}}
+}
 @Composable private fun PlanCard(vm:TutorModel,s:Session,p:Plan){
     val options=remember(p){p.rank(vm.data.catalog)}
     val picked=vm.data.catalog.find{it.id==p.choice}

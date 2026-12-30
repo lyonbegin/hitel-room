@@ -23,7 +23,7 @@ class StartTest {
     @Test fun theFirstOpeningIsMyWorld(){
         val vm=ui.activity.model
         ui.onNodeWithTag("world").assertIsDisplayed();ui.waitUntil(60000){Village.ready};Thread.sleep(4000);capture("st-first")
-        listOf("call-ssam","new-quest","menu","hearts","my-mons","my-money").forEach{ui.onNodeWithTag(it).assertIsDisplayed()}
+        listOf("say","call-ssam","menu","hearts","my-mons","my-money","nav-village","nav-quests","nav-shelf","nav-friends").forEach{ui.onNodeWithTag(it).assertIsDisplayed()}
         // 빈 땅을 누르면 용돈미션 만들기가 열린다
         ui.runOnUiThread{kotlinx.coroutines.MainScope().launch{Village.call("document.querySelector('.v9').click()")}};ui.waitUntil(10000){vm.mo=="make"};capture("st-make")
         listOf("from-books","from-school","from-shelf","from-code").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};ui.onNodeWithTag("mo-close").performClick()

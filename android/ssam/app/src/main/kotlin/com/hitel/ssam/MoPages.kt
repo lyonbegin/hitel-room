@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
         "money"->MoneyPage(vm,::close)
         "quests"->QuestsPage(vm,arg,::close)
         "mons"->MonsPage(vm,::close)
+        "friends"->MoPage("친구",::close,"friends-page",pic="stage"){Friends(vm)}
         "menu"->MenuPage(vm,::close)
     }
 }
@@ -44,7 +45,7 @@ private val roads:List<Pair<Regex,Pair<String,(TutorModel)->Unit>>> =listOf(
     Regex("용돈|돈 받|조르") to ("용돈" to {it.mo="money"}),Regex("미션|약속|기록") to ("내 미션" to {it.mo="quests"}),
     Regex("배터리|세금|충전") to ("배터리" to {Village.heartSheet=true}),Regex("서재|내 책|받아 둔") to ("내 서재" to {it.openLearning("library")}),
     Regex("오답|복습|계획|결과|내 수업|나의 수업") to ("나의 수업" to {it.openClasses()}),Regex("족보|기출") to ("학교 족보" to {it.page("school")}),
-    Regex("책방|문제집|교재|새 마을|마을 만들") to ("용돈미션 만들기" to {it.mo="make"}),Regex("친구") to ("친구" to {it.mo="menu"}),
+    Regex("책방|문제집|교재|새 마을|마을 만들") to ("용돈미션 만들기" to {it.mo="make"}),Regex("친구") to ("친구" to {it.mo="friends"}),
     Regex("로그인|계정|로그아웃|비밀번호") to ("계정" to {it.page("settings-account")}),Regex("몬|도감") to ("몬" to {it.mo="mons"}))
 /** 화면을 찾는 말이면 갈 곳. 공부 질문처럼 길거나 묻는 말이면 null */
 internal fun roadOf(t:String)=if(t.length>24||Regex("뭐야|무엇|왜|풀어|설명|어떻게 풀|뜻").containsMatchIn(t))null else roads.find{it.first.containsMatchIn(t)}?.second
@@ -55,31 +56,28 @@ internal fun TutorModel.standing():String{
         book.classes.joinToString("\n"){e->val d=e.day();val q=Quests.now(e.course.id);"- ${nameOf(e.course.id)}(${e.course.name}): 오늘 ${d.report.progress}/${d.quantity}문제"+(when(q?.state){"run"->", 7일 미션 ${q.days}일 해냄, 용돈 ${won9(q.amount)}";"ask"->", 미션은 ${q.who}의 승인을 기다리는 중";else->""})}.ifEmpty{"- 아직 마을이 없음"}+
         "\n배터리 ${b.charge}%와 여분 ${b.hearts}개, 몬 ${b.mons.size}마리, 지금까지 받은 용돈 ${won9(Quests.received)}"
 }
+/** 첫 화면의 쌤에게 한 말. 화면을 찾는 말이면 데려다주고, 아니면 바로 대화를 시작한다 */
+internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);mo="";if(r!=null)r.second(this) else{open(Session());send(Turn("user",t.trim()))}}
 @Composable private fun Homeroom(vm:TutorModel,close:()->Unit){
     BackHandler{close()}
-    val left=vm.waiting();val owed=Quests.owed;var text by rememberSaveable{mutableStateOf("")}
-    val keys=LocalSoftwareKeyboardController.current
-    fun go(t:String,free:Boolean=false){if(t.isBlank())return;keys?.hide();val r=if(free)null else roadOf(t);if(r!=null){close();r.second(vm)} else{close();vm.open(Session());vm.send(Turn("user",t.trim()))}}
+    val left=vm.waiting();val owed=Quests.owed
     Column(Modifier.fillMaxSize()){
         Box(Modifier.weight(1f).fillMaxWidth().clickable(remember{androidx.compose.foundation.interaction.MutableInteractionSource()},null,onClick=close))
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x001D4A57),Color(0xE61D4A57),Color(0xFA123640)))).navigationBarsPadding().imePadding().padding(horizontal=24.dp).padding(top=54.dp,bottom=16.dp).testTag("homeroom"),horizontalAlignment=Alignment.CenterHorizontally){
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x00B4551F),Color(0xE6B4551F),Color(0xFA8F3A1B)))).navigationBarsPadding().imePadding().padding(top=54.dp,bottom=6.dp).testTag("homeroom"),horizontalAlignment=Alignment.CenterHorizontally){
             val first=left.firstOrNull()
+            Face(STAR,Modifier.size(64.dp));Spacer(Modifier.height(10.dp))
             Mo(when{first!=null&&first.second?.state=="run"->"${vm.nameOf(first.first.course.id)}, 오늘 ${first.third}문제 남았어. ${first.second!!.days+1}일째야. 갈까?"
                 first!=null->"${vm.nameOf(first.first.course.id)}부터 해 볼까? 오늘 ${first.third}문제야."
                 vm.book.classes.isEmpty()->"안녕! 용돈미션을 하나 만들면 첫 마을이 생겨. 같이 골라 볼까?"
-                else->"오늘 할 것을 다 했어. 멋지다! 더 하고 싶은 게 있어?"},20,bold=true,align=TextAlign.Center,modifier=Modifier.testTag("homeroom-say"))
+                else->"오늘 할 것을 다 했어. 멋지다! 더 하고 싶은 게 있어?"},20,bold=true,align=TextAlign.Center,modifier=Modifier.padding(horizontal=24.dp).testTag("homeroom-say"))
             if(owed.isNotEmpty())Mo("받을 용돈 ${won9(owed.sumOf{it.amount})}이 기다리고 있어.",16,moGold,Modifier.padding(top=6.dp),align=TextAlign.Center)
             Spacer(Modifier.height(18.dp))
-            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.padding(horizontal=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 left.take(3).forEachIndexed{i,(e,q,n)->MoPick("${vm.nameOf(e.course.id)} 마을로 가기",(e.guide?.name?:"쌤")+"이 기다려요","${n}문제",modifier=Modifier.testTag("homeroom-go$i")){close();vm.lesson(e)}}
                 if(vm.book.classes.isEmpty())MoPick("용돈미션 만들기","교재와 쌤을 골라요",modifier=Modifier.testTag("homeroom-make")){vm.mo="make"}
                 else MoPick("내 미션 보기","지난 미션과 받은 용돈"){vm.mo="quests"}
             }
-            Row(Modifier.padding(top=16.dp).fillMaxWidth().border(1.2.dp,moCream).padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
-                BasicTextField(text,{text=it.take(1500)},Modifier.weight(1f).heightIn(min=52.dp,max=140.dp).padding(vertical=14.dp).testTag("homeroom-ask"),textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=17.sp,lineHeight=24.sp,color=moCream),cursorBrush=SolidColor(moGold),
-                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={go(text)}),decorationBox={inner->if(text.isEmpty())Mo("무엇이든 물어보세요",17);inner()})
-                if(text.isBlank())MoLink("사진",size=16){close();vm.askPhoto()} else MoLink("보내기",Modifier.testTag("homeroom-send"),size=16){go(text)}
-            }
+            Spacer(Modifier.height(16.dp));SayBar(vm,"무엇이든 물어보세요",glass=true,field="homeroom-ask",send="homeroom-send",idle={close();vm.open()}){vm.askSsam(it)}
             MoLink("지난 대화",size=15){close();vm.open()}
         }
     }
@@ -208,8 +206,9 @@ internal fun TutorModel.standing():String{
         "나의 수업"->go{vm.openClasses()};"내 서재"->go{vm.openLearning("library")};"학교와 반"->go{vm.page("belong")}
         "살림"->go{val v=Village.at.ifEmpty{Town.book.villages.lastOrNull()?.id.orEmpty()};if(v.isEmpty())vm.notice="마을을 먼저 만들어 주세요." else vm.see(v,"books")}
         "친구"->friends=!friends;"알림"->go{vm.page("notifications")};"계정"->go{vm.page("settings-account")};else->go{vm.page("settings")}}}}}}
-    if(friends)Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Mo("어느 마을을 함께 키울까요?",17,bold=true);Town.book.villages.forEach{v->val s=TownCloud.shares.find{it.village==v.id};MoPick(vm.nameOf(v.id),if(s==null)"혼자 키우는 마을" else "${s.members.size}명이 함께",modifier=Modifier.testTag("friend-village")){vm.teamFor=v.id;vm.teamSheet=true}}
+    if(friends)Friends(vm)
+}
+@Composable private fun Friends(vm:TutorModel)=Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Mo(if(Town.book.villages.isEmpty())"마을을 만들면 친구와 함께 키울 수 있어요." else "어느 마을을 함께 키울까요?",17,bold=true);Town.book.villages.forEach{v->val s=TownCloud.shares.find{it.village==v.id};MoPick(vm.nameOf(v.id),if(s==null)"혼자 키우는 마을" else "${s.members.size}명이 함께",modifier=Modifier.testTag("friend-village")){vm.teamFor=v.id;vm.teamSheet=true}}
         MoLink("친구의 코드로 들어가기",Modifier.testTag("friend-code"),size=16){if(Cloud.signedIn)vm.codeSheet=true else vm.loginSheet=true}
     }
-}

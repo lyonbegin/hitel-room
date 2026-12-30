@@ -67,7 +67,7 @@ class VillageTest {
         ui.runOnUiThread{kotlinx.coroutines.MainScope().launch{Village.call("document.querySelector('.v9').click()")}}
         ui.waitUntil(20000){vm.screen==Screen.Tutor&&vm.lessonNow()!=null};ui.waitUntil(30000){vm.reader.solving!=null&&!vm.busy&&vm.session.turns.size==2}
         ui.runOnIdle{assertEquals(LEAD,vm.session.turns[0].text);assertEquals(1,vm.session.turns[0].photos.size);assertEquals("concept",vm.lessonNow()!!.first.coach);assertEquals(TownBook.FREE-1,Town.book.free);assertFalse(vm.window)}
-        Thread.sleep(3000);capture("vl-lesson");listOf("lesson","talk","nest","open-book","draft","send","today").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};ui.onNodeWithTag("problem").assertExists();assertTrue("대화 ${share("talk")}",share("talk")>.35f)
+        Thread.sleep(3000);capture("vl-lesson");listOf("lesson","talk","nest","open-book","draft","send","today").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};ui.onNodeWithTag("problem").assertExists();assertTrue("대화 ${share("talk")}",share("talk")>.24f)
         // 문답: 답하면 다음 질문이 온다
         fun type(t:String){ui.onNodeWithTag("draft").performTextReplacement(t);ui.waitForIdle()}
         type("3을 옮겨요");ui.onNodeWithTag("send").performClick();ui.waitUntil(20000){!vm.busy&&vm.session.turns.size==4};ui.runOnIdle{assertNotNull(vm.reader.solving)};capture("vl-talk")
@@ -80,10 +80,11 @@ class VillageTest {
         type("x=7");ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){!vm.busy&&!vm.reader.grading&&vm.session.turns.size==8};capture("vl-wrong")
         ui.runOnIdle{assertEquals("x=7",vm.session.turns[6].text);assertTrue("틀림" in vm.session.turns[6].hidden);assertEquals(1,Town.book.mons.size);assertEquals(1,Town.book.missed.size);assertTrue(Town.book.offers.isEmpty())}
         // 맞히면 셋 가운데 하나를 고르고, 고른 몬이 마을로 날아간다
-        type("x=4");ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};Thread.sleep(900);capture("vl-pick");val three=vm.picking!!.picks;assertEquals(3,three.map{it.trait}.distinct().size);assertEquals(3,three.map{it.kind}.distinct().size)
+        type("x=4");ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};Thread.sleep(3000);ui.onNodeWithTag("party").assertExists();capture("vl-pick");val three=vm.picking!!.picks;assertEquals(3,three.map{it.trait}.distinct().size);assertEquals(3,three.map{it.kind}.distinct().size)
         fun choose(n:Int){ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("pick-row"));ui.onNodeWithTag("mon-pick$n").performClick()}
         ui.mainClock.autoAdvance=false;choose(1);ui.mainClock.advanceTimeBy(500);ui.onNodeWithTag("flying").assertExists();run{val b=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot();File(ui.activity.getExternalFilesDir(null),"vl-fly.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}};ui.mainClock.autoAdvance=true
         ui.waitUntil(10000){Town.book.mons.size==2&&vm.flying==null};capture("vl-landed");ui.runOnIdle{assertEquals(three[1].trait,Town.book.mons.last().trait);assertEquals(three[1].kind,Town.book.mons.last().kind%24);assertEquals(id,Town.book.mons.last().village);assertEquals(1,vm.lessonNow()!!.second.report.progress);assertTrue(Town.book.missed.isEmpty())}
+        ui.waitUntil(8000){ui.onAllNodesWithTag("party").fetchSemanticsNodes().isEmpty()}
         // 수업 중에 마을을 크게 보고 하던 대화로 돌아온다
         ui.onNodeWithTag("nest").performClick();ui.waitUntil(5000){vm.villageOpen};Thread.sleep(5000);capture("vl-village");ui.onNodeWithTag("talk-bubble").performClick();ui.waitUntil(5000){!vm.villageOpen};val said=vm.session.turns.size
         for((i,a) in listOf(1 to "기울기는 3이에요",2 to "한 변은 5",3 to "답은 -4")){

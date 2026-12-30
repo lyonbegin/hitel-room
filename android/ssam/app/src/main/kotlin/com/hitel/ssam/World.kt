@@ -49,37 +49,31 @@ private val amber=Color(0xFFE59B1A)
     val c=LocalContext.current;val one=vm.visit
     val rows=Quests.rows;val classes=vm.book.classes;val town=Town.book
     BackHandler(one.isNotEmpty()){Village.back{if(!it)vm.visit=""}}
-    Box(Modifier.fillMaxSize().background(Color(0xFF2F7F92)).testTag("world")){
+    Box(Modifier.fillMaxSize().background(Color(0xFFD98A2B)).testTag("world")){
         key(Village.turn){
             AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
             DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
         }
-        if(!Village.ready)Box(Modifier.fillMaxSize().background(Color(0xFF2F7F92)),contentAlignment=Alignment.Center){Mo("마을로 가는 중",17,moInk)}
+        if(!Village.ready)Box(Modifier.fillMaxSize().background(Color(0xFFD98A2B)),contentAlignment=Alignment.Center){Mo("마을로 가는 중",17,moInk)}
         // 첫 화면은 언제나 내 마을들이다. 함께하는 마을은 그 마을에 들어갔을 때만 연다
         LaunchedEffect(one,vm.teamSheet,Village.world){if(one.isEmpty()&&!vm.teamSheet&&Village.world.isNotEmpty())Village.enter("")}
         val top=with(LocalDensity.current){WindowInsets.statusBars.getTop(this).toDp().value.toInt()}
         LaunchedEffect(one,rows,classes,town.villages,town.lands.size,Quests.names,Village.ready,top){if(one.isEmpty())Village.frame("all",top) else{Village.look(one);Village.frame("full",top)}}
+        // 글씨가 읽히도록 위아래에 마을 색의 옅은 그늘만 둔다
+        if(one.isEmpty()){Box(Modifier.fillMaxWidth().height(130.dp).background(Brush.verticalGradient(listOf(Color(0x7A8A4A08),Color.Transparent))));Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(210.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x99933A1C)))))}
         Column(Modifier.fillMaxSize().safeDrawingPadding()){
-            if(one.isEmpty())Row(Modifier.fillMaxWidth().padding(start=8.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
-                BatteryMark(moInk)
-                Status("내 몬 ${town.mons.size}마리","my-mons",{vm.mo="mons"}){MoIcon("몬",moInk,34.dp);Mo("${town.mons.size}",18,moInk,Modifier.padding(start=3.dp),true);if(town.offers.isNotEmpty())Gem(true,10.dp,Color.Transparent)}
-                Status("받은 용돈 ${won9(Quests.received)}","my-money",{vm.mo="money"}){Coin();Mo("%,d".format(Quests.received),18,moInk,Modifier.padding(start=5.dp),true);if(Quests.owed.isNotEmpty())Box(Modifier.padding(start=4.dp)){Gem(true,10.dp,Color.Transparent)}}
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.size(52.dp).clickable{vm.mo="menu"}.testTag("menu").semantics{contentDescription="메뉴"},contentAlignment=Alignment.Center){Canvas(Modifier.size(24.dp)){for(k in 0..2)drawLine(moInk,androidx.compose.ui.geometry.Offset(0f,size.height*(.2f+k*.3f)),androidx.compose.ui.geometry.Offset(size.width,size.height*(.2f+k*.3f)),1.8.dp.toPx())};if(vm.unread>0)Box(Modifier.align(Alignment.TopEnd).padding(8.dp)){Gem(true,10.dp,Color.Transparent)}}
-            } else Row(Modifier.fillMaxWidth()){Box(Modifier.size(56.dp).clickable{vm.visit=""}.testTag("to-world").semantics{contentDescription="내 세계로"},contentAlignment=Alignment.Center){Canvas(Modifier.size(22.dp)){val w=2.dp.toPx();drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.1f),androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),w);drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.9f),w)}}}
+            if(one.isEmpty())TopRow(vm)
+            else Row(Modifier.fillMaxWidth()){Box(Modifier.size(56.dp).clickable{vm.visit=""}.testTag("to-world").semantics{contentDescription="내 세계로"},contentAlignment=Alignment.Center){Canvas(Modifier.size(22.dp)){val w=2.dp.toPx();drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.1f),androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),w);drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.9f),w)}}}
             WorldNote(vm)
             Spacer(Modifier.weight(1f))
-            if(one.isEmpty())Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(22.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.Bottom){
-                MoTile("쌤",moInk,92.dp,18,tag="call-ssam"){vm.mo="ssam"}
-                MoTile("용돈미션",moInk,70.dp,16,tag="new-quest",title="+ 용돈미션"){vm.mo="make"}
+            if(one.isEmpty()){
+                SayBar(vm,"쌤에게 물어보세요",glass=true,send="call-ssam",idle={vm.mo="ssam"}){vm.askSsam(it)}
+                NavRow(vm){vm.mo=""}
             } else classes.find{it.course.id==one}?.let{e->Box(Modifier.fillMaxWidth().padding(end=12.dp,bottom=128.dp),contentAlignment=Alignment.BottomEnd){Bubble9("${e.guide?.name?:"쌤"}과 공부하기","visit-lesson"){vm.lesson(e)}}}
         }
     }
     LaunchedEffect(Unit){Gemma.check(c);Village.wake();Quests.soon(300)}
 }
-@Composable private fun Status(say:String,tag:String,go:()->Unit,body:@Composable RowScope.()->Unit)=Row(Modifier.heightIn(min=52.dp).clickable(onClick=go).testTag(tag).semantics{contentDescription=say}.padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,content=body)
-@Composable private fun Coin()=Canvas(Modifier.size(24.dp)){val s=1.4.dp.toPx();drawCircle(moGold,size.width/2-s);drawCircle(Color.White,size.width/2-s,style=androidx.compose.ui.graphics.drawscope.Stroke(s));val w=size.width
-    val p=androidx.compose.ui.graphics.Path().apply{moveTo(w*.27f,w*.34f);lineTo(w*.38f,w*.68f);lineTo(w*.5f,w*.38f);lineTo(w*.62f,w*.68f);lineTo(w*.73f,w*.34f);moveTo(w*.24f,w*.5f);lineTo(w*.76f,w*.5f)};drawPath(p,moInk,style=androidx.compose.ui.graphics.drawscope.Stroke(s))}
 /** 마을 위의 말풍선 하나. 누르면 대화로 간다 */
 @Composable internal fun Bubble9(text:String,tag:String,modifier:Modifier=Modifier,go:()->Unit)=Box(modifier.widthIn(max=250.dp).clip(RoundedCornerShape(18.dp)).background(moRust).clickable(onClick=go).testTag(tag).padding(horizontal=16.dp,vertical=12.dp)){Mo(text,16,moInk,bold=true,lines=3)}
 /** 몬이 쉬는 까닭이나 알릴 말 한 줄 */

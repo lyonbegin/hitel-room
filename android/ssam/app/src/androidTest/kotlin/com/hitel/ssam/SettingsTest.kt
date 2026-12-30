@@ -34,7 +34,7 @@ class SettingsTest {
             run(go);menus(1);backs(0);ui.onNodeWithTag("call-ssam").assertExists();capture("bar-$name")
         }
         // 내 세계에는 쌤과 용돈미션, 햄버거만 있다
-        run{navigate(Screen.Home)};listOf("call-ssam","new-quest","menu","hearts","my-mons","my-money").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};capture("bar-home");run{openClasses()};menus(1);backs(1);capture("bar-classes")
+        run{navigate(Screen.Home)};listOf("call-ssam","nav-quests","menu","hearts","my-mons","my-money").forEach{ui.onNodeWithTag(it).assertIsDisplayed()};capture("bar-home");run{openClasses()};menus(1);backs(1);capture("bar-classes")
         for(p in listOf("academies","books","store-likes","school","my-books","notifications","settings","settings-ai")){
             run{navigate(Screen.Home);page(p)};menus(0);backs(1);ui.onNodeWithTag("call-ssam").assertExists();capture("bar-$p")
         }

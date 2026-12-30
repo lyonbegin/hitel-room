@@ -51,6 +51,7 @@ class MainActivity:ComponentActivity(){
                 val sample=vm.explore.example;val class9=vm.screen==Screen.Tutor&&vm.session.courseId.isNotEmpty()
                 Box(Modifier.fillMaxSize().background(Color.White)){
                     // 내 세계와 수업은 화면 끝까지 채운다. 교재는 수업 위에 창으로 뜬다
+                    if(vm.screen==Screen.Tutor&&!class9){val deep=deepOf("mood");Scenery("mood",true);Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(deep.copy(alpha=.45f),deep.copy(alpha=.72f),deep.copy(alpha=.9f)))))}
                     if(vm.screen==Screen.Home&&!sample)World(vm)
                     else if(class9||vm.window)LessonScreen(vm)
                     if(vm.window)Box(Modifier.fillMaxSize().background(Color(0x99301A45)).safeDrawingPadding().imePadding().padding(horizontal=10.dp,vertical=18.dp),contentAlignment=Alignment.TopCenter){Box(Modifier.widthIn(max=900.dp).fillMaxSize().clip(RoundedCornerShape(10.dp)).testTag("book-window")){ReaderScreen(vm)}}

@@ -110,21 +110,18 @@ private fun DrawScope.side(left:Boolean,c:Color=Color.White){val w=2.dp.toPx();v
 @Composable private fun Rate(name:String,n:Int)=Column(Modifier.semantics(true){contentDescription="$name 5점 가운데 ${n}점"},horizontalAlignment=Alignment.CenterHorizontally){Wh(name,15);Row(Modifier.padding(top=3.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){repeat(5){i->Canvas(Modifier.size(11.dp)){val p=Path().apply{moveTo(size.width/2,0f);lineTo(size.width,size.height/2);lineTo(size.width/2,size.height);lineTo(0f,size.height/2);this.close()};if(i<n)drawPath(p,Color.White) else drawPath(p,Color.White,style=Stroke(1.dp.toPx()))}}}}
 
 /** 말로 고르는 줄. 더하기는 사진, 마이크는 말하기, 오른쪽 동그라미는 보내기(비어 있으면 쌤과 대화) */
-@Composable internal fun SayBar(vm:TutorModel,hint:String,say:(String)->Unit){
+@Composable internal fun SayBar(vm:TutorModel,hint:String,glass:Boolean=false,field:String="say",send:String="say-send",idle:()->Unit={vm.mo="";vm.open()},say:(String)->Unit){
     val ctx=LocalContext.current;val scope=rememberCoroutineScope();val keys=LocalSoftwareKeyboardController.current
     var t by remember{mutableStateOf("")};var hearing by remember{mutableStateOf(false)}
     fun go(){val x=t.trim();if(x.isNotEmpty()){keys?.hide();t="";say(x)}}
     fun hear(){if(hearing){Ears.finish();return};hearing=true;scope.launch{try{val x=Ears.hear(ctx,"ko-KR"){t=it};if(x.isNullOrBlank())vm.notice="음성을 인식하지 못했어요." else{t="";say(x)}}catch(e:TutorError){vm.notice=e.message.orEmpty()}finally{hearing=false}}}
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)hear() else vm.notice="마이크 권한이 필요해요."}
-    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=10.dp).heightIn(min=56.dp).clip(RoundedCornerShape(28.dp)).background(Color(0x4D000000)).border(1.dp,Color(0x99FFFFFF),RoundedCornerShape(28.dp)).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable{vm.mo="";vm.askPhoto()}.testTag("say-photo").semantics{contentDescription="사진으로 묻기"},contentAlignment=Alignment.Center){Canvas(Modifier.size(38.dp)){drawCircle(Color(0x33FFFFFF));val w=1.8.dp.toPx();val h=size.width*.2f;drawLine(Color.White,center-Offset(h,0f),center+Offset(h,0f),w,StrokeCap.Round);drawLine(Color.White,center-Offset(0f,h),center+Offset(0f,h),w,StrokeCap.Round)}}
-        BasicTextField(t,{t=it.take(300)},Modifier.weight(1f).padding(horizontal=8.dp,vertical=12.dp).testTag("say"),textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=17.sp,lineHeight=23.sp,color=Color.White),maxLines=3,cursorBrush=SolidColor(Color.White),
+    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=10.dp).heightIn(min=56.dp).then(if(glass)Modifier.glass() else Modifier.clip(barShape).background(Color(0x4D000000)).border(1.dp,Color(0x99FFFFFF),barShape)).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+        PlusDot("say-photo","사진으로 묻기"){vm.mo="";vm.askPhoto()}
+        BasicTextField(t,{t=it.take(300)},Modifier.weight(1f).padding(horizontal=8.dp,vertical=12.dp).testTag(field),textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=17.sp,lineHeight=23.sp,color=Color.White),maxLines=3,cursorBrush=SolidColor(Color.White),
             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={go()}),decorationBox={inner->if(t.isEmpty())Wh(if(hearing)"듣고 있어요…" else hint,17,align=TextAlign.Start,lines=1);inner()})
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable{vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)hear() else ask.launch(Manifest.permission.RECORD_AUDIO)}}.testTag("say-mic").semantics{contentDescription=if(hearing)"다 말했어요" else "말하기"},contentAlignment=Alignment.Center){Canvas(Modifier.size(38.dp)){drawCircle(if(hearing)Color(0xFFD2533F) else Color(0x33FFFFFF));val w=1.7.dp.toPx();val s=size.width
-            drawRoundRect(Color.White,Offset(s*.42f,s*.26f),Size(s*.16f,s*.28f),CornerRadius(s*.08f),style=Stroke(w));drawArc(Color.White,0f,180f,false,Offset(s*.34f,s*.34f),Size(s*.32f,s*.28f),style=Stroke(w,cap=StrokeCap.Round));drawLine(Color.White,Offset(s*.5f,s*.62f),Offset(s*.5f,s*.72f),w,StrokeCap.Round)}}
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable{if(t.isBlank()){vm.mo="";vm.open()} else go()}.testTag("say-send").semantics{contentDescription=if(t.isBlank())"쌤과 대화하기" else "보내기"},contentAlignment=Alignment.Center){Canvas(Modifier.size(38.dp)){drawCircle(Color.White);val w=2.dp.toPx();val s=size.width;val c=Color(0xFF1D3A44)
-            if(t.isBlank())listOf(.12f,.3f,.2f,.34f,.14f).forEachIndexed{i,h->val x=s*(.3f+i*.1f);drawLine(c,Offset(x,s*(.5f-h/2)),Offset(x,s*(.5f+h/2)),w,StrokeCap.Round)}
-            else{drawLine(c,Offset(s*.5f,s*.3f),Offset(s*.5f,s*.7f),w,StrokeCap.Round);drawPath(Path().apply{moveTo(s*.34f,s*.46f);lineTo(s*.5f,s*.3f);lineTo(s*.66f,s*.46f)},c,style=Stroke(w,cap=StrokeCap.Round,join=StrokeJoin.Round))}}}
+        MicDot("say-mic",if(hearing)"다 말했어요" else "말하기",hearing){vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)hear() else ask.launch(Manifest.permission.RECORD_AUDIO)}}
+        GoDot(send,if(t.isBlank())"쌤과 대화하기" else "보내기",if(t.isBlank())0 else 1){if(t.isBlank())idle() else go()}
     }
 }
 /** 한눈에: 왼쪽은 지금까지 고른 것, 오른쪽은 이 화면에서 고를 수 있는 것 전부 */
@@ -147,7 +144,7 @@ internal class Item(val title:String,val sub:String="",val tag:String="",val on:
             Spacer(Modifier.weight(1f))
             Column(Modifier.widthIn(max=520.dp).fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
                 if(vm.notice.isNotEmpty())Wh(vm.notice,15,Modifier.padding(horizontal=24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xB3802B1F)).clickable{vm.notice=""}.testTag("make-note").padding(horizontal=14.dp,vertical=8.dp),bold=true)
-                body();Spacer(Modifier.height(6.dp));SayBar(vm,hint,say)
+                body();Spacer(Modifier.height(6.dp));SayBar(vm,hint,say=say)
             }
         }
         if(items.isNotEmpty())Column(Modifier.align(Alignment.CenterEnd).offset(y=(-10).dp).clip(RoundedCornerShape(topStart=18.dp,bottomStart=18.dp)).background(deep.copy(alpha=.6f)).border(1.dp,Color(0x80FFFFFF),RoundedCornerShape(topStart=18.dp,bottomStart=18.dp)).clickable{wide=true}.testTag("glance").semantics{contentDescription="한눈에 고르기"}.padding(horizontal=10.dp,vertical=13.dp),horizontalAlignment=Alignment.CenterHorizontally){
