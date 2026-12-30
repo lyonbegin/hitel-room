@@ -82,7 +82,8 @@ class VillageTest {
         // 맞히면 셋 가운데 하나를 고르고, 고른 몬이 마을로 날아간다
         type("x=4");ui.onNodeWithTag("hand").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};Thread.sleep(3000);ui.onNodeWithTag("party").assertExists();capture("vl-pick");val three=vm.picking!!.picks;assertEquals(3,three.map{it.trait}.distinct().size);assertEquals(3,three.map{it.kind}.distinct().size)
         fun choose(n:Int){ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("pick-row"));ui.onNodeWithTag("mon-pick$n").performClick()}
-        ui.mainClock.autoAdvance=false;choose(1);ui.mainClock.advanceTimeBy(500);ui.onNodeWithTag("flying").assertExists();run{val b=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot();File(ui.activity.getExternalFilesDir(null),"vl-fly.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}};ui.mainClock.autoAdvance=true
+        // 마을이 계속 그려지는 동안 시계를 세우면 시험이 끝없이 기다린다. 날아갔는지는 결과로 본다
+        choose(1)
         ui.waitUntil(10000){Town.book.mons.size==2&&vm.flying==null};capture("vl-landed");ui.runOnIdle{assertEquals(three[1].trait,Town.book.mons.last().trait);assertEquals(three[1].kind,Town.book.mons.last().kind%24);assertEquals(id,Town.book.mons.last().village);assertEquals(1,vm.lessonNow()!!.second.report.progress);assertTrue(Town.book.missed.isEmpty())}
         ui.waitUntil(8000){ui.onAllNodesWithTag("party").fetchSemanticsNodes().isEmpty()}
         // 수업 중에 마을을 크게 보고 하던 대화로 돌아온다
