@@ -35,6 +35,8 @@ class VillageTest {
         return File(app.cacheDir,"중2 일차함수 문제집.pdf").also{f->f.outputStream().use(doc::writeTo);doc.close()}
     }
     @Test fun studyBringsMonsToTheVillage(){
+        // 오래 멈추면 어디에서 멈췄는지 남긴다
+        val seen=ui.activity.model;kotlin.concurrent.thread(isDaemon=true){repeat(12){Thread.sleep(60000);android.util.Log.w("SSAM","mo=${seen.mo} screen=${seen.screen} main: "+android.os.Looper.getMainLooper().thread.stackTrace.take(45).joinToString("\n"){"  at $it"});Thread.getAllStackTraces().filter{"Instr" in it.key.name}.forEach{(k,v)->android.util.Log.w("SSAM","${k.name} main: "+v.take(40).joinToString("\n"){"  at $it"})}}}
         val vm=ui.activity.model;val graded=AtomicInteger();val asked=AtomicInteger();var row:MyBook?=null
         GemmaEngine.stand={q->val n=Regex("(?m)^(\\d+)\\. ").findAll(q.text).count();"${asked.incrementAndGet()%n+1}"}
         ui.runOnUiThread{
