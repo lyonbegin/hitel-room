@@ -280,6 +280,12 @@ val f=Fake(listOf(home));var reads=0;var back=0
         StartGuide(f,t,me=sure).run()
         assertEquals(t.must!!+"다음",tapped)
     }
+    @Test fun `naver is entered by its menu and the way to sign up is opened`()=runBlocking {
+        val t=table("네이버");val home=arrayOf(n("홈",tap=true),n("클립",tap=true));val login=arrayOf(n("접힘, 찾기가입\n찾기・가입",tap=true),n("",edit=true),n("아이디 또는 전화번호"),n("",edit=true,secret=true),n("비밀번호"),n("로그인",tap=true))
+        val f=Fake(listOf(screen(t.pkg,*home),screen(t.pkg,*home,n("로그인하세요")),screen(t.pkg,*login),screen(t.pkg,*login,n("아이디 찾기",tap=true),n("비밀번호 찾기",tap=true),n("회원가입",tap=true)),screen(t.pkg,*home)))
+        assertEquals(listOf("slideMenuView","profileLayout"),t.enter.map{it.id})
+        StartGuide(f,t,me=sure).run();assertEquals(listOf("접힘, 찾기가입\n찾기・가입","회원가입"),f.tapped)
+    }
     @Test fun `a table in the folder takes the place of the one inside`() {
         val dir=java.nio.file.Files.createTempDirectory("start").toFile();val was=files.map{it.readText()}
         try{

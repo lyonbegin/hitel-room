@@ -258,6 +258,8 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
             for(i in 0 until v.childCount)v.getChild(i)?.let{walk(it,deeper,inside,i,next,level+1)}
         }
         walk(top,0,"",0,"",0)
+        // A small menu that has come up over the page is a window of its own (Naver's sign-up menu).
+        runCatching{top.window?.layer?.let{z->service?.windows.orEmpty().filter{it.type==AccessibilityWindowInfo.TYPE_APPLICATION&&it.layer>z}.sortedBy{it.layer}.mapNotNull{it.root}.filter{it.packageName==top.packageName&&it.windowId!=top.windowId}.forEach{walk(it,0,"",0,"",0)}}}
         held=infos
         return Screen(top.packageName?.toString().orEmpty(),nodes)
     }

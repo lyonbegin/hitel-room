@@ -166,6 +166,48 @@
    }
   },
   {
+   "name": "가입 메뉴",
+   "marks": [
+    {
+     "labels": [
+      "비밀번호 찾기"
+     ]
+    },
+    {
+     "labels": [
+      "회원가입"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "‘회원가입’을 누를게요.",
+   "en": "I will press Sign up.",
+   "key": {
+    "labels": [
+     "회원가입"
+    ]
+   },
+   "all": true
+  },
+  {
+   "name": "로그인 창",
+   "marks": [
+    {
+     "labels": [
+      "접힘, 찾기가입"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "회원가입 메뉴를 열게요.",
+   "en": "I will open the menu to sign up.",
+   "key": {
+    "labels": [
+     "접힘, 찾기가입"
+    ]
+   }
+  },
+  {
    "name": "홈",
    "marks": [
     {
