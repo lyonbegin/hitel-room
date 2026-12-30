@@ -90,6 +90,26 @@ class MyInfoTest {
         val r=StartGuide(stage,t,me=mine).run()
         assertEquals("KT",shown);assertEquals(r.trail.toString(),1,sent);assertTrue(r.trail.indexOf("통신사 목록 열기") in 0 until r.trail.indexOf("번호 받기"));assertTrue("본인확인 안 맞음" in r.trail)
     }
+    @Test fun `once the details are confirmed nothing is asked and the last button is pressed`()=runBlocking {
+        val t=StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))
+        suspend fun go(pay:Boolean,who:MyInfo):Triple<List<String>,Int,StartResult>{
+            var clock=0L;var page=0;var on=false;val hit=mutableListOf<String>();var asked=0
+            val stage=object:StartStage {
+                override suspend fun screen()=if(clock>90_000||page>1)Screen("x",listOf(UiNode(1,"내 홈"))) else if(page==0)Screen("x",listOf(UiNode(1,"모두 동의",tap=true,checked=false),UiNode(2,"[필수] 이용약관","x:id/a",tap=true,checked=on),UiNode(3,"[선택] 광고 수신","x:id/b",tap=true,checked=false),UiNode(4,"동의","x:id/ok",tap=true)))
+                    else Screen("x",listOf(UiNode(1,"홍길동",edit=true,filled=true,hint="이름"),UiNode(2,"주민등록번호"),UiNode(3,"900101",edit=true,filled=true,hint="주민등록번호 앞 6자리"),UiNode(4,"1",edit=true,filled=true),UiNode(5,if(pay)"결제하기" else "안내"),UiNode(6,"가입하기","x:id/join",tap=true)))
+                override suspend fun tap(node:UiNode):Boolean{hit+=node.label;if(node.n==2)on=true else page++;return true}
+                override suspend fun touch(node:UiNode)=tap(node)
+                override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+                override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?{asked++;return null}
+                override suspend fun scroll()=false
+                override suspend fun away(words:String,back:String){};override suspend fun move(m:SkillMove,pkg:String)=true
+                override fun blocked()="";override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock
+            }
+            val r=StartGuide(stage,t,me=who).run();return Triple(hit,asked,r)
+        }
+        val a=go(false,me);assertEquals(listOf("[필수] 이용약관","동의","가입하기"),a.first);assertEquals(0,a.second)
+        assertEquals(listOf("[필수] 이용약관","동의"),go(true,me).first);assertEquals(1,go(false,me.copy(confirmed=false)).second)
+    }
     @Test fun `two tabs are not the name of the box under them`() {
         assertEquals(listOf(null),known(n("이메일"),n("",tap=true),n("휴대폰번호"),n("휴대폰번호"),n("",edit=true)))
         assertEquals(listOf("a.b@c.kr","01012345678"),known(n("이메일"),n("",edit=true),n("휴대폰번호"),n("",edit=true)))

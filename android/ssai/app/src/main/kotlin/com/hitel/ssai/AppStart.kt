@@ -239,6 +239,10 @@ object StartTalk {
     private val refused=Regex("(정보|이름|명의|번호|생년월일).{0,12}(일치하지 ?않|다릅니다|맞지 ?않)|do(es)? not match",RegexOption.IGNORE_CASE)
     /** The check of who the owner is did not go through. */
     fun refused(s:Screen):String? = s.nodes.firstOrNull{!it.edit&&it.label.length<120&&refused.containsMatchIn(it.label)&&"비밀번호" !in it.label}?.label
+    /** Terms among which there may be some that are not needed. */
+    fun extra(s:Screen)=s.nodes.any{Regex("선택|광고|마케팅|혜택|optional|marketing|advert",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
+    /** Something here costs money. */
+    fun pays(s:Screen)=s.nodes.any{it.label.length<60&&Regex("결제하기|결제 ?금액|정기 ?결제|유료|구매하기|주문하기|월 ?[\\d,]+ ?원|pay now|purchase|subscribe",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
     private val man=words("남|남자|남성|male|man");private val woman=words("여|여자|여성|female|woman")
     /** What to press, and the other one. */
     fun sex(s:Screen,me:MyInfo):Pair<UiNode,UiNode>? {
@@ -372,6 +376,11 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     }
     /** Asks once, then agrees for the owner. Null when nothing was chosen. */
     private suspend fun consent(s:Screen,whole:UiNode,say:String):Boolean? {
+        // The owner has confirmed the details once and wants the rest done without questions: the required ones, never advertising.
+        if(auto){
+            if(StartTalk.required(s).isNotEmpty()){stage.tell(t("꼭 필요한 약관만 동의할게요. 광고는 빼 놓을게요.","I will agree to the required terms only, not to advertising."));trail+="필수 "+required()+"개";return true}
+            if(!StartTalk.extra(s)){stage.tell(t("약관에 동의할게요.","I will agree to the terms."),whole);press(whole);return true}
+        }
         if(StartTalk.required(s).isEmpty())return stage.choose(say,t("직접 고를게요","I will choose"),t("모두 동의","Agree to all"),whole)?.also{if(it)stage.tap(whole)}
         return stage.choose(t("약관이에요. 꼭 필요한 ‘필수’만 제가 골라 누를까요? 광고 동의는 빼 놓을게요.","These are the terms. Shall I press only the required ones and leave out advertising?"),
             t("직접 고를게요","I will choose"),t("필수만 동의","Only the required"),null)?.also{if(it)trail+="필수 "+required()+"개"}
@@ -385,18 +394,23 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     private val warned=HashSet<String>()
     /** The check failed with what is on the form: it is not sent again until something is different. Five failures lock it. */
     private var failed=false
-    /** Buttons that only lead to the next step; the last one, which signs up, is the owner's. */
-    private val goOn=Regex("단추 (다음|(입력|인증) ?완료|인증 ?확인|next)",RegexOption.IGNORE_CASE)
+    /** Buttons that lead on, up to the one that signs up. Paying and passwords stay with the owner. */
+    private val goOn=Regex("단추 (다음|다음으로|확인|완료|(입력|인증|가입) ?완료|인증 ?확인|(본인 ?)?인증하기|계속|계속하기|동의|동의하기|동의하고 ?.{2,6}|(회원 ?)?가입|가입하기|(.{1,8} )?시작하기|next|continue|agree|sign ?up)",RegexOption.IGNORE_CASE)
+    private val auto=me?.confirmed==true
     /** Everything typed on this screen is what the owner has confirmed, or the code that came. */
     private fun own(s:Screen):Boolean {
         val m=me?:return false
+        if(StartTalk.pays(s))return false
         val boxes=s.nodes.filter{it.edit&&StartTalk.field(s,it)!=StartTalk.Field.SEARCH}
-        return boxes.isNotEmpty()&&boxes.all{n->when(StartTalk.field(s,n)){
+        // A page with nothing but terms: every one that is required has been ticked.
+        if(boxes.isEmpty())return auto&&StartTalk.required(s).all{it.id+AppTalk.squash(it.label) in ticked}
+        return boxes.all{n->when(StartTalk.field(s,n)){
             StartTalk.Field.NAME->n.label.trim()==m.name
             StartTalk.Field.PHONE->n.label.filter(Char::isDigit)==m.phone
             StartTalk.Field.EMAIL->n.label.trim()==m.email
             StartTalk.Field.CODE->n.label.count(Char::isDigit)>=4
-            else->false
+            StartTalk.Field.PASSWORD,StartTalk.Field.PASSWORD2->false
+            else->StartTalk.known(s,n,m)?.let{n.secret||n.label.filter(Char::isDigit)==it}==true
         }}
     }
     /** Does what needs no asking: a code that has come, and the details the owner has confirmed. True when something was done. */
@@ -443,7 +457,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
 
     suspend fun run():StartResult {
         val start=stage.now();var step="";var shape=0;var calm=0;var said=0L;var changed=start;var since=start
-        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var seen=false;var acted=-60_000L;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
+        var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;val woken=HashMap<Int,Int>();var stirred=0L;var seen=false;var acted=-60_000L;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
         // Nothing is sent off while the wrong company is chosen, or after it was turned down.
         fun ready(s:Screen)=!failed&&(me==null||StartTalk.otherCarrier(s,me)==null)
@@ -477,7 +491,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
             if(s.app!="com.kakao.talk"&&stage.knocked()){
                 trail+="카카오톡 알림"
-                if(stage.choose(t("카카오톡에 확인할 알림이 왔어요. 열어 볼까요?","KakaoTalk has something to confirm. Open it?"),t("아니요","No"),t("네","Yes"))==true)stage.move(SkillMove("app",text="com.kakao.talk"),table.pkg)
+                if(auto||stage.choose(t("카카오톡에 확인할 알림이 왔어요. 열어 볼까요?","KakaoTalk has something to confirm. Open it?"),t("아니요","No"),t("네","Yes"))==true)stage.move(SkillMove("app",text="com.kakao.talk"),table.pkg)
                 step="";changed=stage.now();continue
             }
             if(!ours(s.app)){
@@ -525,6 +539,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             if(entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}&&now-since>1500)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
             if(scene!=null){
                 if(scene.old!=null&&scene.key!=null&&account.isEmpty()){
+                    // Without asking: if there is an account already, the app will say so.
+                    if(auto){account="new";continue}
                     val a=stage.choose(t(table.app+"에 전에 가입한 적이 있나요?","Have you signed up for "+table.app+" before?"),t("처음이에요","First time"),t("가입했어요","I have"))
                     account=if(a==true)"old" else "new";trail+="가입한 적 "+(if(a==true)"있음" else "없음");continue
                 }
@@ -544,7 +560,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                         val terms=StartTalk.whole(at)
                         // Whoever has KakaoTalk signs up with it: that is not a question.
                         val kakao=!terms&&"카카오" in scene.say&&stage.installed("com.kakao.talk")
-                        val yes=if(terms)consent(s,at,say) else if(kakao){stage.tell(t("카카오톡으로 진행할게요.","I will go on with KakaoTalk."),at,true);stage.pause(1200);true} else stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
+                        val yes=if(terms)consent(s,at,say) else if(kakao){stage.tell(t("카카오톡으로 진행할게요.","I will go on with KakaoTalk."),at,true);stage.pause(1200);true} else if(auto&&!terms){stage.tell(t("제가 누를게요.","I will press it."),at,true);stage.pause(1200);true} else stage.choose(say,t("직접 고를게요","I will choose"),t("네","Yes"),at)
                         if(yes==true){pressed[scene.name]=1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
                         changed=stage.now()
                     }
@@ -566,7 +582,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.pause(9000);step="";changed=stage.now()
             }
             StartTalk.taken(s)?.takeIf{it !in warned&&now-since>900}?.let{
-                warned+=it;trail+="이미 가입됨"
+                warned+=it;trail+="이미 가입됨";if(auto)account="old"
                 stage.tell(t("‘"+it.take(40)+"’라고 나왔어요. 전에 가입하셨을 수 있어요. 전에 만든 계정으로 로그인하거나, 그 칸을 다른 것으로 바꿔 주세요.","The app says “"+it.take(40)+"”. You may have an account already: log in with it, or change that box."))
                 stage.pause(9000);step="";changed=stage.now()
             }
@@ -593,8 +609,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             // Nothing is known about this screen. It may be on its way to another one.
             if(now-since<3000){stage.pause(400);continue}
             // A web page sometimes says nothing about itself until it is stirred.
-            if(s.nodes.count{it.label.isNotBlank()}<6&&woken<4&&stage.wake()){woken++;stage.pause(1500);continue}
-            if(helper!=null&&hinted!=form&&trail.count{it.startsWith("AI")}<25){
+            if(s.nodes.count{it.label.isNotBlank()}<6&&(woken[form]?:0)<4&&now-stirred>2500){stirred=now;woken[form]=(woken[form]?:0)+1;if(stage.wake()){trail+="화면 깨우기";stage.pause(1500);continue}}
+            if(helper!=null&&hinted!=form&&s.nodes.count{it.label.isNotBlank()&&(it.own||it.tap)}>=3&&trail.count{it.startsWith("AI")}<25){
                 hinted=form;hint=runCatching{helper!!.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
                 if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")
                 if(hint!=null)trail+="AI 도움"
