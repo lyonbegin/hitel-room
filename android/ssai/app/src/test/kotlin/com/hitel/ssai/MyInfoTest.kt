@@ -81,6 +81,10 @@ class MyInfoTest {
         fun page(clock:String)=s(n("인증번호"),n("6자리 숫자",edit=true,filled=true),n(clock),n("다시 받기",tap=true),n("입력 완료",tap=true))
         assertEquals(1,StartTalk.codeBoxes(page("1:55"),6).size);assertEquals(StartTalk.still(page("1:55")),StartTalk.still(page("1:54")))
         assertEquals(0,StartTalk.codeBoxes(s(n("인증번호"),n("600485",edit=true,filled=true,hint="6자리 숫자")),6).size)
+        // Albamon: the box has no name at all, only a clock and "send again".
+        val mon=s(n("휴대폰 번호를"),n("인증해 주세요"),n("010-1234-5678",edit=true,filled=true),n("재전송",tap=true),n("",edit=true),n("3:35"),n("입력완료",tap=true))
+        assertEquals(listOf(StartTalk.Field.PHONE,StartTalk.Field.CODE),mon.nodes.filter{it.edit}.map{StartTalk.field(mon,it)});assertEquals("",StartTalk.codeBoxes(mon,6).single().label)
+        assertEquals("699574",CodeTalk.code("[Web발신]\r\n[699574] 알바몬 휴대폰 인증번호 입니다."))
         val six=(1..6).map{n("",edit=true)}.toTypedArray()
         assertEquals(6,StartTalk.codeBoxes(s(n("인증번호를 입력해 주세요"),*six),6).size)
     }

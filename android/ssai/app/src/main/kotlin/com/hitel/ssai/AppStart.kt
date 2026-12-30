@@ -182,6 +182,9 @@ object StartTalk {
         before.take(2).firstNotNullOfOrNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}}?.let{return it.first}
         // Some apps draw the name of the box after it, over the box.
         s.nodes.drop(i+1).take(2).takeWhile{!it.edit&&!it.tap}.firstNotNullOfOrNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}}?.let{return it.first}
+        // Nothing gives its name, but a clock running down beside it, or "send again" before it, can only be for a code.
+        val clock=s.nodes.drop(i+1).take(3).takeWhile{!it.edit}.any{Regex("0?\\d ?[:분] ?\\d{2}초?").matches(it.label.trim())}
+        if(clock||s.nodes.subList(maxOf(0,i-2),i).any{Regex("재전송|재요청|재발송|다시 ?(받기|보내기)|resend",RegexOption.IGNORE_CASE).matches(it.head.trim())})return Field.CODE
         return Field.OTHER
     }
     /** Whether a box holds enough to go on. */
@@ -362,6 +365,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     /** "Agree to all" buttons that have been dealt with, also when the page around them changes. */
     private val settled=HashSet<String>()
     private val warned=HashSet<String>()
+    /** Buttons that only lead to the next step; the last one, which signs up, is the owner's. */
+    private val goOn=Regex("단추 (다음|(입력|인증) ?완료|인증 ?확인|next)",RegexOption.IGNORE_CASE)
     /** Everything typed on this screen is what the owner has confirmed, or the code that came. */
     private fun own(s:Screen):Boolean {
         val m=me?:return false
@@ -519,7 +524,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                         if(yes==true){pressed[scene.name]=1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
                         changed=stage.now()
                     }
-                    on?.at!=null&&on.name in listOf("단추 다음","단추 입력 완료")&&own(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
+                    on?.at!=null&&goOn.matches(on.name)&&own(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
                         pressed[scene.name+" 다음"]=1;trail+=scene.name+" 다음";step="";frame=null
                         stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);stage.pause(1100);press(on.at!!);acted=stage.now();changed=stage.now();stage.pause(900)
                     }
@@ -546,7 +551,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     if(yes==true){stage.pause(700);step="";agreed=agreed+StartTalk.shape(stage.screen())} else tell("약관 직접",g.other,null)
                 }
                 // Nothing is decided here: something that can be left for later, or a code sent to the owner's own confirmed number.
-                else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name in listOf("단추 다음","단추 입력 완료")&&own(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&me!=null&&me.phone.isNotEmpty()&&
+                else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||goOn.matches(g.name)&&own(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&me!=null&&me.phone.isNotEmpty()&&
                         s.nodes.any{it.edit&&StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone})){
                     pressed[g.name+form]=1;trail+=g.name;step="";frame=null
                     stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
