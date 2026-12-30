@@ -72,8 +72,29 @@ private fun DrawScope.cube9(s:Float,ink9:Color){
             fun face(a:Float,b:Float,c:Float,d:Float,e:Float,f:Float,g:Float,h:Float,k:Float)=drawPath(Path().apply{moveTo(s*a,s*b);lineTo(s*c,s*d);lineTo(s*e,s*f);lineTo(s*g,s*h);close()},ink9.copy(alpha=k))
             face(.5f,.06f,.84f,.24f,.5f,.42f,.16f,.24f,1f);face(.16f,.29f,.47f,.46f,.47f,.92f,.16f,.74f,.92f);face(.84f,.29f,.53f,.46f,.53f,.92f,.84f,.74f,.66f)
 }
-/** 수업에서 이 마을의 게임 화면으로 간다 */
-@Composable internal fun VillageSpot(go:()->Unit){val ink9=LocalPen.current;Spot9("nest","마을로 가기",go){Canvas(Modifier.size(28.dp)){cube9(size.width,ink9)}}}
+/** 강의와 마을을 오가는 두 칸. 두 화면에서 같은 모양이고, 지금 있는 쪽이 진하다 */
+@Composable internal fun Switch9(face:Int,village:Boolean,go:(Boolean)->Unit){
+    val dark=Color(0xFF22284E)
+    @Composable fun Half(name:String,tag:String,on:Boolean,to:Boolean,pic:@Composable ()->Unit)=Row(Modifier.clip(CircleShape).background(if(!on)Color.Transparent else if(village)Color.White else dark).clickable(enabled=!on){go(to)}.testTag(tag).semantics{contentDescription=name+"로 가기";selected=on}.height(42.dp).padding(start=4.dp,end=11.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFDDEBE4)),contentAlignment=Alignment.Center){pic()}
+        Mo(name,16,if(on!=village)Color.White else dark,Modifier.padding(start=5.dp),bold=true,lines=1)}
+    Row(Modifier.clip(CircleShape).background(if(village)Color(0xC40B2A30) else Color(0xFFE7E9F6)).padding(3.dp).testTag("switch"),verticalAlignment=Alignment.CenterVertically){
+        Half("강의","to-talk",!village,false){Face(face,Modifier.size(29.dp))}
+        Half("마을","nest",village,true){SubPic("village",Modifier.fillMaxSize())}
+    }
+}
+/** 강의 화면의 배터리, 몬, 용돈. 무엇인지 알 수 있게 그림과 숫자를 함께 쓴다 */
+@Composable internal fun Status10(vm:TutorModel,modifier:Modifier=Modifier){
+    val b=Town.book;val ink9=LocalPen.current
+    @Composable fun One(tag:String,say:String,mark:Boolean,go:()->Unit,body:@Composable RowScope.()->Unit)=Box(Modifier.clip(CircleShape).clickable(onClick=go).testTag(tag).semantics{contentDescription=say}){
+        Row(Modifier.height(44.dp).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,content=body)
+        if(mark)Box(Modifier.align(Alignment.TopEnd).padding(top=5.dp)){Gem(true,9.dp,Color.Transparent)}}
+    Row(modifier.clip(CircleShape).background(Color(0xF0FFFFFF)).padding(horizontal=3.dp).testTag("float"),verticalAlignment=Alignment.CenterVertically){
+        One("hearts","배터리 ${b.charge}%, 여분 팩 ${b.hearts}개",false,{Village.heartSheet=true}){Cell(b.charge,Modifier.size(26.dp,14.dp));Mo("${b.charge}%",14,ink9,Modifier.padding(start=4.dp),bold=true,lines=1)}
+        One("my-mons","내 몬 ${b.mons.size}마리",b.offers.isNotEmpty(),{vm.mo="mons"}){MonPic(b.mons.lastOrNull()?.kind?:0,Modifier.size(22.dp));Mo("${b.mons.size}",14,ink9,Modifier.padding(start=2.dp),bold=true,lines=1)}
+        One("my-money","받은 용돈 ${won9(Quests.received)}",Quests.owed.isNotEmpty(),{vm.mo="money"}){Mo("₩ "+"%,d".format(Quests.received),14,ink9,bold=true,lines=1)}
+    }
+}
 
 // ---- 맨 아래의 줄: 마을, 내 미션, 내 서재, 친구
 @Composable internal fun NavRow(vm:TutorModel,village:String="nav-village",say:String="마을",go:()->Unit){
