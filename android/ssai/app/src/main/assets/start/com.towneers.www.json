@@ -108,6 +108,24 @@
    }
   },
   {
+   "name": "본인인증 안내",
+   "marks": [
+    {
+     "labels": [
+      "30초 만에 인증하기"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "본인인증을 시작할게요.",
+   "en": "Starting the identity check.",
+   "key": {
+    "labels": [
+     "30초 만에 인증하기"
+    ]
+   }
+  },
+  {
    "name": "약관",
    "marks": [
     {

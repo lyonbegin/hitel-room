@@ -254,6 +254,8 @@ object StartTalk {
     fun extra(s:Screen)=s.nodes.any{Regex("선택|광고|마케팅|혜택|optional|marketing|advert",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
     /** Something here costs money. */
     fun pays(s:Screen)=s.nodes.any{it.label.length<60&&Regex("결제하기|결제 ?금액|정기 ?결제|유료|구매하기|주문하기|월 ?[\\d,]+ ?원|pay now|purchase|subscribe",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
+    /** Whether a button may be pressed on the word of the AI. */
+    fun safe(s:Screen,name:String)=!pays(s)&&!Regex("결제|구매|주문|구독|충전|송금|이체|탈퇴|삭제|해지|차단|신고|로그아웃|광고|마케팅|비밀번호|카드|계좌|모두|전체|pay|buy|order|subscri|delete|remove|log ?out|card|bank",RegexOption.IGNORE_CASE).containsMatchIn(name)
     private val man=words("남|남자|남성|male|man");private val woman=words("여|여자|여성|female|woman")
     /** What to press, and the other one. */
     fun sex(s:Screen,me:MyInfo):Pair<UiNode,UiNode>? {
@@ -285,6 +287,9 @@ object StartTalk {
             val at=listOf("permission_allow_foreground_only_button","permission_allow_button","permission_allow_all_button").firstNotNullOfOrNull{b->s.nodes.firstOrNull{it.id.endsWith(b)}}
             return Step("허락 "+said.second.hashCode(),"wait",t(said.first,said.second),at)
         }
+        // The places near by, the nearest one first.
+        s.nodes.indexOfFirst{!it.tap&&Regex("(지금|현재) 있는 (동네|위치|곳)|(근처|가까운|주변) 동네").matches(it.head.trim())}.takeIf{it>=0}?.let{i->
+            s.nodes.drop(i+1).take(2).firstOrNull{it.tap&&!it.edit&&it.label.isNotBlank()}?.let{return Step("이어 가기","wait",t("지금 있는 곳은 ‘"+it.head+"’이에요. 누르세요.","You are in “"+it.head+"”. Press it."),it)}}
         val boxes=s.nodes.filter{it.edit}.map{it to field(s,it)}.filter{it.second!=Field.SEARCH}
         val left=boxes.firstOrNull{!full(it.first,it.second)}
         val agree=s.nodes.firstOrNull{!it.edit&&it.checked!=true&&it.label.length<60&&all.containsMatchIn(it.label)&&(it.tap||it.checked!=null)}
@@ -659,6 +664,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 changed=stage.now()
             }
             val h=hint.takeIf{hinted==form}
+            // The button the AI points at is pressed as well, once, as long as it costs nothing and takes nothing away.
+            if(auto&&h!=null&&h.press.isNotBlank()&&(pressed["AI $form"]?:0)<1&&StartTalk.safe(s,h.press))s.nodes.firstOrNull{it.tap&&!it.edit&&it.checked==null&&AppTalk.squash(it.label).startsWith(AppTalk.squash(h.press))}?.let{b->
+                pressed["AI $form"]=1;trail+="AI가 고른 단추 "+StartTalk.hide(b.head.take(16));stage.tell(t("‘"+b.head.take(20)+"’을(를) 누를게요.","I will press “"+b.head.take(20)+"”."),b);stage.pause(1100);press(b);load(s,"AI $form");acted=stage.now();changed=stage.now();stage.pause(900);continue}
             tell("모르는 화면 $form",h?.say?:t("화면에 나온 말을 읽고 하나를 골라 누르세요. 어려우면 ‘그만하기’를 눌러도 돼요.","Read what the screen says and choose one. You can also stop here."),
                 h?.press?.takeIf{it.isNotBlank()}?.let{p->s.nodes.firstOrNull{it.tap&&AppTalk.squash(it.label).startsWith(AppTalk.squash(p))}})
             stage.pause(500)

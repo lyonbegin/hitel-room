@@ -161,6 +161,11 @@ class MyInfoTest {
         val r=StartGuide(stage,t,me=me).run();assertEquals("됨",r.status);assertEquals(listOf("글쇠로 다음","이어 가기"),r.trail)
         assertEquals("단추 가입 완료하기",StartTalk.guess(s(n("a.b@c.kr",edit=true,filled=true,hint="이메일"),n("가입 완료하기",tap=true)),true,true)!!.name)
     }
+    @Test fun `the nearest place is chosen, and the AI may not press what costs`() {
+        val s=s(n("지금 있는 동네"),n("발산제1동",tap=true),n("내발산동",tap=true),n("동, 읍, 면으로 검색",edit=true,hint="동, 읍, 면으로 검색"))
+        assertEquals("발산제1동",StartTalk.guess(s,true,false)!!.at!!.label)
+        assertTrue(StartTalk.safe(s,"30초 만에 인증하기"));assertFalse(StartTalk.safe(s,"결제하기"));assertFalse(StartTalk.safe(s(n("월 4,900원")),"시작하기"))
+    }
     @Test fun `two tabs are not the name of the box under them`() {
         assertEquals(listOf(null),known(n("이메일"),n("",tap=true),n("휴대폰번호"),n("휴대폰번호"),n("",edit=true)))
         assertEquals(listOf("a.b@c.kr","01012345678"),known(n("이메일"),n("",edit=true),n("휴대폰번호"),n("",edit=true)))
