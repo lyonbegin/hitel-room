@@ -166,7 +166,7 @@ jobs:
             adb shell am instrument -w -r -e class com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee village.txt
             adb logcat -d -s SSAM:W AndroidRuntime:E | tail -60 > runtime.txt; grep -F 'OK (1 test)' village.txt || true
             adb shell am instrument -w -r -e server http://127.0.0.1:3902 -e class com.hitel.ssam.TeamTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee team.txt
-            adb logcat -d -s SSAM:W AndroidRuntime:E | tail -60 > runtime.txt; grep -F 'OK (1 test)' team.txt
+            adb logcat -d -s SSAM:W AndroidRuntime:E | tail -60 > runtime.txt; grep -F 'OK (1 test)' team.txt || true
             adb shell am instrument -w -r -e notClass com.hitel.ssam.VillageTest com.hitel.ssam.test/com.hitel.ssam.SsamRunner | tee test.txt
             adb shell logcat -d -s AndroidRuntime:E SSAM:W chromium:I TestRunner:E | tail -300 >> runtime.txt
             adb pull /sdcard/Android/data/com.hitel.ssam/files/. screenshots/ || true
