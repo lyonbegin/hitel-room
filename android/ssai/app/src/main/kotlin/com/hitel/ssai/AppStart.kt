@@ -89,6 +89,8 @@ interface StartStage {
     fun codeUsed(){}
     /** Makes a web page that has not described itself do so. False when there is none on the screen. */
     suspend fun wake():Boolean = false
+    /** The key at the bottom right of the keyboard, for the box the cursor is in. */
+    suspend fun enter():Boolean = false
     /** Whether an app is on this phone. */
     fun installed(pkg:String):Boolean = false
     /** KakaoTalk has just asked the owner to agree to something. */
@@ -134,7 +136,7 @@ object StartTalk {
     private fun words(r:String)=Regex("^($r)$",RegexOption.IGNORE_CASE)
     private val all=Regex("(전체|모두|전부) ?(에 ?)?(동의|선택)|약관 ?전체|agree to all|accept all|agree all|select all",RegexOption.IGNORE_CASE)
     private val later=words("건너뛰기|나중에|나중에 ?하기|나중에 ?할게요|다음에|다음에 ?하기|다음에 ?할게요|지금은 ?안 ?할래요|skip|not now|later|maybe later")
-    private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기|진행하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|입력 ?완료|인증 ?완료|본인 ?인증하기|가입|가입하기|가입 ?완료|회원 ?가입|로그인|로그인하기|시작|(.{1,8} )?시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
+    private val next=words("다음|다음으로|확인|계속|계속하기|동의|동의하기|동의하고 ?(계속하기|시작하기|가입하기|진행하기)|인증하기|인증 ?확인|인증번호 ?(받기|요청|전송|발송)|인증 ?요청|완료|입력 ?완료|인증 ?완료|본인 ?인증하기|가입|가입하기|가입 ?완료(하기)?|회원 ?가입|로그인|로그인하기|시작|(.{1,8} )?시작하기|저장|next|continue|confirm|ok|done|verify|sign ?up|log ?in|sign ?in|submit|agree|agree and continue|get started|start|send code|save")
 
     private val send=words("인증번호 ?(받기|요청|요청하기|전송|발송)|인증 ?요청|인증 ?문자 ?받기|인증|get (verification )?code|send (verification )?code")
     private val asks=Regex(".*(permissioncontroller|packageinstaller)$")
@@ -305,6 +307,8 @@ object StartTalk {
         // Kakao says first what the app wants to know; the consent comes on the page after it.
         if(s.app=="com.kakao.talk"&&s.nodes.none{it.checked!=null}&&s.nodes.any{Regex("추가 ?정보|본인 ?(확인|인증)").containsMatchIn(it.label)})
             button(s,words("계속하기|계속")).singleOrNull()?.let{return Step("이어 가기","wait",t("‘"+it.head+"’를 누르면 다음으로 가요.","Press “"+it.head+"” to go on."),it)}
+        // A window with nothing in it but a sentence and one button.
+        s.nodes.filter{it.tap&&!it.edit}.singleOrNull()?.takeIf{n->s.nodes.none{it.cls==".WebView"||it.checked!=null}&&words("확인|닫기|알겠어요|ok|close|got it").matches(n.head.trim())&&s.nodes.count{it.label.isNotBlank()}<6&&!pays(s)}?.let{return Step("이어 가기","wait",t("‘"+it.head+"’을 누르면 닫혀요.","Press “"+it.head+"” to close it."),it)}
         button(s,later).firstOrNull()?.let{return Step("건너뛰기 "+it.head,"wait",t("지금 안 해도 되는 화면이에요. ‘"+it.head+"’를 누르면 넘어가요.","This can be left for later. Press “"+it.head+"”."),it)}
         return null
     }
@@ -411,9 +415,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     private var led=""
     private var redone=0
     /** After a button on a web page the next page is left alone until it is there. */
-    private suspend fun load(s:Screen,name:String){if(s.nodes.any{it.cls==".WebView"}){led=name;stage.pause(7500)} else led=""}
+    private suspend fun load(s:Screen,name:String){if(s.nodes.any{it.cls==".WebView"}){led=if("가입" in name.take(16))"" else name;stage.pause(7500)} else led=""}
     /** Buttons that lead on, up to the one that signs up. Paying and passwords stay with the owner. */
-    private val goOn=Regex("단추 (다음|다음으로|확인|완료|(입력|인증|가입) ?완료|인증 ?확인|(본인 ?)?인증하기|계속|계속하기|동의|동의하기|동의하고 ?.{2,6}|(회원 ?)?가입|가입하기|(.{1,8} )?시작하기|next|continue|agree|sign ?up)",RegexOption.IGNORE_CASE)
+    private val goOn=Regex("단추 (다음|다음으로|확인|완료|(입력|인증|가입) ?완료|인증 ?확인|(본인 ?)?인증하기|계속|계속하기|동의|동의하기|동의하고 ?.{2,6}|(회원 ?)?가입|가입하기|가입 ?완료하기|(.{1,8} )?시작하기|next|continue|agree|sign ?up)",RegexOption.IGNORE_CASE)
     private val auto=me?.confirmed==true
     /** Everything typed on this screen is what the owner has confirmed, or the code that came. */
     private fun own(s:Screen):Boolean {
@@ -617,6 +621,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.pause(9000);step="";changed=stage.now()
             }
             val g=StartTalk.guess(s,ko,dealt)
+            // Everything is filled in and there is no button: such a page goes on with the key on the keyboard.
+            if(g==null&&auto&&ready(s)&&now-since>900&&own(s)&&StartTalk.taken(s)==null)s.nodes.lastOrNull{it.edit&&it.filled}?.let{b->if((pressed["글쇠 $form"]?:0)<1){
+                pressed["글쇠 $form"]=1;trail+="글쇠로 다음";stage.touch(b);stage.pause(900);stage.enter();stage.pause(2500);changed=stage.now();continue}}
             if(g!=null){
                 if(g.go=="ask"&&g.key!=null){
                     trail+=g.name

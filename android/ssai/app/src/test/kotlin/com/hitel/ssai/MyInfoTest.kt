@@ -145,6 +145,22 @@ class MyInfoTest {
         val r=StartGuide(stage,t,me=me).run()
         assertEquals("됨",r.status);assertEquals(r.trail.toString(),"휴대폰번호로 회원가입",hit.last());assertEquals("카카오로 회원가입",hit.first())
     }
+    @Test fun `a filled page without a button goes on with the keyboard, a bare notice is closed`()=runBlocking {
+        val t=StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))
+        var clock=0L;var page=0
+        val stage=object:StartStage {
+            override suspend fun screen()=if(page==2)Screen("x",listOf(UiNode(1,"내 홈"))) else if(page==1)Screen("x",listOf(UiNode(1,"아이콘이 변경되었어요."),UiNode(2,"확인","x:id/ok",tap=true))) else Screen("x",listOf(UiNode(1,"닫기",tap=true),UiNode(2,"이름을 입력해주세요"),UiNode(3,"홍길동",edit=true,filled=true,tap=true)))
+            override suspend fun tap(node:UiNode):Boolean{if(node.label=="확인")page=2;return true}
+            override suspend fun touch(node:UiNode)=tap(node)
+            override suspend fun enter():Boolean{page=1;return true}
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?=null
+            override suspend fun away(words:String,back:String){};override suspend fun move(m:SkillMove,pkg:String)=true
+            override fun blocked()="";override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock
+        }
+        val r=StartGuide(stage,t,me=me).run();assertEquals("됨",r.status);assertEquals(listOf("글쇠로 다음","이어 가기"),r.trail)
+        assertEquals("단추 가입 완료하기",StartTalk.guess(s(n("a.b@c.kr",edit=true,filled=true,hint="이메일"),n("가입 완료하기",tap=true)),true,true)!!.name)
+    }
     @Test fun `two tabs are not the name of the box under them`() {
         assertEquals(listOf(null),known(n("이메일"),n("",tap=true),n("휴대폰번호"),n("휴대폰번호"),n("",edit=true)))
         assertEquals(listOf("a.b@c.kr","01012345678"),known(n("이메일"),n("",edit=true),n("휴대폰번호"),n("",edit=true)))
