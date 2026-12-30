@@ -610,7 +610,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             if(now-since<3000){stage.pause(400);continue}
             // A web page sometimes says nothing about itself until it is stirred.
             if(s.nodes.count{it.label.isNotBlank()}<6&&(woken[form]?:0)<4&&now-stirred>2500){stirred=now;woken[form]=(woken[form]?:0)+1;if(stage.wake()){trail+="화면 깨우기";stage.pause(1500);continue}}
-            if(helper!=null&&hinted!=form&&s.nodes.count{it.label.isNotBlank()&&(it.own||it.tap)}>=3&&trail.count{it.startsWith("AI")}<25){
+            if(helper!=null&&hinted!=form&&s.nodes.count{it.label.isNotBlank()&&(it.own||it.tap)}>=2&&trail.count{it.startsWith("AI")}<25){
                 hinted=form;hint=runCatching{helper!!.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
                 if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")
                 if(hint!=null)trail+="AI 도움"
