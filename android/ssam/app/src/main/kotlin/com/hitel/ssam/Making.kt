@@ -97,7 +97,7 @@ internal fun subjectsOf(d:StoreData,grade:String):List<String>{
 internal fun artOf(subject:String,grade:String):String{
     if(subject=="mix"||subject=="univ")return subject
     val (l,n)=gradeOf(grade)?:("중" to 2)
-    return subject+when(l){"초"->if(n<3)0 else n-2;"중"->4+n;else->7+n}
+    return subject+when(l){"초"->if(n<3)(if(subject=="kor"||subject=="math")0 else 1) else n-2;"중"->4+n;else->7+n}
 }
 private val school=mapOf("한국사" to "soc","세계사" to "soc","지리" to "soc","윤리" to "soc","사회" to "soc","역사" to "soc","물리" to "sci","화학" to "sci","생명" to "sci","지구과학" to "sci","과학" to "sci","수학" to "math","영어" to "eng","국어" to "kor","문학" to "kor","독서" to "kor","정보" to "info","한문" to "lang","일본어" to "lang","중국어" to "lang","기술" to "tech","가정" to "tech","진로" to "tech","음악" to "art","미술" to "art")
 internal fun subjectIn(t:String)=school.entries.filter{it.key in t}.minByOrNull{t.indexOf(it.key)}?.value
