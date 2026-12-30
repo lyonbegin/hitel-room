@@ -209,7 +209,7 @@ object StartTalk {
         val before=boxes.getOrNull(i-1);val after=boxes.getOrNull(i+1)
         val number=listOf(Field.RRN,Field.BIRTH)
         // The one digit after the dash: its box follows the one for the date.
-        val digit=kind(before) in number&&(f==Field.RRN||n.secret||f==Field.OTHER)&&f!=Field.PASSWORD2&&(f!=Field.PASSWORD||!Regex("비밀번호|password",RegexOption.IGNORE_CASE).containsMatchIn(near))
+        val digit=kind(before) in number&&(f==Field.RRN||n.secret||f==Field.OTHER||f==Field.BIRTH&&s.nodes.subList(s.nodes.indexOf(before)+1,at).none{it.label.any(Char::isLetterOrDigit)})&&f!=Field.PASSWORD2&&(f!=Field.PASSWORD||!Regex("비밀번호|password",RegexOption.IGNORE_CASE).containsMatchIn(near))
         return when{
             others.containsMatchIn(n.hint+n.label)->null
             digit->if(Regex("뒤? ?(7|일곱) ?자리|나머지").containsMatchIn(near))null else me.back
