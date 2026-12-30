@@ -256,6 +256,7 @@ object StartTalk {
         val f=s.nodes.filter{it.edit}.map{field(s,it)}
         return Field.PHONE in f&&(Field.RRN in f||Field.BIRTH in f)&&s.nodes.none{n->!n.edit&&(MyInfo.carriers.any{squash(it)==squash(n.head)}||company.matches(n.head.trim())||"통신사" in n.label)}
     }
+    fun sameNumber(shown:String,phone:String)=shown.filter(Char::isDigit).let{d->phone.isNotEmpty()&&(d==phone||d=="82$phone"||d=="82"+phone.drop(1)||d==phone.drop(1))}
     /** The way in with nothing but the mobile number, where KakaoTalk does not get through. */
     fun byPhone(s:Screen)=s.nodes.firstOrNull{it.tap&&!it.edit&&it.head.length<24&&Regex("(휴대폰|휴대전화|핸드폰|전화)( ?번호)?(로|으로) .*(가입|시작|계속)|(sign ?up|continue|start) with (phone|mobile).*",RegexOption.IGNORE_CASE).matches(it.head.trim())}
     private val company=words("(이동)?통신사( ?(를|을))?( ?선택(하기|해 ?주세요|하세요)?)?")
@@ -457,8 +458,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         if(boxes.isEmpty())return auto&&StartTalk.required(s).all{it.id+AppTalk.squash(it.label) in ticked}
         return boxes.all{n->when(StartTalk.field(s,n)){
             StartTalk.Field.NAME->n.label.trim()==m.name
-            StartTalk.Field.PHONE->n.label.filter(Char::isDigit)==m.phone
-            StartTalk.Field.EMAIL->n.label.trim()==m.email
+            // One box may take either, and the number may stand behind that of the country.
+            StartTalk.Field.PHONE,StartTalk.Field.EMAIL->n.label.trim()==m.email||StartTalk.sameNumber(n.label,m.phone)
             StartTalk.Field.CODE->n.label.count(Char::isDigit)>=4
             StartTalk.Field.PASSWORD,StartTalk.Field.PASSWORD2->false
             else->StartTalk.known(s,n,m)?.let{n.secret||n.label.filter(Char::isDigit)==it}==true
@@ -622,7 +623,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
             // Nothing is decided here: something that can be left for later, or a code sent to the owner's own confirmed number.
             else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name=="이어 가기"||goOn.matches(g.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&ready(s)&&me!=null&&me.phone.isNotEmpty()&&
-                    s.nodes.any{it.edit&&(StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone||StartTalk.field(s,it)==StartTalk.Field.EMAIL&&me.email.isNotEmpty()&&it.label.trim()==me.email)})){
+                    s.nodes.any{it.edit&&(StartTalk.field(s,it)==StartTalk.Field.PHONE&&StartTalk.sameNumber(it.label,me.phone)||StartTalk.field(s,it)==StartTalk.Field.EMAIL&&me.email.isNotEmpty()&&it.label.trim()==me.email)})){
                 pressed[g.name+form]=1;trail+=g.name;step="";frame=null
                 stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name=="이어 가기")t("다음으로 갈게요.","I will go on.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
                 stage.pause(1100);press(g.at);if(StartTalk.terms(s)&&s.nodes.none{it.edit})leftTerms=true;load(s,g.name+form);acted=stage.now();changed=stage.now();stage.pause(900)

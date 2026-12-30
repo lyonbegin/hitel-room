@@ -236,17 +236,19 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
             if(nodes.size>=700||level>60)return
             val seen=v.isVisibleToUser
             val id=v.viewIdResourceName.orEmpty()
+            // A name floating over a box is made of the same stuff as the box in some apps (Trip.com); nothing goes into it.
+            val box=v.isEditable&&v.className?.toString().orEmpty().substringAfterLast('.')!="TextView"
             var next=covered;var deeper=depth
             if(seen){
                 val cls="."+v.className?.toString().orEmpty().substringAfterLast('.')
                 val tap=(v.isClickable||v.isCheckable)&&v.isEnabled
-                val own=if(v.isPassword||v.isEditable&&v.isShowingHintText)"" else said(v)
-                val label=when{v.isPassword->"";v.isEditable->own.ifEmpty{v.hintText?.toString().orEmpty()};own.isNotEmpty()->own;tap->words(v,4);else->""}
-                val useful=label.isNotEmpty()||tap||v.isEditable||v.isScrollable||v.isLongClickable||id.isNotEmpty()
+                val own=if(v.isPassword||box&&v.isShowingHintText)"" else said(v)
+                val label=when{v.isPassword->"";box->own.ifEmpty{v.hintText?.toString().orEmpty()};own.isNotEmpty()->own;tap->words(v,4);else->""}
+                val useful=label.isNotEmpty()||tap||box||v.isScrollable||v.isLongClickable||id.isNotEmpty()
                 if(useful){
-                    nodes.add(UiNode(nodes.size+1,label.take(1200),id,cls,anchor,index,tap||v.isLongClickable&&v.isEnabled,v.isEditable,v.isScrollable,if(v.isCheckable)v.isChecked else null,v.isPassword,v.isFocused,depth,
-                        own=tap||v.isEditable||label.isEmpty()||!covered.contains(label),
-                        filled=v.isEditable&&!v.isShowingHintText&&!v.text.isNullOrEmpty(),hint=if(v.isEditable)v.hintText?.toString().orEmpty().take(120) else ""))
+                    nodes.add(UiNode(nodes.size+1,label.take(1200),id,cls,anchor,index,tap||v.isLongClickable&&v.isEnabled,box,v.isScrollable,if(v.isCheckable)v.isChecked else null,v.isPassword,v.isFocused,depth,
+                        own=tap||box||label.isEmpty()||!covered.contains(label),
+                        filled=box&&!v.isShowingHintText&&!v.text.isNullOrEmpty(),hint=if(box)v.hintText?.toString().orEmpty().take(120) else ""))
                     infos.add(v)
                     deeper=depth+1
                 }
