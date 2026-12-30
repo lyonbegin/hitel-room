@@ -126,20 +126,6 @@
    }
   },
   {
-   "name": "계정 고르기",
-   "marks": [
-    {
-     "words": [
-      "signup_check_account_already_has_account",
-      "common_find_account_select_title"
-     ]
-    }
-   ],
-   "go": "wait",
-   "say": "전에 만든 계정이 있어요. 내 것이면 그것을 누르세요.",
-   "en": "You already have an account. Press it if it is yours."
-  },
-  {
    "name": "통신사",
    "marks": [
     {

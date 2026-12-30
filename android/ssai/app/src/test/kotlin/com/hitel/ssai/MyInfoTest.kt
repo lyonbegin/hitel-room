@@ -172,6 +172,9 @@ class MyInfoTest {
     @Test fun `the nearest place is chosen, and the AI may not press what costs`() {
         val s=s(n("지금 있는 동네"),n("발산제1동",tap=true),n("내발산동",tap=true),n("동, 읍, 면으로 검색",edit=true,hint="동, 읍, 면으로 검색"))
         assertEquals("발산제1동",StartTalk.guess(s,true,false)!!.at!!.label)
+        val old=s(n("어떤 계정으로 로그인할까요?"),n("010-9999-8888\n2026.09.03 가입",tap=true),n("010-1234-5678\n2022.08.26 가입",tap=true),n("새 계정 만들기",tap=true))
+        assertEquals("010-1234-5678",StartTalk.guess(old,true,false,"01012345678")!!.at!!.head)
+        assertFalse(StartTalk.safe(s(n("사용했던 닉네임을 골라주세요"),n("김밍",tap=true)),"김밍"));assertFalse(StartTalk.safe(s,"위로 이동"))
         assertTrue(StartTalk.safe(s,"30초 만에 인증하기"));assertFalse(StartTalk.safe(s,"결제하기"));assertFalse(StartTalk.safe(s(n("월 4,900원")),"시작하기"))
     }
     @Test fun `two tabs are not the name of the box under them`() {
