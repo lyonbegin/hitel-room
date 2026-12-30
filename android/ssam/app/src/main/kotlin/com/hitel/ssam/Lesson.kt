@@ -58,13 +58,14 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         if(open)Column(Modifier.fillMaxSize().safeDrawingPadding()){
             Box(Modifier.padding(start=12.dp,top=6.dp)){Switch9(row.guide?.let(::faceOf)?:3,true){vm.villageOpen=false}}
             Spacer(Modifier.weight(1f))
-            val last=s.turns.lastOrNull{it.role=="assistant"}?.let{spoken(it.text)}.orEmpty().ifEmpty{"이어서 해 볼까?"}
-            Bubble9(last.take(70),"talk-bubble",Modifier.padding(start=14.dp,bottom=126.dp)){vm.villageOpen=false}
+            // 쌤의 말풍선은 마을을 가려서 두지 않는다. 돌아가는 길은 위의 두 칸 단추다
+            Box(Modifier.fillMaxWidth().padding(bottom=126.dp)){WorldNote(vm)}
         }
         vm.flying?.let{f->Fly(f,at){vm.takeMon(f.key,f.n,course);vm.flying=null;glow=true}}
     }
     LaunchedEffect(glow){if(glow){delay(2200);glow=false}}
-    LaunchedEffect(Unit){vm.welcomeVoice();Village.wake()}
+    val ctx9=LocalContext.current
+    LaunchedEffect(Unit){vm.welcomeVoice();Gemma.check(ctx9);Village.wake()}
 }
 @Composable private fun Chevron(c:Color)=Canvas(Modifier.size(22.dp)){val w=2.dp.toPx();drawLine(c,Offset(size.width*.7f,size.height*.1f),Offset(size.width*.25f,size.height*.5f),w,StrokeCap.Round);drawLine(c,Offset(size.width*.25f,size.height*.5f),Offset(size.width*.7f,size.height*.9f),w,StrokeCap.Round)}
 

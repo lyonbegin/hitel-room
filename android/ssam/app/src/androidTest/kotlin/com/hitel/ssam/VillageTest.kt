@@ -88,7 +88,7 @@ class VillageTest {
         ui.waitUntil(10000){Town.book.mons.size==2&&vm.flying==null};capture("vl-landed");ui.runOnIdle{assertEquals(three[1].trait,Town.book.mons.last().trait);assertEquals(three[1].kind,Town.book.mons.last().kind%24);assertEquals(id,Town.book.mons.last().village);assertEquals(1,vm.lessonNow()!!.second.report.progress);assertTrue(Town.book.missed.isEmpty())}
         ui.waitUntil(8000){ui.onAllNodesWithTag("party").fetchSemanticsNodes().isEmpty()}
         // 수업 중에 마을을 크게 보고 하던 대화로 돌아온다
-        ui.onNodeWithTag("nest").performClick();ui.waitUntil(5000){vm.villageOpen};Thread.sleep(5000);capture("vl-village");ui.onNodeWithTag("talk-bubble").performClick();ui.waitUntil(5000){!vm.villageOpen};val said=vm.session.turns.size
+        ui.onNodeWithTag("nest").performClick();ui.waitUntil(5000){vm.villageOpen};Thread.sleep(5000);capture("vl-village");ui.onNodeWithTag("to-talk").performClick();ui.waitUntil(5000){!vm.villageOpen};val said=vm.session.turns.size
         for((i,a) in listOf(1 to "기울기는 3이에요",2 to "한 변은 5",3 to "답은 -4")){
             ui.onNodeWithTag("talk").performScrollToNode(hasTestTag("next"));ui.onNodeWithTag("next").performClick();ui.waitUntil(30000){vm.reader.solving!=null&&!vm.busy&&!vm.finding}
             answer(a);ui.onNodeWithTag("send").performClick();ui.waitUntil(20000){vm.picking!=null&&!vm.reader.grading};choose(i%3);ui.waitUntil(15000){Town.book.mons.size==i+2&&vm.flying==null}

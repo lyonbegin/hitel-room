@@ -76,14 +76,19 @@ private val amber=Color(0xFFE59B1A)
 }
 /** 마을 위의 말풍선 하나. 누르면 대화로 간다 */
 @Composable internal fun Bubble9(text:String,tag:String,modifier:Modifier=Modifier,go:()->Unit)=Box(modifier.widthIn(max=250.dp).clip(RoundedCornerShape(18.dp)).background(moRust).clickable(onClick=go).testTag(tag).padding(horizontal=16.dp,vertical=12.dp)){Mo(text,16,moInk,bold=true,lines=3)}
-/** 몬이 쉬는 까닭이나 알릴 말 한 줄 */
-@Composable private fun WorldNote(vm:TutorModel){
+/** 몬이 쉬는 까닭이나 알릴 말. Gemma가 없으면 여기서 바로 고르고 받는다. 몬이 움직이고 있으면 아무것도 없다 */
+@Composable internal fun WorldNote(vm:TutorModel){
     val line=Village.problem.ifEmpty{vm.notice};val sleepy=Village.ready&&Village.rest.isNotEmpty()&&Town.book.mons.isNotEmpty()
+    // 모델을 다 받거나 바꾸면 기다리지 않고 바로 움직인다
+    LaunchedEffect(Gemma.chosen,Gemma.now()?.id,Village.ready){Village.wake()}
     if(line.isNotEmpty())Mo(line,15,moInk,Modifier.fillMaxWidth().clickable{Village.problem="";vm.notice=""}.padding(horizontal=24.dp,vertical=4.dp),bold=true,align=TextAlign.Center)
-    else if(sleepy)Row(Modifier.fillMaxWidth().testTag("rest"),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-        val load=Gemma.progress.values.firstOrNull()
-        if(Gemma.fits&&Gemma.now()==null){Mo("몬들이 자고 있어요",15,moInk);MoLink(load?.let{"깨우는 중 ${(it*100).toInt()}%"}?:"깨우기",Modifier.testTag("get-gemma"),moInk,15){vm.gemmaSheet=true}}
-        else Mo(Village.rest,15,moInk,Modifier.padding(horizontal=24.dp),align=TextAlign.Center)
+    else if(sleepy)Column(Modifier.fillMaxWidth().testTag("rest"),horizontalAlignment=Alignment.CenterHorizontally){
+        if(Gemma.fits&&Gemma.now()==null){
+            val load=Gemma.progress.values.firstOrNull()
+            Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).clickable{vm.gemmaSheet=true}.testTag("get-gemma").padding(horizontal=22.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                Mo(load?.let{"Gemma 4 받는 중 ${(it*100).toInt()}%"}?:"Gemma 4 고르기",18,moText,bold=true)
+                Mo(if(load==null)"고르면 몬이 움직이기 시작해요" else "다 받으면 몬이 움직여요",14,moText)}
+        }else Mo(Village.rest,15,Color.White,Modifier.padding(horizontal=20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x99102A30)).padding(horizontal=14.dp,vertical=7.dp),align=TextAlign.Center)
     }
 }
 
