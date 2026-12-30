@@ -1,5 +1,6 @@
 package com.hitel.ssai
 
+import java.io.File
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 
@@ -34,12 +35,20 @@ data class StartTable(val app:String="",@SerializedName("package") val pkg:Strin
     /** Seen on the screen after [enter] when the owner is logged in. */
     /** The page puts its hidden round buttons on top of each other: the last one takes the touch, the first is pressed on its word to the right. */
     val stacked:Boolean=false,
+    /** The permissions this app asks for at the start are not needed to sign up: its windows are left without an answer. */
+    val refuse:Boolean=false,
     @SerializedName("in") val inside:List<StartKey> = emptyList(),
     val scenes:List<StartScene> = emptyList())
 
 object StartTables {
     @Volatile var all:List<StartTable> = emptyList();private set
-    fun load(files:List<String>){all=files.mapNotNull(::read)}
+    private var own=emptyList<StartTable>()
+    fun load(files:List<String>){own=files.mapNotNull(::read);all=own}
+    /** Tables put into this app's own folder take the place of the ones it came with, so that they can be tried without a new build. */
+    fun over(dir:File){
+        val new=runCatching{dir.listFiles().orEmpty().filter{it.name.endsWith(".json")}.mapNotNull{read(it.readText())}}.getOrDefault(emptyList())
+        all=own.filter{o->new.none{it.pkg==o.pkg}}+new
+    }
     fun read(json:String):StartTable? = runCatching{Gson().fromJson(json,StartTable::class.java)}.getOrNull()?.takeIf{it.pkg.isNotBlank()&&it.app.isNotBlank()}
     fun of(app:String)=all.find{it.app==app||it.pkg==app||AppTalk.squash(it.app)==AppTalk.squash(app)}
 }
@@ -259,6 +268,17 @@ object StartTalk {
     fun sameNumber(shown:String,phone:String)=shown.filter(Char::isDigit).let{d->phone.isNotEmpty()&&(d==phone||d=="82$phone"||d=="82"+phone.drop(1)||d==phone.drop(1))}
     /** The way in with nothing but the mobile number, where KakaoTalk does not get through. */
     fun byPhone(s:Screen)=s.nodes.firstOrNull{it.tap&&!it.edit&&it.head.length<24&&Regex("(휴대폰|휴대전화|핸드폰|전화)( ?번호)?(로|으로) .*(가입|시작|계속)|(sign ?up|continue|start) with (phone|mobile).*",RegexOption.IGNORE_CASE).matches(it.head.trim())}
+    private val signIn=words("(이메일|아이디|휴대폰 ?번호|휴대전화 ?번호|전화번호)?(로|으로)? ?로그인(하기)?|log ?in|sign ?in")
+    /** The way to sign up on a page for logging in. There the button to log in, or its tab, stands before it; on a form to sign up it is the other way round. */
+    fun join(s:Screen):UiNode? {
+        val f=s.nodes.filter{it.edit}.map{field(s,it)}
+        if(f.isEmpty()||f.any{it in listOf(Field.NAME,Field.BIRTH,Field.RRN,Field.PASSWORD2,Field.CODE)}||required(s).isNotEmpty()||s.nodes.any{it.tap&&"카카오" in it.label})return null
+        val b=button(s,words("(이메일로 )?회원 ?가입(하기)?|sign ?up|create (an )?account")).singleOrNull()?:return null
+        return b.takeIf{s.nodes.subList(0,s.nodes.indexOf(b)).any{it.tap&&!it.edit&&signIn.matches(it.head.trim())}}
+    }
+    private val cut=Regex("(통신|네트워크|인터넷|서버).{0,16}(원활하지 ?않|불안정|연결되지 ?않|연결할 ?수 ?없|끊|오류|설정.{0,4}확인)|(network|connection) (error|failed|unavailable)|check your (network|internet)",RegexOption.IGNORE_CASE)
+    /** A window in which the app says that it does not get through to its own server. */
+    fun cutOff(s:Screen):String? = if(s.nodes.any{it.edit}||s.nodes.count{it.label.isNotBlank()}>7)null else s.nodes.firstOrNull{it.label.length<120&&cut.containsMatchIn(it.label)}?.label
     private val company=words("(이동)?통신사( ?(를|을))?( ?선택(하기|해 ?주세요|하세요)?)?")
     private val refused=Regex("(정보|이름|명의|번호|생년월일).{0,12}(일치하지 ?않|다릅니다|맞지 ?않)|do(es)? not match",RegexOption.IGNORE_CASE)
     /** The check of who the owner is did not go through. */
@@ -696,6 +716,11 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                 stage.pause(600);continue
             }
             if(s.nodes.isEmpty()){
+                // Going back gives no permission; the app goes on without it. Only right after the page that brings these windows up: what they are cannot be read.
+                if(auto&&table.refuse&&s.app!=table.pkg&&now-since>1600&&(pressed["허락"]?:0)<3&&trail.any{it.startsWith("알림 안내")}){
+                    pressed["허락"]=(pressed["허락"]?:0)+1;trail+="허락 창 넘김";step="";stage.tell(t("이 허락은 가입에 필요 없어서 넘길게요.","This permission is not needed to sign up, so I will pass it by."));stage.pause(900)
+                    stage.move(SkillMove("back"),table.pkg);stage.pause(1500);changed=stage.now();since=changed;continue
+                }
                 // The phone keeps its own permission window from being read, so what it is can only be told in general.
                 if(now-since>1600&&s.app!=table.pkg)tell("허락 창",t("휴대폰이 허락을 묻는 창이 떴어요. 쓰는 데 필요하면 ‘허용’이나 ‘앱 사용 중에만 허용’을 누르세요. 알림은 싫으면 ‘허용 안함’을 눌러도 돼요.","Your phone is asking for permission. Press Allow, or While using the app. You may refuse notifications."),null)
                 stage.pause(400);continue
@@ -721,6 +746,11 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             }
             if(leftTerms&&s.nodes.any{it.edit}&&!StartTalk.terms(s)){leftTerms=false;ticked.clear();settled.clear();agreed=emptySet();pressed.keys.removeAll{it.startsWith("단추")||it.startsWith("바닥")}}
             val form=StartTalk.shape(s);val dealt=form in agreed||s.nodes.any{it.id+it.label in settled}
+            // The button to close the window has had its turn by then, and the window is still there or has come back.
+            StartTalk.cutOff(s)?.takeIf{now-since>6000}?.let{return end("멈춤",t("앱에 ‘"+it.replace('\n',' ').take(60)+"’라고 나와요. 앱이 서버에 연결하지 못해서 더 갈 수 없어요.","The app says “"+it.replace('\n',' ').take(60)+"”. It does not get through to its server."),"연결 안 됨")}
+            if(auto&&account!="old"&&now-since>900&&s.app!="com.kakao.talk"&&(pressed["회원가입 $form"]?:0)<2&&(s.app!=table.pkg||StartTalk.scene(s,table)==null))StartTalk.join(s)?.let{b->
+                pressed["회원가입 $form"]=(pressed["회원가입 $form"]?:0)+1;trail+="회원가입으로";step="";frame=null
+                stage.tell(t("‘"+b.head+"’을 누를게요.","I will press “"+b.head+"”."),b);stage.pause(900);press(b);load(s,"");acted=stage.now();changed=stage.now();stage.pause(900);continue}
             if(help(s,dealt)){step="";frame=null;changed=stage.now();continue}
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
             // Something other than the first screen came up after the way in was taken.

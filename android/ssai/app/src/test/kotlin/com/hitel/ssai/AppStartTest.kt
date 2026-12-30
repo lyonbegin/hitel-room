@@ -226,6 +226,52 @@ val f=Fake(listOf(home));var reads=0;var back=0
         }
         StartGuide(f,t,me=me).run();assertEquals("홍길동",name);assertEquals(listOf("in","x:id/next"),tapped)
     }
+    private val sure=MyInfo("홍길동","900101","1","KT","01012345678",confirmed=true)
+    @Test fun `on a page for logging in the way to sign up is taken`()=runBlocking {
+        val c="com.android.chrome";val t=table("쿠팡")
+        val login=arrayOf(n("이메일 로그인",tap=true),n("휴대폰번호 로그인",tap=true),n("쿠팡 계정에 등록된 휴대폰번호를 입력해주세요."),n("휴대폰번호",edit=true),n("간편 로그인 등록",checked=true,tap=true),n("인증번호 발송",tap=true),n("회원가입",tap=true),n("쿠팡비즈 간편가입",tap=true))
+        assertEquals("회원가입",StartTalk.join(screen(c,*login))?.label)
+        val f=Fake(listOf(screen(c,*login),screen(t.pkg,n("w:gnb_item_home",tap=true),n("w:gnb_item_mycoupang",tap=true),n("주문목록",tap=true))))
+        StartGuide(f,t,me=sure).run();assertEquals("회원가입",f.tapped.first())
+        // A form to sign up, with the way back to logging in under it.
+        assertNull(StartTalk.join(screen(c,n("이메일",edit=true),n("회원가입",tap=true),n("로그인",tap=true))))
+        assertNull(StartTalk.join(screen(c,n("로그인",tap=true),n("이름",edit=true,hint="이름"),n("회원가입",tap=true))))
+        assertNull(StartTalk.join(screen(c,n("이메일",edit=true),n("로그인",tap=true),n("카카오로 시작하기",tap=true),n("회원가입",tap=true))))
+    }
+    @Test fun `an app that does not get through is given up with its own words`()=runBlocking {
+        val t=table("정부24");val f=object:StartStage by Fake(emptyList()){
+            var clock=0L
+            override suspend fun screen()=screen(t.pkg,n("정부24"),n("정부24 서버와 통신 연결이 원활하지 않습니다. 확인 후 재시도해 주십시오."),n("확인",id="x:id/ok",tap=true))
+            override suspend fun tap(node:UiNode)=true
+            override suspend fun touch(node:UiNode)=true
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=""
+        }
+        val r=StartGuide(f,t,me=sure).run();assertEquals("멈춤",r.status);assertEquals("연결 안 됨",r.at);assertTrue("원활하지" in r.text);assertTrue(f.clock<60_000)
+    }
+    @Test fun `a permission that is not needed is passed by and others are left to the owner`()=runBlocking {
+        for(name in listOf("네이버","토스")){
+            val t=table(name);var moved=0;var clock=0L;var asked=name=="토스"
+            val f=object:StartStage by Fake(emptyList()){
+                // The phone does not let its permission window be read, not even whose it is.
+                override suspend fun screen()=if(asked)Screen("com.hitel.ssai",emptyList()) else screen(t.pkg,n("날씨도 혜택도 필요한 순간에"),n("동의하기",id=t.pkg+":id/locationStartBtn",tap=true))
+                override suspend fun tap(node:UiNode):Boolean{asked=true;return true}
+                override suspend fun touch(node:UiNode)=tap(node)
+                override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+                override suspend fun move(m:SkillMove,pkg:String):Boolean{if(m.go=="back")moved++;return true}
+                override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=if(clock>40_000)"끝" else ""
+            }
+            StartGuide(f,t,me=sure).run();assertEquals(name,if(name=="네이버")3 else 0,moved)
+        }
+    }
+    @Test fun `a table in the folder takes the place of the one inside`() {
+        val dir=java.nio.file.Files.createTempDirectory("start").toFile();val was=files.map{it.readText()}
+        try{
+            StartTables.load(was);File(dir,"a.json").writeText("""{"app":"쿠팡","package":"com.coupang.mobile","join":"새 표"}""");File(dir,"b.json").writeText("{")
+            StartTables.over(dir);assertEquals("새 표",StartTables.of("쿠팡")!!.join);assertEquals(was.size,StartTables.all.size)
+            File(dir,"a.json").delete();StartTables.over(dir);assertNotEquals("새 표",StartTables.of("쿠팡")!!.join)
+        }finally{dir.deleteRecursively();StartTables.load(emptyList())}
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})

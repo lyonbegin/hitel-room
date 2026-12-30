@@ -9,6 +9,7 @@
    "text": "naversearchapp://nidlogin"
   }
  ],
+ "refuse": true,
  "scenes": [
   {
    "name": "약관 저장",

@@ -670,6 +670,7 @@ object AppCenter {
 
     /** Leads the owner from the Play Store to the end of signing up. What came of it goes back to the chat AI. */
     suspend fun setup(chatId:String,a:StartTool.Ask):StartResult = withContext(Dispatchers.Main.immediate){
+        app.getExternalFilesDir("start")?.let(StartTables::over)
         val t=StartTables.of(a.app)?:return@withContext StartResult("할 수 없음","이 앱은 안내할 표가 없습니다.")
         if(!started||live!=null)return@withContext StartResult("멈춤","휴대폰이 지금 다른 일을 하고 있습니다.")
         if(!ready(app))return@withContext StartResult("준비 필요","SSAI 설정에서 준비를 마쳐야 합니다: "+needs(app).filter{!it.ok&&it.key!="model"}.joinToString(", "){it.title})
