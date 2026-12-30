@@ -233,7 +233,14 @@ object StartTalk {
         val open=s.nodes.filter{!it.edit&&it.tap&&it.checked==null&&it.head.length<16}
         val shown=open.filter{n->MyInfo.carriers.any{squash(it)==squash(n.head)}}
         if(shown.size>1)return null
+        // A list that has not said yet what is chosen in it is known by its id.
+        if(shown.isEmpty())open.firstOrNull{it.label.isBlank()&&Regex("carrier|telecom|selectNation|mobile_?co",RegexOption.IGNORE_CASE).containsMatchIn(it.id)}?.let{return it}
         return shown.singleOrNull()?.takeIf{MyInfo.carrier(it.head)!=me.carrier}?:if(shown.isEmpty())open.firstOrNull{company.matches(it.head.trim())} else null
+    }
+    /** A check of who the owner is wants the phone company too. If it is nowhere on the page, the page has not told everything yet. */
+    fun halfRead(s:Screen):Boolean {
+        val f=s.nodes.filter{it.edit}.map{field(s,it)}
+        return Field.PHONE in f&&(Field.RRN in f||Field.BIRTH in f)&&s.nodes.none{n->!n.edit&&(MyInfo.carriers.any{squash(it)==squash(n.head)}||company.matches(n.head.trim())||"통신사" in n.label)}
     }
     private val company=words("(이동)?통신사( ?(를|을))?( ?선택(하기|해 ?주세요|하세요)?)?")
     private val refused=Regex("(정보|이름|명의|번호|생년월일).{0,12}(일치하지 ?않|다릅니다|맞지 ?않)|do(es)? not match",RegexOption.IGNORE_CASE)
@@ -394,6 +401,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     private val warned=HashSet<String>()
     /** The check failed with what is on the form: it is not sent again until something is different. Five failures lock it. */
     private var failed=false
+    private var halves=0
     /** Buttons that lead on, up to the one that signs up. Paying and passwords stay with the owner. */
     private val goOn=Regex("단추 (다음|다음으로|확인|완료|(입력|인증|가입) ?완료|인증 ?확인|(본인 ?)?인증하기|계속|계속하기|동의|동의하기|동의하고 ?.{2,6}|(회원 ?)?가입|가입하기|(.{1,8} )?시작하기|next|continue|agree|sign ?up)",RegexOption.IGNORE_CASE)
     private val auto=me?.confirmed==true
@@ -431,6 +439,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         if(StartTalk.guess(s,ko,agreed)?.let{it.go=="ask"&&it.key!=null}==true)return false
         val form=StartTalk.shape(s);val done=mutableListOf<String>()
         var open=""
+        if(me.carrier.isNotEmpty()&&StartTalk.halfRead(s)&&halves<4){halves++;trail+="덜 읽힌 화면";stage.wake();stage.pause(1800);return true}
         // Before anything is typed: the keyboard moves everything about.
         StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it)){failed=false;done+=t("통신사","phone company")} else open=it.head}}
         if(done.isEmpty())StartTalk.otherCarrier(s,me)?.let{if(tried.count{k->k.endsWith(" company")}<4&&tried.add("$form company")){
@@ -579,7 +588,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
             StartTalk.refused(s)?.takeIf{it !in warned&&now-since>900}?.let{
                 warned+=it;failed=true;trail+="본인확인 안 맞음"
                 stage.tell(t("적은 내용이 통신사에 있는 것과 다르대요. 이름, 생년월일, 통신사, 번호를 봐 주세요. 틀린 것을 고친 다음 직접 눌러 주세요.","What is written is not what the phone company has. Check the name, date of birth, company and number, correct it, then press the button yourself."),s.nodes.lastOrNull{it.tap&&it.head.trim()=="확인"})
-                stage.pause(9000);step="";changed=stage.now()
+                stage.pause(if(auto)2500 else 9000)
+                // The window is closed, so that what is wrong can be put right.
+                if(auto)s.nodes.lastOrNull{it.tap&&it.head.trim()=="확인"}?.let{press(it);stage.pause(900)}
+                ;step="";changed=stage.now()
             }
             StartTalk.taken(s)?.takeIf{it !in warned&&now-since>900}?.let{
                 warned+=it;trail+="이미 가입됨";if(auto)account="old"
