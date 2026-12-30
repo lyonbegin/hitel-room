@@ -288,7 +288,9 @@ internal fun moodIn(t:String)=when{Regex("시험|내신|중간|기말|D-").conta
 /** 그림의 (x, y) 자리에 캐릭터를 세운다. 그림은 위를 맞추어 화면을 채운다 */
 @Composable private fun BoxWithConstraintsScope.Figure(k:Int,x:Float,y:Float,tall:Float){
     val s=max(maxWidth.value/826f,maxHeight.value/1772f);val h=1772f*s*tall;val cx=maxWidth.value/2+(x-.5f)*826f*s;val cy=1772f*s*y
-    val t=rememberInfiniteTransition(label="breath");val b by t.animateFloat(0f,1f,infiniteRepeatable(tween(1900,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="b")
+    // 폰에서 움직임을 꺼 두었으면 숨 쉬는 움직임도 없다
+    val ctx=LocalContext.current;val calm=remember{android.provider.Settings.Global.getFloat(ctx.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f}
+    val b=if(calm)0f else rememberInfiniteTransition(label="breath").animateFloat(0f,1f,infiniteRepeatable(tween(1900,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="b").value
     Canvas(Modifier.offset((cx-h*.34f).dp,(cy-h*.055f).dp).size((h*.68f).dp,(h*.13f).dp)){drawOval(Brush.radialGradient(listOf(Color(0x8C000000),Color.Transparent)))}
     AnimatedContent(k,Modifier.offset((cx-h*.5f).dp,(cy-h).dp).size(h.dp,h.dp),transitionSpec={(slideInHorizontally{it/2}+fadeIn()) togetherWith (slideOutHorizontally{-it/2}+fadeOut())},label="who"){WhoPic(it,Modifier.fillMaxSize().graphicsLayer{transformOrigin=TransformOrigin(.5f,1f);scaleY=1f+b*.014f;scaleX=1f-b*.006f;rotationZ=(b-.5f)*1.1f})}
 }
