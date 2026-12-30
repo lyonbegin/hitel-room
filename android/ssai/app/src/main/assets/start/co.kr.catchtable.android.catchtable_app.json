@@ -42,6 +42,24 @@
    "other_en": "Choose the way you like and press it."
   },
   {
+   "name": "가입 끝",
+   "marks": [
+    {
+     "labels": [
+      "캐치테이블 시작하기"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "가입이 끝났어요. 캐치테이블을 시작할게요.",
+   "en": "You have joined. I will start it.",
+   "key": {
+    "labels": [
+     "캐치테이블 시작하기"
+    ]
+   }
+  },
+  {
    "name": "홈",
    "marks": [
     {

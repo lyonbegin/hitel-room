@@ -294,6 +294,9 @@ object StartTalk {
     private val shut=words("닫기|close")
     /** The button that closes an advertisement: only where the same window also offers not to show it again. */
     fun advert(s:Screen):UiNode? {
+        // A window laid over the app by its message service: the button to close is the one inside it.
+        val over=s.nodes.indexOfFirst{Regex("in_?app_?message",RegexOption.IGNORE_CASE).containsMatchIn(it.id)}
+        if(over>=0)s.nodes.drop(over+1).firstOrNull{it.tap&&!it.edit&&shut.matches(it.head.trim())}?.let{return it}
         // A search box may still be there behind the window, so only the place next to the "not again" text counts.
         val at=s.nodes.indices.filter{hush.containsMatchIn(s.nodes[it].label)&&s.nodes[it].label.length<24}
         return s.nodes.withIndex().lastOrNull{(i,n)->n.tap&&!n.edit&&shut.matches(n.head.trim())&&at.any{kotlin.math.abs(it-i)<=6}}?.value
@@ -359,6 +362,18 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     /** "Agree to all" buttons that have been dealt with, also when the page around them changes. */
     private val settled=HashSet<String>()
     private val warned=HashSet<String>()
+    /** Everything typed on this screen is what the owner has confirmed, or the code that came. */
+    private fun own(s:Screen):Boolean {
+        val m=me?:return false
+        val boxes=s.nodes.filter{it.edit&&StartTalk.field(s,it)!=StartTalk.Field.SEARCH}
+        return boxes.isNotEmpty()&&boxes.all{n->when(StartTalk.field(s,n)){
+            StartTalk.Field.NAME->n.label.trim()==m.name
+            StartTalk.Field.PHONE->n.label.filter(Char::isDigit)==m.phone
+            StartTalk.Field.EMAIL->n.label.trim()==m.email
+            StartTalk.Field.CODE->n.label.count(Char::isDigit)>=4
+            else->false
+        }}
+    }
     /** Does what needs no asking: a code that has come, and the details the owner has confirmed. True when something was done. */
     private suspend fun help(s:Screen,agreed:Boolean):Boolean {
         stage.code()?.let{(digits,from)->
@@ -387,7 +402,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         // Something was pressed: the boxes are looked up again on the next round.
         if(done.isEmpty())for((i,n) in s.nodes.filter{it.edit}.withIndex()){
             val f=StartTalk.field(s,n)
-            if(StartTalk.full(n,f)||!tried.add("$form $i"))continue
+            // A nickname from the account used is no name for a contract or a resume: the confirmed one goes there.
+            val nick=f==StartTalk.Field.NAME&&n.filled&&me.name.isNotEmpty()&&n.label.trim()!=me.name
+            if(StartTalk.full(n,f)&&!nick||!tried.add("$form $i"))continue
             val v=StartTalk.known(s,n,me)?:continue
             if(stage.fill(n,v)){done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
         }
@@ -502,6 +519,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                         if(yes==true){pressed[scene.name]=1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
                         changed=stage.now()
                     }
+                    on?.at!=null&&on.name in listOf("단추 다음","단추 입력 완료")&&own(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
+                        pressed[scene.name+" 다음"]=1;trail+=scene.name+" 다음";step="";frame=null
+                        stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);stage.pause(1100);press(on.at!!);acted=stage.now();changed=stage.now();stage.pause(900)
+                    }
                     on!=null&&on.name.startsWith("단추")&&scene.name !in trail&&step!=scene.name->if(now-since>900)tell(scene.name,t("미리 적힌 것이 맞는지 먼저 보세요. 다르면 고치고, 맞으면 ‘"+on.at?.head.orEmpty()+"’을 누르세요.","Something is filled in already. Check it, change it if wrong, then press “"+on.at?.head.orEmpty()+"”."),on.at)
                     on!=null->if(step==scene.name&&said>changed-1&&now-changed<20_000){} else if(on.name==step||now-since>(if(on.name.startsWith("단추"))2500 else 900))tell(on.name,on.say,on.at)
                     scene.go=="ask"&&scene.name in own&&scene.other.isNotEmpty()->tell(scene.name,t(scene.other,scene.otherEn),null)
@@ -525,10 +546,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     if(yes==true){stage.pause(700);step="";agreed=agreed+StartTalk.shape(stage.screen())} else tell("약관 직접",g.other,null)
                 }
                 // Nothing is decided here: something that can be left for later, or a code sent to the owner's own confirmed number.
-                else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name=="번호 받기"&&me!=null&&me.phone.isNotEmpty()&&
+                else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name in listOf("단추 다음","단추 입력 완료")&&own(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&me!=null&&me.phone.isNotEmpty()&&
                         s.nodes.any{it.edit&&StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone})){
                     pressed[g.name+form]=1;trail+=g.name;step="";frame=null
-                    stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
+                    stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
                     stage.pause(1100);press(g.at);acted=stage.now();changed=stage.now();stage.pause(900)
                 }
                 // Somebody is still typing: the next thing is said when the hands are still.

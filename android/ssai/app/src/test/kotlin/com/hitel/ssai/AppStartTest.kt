@@ -208,6 +208,23 @@ val f=Fake(listOf(home));var reads=0;var back=0
         val pages=listOf(screen("x",n("010-1234-5678",edit=true,filled=true,hint="휴대폰 번호"),n("인증번호 받기",id="x:id/send",tap=true)),screen("x",n("카드를 등록하세요"),n("카드 등록",tap=true),n("다음에 하기",id="x:id/later",tap=true)),screen("x",n("내 홈")))
         val f=Fake(pages);assertEquals("됨",StartGuide(f,t,me=me).run().status);assertEquals(listOf("인증번호 받기","다음에 하기"),f.tapped)
     }
+    @Test fun `a nickname is replaced and the event window is closed`()=runBlocking {
+        val t=table("알바몬");val me=MyInfo("홍길동","900101","1","KT","01012345678",confirmed=true);var name="카카";var ad=true;var clock=0L;val tapped=mutableListOf<String>();var next=false
+        val f=object:StartStage by Fake(emptyList()){
+            override suspend fun screen():Screen {
+                if(next)return screen(t.pkg,n("홈",tap=true),n("MY",tap=true),n("로그아웃",tap=true))
+                val page=listOf(n("닫기",id="x:id/leave"),n("이름을 입력해 주세요"),n("이력서에 표시될 이름이에요. 실명을 적어 주세요."),n(name,id="x:id/name",edit=true,filled=true),n("다음",id="x:id/next",tap=true))
+                return Screen(t.pkg,page+if(ad)listOf(n("",id="x:id/com_braze_inappmessage_html",tap=true),n("닫기",id="in",tap=true)) else emptyList())
+            }
+            override suspend fun tap(node:UiNode):Boolean{tapped+=node.id;if(node.id=="in")ad=false;if(node.id=="x:id/next")next=true;return true}
+            override suspend fun touch(node:UiNode)=tap(node)
+            override suspend fun fill(node:UiNode,text:String):Boolean{name=text;return true}
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun move(m:SkillMove,pkg:String)=true
+            override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=""
+        }
+        StartGuide(f,t,me=me).run();assertEquals("홍길동",name);assertEquals(listOf("in","x:id/next"),tapped)
+    }
     @Test fun `only what is required`() {
         val s=screen("x",n("전체 선택하기",tap=true),n("(필수) 카카오 개인정보 제3자 제공 동의",tap=true),n("[필수] 만 14세 이상",checked=false),n("(선택) 광고성 정보 수신",tap=true),n("[필수] 이용약관",checked=true))
         assertEquals(listOf("(필수) 카카오 개인정보 제3자 제공 동의","[필수] 만 14세 이상"),StartTalk.required(s).map{it.label})
