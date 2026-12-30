@@ -52,9 +52,12 @@ private object Pics{
 // ---- 다섯 캐릭터
 internal class Who(val name:String,val say:String,val fast:Int,val close:Int,val warm:Int)
 private val whos=listOf(Who("루","시간 없어. 나올 것부터 하자.",5,4,2),Who("피오","먼저 뛰어 봐. 막히면 내가 갈게.",4,3,3),Who("세리아","처음이어도 괜찮아. 그림부터 보자.",2,4,5),Who("모모","천천히. 뿌리부터 내리자.",1,5,5),Who("팝","크게 말해 봐! 틀려도 신나잖아.",4,2,5))
-private fun faceOf(c:Coach)=when(c.id){"exam"->0;"solve"->1;"ahead","word"->2;"concept"->3;else->4}
+internal fun faceOf(c:Coach)=when(c.id){"exam"->0;"solve"->1;"ahead","word"->2;"concept"->3;else->4}
 internal fun whoOf(c:Coach)=whos[faceOf(c)]
 @Composable internal fun WhoPic(k:Int,modifier:Modifier=Modifier){val c=LocalContext.current;remember(k){Pics.of(c,"who/$k.webp")}?.let{Image(it,whos[k].name,modifier,contentScale=ContentScale.Fit,alignment=Alignment.BottomCenter)}}
+
+/** 마을 수업의 어두운 배경 위인지. 그렇다면 가르치는 캐릭터의 번호이고, 흰 글씨를 쓴다. 아니면 -1 */
+internal val LocalNight=staticCompositionLocalOf{-1}
 
 // ---- 고르는 중인 것
 internal object Making{
@@ -70,7 +73,7 @@ internal object Making{
 internal fun courseIn(t:String,d:StoreData,month:Int=java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)+1):CourseTag?{
     val s=t.replace(" ","")
     d.courses.filter{it.level!="x"&&it.short.length>2&&it.short.replace(" ","") in s}.maxByOrNull{it.short.length}?.let{return it}
-    val m=Regex("(초|중|고)(?:등학교|등|학교|학생)?([1-6])(?:학년)?-?(?:([12])학기?)?").find(s)?:return null
+    val m=Regex("(초|중|고)(?:등)?(?:학교|학생)?([1-6])(?:학년)?-?(?:([12])학기?)?").find(s)?:return null
     val g=m.groupValues[2];val half=m.groupValues[3].ifEmpty{if(month in 3..8)"1" else "2"}
     val code=when(m.groupValues[1]){"초"->"e$g";"중"->"m$g$half";else->when(g){"1"->"hm$half";"2"->"halg";"3"->"hcal2";else->return null}}
     return d.course[code]

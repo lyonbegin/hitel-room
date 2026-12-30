@@ -44,7 +44,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     Box(Modifier.fillMaxSize().onGloballyPositioned{at.root=it.positionInRoot()}.testTag("lesson")){
         val land=lands[(vm.book.classes.indexOf(row)).coerceAtLeast(0)%lands.size];val deep=deepOf(land)
         Scenery(land,true);Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(deep.copy(alpha=.55f),deep.copy(alpha=.78f),deep.copy(alpha=.9f)))))
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(open)Modifier.alpha(0f).clearAndSetSemantics{} else Modifier),horizontalAlignment=Alignment.CenterHorizontally){Column(Modifier.widthIn(max=620.dp).fillMaxWidth()){Talk(vm,row,d,at)}}
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(open)Modifier.alpha(0f).clearAndSetSemantics{} else Modifier),horizontalAlignment=Alignment.CenterHorizontally){Column(Modifier.widthIn(max=620.dp).fillMaxWidth()){CompositionLocalProvider(LocalNight provides (row.guide?.let(::faceOf)?:3)){Talk(vm,row,d,at)}}}
         // 이 마을의 지금 모습. 자리만 바뀌고 같은 마을 화면이 계속 산다
         Box(if(open)Modifier.fillMaxSize() else Modifier.align(Alignment.TopEnd).padding(top=top+8.dp,end=12.dp).size(112.dp).onGloballyPositioned{at.nest=it.positionInRoot()+Offset(it.size.width/2f,it.size.height/2f)}){
             key(Village.turn){
@@ -95,7 +95,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         }
     }
     LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("talk"),list,contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
-        if(s.turns.isEmpty()&&!vm.busy)item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Buddy(1,120);Mo(if(row.bookId==null)"오늘은 ${d.goal}. 무엇부터 볼까?" else "안녕! 오늘은 ${d.quantity}문제를 같이 풀 거야.",18,moInk,bold=true,align=TextAlign.Center)}}
+        if(s.turns.isEmpty()&&!vm.busy)item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){WhoPic(LocalNight.current,Modifier.size(150.dp));Mo(if(row.bookId==null)"오늘은 ${d.goal}. 무엇부터 볼까?" else "안녕! 오늘은 ${d.quantity}문제를 같이 풀 거야.",18,moInk,bold=true,align=TextAlign.Center)}}
         items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else if(t.role=="user")RenderTurn(vm,s,t) else Paper{RenderTurn(vm,s,t)}}
         if(vm.busy&&s.retry!=null)item(key="retry"){if(s.retry.text==LEAD)ProblemCard(vm,s.retry) else RenderTurn(vm,s,s.retry)}
         if(s.partial.isNotBlank())item(key="partial"){if(s.partial.startsWith("root"))Paper{RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true)} else Mo(s.partial,17,moInk)}
@@ -125,7 +125,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     if(panel=="책")BookSheet(vm){panel=""}
 }
 
-@Composable private fun Paper(body:@Composable ()->Unit)=Box(Modifier.fillMaxWidth().shadow(6.dp,sheet).clip(sheet).background(Color(0xFFFFFBF2)).padding(horizontal=15.dp,vertical=12.dp)){body()}
+@Composable private fun Paper(body:@Composable ()->Unit)=Box(Modifier.fillMaxWidth().clip(sheet).background(Color(0x61000000)).border(1.dp,Color(0x33FFFFFF),sheet).padding(horizontal=15.dp,vertical=12.dp)){body()}
 /** 지금 푸는 교재의 그 부분. 누르면 교재 창이 그 자리로 열린다 */
 @Composable private fun ProblemCard(vm:TutorModel,t:Turn){
     val (book,page,line)=t.place?.split('|')?.takeIf{it.size==3}?:return

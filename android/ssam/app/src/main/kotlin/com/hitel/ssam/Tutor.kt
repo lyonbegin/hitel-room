@@ -55,21 +55,21 @@ import android.graphics.SurfaceTexture
     }
 }
 @Composable internal fun RenderTurn(vm:TutorModel,s:Session,t:Turn,stream:Boolean=false){
-    val handler=LocalUriHandler.current
+    val handler=LocalUriHandler.current;val night=LocalNight.current
     if(t.role=="user"){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-            Column(Modifier.widthIn(max=310.dp).background(Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
+            Column(Modifier.widthIn(max=310.dp).background(if(night>=0)moRust else Color(0xFFEDF6F2),RoundedCornerShape(19.dp)).padding(horizontal=15.dp,vertical=10.dp)){
                 if(t.photos.isNotEmpty())Thumbnails(vm,t.photos,false)
-                if(t.text.isNotEmpty())Text(t.text,color=ink,fontSize=16.sp,lineHeight=24.sp)
+                if(t.text.isNotEmpty())Text(t.text,color=if(night>=0)Color.White else ink,fontSize=16.sp,lineHeight=24.sp)
                 t.place?.split('|')?.takeIf{it.size==3}?.let{(id,n,at)->if(vm.reader.books.any{it.id==id})
-                    Small((n.toInt()+1).toString()+"쪽에서 물어봤어요 ›",green,Modifier.clickable{vm.openBook(BookCard(id,n.toInt()+1,vm.reader.quoteAt(id,n.toInt(),at.toInt())))}.padding(top=5.dp))}
+                    Small((n.toInt()+1).toString()+"쪽에서 물어봤어요 ›",if(night>=0)Color.White else green,Modifier.clickable{vm.openBook(BookCard(id,n.toInt()+1,vm.reader.quoteAt(id,n.toInt(),at.toInt())))}.padding(top=5.dp))}
             }
         }
     }else{
         val render=rememberOpenUIState(t.state)
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text("쌤",fontWeight=FontWeight.Bold,fontSize=14.sp,color=green)
-            IntelligentUITheme{
+            if(night<0)Text("쌤",fontWeight=FontWeight.Bold,fontSize=14.sp,color=green)
+            IntelligentUITheme(darkTheme=night>=0){
                 OpenUIView(source=t.text,isStreaming=stream,library=OpenUILibrary.IntelligentUI,
                     modifier=Modifier.fillMaxWidth(),state=render,onAction={event->
                         if(!vm.busy&&vm.session.id==s.id)when(event){
