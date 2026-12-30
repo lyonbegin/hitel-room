@@ -192,6 +192,7 @@ val f=Fake(listOf(home));var reads=0;var back=0
     @Test fun `a box to tick is not the button to go on, and an address in use is told`() {
         val s=screen("x",UiNode(++no,"동의","chk5",cls=".CheckBox",tap=true),n("[선택] 광고성 정보 수신 동의",tap=true),n("a@b.c",edit=true,filled=true,hint="이메일"),n("이미 사용중인 이메일입니다."),n("가입하기",tap=true))
         assertEquals("가입하기",StartTalk.guess(s,true,true)!!.at!!.label);assertEquals("이미 사용중인 이메일입니다.",StartTalk.taken(s))
+        assertNotNull(StartTalk.taken(screen("x",n("이미 카카오계정에 사용 중인 이메일입니다."))))
         assertNull(StartTalk.taken(screen("x",n("이미 가입하셨나요? 로그인",tap=true))))
     }
     @Test fun `an app that did not come up is opened again`()=runBlocking {

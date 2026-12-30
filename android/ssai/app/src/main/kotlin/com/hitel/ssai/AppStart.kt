@@ -179,6 +179,9 @@ object StartTalk {
         kinds.firstOrNull{it.second.containsMatchIn(own)}?.let{return if(n.secret&&it.first !in listOf(Field.PASSWORD2,Field.RRN,Field.CODE,Field.BIRTH))Field.PASSWORD else it.first}
         if(n.secret)return Field.PASSWORD
         val before=s.nodes.subList(maxOf(0,i-6),i).asReversed().filter{it.label.isNotBlank()&&!it.edit}
+        // Two tabs over one box ("email", "mobile number"): neither of them is its name.
+        val tabs=s.nodes.subList(maxOf(0,i-8),i).takeLastWhile{!it.edit}.filter{it.label.isNotBlank()&&it.label.length<12}.mapNotNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}?.first}
+        if(Field.EMAIL in tabs&&Field.PHONE in tabs)return Field.OTHER
         before.take(2).firstNotNullOfOrNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}}?.let{return it.first}
         // Some apps draw the name of the box after it, over the box.
         s.nodes.drop(i+1).take(2).takeWhile{!it.edit&&!it.tap}.firstNotNullOfOrNull{b->kinds.firstOrNull{it.second.containsMatchIn(b.label)}}?.let{return it.first}
@@ -224,6 +227,18 @@ object StartTalk {
         if(all.map{it.first}.distinct().size<3)return null
         return (all.firstOrNull{it.first==me.carrier}?.second?:s.nodes.firstOrNull{"알뜰폰" in me.carrier&&it.tap&&Regex("알뜰폰( ?\\(?MVNO\\)?)?").matches(it.head)})?.takeIf{it.checked!=true}
     }
+    /** A closed list on a form that shows another company, or none yet. Left alone, the check fails: the first company is there from the start. */
+    fun otherCarrier(s:Screen,me:MyInfo):UiNode? {
+        if(me.carrier.isEmpty()||s.nodes.none{it.edit&&field(s,it) in listOf(Field.PHONE,Field.NAME)})return null
+        val open=s.nodes.filter{!it.edit&&it.tap&&it.checked==null&&it.head.length<16}
+        val shown=open.filter{n->MyInfo.carriers.any{squash(it)==squash(n.head)}}
+        if(shown.size>1)return null
+        return shown.singleOrNull()?.takeIf{MyInfo.carrier(it.head)!=me.carrier}?:if(shown.isEmpty())open.firstOrNull{company.matches(it.head.trim())} else null
+    }
+    private val company=words("(이동)?통신사( ?(를|을))?( ?선택(하기|해 ?주세요|하세요)?)?")
+    private val refused=Regex("(정보|이름|명의|번호|생년월일).{0,12}(일치하지 ?않|다릅니다|맞지 ?않)|do(es)? not match",RegexOption.IGNORE_CASE)
+    /** The check of who the owner is did not go through. */
+    fun refused(s:Screen):String? = s.nodes.firstOrNull{!it.edit&&it.label.length<120&&refused.containsMatchIn(it.label)&&"비밀번호" !in it.label}?.label
     private val man=words("남|남자|남성|male|man");private val woman=words("여|여자|여성|female|woman")
     /** What to press, and the other one. */
     fun sex(s:Screen,me:MyInfo):Pair<UiNode,UiNode>? {
@@ -241,7 +256,7 @@ object StartTalk {
         val about=s.nodes.any{Regex("인증 ?번호|인증 ?코드|verification|code",RegexOption.IGNORE_CASE).containsMatchIn(it.label)}
         return when{about&&loose.size==size&&size>1->loose;own.isNotEmpty()->own.take(1);about&&loose.size==1->loose;else->emptyList()}
     }
-    private val taken=Regex("이미 ?(사용 ?중|사용되|가입된|가입되어|등록된|등록되어|존재)|already (in use|registered|exists|taken)",RegexOption.IGNORE_CASE)
+    private val taken=Regex("이미 ?[가-힣A-Za-z ]{0,16}?(사용 ?중|사용되|가입된|가입되어|등록된|등록되어|존재)|already (in use|registered|exists|taken)",RegexOption.IGNORE_CASE)
     /** What the app says when an address or a number belongs to an account already. */
     fun taken(s:Screen):String? = s.nodes.firstOrNull{!it.edit&&it.label.length<80&&'?' !in it.label&&taken.containsMatchIn(it.label)}?.label
     // A box to tick is never the button to go on with, whatever it says.
@@ -274,6 +289,9 @@ object StartTalk {
         if(boxes.any{it.second==Field.PHONE}&&boxes.none{it.second==Field.CODE})button(s,send).firstOrNull()?.let{return Step("번호 받기","wait",t("‘"+it.head+"’을(를) 누르면 문자로 숫자가 와요.","Press “"+it.head+"” to get the code by text."),it)}
         if(boxes.isNotEmpty()||agree!=null||s.nodes.any{it.checked!=null&&all.containsMatchIn(it.label)})
             return if(go!=null)Step("단추 "+go.head,"wait",t("다 됐으면 ‘"+go.head+"’을 누르세요.","When it is all filled in, press “"+go.head+"”."),go) else null
+        // Kakao says first what the app wants to know; the consent comes on the page after it.
+        if(s.app=="com.kakao.talk"&&s.nodes.none{it.checked!=null}&&s.nodes.any{Regex("추가 ?정보|본인 ?(확인|인증)").containsMatchIn(it.label)})
+            button(s,words("계속하기|계속")).singleOrNull()?.let{return Step("이어 가기","wait",t("‘"+it.head+"’를 누르면 다음으로 가요.","Press “"+it.head+"” to go on."),it)}
         button(s,later).firstOrNull()?.let{return Step("건너뛰기 "+it.head,"wait",t("지금 안 해도 되는 화면이에요. ‘"+it.head+"’를 누르면 넘어가요.","This can be left for later. Press “"+it.head+"”."),it)}
         return null
     }
@@ -365,6 +383,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
     /** "Agree to all" buttons that have been dealt with, also when the page around them changes. */
     private val settled=HashSet<String>()
     private val warned=HashSet<String>()
+    /** The check failed with what is on the form: it is not sent again until something is different. Five failures lock it. */
+    private var failed=false
     /** Buttons that only lead to the next step; the last one, which signs up, is the owner's. */
     private val goOn=Regex("단추 (다음|(입력|인증) ?완료|인증 ?확인|next)",RegexOption.IGNORE_CASE)
     /** Everything typed on this screen is what the owner has confirmed, or the code that came. */
@@ -398,7 +418,9 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         val form=StartTalk.shape(s);val done=mutableListOf<String>()
         var open=""
         // Before anything is typed: the keyboard moves everything about.
-        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it))done+=t("통신사","phone company") else open=it.head}}
+        StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")){if(press(it)){failed=false;done+=t("통신사","phone company")} else open=it.head}}
+        if(done.isEmpty())StartTalk.otherCarrier(s,me)?.let{if(tried.count{k->k.endsWith(" company")}<4&&tried.add("$form company")){
+            trail+="통신사 목록 열기";stage.tell(t("통신사를 ‘"+me.carrier+"’(으)로 바꿀게요.","I will change the phone company to "+me.carrier+"."),it);stage.pause(700);press(it);stage.pause(900);return true}}
         StartTalk.sex(s,me)?.let{(it,other)->if(tried.add("sex "+it.id+it.head)){
             val ok=if(!stage.same(it,other))press(it) else if(!table.stacked)false else if(it.n<other.n)stage.beside(it) else stage.touch(it)
             if(ok){done+=t("성별","sex")+" ‘"+it.head+"’";stage.pause(400)} else open=it.head
@@ -423,6 +445,8 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
         val start=stage.now();var step="";var shape=0;var calm=0;var said=0L;var changed=start;var since=start
         var entered=false;var enteredAt=0L;var entries=0;var went=false;var lost=0L;var woken=0;var seen=false;var acted=-60_000L;var reopened=0;var agreed=setOf<Int>();var own=setOf<String>();val pressed=HashMap<String,Int>()
         var hint:StartHint?=null;var hinted=0;var frame:Int?=null
+        // Nothing is sent off while the wrong company is chosen, or after it was turned down.
+        fun ready(s:Screen)=!failed&&(me==null||StartTalk.otherCarrier(s,me)==null)
         suspend fun tell(name:String,words:String,at:UiNode?){
             val now=stage.now()
             if(name!=step){step=name;said=now;trail+=name;stage.tell(words,at);frame=at?.n}
@@ -524,7 +548,7 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                         if(yes==true){pressed[scene.name]=1;if(!terms)stage.tap(at);stage.pause(1200);step=""} else own=own+scene.name
                         changed=stage.now()
                     }
-                    on?.at!=null&&goOn.matches(on.name)&&own(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
+                    on?.at!=null&&goOn.matches(on.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
                         pressed[scene.name+" 다음"]=1;trail+=scene.name+" 다음";step="";frame=null
                         stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);stage.pause(1100);press(on.at!!);acted=stage.now();changed=stage.now();stage.pause(900)
                     }
@@ -535,6 +559,11 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     else->tell(scene.name,say,at?:left?.firstOrNull())
                 }
                 stage.pause(400);continue
+            }
+            StartTalk.refused(s)?.takeIf{it !in warned&&now-since>900}?.let{
+                warned+=it;failed=true;trail+="본인확인 안 맞음"
+                stage.tell(t("적은 내용이 통신사에 있는 것과 다르대요. 이름, 생년월일, 통신사, 번호를 봐 주세요. 틀린 것을 고친 다음 직접 눌러 주세요.","What is written is not what the phone company has. Check the name, date of birth, company and number, correct it, then press the button yourself."),s.nodes.lastOrNull{it.tap&&it.head.trim()=="확인"})
+                stage.pause(9000);step="";changed=stage.now()
             }
             StartTalk.taken(s)?.takeIf{it !in warned&&now-since>900}?.let{
                 warned+=it;trail+="이미 가입됨"
@@ -551,10 +580,10 @@ class StartGuide(private val stage:StartStage,private val table:StartTable,priva
                     if(yes==true){stage.pause(700);step="";agreed=agreed+StartTalk.shape(stage.screen())} else tell("약관 직접",g.other,null)
                 }
                 // Nothing is decided here: something that can be left for later, or a code sent to the owner's own confirmed number.
-                else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||goOn.matches(g.name)&&own(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&me!=null&&me.phone.isNotEmpty()&&
+                else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name=="이어 가기"||goOn.matches(g.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&ready(s)&&me!=null&&me.phone.isNotEmpty()&&
                         s.nodes.any{it.edit&&StartTalk.field(s,it)==StartTalk.Field.PHONE&&it.label.filter(Char::isDigit)==me.phone})){
                     pressed[g.name+form]=1;trail+=g.name;step="";frame=null
-                    stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
+                    stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name=="이어 가기")t("다음으로 갈게요.","I will go on.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
                     stage.pause(1100);press(g.at);acted=stage.now();changed=stage.now();stage.pause(900)
                 }
                 // Somebody is still typing: the next thing is said when the hands are still.

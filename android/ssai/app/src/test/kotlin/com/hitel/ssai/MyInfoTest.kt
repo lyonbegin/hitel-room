@@ -71,6 +71,29 @@ class MyInfoTest {
         val form=arrayOf(n("이름",edit=true,hint="이름"),n("남자",tap=true),n("여자",tap=true))
         assertEquals("남자",StartTalk.sex(s(*form),me)!!.first.label);assertEquals("여자",StartTalk.sex(s(*form),me.copy(back="4"))!!.first.label);assertNull(StartTalk.sex(s(n("남자",tap=true),n("여자",tap=true)),me))
     }
+    @Test fun `a closed list with the wrong company is opened before the code is asked for`()=runBlocking {
+        val t=StartTable("앱","x",scenes=listOf(StartScene("홈",listOf(StartKey(labels=listOf("내 홈"))),"done")))
+        val mine=me.copy(carrier="KT");var clock=0L;var shown="SKT";var list=false;var sent=0;val put=HashMap<String,String>()
+        fun box(k:String,id:String)=UiNode(k.hashCode(),put[k]?:"",id,tap=true,edit=true,hint=k,filled=k in put)
+        val stage=object:StartStage {
+            override suspend fun screen()=if(clock>120_000)Screen("x",listOf(UiNode(1,"내 홈"))) else if(list)Screen("com.kakao.talk",MyInfo.carriers.mapIndexed{i,c->UiNode(i,c,"android:id/text1",tap=true,checked=c==shown)})
+                else if(sent>0&&clock<60_000)Screen("com.kakao.talk",listOf(UiNode(1,"사용자 정보가 일치하지 않습니다. 입력 정보를 다시 확인해 주세요. (1/5)"),UiNode(2,"확인",tap=true)))
+                else Screen("com.kakao.talk",listOf(box("이름","tfName"),UiNode(5,shown,"selectNation",tap=true),box("휴대폰 번호","tfPhone"),UiNode(9,if(sent>0)"인증 요청" else "인증요청",tap=true)))
+            private fun hit(n:UiNode):Boolean{if(n.id=="selectNation")list=true else if(list){shown=n.label;list=false} else if("요청" in n.label)sent++;return true}
+            override suspend fun tap(node:UiNode)=hit(node);override suspend fun touch(node:UiNode)=hit(node)
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun choose(words:String,no:String,yes:String,at:UiNode?):Boolean?=null
+            override suspend fun away(words:String,back:String){};override suspend fun move(m:SkillMove,pkg:String)=true
+            override suspend fun fill(node:UiNode,text:String):Boolean{put[node.hint]=text;return true}
+            override fun blocked()="";override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock
+        }
+        val r=StartGuide(stage,t,me=mine).run()
+        assertEquals("KT",shown);assertEquals(r.trail.toString(),1,sent);assertTrue(r.trail.indexOf("통신사 목록 열기") in 0 until r.trail.indexOf("번호 받기"));assertTrue("본인확인 안 맞음" in r.trail)
+    }
+    @Test fun `two tabs are not the name of the box under them`() {
+        assertEquals(listOf(null),known(n("이메일"),n("",tap=true),n("휴대폰번호"),n("휴대폰번호"),n("",edit=true)))
+        assertEquals(listOf("a.b@c.kr","01012345678"),known(n("이메일"),n("",edit=true),n("휴대폰번호"),n("",edit=true)))
+    }
     @Test fun `the code is found in a message`() {
         assertEquals("482913",CodeTalk.code("[알바몬] 인증번호 [482913]를 입력해 주세요."));assertEquals("0417",CodeTalk.code("[Web발신] 캐치테이블 인증번호는 0417 입니다. 문의 1588-1234"))
         assertEquals("553201",CodeTalk.code("[카카오] 인증번호: 553201 타인에게 알려주지 마세요 2026"))
