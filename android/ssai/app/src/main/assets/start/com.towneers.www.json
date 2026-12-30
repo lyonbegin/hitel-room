@@ -22,6 +22,55 @@
    "all": true
   },
   {
+   "name": "나라 목록",
+   "marks": [
+    {
+     "labels": [
+      "🇰🇷 대한민국",
+      "대한민국"
+     ]
+    },
+    {
+     "labels": [
+      "🇨🇦 캐나다",
+      "캐나다"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "대한민국을 고를게요.",
+   "en": "I will choose Korea.",
+   "key": {
+    "labels": [
+     "🇰🇷 대한민국",
+     "대한민국"
+    ]
+   },
+   "all": true
+  },
+  {
+   "name": "다른 나라",
+   "marks": [
+    {
+     "labels": [
+      "🇨🇦 CA",
+      "🇺🇸 US",
+      "🇯🇵 JP"
+     ]
+    }
+   ],
+   "go": "tap",
+   "say": "당근이 다른 나라로 되어 있어서 대한민국으로 바꿀게요.",
+   "en": "Karrot is set to another country. I will change it to Korea.",
+   "key": {
+    "labels": [
+     "🇨🇦 CA",
+     "🇺🇸 US",
+     "🇯🇵 JP"
+    ]
+   }
+  },
+  {
    "name": "처음 화면",
    "marks": [
     {
