@@ -1,0 +1,136 @@
+package com.hitel.ssai.biz
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.hitel.ssai.*
+import kotlinx.coroutines.launch
+
+@Composable internal fun BizScreen(nav:Navigation){
+    val context=LocalContext.current
+    val catalogResult=remember{runCatching{BizCatalog.read(context)}}
+    val catalog=catalogResult.getOrNull()
+    if(catalog==null){Page("비즈",nav){Hint("업무 목록을 불러오지 못했습니다.")};return}
+    val database=remember{BizDatabase(context)}
+    DisposableEffect(database){onDispose{database.close()}}
+    var error by remember{mutableStateOf("")}
+    var records by remember{mutableStateOf(runCatching{database.all()}.getOrElse{error="업무 기록을 열 수 없습니다.";emptyList()})}
+    var category by rememberSaveable{mutableStateOf("")}
+    var query by rememberSaveable{mutableStateOf("")}
+    var selected by rememberSaveable{mutableStateOf("")}
+    val record=records.firstOrNull{it.id==selected}
+    Page("비즈",nav){
+        if(error.isNotBlank())Hint(error)
+        if(record!=null){
+            key(record.id){BizCaseScreen(catalog,record,save={next->
+                runCatching{database.save(next)}.onSuccess{saved->records=listOf(saved)+records.filter{it.id!=saved.id};error=""}
+                    .onFailure{error="저장하지 못했습니다. 기기 저장 상태를 확인해 주세요."}
+            },close={selected=""},remove={
+                runCatching{database.remove(record.id)}.onSuccess{records=records.filter{it.id!=record.id};selected="";error=""}
+                    .onFailure{error="삭제에 실패했습니다."}
+            })}
+        }else{
+            Label("사업 운영",24f,800)
+            Hint("고객 응대 크루와 별도로 사업주님의 서류와 운영 업무를 준비합니다.")
+            if(records.isNotEmpty()){
+                Section("진행 중인 업무")
+                records.take(20).forEach{item->RowItem(item.title,catalog.task(item.taskId).domain+" · 작성 중"){selected=item.id}}
+            }
+            Section("전문 업무")
+            Input("업무 검색",query,{query=it},placeholder="부가세, 채용 공고, 안전점검")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Pill("전체",category==""){category=""}
+                catalog.tasks.map{it.domain}.distinct().forEach{d->Pill(d,category==d){category=d}}
+            }
+            val found=catalog.tasks.filter{(category.isEmpty()||it.domain==category)&&
+                (query.isBlank()||listOf(it.name,it.domain,it.variant).any{s->s.contains(query.trim(),true)})}
+            Label("${found.size}개 업무",13f,600,Muted)
+            if(found.isEmpty())Hint("다른 검색어를 입력해 주세요.")
+            else found.forEach{task->
+                RowItem(task.name,task.domain+" · "+task.variant){
+                    runCatching{database.create(task)}.onSuccess{created->records=listOf(created)+records;selected=created.id;error=""}
+                        .onFailure{error="업무를 생성하지 못했습니다."}
+                }
+            }
+        }
+    }
+}
+@Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,save:(BizRecord)->Unit,close:()->Unit,remove:()->Unit){
+    val context=LocalContext.current
+    val task=catalog.task(record.taskId)
+    val scope=rememberCoroutineScope()
+    var values by remember(record.id){mutableStateOf(record.values)}
+    var draft by remember(record.id){mutableStateOf(record.draft)}
+    var question by rememberSaveable(record.id){mutableStateOf("")}
+    var answer by remember(record.id){mutableStateOf("")}
+    var model by rememberSaveable(record.id){mutableStateOf("gpt-4.1-mini")}
+    var busy by remember{mutableStateOf(false)}
+    var notice by remember{mutableStateOf("")}
+    var confirmSend by remember{mutableStateOf(false)}
+    var confirmRemove by remember{mutableStateOf(false)}
+    fun snapshot()=record.copy(values=values,draft=draft)
+    val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
+        if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
+            ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
+    }
+    Secondary("업무 목록",enabled=!busy){save(snapshot());close()}
+    Label(task.name,23f,800)
+    Badge("서류 준비 단계")
+    Hint("외부 신고·접수·결제는 아직 연결되지 않았습니다. 아래 자료는 조사 자료이며 현행 법정 요건 확인이 필요합니다.")
+    Section("준비할 자료")
+    task.inputs.forEach{field->
+        Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
+    }
+    Primary("기기 안에 기록 저장",!busy){save(snapshot())}
+    Section("업무 절차")
+    Hint(task.workflow)
+    Section("작성할 서류")
+    Hint(task.output)
+    Section("AI에게 맡기기")
+    Hint("아래 요청과 입력한 자료가 OpenAI API로 전송됩니다. 주민번호, 계좌번호, 고객·근로자 개인정보, 비밀키는 입력하지 마세요.")
+    Input("모델",model,{if(!busy)model=it.take(80)})
+    Input("AI에게 요청",question,{question=it.take(3000)},multi=true,placeholder="준비 자료를 확인하고 서류 초안을 작성해 주세요.")
+    Primary(if(busy)"AI 처리 중…" else "AI에게 요청",!busy&&question.isNotBlank()){confirmSend=true}
+    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 자료와 이번 요청을 API에 보냅니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
+        val current=snapshot();val sent=question;val chosen=model
+        busy=true;notice="";answer=""
+        scope.launch{
+            try{answer=BizResponses(context).ask(task,current,catalog,sent,chosen);question=""}
+            catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(e:Exception){notice=e.message?.takeIf{it.startsWith("AI 요청 실패")||it.contains("연결 설정")||it.contains("모델 이름")}?: "AI 응답을 받지 못했습니다. 연결을 확인해 주세요."}
+            finally{busy=false}
+        }
+    }
+    if(answer.isNotBlank()){
+        CardBlock{SelectionContainer{Text(answer)}}
+        Secondary("응답을 초안으로 사용",!busy){draft="[AI 생성 검토용 초안 — 공식 서류/접수증 아님]\n"+answer;save(snapshot())}
+    }
+    Section("검토용 문서")
+    Secondary("입력 자료로 준비 문서 만들기",!busy){draft=BizTools.draft(task,snapshot());save(snapshot())}
+    if(draft.isNotBlank()){
+        Input("문서 초안",draft,{if(!busy)draft=it.take(30000)},multi=true)
+        Primary("초안 저장",!busy){save(snapshot())}
+        Secondary("텍스트 파일 내보내기",!busy){save(snapshot());export.launch(task.id+"_검토용.txt")}
+    }
+    if(notice.isNotBlank())Hint(notice)
+    Section("확인해야 할 조건")
+    Hint(task.guard)
+    Hint("종결 증빙: "+task.closure_evidence)
+    Hint("공식 처리 경로 후보: "+task.path)
+    if(task.source_refs.isNotBlank())Hint("조사 근거 ID: "+task.source_refs)
+    var showTools by remember{mutableStateOf(false)}
+    Secondary(if(showTools)"도구 목록 닫기" else "AI 도구 확인",!busy){showTools=!showTools}
+    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented)"준비 단계" else "미연동"))}
+    Secondary("업무 기록 삭제",!busy){confirmRemove=true}
+    if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록과 초안을 삭제합니다.",{confirmRemove=false},remove)
+}
