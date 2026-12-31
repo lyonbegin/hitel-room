@@ -21,8 +21,15 @@ f = Svg([Polygon("10,90 190,90 150,20", null, "ink", 1.5)], "0 0 200 100", "삼�
         assertEquals("세 변의 길이가 5, 6, 7인 삼각형 [그림: 변 5, 6, 7]",said);assertEquals(drawn.substringAfter("[화면]\n"),screen);assertEquals(screen,mathView(screen))
         val x=Sheets.read(raw)!!.map{it.copy(text=said,screen=screen)};assertEquals(x,Sheets.read(Sheets.write(x)))
         assertNull(Sheets.screen("[글]\n글만 왔다"))
-        // 중간에 끊긴 화면은 쓰지 않는다
-        assertNull(Sheets.screen(drawn.dropLast(12)))
+    }
+    @Test fun theScreenIsReadInAnyOrder(){
+        val code=drawn.substringAfter("[화면]\n")
+        assertEquals("세 변 삼각형" to code,Sheets.screen("$code\n[글]\n세 변 삼각형"))
+        assertEquals("세 변 삼각형" to code,Sheets.screen("```\n$code\n```\n**[글]**\n세 변 삼각형\n"))
+        // 글을 빠뜨리면 화면에 적힌 글을 모은다
+        val (said,screen)=Sheets.screen(code)!!;assertEquals(code,screen);assertTrue("세 변의 길이가" in said&&"삼각형" in said&&"0 0 200" !in said)
+        // 목록으로 끝나는 화면도 버리지 않는다
+        assertNotNull(Sheets.screen("root = Col(rows)\nrows = [Text(\"① 2/9\")]"))
     }
     @Test fun problemsFindTheirPlaceOnThePage(){
         val x=Sheets.read(raw)!!
