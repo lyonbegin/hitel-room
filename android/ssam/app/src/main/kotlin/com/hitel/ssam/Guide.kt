@@ -5,18 +5,18 @@ import android.content.Context
 import com.google.gson.*
 import kotlinx.coroutines.*
 
-data class Fork(val kind:String="",val `when`:String="",val button:String="",val say:String="")
-data class Beat(val ask:String="",val see:String="",val ways:List<Fork> = emptyList(),val screen:String="")
+data class GuideWay(val kind:String="",val `when`:String="",val button:String="",val say:String="")
+data class GuideScene(val ask:String="",val see:String="",val ways:List<GuideWay> = emptyList(),val screen:String="")
 
 object Guide {
     private val head=Regex("(?m)^\\s*\\[장면[^\\]\\n]*]\\s*$")
     private val split=Regex("(?m)^\\s*\\[화면]\\s*$")
     /** AI가 보낸 수업을 장면으로 나눈다. 하나라도 읽지 못하면 null */
-    fun read(raw:String):List<Beat>?{
+    fun read(raw:String):List<GuideScene>?{
         val parts=raw.replace(Regex("(?m)^\\s*```.*$"),"").split(head).drop(1)
         val out=parts.map{p->
             val two=p.split(split);if(two.size!=2)return null
-            val s=runCatching{json.fromJson(two[0].trim(),Beat::class.java)}.getOrNull()?:return null
+            val s=runCatching{json.fromJson(two[0].trim(),GuideScene::class.java)}.getOrNull()?:return null
             val screen=two[1].trim().lines().filterNot{it.trim().startsWith("SSAM_")}.joinToString("\n")
             if(!screen.startsWith("root")||runCatching{s.ask.isNotBlank()&&s.ways.any{it.kind=="맞음"}}.getOrDefault(false).not())return null
             s.copy(screen=screen)
@@ -25,17 +25,17 @@ object Guide {
     }
     private fun bare(t:String)=t.filter{it.isLetterOrDigit()||it in '①'..'⑨'||it=='-'}
     /** 누른 단추처럼 글이 똑같으면 Gemma에게 묻지 않는다 */
-    fun pressed(s:Beat,said:String)=s.ways.indexOfFirst{it.button.isNotBlank()&&bare(it.button)==bare(said)}
-    fun question(s:Beat,said:String)="그림에 보이는 것: ${s.see}\n쌤의 질문: ${s.ask}\n갈래:\n"+
+    fun pressed(s:GuideScene,said:String)=s.ways.indexOfFirst{it.button.isNotBlank()&&bare(it.button)==bare(said)}
+    fun question(s:GuideScene,said:String)="그림에 보이는 것: ${s.see}\n쌤의 질문: ${s.ask}\n갈래:\n"+
         s.ways.mapIndexed{i,w->"${i+1}. [${w.kind}] ${w.`when`}"}.joinToString("\n")+"\n\n학생의 말: \"${said.take(200)}\"\n번호:"
-    fun picked(answer:String,s:Beat)=Regex("\\d+").find(answer)?.value?.toIntOrNull()?.minus(1)?.takeIf{it in s.ways.indices}
+    fun picked(answer:String,s:GuideScene)=Regex("\\d+").find(answer)?.value?.toIntOrNull()?.minus(1)?.takeIf{it in s.ways.indices}
     private fun tagged(key:String,scene:Int)="GUIDE $key $scene"
     /** 이 문제에서 지금 학생이 보고 있는 장면. 아직 시작하지 않았으면 null */
     fun at(turns:List<Turn>,key:String)=turns.lastOrNull{it.role=="assistant"&&it.hidden.startsWith("GUIDE $key ")}?.hidden?.substringAfterLast(' ')?.toIntOrNull()
     private fun with(screen:String,say:String)=if(say.isBlank())screen else screen.replaceFirst(Regex("root\\s*=\\s*Col\\(\\s*\\["),Regex.escapeReplacement("root = Col([Text("+json.toJson(say)+", \"md\", \"info\"), "))
-    fun open(scenes:List<Beat>,key:String)=Output(scenes[0].screen,null,hidden=tagged(key,0))
+    fun open(scenes:List<GuideScene>,key:String)=Output(scenes[0].screen,null,hidden=tagged(key,0))
     /** 고른 갈래대로: 맞으면 다음 장면, 아니면 그 자리에서 한마디. 마지막 장면의 보기는 앱이 채점한다 */
-    fun move(scenes:List<Beat>,key:String,now:Int,way:Int,said:String):Output{
+    fun move(scenes:List<GuideScene>,key:String,now:Int,way:Int,said:String):Output{
         val s=scenes[now.coerceIn(scenes.indices)];val w=s.ways[way];val pass=w.kind=="맞음"||w.kind=="앞질러"
         if(now==scenes.lastIndex&&w.kind!="모름"&&w.kind!="딴말")return Output(asUi("확인해 볼게."),Receipt("waiting",answer=w.button.ifBlank{said}),hidden=tagged(key,now))
         return if(pass)Output(with(scenes[now+1].screen,w.say),null,hidden=tagged(key,now+1))
@@ -44,7 +44,7 @@ object Guide {
 }
 
 /** 이 문제의 수업을 대화의 AI 자리에 끼운다. 첫 장면은 바로, 그 뒤는 단추 또는 Gemma가 고른 갈래로 */
-class GuideTutor(private val app:Context,private val scenes:List<Beat>,private val key:String,private val now:Int?,private val said:String):TutorBackend{
+class GuideTutor(private val app:Context,private val scenes:List<GuideScene>,private val key:String,private val now:Int?,private val said:String):TutorBackend{
     @Volatile private var job:Job?=null
     override fun cancel(){job?.cancel()}
     override fun respond(query:Request,emit:(String)->Unit):Output{
