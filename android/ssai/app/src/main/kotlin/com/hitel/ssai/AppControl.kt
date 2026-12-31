@@ -701,7 +701,7 @@ object AppCenter {
         val lack=t.with.takeIf{it.isNotBlank()&&r.status!="됨"&&!InstalledApps.has(app,InstalledApps.usual(it))}.orEmpty()
         log.put("지나온 화면",r.trail);log.put("OpenAI에 돌려준 값",r);log.end(r.status,r.at,if(r.status=="됨")"" else r.text)
         CallAccessibilityService.live()?.let{back(it,"chat",chatId)}
-        if(r.status=="됨"&&r.trail.any{("아이디" in it||"비밀번호" in it)&&("만듦" in it||"씀" in it)})SignIds.done(app,t.pkg)
+        if(r.status=="됨"&&r.trail.any{it=="가입 완료 화면"||("아이디" in it||"비밀번호" in it)&&("만듦" in it||"씀" in it)})SignIds.done(app,t.pkg)
         r.copy(first=lack)
     }
     /** Changes the password in the app itself. The new one is kept beside the old one until the app says that it took it. */

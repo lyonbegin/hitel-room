@@ -19,6 +19,15 @@
    ]
   }
  ],
+ "look": [
+  {
+   "go": "tap",
+   "words": [
+    "main_navigation_my_baemin",
+    "bottom_tab_my_baemin_description"
+   ]
+  }
+ ],
  "scenes": [
   {
    "name": "처음 약관",

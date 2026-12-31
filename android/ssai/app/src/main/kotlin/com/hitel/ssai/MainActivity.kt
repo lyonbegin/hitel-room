@@ -81,7 +81,7 @@ class MainActivity:ComponentActivity(){
     override fun onResume(){super.onResume();Desk.hello(this)}
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);request(intent)}
     private fun request(intent:Intent?){
-        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","work","works","start","receive","permissions","recording","models","skills","learn","face","notices")}?:return
+        val page=intent?.getStringExtra("page")?.takeIf{it in listOf("chat","record","work","works","start","receive","permissions","recording","models","skills","learn","face","notices","myInfo")}?:return
         requested=Destination(page,intent.getStringExtra("id").orEmpty())
     }
 }

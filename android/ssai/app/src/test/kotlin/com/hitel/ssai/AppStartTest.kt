@@ -322,8 +322,8 @@ val f=Fake(listOf(home));var reads=0;var back=0
         override suspend fun touch(node:UiNode)=tap(node)
         override suspend fun fill(node:UiNode,text:String):Boolean{typed+=text;return true}
         override suspend fun tell(words:String,at:UiNode?,loud:Boolean){told+=words}
-        var looks=0
-        override suspend fun move(m:SkillMove,pkg:String):Boolean{if(m.id=="slideMenuView")looks++;return true}
+        var looks=0;var moves=0
+        override suspend fun move(m:SkillMove,pkg:String):Boolean{moves++;if(m.id=="slideMenuView")looks++;return true}
         override fun keepId(pkg:String,name:String,id:String){kept+=id}
         val passes=mutableListOf<String>();var safe=true
         override fun keepPass(pkg:String,name:String,id:String,pass:String):Boolean{if(safe)passes+=pass;return safe}
@@ -389,6 +389,31 @@ val f=Fake(listOf(home));var reads=0;var back=0
         fun run(words:String)=Pages{when{"다음" in it.tapped->if(it.looks>0)screen(naver,n(words),n("홈",tap=true),n("클립",tap=true)) else screen(naver,n("홈",tap=true),n("클립",tap=true));else->idPage("khn97111")}}
         val a=run("khn97111");assertEquals("됨",StartGuide(a,table("네이버"),me=sure).run().status)
         val b=run("로그인하세요");assertEquals("확인 안 됨",StartGuide(b,table("네이버"),me=sure).run().status)
+    }
+    @Test fun `the welcome page is finished and the name in the app is the proof`()=runBlocking {
+        val sure=sure.copy(email="hong@example.com")
+        val t=table("쿠팡");val p=t.pkg
+        val form=screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),n("이메일",edit=true,hint="이메일"),n("다음",tap=true))
+        val full=screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),n(sure.email,edit=true,filled=true,hint="이메일"),n("다음",tap=true))
+        val hello=screen(p,n("회원가입 완료"),n("쿠팡 회원이 되신 것을 환영합니다!"),n("‘마이쿠팡 > 내정보관리’에서 비밀번호를 설정할 수 있습니다."),n("회원가입 완료",tap=true))
+        val offer=screen(p,n("7일간 보지 않기",tap=true),n("고객님의 와우 가입 혜택"),n("1개월 무료"),n("7,890원"),n("멤버십 이용권"),n("가입 다음 달부터 적용 가능"),n("혜택만 받아도 이득"),n("혜택받고 시작 및 결제하기",tap=true),n("안 받고 나가기",tap=true),n("월 7,890원 결제에 동의합니다."))
+        val my=screen(p,n("홍*동"),n("쿠페이 머니"),n("0원"))
+        val f=Pages{when{"안 받고 나가기" in it.tapped->my;"회원가입 완료" in it.tapped->offer;"다음" in it.tapped->hello;it.typed.isEmpty()->form;else->full}}
+        val r=StartGuide(f,t,me=sure).run()
+        assertEquals("됨",r.status);assertEquals("로그인됨",r.at);assertEquals(listOf("다음","회원가입 완료","안 받고 나가기"),f.tapped);assertEquals(listOf(sure.email),f.kept)
+        assertFalse(f.tapped.any{"결제" in it})
+        // A greeting before anything was typed is no proof of an account.
+        assertNull(StartTalk.welcome(screen(p,n("쿠팡에 오신 것을 환영합니다"),n("시작하기",tap=true))))
+        assertFalse(StartTalk.mine(screen(p,n("홍길동",edit=true,filled=true)),sure,""))
+    }
+    @Test fun `the word of the ai is not enough`()=runBlocking {
+        val sure=sure.copy(email="hong@example.com")
+        val t=table("쿠팡");val p=t.pkg;var went=false
+        val f=Pages{when{it.typed.isEmpty()->screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),n("이메일",edit=true,hint="이메일"),n("다음",tap=true))
+            "다음" !in it.tapped->screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),n(sure.email,edit=true,filled=true,hint="이메일"),n("다음",tap=true))
+            it.moves>1->screen(p,n("주문목록",tap=true),n("쿠페이"));else->screen(p,n("반가워요"),n("이제 쇼핑해 보세요"),n("둘러보기",tap=true))}}
+        val r=StartGuide(f,t,helper={_,_->went=true;StartHint("다 됐어요.",done=true)},me=sure).run()
+        assertTrue(went);assertEquals("됨",r.status);assertEquals("로그인됨",r.at);assertTrue("로그인 확인하러" in r.trail)
     }
     @Test fun `the sex is chosen on a sheet of its own`(){
         val s=screen(naver,n("성별을 선택해 주세요"),n("남성",tap=true),n("여성",tap=true),n("선택안함",tap=true))

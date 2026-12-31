@@ -351,6 +351,20 @@ object StartTalk {
         return if(twice||s.nodes.any{!it.edit&&it.label.length<200&&asksFor.containsMatchIn(it.label)&&(Regex("비밀번호|영문|특수|문자|password",RegexOption.IGNORE_CASE).containsMatchIn(it.label))})b else emptyList()
     }
     val passSpent=Regex("사용할 ?수 ?없는 ?비밀번호|안전도 ?:? ?(위험|낮음)|password.{0,10}(too weak|not allowed)",RegexOption.IGNORE_CASE)
+    private val joined=Regex("회원이? ?되신|회원 ?가입(이|을)? ?(완료|축하|환영|되었|됐)|가입(이|을)? ?(완료되|완료했|축하|환영)|account (has been |was )?created|welcome aboard",RegexOption.IGNORE_CASE)
+    private val finish=words("(회원 ?)?가입 ?완료|완료|확인|닫기|시작하기|.{1,8} ?시작하기|(홈|메인)(으로)?.{0,6}|done|ok|start|get started")
+    /** The page that says the account is there, and its last button. */
+    fun welcome(s:Screen):UiNode? {
+        if(s.nodes.any{it.edit}||terms(s)||pays(s)||s.nodes.none{it.label.length<80&&joined.containsMatchIn(it.label)&&!it.tap})return null
+        return s.nodes.lastOrNull{it.tap&&!it.edit&&it.checked==null&&finish.matches(it.head.trim())}
+    }
+    fun ends(n:UiNode)=finish.matches(n.head.trim())
+    /** The owner's own name, ID or address on the app's pages: whoever sees that is logged in. */
+    fun mine(s:Screen,me:MyInfo?,id:String):Boolean {
+        val n=me?.name.orEmpty();val hidden=if(n.length>1&&n.all{it in '가'..'힣'})Regex(Regex.escape(n.take(1))+"[*○]{1,3}"+(if(n.length>2)Regex.escape(n.takeLast(1)) else "")) else null
+        val known=listOf(n,id,me?.email.orEmpty()).filter{it.length>1}
+        return s.nodes.none{it.edit}&&s.nodes.any{b->b.label.length<80&&(known.any{it in b.label}||hidden?.containsMatchIn(b.label)==true)}
+    }
     fun idSpent(s:Screen)=s.nodes.any{!it.edit&&it.label.length<80&&spent.containsMatchIn(it.label)}
     /** Easy to read out, and hardly ever taken: three syllables and four digits. Nothing of the owner is in it. */
     fun newId(r:java.util.Random=java.security.SecureRandom()):String=(1..3).joinToString(""){"bdghjkmnprst"[r.nextInt(12)].toString()+"aeiou"[r.nextInt(5)]}+(1000+r.nextInt(9000))
@@ -430,6 +444,7 @@ object StartTalk {
     fun whole(n:UiNode?)=n!=null&&(all.containsMatchIn(n.label)||n.label.isBlank()&&n.checked!=null)
     private val hush=Regex("(다시|그만|안) ?보(지|기)|보지 ?않(기|음)|오늘 ?(하루|은) ?|\\d+ ?일(간| ?동안)|don.t show again",RegexOption.IGNORE_CASE)
     private val shut=words("닫기( ?버튼)?|close( button)?")
+    private val refuse=words("안 ?받고 나가기|(혜택 ?)?받지 ?않(기|을게요)|관심 ?없(음|어요)|괜찮아요|no,? thanks")
     /** The button that closes an advertisement: only where the same window also offers not to show it again. */
     fun advert(s:Screen):UiNode? {
         // A window laid over the app by its message service: the button to close is the one inside it.
@@ -437,6 +452,8 @@ object StartTalk {
         if(over>=0)s.nodes.drop(over+1).firstOrNull{it.tap&&!it.edit&&shut.matches(it.head.trim())}?.let{return it}
         // A search box may still be there behind the window, so only the place next to the "not again" text counts.
         val at=s.nodes.indices.filter{hush.containsMatchIn(s.nodes[it].label)&&s.nodes[it].label.length<24}
+        // An offer that costs money has a line for turning it down, further away from the "not again" text.
+        if(at.isNotEmpty())s.nodes.firstOrNull{it.tap&&!it.edit&&refuse.matches(it.head.trim())}?.let{return it}
         return s.nodes.withIndex().lastOrNull{(i,n)->n.tap&&!n.edit&&shut.matches(n.head.trim())&&at.any{kotlin.math.abs(it-i)<=6}}?.value
     }
     /** The boxes on a screen that still need something; null when there are no boxes. */
@@ -522,6 +539,14 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
     /** The password on the form is the one SSAI put there, how many were made, and what is logged in with. */
     private var typed=false;private var passes=0;private var login=""
     private var looked=0
+    /** The app has said that the account is there. */
+    private var welcomed=0;private var again=false
+    private fun joining()=trail.any{it.startsWith("채움")||"만듦" in it||"씀" in it||it.startsWith("필수")||"카카오" in it}
+    private fun inApp():StartResult {
+        // An account without an ID of its own is known by what was typed to get it.
+        if(chosen.isEmpty()&&login.isNotEmpty()&&trail.any{it=="가입 완료 화면"})stage.keepId(table.pkg,table.app,login)
+        return end("됨",t(table.app+"에 가입하고 로그인된 것까지 확인했어요.","You have signed up for "+table.app+" and are logged in."),"로그인됨")
+    }
     /** Time for a sentence to be seen. Whoever wants it done without questions does not wait for it. */
     private suspend fun beat(ms:Long)=stage.pause(if(auto)minOf(ms,350) else ms)
     /** After a button on a web page the next page is left alone until it is there. */
@@ -643,6 +668,9 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
     private suspend fun finished(s:Screen,scene:StartScene,now:Long):StartResult? {
         if(table.account!="later"||table.enter.isEmpty())return end("됨",t("이제 "+table.app+"을(를) 쓸 수 있어요.",table.app+" is ready."),scene.name)
         val inside=entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}
+        if(inside&&joining())return inApp()
+        // After the welcome the place for the account is opened once more, to see whose it is.
+        if(welcomed>0&&!again&&entered){again=true;entered=false;went=false;entries=0;lost=0L}
         // Pressed too early or under another window: it is still the first screen, so once more.
         if(!entered||(!inside&&!went&&entries<3&&now-enteredAt>4000&&now-since>700)){
             entered=true;entries++;trail+="로그인 화면으로";step="";stage.tell(t("로그인하는 화면을 열어 볼게요.","I will open the place to log in."),null,entries==1);stage.pause(600)
@@ -663,7 +691,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             looked++
             for(m in table.look){if(!stage.move(m,table.pkg))break;stage.settle(500,600,2500)}
             val a=stage.screen();val out=a.nodes.any{Regex("로그인( ?해 ?주세요|하세요|하기)?").matches(it.head.trim())}
-            if(chosen.isNotEmpty()&&a.nodes.any{chosen in it.label})return end("됨",t(table.app+"에 새 아이디로 로그인된 것을 확인했어요.","You are logged in to "+table.app+" with the new ID."),"로그인됨")
+            if(StartTalk.mine(a,me,chosen))return inApp()
             if(out)return end("확인 안 됨",t(table.app+"에 아직 로그인되지 않았어요.","You are not logged in to "+table.app+" yet."),"로그인 안 됨")
         }
         if(now-enteredAt>6000&&now-since>700)return end(if(table.inside.isEmpty())"됨" else "확인 안 됨",t(table.app+"을(를) 쓸 수 있어요. 로그인이 됐는지는 앱에서 보이는 내 이름으로 확인해 주세요.",table.app+" can be used. Check for your name in the app to see that you are logged in."),step)
@@ -796,6 +824,11 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
         if(printed!=form)println("SSAI_SCREEN "+s.app+"\n"+StartTalk.plain(s).take(3500));printed=form
         if(helper!=null&&hinted!=form&&s.nodes.count{it.label.isNotBlank()&&(it.own||it.tap)}>=2&&trail.count{it.startsWith("AI")}<25){
             hinted=form;hint=runCatching{helper!!.explain(table.app,StartTalk.plain(s))}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrNull()
+            // The AI only sees words. As long as the way to the account has not been looked at, its "done" is no proof.
+            if(hint?.done==true&&auto&&joining()&&!again&&table.enter.isNotEmpty()){again=true;welcomed++;entered=true;enteredAt=stage.now();trail+="로그인 확인하러"
+                s.nodes.lastOrNull{it.tap&&!it.edit&&it.checked==null&&StartTalk.ends(it)&&!StartTalk.pays(s)}?.let{press(it);stage.settle(500,700,4000)}
+                for(m in table.enter){if(!stage.move(m,table.pkg))break;stage.settle(500,700,3000)}
+                hint=null;step="";changed=stage.now();return null}
             if(hint?.done==true&&(entered||table.account!="later"))return end("확인 안 됨",hint!!.say,"AI가 끝났다고 봄")
             if(hint!=null)trail+="AI 도움"
             changed=stage.now()
@@ -856,6 +889,10 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 if((':' !in ad.id)==(pressed["광고"]!!%2==1))stage.touch(ad) else stage.tap(ad)
                 acted=stage.now();stage.pause(1000);continue
             }
+            if(auto&&joining()&&now-since>700)StartTalk.welcome(s)?.takeIf{welcomed<3}?.let{b->
+                welcomed++;trail+="가입 완료 화면";step="";frame=null
+                stage.tell(t("가입이 됐어요. ‘"+b.head.take(20)+"’을(를) 누르고 확인할게요.","You have joined. I will press “"+b.head.take(20)+"” and check."),b);beat(900);press(b);acted=stage.now();stage.settle(600,800,5000);changed=stage.now();continue}
+            if(welcomed>0&&s.app==table.pkg&&now-since>700&&StartTalk.welcome(s)==null&&StartTalk.mine(s,me,chosen))return inApp()
             if(leftTerms&&s.nodes.any{it.edit}&&!StartTalk.terms(s)){leftTerms=false;ticked.clear();settled.clear();agreed=emptySet();pressed.keys.removeAll{it.startsWith("단추")||it.startsWith("바닥")}}
             val form=StartTalk.shape(s);val dealt=form in agreed||s.nodes.any{it.id+it.label in settled}
             // The button to close the window has had its turn by then, and the window is still there or has come back.
@@ -869,7 +906,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             if(entered&&scene?.go!="done"&&s.app==table.pkg&&now-enteredAt>2500&&now-since>1200)went=true
             if(entered&&s.app!=table.pkg)went=true
             if(scene?.go=="done"){finished(s,scene,now)?.let{return it};continue}
-            if(entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}&&now-since>1500)return end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
+            if(entered&&table.inside.any{StartTalk.find(s,it,table.pkg)!=null}&&now-since>700)return if(joining())inApp() else end("됨",t(table.app+"에 로그인되어 있어요.","You are logged in to "+table.app+"."),"로그인됨")
             if(phone&&s.app==table.pkg)StartTalk.byPhone(s)?.let{b->
                 if((pressed["번호로 "+form]?:0)<2&&now-since>900){pressed["번호로 "+form]=(pressed["번호로 "+form]?:0)+1;trail+="번호로 가입";stage.tell(t("휴대폰 번호로 가입할게요.","I will sign up with the mobile number."),b);stage.pause(900);press(b);load(s,"");stage.pause(6000);changed=stage.now();continue}}
             if(scene!=null){described(s,scene,now);continue}
