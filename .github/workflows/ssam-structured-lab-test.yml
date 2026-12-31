@@ -1,5 +1,6 @@
 name: SSAM structured lesson tests
 on:
+  workflow_dispatch:
   push:
     branches: [tool/ssam-tutor-lab-structured-20270101]
     paths:
