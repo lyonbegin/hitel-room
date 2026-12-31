@@ -249,7 +249,7 @@ class Reader(private val vm:TutorModel){
         };return}
         if(posed(c))return
         // 문제의 화면을 AI에게서 받은 다음에 낸다
-        if(c.item>=0&&book?.let{Sheets.now(it.id,c)}.let{it==null||it.screen.isEmpty()||!sure&&it.plan.isEmpty()}){vm.viewModelScope.launch{
+        if(c.item>=0&&book?.let{Sheets.now(it.id,c)}.let{it==null||it.screen.isEmpty()||!sure&&it.road.isEmpty()}){vm.viewModelScope.launch{
             val b=book?:return@launch;val key=vm.lessonKey;vm.finding=true
             try{Sheets.paint(vm,b,c.page,c.item)?:throw TutorError("문제를 찾지 못했어요. 다시 시도해 주세요.")}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(solving==c)vm.missed(e);return@launch}finally{vm.finding=false}

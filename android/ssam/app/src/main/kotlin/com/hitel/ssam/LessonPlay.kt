@@ -93,7 +93,7 @@ internal fun answerIn(t:String):String?{val s=t.trim();if(Regex("[?？]|모르|�
 /** 쌤이 준 선택지를 눌렀다. 문제의 보기를 고른 것이면 답으로 채점하고, 아니면 대화로 보낸다. 적던 글이 있어도 막지 않는다 */
 internal fun TutorModel.choose(said:String,hidden:String=""){
     if(busy||reader.grading){notice="쌤이 생각하고 있어. 잠깐만 기다려 줘.";return}
-    val c=reader.solving;val a=if(lessonKey.isNotEmpty())answerIn(said) else null
+    val c=reader.solving;val a=if(lessonKey.isNotEmpty()&&!midway())answerIn(said) else null
     if(c!=null&&a!=null)reader.hand(this,c,a) else send(Turn("user",said,hidden=hidden))
 }
 /** 고르기만 있고 보내는 단추가 없는 그림에서 학생이 고른 말. 그림의 글에 있는 보기만 꺼낸다 */

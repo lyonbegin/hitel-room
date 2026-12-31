@@ -298,6 +298,23 @@ class TutorModel(app:Application):AndroidViewModel(app) {
             feedback은 학생에게 보이는 한 문장입니다. 학생이 방금 알아낸 것이나 지금 배우는 개념을 학생에게 말하듯 쓰세요. next는 다음에 할 것을 짧게 쓰세요.
         """.trimIndent()+(if(row.bookId!=null)"\n이 수업에서는 결과 JSON에 \"answer\"도 넣으세요. 학생의 마지막 말이 중간 질문에 대한 답이 아니라 지금 푸는 문제의 최종 답일 때만 그 답을 그대로 적고, 아니면 빈칸으로 둡니다. 최종 답이 맞았다고 직접 말하지 말고 반드시 answer에 적어 앱에 넘기세요. answer를 적을 때 본문은 '확인해 볼게.' 한마디만 쓰세요. 맞고 틀림은 앱이 채점합니다." else "")
     }
+    /** 미리 짠 수업의 중간 장면인지. 그때의 "3번" 같은 말은 원래 문제의 답이 아니다 */
+    fun midway():Boolean{
+        val c=reader.solving?:return false;val b=reader.book?:return false
+        if(lessonKey.isEmpty())return false
+        val scenes=Sheets.now(b.id,c)?.road?.let{Guide.read(it)}?:return false
+        val at=Guide.at(session.turns,"${b.id}|${c.page}|${c.item}")?:return false
+        return at<scenes.lastIndex
+    }
+    /** 풀고 있는 교재 문제에 미리 짠 수업이 있으면 그 수업이 답한다. 사진을 보낸 말은 쌤 AI에게 간다 */
+    private fun guide(turn:Turn):TutorBackend?{
+        val c=reader.solving?:return null;val b=reader.book?:return null
+        if(lessonKey.isEmpty()||turn.photos.isNotEmpty()&&turn.text!=LEAD)return null
+        val scenes=Sheets.now(b.id,c)?.road?.let{Guide.read(it)}?:return null
+        val key="${b.id}|${c.page}|${c.item}"
+        val at=if(turn.text==LEAD)null else Guide.at(session.turns,key)?:return null
+        return GuideTutor(getApplication<Application>(),scenes,key,at,turn.text)
+    }
     fun send(turn:Turn=Turn("user",session.draft.trim(),session.photos),plan:Plan?=null,retrying:Boolean=false){
         val old=session
         if(busy||old.id.isBlank()||turn.text.isBlank()&&turn.photos.isEmpty())return
@@ -308,7 +325,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         if(gate.isNotEmpty()){change(s.copy(issue=gate));return}
         val lesson=lessonKey;val quiz=reader.solving;var tried=""
         change(s);busy=true;pulse=0
-        val backend=injected?:tutor()
+        val backend=guide(turn)?:injected?:tutor()
         val attempt=++serial
         running=backend
         val request=Request(instructions(s,turn),s.turns+turn,book.effort,brief(s))
@@ -326,7 +343,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 if(!active())return@launch
-                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=if(quiz!=null&&lesson.isNotEmpty())null else reader.check(result.card),note=result.receipt),partial="",issue="",retry=null)
+                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=if(quiz!=null&&lesson.isNotEmpty())null else reader.check(result.card),note=result.receipt,hidden=result.hidden),partial="",issue="",retry=null)
                 val classes=book.classes.map{row->
                     val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
                     if(row.course.id!=s.courseId||d==null||result.receipt==null||row.bookId!=null&&reader.books.any{it.id==row.bookId})row else {

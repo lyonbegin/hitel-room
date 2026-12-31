@@ -9,7 +9,7 @@ val json=GsonBuilder().disableHtmlEscaping().setStrictness(Strictness.STRICT).cr
 val efforts=listOf("none","low","medium","high","xhigh","max")
 val effortNames=listOf("바로 답변","빠르게","차근차근","자세히","깊이 있게","최대한 자세히")
 fun asUi(t:String)="root = Col([answer])\nanswer = Text("+json.toJson(t)+")"
-data class Output(val source:String,val receipt:Receipt?,val card:BookCard?=null,val raw:String="")
+data class Output(val source:String,val receipt:Receipt?,val card:BookCard?=null,val raw:String="",val hidden:String="")
 class TutorError(message:String):Exception(message)
 object TutorStream {
     private val marker=Regex("SSAM_(RESULT|BOOK)\\b")

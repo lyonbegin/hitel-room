@@ -2,8 +2,8 @@
 name: Gemma prompt lab
 on:
   push:
-    branches: [feature/ssam-gemma-guide-20261231]
-    paths: ['android/ssam/lab/**', 'android/ssam/app/src/main/assets/guide.txt', '.github/workflows/gemma-lab.yml']
+    branches: [feature/ssam-reader-20261223]
+    paths: ['android/ssam/lab/**', 'android/ssam/app/src/main/assets/remake/**', '.github/workflows/gemma-lab.yml']
 permissions:
   contents: read
 concurrency:
@@ -32,7 +32,7 @@ jobs:
           pip install -q litert-lm-api==0.21.0 pillow
           curl -fsSL --retry 3 -o /tmp/model.litertlm "https://huggingface.co/${{ matrix.repo }}/resolve/${{ matrix.commit }}/${{ matrix.file }}"
           stat -c %s /tmp/model.litertlm; sha256sum /tmp/model.litertlm; free -g; nproc
-      - run: python android/ssam/lab/guide_lab.py /tmp/model.litertlm lab-out
+      - run: python android/ssam/lab/gemma_lab.py /tmp/model.litertlm lab-out
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -118,7 +118,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else Column(Modifier.fillMaxWidth()){RenderTurn(vm,s,t);t.note?.let{if(it.answer.isEmpty()&&(row.bookId==null||quiz==null&&!vm.busy&&t.id==lastNote))Note9(it)};if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}
         if(s.retry!=null&&(vm.busy||s.issue.isNotEmpty()))item(key="retry"){if(s.retry.text==LEAD)ProblemCard(vm,s.retry) else RenderTurn(vm,s,s.retry)}
         if(s.partial.isNotBlank())item(key="partial"){if(s.partial.startsWith("root"))RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true) else Mo(plainMath(s.partial),17,moText)}
-        if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=moText,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "교재의 문제를 읽고 있어",16,moText,Modifier.padding(start=10.dp))}}
+        if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=moText,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "문제를 읽고 수업을 짜고 있어. 몇 분 걸려",16,moText,Modifier.padding(start=10.dp))}}
         if(offer!=null&&vm.flying==null)item(key="pick"){MoGoDark("상으로 받은 몬 고르기","pick-open"){keys?.hide();vm.later=""}}
         else if(quiz==null&&!vm.lost&&!vm.busy&&!vm.finding&&!r.grading&&vm.flying==null&&s.turns.isNotEmpty()&&row.bookId!=null)item(key="next"){if(met)DayEnd(vm,row,d) else Column(Modifier.fillMaxWidth()){MoGoDark("다음 문제","next"){vm.nextProblem()}}}
     }
@@ -142,7 +142,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     if(quiz!=null&&s.draft.isNotBlank()&&!vm.busy&&!r.grading&&s.photos.isEmpty())Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=6.dp),horizontalArrangement=Arrangement.End){
         Box(Modifier.clip(barShape).background(now9).clickable{val a=s.draft.trim();vm.edit("");keys?.hide();focus.clearFocus();r.hand(vm,quiz,answerIn(a)?:a)}.testTag("hand").padding(horizontal=20.dp,vertical=12.dp)){Mo("정답으로 내기",16,Color.White,bold=true)}
     }
-    Composer(vm,s.turns.isEmpty(),panel,{val t=s.draft.trim();val a=answerIn(t);if(quiz!=null&&a!=null&&s.photos.isEmpty()&&!r.grading){vm.edit("");keys?.hide();r.hand(vm,quiz,a)} else if((quiz!=null||vm.window)&&t.isNotEmpty()&&s.photos.isEmpty()){vm.edit("");r.ask(t)} else{if(vm.window)vm.leaveBook();vm.send()}}){panel=it}
+    Composer(vm,s.turns.isEmpty(),panel,{val t=s.draft.trim();val a=if(vm.midway())null else answerIn(t);if(quiz!=null&&a!=null&&s.photos.isEmpty()&&!r.grading){vm.edit("");keys?.hide();r.hand(vm,quiz,a)} else if((quiz!=null||vm.window)&&t.isNotEmpty()&&s.photos.isEmpty()){vm.edit("");r.ask(t)} else{if(vm.window)vm.leaveBook();vm.send()}}){panel=it}
     if(panel in listOf("목록","자료"))LessonSheet(vm,panel){panel=""}
     if(panel=="책")BookSheet(vm){panel=""}
 }

@@ -11,7 +11,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** start: 문제의 첫머리. more: 다음 쪽으로 이어진다. text: 쌤과 채점에게 줄 글. screen: AI가 보낸 화면. plan: 쌤만 보는 문답 계획 */
-data class SheetItem(val no:String="",val start:String="",val more:Boolean=false,val text:String="",val screen:String="",val plan:String=""){
+data class SheetItem(val no:String="",val start:String="",val more:Boolean=false,val text:String="",val screen:String="",val plan:String="",val road:String=""){
     val name get()=if(no.isNotEmpty()&&no.all{it.isDigit()})"${no}번" else no.ifEmpty{"문제"}
 }
 /** 숨은 글에서 이 표시 뒤가 학생에게 보일 문제다 */
@@ -66,7 +66,7 @@ root = Col([...])
         val rows=open(body)?:open(body.replace(Regex("""\\(?!["\\/nu])"""),"\\\\\\\\"))?:return null
         val out=rows.mapNotNull{e->runCatching{
             val o=e.asJsonObject;fun word(k:String)=o[k]?.takeIf{it.isJsonPrimitive}?.asString.orEmpty().trim()
-            SheetItem(word("no").removeSuffix("번").trim(' ','.',')'),plainMath(head.replace(word("start"),"")).trim(),word("more")=="true",word("text"),word("screen"),word("plan")).takeIf{it.no.isNotEmpty()||it.start.isNotEmpty()}
+            SheetItem(word("no").removeSuffix("번").trim(' ','.',')'),plainMath(head.replace(word("start"),"")).trim(),word("more")=="true",word("text"),word("screen"),word("plan"),word("road")).takeIf{it.no.isNotEmpty()||it.start.isNotEmpty()}
         }.getOrNull()}.take(40)
         // 문제는 있는데 하나도 읽지 못했으면 빈 쪽이 아니라 잘못 온 답이다
         return if(out.isEmpty()&&rows.size()>0)null else out
@@ -132,22 +132,33 @@ root = Col([...])
     }
     /** 문제 하나의 글과 화면. 처음이면 AI에게 받는다. 다음 쪽으로 이어진 문제는 두 쪽을 함께 보인다 */
     suspend fun paint(vm:TutorModel,b:MyBook,page:Int,item:Int):SheetItem?{
-        now(b.id,page)?.getOrNull(item)?.let{if(it.screen.isNotEmpty()&&it.plan.isNotEmpty())return it}
+        now(b.id,page)?.getOrNull(item)?.let{if(it.screen.isNotEmpty()&&it.road.isNotEmpty())return it}
         return gates.getOrPut("${b.id}|$page|$item"){Mutex()}.withLock{
             val x=of(vm,b,page,true)?.getOrNull(item)?:return@withLock null
-            if(x.screen.isNotEmpty()&&x.plan.isNotEmpty())return@withLock x
+            if(x.screen.isNotEmpty()&&x.road.isNotEmpty())return@withLock x
             val two=x.more&&page+1<b.pages
             val say="${x.name} 문제 하나만 옮겨 주세요. 이 문제는 '${x.start}'로 시작합니다."+(if(two)" 첫째 사진에서 시작해 둘째 사진으로 이어집니다." else "")+words(vm,b,page)+(if(two)words(vm,b,page+1) else "")
             val pages=if(two)intArrayOf(page,page+1) else intArrayOf(page)
             val y=coroutineScope{
-                // 화면과 문답 계획을 함께 받는다. 계획을 못 받아도 문제는 낸다
-                val road=async{if(x.plan.isNotEmpty())x.plan else try{once(vm,PLAN,"${x.name} 문제 하나만 준비해 주세요. 이 문제는 '${x.start}'로 시작합니다."+words(vm,b,page)+(if(two)words(vm,b,page+1) else ""),b,3,*pages).trim().take(4000)}
-                    catch(e:CancellationException){throw e}catch(e:Exception){android.util.Log.w("SSAM","plan",e);""}}
+                // 화면과 수업을 함께 받는다
+                val lesson=async{road(vm,b,"${x.name} 문제 하나만 다룹니다. 이 문제는 '${x.start}'로 시작합니다."+words(vm,b,page)+(if(two)words(vm,b,page+1) else ""),x.plan,pages)}
                 val got=if(x.screen.isNotEmpty())x.text to x.screen else draw(vm,b,say,pages)
-                x.copy(text=got.first,screen=got.second,plan=road.await())
+                val made=lesson.await();x.copy(text=got.first,screen=got.second,plan=made.first,road=made.second)
             }
             keep(vm,b.id,page,now(b.id,page).orEmpty().mapIndexed{i,o->if(i==item)y else o});y
         }
+    }
+    private fun asset(vm:TutorModel,name:String)=vm.getApplication<android.app.Application>().assets.open(name).bufferedReader().use{it.readText()}
+    /** 먼저 깊게 설계하고, 그 설계를 장면 화면과 갈래로 옮긴다. 읽을 수 없게 오면 한 번만 다시 받는다 */
+    private suspend fun road(vm:TutorModel,b:MyBook,which:String,old:String,pages:IntArray):Pair<String,String>{
+        val design=old.ifEmpty{once(vm,asset(vm,"lesson-design.txt"),"이 문제의 수업을 설계해 주세요.\n"+which,b,4,*pages).trim().take(12000)}
+        val say="수업 한 벌을 장면으로 만들어 주세요.\n$which\n\n[설계]\n$design"
+        repeat(2){
+            val raw=once(vm,vm.prompt+"\n"+asset(vm,"lesson-build.txt"),say,b,2,*pages).trim()
+            if(Guide.read(raw)!=null)return design to raw
+            android.util.Log.w("SSAM","road "+raw.take(300))
+        }
+        throw TutorError("이 문제의 수업을 만들지 못했어요. 다시 시도해 주세요.")
     }
     private var early:Job?=null
     /** 지금 문제를 푸는 동안 바로 다음 문제만 미리 받아 둔다. 실패해도 알리지 않고 그때 다시 받는다 */
