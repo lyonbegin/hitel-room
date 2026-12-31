@@ -73,12 +73,17 @@ root = Col([...])
     }
     internal fun write(items:List<SheetItem>)=json.toJson(mapOf("items" to items))
     private val mark=Regex("(?m)^[\\s*#]*\\[(글|화면)][\\s*:]*")
+    /** 화면 안에 글로 끼어든 [글] 조각을 뺀다 */
+    private fun clean(p:String):String{
+        val extra=Regex("(?m)^\\s*(\\w+)\\s*=\\s*Text\\(\"\\s*\\[글].*$").findAll(p).map{it.groupValues[1]}.toList()
+        return extra.fold(p){a,k->a.replace(Regex("(?m)^\\s*$k\\s*=.*\\n?"),"").replace(Regex(",\\s*$k\\b"),"").replace(Regex("\\b$k\\s*,\\s*"),"")}.trim()
+    }
     /** AI가 보낸 문제에서 [글, 화면]을 꺼낸다. 어느 것이 먼저 와도 읽고, 글이 없으면 화면의 글을 모은다. 화면이 없으면 null */
     fun screen(raw:String):Pair<String,String>?{
         val t=raw.replace(Regex("(?m)^\\s*```.*$"),"")
         val at=Regex("(?m)^\\s*root\\s*=\\s*\\S").find(t)?.range?.first?:return null
         val marks=mark.findAll(t).toList()
-        val drawn=t.substring(at,marks.firstOrNull{it.range.first>at}?.range?.first?:t.length).trim()
+        val drawn=clean(t.substring(at,marks.firstOrNull{it.range.first>at}?.range?.first?:t.length).trim())
         val said=marks.firstOrNull{it.groupValues[1]=="글"}?.let{m->t.substring(m.range.last+1,listOfNotNull(marks.firstOrNull{it.range.first>m.range.first}?.range?.first,at.takeIf{it>m.range.first},t.length).min())}?.trim().orEmpty()
         val words=Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(mathView(drawn)).map{it.groupValues[1].replace("\\n","\n").replace("\\\"","\"").replace("**","")}.filter{x->x.any{it in '가'..'힣'||it in '①'..'⑨'}}.joinToString("\n")
         return (plainMath(said).ifEmpty{words}.ifEmpty{return null}) to drawn
@@ -117,7 +122,7 @@ root = Col([...])
     private val gates=ConcurrentHashMap<String,Mutex>()
     fun now(book:String,page:Int)=kept["$book|$page"]
     fun now(book:String,c:Chance)=now(book,c.page)?.getOrNull(c.item)
-    private fun file(r:Reader,book:String,page:Int)=File(r.file(book).parentFile,"sheet3-$page.json")
+    private fun file(r:Reader,book:String,page:Int)=File(r.file(book).parentFile,"sheet4-$page.json")
     private suspend fun keep(vm:TutorModel,book:String,page:Int,items:List<SheetItem>){
         kept["$book|$page"]=items;val f=file(vm.reader,book,page);val raw=write(items)
         withContext(Dispatchers.IO){synchronized(kept){runCatching{val t=File(f.path+".new");t.writeText(raw);t.renameTo(f)}}}
@@ -143,10 +148,10 @@ root = Col([...])
         }}
     }
     private suspend fun draw(vm:TutorModel,b:MyBook,say:String,pages:IntArray):Pair<String,String>{
-        var raw=once(vm,vm.prompt+PAINT,say,b,2,*pages);screen(raw)?.let{return it}
+        var raw=once(vm,book(vm)+PAINT,say,b,2,*pages);screen(raw)?.let{return it}
         // 약속과 다르게 왔으면 무엇이 달랐는지 알려 주고 한 번만 다시 받는다
         android.util.Log.w("SSAM","paint "+raw.take(300))
-        raw=once(vm,vm.prompt+PAINT,say+"\n앞의 답에는 화면이 없었습니다. 첫 줄을 반드시 root = Col([ 로 시작하세요.",b,2,*pages)
+        raw=once(vm,book(vm)+PAINT,say+"\n앞의 답에는 화면이 없었습니다. 첫 줄을 반드시 root = Col([ 로 시작하세요.",b,2,*pages)
         return screen(raw)?:throw TutorError("문제의 화면을 읽지 못했어요. 받은 답: "+raw.replace(Regex("\\s+")," ").take(60))
     }
     /** 문제 하나의 글과 화면. 처음이면 AI에게 받는다. 다음 쪽으로 이어진 문제는 두 쪽을 함께 보인다 */
@@ -172,13 +177,18 @@ root = Col([...])
     private suspend fun road(vm:TutorModel,b:MyBook,which:String,old:String,pages:IntArray,drawn:suspend (String)->Unit):String{
         val design=old.ifEmpty{once(vm,asset(vm,"lesson-design.txt"),"이 문제의 수업을 설계해 주세요.\n"+which,b,2,*pages).trim().take(12000).also{drawn(it)}}
         val say="수업 한 벌을 장면으로 만들어 주세요.\n$which\n\n[설계]\n$design"
-        repeat(2){
-            val raw=once(vm,vm.prompt+"\n"+asset(vm,"lesson-build.txt"),say,b,2,*pages).trim()
+        val shape="\n\n답의 첫 줄은 반드시 [장면 1]입니다. 장면마다 [장면 N], 한 줄 JSON, [화면], root = Col([...]) 화면을 차례로 쓰고, 모든 장면을 root 하나에 모으지 마세요."
+        repeat(2){n->
+            // 길어서 끊기면 덜 깊게 생각하게 해서 한 번 더 받는다
+            val raw=try{once(vm,book(vm)+"\n"+asset(vm,"lesson-build.txt"),say+shape+(if(n>0)" 앞의 답은 이 모양이 아니어서 쓰지 못했습니다." else ""),b,2-n,*pages).trim()}
+                catch(e:TutorError){if(n>0)throw e;android.util.Log.w("SSAM","road",e);""}
             if(LessonGuide.read(raw)!=null)return raw
             android.util.Log.w("SSAM","road "+raw.take(300))
         }
         throw TutorError("이 문제의 수업을 만들지 못했어요. 다시 시도해 주세요.")
     }
+    /** 화면 언어의 설명. 답 전체의 모양은 뒤에 오는 약속이 정한다 */
+    private fun book(vm:TutorModel)=vm.prompt.replace(Regex("Your ENTIRE response must be[^\\n]*"),"Every UI program in your response is written in openui-lang. The instructions at the very end decide the overall shape of the response, including any text outside the programs.")
     private var early:Job?=null
     /** 지금 문제를 푸는 동안 바로 다음 문제만 미리 받아 둔다. 실패해도 알리지 않고 그때 다시 받는다 */
     fun ahead(vm:TutorModel,b:MyBook,c:Chance){

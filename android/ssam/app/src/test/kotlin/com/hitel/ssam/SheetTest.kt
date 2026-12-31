@@ -41,5 +41,9 @@ f = Svg([Polygon("10,90 190,90 150,20", null, "ink", 1.5)], "0 0 200 100", "삼�
     @Test fun gemmaSaysWhetherAPageHasProblems(){
         assertEquals(true,Sheets.yes("1"));assertEquals(true,Sheets.yes(" 1입니다"));assertEquals(false,Sheets.yes("0\n"));assertNull(Sheets.yes("모르겠어요"))
     }
+    @Test fun transcriptInsideTheScreenIsDropped(){
+        val (_,drawn)=Sheets.screen("root = Col([a, b, transcript])\na = Text(\"**1.** 정리하시오.\", \"md\")\nb = Text(\"(1) 내림차순\", \"md\")\ntranscript = Text(\"[글]\\n1. 정리하시오.\", \"md\")")!!
+        assertEquals("root = Col([a, b])\na = Text(\"**1.** 정리하시오.\", \"md\")\nb = Text(\"(1) 내림차순\", \"md\")",drawn)
+    }
     @Test fun everyTeacherAsksFirst(){assertTrue(coaches.all{it.lead})}
 }

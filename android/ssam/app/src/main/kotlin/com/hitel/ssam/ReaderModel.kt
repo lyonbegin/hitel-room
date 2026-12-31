@@ -241,6 +241,8 @@ class Reader(private val vm:TutorModel){
         if(vm.busy)return
         // 아직 나누지 않은 쪽이면 AI가 문제를 읽은 다음에 낸다
         if(c.item<0&&!sure){vm.viewModelScope.launch{
+            // 문제를 찾던 쪽이 표시를 끈 다음에 다시 켠다
+            yield()
             val b=book?:return@launch;val key=vm.lessonKey;vm.finding=true
             val whole=textOf(c).filter{it.isLetterOrDigit()}
             val now=try{Sheets.of(vm,b,c.page,true);chances(vm,c.page).let{all->all.find{it.at in c.at..c.end}?:all.find{x->textOf(x).substringAfter('\n').filter{it.isLetterOrDigit()}.take(10).let{it.length>5&&it in whole}}}}
@@ -250,6 +252,8 @@ class Reader(private val vm:TutorModel){
         if(posed(c))return
         // 문제의 화면을 AI에게서 받은 다음에 낸다
         if(c.item>=0&&book?.let{Sheets.now(it.id,c)}.let{it==null||it.screen.isEmpty()||!sure&&it.road.isEmpty()}){vm.viewModelScope.launch{
+            // 문제를 찾던 쪽이 표시를 끈 다음에 다시 켠다
+            yield()
             val b=book?:return@launch;val key=vm.lessonKey;vm.finding=true
             try{Sheets.paint(vm,b,c.page,c.item)?:throw TutorError("문제를 찾지 못했어요. 다시 시도해 주세요.")}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(solving==c)vm.missed(e);return@launch}finally{vm.finding=false}
