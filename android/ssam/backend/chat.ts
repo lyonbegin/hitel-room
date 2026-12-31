@@ -16,6 +16,33 @@ function clean(m: any) {
     throw bad("대화 형식이 맞지 않아요");
   }) };
 }
+/** 수업 한 벌처럼 긴 답은 기기마다의 한도 대신 서버 전체에서 하루에 이만큼만 만든다 (서버 한 대 기준) */
+const LONG = Number(env.LONG_DAILY ?? 300); let long = { day: "", n: 0 };
+/** Responses의 흐름을 앱이 읽는 chat/completions 모양으로 바꾼다. max는 Responses에서만 되고, 긴 생각 동안 끊기지 않게 빈 줄을 보낸다 */
+function likeChat(src: ReadableStream<Uint8Array>) {
+  const out = new TextEncoder(), line = (x: unknown) => out.encode("data: " + (typeof x === "string" ? x : JSON.stringify(x)) + "\n\n"), rd = src.pipeThrough(new TextDecoderStream()).getReader();
+  let beat: Timer;
+  return new ReadableStream<Uint8Array>({ async start(c) {
+    beat = setInterval(() => { try { c.enqueue(out.encode(": 생각 중\n\n")); } catch {} }, 15_000);
+    let left = "", ended = false;
+    const end = (why: string, usage?: unknown) => { if (ended) return; ended = true; c.enqueue(line({ choices: [{ delta: {}, finish_reason: why }], usage })); c.enqueue(line("[DONE]")); };
+    try {
+      for (;;) {
+        const { value, done } = await rd.read(); if (done) break;
+        left += value; const L = left.split("\n"); left = L.pop()!;
+        for (const l of L) {
+          if (!l.startsWith("data:")) continue; let e: any; try { e = JSON.parse(l.slice(5)); } catch { continue; }
+          if (e.type === "response.output_text.delta") c.enqueue(line({ choices: [{ delta: { content: e.delta } }] }));
+          else if (e.type === "response.completed") end("stop", e.response?.usage);
+          else if (e.type === "response.incomplete") end(e.response?.incomplete_details?.reason === "max_output_tokens" ? "length" : "content_filter", e.response?.usage);
+          else if (e.type === "response.failed" || e.type === "error") { console.error("chat long", text(e.response?.error?.message ?? e.message, 300)); end("error"); }
+        }
+      }
+      end("error");
+    } catch (e) { try { end("error"); } catch {} } finally { clearInterval(beat); try { c.close(); } catch {} }
+  }, cancel() { clearInterval(beat); rd.cancel().catch(() => {}); } });
+}
+const parts = (m: { role: string; content: any }) => ({ role: m.role, content: typeof m.content === "string" ? m.content : m.content.map((p: any) => p.type === "text" ? { type: "input_text", text: p.text } : { type: "input_image", image_url: p.image_url.url }) });
 export async function chat(req: Request, ip: string): Promise<Response> {
   if (req.method !== "POST") throw new Stop(404, "없는 주소예요");
   const ai = await setting("ai");
@@ -25,7 +52,8 @@ export async function chat(req: Request, ip: string): Promise<Response> {
   slow("chat:" + (who?.id ?? ip), 60, 10);
   const b = await body(req, 8_500_000);
   if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > 80) throw bad("대화 형식이 맞지 않아요");
-  const messages = b.messages.map(clean), effort = EFFORT.includes(b.reasoning_effort) ? b.reasoning_effort : "medium";
+  const messages = b.messages.map(clean), effort = EFFORT.includes(b.reasoning_effort) ? b.reasoning_effort : "medium", big = b.long === true;
+  if (big) { if (long.day !== today()) long = { day: today(), n: 0 }; if (long.n >= LONG) throw new Stop(429, "오늘 만들 수 있는 긴 수업을 모두 만들었어요. 내일 다시 해 주세요."); long.n++; }
   const k = (await sql`select sealed from ssam.ai_default_keys where provider='openai'`)[0];
   if (!k) throw new Stop(503, "기본 AI가 아직 준비되지 않았어요.");
   const over = (n: number) => new Stop(429, `오늘 쓸 수 있는 ${n}번을 모두 썼어요. 내일 다시 써 주세요.`);
@@ -41,13 +69,13 @@ export async function chat(req: Request, ip: string): Promise<Response> {
     if (sum >= GUESTS) throw new Stop(429, "오늘은 손님이 많아 여기까지예요. 로그인하면 이어서 쓸 수 있어요.");
     const n = (await sql`insert into ssam.ai_guests values(${d},${today()}::date,1,0) on conflict(device_id,day) do update set calls=ssam.ai_guests.calls+1 returning calls`)[0].calls;
     fail = () => sql`update ssam.ai_guests set failed=failed+1 where device_id=${d} and day=${today()}::date`;
-    if (n > max) { await fail(); throw over(max); }
+    if (n > max && !big) { await fail(); throw over(max); }
   }
-  const r = await fetch((env.OPENAI_BASE ?? "https://api.openai.com") + "/v1/chat/completions", { method: "POST", signal: req.signal, headers: { authorization: "Bearer " + unseal(k.sealed), "content-type": "application/json", accept: "text/event-stream" },
-    body: JSON.stringify({ model: ai.model, messages, stream: true, reasoning_effort: effort, max_completion_tokens: 16000 }) }).catch((e) => { console.error("chat", (e as Error).message); return null; });
+  const r = await fetch((env.OPENAI_BASE ?? "https://api.openai.com") + (big ? "/v1/responses" : "/v1/chat/completions"), { method: "POST", signal: req.signal, headers: { authorization: "Bearer " + unseal(k.sealed), "content-type": "application/json", accept: "text/event-stream" },
+    body: JSON.stringify(big ? { model: ai.model, input: messages.map(parts), stream: true, store: false, reasoning: { effort }, max_output_tokens: 60000 } : { model: ai.model, messages, stream: true, reasoning_effort: effort, max_completion_tokens: 16000 }) }).catch((e) => { console.error("chat", (e as Error).message); return null; });
   if (!r?.ok || !r.body) {
     await fail(); if (r) console.error("chat openai", r.status, text(await r.text(), 300));
     throw new Stop(r?.status === 429 ? 429 : 502, r?.status === 429 ? "쌤에게 물어보는 사람이 많아요. 잠시 후 다시 시도해 주세요." : `쌤이 답하지 못했어요 (${r?.status ?? "연결 안 됨"}). 잠시 후 다시 시도해 주세요.`);
   }
-  return new Response(r.body, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" } });
+  return new Response(big ? likeChat(r.body) : r.body, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" } });
 }

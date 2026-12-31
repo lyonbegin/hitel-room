@@ -24,6 +24,15 @@ export function fake(port: number) {
       const rows = list.map((x: any) => { const t = x.title as string, math = /쎈|수학|대수|라벨/.test(t), eng = /영어/.test(t); return { no: x.no, title: t.replace(/ 정답$/, ""), series: /쎈/.test(t) ? "쎈" : /개념원리/.test(t) ? "개념원리" : "", subject: math ? "math" : eng ? "eng" : "box", course: /공통수학1/.test(t) ? "hm1" : /대수/.test(t) ? "halg" : /2-1/.test(t) ? "m21" : eng ? "heng" : "xbox", mood: /쎈/.test(t) ? "type" : /라벨/.test(t) ? "top" : "concept", part: /정답/.test(t) ? "정답·해설" : "본책", edition: "22개정", book: x.books[0] && /같은책/.test(t) ? x.books[0].id : 0, sure: math }; });
       return Response.json({ choices: [{ message: { content: JSON.stringify({ rows }) } }] });
     }
+    // 긴 수업: Responses 모양으로 흘려보낸다
+    if (u.pathname === "/v1/responses") {
+      const b: any = await req.json(); seen.body = b; const last = JSON.stringify(b.input.at(-1).content), line = (x: any) => new TextEncoder().encode(`event: ${x.type}\ndata: ${JSON.stringify(x)}\n\n`);
+      return new Response(new ReadableStream({ async start(c) {
+        c.enqueue(line({ type: "response.created", response: {} }));
+        for (const delta of ["root = ", "Col([])"]) { c.enqueue(line({ type: "response.output_text.delta", delta })); await Bun.sleep(20); }
+        c.enqueue(line(last.includes("넘침") ? { type: "response.incomplete", response: { incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 9, output_tokens: 60000 } } } : { type: "response.completed", response: { usage: { input_tokens: 9, output_tokens: 7 } } })); c.close();
+      } }), { headers: { "content-type": "text/event-stream" } });
+    }
     if (u.pathname === "/jwks") return Response.json(seen.jwks);
     if (u.pathname.startsWith("/v1/models/")) return Response.json({});
     if (!u.pathname.startsWith("/b/")) return new Response("no", { status: 404 });

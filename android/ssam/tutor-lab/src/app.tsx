@@ -4,12 +4,13 @@ import {ThemeProvider,library} from "@openuidev/intelligent-ui-library";
 import {Renderer} from "@openuidev/react-lang";
 import * as pdf from "pdfjs-dist";
 import * as C from "./core";
+import {Make} from "./make";
 pdf.GlobalWorkerOptions.workerSrc="./pdf.worker.mjs";
 const T={find:"문제 찾기",paint:"문제 화면",plan:"문답 계획",socrates:"문답 규칙"} as const;
 type Saved={name:string;p:C.Prompts};type Run={at:string;rule:string;who:string;no:string;effort:string;coach:string;r:Awaited<ReturnType<typeof C.judge>>;turns:C.Turn[]};
 const load=<X,>(k:string,d:X):X=>{try{return JSON.parse(localStorage.getItem(k)??"")??d}catch{return d}};
 const keep=(k:string,v:unknown)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const Ui=({code,live,go}:{code:string;live?:boolean;go?:(t:string)=>void})=>/^\s*root\s*=/.test(code)?<ThemeProvider mode="light"><Renderer response={code} library={library} isStreaming={live} onAction={(e:any)=>{const m=e.humanFriendlyMessage??e.message??e.params?.message;if(m)go?.(m)}}/></ThemeProvider>:<p className="plain">{code}</p>;
+export const Ui=({code,live,go}:{code:string;live?:boolean;go?:(t:string)=>void})=>/^\s*root\s*=/.test(code)?<ThemeProvider mode="light"><Renderer response={code} library={library} isStreaming={live} onAction={(e:any)=>{const m=e.humanFriendlyMessage??e.message??e.params?.message;if(m)go?.(m)}}/></ThemeProvider>:<p className="plain">{code}</p>;
 function App(){
   const doc=useRef<pdf.PDFDocumentProxy|null>(null),cache=useRef(new Map<number,C.Page>()),stop=useRef<AbortController|null>(null),end=useRef<HTMLDivElement>(null);
   const [name,setName]=useState(""),[count,setCount]=useState(0),[page,setPage]=useState(0),[shot,setShot]=useState("");
@@ -18,7 +19,7 @@ function App(){
   const [p,setP]=useState<C.Prompts>(()=>({...C.start,...load("p",{})})),[saved,setSaved]=useState<Saved[]>(()=>load("saved",[])),[rule,setRule]=useState("지금 글");
   const [effort,setEffort]=useState("low"),[deep,setDeep]=useState("high"),[usePlan,setUsePlan]=useState(true),[coach,setCoach]=useState("concept"),[who,setWho]=useState<keyof typeof C.students>("몰라 학생"),[n,setN]=useState(5),[runs,setRuns]=useState<Run[]>(()=>load("runs",[]));
   useEffect(()=>keep("p",p),[p]);useEffect(()=>keep("runs",runs.slice(0,40)),[runs]);useEffect(()=>{end.current?.scrollIntoView({block:"end"})},[turns,part]);
-  const [writing,setWriting]=useState(false),[own,setOwn]=useState(""),[copied,setCopied]=useState("");
+  const [making,setMaking]=useState(false),[writing,setWriting]=useState(false),[own,setOwn]=useState(""),[copied,setCopied]=useState("");
   const add=()=>{const t=own.trim();if(!t)return;setList(l=>[...l,C.typed(t,l.filter(o=>o.no.startsWith("적은")).length+1)]);setOwn("");setWriting(false)};
   const x=list[at];
   const job=async(what:string,f:(s:AbortSignal)=>Promise<void>)=>{if(busy)return;const a=stop.current=new AbortController();setBusy(what);setErr("");try{await f(a.signal)}catch(e){if(!a.signal.aborted)setErr((e as Error).message)}finally{setBusy("");setPart("")}};
@@ -46,8 +47,8 @@ function App(){
   const rate=()=>job("평가하는 중",async()=>{const r=await C.judge(x,turns);setRuns(q=>[{at:new Date().toLocaleTimeString("ko"),rule,who:"직접",no:C.nameOf(x),effort,coach,r,turns},...q]);setTab("runs")});
   return <><header><b>쌤 튜닝</b><label className="file">PDF 올리기<input type="file" accept="application/pdf" aria-label="PDF 올리기" onChange={e=>e.target.files?.[0]&&open(e.target.files[0])}/></label>
     {count>0&&<><span className="book">{name}</span><button disabled={!!busy||page<1} onClick={()=>go(page-1)} aria-label="앞쪽">‹</button><input className="num" type="number" min={1} max={count} value={page+1} aria-label="쪽" onChange={e=>{const v=+e.target.value-1;if(v>=0&&v<count)go(v)}}/><span>/ {count}쪽</span><button disabled={!!busy||page>=count-1} onClick={()=>go(page+1)} aria-label="뒤쪽">›</button><button className="main" disabled={!!busy} onClick={look}>이 쪽 문제 찾기</button></>}
-    <button onClick={()=>setWriting(v=>!v)} aria-expanded={writing}>문제 직접 적기</button><span className="state" role="status">{busy&&<>{busy}… <button onClick={()=>{stop.current?.abort()}}>멈추기</button></>}{err&&<em>{err}</em>}</span></header>
-  {writing&&<div className="write"><textarea aria-label="문제 글" value={own} onChange={e=>setOwn(e.target.value)} placeholder="문제와 보기를 적으세요"/><button className="main" onClick={add}>문제 넣기</button></div>}<main><nav aria-label="문제">{list.map((o,i)=><button key={i} className={i===at?"on":""} disabled={!!busy} onClick={()=>begin(i)}><b>{C.nameOf(o)}</b> {o.start.slice(0,18)}</button>)}{shot&&<img src={shot} alt={`${page+1}쪽 원본`}/>}{!shot&&<p>PDF를 올리고 쪽을 고른 다음 문제를 찾으세요.</p>}</nav>
+    <button onClick={()=>setMaking(v=>!v)} aria-pressed={making}>수업 만들기</button><button onClick={()=>setWriting(v=>!v)} aria-expanded={writing}>문제 직접 적기</button><span className="state" role="status">{busy&&<>{busy}… <button onClick={()=>{stop.current?.abort()}}>멈추기</button></>}{err&&<em>{err}</em>}</span></header>
+  {writing&&<div className="write"><textarea aria-label="문제 글" value={own} onChange={e=>setOwn(e.target.value)} placeholder="문제와 보기를 적으세요"/><button className="main" onClick={add}>문제 넣기</button></div>}<Make shown={making} name={name} count={count} view={view} typed={list.filter(o=>o.no.startsWith("적은"))} find={p.find} show={(code,go)=><Ui code={code} go={go}/>}/><main hidden={making}><nav aria-label="문제">{list.map((o,i)=><button key={i} className={i===at?"on":""} disabled={!!busy} onClick={()=>begin(i)}><b>{C.nameOf(o)}</b> {o.start.slice(0,18)}</button>)}{shot&&<img src={shot} alt={`${page+1}쪽 원본`}/>}{!shot&&<p>PDF를 올리고 쪽을 고른 다음 문제를 찾으세요.</p>}</nav>
   <section className="phone" aria-label="강좌 대화"><div className="talk">{x?.screen&&<div className="problem"><Ui code={x.screen}/></div>}
     {turns.filter(t=>t.kind!=="lead").map((t,i)=>t.role==="user"?<div key={i} className="me">{t.text}</div>:<div key={i} className="you"><Ui code={C.split(t.text).body} go={send}/></div>)}
     {part&&<div className="you"><Ui code={C.split(part).body} live/></div>}<div ref={end}/></div>

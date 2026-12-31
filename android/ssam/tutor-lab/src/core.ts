@@ -7,21 +7,22 @@ export const EFFORT=["none","low","medium","high","xhigh","max"];
 export type Turn={role:"user"|"assistant";text:string;hidden?:string;kind?:"lead"|"grade"};
 export type Problem={no:string;start:string;more:boolean;page:number;text?:string;screen?:string;plan?:string};
 export type Log={what:string;secs:number;effort:string;raw:string};
+export type Used={in:number;out:number};
 type Msg={role:string;content:unknown};
 /** 앱처럼 손님 기기 번호를 하나 만들어 쌤 서버를 부른다. 모델은 관리자 화면에 정해 둔 것이고 API 키는 서버에만 있다 */
 const device=()=>{try{let d=localStorage.getItem("device");if(!d){d="lab-"+crypto.randomUUID();localStorage.setItem("device",d)}return d}catch{return "lab-tutor"}};
-export async function call(messages:Msg[],effort:string,emit?:(t:string)=>void,signal?:AbortSignal):Promise<string>{
-  const r=await fetch("/v1/ai/chat",{method:"POST",signal,headers:{"content-type":"application/json","x-ssam-device":device()},body:JSON.stringify({messages,reasoning_effort:effort})});
+export async function call(messages:Msg[],effort:string,emit?:(t:string)=>void,signal?:AbortSignal,more?:{long?:boolean;used?:(u:Used)=>void}):Promise<string>{
+  const r=await fetch("/v1/ai/chat",{method:"POST",signal,headers:{"content-type":"application/json","x-ssam-device":device()},body:JSON.stringify({messages,reasoning_effort:effort,...(more?.long?{long:true}:{})})});
   if(!r.ok||!r.body){const t=await r.text();let m=t;try{const e=JSON.parse(t).error;m=typeof e==="string"?e:e?.message??t}catch{}throw Error(m||`오류 ${r.status}`)}
   const d=r.body.pipeThrough(new TextDecoderStream()).getReader();let left="",out="",end=false;
   for(;;){const {value,done}=await d.read();if(done)break;left+=value;const L=left.split("\n");left=L.pop()!;
     for(const l of L){if(!l.startsWith("data:"))continue;const x=l.slice(5).trim();if(x==="[DONE]"){end=true;continue}
-      const c=JSON.parse(x).choices?.[0];if(c?.finish_reason){if(c.finish_reason!=="stop")throw Error("답이 중간에 끊겼어요: "+c.finish_reason);end=true}
+      const j=JSON.parse(x),c=j.choices?.[0];if(j.usage)more?.used?.({in:j.usage.input_tokens??0,out:j.usage.output_tokens??0});if(c?.finish_reason){if(c.finish_reason!=="stop")throw Error("답이 중간에 끊겼어요: "+c.finish_reason);end=true}
       if(c?.delta?.content){out+=c.delta.content;emit?.(out)}}}
   if(!end||!out.trim())throw Error("답을 끝까지 받지 못했어요");return out}
-const photo=(text:string,shots:string[]):Msg=>({role:"user",content:!shots.length?text:[{type:"text",text},...shots.map(url=>({type:"image_url",image_url:{url}}))]});
+export const photo=(text:string,shots:string[]):Msg=>({role:"user",content:!shots.length?text:[{type:"text",text},...shots.map(url=>({type:"image_url",image_url:{url}}))]});
 export type Page={shot:string;words:string};
-const hint=(p:Page,n:number)=>p.words.trim()?`\n참고로 PDF에서 뽑은 ${n+1}쪽의 글입니다. 깨진 곳이 있을 수 있으니 사진을 먼저 믿으세요.\n${p.words.slice(0,4000)}`:"";
+export const hint=(p:Page,n:number)=>p.words.trim()?`\n참고로 PDF에서 뽑은 ${n+1}쪽의 글입니다. 깨진 곳이 있을 수 있으니 사진을 먼저 믿으세요.\n${p.words.slice(0,4000)}`:"";
 export const nameOf=(p:{no:string})=>/^\d+$/.test(p.no)?p.no+"번":p.no||"문제";
 export function readList(raw:string,page:number):Problem[]|null{
   const a=raw.indexOf("{"),z=raw.lastIndexOf("}");if(a<0||z<=a)return null;
