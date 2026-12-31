@@ -12,6 +12,8 @@ class Element {
   click(){if(!this.disabled){this.onclick?.({currentTarget:this});this.listeners.click?.({currentTarget:this});}}
   all(tag){return [ ...(this.tag===tag?[this]:[]), ...this.children.filter(x=>x instanceof Element).flatMap(x=>x.all(tag)) ];}
   querySelectorAll(tag){return this.all(tag);}
+  cloneNode(deep){const n=new Element(this.tag);n.attrs={...this.attrs};n.textContent=this.textContent;
+    if(deep)n.children=this.children.map(x=>x instanceof Element?x.cloneNode(true):x);return n;}
 }
 globalThis.document={createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t)};
 

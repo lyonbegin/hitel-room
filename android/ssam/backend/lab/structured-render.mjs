@@ -36,7 +36,16 @@ function range(parent, min, max, value, step, name, change) {
 function diagonals(host, scene) {
   const art=canvas("두 대각선과 그 사이의 각"), caption=el("p","각도 손잡이를 움직여 보세요.","stage-caption");
   host.append(art,caption);
-  let heights=scene.heights===true, current=scene.angle;
+  let heights=scene.heights===true, current=scene.angle, split=false, selected=-1, saved=null;
+  const comparison=el("div",null,"compare-draw");comparison.hidden=true;
+  const showComparison=()=>{
+    if(!saved)return;
+    const card=(title,artwork)=>{
+      const box=el("div");box.append(el("small",title),artwork);return box;
+    };
+    const now=art.cloneNode(true);now.setAttribute("aria-hidden","true");
+    comparison.replaceChildren(card("저장한 각 "+saved.angle+"°",saved.art.cloneNode(true)),card("현재 각 "+current+"°",now));
+  };
   const paint=angle=>{
     current=angle;
     art.replaceChildren();
@@ -52,6 +61,18 @@ function diagonals(host, scene) {
     const fit=([x,y])=>[180+(x-(minX+maxX)/2)*k,117+(y-(minY+maxY)/2)*k];
     const [p,b,c,d]=pts.map(fit), o=fit([cx,cy]);
     art.append(svg("polygon",{points:[p,b,c,d].map(v=>v.join(",")).join(" "),fill:"#c9dcf8",stroke:"#40578c","stroke-width":2.5}));
+    if(split){
+      const points=[p,b,c,d], colors=["#a4c5f5","#b0e5d6","#f4d5a3","#d8c5f5"];
+      for(let i=0;i<4;i++){
+        const triangle=svg("polygon",{points:[points[i],points[(i+1)%4],o].map(v=>v.join(",")).join(" "),
+          fill:colors[i],stroke:i===selected?"#283c72":"#fff","stroke-width":i===selected?3:1.5,
+          role:"button",tabindex:"0","aria-label":"ABCD"[i]+"와 "+"ABCD"[(i+1)%4]+"가 있는 삼각형"});
+        const choose=()=>{selected=i;paint(current);};
+        triangle.addEventListener("click",choose);
+        triangle.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose();}});
+        art.append(triangle);
+      }
+    }
     line(art,...p,...c,"#395dd8",3); line(art,...b,...d,"#138572",3);
     const radius=18, end=[o[0]+radius*Math.cos(a),o[1]-radius*Math.sin(a)];
     art.append(svg("path",{d:"M "+(o[0]+radius)+" "+o[1]+" A "+radius+" "+radius+" 0 0 0 "+end.join(" "),
@@ -63,14 +84,20 @@ function diagonals(host, scene) {
     }
     dot(art,...o,"#23344e",4);
     for (const [pt,n,dx,dy] of [[p,"A",-13,0],[b,"B",0,-13],[c,"C",13,0],[d,"D",0,13]]) label(art,pt[0]+dx,pt[1]+dy,n);
+    if(split&&selected>=0)label(art,180,15,"△"+"ABCD"[selected]+"O"+"ABCD"[(selected+1)%4],"#314b9b",13);
     label(art,70,219,"AC = "+scene.ac,"#395dd8",14);
     label(art,180,219,"BD = "+scene.bd,"#138572",14);
     label(art,295,219,angle+"°","#26364d",15);
+    showComparison();
   };
   paint(scene.angle);
   range(host,10,170,Math.max(10,Math.min(170,scene.angle)),1,"끼인각",paint);
   const toggle=button(heights?"높이 접기":"AC에 내린 높이 보기",()=>{heights=!heights;toggle.textContent=heights?"높이 접기":"AC에 내린 높이 보기";paint(current);});
-  host.append(toggle);
+  const pieces=button("네 삼각형으로 나누기",()=>{split=!split;selected=-1;pieces.textContent=split?"삼각형 접기":"네 삼각형으로 나누기";paint(current);});
+  const compare=button("현재 각 저장하고 비교",()=>{
+    saved={angle:current,art:art.cloneNode(true)};comparison.hidden=false;showComparison();
+  });
+  const actions=el("div",null,"actions");actions.append(toggle,pieces,compare);host.append(actions,comparison);
 }
 function plot(pairs) {
   const s=canvas("선택한 대응을 좌표에 표시한 그래프"), xs=pairs.map(p=>p[0]), ys=pairs.map(p=>p[1]);
