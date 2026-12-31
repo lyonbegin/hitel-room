@@ -147,7 +147,7 @@ fun parseCast(raw:String,count:Int)=castRow.findAll(raw).mapNotNull{m->
 
 private val quoted=Regex("\"((?:[^\"\\\\]|\\\\.)*)(?:\"|$)")
 // OpenUI 답변에서 말로 읽을 글만 꺼낸다
-fun spoken(raw:String)=TutorStream.visible(raw).let{source->if(!Regex("^\\s*root\\s*=").containsMatchIn(source))source.trim() else quoted.findAll(source).mapNotNull{
+fun spoken(raw:String)=mathView(TutorStream.visible(raw)).let{source->if(!Regex("^\\s*root\\s*=").containsMatchIn(source))source.trim() else quoted.findAll(source).mapNotNull{
     runCatching{json.fromJson("\""+it.groupValues[1].trimEnd('\\')+"\"",String::class.java)}.getOrNull()
 }.filter{hangul(it)||it.trim().contains(' ')}.joinToString(" ").trim()}
 
