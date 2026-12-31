@@ -364,7 +364,8 @@ object StartTalk {
     fun complaints(s:Screen,before:Set<String>,seen:List<Pair<String,UiNode?>> = emptyList()):List<Complaint> {
         val boxes=s.nodes.filter{it.edit}
         fun about(text:String,above:UiNode?):UiNode? {
-            val f=kinds.firstOrNull{it.first!=Field.SEARCH&&it.second.containsMatchIn(text)}?.first
+            // "Six digits" alone may be about a date as well as about a code.
+            val f=kinds.firstOrNull{it.first!=Field.SEARCH&&(it.first!=Field.CODE||Regex("인증|코드|code",RegexOption.IGNORE_CASE).containsMatchIn(text))&&it.second.containsMatchIn(text)}?.first
             return boxes.firstOrNull{f!=null&&field(s,it)==f}?:above.takeIf{f==null}
         }
         val told=s.nodes.withIndex().filter{(_,n)->!n.edit&&!n.tap}.map{(i,n)->n.label.trim() to s.nodes.subList(0,i).lastOrNull{it.edit}}

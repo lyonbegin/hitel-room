@@ -435,7 +435,7 @@ val f=Fake(listOf(home));var reads=0;var back=0
         val t=table("쿠팡");val p=t.pkg;var went=false
         val f=Pages{when{it.typed.isEmpty()->screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),n("이메일",edit=true,hint="이메일"),n("다음",tap=true))
             "다음" !in it.tapped->screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),n(sure.email,edit=true,filled=true,hint="이메일"),n("다음",tap=true))
-            it.moves>1->screen(p,n("주문목록",tap=true),n("쿠페이"));else->screen(p,n("반가워요"),n("이제 쇼핑해 보세요"),n("둘러보기",tap=true))}}
+            it.moves>0->screen(p,n("주문목록",tap=true),n("쿠페이"));else->screen(p,n("반가워요"),n("이제 쇼핑해 보세요"),n("둘러보기",tap=true))}}
         val r=StartGuide(f,t,helper={_,_->went=true;StartHint("다 됐어요.",done=true)},me=sure).run()
         assertTrue(went);assertEquals("됨",r.status);assertEquals("로그인됨",r.at);assertTrue("로그인 확인하러" in r.trail)
     }
