@@ -44,3 +44,90 @@ export const EXAMPLES=[
      q("오른쪽에서 관찰한 값은 무엇인가요?",{type:"experiment",pairs:[[1,1],[2,2],[3,3]],labels:["넣은 물의 양","흡수한 물의 양"]},"text",["흡수한 물의 양","흡수량"],["오른쪽 칸은 결과를 나타내요."])
     ],final("원래 문제에서 바꾼 변인을 써 보세요.","text",["물의 양","넣은 물의 양"],["실험자가 직접 바꾼 조건을 떠올려 보세요."]))}
 ];
+// Actual output from the recorded geometry benchmark, available for offline inspection.
+EXAMPLES.push({
+  "name": "실제 튜닝 결과 · 사각형의 넓이",
+  "profile": "geometry",
+  "source": "사각형 ABCD에서 AC=8, BD=6이고 두 대각선이 이루는 각이 120°일 때, 사각형 ABCD의 넓이를 구하세요.",
+  "lesson": {
+    "v": 1,
+    "subject": "수학 · 도형",
+    "goal": "대각선의 길이와 끼인각으로 두 삼각형의 높이 합을 구하고 사각형의 넓이를 계산한다.",
+    "source": "사각형 ABCD에서 AC=8, BD=6이고 두 대각선이 이루는 각이 120°일 때, 사각형 ABCD의 넓이를 구하세요.",
+    "review": "",
+    "steps": [
+      {
+        "q": "AC를 그대로 두고 BD를 돌려 두 대각선이 직각이 되게 해 보세요. 이때 AC를 밑변으로 본 B와 D의 두 높이의 합은 얼마인가요?",
+        "scene": {
+          "type": "diagonals",
+          "ac": 8,
+          "bd": 6,
+          "angle": 90,
+          "heights": true
+        },
+        "mode": "number",
+        "answers": [
+          "6"
+        ],
+        "hints": [
+          "직각일 때 BD가 AC에 수직인 방향으로 얼마나 뻗어 있나요?",
+          "BD의 길이를 살펴보세요."
+        ]
+      },
+      {
+        "q": "BD의 길이는 그대로 두고 대각선 사이의 각을 120°로 맞춰 보세요. AC를 밑변으로 본 B와 D의 두 높이의 합은 얼마인가요?",
+        "scene": {
+          "type": "diagonals",
+          "ac": 8,
+          "bd": 6,
+          "angle": 120,
+          "heights": true
+        },
+        "mode": "text",
+        "answers": [
+          "3√3"
+        ],
+        "hints": [
+          "BD가 AC에 수직인 방향으로 뻗은 길이를 살펴보세요.",
+          "두 높이의 합은 BD의 수직 방향 성분과 같아요."
+        ]
+      },
+      {
+        "q": "두 높이의 합을 알 때, 두 삼각형 넓이를 합치는 방법을 식으로 나타내면 무엇인가요?",
+        "scene": {
+          "type": "diagonals",
+          "ac": 8,
+          "bd": 6,
+          "angle": 120,
+          "heights": true
+        },
+        "mode": "text",
+        "answers": [
+          "8×두 높이의 합÷2",
+          "8 곱하기 두 높이의 합을 2로 나눈 값"
+        ],
+        "hints": [
+          "두 삼각형의 밑변은 모두 AC예요.",
+          "각 삼각형의 넓이를 더해 보세요."
+        ]
+      }
+    ],
+    "final": {
+      "q": "원래 문제의 조건을 사용해 사각형 ABCD의 넓이를 구하세요.",
+      "scene": {
+        "type": "diagonals",
+        "ac": 8,
+        "bd": 6,
+        "angle": 120,
+        "heights": true
+      },
+      "mode": "text",
+      "answers": [
+        "12√3"
+      ],
+      "hints": [
+        "두 높이의 합은 3√3이에요. AC를 밑변으로 본 두 삼각형의 넓이를 더해 보세요."
+      ]
+    }
+  }
+});
