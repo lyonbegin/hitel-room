@@ -47,7 +47,7 @@ FS=SKYFN+`uniform sampler2D tA,tD,tF;uniform float base,bz,mu,fg,nt,rg,sn;varyin
 void main(){vec3 k,W=vW;float al=1.,em=0.,dz=0.;
  if(vT.x>=0.){vec4 t=texture2D(tA,vT.xy),m=texture2D(tD,vT.xy);al=clamp((t.a-.5)/max(fwidth(t.a),.001)+.5,0.,1.);if(al<.02)discard;dz=mix(vT.z,vT.w,m.r)*vS;em=clamp(m.g+m.b-1.,0.,1.);float a=clamp(m.g-em,0.,1.),e=clamp(m.b-em,0.,1.);k=t.rgb*(max(1.-a-e,0.)+a*vC*1.12+e*vE*1.12);W+=vec3(.57735)*dz;k=mix(k,t.rgb*1.3,em*(.12+.88*nt));}
  else{vec3 n=normalize(vN),a=abs(n);vec2 q=a.y>a.x&&a.y>a.z?W.xz:a.x>a.z?W.zy:W.xy;float f=texture2D(tF,q*.42).r,g=texture2D(tF,q*.11+.3).r;k=vC*(.66+.58*f)*(.82+.34*g);
-  float hw=-1.-vT.x,d=min(hw-abs(vT.y),vT.z-abs(vT.w));k=mix(k,vec3(1.,.96,.92),.8*(1.-smoothstep(.0,.035,d-.018*(f-.5)))*step(.30,g));
+  float hw=-1.-vT.x,d=min(hw-abs(vT.y),vT.z-abs(vT.w));k=mix(k,vec3(1.,.96,.92),.8*(1.-.85*sn)*(1.-smoothstep(.0,.035,d-.018*(f-.5)))*step(.30,g));
   float L=clamp(dot(n,normalize(vec3(-.78,.88,.95))),0.,1.);k*=mix(mix(vec3(.40,.42,.56),vec3(.70,.60,.50),sn),vec3(1.16,1.05,.90),smoothstep(.0,.75,L));}
  float hy=(vW.y-base)/bz;vec3 sk=sky(gl_FragCoord.xy);
  k*=mix(vec3(1.),vec3(.40,.44,.74),nt*(1.-em));
