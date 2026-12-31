@@ -1,10 +1,10 @@
-// 문제마다 설계 → 화면을 만들어 두고, 생각 깊이가 다른 수업 두 벌을 나란히 해 본다
+// 문제마다 설계 → 화면을 만들어 두고, 바로 해 본다. 필요하면 생각 깊이가 다른 수업과 나란히 견준다
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import * as C from "./core";
 import base from "../lesson.json";
 type Cell={state:"wait"|"design"|"build"|"fix"|"done"|"fail";design?:string;code?:string;secs?:number;used?:C.Used;note?:string;at?:number;flex?:boolean};
 type Item=C.Problem&{key:string};
-const DEPTH=["medium","high","xhigh","max"],MAX=20,SAVE="lessons";
+const DEPTH=["medium","high","xhigh"],MAX=20,SAVE="lessons";
 const load=<X,>(k:string,d:X):X=>{try{return JSON.parse(localStorage.getItem(k)??"")??d}catch{return d}};
 const keep=(k:string,v:unknown)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 export const clean=(raw:string)=>{const t=raw.replace(/^\s*```.*$/gm,"").replace(/^\s*`*SSAM_\w+.*$/gm,""),i=t.search(/^\s*root\s*=/m);return i<0?"":t.slice(i).trim()};
@@ -26,11 +26,11 @@ export function check(code:string){
 const cost=(u:C.Used)=>(u.in*.1+u.out*.5)/1e6*1450*(u.flex?.5:1),won=(u?:C.Used)=>u?Math.round((u.won??cost(u))*10)/10:0;
 export function Make({shown,name,count,view,typed,find,show}:{shown:boolean;name:string;count:number;view:(i:number)=>Promise<C.Page>;typed:C.Problem[];find:string;show:(code:string,go:(t:string)=>void)=>ReactNode}){
   const [items,setItems]=useState<Item[]>(()=>load(SAVE+"-items",[])),[cells,setCells]=useState<Record<string,Cell>>(()=>load(SAVE,{})),[off,setOff]=useState<string[]>([]);
-  const [pair,setPair]=useState<[string,string]>(["high","max"]),[text,setText]=useState<typeof base>(()=>({...base,...load("lesson-text",{})})),[open,setOpen]=useState(""),[busy,setBusy]=useState(""),[err,setErr]=useState(""),[says,setSays]=useState<Record<string,string>>({}),[again,setAgain]=useState(0);
+  const [pair,setPair]=useState<[string,string]>(["xhigh",""]),[text,setText]=useState<typeof base>(()=>({...base,...load("lesson-text",{})})),[open,setOpen]=useState(""),[busy,setBusy]=useState(""),[err,setErr]=useState(""),[says,setSays]=useState<Record<string,string>>({}),[again,setAgain]=useState(0);
   const stop=useRef<AbortController|null>(null),live=useRef(cells);live.current=cells;
   useEffect(()=>{const done=Object.fromEntries(Object.entries(cells).filter(([,c])=>c.state==="done"));if(!keep(SAVE,done)||!keep(SAVE+"-items",items))setErr("브라우저 자리가 모자라 결과를 남기지 못했어요. 결과 파일을 저장해 주세요.")},[cells,items]);
   useEffect(()=>{keep("lesson-text",text)},[text]);
-  const all=[...items,...typed.map(t=>({...t,key:"t|"+t.no+t.start}))],picked=all.filter(o=>!off.includes(o.key)).slice(0,MAX),depths=[...new Set(pair)];
+  const all=[...items,...typed.map(t=>({...t,key:"t|"+t.no+t.start}))],picked=all.filter(o=>!off.includes(o.key)).slice(0,MAX),depths=[...new Set(pair)].filter(Boolean);
   const put=(id:string,c:Partial<Cell>)=>setCells(m=>({...m,[id]:{...(m[id]??{state:"wait"}),...c}}));
   const run=async(what:string,f:(s:AbortSignal)=>Promise<void>)=>{if(busy)return;const a=stop.current=new AbortController();setErr("");setBusy(what);try{await f(a.signal)}catch(e){if(!a.signal.aborted)setErr((e as Error).message)}finally{setBusy("")}};
   const look=()=>run("문제를 찾는 중",async s=>{let got:Item[]=[];setItems([]);setOff([]);
@@ -56,7 +56,7 @@ export function Make({shown,name,count,view,typed,find,show}:{shown:boolean;name
   const word=(c?:Cell)=>!c?"–":(c.flex?"반값 · ":c.state==="done"?"":"바로 · ")+tell(c);
   const tell=(c:Cell)=>c.state==="design"?"쪼개고 설계하는 중":c.state==="build"?"그림과 화면을 만드는 중":c.state==="fix"?"검사하고 고치는 중":c.state==="wait"?"기다리는 중":c.state==="fail"?"실패: "+c.note:`${check(c.code!).scenes}장면 · 막대 ${check(c.code!).sliders} · ${c.secs}초 · ${won(c.used)}원`;
   return <section className="make" hidden={!shown} aria-label="수업 만들기">
-    <div className="set"><button disabled={!!busy||!count} onClick={look}>PDF에서 문제 찾기 (최대 {MAX})</button>{[0,1].map(i=><label key={i}>{i?"오른쪽":"왼쪽"} 깊이 <select value={pair[i]} disabled={!!busy} onChange={e=>setPair(i?[pair[0],e.target.value]:[e.target.value,pair[1]])}>{DEPTH.map(d=><option key={d}>{d}</option>)}</select></label>)}
+    <div className="set"><button disabled={!!busy||!count} onClick={look}>PDF에서 문제 찾기 (최대 {MAX})</button>{[0,1].map(i=><label key={i}>{i?"견줄 깊이":"생각 깊이"} <select value={pair[i]} disabled={!!busy} onChange={e=>setPair(i?[pair[0],e.target.value]:[e.target.value,pair[1]])}>{i>0&&<option value="">없음</option>}{DEPTH.map(d=><option key={d}>{d}</option>)}</select></label>)}
       <button className="main" disabled={!!busy||!left} onClick={()=>make()}>수업 {left}벌 만들기</button><button disabled={!Object.keys(cells).length} onClick={save}>결과 파일 저장</button>
       <span role="status">{busy&&<>{busy}… <button onClick={()=>stop.current?.abort()}>멈추기</button></>}{err&&<em>{err}</em>}{!count&&!all.length&&"위에서 PDF를 올리세요."}</span></div>
     <details><summary>AI에게 보내는 글 고치기</summary>{(["design","build"] as const).map(k=><label key={k} className="long">{k==="design"?"① 문제를 쪼개고 설계하기":"② 설계를 그림과 화면으로 만들기"}<textarea value={text[k]} onChange={e=>setText({...text,[k]:e.target.value})}/></label>)}<button onClick={()=>setText(base)}>처음 글로</button></details>
