@@ -13,7 +13,8 @@ export const PROFILES = {
 
 export const FORMAT = `JSON 객체 하나만 출력하세요. HTML, 코드, 마크다운, LaTeX는 쓰지 마세요. 수식은 x², √3, ×처럼 읽을 수 있는 글자로 쓰세요.
 형식 {"v":1,"subject":"분야","goal":"학습 목표","source":"원문 조건을 충실히 옮긴 글","review":"","steps":[{"q":"질문 하나","scene":{"type":"tiles","items":["조각 1","조각 2"]},"mode":"text","answers":["허용 답"],"hints":["첫 힌트","더 쉬운 힌트"]}],"final":{"q":"원래 문제의 답을 직접 구해 보세요.","scene":{"type":"tiles","items":["원문 조각 1","원문 조각 2"]},"mode":"text","answers":["최종 답"],"hints":["힌트"]}}
-steps는 필요한 만큼만 2~7개입니다. 각 단계는 바로 앞의 발견을 다음 단계에서 쓰고, 원문까지 돌아가게 하세요. 쉬운 예를 너무 잘게 쪼개 모호하게 만들지 마세요. 학생의 질문에 답이 들어가면 안 됩니다. 틀리거나 모른다고 할 때도 정답 대신 관찰할 대상을 좁히세요.
+steps는 필요한 만큼만 2~7개입니다. 각 단계는 바로 앞의 발견을 다음 단계에서 쓰고, 원문까지 돌아가게 하세요. 쉬운 예를 너무 잘게 쪼개 모호하게 만들지 마세요. 각 q는 한 가지만 묻고 정답이나 공식을 미리 말하지 마세요. 한 질문에 계산과 이유를 함께 요구하지 마세요. 처음에는 학생이 조작으로 관찰할 수 있는 쉬운 질문을 하세요. 힌트는 짧은 보조 질문으로 쓰고 답·공식·풀이를 공개하지 마세요.
+모든 설명·질문·힌트는 한국어로 쓰세요. 영어 등 외국어 원문과 학습 대상 낱말만 원래 언어로 유지하세요. 원문에 없는 수치나 사실을 만들지 마세요. 쉬운 가상 예를 쓰면 가상 예임을 질문에 분명히 표시하세요.
 각 단계에 질문의 이해에 필요한 조작 장치를 반드시 넣으세요. 장식 그림과 그래프만 넣는 방식은 피하세요. 학생이 직접 움직이거나 선택하면 표현이 즉시 달라져야 합니다. 그래프는 관계를 확인하거나 일반화할 때 선택적으로 보세요.
 scene 유형과 필드만 사용하세요.
 tiles: {"type":"tiles","items":["..."]} 순서 이동
@@ -26,9 +27,9 @@ shape: {"type":"shape","points":[[10,10,"A"],[90,10,"B"],[50,90,"C"]],"edges":[[
 evidence: {"type":"evidence","items":["원문에서 그대로 인용한 구절","다른 구절"]} 근거 선택
 experiment: {"type":"experiment","pairs":[[1,2],[2,4],[3,6]],"labels":["바꾼 값","관찰값"]} 변인별 관찰. 자료가 없으면 쉬운 가상 모형임을 질문에 명시
 table: {"type":"table","rows":[["항목","값"],["가","2"]]} 칸 선택
-mode는 text, number, choice 중 하나입니다. choice만 options 배열을 추가하세요. answers는 채점 가능한 짧은 동의 표현 배열입니다. source에는 원래 조건을 빠뜨리지 마세요. 판독이 불확실하면 review에 불확실한 조건을 적고 steps는 비워 두세요. 최종 답은 final.answers에만 넣으세요. 각 질문과 힌트에 정답을 미리 쓰지 마세요.`;
+mode는 text, number, choice 중 하나입니다. number는 정수·소수·분수만 허용합니다. 근호나 식이 답이면 text를 쓰세요. choice의 answers에는 options에 있는 정답 문구를 그대로 하나만 넣으세요. answers는 채점 가능한 짧은 동의 표현 배열입니다. source에는 원래 조건을 빠뜨리지 마세요. 판독이 불확실하면 review에 불확실한 조건을 적고 steps는 비워 두세요. 최종 답은 final.answers에만 넣으세요. 각 질문과 힌트에 정답을 미리 쓰지 마세요. 마지막 scene은 원래 문제의 조건으로 되돌리세요.`;
 
-export const BASE = "학생이 질문과 시각적 조작을 통해 스스로 원리를 발견하도록 수업을 설계하세요. 정답을 먼저 알려주지 말고 학생 수준에 맞추세요.";
+export const BASE = "해당 과목에 자신 없는 학생도 직접 조작하면서 원리를 발견하게 수업을 설계하세요. 한 질문에서 한 가지를 발견하고 다음 질문에 활용하게 하세요. 개념 이름이나 공식을 먼저 설명하지 마세요.";
 export function promptFor(profile, variant, custom = "", profileRule = undefined) {
   if (!(profile in PROFILES)) throw Error("알 수 없는 분야입니다.");
   return [custom.trim() || BASE, variant === "B" ? (profileRule?.trim() || PROFILES[profile]) : "", FORMAT].filter(Boolean).join("\n\n");
@@ -64,7 +65,8 @@ function validScene(s) {
 function validQuestion(s) {
   return s && str(s.q, 700) && ["text", "number", "choice"].includes(s.mode) &&
     strings(s.answers, 12) && strings(s.hints, 4) &&
-    (s.mode !== "choice" || (strings(s.options, 8) && s.options.length >= 2 && s.answers.every(a => s.options.includes(a))));
+    (s.mode !== "number" || s.answers.every(a => Number.isFinite(numeric(a)))) &&
+    (s.mode !== "choice" || (strings(s.options, 8) && s.options.length >= 2 && s.answers.some(a => s.options.includes(a))));
 }
 export function validateLesson(x) {
   if (!x || x.v !== 1 || !str(x.subject, 80) || !str(x.goal, 300) || !str(x.source, 4000)) throw Error("수업 기본 정보가 올바르지 않습니다.");
@@ -79,7 +81,7 @@ export function normalize(s) {
   return String(s).normalize("NFKC").toLowerCase().trim().replace(/\s+/g, "").replace(/[.!?。？]$/g, "");
 }
 export function numeric(s) {
-  const t = normalize(s).replace(/−/g, "-").replace(/,/g, "");
+  const t = normalize(s).replace(/−/g, "-").replace(/,/g, "").replace(/(?:°|도)$/, "");
   const f = t.match(/^([+-]?\d+(?:\.\d+)?)\/([+-]?\d+(?:\.\d+)?)$/);
   if (f && Number(f[2]) !== 0) return Number(f[1]) / Number(f[2]);
   return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(t) ? Number(t) : NaN;

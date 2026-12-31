@@ -30,6 +30,14 @@ test("numeric and textual answer matching",()=>{
   assert.ok(matches({mode:"number",answers:["0.5"]},"1/2"));
   assert.ok(matches({mode:"text",answers:["She reads books"]}," she reads books. "));
   assert.ok(!matches({mode:"number",answers:["2"]},"3"));
+  assert.ok(matches({mode:"number",answers:["60°"]},"60도"));
+});
+test("choice aliases remain usable and symbolic answers require text mode",()=>{
+  const x=structuredClone(EXAMPLES[0].lesson);
+  x.steps[0]={...x.steps[0],mode:"choice",options:["직각","예각"],answers:["직각","90도"]};
+  assert.doesNotThrow(()=>validateLesson(x));
+  x.final.mode="number";x.final.answers=["12√3"];
+  assert.throws(()=>validateLesson(x));
 });
 test("invalid JSON, unknown widgets, invalid coordinates and missing final scenes are rejected",()=>{
   assert.throws(()=>parseJSON('{"x":"\\sqrt"}'));

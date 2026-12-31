@@ -20,4 +20,5 @@ jobs:
       - name: Compare five public sample requests on the existing SSAM server
         env:
           SSAM_LIVE_BENCHMARK: '1'
+          SSAM_BENCH_CASES: 'B'
         run: node android/ssam/backend/lab/tests/bench-live.mjs
