@@ -275,7 +275,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     }
     /** 앱이 센 마을 소식 한 줄. 수업의 첫 답에서만 꺼내게 한다 */
     private fun village(s:Session):String{
-        if(s.courseId.isEmpty()||s.turns.isNotEmpty())return ""
+        if(s.courseId.isEmpty()||s.turns.isNotEmpty()||reader.solving!=null)return ""
         val n=Town.news(s.courseId);if(n.isEmpty())return ""
         return "\n마을 소식(앱이 센 것): $n. 이번 답에서 한 문장으로만 반갑게 전하고 바로 공부로 넘어가세요. 여기 없는 일은 지어내지 말고, 몬이나 배터리를 주겠다고 약속하지 마세요."
     }
@@ -325,7 +325,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 if(!active())return@launch
-                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=reader.check(result.card),note=result.receipt),partial="",issue="",retry=null)
+                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=if(quiz!=null&&lesson.isNotEmpty())null else reader.check(result.card),note=result.receipt),partial="",issue="",retry=null)
                 val classes=book.classes.map{row->
                     val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
                     if(row.course.id!=s.courseId||d==null||result.receipt==null||row.bookId!=null&&reader.books.any{it.id==row.bookId})row else {

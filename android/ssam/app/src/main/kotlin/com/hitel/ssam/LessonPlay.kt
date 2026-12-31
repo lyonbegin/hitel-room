@@ -74,16 +74,20 @@ private suspend fun Reader.keepPhoto(vm:TutorModel,name:String,draw:suspend ()->
     return withContext(Dispatchers.IO){runCatching{f.writeBytes(bytes);name}.getOrNull()}
 }
 /** 쪽 전체의 사진. 문제를 나눌 때와 채점할 때 AI에게만 보낸다 */
-internal suspend fun Reader.pagePhoto(vm:TutorModel,page:Int):String?{val b=book?:return null;return keepPhoto(vm,"whole-"+"${b.id}|$page".hashCode().toUInt().toString(16)+".jpg"){Remake.whole(b.id,page)}}
+internal suspend fun Reader.pagePhoto(vm:TutorModel,b:MyBook,page:Int):String?=keepPhoto(vm,"whole-"+"${b.id}|$page".hashCode().toUInt().toString(16)+".jpg"){Remake.whole(b.id,page)}
 private suspend fun TutorModel.judge(system:Pair<String,String>,photo:String?):Verdict{
     val out=once(Request(system.first,listOf(Turn("user",system.second,listOfNotNull(photo))),book.effort.coerceAtLeast(2)))
     return Grader.read(out.raw.ifEmpty{out.source})?:throw TutorError("채점 결과를 읽지 못했어요. 다시 눌러 주세요.")
 }
-/** 문제와 함께 보낼 사진. AI가 나눈 문제면 딸린 그림만, 아니면 문제 부분이다. 같은 문제는 다시 만들지 않는다 */
-internal suspend fun Reader.photoOf(vm:TutorModel,c:Chance):String?{
+/** 문제와 함께 보낼 사진. AI가 나눈 문제면 딸린 그림만(세 장까지), 아니면 문제 부분이다. 같은 문제는 다시 만들지 않는다 */
+internal suspend fun Reader.photosOf(vm:TutorModel,c:Chance):List<String>{
+    val b=book?:return emptyList()
+    if(c.item>=0){val x=Sheets.now(b.id,c.page)?.getOrNull(c.item)?:return emptyList()
+        return Sheets.figures(vm,b.id,c.page,x).filterNotNull().take(3).mapNotNull{f->keepPhoto(vm,"fig-"+(b.id+f.name).hashCode().toUInt().toString(16)+".jpg"){withContext(Dispatchers.IO){f.readBytes()}}}}
+    return listOfNotNull(photoOf(vm,c))
+}
+private suspend fun Reader.photoOf(vm:TutorModel,c:Chance):String?{
     val b=book?:return null
-    if(c.item>=0){val q=Sheets.now(b.id,c.page)?.getOrNull(c.item)?.fig?:return null
-        return keepPhoto(vm,"fig-"+(c.key+q).hashCode().toUInt().toString(16)+".jpg"){Remake.figure(b.id,c.page,q)}}
     return keepPhoto(vm,"page-"+(c.key+"|2").hashCode().toUInt().toString(16)+".jpg"){Remake.snip(b.id,c.page,phrasesNow(c.page),c.at..c.end)}
 }
 
@@ -118,7 +122,7 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
     vm.viewModelScope.launch{
         var again="";var ok=false
         try{
-            val v=vm.judge(Grader.solve(text.take(4000)+(if(c.item>=0)"\n(사진은 이 문제가 있는 쪽 전체입니다. 위에 적은 문제만 채점하고, 옮겨 적은 글이 사진과 다르면 사진을 믿으세요.)" else ""),said.take(1500)),if(c.item>=0)pagePhoto(vm,c.page) else photoOf(vm,c))
+            val v=vm.judge(Grader.solve(text.take(4000)+(if(c.item>=0)"\n(사진은 이 문제가 있는 쪽 전체입니다. 위에 적은 문제만 채점하고, 옮겨 적은 글이 사진과 다르면 사진을 믿으세요.)" else ""),said.take(1500)),if(c.item>=0)pagePhoto(vm,b,c.page) else photoOf(vm,c))
             if(!heard)vm.heartPaid()
             val mine=if(heard)emptyArray() else arrayOf(Turn("user",said,place=spot))
             if(v.ok){

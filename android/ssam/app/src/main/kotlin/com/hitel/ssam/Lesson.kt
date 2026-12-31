@@ -93,15 +93,20 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     LaunchedEffect(list){list.interactionSource.interactions.collect{if(it is DragInteraction.Start)follow=false}}
     LaunchedEffect(list){snapshotFlow{list.isScrollInProgress}.collect{if(!it&&!list.canScrollForward)follow=true}}
     LaunchedEffect(vm.busy,r.grading){if(vm.busy||r.grading)follow=true}
-    LaunchedEffect(s.turns.size,vm.busy,s.partial.length/60,offer?.key,vm.finding,r.grading){delay(40);val n=list.layoutInfo.totalItemsCount;if(follow&&n>0)list.animateScrollToItem(n-1)}
+    LaunchedEffect(s.turns.size,vm.busy,s.partial.length/60,offer?.key,vm.finding,r.grading){delay(40);val n=list.layoutInfo.totalItemsCount;
+        // 새 문제가 나오면 끝이 아니라 문제의 첫 줄부터 보인다
+        val top=if(s.retry?.text==LEAD)s.turns.size else (s.turns.size-2).takeIf{s.turns.getOrNull(it)?.text==LEAD}?:-1
+        if(follow&&n>0)list.animateScrollToItem(if(top in 0 until n&&offer==null&&!r.grading)top else n-1)}
     val lead=s.turns.lastOrNull{it.role=="user"&&it.text==LEAD}?:s.retry?.takeIf{it.text==LEAD}
+    // 교재 수업에서는 공부 기록이 답을 미리 알려 주지 않도록, 문제를 다 푼 뒤에 마지막 것만 보인다
+    val lastNote=s.turns.lastOrNull{it.note!=null}?.id
     fun book(){keys?.hide();val b=vm.lessonBook?:return;val c=quiz;vm.openBook(BookCard(b.id,(c?.page?:r.page)+1,c?.let{r.quoteAt(b.id,it.page,it.at)}))}
     val name=vm.lessonBook?.title?.let(::fullName)?:Quests.shown(row.course.id)
     // 위는 한 줄뿐이다: 강의와 마을을 오가는 단추, 지금 하는 것, 배터리, 메뉴
     Row(Modifier.fillMaxWidth().height(48.dp).padding(start=12.dp,end=2.dp),verticalAlignment=Alignment.CenterVertically){
         Switch9(LocalNight.current,false){keys?.hide();focus.clearFocus();vm.villageOpen=true}
         Row(Modifier.weight(1f).height(44.dp).clickable(enabled=vm.lessonBook!=null){book()}.padding(start=12.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
-            Mo(name,15,moText,Modifier.weight(1f,false),bold=true,lines=1)
+            Mo(name,13,moText,Modifier.weight(1f,false),bold=true,lines=2)
             Mo("${d.report.progress}/${d.quantity}",13,Color(0xFF6A6F88),Modifier.padding(start=7.dp).testTag("today").semantics{contentDescription="오늘 ${d.quantity}문제 가운데 ${d.report.progress}문제"},bold=true,lines=1)
         }
         BatterySpot();MenuThin(vm)
@@ -110,7 +115,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
         if(lead==null&&vm.lessonBook!=null)item(key="book"){Row(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{book()}.testTag("open-book").padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Mo("교재 보기",17,moText,Modifier.weight(1f),bold=true);Wide()}}
         if(s.turns.isEmpty()&&!vm.busy&&s.retry==null)item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Face(LocalNight.current,Modifier.size(130.dp));Mo(if(row.bookId==null)"오늘은 ${d.goal}. 무엇부터 볼까?" else "안녕! 오늘은 ${d.quantity}문제를 같이 풀 거야.",18,moText,bold=true,align=TextAlign.Center)}}
-        items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else Column(Modifier.fillMaxWidth()){RenderTurn(vm,s,t);t.note?.let{if(it.answer.isEmpty())Note9(it)};if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}
+        items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else Column(Modifier.fillMaxWidth()){RenderTurn(vm,s,t);t.note?.let{if(it.answer.isEmpty()&&(row.bookId==null||quiz==null&&!vm.busy&&t.id==lastNote))Note9(it)};if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}
         if(s.retry!=null&&(vm.busy||s.issue.isNotEmpty()))item(key="retry"){if(s.retry.text==LEAD)ProblemCard(vm,s.retry) else RenderTurn(vm,s,s.retry)}
         if(s.partial.isNotBlank())item(key="partial"){if(s.partial.startsWith("root"))RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true) else Mo(plainMath(s.partial),17,moText)}
         if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=moText,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "교재의 문제를 읽고 있어",16,moText,Modifier.padding(start=10.dp))}}
@@ -161,19 +166,22 @@ private fun markOf(r:Reader,page:Int,at:Int):String{
     return numberIn(spans.map{x->rows.subList(x.first,(x.last+1).coerceAtMost(rows.size)).joinToString(" ")},k).let{if(it.isEmpty())"${page+1}쪽" else "${it}번"}
 }
 private val now9=Color(0xFF3F55B5)
-/** 문제. 쌤이 대화로 낸 글이다. 원문은 아래 교재 단추로 본다 */
+/** 문제. 문제집에 찍힌 모양으로 전체를 보인다. 원문은 아래 교재 단추로 본다 */
 @Composable private fun ProblemCard(vm:TutorModel,t:Turn){
     val (book,page,line)=t.place?.split('|')?.takeIf{it.size==3}?:return
     val r=vm.reader;val n=page.toInt();val at=line.toInt()
     val said=t.hidden.substringAfter(PROBLEM,"")
-    // 예전에 낸 문제에는 글이 없어 교재에서 찾는다
-    val name=if(said.isNotEmpty())said.substringBefore('\n') else if(r.book?.id==book)remember(r.phrasesNow(n)){markOf(r,n,at)} else "${n+1}쪽"
-    val body=if(said.isNotEmpty())said.substringAfter('\n') else r.quoteAt(book,n,at).ifEmpty{"교재의 문제"}
-    val pic=remember(t.photos){t.photos.firstOrNull{it.startsWith("fig-")}?.let{BitmapFactory.decodeFile(File(vm.folder,it).path)?.asImageBitmap()}}
-    Column(Modifier.fillMaxWidth().testTag("problem")){
-        Mo(name,18,moText,bold=true)
-        Mo(plainMath(body),17,moText,Modifier.padding(top=6.dp))
-        if(pic!=null)Image(pic,"문제의 그림",Modifier.padding(top=8.dp).fillMaxWidth().heightIn(max=240.dp),contentScale=ContentScale.Fit)
+    LaunchedEffect(book,n){r.books.find{it.id==book}?.let{Sheets.of(vm,it,n,false)}}
+    val same=Sheets.now(book,n)?.filter{it.name==said.substringBefore('\n')}.orEmpty()
+    val x=same.find{it.text==said.substringAfter('\n')}?:same.singleOrNull()
+    Column(Modifier.fillMaxWidth()){
+        if(x!=null)Workbook(vm,book,n,x)
+        else{
+            // 예전에 낸 문제에는 나눠 둔 모양이 없어 글로만 보인다
+            Mo(if(said.isNotEmpty())said.substringBefore('\n') else if(r.book?.id==book)remember(r.phrasesNow(n)){markOf(r,n,at)} else "${n+1}쪽",18,moText,bold=true)
+            Mo(plainMath(if(said.isNotEmpty())said.substringAfter('\n') else r.quoteAt(book,n,at).ifEmpty{"교재의 문제"}),17,moText,Modifier.testTag("problem").padding(top=6.dp),bold=true)
+        }
+        Box(Modifier.padding(top=12.dp).fillMaxWidth().height(1.dp).background(Color(0xFFD9DCE8)))
     }
 }
 /** 쌤이 답과 함께 남긴 공부 기록(SSAM_RESULT). 글자 그대로가 아니라 읽을 수 있게 보인다 */

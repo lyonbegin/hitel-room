@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file:; img-src data:">
+<link rel="stylesheet" href="katex.min.css"><style>
+@font-face{font-family:Book;src:url(fonts/book-ko.woff2)}
+@font-face{font-family:Book;src:url(fonts/book-la.woff2);unicode-range:U+0020-007E,U+00A0-00FF,U+2010-2027}
+@font-face{font-family:BookNo;src:url(fonts/book-la-b.woff2)}
+*{box-sizing:border-box}html,body{margin:0;background:transparent;-webkit-user-select:none}
+#p{font:17px/1.72 Book,serif;color:#111;padding:2px 0 4px 1.75em;position:relative;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em}
+#no{position:absolute;left:0;top:2px;font:700 18px/1.62 BookNo,Book,serif}
+#p.wide{padding-left:0}#p.wide #no{position:static}
+.t{margin:0 0 .35em}.pt{white-space:nowrap}
+.box{position:relative;border:1px solid #333;padding:.75em .75em .55em;margin:1.05em 0 .7em}
+.box>b{position:absolute;top:-.86em;left:50%;transform:translateX(-50%);background:#fff;padding:0 .5em;font-weight:400;white-space:nowrap}
+.line{margin:0}.hang{padding-left:1.75em;text-indent:-1.75em}.hang *{text-indent:0}
+.fig{display:block;max-width:100%;max-height:340px;margin:.6em auto .7em}
+#c{display:grid;gap:.5em .4em;margin-top:.55em;align-items:center}
+.c{display:flex;align-items:center;gap:.35em;min-width:0}.c>span:last-child{min-width:0}
+.katex{font-size:1.08em}.katex-display{margin:.5em 0}.c .katex{font-size:1.12em}
+</style></head><body><div id="p"></div><script src="katex.min.js"></script><script>
+const P=document.getElementById('p');
+function words(at,s){ // $수식$, <u>밑줄</u>, 나머지는 글
+  let glue=null;
+  for(let m of s.split(/(\$\$[^$]+\$\$|\$[^$]+\$|<u>.*?<\/u>)/)){if(!m)continue;
+    // 짧은 식과 바로 뒤의 조사는 같은 줄에 둔다
+    if(glue){const t=m[0]==='$'||m[0]==='<'?'':(m.match(/^\S{1,3}(?=\s|$)/)||[''])[0];if(t){glue.append(t);m=m.slice(t.length)}glue=null;if(!m)continue}
+    if(m[0]==='$'&&m.length>2){const big=m.startsWith('$$'),e=document.createElement('span');if(!big&&m.length<14){glue=document.createElement('span');glue.className='pt';at.append(glue);glue.append(e)}else at.append(e);
+      const tex=m.replace(/^\$+|\$+$/g,'');
+      try{katex.render((big?'':'\\displaystyle ')+tex,e,{displayMode:big,throwOnError:true,strict:false,trust:false,maxExpand:200})}catch(x){e.textContent=tex}}
+    else if(m.startsWith('<u>')){const e=document.createElement('u');at.append(e);words(e,m.slice(3,-4))}
+    else at.append(m)}}
+function lines(at,s){for(const l of s.split('\n')){if(!l.trim())continue;const d=document.createElement('p');d.className='line'+(/^\s*(\([가-힣]\)|[ㄱ-ㅎ]\.|•)/.test(l)?' hang':'');at.append(d);words(d,l.trim())}}
+function fit(){ // 폭을 넘는 식은 줄이고, 보기는 들어가는 만큼 나란히 놓는다
+  for(const k of P.querySelectorAll('.katex')){k.style.fontSize='';const room=(k.closest('.c')?k.closest('#c'):k.closest('.line,.t,.box')||P).clientWidth-(k.closest('.c')?30:0),w=k.parentElement.className==='katex-display'?[...k.querySelectorAll('.katex-html>.base')].reduce((a,x)=>a+x.getBoundingClientRect().width,0):k.getBoundingClientRect().width;if(w>room)k.style.fontSize=Math.max(.5,1.06*room/w)+'em'}
+  const c=document.getElementById('c');if(c){c.style.gridTemplateColumns='max-content';const need=Math.max(...[...c.children].map(x=>{x.style.whiteSpace='nowrap';const w=x.getBoundingClientRect().width;x.style.whiteSpace='';return w})),room=c.parentElement.clientWidth-parseFloat(getComputedStyle(P).paddingLeft),n=[5,3,2,1].find(n=>n<=Math.max(c.children.length,1)&&need*n+7*(n-1)<=room)||1;c.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`}
+  const h=Math.ceil(P.getBoundingClientRect().height);if(window.ssam)ssam.tall(h);return h}
+function show(q){P.textContent='';
+  const no=document.createElement('div');no.id='no';no.textContent=q.no?q.no+'.':'';P.append(no);P.className=q.no.length>2?'wide':'';
+  q.body.forEach((b,i)=>{
+    if(b.t==='fig'){if(!b.src)return;const m=new Image();m.className='fig';m.alt='문제의 그림';m.onload=fit;m.src=b.src;P.append(m);return}
+    const d=document.createElement('div');d.className=b.t==='box'?'box':'t';P.append(d);
+    if(b.t==='box'&&b.title){const h=document.createElement('b');h.textContent='<'+b.title.replace(/[<>〈〉]/g,'').trim()+'>';d.append(h)}
+    lines(d,b.v)});
+  if(q.points){const t=[...P.querySelectorAll('.t .line')].pop();if(t){const s=document.createElement('span');s.className='pt';s.textContent=' ['+q.points+'점]';t.append(s)}}
+  if(q.choices.length){const c=document.createElement('div');c.id='c';P.append(c);q.choices.forEach((x,i)=>{const d=document.createElement('div');d.className='c';c.append(d);const n=document.createElement('span');n.textContent='①②③④⑤⑥⑦⑧⑨'[i]||'';const v=document.createElement('span');d.append(n,v);words(v,x)})}
+  fit();document.fonts.ready.then(fit);setTimeout(fit,250)}
+addEventListener('resize',fit);
+</script></body></html>

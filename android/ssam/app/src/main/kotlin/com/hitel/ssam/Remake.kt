@@ -14,6 +14,16 @@ import kotlin.math.*
 
 data class MakeJob(val book:String="",val page:Int=0,val at:Int=-1,val state:String="wait",val note:String=""){val key get()="$book|$page|$at"}
 
+/** 그림의 네 가장자리를 [왼쪽, 위, 오른쪽, 아래] 점으로 맞춘다. 잘린 획이 있으면 최대 5%까지 바깥으로 넓힌다 */
+internal fun snug(w:Int,h:Int,q:List<Float>,ink:(Int,Int)->Boolean):List<Int>{
+    var l=(q[0]*w).toInt().coerceIn(0,w-2);var t=(q[1]*h).toInt().coerceIn(0,h-2);var r=(q[2]*w).toInt().coerceIn(l+1,w-1);var b=(q[3]*h).toInt().coerceIn(t+1,h-1)
+    val dx=w/20;val dy=h/20;val l0=l;val t0=t;val r0=r;val b0=b
+    fun col(x:Int)=(t..b).any{ink(x,it)};fun line(y:Int)=(l..r).any{ink(it,y)}
+    repeat(2){while(l>0&&l0-l<dx&&col(l))l--;while(r<w-1&&r-r0<dx&&col(r))r++;while(t>0&&t0-t<dy&&line(t))t--;while(b<h-1&&b-b0<dy&&line(b))b++}
+    val pad=w/200
+    return listOf((l-pad).coerceAtLeast(0),(t-pad).coerceAtLeast(0),(r+pad).coerceAtMost(w-1),(b+pad).coerceAtMost(h-1))
+}
+
 object Remake {
     val levels=linkedMapOf("easy" to "아주 쉽게","middle" to "보통","deep" to "깊이 있게")
     var queue by mutableStateOf<List<MakeJob>>(emptyList())
@@ -195,8 +205,17 @@ object Remake {
     }
     /** 문제 부분만 잘라 낸 사진. 리더에서 쌤에게 물을 때와 채점할 때 쓴다 */
     internal suspend fun whole(book:String,page:Int)=photo(book,page,RectF(0f,0f,1f,1f),2000f)
-    /** 문제에 딸린 그림. AI가 짚은 자리보다 조금 넓게 자른다 */
-    internal suspend fun figure(book:String,page:Int,q:List<Float>)=photo(book,page,RectF((q[0]-.02f).coerceAtLeast(0f),(q[1]-.012f).coerceAtLeast(0f),(q[2]+.02f).coerceAtMost(1f),(q[3]+.012f).coerceAtMost(1f)))
+    /** 문제에 딸린 그림. AI가 짚은 가장자리가 그림을 자르면 빈 줄이 나올 때까지 조금씩 넓힌다 */
+    internal suspend fun figure(book:String,page:Int,q:List<Float>):ByteArray?{
+        val raw=photo(book,page,RectF(0f,0f,1f,1f),2200f)?:return null
+        return withContext(Dispatchers.Default){runCatching{
+            val b=BitmapFactory.decodeByteArray(raw,0,raw.size);val w=b.width;val h=b.height
+            val px=IntArray(w*h);b.getPixels(px,0,w,0,0,w,h)
+            val (l,t,r,m)=snug(w,h,q){x,y->val c=px[y*w+x];(Color.red(c)+Color.green(c)+Color.blue(c))<540}
+            val cut=Bitmap.createBitmap(b,l,t,r-l,m-t)
+            ByteArrayOutputStream().also{cut.compress(Bitmap.CompressFormat.JPEG,90,it);if(cut!==b)cut.recycle();b.recycle()}.toByteArray()
+        }.getOrNull()}
+    }
     internal suspend fun snip(book:String,page:Int,all:List<Phrase>,span:IntRange)=photo(book,page,area(all,span))
     private suspend fun ask(q:GemmaAsk)=GemmaEngine.ask(app,q)
 
