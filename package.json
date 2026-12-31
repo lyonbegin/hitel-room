@@ -1,0 +1,2 @@
+{"name":"ssam-tutor-lab","private":true,"type":"module","scripts":{"pull":"node pull.mjs","build":"bun build.ts","start":"bun server.ts","test":"bun test"},
+"dependencies":{"@openuidev/intelligent-ui-library":"0.0.8","@openuidev/react-lang":"1.4.3","pdfjs-dist":"4.10.38","react":"19.2.0","react-dom":"19.2.0","zod":"^4.0.0"}}

@@ -1,0 +1,5 @@
+node_modules
+public/app.*
+public/pdf*
+public/cmaps
+public/standard_fonts
