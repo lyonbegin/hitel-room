@@ -5,6 +5,7 @@ RUN apk add --no-cache poppler-utils poppler-data
 COPY package.json base.json *.ts ./
 COPY admin ./admin
 COPY bulk ./bulk
+COPY lab ./lab
 USER bun
 ENV NODE_ENV=production
 CMD ["bun","index.ts"]

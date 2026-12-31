@@ -18,6 +18,14 @@ let ready = false;
 const files: Record<string, [string, string]> = { "/admin": ["index.html", "text/html; charset=utf-8"], "/admin/app.js": ["app.js", "text/javascript; charset=utf-8"], "/admin/style.css": ["style.css", "text/css; charset=utf-8"] };
 const guard = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' " + bucketOrigin() + "; img-src 'self' data: " + bucketOrigin() + "; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-cache" };
 
+// 쌤 문답 튜닝 화면. 요청 글을 고쳐 가며 /v1/ai/chat을 손님으로 부른다. 열쇠도 학생 정보도 없다
+const labGuard = { "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-cache", "x-robots-tag": "noindex" };
+async function lab(name: string) {
+  const f = /^(?:(?:cmaps|standard_fonts)\/)?[\w-]+(?:\.[\w-]+)*$/.test(name) ? Bun.file(import.meta.dir + "/lab/" + name) : null;
+  if (!f || !(await f.exists())) throw new Stop(404, "없는 주소예요");
+  return new Response(f, { headers: { ...labGuard, "content-type": name.endsWith(".mjs") ? "text/javascript; charset=utf-8" : f.type } });
+}
+
 const server = Bun.serve({
   port: Number(env.PORT ?? 3000), hostname: "0.0.0.0", maxRequestBodySize: 9_000_000,
   async fetch(req, s) {
@@ -27,6 +35,8 @@ const server = Bun.serve({
       if (path === "/health") return reply({ ready }, ready ? 200 : 503);
       if (path === "/") return new Response(null, { status: 302, headers: { location: "/admin" } });
       if (files[path] && req.method === "GET") return new Response(Bun.file(import.meta.dir + "/admin/" + files[path][0]), { headers: { ...guard, "content-type": files[path][1] } });
+      if (req.method === "GET" && url.pathname === "/lab") return new Response(null, { status: 302, headers: { location: "/lab/" } });
+      if (req.method === "GET" && url.pathname.startsWith("/lab/")) return await lab(url.pathname.slice(5) || "index.html");
       if ((path === "/bulk.py" || path === "/exams.py") && req.method === "GET") return await bulk(req, path);
       if (!ready) throw new Stop(503, "준비 중이에요");
       url.pathname = path;
