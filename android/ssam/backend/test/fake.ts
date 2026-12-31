@@ -1,6 +1,6 @@
 // 시험용 버킷(S3)과 OpenAI. 진짜로 보내지 않는다. 버킷 주소: /b/<열쇠>, AI 주소: /v1/chat/completions
 export const store = new Map<string, Uint8Array>();
-export const seen = { cors: "", titles: [] as string[], body: null as any, auth: "", sizes: [] as number[], jwks: { keys: [] as any[] }, looked: [] as string[] };
+export const seen = { cors: "", titles: [] as string[], body: null as any, auth: "", sizes: [] as number[], jwks: { keys: [] as any[] }, looked: [] as string[], tiers: [] as string[] };
 export function fake(port: number) {
   const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "PUT,GET", "access-control-allow-headers": "*", "access-control-expose-headers": "ETag" };
   return Bun.serve({ port, hostname: "127.0.0.1", maxRequestBodySize: 2e9, idleTimeout: 60, async fetch(req) {
@@ -26,11 +26,13 @@ export function fake(port: number) {
     }
     // 긴 수업: Responses 모양으로 흘려보낸다
     if (u.pathname === "/v1/responses") {
-      const b: any = await req.json(); seen.body = b; const last = JSON.stringify(b.input.at(-1).content), line = (x: any) => new TextEncoder().encode(`event: ${x.type}\ndata: ${JSON.stringify(x)}\n\n`);
+      const b: any = await req.json(); seen.body = b; seen.tiers.push(b.service_tier ?? "보통"); const last = JSON.stringify(b.input.at(-1).content);
+      if (last.includes("고장") || (last.includes("붐빔") && b.service_tier === "flex")) return Response.json({ error: { code: "flex_unavailable" } }, { status: 429 });
+      const line = (x: any) => new TextEncoder().encode(`event: ${x.type}\ndata: ${JSON.stringify(x)}\n\n`);
       return new Response(new ReadableStream({ async start(c) {
         c.enqueue(line({ type: "response.created", response: {} }));
         for (const delta of ["root = ", "Col([])"]) { c.enqueue(line({ type: "response.output_text.delta", delta })); await Bun.sleep(20); }
-        c.enqueue(line(last.includes("넘침") ? { type: "response.incomplete", response: { incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 9, output_tokens: 60000 } } } : { type: "response.completed", response: { usage: { input_tokens: 9, output_tokens: 7 } } })); c.close();
+        c.enqueue(line(last.includes("넘침") ? { type: "response.incomplete", response: { incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 9, output_tokens: 60000 } } } : { type: "response.completed", response: { service_tier: b.service_tier ?? "default", usage: { input_tokens: 9, output_tokens: 7 } } })); c.close();
       } }), { headers: { "content-type": "text/event-stream" } });
     }
     if (u.pathname === "/jwks") return Response.json(seen.jwks);

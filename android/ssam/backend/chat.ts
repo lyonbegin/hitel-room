@@ -19,28 +19,29 @@ function clean(m: any) {
 /** 수업 한 벌처럼 긴 답은 기기마다의 한도 대신 서버 전체에서 하루에 이만큼만 만든다 (서버 한 대 기준) */
 const LONG = Number(env.LONG_DAILY ?? 300); let long = { day: "", n: 0 };
 /** Responses의 흐름을 앱이 읽는 chat/completions 모양으로 바꾼다. max는 Responses에서만 되고, 긴 생각 동안 끊기지 않게 빈 줄을 보낸다 */
-function likeChat(src: ReadableStream<Uint8Array>) {
-  const out = new TextEncoder(), line = (x: unknown) => out.encode("data: " + (typeof x === "string" ? x : JSON.stringify(x)) + "\n\n"), rd = src.pipeThrough(new TextDecoderStream()).getReader();
-  let beat: Timer;
+function likeChat(open: () => Promise<ReadableStream<Uint8Array>>) {
+  const out = new TextEncoder(), line = (x: unknown) => out.encode("data: " + (typeof x === "string" ? x : JSON.stringify(x)) + "\n\n");
+  let beat: Timer, gone = false, rd: ReadableStreamDefaultReader<string> | undefined;
   return new ReadableStream<Uint8Array>({ async start(c) {
     beat = setInterval(() => { try { c.enqueue(out.encode(": 생각 중\n\n")); } catch {} }, 15_000);
     let left = "", ended = false;
-    const end = (why: string, usage?: unknown) => { if (ended) return; ended = true; c.enqueue(line({ choices: [{ delta: {}, finish_reason: why }], usage })); c.enqueue(line("[DONE]")); };
+    const end = (why: string, usage?: unknown, tier?: string) => { if (ended) return; ended = true; c.enqueue(line({ choices: [{ delta: {}, finish_reason: why }], usage, service_tier: tier })); c.enqueue(line("[DONE]")); };
     try {
+      rd = (await open()).pipeThrough(new TextDecoderStream()).getReader(); if (gone) { rd.cancel().catch(() => {}); return; }
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;
         left += value; const L = left.split("\n"); left = L.pop()!;
         for (const l of L) {
           if (!l.startsWith("data:")) continue; let e: any; try { e = JSON.parse(l.slice(5)); } catch { continue; }
           if (e.type === "response.output_text.delta") c.enqueue(line({ choices: [{ delta: { content: e.delta } }] }));
-          else if (e.type === "response.completed") end("stop", e.response?.usage);
-          else if (e.type === "response.incomplete") end(e.response?.incomplete_details?.reason === "max_output_tokens" ? "length" : "content_filter", e.response?.usage);
+          else if (e.type === "response.completed") end("stop", e.response?.usage, e.response?.service_tier);
+          else if (e.type === "response.incomplete") end(e.response?.incomplete_details?.reason === "max_output_tokens" ? "length" : "content_filter", e.response?.usage, e.response?.service_tier);
           else if (e.type === "response.failed" || e.type === "error") { console.error("chat long", text(e.response?.error?.message ?? e.message, 300)); end("error"); }
         }
       }
       end("error");
-    } catch (e) { try { end("error"); } catch {} } finally { clearInterval(beat); try { c.close(); } catch {} }
-  }, cancel() { clearInterval(beat); rd.cancel().catch(() => {}); } });
+    } catch (e) { try { if (e instanceof Stop) { ended = true; c.enqueue(line({ error: { message: e.message } })); } else end("error"); } catch {} } finally { clearInterval(beat); try { c.close(); } catch {} }
+  }, cancel() { gone = true; clearInterval(beat); rd?.cancel().catch(() => {}); } });
 }
 const parts = (m: { role: string; content: any }) => ({ role: m.role, content: typeof m.content === "string" ? m.content : m.content.map((p: any) => p.type === "text" ? { type: "input_text", text: p.text } : { type: "input_image", image_url: p.image_url.url }) });
 export async function chat(req: Request, ip: string): Promise<Response> {
@@ -71,11 +72,18 @@ export async function chat(req: Request, ip: string): Promise<Response> {
     fail = () => sql`update ssam.ai_guests set failed=failed+1 where device_id=${d} and day=${today()}::date`;
     if (n > max && !big) { await fail(); throw over(max); }
   }
-  const r = await fetch((env.OPENAI_BASE ?? "https://api.openai.com") + (big ? "/v1/responses" : "/v1/chat/completions"), { method: "POST", signal: req.signal, headers: { authorization: "Bearer " + unseal(k.sealed), "content-type": "application/json", accept: "text/event-stream" },
-    body: JSON.stringify(big ? { model: ai.model, input: messages.map(parts), stream: true, store: false, reasoning: { effort }, max_output_tokens: 60000 } : { model: ai.model, messages, stream: true, reasoning_effort: effort, max_completion_tokens: 16000 }) }).catch((e) => { console.error("chat", (e as Error).message); return null; });
-  if (!r?.ok || !r.body) {
+  // 먼저 해 볼 수업은 바로, 나머지는 값이 절반인 Flex로 만든다. Flex 자리가 없으면 보통 방식으로 한 번 더 부른다
+  const ask = (flex: boolean) => fetch((env.OPENAI_BASE ?? "https://api.openai.com") + (big ? "/v1/responses" : "/v1/chat/completions"), { method: "POST", signal: req.signal, ...(big ? { timeout: false } : {}), headers: { authorization: "Bearer " + unseal(k.sealed), "content-type": "application/json", accept: "text/event-stream" },
+    body: JSON.stringify(big ? { model: ai.model, input: messages.map(parts), stream: true, store: false, reasoning: { effort }, max_output_tokens: 60000, ...(flex ? { service_tier: "flex" } : {}) } : { model: ai.model, messages, stream: true, reasoning_effort: effort, max_completion_tokens: 16000 }) } as RequestInit).catch((e) => { console.error("chat", (e as Error).message); return null; });
+  const take = async (flex: boolean) => {
+    let r = await ask(flex);
+    if (flex && !r?.ok && !req.signal.aborted) { console.error("chat flex", r?.status, r ? text(await r.text(), 300) : ""); r = await ask(false); }
+    if (r?.ok && r.body) return r.body;
     await fail(); if (r) console.error("chat openai", r.status, text(await r.text(), 300));
     throw new Stop(r?.status === 429 ? 429 : 502, r?.status === 429 ? "쌤에게 물어보는 사람이 많아요. 잠시 후 다시 시도해 주세요." : `쌤이 답하지 못했어요 (${r?.status ?? "연결 안 됨"}). 잠시 후 다시 시도해 주세요.`);
-  }
-  return new Response(big ? likeChat(r.body) : r.body, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" } });
+  };
+  // Flex는 자리를 기다리는 동안 답이 늦게 시작되므로 흐름부터 열어 둔다. 그때의 잘못은 흐름 안에 적어 보낸다
+  let out: ReadableStream<Uint8Array>;
+  if (big && b.flex === true) out = likeChat(() => take(true)); else { const got = await take(false); out = big ? likeChat(async () => got) : got; }
+  return new Response(out, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" } });
 }

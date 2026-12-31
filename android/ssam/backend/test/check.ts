@@ -61,6 +61,11 @@ const c1 = await said(a0); eq([c1.s, c1.t.includes("로그인 없이도"), c1.t.
 eq([seen.body.model, seen.body.reasoning_effort, seen.auth], ["gpt-6-luna", "low", "Bearer sk-test-key-for-check-only-0001"], "모델은 서버가 정함");
 const big1 = await said(a0, { device: "guest-long", body: { long: true, reasoning_effort: "max" } }); eq([big1.s, big1.t.includes('"content":"Col([])"'), big1.t.includes('"finish_reason":"stop"'), big1.t.includes('"output_tokens":7'), big1.t.includes("[DONE]"), seen.body.reasoning.effort, seen.body.model, seen.body.store], [200, true, true, true, true, "max", "gpt-6-luna", false], "긴 수업은 Responses로");
 eq((await said(a0, { device: "guest-long", say: "넘침", body: { long: true } })).t.includes('"finish_reason":"length"'), true, "긴 수업이 넘치면 알림");
+seen.tiers.length = 0;
+const flex1 = await said(a0, { device: "guest-long", body: { long: true, flex: true } }); eq([flex1.t.includes('"service_tier":"flex"'), flex1.t.includes("[DONE]"), seen.tiers], [true, true, ["flex"]], "나머지 수업은 Flex로"); seen.tiers.length = 0;
+const flex2 = await said(a0, { device: "guest-long", say: "붐빔", body: { long: true, flex: true } }); eq([flex2.t.includes('"service_tier":"default"'), flex2.t.includes("[DONE]"), seen.tiers], [true, true, ["flex", "보통"]], "Flex 자리가 없으면 보통으로");
+const flex3 = await said(a0, { device: "guest-long", say: "고장", body: { long: true, flex: true } }); eq([flex3.s, flex3.t.includes('"error":{"message":"쌤에게'), flex3.t.includes("[DONE]")], [200, true, false], "둘 다 안 되면 까닭을 알림"); seen.tiers.length = 0;
+await said(a0, { device: "guest-long", body: { long: true } }); eq(seen.tiers, ["보통"], "첫 수업은 바로"); await said(a0, { device: "guest-flex", body: { flex: true } }); eq("service_tier" in seen.body, false, "보통 대화는 Flex를 쓰지 않음");
 eq((await said(a0, { say: "오래 생각해 줘" })).t.includes("[DONE]"), true, "12초 쉬어도 끊기지 않음");
 eq((await said(a0)).s, 429, "폰마다 하루 한도"); eq((await said(a0, { device: "guest-2", say: "고장" })).s, 502, "AI가 거절하면 까닭"); eq((await said(a0, { device: "" })).s, 400, "기기 번호 없음");
 eq((await said(a0, { device: "guest-2", body: { messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "https://example.com/a.png" } }] }] } })).s, 400, "남의 주소 그림은 안 받음");

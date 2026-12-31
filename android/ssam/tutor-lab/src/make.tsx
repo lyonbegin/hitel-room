@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import * as C from "./core";
 import base from "../lesson.json";
-type Cell={state:"wait"|"design"|"build"|"fix"|"done"|"fail";design?:string;code?:string;secs?:number;used?:C.Used;note?:string;at?:number};
+type Cell={state:"wait"|"design"|"build"|"fix"|"done"|"fail";design?:string;code?:string;secs?:number;used?:C.Used;note?:string;at?:number;flex?:boolean};
 type Item=C.Problem&{key:string};
 const DEPTH=["medium","high","xhigh","max"],MAX=20,SAVE="lessons";
 const load=<X,>(k:string,d:X):X=>{try{return JSON.parse(localStorage.getItem(k)??"")??d}catch{return d}};
@@ -23,7 +23,7 @@ export function check(code:string){
   const pics=names("pic"),acts=names("act");acts.forEach((a,i)=>{for(const m of deep(a).matchAll(/Slider\(\s*(\$\w+)/g))if(pics[i]&&!new RegExp(`\\${m[1]}(?!\\w)`).test(deep(pics[i])))bad.push(`${i+1}번째 장면은 막대를 밀어도 그림이 그대로예요`)});
   if(!code.includes("@ToAssistant"))bad.push("마지막 답을 보내지 않아요");
   return {scenes,sliders:(bare.match(/Slider\(/g)??[]).length,bad}}
-const won=(u?:C.Used)=>u?Math.round((u.in*.1+u.out*.5)/1e6*1450*10)/10:0;
+const cost=(u:C.Used)=>(u.in*.1+u.out*.5)/1e6*1450*(u.flex?.5:1),won=(u?:C.Used)=>u?Math.round((u.won??cost(u))*10)/10:0;
 export function Make({shown,name,count,view,typed,find,show}:{shown:boolean;name:string;count:number;view:(i:number)=>Promise<C.Page>;typed:C.Problem[];find:string;show:(code:string,go:(t:string)=>void)=>ReactNode}){
   const [items,setItems]=useState<Item[]>(()=>load(SAVE+"-items",[])),[cells,setCells]=useState<Record<string,Cell>>(()=>load(SAVE,{})),[off,setOff]=useState<string[]>([]);
   const [pair,setPair]=useState<[string,string]>(["high","max"]),[text,setText]=useState<typeof base>(()=>({...base,...load("lesson-text",{})})),[open,setOpen]=useState(""),[busy,setBusy]=useState(""),[err,setErr]=useState(""),[says,setSays]=useState<Record<string,string>>({}),[again,setAgain]=useState(0);
@@ -39,20 +39,22 @@ export function Make({shown,name,count,view,typed,find,show}:{shown:boolean;name
       const list=C.readList(raw,n[0]);if(!list)throw Error("문제 목록을 읽지 못했어요");const at=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1)).items.map((o:any)=>+o.page-1);
       list.forEach((o,k)=>{const page=n.includes(at[k])?at[k]:n[0];got.push({...o,page,key:`${name}|${page}|${o.no}`})});got=got.slice(0,MAX);setItems([...got])}
     if(!got.length)throw Error("이 PDF에서는 문제를 찾지 못했어요")});
-  const one=async(o:Item,d:string,s:AbortSignal)=>{const id=o.key+"|"+d,t=performance.now(),used={in:0,out:0},more={long:true,used:(u:C.Used)=>{used.in+=u.in;used.out+=u.out}};
-    try{put(id,{state:"design",note:undefined,at:Date.now()});const plain=o.key.startsWith("t|"),pages=plain?[]:[await view(o.page)];if(!plain&&o.more&&o.page+1<count)pages.push(await view(o.page+1));
+  const one=async(o:Item,d:string,s:AbortSignal,flex:boolean)=>{const id=o.key+"|"+d,t=performance.now(),used={in:0,out:0,won:0},paid:boolean[]=[],more={long:true,flex,used:(u:C.Used)=>{used.in+=u.in;used.out+=u.out;used.won+=cost(u);paid.push(!!u.flex)}};
+    try{put(id,{state:"design",note:undefined,at:Date.now(),flex});const plain=o.key.startsWith("t|"),pages=plain?[]:[await view(o.page)];if(!plain&&o.more&&o.page+1<count)pages.push(await view(o.page+1));
       const which=plain?`문제:\n${o.text}`:`${C.nameOf(o)} 문제 하나만 다룹니다. 이 문제는 '${o.start}'로 시작합니다.`+pages.map((q,i)=>C.hint(q,o.page+i)).join(""),shots=pages.map(q=>q.shot);
       const old=live.current[id]?.design,design=old&&live.current[id]?.state==="fail"?old:await C.call([{role:"system",content:text.design},C.photo("이 문제의 수업을 설계해 주세요.\n"+which,shots)],d,undefined,s,more);
       put(id,{state:"build",design});
       const code=clean(await C.call([{role:"system",content:C.fixed.ui+"\n\n"+text.build},C.photo(`수업 한 벌을 프로그램 하나로 만들어 주세요.\n${which}\n\n[설계]\n${design}`,shots)],d,undefined,s,more)),first=check(code);if(!code)throw Error("화면을 받지 못했어요");let best=code,k=first;
       if(first.bad.length){put(id,{state:"fix"});try{const b=clean(await C.call([{role:"system",content:C.fixed.ui+"\n\n"+text.build},{role:"user",content:`[설계]\n${design}\n\n[만든 프로그램]\n${code}\n\n[검사에서 나온 잘못]\n- ${first.bad.join("\n- ")}\n잘못을 모두 고치고, 나머지는 그대로 둔 프로그램 전체를 보내세요.`}],d,undefined,s,more)),n=check(b);if(b&&n.bad.length<first.bad.length){best=b;k=n}}catch(e){if(s.aborted)throw e}}
-      put(id,{state:"done",code:best,secs:Math.round((performance.now()-t)/1000),used,note:k.bad.join(" / ")})}
+      put(id,{state:"done",flex:paid.every(Boolean),code:best,secs:Math.round((performance.now()-t)/1000),used,note:k.bad.join(" / ")})}
     catch(e){put(id,{state:"fail",secs:Math.round((performance.now()-t)/1000),used,note:s.aborted?"멈췄어요":(e as Error).message})}};
-  const make=(only?:Item,d?:string)=>run("수업을 만드는 중",async s=>{const jobs=(only?[only]:picked).flatMap(o=>(d?[d]:depths).map(x=>[o,x] as const)).filter(([o,x])=>only||live.current[o.key+"|"+x]?.state!=="done");let n=0;
-    await Promise.all([...Array(4)].map(async()=>{while(n<jobs.length&&!s.aborted){const [o,x]=jobs[n++];await one(o,x,s)}}))});
+  const make=(only?:Item,d?:string)=>run("수업을 만드는 중",async s=>{const jobs=(only?[only]:picked).flatMap(o=>(d?[d]:depths).map(x=>[o,x] as const)).filter(([o,x])=>only||live.current[o.key+"|"+x]?.state!=="done");let n=0;const first=only??picked[0];if(!only&&first&&!open)setOpen(first.key);
+    // 첫 문제는 바로 해 볼 수 있게 보통 속도로, 나머지는 그동안 값이 절반인 Flex로 만든다
+    await Promise.all([...Array(6)].map(async()=>{while(n<jobs.length&&!s.aborted){const [o,x]=jobs[n++];await one(o,x,s,o!==first)}}))});
   const save=()=>{const o={book:name,at:new Date().toISOString(),prompts:text,lessons:all.flatMap(o=>DEPTH.filter(d=>cells[o.key+"|"+d]).map(d=>({problem:C.nameOf(o),page:o.page+1,start:o.start,text:o.text,depth:d,...cells[o.key+"|"+d]})))},a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:"application/json"}));a.download="ssam-lessons.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   const cur=all.find(o=>o.key===open),left=picked.flatMap(o=>depths.map(d=>cells[o.key+"|"+d]?.state)).filter(x=>x!=="done").length;
-  const word=(c?:Cell)=>!c?"–":c.state==="design"?"쪼개고 설계하는 중":c.state==="build"?"그림과 화면을 만드는 중":c.state==="fix"?"검사하고 고치는 중":c.state==="wait"?"기다리는 중":c.state==="fail"?"실패: "+c.note:`${check(c.code!).scenes}장면 · 막대 ${check(c.code!).sliders} · ${c.secs}초 · ${won(c.used)}원`;
+  const word=(c?:Cell)=>!c?"–":(c.flex?"반값 · ":c.state==="done"?"":"바로 · ")+tell(c);
+  const tell=(c:Cell)=>c.state==="design"?"쪼개고 설계하는 중":c.state==="build"?"그림과 화면을 만드는 중":c.state==="fix"?"검사하고 고치는 중":c.state==="wait"?"기다리는 중":c.state==="fail"?"실패: "+c.note:`${check(c.code!).scenes}장면 · 막대 ${check(c.code!).sliders} · ${c.secs}초 · ${won(c.used)}원`;
   return <section className="make" hidden={!shown} aria-label="수업 만들기">
     <div className="set"><button disabled={!!busy||!count} onClick={look}>PDF에서 문제 찾기 (최대 {MAX})</button>{[0,1].map(i=><label key={i}>{i?"오른쪽":"왼쪽"} 깊이 <select value={pair[i]} disabled={!!busy} onChange={e=>setPair(i?[pair[0],e.target.value]:[e.target.value,pair[1]])}>{DEPTH.map(d=><option key={d}>{d}</option>)}</select></label>)}
       <button className="main" disabled={!!busy||!left} onClick={()=>make()}>수업 {left}벌 만들기</button><button disabled={!Object.keys(cells).length} onClick={save}>결과 파일 저장</button>

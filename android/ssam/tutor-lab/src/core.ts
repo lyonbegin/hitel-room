@@ -7,17 +7,17 @@ export const EFFORT=["none","low","medium","high","xhigh","max"];
 export type Turn={role:"user"|"assistant";text:string;hidden?:string;kind?:"lead"|"grade"};
 export type Problem={no:string;start:string;more:boolean;page:number;text?:string;screen?:string;plan?:string};
 export type Log={what:string;secs:number;effort:string;raw:string};
-export type Used={in:number;out:number};
+export type Used={in:number;out:number;flex?:boolean;won?:number};
 type Msg={role:string;content:unknown};
 /** 앱처럼 손님 기기 번호를 하나 만들어 쌤 서버를 부른다. 모델은 관리자 화면에 정해 둔 것이고 API 키는 서버에만 있다 */
 const device=()=>{try{let d=localStorage.getItem("device");if(!d){d="lab-"+crypto.randomUUID();localStorage.setItem("device",d)}return d}catch{return "lab-tutor"}};
-export async function call(messages:Msg[],effort:string,emit?:(t:string)=>void,signal?:AbortSignal,more?:{long?:boolean;used?:(u:Used)=>void}):Promise<string>{
-  const r=await fetch("/v1/ai/chat",{method:"POST",signal,headers:{"content-type":"application/json","x-ssam-device":device()},body:JSON.stringify({messages,reasoning_effort:effort,...(more?.long?{long:true}:{})})});
+export async function call(messages:Msg[],effort:string,emit?:(t:string)=>void,signal?:AbortSignal,more?:{long?:boolean;flex?:boolean;used?:(u:Used)=>void}):Promise<string>{
+  const r=await fetch("/v1/ai/chat",{method:"POST",signal,headers:{"content-type":"application/json","x-ssam-device":device()},body:JSON.stringify({messages,reasoning_effort:effort,...(more?.long?{long:true}:{}),...(more?.flex?{flex:true}:{})})});
   if(!r.ok||!r.body){const t=await r.text();let m=t;try{const e=JSON.parse(t).error;m=typeof e==="string"?e:e?.message??t}catch{}throw Error(m||`오류 ${r.status}`)}
   const d=r.body.pipeThrough(new TextDecoderStream()).getReader();let left="",out="",end=false;
   for(;;){const {value,done}=await d.read();if(done)break;left+=value;const L=left.split("\n");left=L.pop()!;
     for(const l of L){if(!l.startsWith("data:"))continue;const x=l.slice(5).trim();if(x==="[DONE]"){end=true;continue}
-      const j=JSON.parse(x),c=j.choices?.[0];if(j.usage)more?.used?.({in:j.usage.input_tokens??0,out:j.usage.output_tokens??0});if(c?.finish_reason){if(c.finish_reason!=="stop")throw Error("답이 중간에 끊겼어요: "+c.finish_reason);end=true}
+      const j=JSON.parse(x),c=j.choices?.[0];if(j.error)throw Error(j.error.message||"답을 받지 못했어요");if(j.usage)more?.used?.({in:j.usage.input_tokens??0,out:j.usage.output_tokens??0,flex:j.service_tier==="flex"});if(c?.finish_reason){if(c.finish_reason!=="stop")throw Error("답이 중간에 끊겼어요: "+c.finish_reason);end=true}
       if(c?.delta?.content){out+=c.delta.content;emit?.(out)}}}
   if(!end||!out.trim())throw Error("답을 끝까지 받지 못했어요");return out}
 export const photo=(text:string,shots:string[]):Msg=>({role:"user",content:!shots.length?text:[{type:"text",text},...shots.map(url=>({type:"image_url",image_url:{url}}))]});
