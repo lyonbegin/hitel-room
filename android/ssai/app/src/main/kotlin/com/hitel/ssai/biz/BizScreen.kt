@@ -72,13 +72,13 @@ import kotlinx.coroutines.launch
     var values by remember(record.id){mutableStateOf(record.values)}
     var draft by remember(record.id){mutableStateOf(record.draft)}
     var question by rememberSaveable(record.id){mutableStateOf("")}
-    var answer by remember(record.id){mutableStateOf("")}
-    var model by rememberSaveable(record.id){mutableStateOf("gpt-4.1-mini")}
+    var history by remember(record.id){mutableStateOf(record.history.orEmpty())}
+    var model by rememberSaveable(record.id){mutableStateOf(ActionProtocol.model)}
     var busy by remember{mutableStateOf(false)}
     var notice by remember{mutableStateOf("")}
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -97,24 +97,24 @@ import kotlinx.coroutines.launch
     Section("작성할 서류")
     Hint(task.output)
     Section("AI에게 맡기기")
-    Hint("아래 요청과 입력한 자료가 OpenAI API로 전송됩니다. 주민번호, 계좌번호, 고객·근로자 개인정보, 비밀키는 입력하지 마세요.")
+    Hint("아래 요청과 입력한 자료, 이전 대화 최대 12개 메시지가 OpenAI API로 전송됩니다. 주민번호, 계좌번호, 고객·근로자 개인정보, 비밀키는 입력하지 마세요.")
+    history.takeLast(12).forEach{turn->CardBlock{Label(if(turn.role=="user")"나" else "AI",13f,650);SelectionContainer{Text(turn.text)}}}
+    if(history.isNotEmpty())Secondary("대화 기록 지우기",!busy){history=emptyList();save(snapshot())}
     Input("모델",model,{if(!busy)model=it.take(80)})
     Input("AI에게 요청",question,{question=it.take(3000)},multi=true,placeholder="준비 자료를 확인하고 서류 초안을 작성해 주세요.")
     Primary(if(busy)"AI 처리 중…" else "AI에게 요청",!busy&&question.isNotBlank()){confirmSend=true}
-    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 자료와 이번 요청을 API에 보냅니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
+    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 자료와 이번 요청, 이전 대화를 API에 보냅니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
         val current=snapshot();val sent=question;val chosen=model
-        busy=true;notice="";answer=""
+        busy=true;notice=""
         scope.launch{
-            try{answer=BizResponses(context).ask(task,current,catalog,sent,chosen);question=""}
+            try{val answer=BizResponses(context).ask(task,current,catalog,sent,chosen);history=(history+BizTurn("user",sent)+BizTurn("assistant",answer)).takeLast(12);save(snapshot());question=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){notice=e.message?.takeIf{it.startsWith("AI 요청 실패")||it.contains("연결 설정")||it.contains("모델 이름")}?: "AI 응답을 받지 못했습니다. 연결을 확인해 주세요."}
             finally{busy=false}
         }
     }
-    if(answer.isNotBlank()){
-        CardBlock{SelectionContainer{Text(answer)}}
-        Secondary("응답을 초안으로 사용",!busy){draft="[AI 생성 검토용 초안 — 공식 서류/접수증 아님]\n"+answer;save(snapshot())}
-    }
+    val lastAnswer=history.lastOrNull{it.role=="assistant"}?.text.orEmpty()
+    if(lastAnswer.isNotBlank())Secondary("최근 AI 응답을 초안으로 사용",!busy){draft="[AI 생성 검토용 초안 — 공식 서류/접수증 아님]\n"+lastAnswer;save(snapshot())}
     Section("검토용 문서")
     Secondary("입력 자료로 준비 문서 만들기",!busy){draft=BizTools.draft(task,snapshot());save(snapshot())}
     if(draft.isNotBlank()){
