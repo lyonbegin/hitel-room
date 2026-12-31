@@ -36,7 +36,7 @@ function range(parent, min, max, value, step, name, change) {
 function diagonals(host, scene) {
   const art=canvas("두 대각선과 그 사이의 각"), caption=el("p","각도 손잡이를 움직여 보세요.","stage-caption");
   host.append(art,caption);
-  let heights=false, current=scene.angle;
+  let heights=scene.heights===true, current=scene.angle;
   const paint=angle=>{
     current=angle;
     art.replaceChildren();
@@ -69,7 +69,7 @@ function diagonals(host, scene) {
   };
   paint(scene.angle);
   range(host,10,170,Math.max(10,Math.min(170,scene.angle)),1,"끼인각",paint);
-  const toggle=button("AC에 내린 높이 보기",()=>{heights=!heights;toggle.textContent=heights?"높이 접기":"AC에 내린 높이 보기";paint(current);});
+  const toggle=button(heights?"높이 접기":"AC에 내린 높이 보기",()=>{heights=!heights;toggle.textContent=heights?"높이 접기":"AC에 내린 높이 보기";paint(current);});
   host.append(toggle);
 }
 function plot(pairs) {
@@ -174,7 +174,11 @@ function shape(host,s,onPick) {
 }
 function tiles(host, items, evidence, onPick) {
   let list=items.map((t,i)=>({t,i})), selected=-1, dragging=-1;
-  if(!evidence)list=[...list.slice(1),list[0]];
+  if(!evidence){
+    let seed=Array.from(items.join("|")).reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,17);
+    for(let i=list.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[list[i],list[j]]=[list[j],list[i]];}
+    if(list.every((v,i)=>v.i===i))list.push(list.shift());
+  }
   const area=el("div");host.append(el("p",evidence?"근거가 되는 구절을 골라 보세요.":"조각을 끌거나 화살표로 순서를 바꿔 보세요.","stage-caption"),area);
   const use=button(evidence?"선택한 구절을 답에 넣기":"배열을 답에 넣기",()=>{
     if(evidence){const item=list.find(x=>x.i===selected);if(item)onPick(item.t);}

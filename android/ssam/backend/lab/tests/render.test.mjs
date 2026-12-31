@@ -39,5 +39,6 @@ test("evidence selection and rearrangement send the chosen response",()=>{
   assert.equal(answer,"reads");
   renderScene(host,{type:"tiles",items:["she","reads","books"]},x=>answer=x);
   host.all("button").find(b=>b.textContent==="배열을 답에 넣기").click();
-  assert.equal(answer,"reads books she");
+  assert.deepEqual(answer.split(" ").sort(),["books","reads","she"]);
+  assert.notEqual(answer,"she reads books");
 });

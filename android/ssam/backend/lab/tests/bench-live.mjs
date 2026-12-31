@@ -35,6 +35,7 @@ const cases=[
 const summary=[];
 for(const {example,variant} of cases){
   if(process.env.SSAM_BENCH_CASES==="B"&&variant!=="B")continue;
+  if(process.env.SSAM_BENCH_CASES==="G"&&(variant!=="B"||example.profile!=="geometry"))continue;
   const name=example.profile+"-"+variant;
   try{
     const html=variant==="HTML";

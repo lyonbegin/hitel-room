@@ -13,13 +13,13 @@ export const PROFILES = {
 
 export const FORMAT = `JSON 객체 하나만 출력하세요. HTML, 코드, 마크다운, LaTeX는 쓰지 마세요. 수식은 x², √3, ×처럼 읽을 수 있는 글자로 쓰세요.
 형식 {"v":1,"subject":"분야","goal":"학습 목표","source":"원문 조건을 충실히 옮긴 글","review":"","steps":[{"q":"질문 하나","scene":{"type":"tiles","items":["조각 1","조각 2"]},"mode":"text","answers":["허용 답"],"hints":["첫 힌트","더 쉬운 힌트"]}],"final":{"q":"원래 문제의 답을 직접 구해 보세요.","scene":{"type":"tiles","items":["원문 조각 1","원문 조각 2"]},"mode":"text","answers":["최종 답"],"hints":["힌트"]}}
-steps는 필요한 만큼만 2~7개입니다. 각 단계는 바로 앞의 발견을 다음 단계에서 쓰고, 원문까지 돌아가게 하세요. 쉬운 예를 너무 잘게 쪼개 모호하게 만들지 마세요. 각 q는 한 가지만 묻고 정답이나 공식을 미리 말하지 마세요. 한 질문에 계산과 이유를 함께 요구하지 마세요. 처음에는 학생이 조작으로 관찰할 수 있는 쉬운 질문을 하세요. 힌트는 짧은 보조 질문으로 쓰고 답·공식·풀이를 공개하지 마세요.
+steps는 필요한 만큼만 2~7개입니다. 각 단계는 바로 앞의 발견을 다음 단계에서 쓰고, 원문까지 돌아가게 하세요. 쉬운 예를 너무 잘게 쪼개 모호하게 만들지 마세요. 각 q는 한 가지만 묻고 정답이나 공식을 미리 말하지 마세요. 한 질문에 계산과 이유를 함께 요구하지 마세요. 처음에는 학생이 조작으로 관찰할 수 있는 쉬운 질문을 하세요. 힌트는 짧은 보조 질문으로 쓰고 답·공식·풀이를 공개하지 마세요. 중간 단계에서는 원래 문제의 최종 답을 묻지 마세요. 최종 답은 final에서 한 번만 묻고, 각 answers의 모든 표현이 실제로 서로 동치인지 확인하세요. 원문 조건에 대입하여 정답을 검산하세요.
 모든 설명·질문·힌트는 한국어로 쓰세요. 영어 등 외국어 원문과 학습 대상 낱말만 원래 언어로 유지하세요. 원문에 없는 수치나 사실을 만들지 마세요. 쉬운 가상 예를 쓰면 가상 예임을 질문에 분명히 표시하세요.
 각 단계에 질문의 이해에 필요한 조작 장치를 반드시 넣으세요. 장식 그림과 그래프만 넣는 방식은 피하세요. 학생이 직접 움직이거나 선택하면 표현이 즉시 달라져야 합니다. 그래프는 관계를 확인하거나 일반화할 때 선택적으로 보세요.
 scene 유형과 필드만 사용하세요.
-tiles: {"type":"tiles","items":["..."]} 순서 이동
+tiles: {"type":"tiles","items":["..."]} 순서 이동. 배열 문제는 올바른 순서로 보내면 화면에서 섞습니다
 bars: {"type":"bars","parts":[1,2]} 같은 크기 전체를 나눈 양, 각 수는 양의 정수
-diagonals: {"type":"diagonals","ac":8,"bd":6,"angle":120} 두 대각선과 끼인각 조작
+diagonals: {"type":"diagonals","ac":8,"bd":6,"angle":120} 두 대각선과 끼인각 조작, 높이가 필요하면 heights:true 추가
 mapping: {"type":"mapping","pairs":[[0,4],[1,1],[2,0.25]]} 대응을 선택하여 관찰, 선택적 그래프
 numberline: {"type":"numberline","min":-3,"max":5,"value":0} 수직선 이동
 balance: {"type":"balance","coefficient":3,"offset":2,"right":11} ax+b=c의 양쪽에 같은 수를 빼거나 같은 수로 나누기
@@ -96,10 +96,12 @@ export function matches(q, response) {
 }
 export function assessStructure(x) {
   if (x.review) return ["판독 확인 필요"];
+  const same=x.steps.filter(s=>s.answers.some(a=>x.final.answers.some(b=>normalize(a)===normalize(b)))).length;
   return [
     "질문 " + x.steps.length + "개",
     "조작 장치 " + x.steps.filter(s => validScene(s.scene)).length + "개",
     "힌트 " + x.steps.reduce((n, s) => n + s.hints.length, 0) + "개",
-    "원문 복귀 단계 " + (x.final ? "있음" : "없음")
+    "원문 복귀 단계 " + (x.final ? "있음" : "없음"),
+    ...(same?["최종 답과 같은 중간 답 "+same+"개 · 검토 필요"]:[])
   ];
 }

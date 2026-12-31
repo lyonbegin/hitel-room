@@ -17,7 +17,7 @@ test("all offline lessons have a scene at every step and a final scene",()=>{
   assert.ok(EXAMPLES.length>=5);
   for(const {lesson} of EXAMPLES){
     assert.equal(validateLesson(lesson),lesson);
-    assert.equal(assessStructure(lesson).length,4);
+    assert.ok(assessStructure(lesson).length>=4);
     for(const q of [...lesson.steps,lesson.final]){
       assert.ok(matches(q,q.answers[0]));
       assert.ok(!matches(q,""));
