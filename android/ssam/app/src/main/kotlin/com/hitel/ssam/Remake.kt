@@ -18,7 +18,8 @@ data class MakeJob(val book:String="",val page:Int=0,val at:Int=-1,val state:Str
 internal fun snug(w:Int,h:Int,q:List<Float>,ink:(Int,Int)->Boolean):List<Int>{
     var l=(q[0]*w).toInt().coerceIn(0,w-2);var t=(q[1]*h).toInt().coerceIn(0,h-2);var r=(q[2]*w).toInt().coerceIn(l+1,w-1);var b=(q[3]*h).toInt().coerceIn(t+1,h-1)
     val dx=w/20;val dy=h/20;val l0=l;val t0=t;val r0=r;val b0=b
-    fun col(x:Int)=(t..b).any{ink(x,it)};fun line(y:Int)=(l..r).any{ink(it,y)}
+    fun col(x:Int)=(t..b).any{ink(x,it)}
+    fun line(y:Int)=(l..r).any{ink(it,y)}
     repeat(2){while(l>0&&l0-l<dx&&col(l))l--;while(r<w-1&&r-r0<dx&&col(r))r++;while(t>0&&t0-t<dy&&line(t))t--;while(b<h-1&&b-b0<dy&&line(b))b++}
     val pad=w/200
     return listOf((l-pad).coerceAtLeast(0),(t-pad).coerceAtLeast(0),(r+pad).coerceAtMost(w-1),(b+pad).coerceAtMost(h-1))

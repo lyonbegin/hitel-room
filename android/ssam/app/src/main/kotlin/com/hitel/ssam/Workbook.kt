@@ -22,14 +22,14 @@ private const val PAPER="file:///android_asset/problem/page.html"
 private val heights=object:LinkedHashMap<String,Int>(16,.75f,true){override fun removeEldestEntry(e:MutableMap.MutableEntry<String,Int>?)=size>60}
 
 @SuppressLint("SetJavaScriptEnabled")
-private class Paper(c:Context,private val tall:(Int)->Unit,private val broken:()->Unit):WebView(c){
+private class PaperView(c:Context,private val tall:(Int)->Unit,private val broken:()->Unit):WebView(c){
     private var ready=false;private var data="";private var shown="";var gone=false
     private val main=Handler(Looper.getMainLooper())
     init{
         settings.apply{javaScriptEnabled=true;allowFileAccess=false;allowContentAccess=false;blockNetworkLoads=true;setSupportZoom(false)}
         setBackgroundColor(0);overScrollMode=OVER_SCROLL_NEVER;isVerticalScrollBarEnabled=false;isHorizontalScrollBarEnabled=false;isFocusable=false
         importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        addJavascriptInterface(object{@JavascriptInterface fun tall(h:Int){main.post{if(!gone&&h in 1..20000)this@Paper.tall(h)}}},"ssam")
+        addJavascriptInterface(object{@JavascriptInterface fun tall(h:Int){main.post{if(!gone&&h in 1..20000)this@PaperView.tall(h)}}},"ssam")
         webViewClient=object:WebViewClient(){
             override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
             override fun onPageFinished(v:WebView,url:String){ready=true;draw()}
@@ -56,6 +56,6 @@ private class Paper(c:Context,private val tall:(Int)->Unit,private val broken:()
         }
     }
     if(dead){Mo(x.name+"\n"+x.text,17,androidx.compose.ui.graphics.Color(0xFF111111),Modifier.testTag("problem"));return}
-    AndroidView({c->Paper(c,{h->if(h!=high){high=h;heights[key]=h}},{dead=true})},Modifier.fillMaxWidth().height(if(high>0)high.dp else 160.dp).testTag("problem").clearAndSetSemantics{contentDescription=x.name+" "+x.text},
+    AndroidView({c->PaperView(c,{h->if(h!=high){high=h;heights[key]=h}},{dead=true})},Modifier.fillMaxWidth().height(if(high>0)high.dp else 160.dp).testTag("problem").clearAndSetSemantics{contentDescription=x.name+" "+x.text},
         onRelease={it.gone=true;it.destroy()},update={if(data.isNotEmpty())it.show(data)})
 }
