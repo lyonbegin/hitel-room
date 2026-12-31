@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {PROFILES, promptFor, parseJSON, validateLesson, matches, numeric, assessStructure} from "../structured-core.mjs";
+import {PROFILES, promptFor, parseJSON, validateLesson, matches, numeric, mathValue, assessStructure} from "../structured-core.mjs";
 import {EXAMPLES} from "../structured-examples.mjs";
 
 test("all subject profiles produce a fixed output contract and distinct guidance",()=>{
@@ -38,6 +38,16 @@ test("choice aliases remain usable and symbolic answers require text mode",()=>{
   assert.doesNotThrow(()=>validateLesson(x));
   x.final.mode="number";x.final.answers=["12√3"];
   assert.throws(()=>validateLesson(x));
+});
+test("diagonal lessons reject ambiguous heights and incorrect area",()=>{
+  const x=structuredClone(EXAMPLES[0].lesson);
+  x.steps[0].q="길이 8인 대각선에 내린 수선의 길이는 얼마인가요?";
+  x.steps[0].mode="text";x.steps[0].answers=["4√3"];
+  assert.throws(()=>validateLesson(x),/높이의 기준/);
+  const y=structuredClone(EXAMPLES[0].lesson);y.final.answers=["6√3"];
+  assert.throws(()=>validateLesson(y),/넓이의 답/);
+  assert.equal(mathValue("12루트3"),12*Math.sqrt(3));
+  assert.ok(matches({mode:"text",answers:["12√3"]},"12루트3"));
 });
 test("invalid JSON, unknown widgets, invalid coordinates and missing final scenes are rejected",()=>{
   assert.throws(()=>parseJSON('{"x":"\\sqrt"}'));

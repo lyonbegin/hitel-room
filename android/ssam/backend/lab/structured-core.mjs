@@ -2,7 +2,7 @@
 export const PROFILES = {
   auto: "과목과 분야를 판별하고 가장 알맞은 표현을 고르세요.",
   algebra: "수와 식·방정식. 항을 직접 옮기거나 같은 양을 양쪽에 적용하게 하세요. 기호 설명보다 작은 수와 실제 조작으로 시작하세요.",
-  geometry: "도형·측정. 점과 선을 직접 움직이거나 각을 바꿔 무엇이 유지되는지 살피게 하세요. 고정한 길이를 보존하고 바꿔 보는 가정과 원래 조건을 구분하세요. 필요하면 높이와 나눈 삼각형을 보여 주세요.",
+  geometry: "도형·측정. 점과 선을 직접 움직이거나 각을 바꿔 무엇이 유지되는지 살피게 하세요. 고정한 길이를 보존하고 바꿔 보는 가정과 원래 조건을 구분하세요. 필요하면 높이와 나눈 삼각형을 보여 주세요. 대각선의 교점 비율은 원문에 없으면 가정하지 마세요. 높이의 수치를 물을 때는 AC를 밑변으로 한 B와 D의 두 높이의 합처럼 기준을 명시하세요.",
   functions: "함수·수열. 먼저 입력과 출력의 대응을 직접 바꾸고 관찰하게 하세요. 관계를 찾은 뒤 필요할 때만 그래프나 표로 일반화하세요.",
   statistics: "확률·통계. 실제 자료를 분류하거나 반복 실험의 결과를 비교하게 하세요. 빈도와 확률을 구별하고 작은 표본의 한계를 드러내세요.",
   korean: "국어·독해. 지문의 정확한 구절을 근거로 선택하고 표현과 문맥을 비교하게 하세요. 해석을 먼저 알려주지 마세요.",
@@ -75,6 +75,30 @@ export function validateLesson(x) {
       !x.steps.every(s => validQuestion(s) && validScene(s.scene)) || !validQuestion(x.final) || !validScene(x.final.scene)) {
     throw Error("질문·답·힌트 또는 조작 장치 형식이 맞지 않습니다.");
   }
+  for(const s of x.steps){
+    if(s.scene.type==="diagonals" && /수선의 길이|높이는 얼마|높이는 몇|높이가 얼마|높이가 몇/.test(s.q) &&
+       !/합|전체 높이/.test(s.q) && s.answers.some(a=>Number.isFinite(mathValue(a)))){
+      throw Error("대각선 높이의 기준이 불분명합니다. 두 높이의 합을 묻는 식으로 다시 생성해 주세요.");
+    }
+    if(s.scene.type==="diagonals" && /높이.*합|높이들을 합/.test(s.q) && /AC/.test(s.q)){
+      const expected=s.scene.bd*Math.sin(s.scene.angle*Math.PI/180);
+      const values=s.answers.map(mathValue).filter(Number.isFinite);
+      if(values.some(v=>Math.abs(v-expected)>1e-5))throw Error("대각선 높이의 답이 도형 조건과 맞지 않습니다.");
+    }
+  }
+  const d=x.final.scene;
+  if(d.type==="diagonals" && /사각형/.test(x.source) && /넓이|면적/.test(x.final.q)){
+    const ac=x.source.match(/AC\s*=\s*(\d+(?:\.\d+)?)/i), bd=x.source.match(/BD\s*=\s*(\d+(?:\.\d+)?)/i);
+    if(ac&&bd&&(Math.abs(Number(ac[1])-d.ac)>1e-8||Math.abs(Number(bd[1])-d.bd)>1e-8))
+      throw Error("원문 대각선 길이와 마지막 그림이 다릅니다.");
+    const angles=[...x.source.matchAll(/(\d+(?:\.\d+)?)\s*°/g)];
+    if(ac&&bd&&angles.length===1&&Math.abs(Number(angles[0][1])-d.angle)>1e-8)
+      throw Error("원문 끼인각과 마지막 그림이 다릅니다.");
+    if(ac&&bd){
+      const expected=d.ac*d.bd*Math.sin(d.angle*Math.PI/180)/2, values=x.final.answers.map(mathValue).filter(Number.isFinite);
+      if(values.some(v=>Math.abs(v-expected)>1e-4))throw Error("사각형 넓이의 답이 대각선 조건과 맞지 않습니다.");
+    }
+  }
   return x;
 }
 export function normalize(s) {
@@ -86,11 +110,25 @@ export function numeric(s) {
   if (f && Number(f[2]) !== 0) return Number(f[1]) / Number(f[2]);
   return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(t) ? Number(t) : NaN;
 }
+// A deliberately small arithmetic reader. It never evaluates model-supplied code.
+export function mathValue(s) {
+  let t=normalize(s).replace(/−/g,"-").replace(/(?:제곱단위|평방단위)$/,"")
+    .replace(/sqrt\((\d+(?:\.\d+)?)\)/g,"√$1").replace(/루트/g,"√").replace(/×/g,"*");
+  const plain=numeric(t);if(Number.isFinite(plain))return plain;
+  const m=t.match(/^([+-]?(?:\d+(?:\.\d+)?)?)\*?√(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/);
+  if(!m || (m[3] && Number(m[3])===0))return NaN;
+  const k=m[1]===""||m[1]==="+"?1:m[1]==="-"?-1:Number(m[1]);
+  return k*Math.sqrt(Number(m[2]))/(m[3]?Number(m[3]):1);
+}
 export function matches(q, response) {
   if (!String(response).trim()) return false;
   if (q.mode === "number") {
     const v = numeric(response);
     return Number.isFinite(v) && q.answers.some(a => Number.isFinite(numeric(a)) && Math.abs(numeric(a) - v) < 1e-8);
+  }
+  if(q.mode==="text"){
+    const v=mathValue(response);
+    if(Number.isFinite(v)&&q.answers.some(a=>Number.isFinite(mathValue(a))&&Math.abs(mathValue(a)-v)<1e-8))return true;
   }
   return q.answers.some(a => normalize(a) === normalize(response));
 }
