@@ -148,6 +148,14 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
             delay(60)
         }
     }
+    override suspend fun retype(node:UiNode,text:String):Boolean{bar.hide();delay(150);return hands.retype(node,text)}
+    override fun notice(since:Long):String=CallAccessibilityService.shortNotice(since)
+    override suspend fun sight():List<Pair<String,UiNode?>> {
+        bar.hide();delay(300)
+        val lines=runCatching{hands.picture()}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrDefault(emptyList())
+        val boxes=hands.screen().nodes.filter{it.edit}.mapNotNull{n->hands.bounds(n)?.let{n to it}}
+        return lines.map{(t,r)->t to boxes.filter{it.second.top<=r.top}.maxByOrNull{it.second.top}?.first}
+    }
     override fun quiet()=now()-CallAccessibilityService.screenChangedAt()
     override fun keepId(pkg:String,name:String,id:String){SignIds.keep(app,pkg,name,id)}
     override fun keepPass(pkg:String,name:String,id:String,pass:String)=SignIds.pass(app,pkg,name,id,pass)

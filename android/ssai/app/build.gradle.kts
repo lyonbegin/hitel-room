@@ -12,8 +12,8 @@ android {
         applicationId = "com.hitel.ssai"
         minSdk = 31
         targetSdk = 36
-        versionCode = 77
-        versionName = "0.15.36-native"
+        versionCode = 78
+        versionName = "0.15.37-native"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     testOptions { unitTests.isReturnDefaultValues = true }
@@ -114,6 +114,8 @@ dependencies {
     implementation("com.google.mlkit:genai-common:1.0.0-beta5")
     implementation("com.google.mlkit:genai-speech-recognition:1.0.0-alpha2")
     implementation("com.google.mlkit:genai-text-to-speech:1.0.0-alpha1")
+    // Reads warnings that an app only draws, on the phone itself.
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     // Face mesh for the mask; optional on the phone.

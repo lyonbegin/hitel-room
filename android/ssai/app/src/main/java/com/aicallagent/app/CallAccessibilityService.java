@@ -168,9 +168,19 @@ public class CallAccessibilityService extends AccessibilityService {
         AccessibilityServiceInfo info = s.getServiceInfo();
         if (info == null) return false;
         info.packageNames = on ? null : new String[]{PKG_INCALLUI, PKG_TELEPHONYUI};
+        // Typing key by key, for pages that do not notice text that is put in all at once.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            if (on) info.flags |= AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR;
+            else info.flags &= ~AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR;
+        }
+        shortNotice = "";
         try { s.setServiceInfo(info); return true; }
         catch (IllegalStateException | SecurityException e) { return false; }
     }
+    private static volatile String shortNotice = "";
+    private static volatile long shortNoticeAt;
+    /** What an app said in a message that goes away by itself, if it was after [since] (elapsedRealtime). */
+    public static String shortNotice(long since) { return shortNoticeAt >= since ? shortNotice : ""; }
     private static volatile long screenChangedAt;
     /** When something last changed on the screen of the app being worked in (elapsedRealtime). Kept only while a job runs. */
     public static long screenChangedAt() { return screenChangedAt; }
@@ -628,6 +638,10 @@ public class CallAccessibilityService extends AccessibilityService {
         if (workingInApps && eventPkg != null && (kind == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || kind == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) {
             String from = eventPkg.toString();
             if (!from.equals(getPackageName()) && !from.equals("com.android.systemui") && !from.contains("honeyboard")) screenChangedAt = SystemClock.elapsedRealtime();
+        }
+        if (workingInApps && kind == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && eventPkg != null && !eventPkg.toString().equals(getPackageName())
+                && !(event.getParcelableData() instanceof android.app.Notification) && !event.getText().isEmpty()) {
+            shortNotice = android.text.TextUtils.join(" ", event.getText()); shortNoticeAt = SystemClock.elapsedRealtime();
         }
         NoticeSink sink = noticeSink;
         if (sink != null && eventPkg != null && event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED

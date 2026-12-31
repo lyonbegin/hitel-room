@@ -322,7 +322,10 @@ val f=Fake(listOf(home));var reads=0;var back=0
         override suspend fun touch(node:UiNode)=tap(node)
         override suspend fun fill(node:UiNode,text:String):Boolean{typed+=text;return true}
         override suspend fun tell(words:String,at:UiNode?,loud:Boolean){told+=words}
-        var looks=0;var moves=0
+        var looks=0;var moves=0;val again=mutableListOf<String>();var drawn=emptyList<String>();var short=""
+        override suspend fun retype(node:UiNode,text:String):Boolean{again+=text;return true}
+        override suspend fun sight():List<Pair<String,UiNode?>> = drawn.map{it to null}
+        override fun notice(since:Long)=short
         override suspend fun move(m:SkillMove,pkg:String):Boolean{moves++;if(m.id=="slideMenuView")looks++;return true}
         override fun keepId(pkg:String,name:String,id:String){kept+=id}
         val passes=mutableListOf<String>();var safe=true
@@ -405,6 +408,27 @@ val f=Fake(listOf(home));var reads=0;var back=0
         // A greeting before anything was typed is no proof of an account.
         assertNull(StartTalk.welcome(screen(p,n("쿠팡에 오신 것을 환영합니다"),n("시작하기",tap=true))))
         assertFalse(StartTalk.mine(screen(p,n("홍길동",edit=true,filled=true)),sure,""))
+    }
+    private fun join(birth:String,phone:String,vararg more:String)=screen("kr.co.alba.webappalba.m",n("개인회원가입").copy(cls=".WebView"),n("생년월일"),n(birth,edit=true,filled=birth.isNotEmpty()),*more.map{n(it)}.toTypedArray(),n("휴대폰 ('-' 없이 입력하세요.)"),n(phone,edit=true,filled=phone.isNotEmpty()),n("인증번호전송",tap=true),n("가입하기",tap=true))
+    @Test fun `a warning about what was typed is read and it is typed again`()=runBlocking {
+        val t=table("알바천국");val birth=sure.birth8
+        // The page did not notice what was put in: the same again, key by key, and only then the button.
+        val f=Pages{when{it.typed.isEmpty()->join("","");it.again.isEmpty()->join(birth,sure.phone,"생년월일은 8자리 입니다.");else->join(birth,sure.phone)}}
+        val r=StartGuide(f,t,me=sure).run()
+        assertEquals(listOf(birth),f.again);assertEquals("인증번호전송",f.tapped.first());assertTrue("경고 읽고 다시 넣음" in r.trail)
+        // It wants another length.
+        val g=Pages{when{it.typed.isEmpty()->join("","");it.again.isEmpty()->join(birth,sure.phone,"생년월일은 6자리로 입력해 주세요.");else->join(it.again.last(),sure.phone)}}
+        StartGuide(g,t,me=sure).run();assertEquals(listOf(sure.birth),g.again)
+        // Only drawn: found in the picture after the button did nothing.
+        val h=Pages{if(it.typed.isEmpty())join("","") else join(birth,sure.phone)};h.drawn=listOf("휴대폰번호를 입력하세요.")
+        StartGuide(h,t,me=sure).run();assertTrue(h.again.isNotEmpty()&&h.again.all{it==sure.phone}&&h.again.size<=3)
+        // What stood there before is a hint and no warning.
+        val i=Pages{if(it.typed.isEmpty())join("","","생년월일 8자리를 입력해 주세요") else join(birth,sure.phone,"생년월일 8자리를 입력해 주세요")}
+        StartGuide(i,t,me=sure).run();assertTrue(i.again.isEmpty())
+    }
+    @Test fun `a short message about the network ends it with its reason`()=runBlocking {
+        val f=Pages{if(it.typed.isEmpty())join("","") else join(sure.birth8,sure.phone)};f.short="네트워크 설정을 확인해 주세요"
+        val r=StartGuide(f,table("알바천국"),me=sure).run();assertEquals("연결 안 됨",r.at);assertTrue("네트워크" in r.text)
     }
     @Test fun `the word of the ai is not enough`()=runBlocking {
         val sure=sure.copy(email="hong@example.com")

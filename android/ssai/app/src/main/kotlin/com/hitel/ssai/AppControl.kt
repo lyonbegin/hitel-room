@@ -393,6 +393,46 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         delay(120)
         return v.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply{putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text)})
     }
+    /** Types key by key, the way a keyboard does. Some pages only listen to that and take a box for empty although it is full. */
+    suspend fun retype(node:UiNode,text:String):Boolean {
+        val v=info(node)?:return false
+        fun there()=v.refresh()&&v.text?.toString()?.trim()==text
+        if(Build.VERSION.SDK_INT>=33){
+            v.performAction(AccessibilityNodeInfo.ACTION_FOCUS);v.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            var c:android.accessibilityservice.InputMethod.AccessibilityInputConnection?=null
+            for(i in 0..14){c=service?.inputMethod?.currentInputConnection;if(c!=null&&v.refresh()&&v.isFocused)break;delay(100)}
+            if(c!=null){
+                delay(150);val was=v.text?.length?:0
+                c.setSelection(was,was);c.deleteSurroundingText(was+4,0);delay(200)
+                val map=android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD)
+                for(k in text){val e=map.getEvents(charArrayOf(k));if(e!=null)e.forEach{c.sendKeyEvent(it)} else c.commitText(k.toString(),1,null);delay(45)}
+                delay(250)
+                if(there()){v.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS);delay(200);return true}
+            }
+        }
+        // Without that: once with the last letter missing, so that the page hears of the change with the rest already there.
+        put(node,text.dropLast(1));delay(250)
+        return put(node,text).also{delay(150);v.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS)}
+    }
+    /** The lines of writing on the screen with their places, read from a picture that never leaves the phone and is not kept. */
+    suspend fun picture():List<Pair<String,Rect>> {
+        val s=service?:return emptyList()
+        val shot=withTimeoutOrNull(3000){suspendCancellableCoroutine<android.graphics.Bitmap?>{k->
+            s.takeScreenshot(android.view.Display.DEFAULT_DISPLAY,ctx.mainExecutor,object:AccessibilityService.TakeScreenshotCallback{
+                override fun onSuccess(r:AccessibilityService.ScreenshotResult){
+                    val b=runCatching{r.hardwareBuffer.use{h->android.graphics.Bitmap.wrapHardwareBuffer(h,r.colorSpace)?.copy(android.graphics.Bitmap.Config.ARGB_8888,false)}}.getOrNull()
+                    if(k.isActive)k.resume(b)
+                }
+                override fun onFailure(code:Int){if(k.isActive)k.resume(null)}
+            })
+        }}?:return emptyList()
+        val reader=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions.Builder().build())
+        try{return withTimeoutOrNull(6000){suspendCancellableCoroutine{k->
+            reader.process(com.google.mlkit.vision.common.InputImage.fromBitmap(shot,0))
+                .addOnSuccessListener{t->if(k.isActive)k.resume(t.textBlocks.flatMap{it.lines}.mapNotNull{l->l.boundingBox?.let{l.text to it}})}
+                .addOnFailureListener{if(k.isActive)k.resume(emptyList())}
+        }}.orEmpty()}finally{reader.close();shot.recycle()}
+    }
     override suspend fun enter():Boolean {
         if(Build.VERSION.SDK_INT<30)return false
         val v=root()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?:return false

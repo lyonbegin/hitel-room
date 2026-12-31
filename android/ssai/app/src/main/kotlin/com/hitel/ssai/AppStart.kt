@@ -118,6 +118,12 @@ interface StartStage {
     suspend fun pause(ms:Long)
     /** Waits until the screen has changed and come to rest: [quiet] without a change, [most] at the longest. */
     suspend fun settle(least:Long,quiet:Long,most:Long)=pause(most)
+    /** Types into a box key by key, for a page that did not notice what was put there. */
+    suspend fun retype(node:UiNode,text:String):Boolean = fill(node,text)
+    /** What the app said since then in a message that goes away by itself. */
+    fun notice(since:Long):String = ""
+    /** What can be seen on the screen, line by line with the box above it: for warnings an app only draws. */
+    suspend fun sight():List<Pair<String,UiNode?>> = emptyList()
     /** How long nothing has changed on the screen. */
     fun quiet():Long = Long.MAX_VALUE
     /** Remembers the ID chosen for an app, on this phone only. */
@@ -295,6 +301,7 @@ object StartTalk {
         return b.takeIf{s.nodes.subList(0,s.nodes.indexOf(b)).any{it.tap&&!it.edit&&signIn.matches(it.head.trim())}}
     }
     private val cut=Regex("(통신|네트워크|인터넷|서버).{0,16}(원활하지 ?않|불안정|연결되지 ?않|연결할 ?수 ?없|끊|오류|설정.{0,4}확인)|(network|connection) (error|failed|unavailable)|check your (network|internet)",RegexOption.IGNORE_CASE)
+    fun lost(said:String)=said.length in 3..120&&cut.containsMatchIn(said)
     /** A window in which the app says that it does not get through to its own server. */
     fun cutOff(s:Screen):String? = if(s.nodes.any{it.edit}||s.nodes.count{it.label.isNotBlank()}>7)null else s.nodes.firstOrNull{it.label.length<120&&cut.containsMatchIn(it.label)}?.label
     private val company=words("(이동)?통신사( ?(를|을))?( ?선택(하기|해 ?주세요|하세요)?)?")
@@ -351,6 +358,31 @@ object StartTalk {
         return if(twice||s.nodes.any{!it.edit&&it.label.length<200&&asksFor.containsMatchIn(it.label)&&(Regex("비밀번호|영문|특수|문자|password",RegexOption.IGNORE_CASE).containsMatchIn(it.label))})b else emptyList()
     }
     val passSpent=Regex("사용할 ?수 ?없는 ?비밀번호|안전도 ?:? ?(위험|낮음)|password.{0,10}(too weak|not allowed)",RegexOption.IGNORE_CASE)
+    private val complains=Regex("\\d ?(자리|글자|자).{0,8}(입니다|이상|이하|이어야|여야|맞)|(입력|확인|선택) ?(하세요|해 ?주세요|하십시오|바랍니다)|올바르|잘못|형식|유효하지|invalid|please (enter|check)|must be|is required",RegexOption.IGNORE_CASE)
+    data class Complaint(val text:String,val box:UiNode)
+    /** Warnings that were not there before something was typed, each with the box it is about: the one it names, or the one above it. */
+    fun complaints(s:Screen,before:Set<String>,seen:List<Pair<String,UiNode?>> = emptyList()):List<Complaint> {
+        val boxes=s.nodes.filter{it.edit}
+        fun about(text:String,above:UiNode?):UiNode? {
+            val f=kinds.firstOrNull{it.first!=Field.SEARCH&&it.second.containsMatchIn(text)}?.first
+            return boxes.firstOrNull{f!=null&&field(s,it)==f}?:above.takeIf{f==null}
+        }
+        val told=s.nodes.withIndex().filter{(_,n)->!n.edit&&!n.tap}.map{(i,n)->n.label.trim() to s.nodes.subList(0,i).lastOrNull{it.edit}}
+        val known=before.map(::squash)
+        return (told+seen.map{(t,b)->t.trim() to boxes.firstOrNull{it.n==b?.n}}).filter{(t,_)->t.length in 4..60&&complains.containsMatchIn(t)&&"인증" !in t&&squash(t) !in known}
+            .mapNotNull{(t,b)->about(t,b)?.let{Complaint(t,it)}}.distinctBy{it.box.n}
+    }
+    /** What a warning wants to have in the box instead; the same again when it is right already. */
+    fun corrected(text:String,f:Field,me:MyInfo):String? {
+        val size=Regex("(\\d{1,2}) ?(자리|글자|자)").find(text)?.groupValues?.get(1)?.toIntOrNull()
+        fun day(c:String)=me.birth8.let{if(it.length==8)it.take(4)+c+it.substring(4,6)+c+it.takeLast(2) else it}
+        return when(f){
+            Field.BIRTH->when{Regex("(yyyy|\\d{4})-(mm|\\d{2})",RegexOption.IGNORE_CASE).containsMatchIn(text)->day("-");Regex("(yyyy|\\d{4})\\.(mm|\\d{2})",RegexOption.IGNORE_CASE).containsMatchIn(text)->day(".");size==6->me.birth;else->me.birth8}
+            Field.PHONE->if(Regex("(하이픈|[‘'\"]?-[’'\"]?)( ?기호)?(을|를)? ?(포함|넣)|\\d{3}-\\d{3,4}-\\d{4}").containsMatchIn(text))me.shown(MyInfo.Item.PHONE) else me.phone
+            Field.NAME->me.name;Field.EMAIL->me.email
+            else->null
+        }?.takeIf{it.isNotEmpty()}
+    }
     private val joined=Regex("회원이? ?되신|회원 ?가입(이|을)? ?(완료|축하|환영|되었|됐)|가입(이|을)? ?(완료되|완료했|축하|환영)|account (has been |was )?created|welcome aboard",RegexOption.IGNORE_CASE)
     private val finish=words("(회원 ?)?가입 ?완료|완료|확인|닫기|시작하기|.{1,8} ?시작하기|(홈|메인)(으로)?.{0,6}|done|ok|start|get started")
     /** The page that says the account is there, and its last button. */
@@ -539,6 +571,28 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
     /** The password on the form is the one SSAI put there, how many were made, and what is logged in with. */
     private var typed=false;private var passes=0;private var login=""
     private var looked=0
+    /** What stood on the page before anything was typed, what was typed, and what a warning wanted instead. */
+    private val before=HashSet<String>();private val wrote=HashSet<String>();private val fixed=HashMap<StartTalk.Field,String>();private val mended=HashMap<StartTalk.Field,Int>()
+    private var pressAt=0L;private var pressBoxes=-1;private var sightedAt=0L
+    private fun digits(v:String)=v.filter(Char::isDigit)
+    private fun wanted(s:Screen,n:UiNode,m:MyInfo)=StartTalk.known(s,n,m)?.let{fixed[StartTalk.field(s,n)]?:it}
+    /** Looks at what the page says to what was typed and puts it right. */
+    private suspend fun mend(s:Screen,seen:List<Pair<String,UiNode?>> = emptyList()):Boolean {
+        val m=me?:return false
+        if(!auto||wrote.isEmpty())return false
+        for(c in StartTalk.complaints(s,before,seen)){
+            val f=StartTalk.field(s,c.box);val k=mended[f]?:0
+            // Only what SSAI typed itself, and an address in use is another matter.
+            if(c.box.secret||!c.box.filled||c.box.label.trim() !in wrote||Regex("이미|사용 ?중|중복").containsMatchIn(c.text))continue
+            val v=StartTalk.corrected(c.text,f,m)?:continue
+            if(k>=3){if(warned.add(c.text)){trail+="경고 남음";stage.tell(t("‘"+c.text.take(40)+"’라고 나오는데 고쳐지지 않아요. 이 칸을 봐 주세요.","It says “"+c.text.take(40)+"”. Please look at this box."),c.box);stage.pause(4000)};continue}
+            mended[f]=k+1;fixed[f]=v;wrote+=v;trail+="경고 읽고 다시 넣음"
+            stage.tell(t("‘"+c.text.take(40)+"’라고 나와서 다시 넣을게요.","It says “"+c.text.take(40)+"”, so I will type it again."),c.box);beat(1200)
+            stage.retype(c.box,v);stage.settle(400,600,2000)
+            pressed.keys.removeAll{it.startsWith("번호 받기")||it.startsWith("단추")};return true
+        }
+        return false
+    }
     /** The app has said that the account is there. */
     private var welcomed=0;private var again=false
     private fun joining()=trail.any{it.startsWith("채움")||"만듦" in it||"씀" in it||it.startsWith("필수")||"카카오" in it}
@@ -573,7 +627,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             StartTalk.Field.ID->chosen.isNotEmpty()&&n.label.trim()==chosen
             // The app has put a name for others to see there itself.
             StartTalk.Field.NICK->auto&&n.filled
-            else->StartTalk.known(s,n,m)?.let{n.secret||n.label.filter(Char::isDigit)==it}==true
+            else->wanted(s,n,m)?.let{n.secret||digits(n.label)==digits(it)}==true
         }}
     }
     /** Does what needs no asking: a code that has come, and the details the owner has confirmed. True when something was done. */
@@ -638,12 +692,13 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             // A nickname from the account used is no name for a contract or a resume: the confirmed one goes there.
             val nick=f==StartTalk.Field.NAME&&n.filled&&me.name.isNotEmpty()&&n.label.trim()!=me.name
             // Half a date, or digits from another time.
-            val odd=n.filled&&!n.secret&&f in listOf(StartTalk.Field.BIRTH,StartTalk.Field.RRN)&&StartTalk.known(s,n,me)?.let{it!=n.label.filter(Char::isDigit)}==true
+            val odd=n.filled&&!n.secret&&f in listOf(StartTalk.Field.BIRTH,StartTalk.Field.RRN)&&wanted(s,n,me)?.let{digits(it)!=digits(n.label)}==true
             if(StartTalk.full(n,f)&&!nick&&!odd||!tried.add("$form $i"))continue
-            val v=StartTalk.known(s,n,me)?:continue
+            val v=wanted(s,n,me)?:continue
             // It is there already, as the one digit after a date: typing it again sets some forms off once more.
             if(n.filled&&(n.label.trim()==v||v.all(Char::isDigit)&&n.label.filter(Char::isDigit)==v))continue
-            if(stage.fill(n,v)){if(f==StartTalk.Field.EMAIL||f==StartTalk.Field.PHONE&&'@' !in login)login=v
+            if(wrote.isEmpty()||done.isEmpty())before+=s.nodes.filter{!it.edit}.map{it.label.trim()}
+            if(stage.fill(n,v)){wrote+=v;if(f==StartTalk.Field.EMAIL||f==StartTalk.Field.PHONE&&'@' !in login)login=v
                 done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
         }
         if(done.isEmpty())return false
@@ -793,10 +848,10 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                     s.nodes.any{it.edit&&(StartTalk.field(s,it)==StartTalk.Field.PHONE&&StartTalk.sameNumber(it.label,me.phone)||StartTalk.field(s,it)==StartTalk.Field.EMAIL&&me.email.isNotEmpty()&&it.label.trim()==me.email)})){
                 pressed[g.name+form]=(pressed[g.name+form]?:0)+1;trail+=g.name;step="";frame=null
                 stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name=="이어 가기")t("다음으로 갈게요.","I will go on.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
-                beat(1100);press(g.at);if(StartTalk.terms(s)&&s.nodes.none{it.edit})leftTerms=true;load(s,g.name+form);acted=stage.now();stage.settle(150,400,900);changed=stage.now()
+                beat(1100);pressAt=stage.now();pressBoxes=s.nodes.count{it.edit};press(g.at);if(StartTalk.terms(s)&&s.nodes.none{it.edit})leftTerms=true;load(s,g.name+form);acted=stage.now();stage.settle(150,400,900);changed=stage.now()
             }
             // It was pressed and the same page is still there: that is said, not that the owner should press.
-            else if(auto&&g.name.startsWith("단추")&&(pressed[g.name+form]?:0)>0){if(now-acted>12_000)tell("그대로임 $form",t("‘"+g.at?.head.orEmpty()+"’을 눌렀는데 화면이 그대로예요. 화면에 빨간 글씨가 있는지 봐 주세요.","I pressed “"+g.at?.head.orEmpty()+"” but the page is still here. See whether it shows a message."),g.at)}
+            else if(auto&&g.name.startsWith("단추")&&(pressed[g.name+form]?:0)>0){if(now-acted>12_000)tell("그대로임 $form",t("‘"+g.at?.head.orEmpty()+"’을 눌렀는데 화면이 그대로예요. 앱이 아무 말도 하지 않아서 이유를 알 수 없어요.","I pressed “"+g.at?.head.orEmpty()+"” but the page is still here, and the app does not say why."),g.at)}
             // Typed by the owner just now: it is pressed as soon as the typing stops.
             else if(auto&&account!="old"&&goOn.matches(g.name)&&s.nodes.any{it.edit&&it.secret&&it.filled}&&stage.quiet()<=4000&&ready(s)){}
             // Somebody is still typing: the next thing is said when the hands are still.
@@ -900,6 +955,14 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             if(auto&&account!="old"&&now-since>900&&s.app!="com.kakao.talk"&&(pressed["회원가입 $form"]?:0)<2&&(s.app!=table.pkg||StartTalk.scene(s,table)==null))StartTalk.join(s)?.let{b->
                 pressed["회원가입 $form"]=(pressed["회원가입 $form"]?:0)+1;trail+="회원가입으로";step="";frame=null
                 stage.tell(t("‘"+b.head+"’을 누를게요.","I will press “"+b.head+"”."),b);beat(900);press(b);load(s,"");acted=stage.now();stage.settle(150,400,900);changed=stage.now();continue}
+            // Something was pressed and the same boxes are still there: what the app said to it is looked for, also where it is only drawn.
+            if(auto&&pressAt>0&&pressAt!=sightedAt&&now-pressAt in 1800..40_000&&now-since>600&&s.nodes.count{it.edit}==pressBoxes&&pressBoxes>0){
+                sightedAt=pressAt;val said=stage.notice(pressAt-200)
+                if(StartTalk.lost(said)){return end("멈춤",t("앱에 ‘"+said.take(60)+"’라고 나와요. 앱이 서버에 연결하지 못해서 더 갈 수 없어요.","The app says “"+said.take(60)+"”. It does not get through to its server."),"연결 안 됨")}
+                if(mend(s)||mend(s,stage.sight()+listOf(said to null))){step="";frame=null;changed=stage.now();continue}
+                if(said.isNotBlank()&&warned.add(said)){trail+="앱 알림";stage.tell(t("앱에 ‘"+said.take(60)+"’라고 나왔어요.","The app says “"+said.take(60)+"”."));stage.pause(2500)}
+            }
+            if(now-since>700&&mend(s)){step="";frame=null;changed=stage.now();continue}
             if(help(s,dealt)){step="";frame=null;changed=stage.now();continue}
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
             // Something other than the first screen came up after the way in was taken.
