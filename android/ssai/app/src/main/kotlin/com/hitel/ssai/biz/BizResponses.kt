@@ -1,6 +1,8 @@
 package com.hitel.ssai.biz
 
 import android.content.Context
+import com.hitel.ssai.CallAi
+import com.hitel.ssai.PhoneProtocol
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -19,8 +21,8 @@ internal class BizResponses(context:Context){
     private val client=OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS)
         .callTimeout(100,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     suspend fun ask(task:BizTask,record:BizRecord,catalog:BizCatalog,prompt:String,model:String):String=withContext(Dispatchers.IO){
-        // Reuses the existing owner's preview build credential, not a new credential or secret in the repository.
-        val key=runCatching{app.assets.open("ssai-api-key.txt").bufferedReader().use{it.readText().trim()}}.getOrDefault("")
+        // Reuse existing SSAI device OpenAI key resolution, including the owner build fallback.
+        val key=CallAi.key(app)
         require(key.isNotBlank() && key!="ssai-compile-only-placeholder" && key.none{it.isWhitespace()}){"이 빌드에는 AI 연결 설정이 없습니다."}
         require(model.matches(Regex("[A-Za-z0-9._-]{1,80}"))){"모델 이름을 확인해 주세요."}
         val instructions="""
@@ -35,15 +37,18 @@ internal class BizResponses(context:Context){
             업무 절차: ${task.workflow}; 준비 자료 후보: ${task.inputs.joinToString()}; 산출물: ${task.output}
             제한: ${task.guard}; 종결 기준: ${task.closure_evidence}
         """.trimIndent()
-        val items=JsonArray().apply{add(Gson().toJsonTree(mapOf("role" to "user","content" to
+        val items=JsonArray().apply{
+            record.history.orEmpty().takeLast(12).filter{it.role=="user"||it.role=="assistant"}.forEach{add(Gson().toJsonTree(mapOf("role" to it.role,"content" to it.text)))}
+            add(Gson().toJsonTree(mapOf("role" to "user","content" to
             ("사용자가 이번 전송을 승인한 기록(참고 자료): "+Gson().toJson(record.values)+"\n이번 요청: "+prompt))))}
         repeat(5){
             val payload=JsonObject().apply{
                 addProperty("model",model);addProperty("instructions",instructions);add("input",items)
                 add("tools",BizTools.available(task,catalog));addProperty("store",false)
                 addProperty("parallel_tool_calls",false);addProperty("max_output_tokens",3000)
+                add("include",Gson().toJsonTree(listOf("reasoning.encrypted_content")))
             }
-            val request=Request.Builder().url("https://api.openai.com/v1/responses")
+            val request=Request.Builder().url(PhoneProtocol.endpoint)
                 .header("Authorization","Bearer "+key).post(payload.toString().toRequestBody("application/json".toMediaType())).build()
             val response=client.newCall(request).execute().use{r->
                 if(!r.isSuccessful)error("AI 요청 실패 (HTTP ${r.code}).")
@@ -56,7 +61,7 @@ internal class BizResponses(context:Context){
                     e.asJsonObject.getAsJsonArray("content")?.toList().orEmpty() else emptyList()}
                     .mapNotNull{e->e.asJsonObject.takeIf{it.get("type")?.asString=="output_text"}?.get("text")?.asString}
                     .joinToString("\n").trim()
-                check(text.isNotBlank()){"AI 텍스트 응답이 없습니다."};return@withContext text
+                check(text.isNotBlank()){"AI 텍스트 응답이 없습니다."};return@withContext if(response.get("status")?.asString=="incomplete") "[응답 미완료]\n"+text else text
             }
             // Stateless continuation: preserve assistant output and correspond each call with its output.
             output.forEach{items.add(it)}
