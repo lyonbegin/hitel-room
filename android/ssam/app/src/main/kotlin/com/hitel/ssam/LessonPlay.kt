@@ -108,12 +108,13 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
             if(!heard)vm.heartPaid()
             val mine=if(heard)emptyArray() else arrayOf(Turn("user",said,place=spot))
             if(v.ok){
-                ok=true;solving=null
+                ok=true;solving=null;vm.pulse=5
                 vm.jot(*mine,Turn("assistant",asUi("맞았어! "+v.why)))
                 Town.change{t->t.pass(c.key).win(MonOffer(key=prize(c.key),village=row.course.id,how=if(c.back)"다시 풀기" else "문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}
                 vm.step(row.course.id,day.thread,v.why)
             }else{
                 Town.change{it.fail(Missed(c.key,row.course.id,b.id,c.page,c.at,text.take(160)))}
+                vm.pulse=6
                 val why=v.why.ifEmpty{"아직 아니야. 어디서 달라졌는지 다시 볼까?"}
                 if(TRY_MON){
                     vm.jot(*mine,Turn("assistant",asUi(why)))

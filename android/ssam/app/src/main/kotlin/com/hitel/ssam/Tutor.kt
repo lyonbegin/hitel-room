@@ -72,7 +72,7 @@ import android.graphics.SurfaceTexture
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(night<0&&!white)Text("쌤",fontWeight=FontWeight.Bold,fontSize=14.sp,color=green)
             IntelligentUITheme(darkTheme=night>=0){
-                OpenUIView(source=remember(t.text){TutorStream.visible(t.text)},isStreaming=stream,library=OpenUILibrary.IntelligentUI,
+                OpenUIView(source=remember(t.text){mathView(TutorStream.visible(t.text))},isStreaming=stream,library=OpenUILibrary.IntelligentUI,
                     modifier=Modifier.fillMaxWidth(),state=render,onAction={event->
                         if(vm.session.id==s.id)when(event){
                             is OpenUIActionEvent.ContinueConversation->{
@@ -90,7 +90,7 @@ import android.graphics.SurfaceTexture
                     },onStateUpdate={if(!stream)vm.saveForm(s.id,t.id,render.toJson())})
             }
             // AI가 고르는 칸만 그리고 보내는 단추를 빠뜨렸으면 앱이 단추를 붙인다
-            if(!stream&&vm.session.turns.lastOrNull()?.id==t.id)pickedIn(t.text,t.state).takeIf{it.isNotEmpty()}?.joinToString(", ")?.let{v->
+            if(!stream&&vm.session.turns.lastOrNull()?.id==t.id)pickedIn(mathView(t.text),t.state).takeIf{it.isNotEmpty()}?.joinToString(", ")?.let{v->
                 Box(Modifier.background(Color(0xFF22284E),RoundedCornerShape(24.dp)).clickable{vm.choose(v,t.state.orEmpty())}.testTag("send-pick").padding(horizontal=20.dp,vertical=12.dp)){Text("$v 고르기",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1)}}
             t.card?.let{if(!stream)BookCardView(vm,it)}
         }
@@ -137,11 +137,11 @@ import android.graphics.SurfaceTexture
                 if(d!=null)Wh(d.goal,16,Modifier.padding(18.dp))
             }
         }else LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)){
-            items(s.turns,key={it.id}){t->Said(t){RenderTurn(vm,s,t)}}
-            if(vm.busy&&s.retry!=null)item{RenderTurn(vm,s,s.retry)}
+            items(s.turns,key={it.id}){t->RenderTurn(vm,s,t)}
+            if(s.retry!=null&&(vm.busy||s.issue.isNotEmpty()))item{RenderTurn(vm,s,s.retry)}
             if(s.partial.isNotBlank())item(key="partial"){
-                if(s.partial.startsWith("root"))Said(null){RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true)}
-                else Said(null){Wh(s.partial,17,align=TextAlign.Start)}
+                if(s.partial.startsWith("root"))RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true)
+                else Wh(plainMath(s.partial),17,align=TextAlign.Start)
             }
             if(s.plan!=null&&!vm.busy)item{PlanCard(vm,s,s.plan)}
         }
@@ -156,6 +156,7 @@ import android.graphics.SurfaceTexture
                 }
             }
         }
+        if(!vm.busy&&s.retry!=null&&s.issue in quietIssues)TextButton(vm::retry,Modifier.padding(horizontal=16.dp).testTag("retry")){Text("다시 보내기",color=Color.White,fontWeight=FontWeight.Bold)}
         if(vm.notice.isNotEmpty())Wh(vm.notice,14,Modifier.fillMaxWidth().clickable{vm.notice=""}.padding(horizontal=16.dp,vertical=4.dp),align=TextAlign.Start)
         Composer(vm,empty,panel){panel=it}
     }}
@@ -163,11 +164,6 @@ import android.graphics.SurfaceTexture
     if(panel=="책")BookSheet(vm){panel=""}
 }
 
-/** 가르치는 이의 말 앞에는 얼굴이 나온다 */
-@Composable internal fun Said(t:Turn?,body:@Composable ()->Unit){
-    val k=LocalNight.current
-    if(k<0||t?.role=="user")body() else Row(Modifier.fillMaxWidth()){Face(k,Modifier.padding(top=2.dp).size(42.dp));Box(Modifier.weight(1f).padding(start=10.dp)){body()}}
-}
 @Composable private fun PlanCard(vm:TutorModel,s:Session,p:Plan){
     val options=remember(p){p.rank(vm.data.catalog)}
     val picked=vm.data.catalog.find{it.id==p.choice}

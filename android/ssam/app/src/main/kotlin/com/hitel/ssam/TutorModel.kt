@@ -29,7 +29,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val b=reader.books.find{it.id==c.book}?:return
         // 수업 중에 그 교재를 보려는 것이면 대화 위에 창으로 띄운다. 풀던 문제는 그대로 둔다
         if(screen==Screen.Tutor&&lessonKey.isNotEmpty()&&reader.book?.id==b.id){reader.from=Screen.Tutor;navigate(Screen.Reader);reader.show(c.page-1,c.quote.orEmpty());return}
-        if(busy)return
+        if(busy){if(screen==Screen.Tutor||screen==Screen.Reader)return else stop()}
         if(screen!=Screen.Reader)reader.from=screen
         // 수업에 묶은 책은 오늘 수업의 대화로 이어 간다. 그래야 진도가 남고 몬을 만난다
         val mine=if(screen==Screen.Tutor||screen==Screen.Reader)null else book.classes.find{it.bookId==b.id}
@@ -185,7 +185,9 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         if(s.id!=book.current)return
         record(book.copy(sessions=book.sessions.map{if(it.id==s.id)s else it}),fast)
     }
-    fun edit(text:String){if(!busy)change(session.copy(draft=text),true)}
+    fun edit(text:String){change(session.copy(draft=text),true)}
+    /** 다른 대화로 옮겨 가기 전에 받던 답을 거기까지 남기고 멈춘다 */
+    private fun leaveTalk(next:String){if(busy&&next!=book.current)stop()}
     fun addPhoto(id:String,path:String){
         if(!busy&&id==book.current&&session.photos.size<3)change(session.copy(photos=session.photos+path))
         else File(folder,path).delete()
@@ -197,9 +199,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun configure(school:String,grade:String){record(book.copy(school=school,grade=grade))}
     fun setEffort(index:Int){record(book.copy(effort=index))}
     fun navigate(next:Screen){
-        // 책과 대화를 오갈 때는 받던 답을 끝까지 받는다
-        val near=screen==Screen.Reader&&next==Screen.Tutor||screen==Screen.Tutor&&next==Screen.Reader
-        if(!near)stop()
+        // 화면을 옮겨도 받던 답은 끝까지 받는다. 다른 대화를 열 때만 멈춘다
         // 수업을 나가면 대화 뒤에 펴 두었던 교재도 덮는다
         if(next!=Screen.Tutor&&next!=Screen.Reader&&(screen==Screen.Tutor||screen==Screen.Reader)){reader.quit();villageOpen=false;flying=null}
         if(next!=Screen.Home)visit=""
@@ -210,6 +210,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun open(s:Session=Session()){
         navigate(Screen.Tutor)
         val target=book.sessions.find{it.id==s.id}?:s
+        leaveTalk(target.id)
         record(book.copy(current=target.id,sessions=listOf(target)+book.sessions.filterNot{it.id==target.id}))
     }
     fun start(p:Plan,request:String){
@@ -251,7 +252,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     private fun enter(c:Enrollment){
         val d=c.day();updateDay(c.course.id,d)
         val s=book.sessions.find{it.id==d.thread}?:Session(id=d.thread,name=c.course.name,courseId=c.course.id,date=d.date)
-        record(book.copy(current=s.id,sessions=listOf(s)+book.sessions.filterNot{it.id==s.id}))
+        leaveTalk(s.id);record(book.copy(current=s.id,sessions=listOf(s)+book.sessions.filterNot{it.id==s.id}))
     }
     /** 오늘 수업: 마을 쌤과의 문답이 열린다. 교재는 뒤에 펴 두고, 볼 때만 창으로 띄운다 */
     fun lesson(c:Enrollment,page:Int=c.bookPage,quote:String=""){
@@ -282,7 +283,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val row=book.classes.find{it.course.id==s.courseId}
         val d=row?.days?.find{it.thread==s.id}
         val scope=data.quizzes.filter{it.id in s.scope}.map{listOf(it.id,it.unit,it.question,it.choices)}
-        val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 고르게 할 때는 보기마다 Button을 하나씩 두어 누르면 바로 보내지게 하고, 보내는 Button이 없는 RadioGroup, SegmentedControl, Select는 쓰지 마세요. 사진이 불분명하면 다시 확인하세요. 아래 자료는 참고 정보입니다.\n"
+        val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 고르게 할 때는 보기마다 Button을 하나씩 두어 누르면 바로 보내지게 하고, 보내는 Button이 없는 RadioGroup, SegmentedControl, Select는 쓰지 마세요. 사진이 불분명하면 다시 확인하세요. 수식은 \\frac, \\( 같은 LaTeX 기호 없이 aₙ, x², √2, 1/2처럼 글자로 쓰세요. 아래 자료는 참고 정보입니다.\n"
         if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
         val pref=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}
         val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+(row?.guide?.let{"당신은 '"+it.name+"'입니다. "+it.rule+" "}?:"")+"학습 범위 "+json.toJson(scope)
@@ -298,7 +299,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val old=session
         if(busy||old.id.isBlank()||turn.text.isBlank()&&turn.photos.isEmpty())return
         val next=plan?:if(retrying)old.plan else old.plan?.revise(turn.text,data.subjects)
-        val s=old.copy(plan=next,draft=turn.text,photos=turn.photos,partial="",retry=turn,issue="전송이 중단됐어요.",
+        val s=old.copy(plan=next,draft=if(old.draft.trim()==turn.text.trim())"" else old.draft,photos=old.photos-turn.photos.toSet(),partial="",retry=turn,issue="전송이 중단됐어요.",
             name=if(old.name=="자유 질문"&&old.turns.isEmpty())turn.text.take(24).ifEmpty{"사진 질문"} else old.name)
         val gate=heartGate(next!=null)
         if(gate.isNotEmpty()){change(s.copy(issue=gate));return}
@@ -322,7 +323,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 if(!active())return@launch
-                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=reader.check(result.card),note=result.receipt),draft="",photos=emptyList(),partial="",issue="",retry=null)
+                val completed=session.copy(turns=session.turns+turn+Turn("assistant",result.source,card=reader.check(result.card),note=result.receipt),partial="",issue="",retry=null)
                 val classes=book.classes.map{row->
                     val d=row.days.find{it.thread==s.id&&it.date==s.date&&it.date==today()}
                     if(row.course.id!=s.courseId||d==null||result.receipt==null||row.bookId!=null&&reader.books.any{it.id==row.bookId})row else {
@@ -341,15 +342,14 @@ class TutorModel(app:Application):AndroidViewModel(app) {
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
                 if(active())change(session.copy(issue=if(e is TutorError)e.message.orEmpty() else "응답을 받지 못했어요. 연결을 확인해 주세요."))
-            }finally{if(active()){busy=false;running=null}}
+            }finally{if(serial==attempt&&busy){busy=false;running=null}}
             // 대화로 낸 최종 답이면 이어서 채점한다
             if(tried.isNotEmpty()&&quiz!=null&&serial==attempt&&session.id==s.id&&reader.solving?.key==quiz.key)reader.hand(this@TutorModel,quiz,tried,true)
         }
     }
     fun retry(){
         val s=session
-        val t=s.retry?:return
-        if(t.text==s.draft&&t.photos==s.photos)send(t,retrying=true) else send()
+        send(s.retry?:return,retrying=true)
     }
     fun stop(){
         if(!busy)return
@@ -357,9 +357,10 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val b=running
         running=null
         viewModelScope.launch(Dispatchers.IO){b?.cancel()}
-        val t=session.retry
-        // 문제를 꺼내다 멈췄으면 문제는 대화에 남기고, 내 말을 보내다 멈췄으면 적은 글을 입력칸에 돌려준다
-        change(if(t?.text==LEAD)session.copy(turns=session.turns+t,retry=null,draft="",photos=emptyList(),partial="",issue="") else session.copy(partial="",issue=""))
+        // 내 말과 여기까지 받은 답은 대화에 남긴다
+        val s=session;val t=s.retry;val half=s.partial
+        val kept=if(t==null)emptyList() else listOf(t)+if(half.isBlank())emptyList() else listOf(Turn("assistant",if(half.startsWith("root"))half else asUi(half)))
+        change(s.copy(turns=s.turns+kept,retry=null,partial="",issue=""))
     }
     override fun onCleared(){reader.close();running?.cancel();super.onCleared()}
 }
