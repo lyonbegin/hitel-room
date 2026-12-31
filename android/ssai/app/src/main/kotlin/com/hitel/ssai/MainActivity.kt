@@ -154,7 +154,7 @@ class Navigation {
     BackHandler(enabled=top.page!="home"||nav.stack.size>1){nav.back()}
     // The bar stays on the tabs and on what is inside them. The menu, the settings and rehearsals are outside.
     val tab=when(dest.page){
-        "home","directory","topics","works","work"->"home"
+        "home","directory","topics","works","work","biz"->"home"
         "chat","chatList","favors","favor","skills","skill","learn"->"chat"
         "receive","flow","keypad","videoSetup","peopleFlow","sets","set","records","record","face","links","link"->"receive"
         "crews","create","createForm","edit","crew","crewRecords","teach","materials","exam","review"->"crews"
@@ -171,6 +171,7 @@ class Navigation {
             ClosedLine()
             Box(Modifier.weight(1f)){when(dest.page){
                 "home"->saved.SaveableStateProvider("home"){HomeScreen(state,nav,{ask(it,"",false)},startJobs){c->store.update{it.putChat(c)};nav.go("chat",c.id)}}
+                "biz"->com.hitel.ssai.biz.BizScreen(nav)
                 "chatList"->ChatListScreen(store,nav){ask(it,"",false)}
                 "directory"->DirectoryScreen(store,nav,dest.id,{ask(it,"",false)},notify)
                 "topics"->AllTopics(nav){ask(it,"",false)}
