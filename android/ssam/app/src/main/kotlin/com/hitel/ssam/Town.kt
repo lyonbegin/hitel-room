@@ -5,8 +5,8 @@ import android.content.Context
 import androidx.compose.runtime.*
 import java.security.MessageDigest
 
-/** 서로 다른 24종이 마흔 벌까지 있다. 같은 종류가 한 마을에 여럿 살 수 있다. kind를 24로 나눈 나머지가 종류다 */
-val monNames=listOf("토리봉","퐁이","별콩","막둥이","갯돌","뿌리사슴","솜구름","딸랑이","이끼북","몽글이","붕붕콩","두더기","흙뭉이","가마동","대장쿵","갉작이","찌릿콩","딸깍이","다리몽","뚝딱콩","책갈피","수레몽","흥정게","둥둥이")
+/** 서로 다른 32종이 서른 벌까지 있다. 같은 종류가 한 마을에 여럿 살 수 있다. kind를 32로 나눈 나머지가 종류다 */
+val monNames=listOf("꾸러미","별쭉이","돌돌기사","학접이","실몽이","폴짝우편","버섯콩","톱니악어","고리몽","하마장부","새싹토","도토잉","눈뭉이","졸부엉","쓸쓸이","엉디예티","물방코","잔배달","별기린","하품등","보글셰프","깡통배달","폴짝공","나사미","반죽양","칠퐁이","풀달이","네손콩","증기통","가위게","매듭눈","만능발")
 /** 몬마다 다른 성향. 게임에서 그 일을 더 빨리 하거나 더 비싸게 판다 */
 val traits=listOf("밭일","장사","채집","공사")
 val traitSay=listOf("작물을 빨리 길러요","물건을 비싸게 팔아요","야산에서 빨리 캐요","빨리 짓고 고쳐요")
@@ -38,14 +38,14 @@ data class TownBook(val villages:List<TownHouse> = emptyList(),val mons:List<Mon
         const val FREE=50
         const val GIFT=1
         const val PACK=200
-        const val SETS=40
-        const val KINDS=24*SETS
+        const val SETS=30
+        const val KINDS=32*SETS
         /** 문제마다 나오는 몬 셋. 종류도 성향도 서로 다르고, 같은 문제면 언제나 같다 */
         fun picks(key:String):List<Pick3>{
             val h=MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).map{it.toInt() and 255}
-            val kinds=(0 until 24).toMutableList();val able=traits.indices.toMutableList()
+            val kinds=(0 until 32).toMutableList();val able=traits.indices.toMutableList()
             // 셋의 생김새가 서로 다르게 한다
-            return (0 until 3).map{val k=kinds.removeAt((h[it*2]*256+h[it*2+1])%kinds.size);kinds.removeAll{x->x%5==k%5};Pick3(k,able.removeAt(h[it+8]%able.size))}
+            return (0 until 3).map{val k=kinds.removeAt((h[it*2]*256+h[it*2+1])%kinds.size);Pick3(k,able.removeAt(h[it+8]%able.size))}
         }
     }
     fun of(village:String)=mons.filter{it.village==village}
@@ -71,7 +71,7 @@ data class TownBook(val villages:List<TownHouse> = emptyList(),val mons:List<Mon
         return b
     }
     /** 같은 종류의 다음 벌. 빈 벌이 없으면 -1 */
-    fun slot(kind:Int):Int{val used=mons.map{it.kind}.toSet();return (0 until SETS).map{kind%24+it*24}.firstOrNull{it !in used}?:-1}
+    fun slot(kind:Int):Int{val used=mons.map{it.kind}.toSet();return (0 until SETS).map{kind%32+it*32}.firstOrNull{it !in used}?:-1}
     fun meet(m:Mon):TownBook{
         if(m.key.isNotEmpty()&&mons.any{it.key==m.key})return this
         val s=slot(m.kind);if(s<0)return this

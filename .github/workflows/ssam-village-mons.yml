@@ -1,0 +1,50 @@
+name: SSAM monster village
+on:
+  push:
+    branches: [feature/ssam-village-mons-20261231]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ssam-monsters-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+      - name: Test deterministic action cycle and bundled game
+        working-directory: android/ssam/village
+        run: |
+          node test-cycle.mjs
+          node run.cjs 2
+          npm install --no-audit --no-fund
+          cp ../app/src/main/assets/village/index.html /tmp/kept.html
+          node build.mjs
+          cmp /tmp/kept.html ../app/src/main/assets/village/index.html
+      - name: Build original SSAM for private signing
+        working-directory: android/ssam
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
+          gradle --build-cache --console=plain -PssamSide=monsters -PssamAbi=arm64-v8a :app:assembleDebug
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ssam-monsters-for-private-signing.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging dist/*.apk | grep "^package: name='com.hitel.ssam.monsters'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ssam-monsters-for-private-signing-not-for-installation
+          path: android/ssam/dist/*.apk
+          retention-days: 7

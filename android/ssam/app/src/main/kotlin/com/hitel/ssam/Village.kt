@@ -159,18 +159,31 @@ object Village {
     var dev by mutableStateOf(false)
         private set
     fun devOn(on:Boolean){dev=on;app.getSharedPreferences("ssam_village",0).edit().putBoolean("dev",on).apply();if(ready)run("G9.dev(${if(on)1 else 0})")}
-    /** 두뇌를 켜거나 끈다. Gemma가 없으면 마을도 멈춘다 */
+    var cycleTest by mutableStateOf(false)
+        private set
+    fun canTest() = world.isEmpty() && Gemma.now()==null && GemmaEngine.stand==null
+    fun toggleTest() {
+        cycleTest=!cycleTest && canTest()
+        wake()
+    }
+    /** 테스트는 개인 마을에서 모델을 받기 전까지만 사용한다. */
     fun wake(){
         if(!ready)return
+        if(!canTest())cycleTest=false
         val team=world.isNotEmpty()
         if(team&&!Team.run){rest=Team.note;return}
+        if(cycleTest && canTest()){
+            rest=""
+            run("G9.brain(1,'',true)")
+            return
+        }
         val why=VillageMind.able(app)
         if(why!=rest||why.isEmpty())rest=why
         run("G9.brain(${if(why.isEmpty())1 else 0},'')")
     }
     /** 뒤로 가기: 마을 안에서 연 창부터 닫는다 */
     fun back(done:(Boolean)->Unit){if(web==null||!ready){done(false);return};run("G9.shutAll()"){done(it=="1")}}
-    fun close(){beat?.cancel();beat=null;VillageMind.stop();ready=false;life++;at="";rest="";purse=0;val w=web;web=null;w?.let{(it.parent as? ViewGroup)?.removeView(it);it.destroy()}}
+    fun close(){cycleTest=false;beat?.cancel();beat=null;VillageMind.stop();ready=false;life++;at="";rest="";purse=0;val w=web;web=null;w?.let{(it.parent as? ViewGroup)?.removeView(it);it.destroy()}}
     /** 다른 계정으로 바꾸기 전에: 저장을 마치고 닫는다 */
     fun leave(){Team.leave();vm=null;close();if(world.isNotEmpty())turn++;world=""}
     internal fun play(on:Boolean){run("G9.watch(${if(on)0 else 1})");if(!on)VillageMind.stop();wake()}

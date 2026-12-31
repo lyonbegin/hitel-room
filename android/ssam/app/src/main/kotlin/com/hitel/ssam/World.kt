@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 internal val heartRed=Color(0xFFE8524F)
 @Composable internal fun MonPic(kind:Int,modifier:Modifier=Modifier){
     val c=LocalContext.current
-    val pic=remember(kind){runCatching{c.assets.open("mons/${kind%5}.webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
+    val pic=remember(kind){runCatching{c.assets.open("mons/${kind%32}.webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
     if(pic!=null)Image(pic,monName(kind),modifier,contentScale=ContentScale.Fit) else Spacer(modifier)
 }
 private val amber=Color(0xFFE59B1A)
@@ -81,7 +81,9 @@ private val amber=Color(0xFFE59B1A)
     // 모델을 다 받거나 바꾸면 기다리지 않고 바로 움직인다
     LaunchedEffect(Gemma.chosen,Gemma.now()?.id,Village.ready){Village.wake()}
     if(line.isNotEmpty())Mo(line,15,moInk,Modifier.fillMaxWidth().clickable{Village.problem="";vm.notice=""}.padding(horizontal=24.dp,vertical=4.dp),bold=true,align=TextAlign.Center)
+    else if(Village.cycleTest)Bubble9("순차 테스트 중 · 중지","cycle-stop"){Village.toggleTest()}
     else if(sleepy)Column(Modifier.fillMaxWidth().testTag("rest"),horizontalAlignment=Alignment.CenterHorizontally){
+        if(Village.canTest())Bubble9("가능한 행동 순차 테스트","cycle-start"){Village.toggleTest()}
         if(Gemma.fits&&Gemma.now()==null){
             val load=Gemma.progress.values.firstOrNull()
             Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).clickable{vm.gemmaSheet=true}.testTag("get-gemma").padding(horizontal=22.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
