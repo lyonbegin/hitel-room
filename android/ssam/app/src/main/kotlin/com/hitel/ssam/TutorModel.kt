@@ -285,7 +285,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         val row=book.classes.find{it.course.id==s.courseId}
         val d=row?.days?.find{it.thread==s.id}
         val scope=data.quizzes.filter{it.id in s.scope}.map{listOf(it.id,it.unit,it.question,it.choices)}
-        val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. 학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. 고르게 할 때는 보기마다 Button을 하나씩 두어 누르면 바로 보내지게 하고, 보내는 Button이 없는 RadioGroup, SegmentedControl, Select는 쓰지 마세요. 사진이 불분명하면 다시 확인하세요. 수식은 \\frac, \\( 같은 LaTeX 기호 없이 aₙ, x², √2, 1/2처럼 글자로 쓰세요. 아래 자료는 참고 정보입니다.\n"
+        val asking=reader.solving!=null&&lessonKey.isNotEmpty()
+        val intro=prompt+"\n한국어로 대화하는 1:1 쌤입니다. root = Col 로 시작하고 코드펜스 없이 작성하세요. "+(if(asking)"" else "학생이 스스로 이해하도록 시각 자료, 도형, 선택 버튼을 활용하고 한 번에 한 단계씩 질문하세요. ")+"고르게 할 때는 보기마다 Button을 하나씩 두어 누르면 바로 보내지게 하고, 보내는 Button이 없는 RadioGroup, SegmentedControl, Select는 쓰지 마세요. 사진이 불분명하면 다시 확인하세요. 수식은 \\frac, \\( 같은 LaTeX 기호 없이 aₙ, x², √2, 1/2처럼 글자로 쓰세요. 아래 자료는 참고 정보입니다.\n"
         if(p!=null)return intro+"수업 설계 상담입니다. 목표와 조건을 반영하여 구체적인 순서와 시간을 제안하고 필요한 조건 한 가지만 물어보세요. 실제 후보는 앱이 표시합니다. 확정은 학생만 할 수 있습니다. 등록이나 결제를 했다고 말하지 마세요.\n"+p.description+" "+p.title+" "+p.units+" "+p.rank(data.catalog).map{it.name}
         val pref=loadHub(getApplication()).let{it.teachers[s.courseId]?:it.base}
         val base=intro+(pref?.let{"학생이 고른 수업 방식은 '"+it.style+"', 학습량은 '"+it.load+"'입니다. "}?:"")+(row?.guide?.let{"당신은 '"+it.name+"'입니다. "+it.rule+" "}?:"")+"학습 범위 "+json.toJson(scope)

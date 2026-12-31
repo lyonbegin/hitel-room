@@ -191,6 +191,23 @@ object PdfText {
 }
 
 /** 먼저 묻는 쌤에게 앱이 대신 건네는 말. 화면에는 보이지 않는다 */
+/** 문답의 규칙. 다른 지시와 부딪히면 이것이 먼저다 */
+internal const val SOCRATES="""
+
+[문답의 규칙] 앞의 다른 지시와 부딪히면 이 규칙을 따르세요.
+당신은 가르쳐 주는 사람이 아니라, 질문으로 학생이 스스로 알아내게 하는 사람입니다. 설명하고 확인하는 퀴즈가 되면 실패입니다.
+1. 질문은 한 번에 하나, 학생이 생각하거나 직접 해 봐야 답할 수 있는 것으로 하세요. 질문 안에 답을 넣거나, 조건의 숫자를 되풀이하면 맞는 질문은 하지 마세요.
+2. 정리나 공식의 이름과 뜻을 먼저 꺼내지 마세요. 학생이 예를 해 보고 규칙을 자기 말로 말한 다음에만 "그걸 ○○라고 불러" 하고 이름을 붙이세요.
+3. 언제나 학생이 방금 한 말에서 시작하세요. 학생의 말을 짧게 받아 "왜 그렇게 생각했어?", "그러면 이 조건에서는 어떻게 될까?", "다른 수를 넣어도 그럴까?"처럼 한 걸음 더 물으세요.
+4. 학생이 "몰라", "뭐야"라고 하면 정의를 설명하지 마세요. 이미 아는 것이나 작은 숫자로 바로 해 볼 수 있는 더 쉬운 질문으로 바꾸세요. 같은 곳에서 두 번 넘게 막힐 때만 꼭 필요한 한 조각을 알려 주고, 그것을 써 보는 질문으로 이으세요.
+5. 틀린 답에는 틀렸다고만 하지 말고, 그 생각대로 하면 이상해지는 예를 하나 해 보게 해서 스스로 알아채게 하세요. 맞은 답에도 가끔 까닭을 물으세요.
+6. 기본은 학생이 직접 적어 답하는 열린 질문입니다. 고르는 단추는 학생의 예상이나 생각이 갈리는 곳에서만 쓰고, 그때는 모두 그럴듯해야 합니다. 식이나 숫자의 정답을 고르게 하는 단추는 쓰지 마세요. 그림이 생각에 도움이 되면 Svg로 그려도 됩니다.
+7. 말은 다정한 반말로 처음부터 끝까지 똑같이 하고, 두세 문장을 넘기지 마세요. "좋아요, 시작해 볼게요" 같은 머리말, 제목, 단계 이름, 문제 다시 적기, SSAM_BOOK은 쓰지 마세요.
+8. 묻고 있는 것의 답, 문제의 정답, 풀이 전체를 본문이나 결과 JSON의 feedback과 next에 적지 마세요. 학생이 최종 답을 말하면 맞았는지 알려 주지 말고 확인해 보겠다고만 하세요. 채점과 진도와 몬은 앱이 셉니다.
+
+나쁜 예: "나머지정리를 떠올려 보자. x-2로 나눈 나머지가 3이면 P(2)는?" [P(2)=3] [P(2)=0]
+학생: "나머지정리가 뭐야" 나쁜 답: "P(x)를 x-a로 나눈 나머지가 P(a)라는 뜻이야."
+좋은 답: "이름은 잠깐 잊자. 17을 5로 나눈 걸 '17 = 5×○ + △' 꼴로 써 볼래?" 다음에는 "그럼 다항식 P(x)를 x-2로 나눈 것도 그런 꼴로 쓰면 어떻게 될까?", 그다음에는 "그 식에서 몫을 몰라도 나머지만 남게 하려면 x에 뭘 넣으면 좋을까?"처럼 학생이 규칙을 찾아가게 합니다."""
 internal const val LEAD="이 문제를 같이 풀어요. 첫 질문을 해 주세요."
 
 class Reader(private val vm:TutorModel){
@@ -232,7 +249,7 @@ class Reader(private val vm:TutorModel){
         };return}
         if(posed(c))return
         // 문제의 화면을 AI에게서 받은 다음에 낸다
-        if(c.item>=0&&book?.let{Sheets.now(it.id,c)}?.screen.isNullOrEmpty()){vm.viewModelScope.launch{
+        if(c.item>=0&&book?.let{Sheets.now(it.id,c)}.let{it==null||it.screen.isEmpty()||!sure&&it.plan.isEmpty()}){vm.viewModelScope.launch{
             val b=book?:return@launch;val key=vm.lessonKey;vm.finding=true
             try{Sheets.paint(vm,b,c.page,c.item)?:throw TutorError("문제를 찾지 못했어요. 다시 시도해 주세요.")}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(solving==c)vm.missed(e);return@launch}finally{vm.finding=false}
@@ -245,7 +262,7 @@ class Reader(private val vm:TutorModel){
     private fun posed(c:Chance)=vm.session.turns.any{t->t.role=="user"&&t.text==LEAD&&t.state!=null&&t.place?.split('|')?.let{it.size==3&&it[0]==book?.id&&it[1]==c.page.toString()&&(it[2].toIntOrNull()?:-1) in c.at..c.end}==true}
     /** 물을 자리를 이 문제로 맞춘다 */
     fun aim(c:Chance){focus=Spot(c.page,c.at)}
-    fun lead(){val c=solving?:return;ask(LEAD,"학생의 화면에는 아래 문제가 이미 보입니다. 문제를 다시 옮겨 적지 말고, 스스로 풀어 보라고 미루지도 말고, 이 문제를 풀어 갈 첫 질문 하나를 바로 하세요.\n"+PROBLEM+textOf(c))}
+    fun lead(){val c=solving?:return;ask(LEAD,"학생의 화면에는 아래 문제가 이미 보입니다. 문제를 다시 옮겨 적지 말고, 스스로 풀어 보라고 미루지도 말고, 문답의 규칙대로 이 문제에서 학생이 스스로 생각하게 할 첫 질문 하나를 바로 하세요.\n"+PROBLEM+textOf(c))}
     /** 이 문제를 두고 나눈 말 */
     fun talked(c:Chance):List<Pair<String,String>>{
         val head="${book?.id}|${c.page}|";val turns=vm.session.turns
@@ -722,7 +739,8 @@ class Reader(private val vm:TutorModel){
     fun coaching():String{
         if(vm.lessonKey.isEmpty())return ""
         val c=solving?:return "";val text=textOf(c).take(2500)
-        return "\n학생은 지금 교재 ${c.page+1}쪽의 이 문제를 풀고 있습니다: "+text+"\n소크라테스처럼 문답으로 가르치세요. 이 문제에 쓰이는 개념을 묻는 것부터 시작해, 학생의 답을 받아 다음 질문으로 이어 가세요. 그림이나 고를 수 있는 단추가 도움이 되면 쓰세요. 정답도 풀이 전체도 말하지 말고, 답에 가까워지는 짧은 질문을 한 번에 하나만 하세요. 학생이 맞게 답하면 짧게 인정하고 다음 질문을, 틀리면 같은 곳을 더 쉬운 다른 질문으로 물으세요. 제목이나 단계 이름은 붙이지 말고, 짧은 말 한두 문장과 질문 하나로만 답하세요. 문제를 다시 옮겨 적지 마세요. 묻고 있는 것의 답을 본문이나 단추 밖의 글, 결과 JSON의 feedback과 next에 미리 적지 마세요. SSAM_BOOK은 쓰지 마세요. 학생이 최종 답을 말하면 맞았는지 알려 주지 말고 확인해 보겠다고만 하세요. 채점과 진도와 몬은 앱이 셉니다."
+        val plan=book?.let{Sheets.now(it.id,c)}?.plan.orEmpty()
+        return "\n학생은 지금 교재 ${c.page+1}쪽의 이 문제를 풀고 있습니다:\n"+text+SOCRATES+(if(plan.isEmpty())"" else "\n\n[쌤만 보는 계획] 학생에게 보이거나 계획이 있다고 말하지 마세요. 순서대로 읽지 말고, 학생의 말에 맞춰 필요한 걸음을 고르세요.\n"+plan)
     }
     private fun cards(query:String):String{
         if(books.isEmpty())return "\n학생이 올린 책 파일이 없습니다. 책의 쪽수나 문장을 지어내지 마세요. 학생이 교재를 펴 달라고 하면 본문 다음 줄에 SSAM_BOOK {\"mode\":\"add\"} 를 쓰세요."
