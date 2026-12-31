@@ -70,7 +70,7 @@ void main(){vec3 k,W=vW;float al=1.,em=0.,dz=0.;
  k*=mix(vec3(1.),vec3(.40,.44,.74),nt*(1.-em));
  k=mix(sk,k,smoothstep(-9.4,-1.8,hy));k=mix(k,mix(sk,vec3(.93,.95,.95),.25),fg*(.34+.3*(1.-smoothstep(-2.,8.,hy))));k=mix(k,sk,mu);
  gl_FragColor=vec4(k+gn(gl_FragCoord.xy),al);gl_FragDepth=gl_FragCoord.z-dz*rg;}`,
-crewMap={value:art('mons.webp',1)},siteMap={value:art('sites.webp',1)},
+crewMap={value:art(window.MON_TEXTURE,1)},siteMap={value:art(window.SITE_TEXTURE,1)},
 paint=(pr,base,mu=zero)=>{const m=new T.ShaderMaterial({uniforms:{...U,crewMap,siteMap,region:{value:base.k||0},pose:{value:0},tA:ta_(base.k||0).u,pr,base,mu,bz:base.sz||one_,fl:{value:0},ur:{value:new T.Vector2()}},vertexShader:VS,fragmentShader:FS,side:T.DoubleSide});m.alphaToCoverage=true;return m};
 const depth=()=>null;
 // ---- geometry kit; every piece is baked into one mesh per space
@@ -966,7 +966,7 @@ const seen_=(L,f)=>{let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const p of L){const c=
 // 높이 자란 마을은 아래쪽을 크게 보여 준다. 다 넣으면 실처럼 가늘어진다
 const foot_=L=>{const m=Math.min(...L.map(p=>p.c.h||0));return L.filter(p=>(p.c.h||0)<=m+4)};
 const rows_=()=>all_.rows.map((r,i)=>{const n=S.vi?.indexOf(r.id)??-1,k=n>0?n:1+(r.id.split('').reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0)%7;return{...r,n,k,L:n>0?foot_(plan(n).L.slice(0,S.b[n])):seed(k).L.slice(0,Math.max(4,Math.min(40,r.size||6))),live:n>0}});
-const allKey=()=>[W,H,all_.rows.map(r=>r.id+r.name+r.sub+r.steps+r.wait+(S.vi?.indexOf(r.id)>0?S.b[S.vi.indexOf(r.id)]:0)).join()].join('|');
+const allKey=()=>[W,H,all_.rows.map(r=>r.id+r.name+r.sub+r.steps+r.wait+(S.vi?.indexOf(r.id)>0?S.b[S.vi.indexOf(r.id)]+':'+S.c.filter(c=>c.n===S.vi.indexOf(r.id)).map(c=>c.s).join(','):0)).join()].join('|');
 const allBuild=()=>{all_.key=allKey();wipe(all_.g);all_.g.clear();for(const q of all_.lb)q.b.remove();all_.lb=[];all_.pk=new Set();all_.hit=[];all_.blink=[];all_.mon=[];
  const vw=OV*W/H,R=[...rows_(),{add:1,k:0,L:[],n:0,name:'용돈미션 만들기',steps:all_.rows.length?0:-1,done:1}],per=6;all_.pages=Math.max(1,Math.ceil(R.length/per));all_.page=Math.min(all_.page,all_.pages-1);
  const to=(x,y,pg)=>[(x-.5+pg)*vw,(.5-y)*OV],one2={value:1};
