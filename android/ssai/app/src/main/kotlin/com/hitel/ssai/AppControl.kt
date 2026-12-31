@@ -701,6 +701,7 @@ object AppCenter {
         val lack=t.with.takeIf{it.isNotBlank()&&r.status!="됨"&&!InstalledApps.has(app,InstalledApps.usual(it))}.orEmpty()
         log.put("지나온 화면",r.trail);log.put("OpenAI에 돌려준 값",r);log.end(r.status,r.at,if(r.status=="됨")"" else r.text)
         CallAccessibilityService.live()?.let{back(it,"chat",chatId)}
+        if(r.status=="됨"&&r.trail.any{"아이디" in it&&("만듦" in it||"씀" in it)})SignIds.done(app,t.pkg)
         r.copy(first=lack)
     }
     /** Tests run without a stored model. */

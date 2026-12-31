@@ -39,6 +39,13 @@ import androidx.compose.ui.unit.dp
                 }
             }
         }}
+        val ids=SignIds.now(c).let{SignIds.all}
+        if(ids.isNotEmpty()){
+            Spacer(Modifier.height(14.dp))
+            DeskInfo("SSAI가 가입하면서 정한 아이디입니다.")
+            Spacer(Modifier.height(10.dp))
+            DeskCard{ids.values.sortedBy{it.app}.forEach{DeskRow(it.app,it.id+(if(it.done)"" else " · 가입 확인 전"),{DeskBadge(if(it.done)"✓" else "!")},chevron=false)}}
+        }
         Spacer(Modifier.height(14.dp))
         DeskInfo("이 휴대폰 안에만 저장합니다. 비밀번호와 주민등록번호 뒤의 나머지 숫자는 저장하지 않습니다.")
         if(!me.empty)Danger("모두 지우기"){MyInfoBox.clear(c);open=null;notify("지웠습니다.")}

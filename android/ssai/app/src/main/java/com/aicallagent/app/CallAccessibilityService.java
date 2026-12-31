@@ -171,6 +171,9 @@ public class CallAccessibilityService extends AccessibilityService {
         try { s.setServiceInfo(info); return true; }
         catch (IllegalStateException | SecurityException e) { return false; }
     }
+    private static volatile long screenChangedAt;
+    /** When something last changed on the screen of the app being worked in (elapsedRealtime). Kept only while a job runs. */
+    public static long screenChangedAt() { return screenChangedAt; }
     /** Hears the notifications of other apps while the owner is being led through one of them. */
     public interface NoticeSink { void heard(String app, android.app.Notification notice); }
     public static volatile NoticeSink noticeSink;
@@ -621,6 +624,11 @@ public class CallAccessibilityService extends AccessibilityService {
         }
 
         CharSequence eventPkg = event.getPackageName();
+        int kind = event.getEventType();
+        if (workingInApps && eventPkg != null && (kind == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || kind == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) {
+            String from = eventPkg.toString();
+            if (!from.equals(getPackageName()) && !from.equals("com.android.systemui") && !from.contains("honeyboard")) screenChangedAt = SystemClock.elapsedRealtime();
+        }
         NoticeSink sink = noticeSink;
         if (sink != null && eventPkg != null && event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
                 && event.getParcelableData() instanceof android.app.Notification) {

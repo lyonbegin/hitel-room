@@ -314,6 +314,49 @@ val f=Fake(listOf(home));var reads=0;var back=0
         }
         StartGuide(f,t,me=sure).run();assertEquals(1,below)
     }
+    /** A phone whose page depends on what was done, not on time. */
+    private open inner class Pages(val page:(Pages)->Screen):StartStage by Fake(emptyList()){
+        var clock=0L;val tapped=mutableListOf<String>();val typed=mutableListOf<String>();val kept=mutableListOf<String>();val told=mutableListOf<String>();var still=Long.MAX_VALUE
+        override suspend fun screen()=page(this)
+        override suspend fun tap(node:UiNode):Boolean{tapped+=node.label;return true}
+        override suspend fun touch(node:UiNode)=tap(node)
+        override suspend fun fill(node:UiNode,text:String):Boolean{typed+=text;return true}
+        override suspend fun tell(words:String,at:UiNode?,loud:Boolean){told+=words}
+        override suspend fun move(m:SkillMove,pkg:String)=true
+        override fun keepId(pkg:String,name:String,id:String){kept+=id}
+        override fun quiet()=still
+        override suspend fun settle(least:Long,quiet:Long,most:Long)=pause(most)
+        override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=if(clock>90_000)"끝" else ""
+    }
+    private val naver="com.nhn.android.search"
+    private fun idPage(id:String,vararg more:UiNode)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("아이디를 입력해 주세요"),n("아이디(추천)"),n(id,edit=true,filled=id.isNotEmpty()),n("5~20자의 영문 소문자, 숫자와 특수기호(_),(-)만 사용 가능합니다."),*more,n("다음",tap=true))
+    private fun pass(filled:Boolean)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("비밀번호를 입력해 주세요"),n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("다음",tap=true))
+    @Test fun `the proposed id is taken remembered and gone on with`()=runBlocking {
+        val f=Pages{if("다음" in it.tapped)pass(false) else idPage("khn97111")}
+        val r=StartGuide(f,table("네이버"),me=sure).run()
+        assertEquals(listOf("khn97111"),f.kept);assertEquals(listOf("다음"),f.tapped);assertTrue(f.typed.isEmpty())
+        // The password is the owner's, and what the ID is does not leave the phone.
+        assertTrue(f.told.any{"비밀번호" in it});assertFalse(r.trail.any{"khn97111" in it});assertFalse("khn97111" in r.text)
+    }
+    @Test fun `an empty box gets an id and another one when it is taken`()=runBlocking {
+        val f=Pages{when{"다음" in it.tapped->pass(false);it.typed.isEmpty()->idPage("");it.typed.size==1->idPage(it.typed[0],n("이미 사용 중인 아이디입니다."));else->idPage(it.typed.last())}}
+        StartGuide(f,table("네이버"),me=sure).run()
+        assertEquals(2,f.typed.size);assertEquals(f.typed,f.kept);assertEquals(listOf("다음"),f.tapped)
+        assertTrue(f.typed.all{Regex("[a-z]{6}[0-9]{4}").matches(it)});assertNotEquals(f.typed[0],f.typed[1])
+    }
+    @Test fun `no id is made up for logging in`(){
+        assertNull(StartTalk.newIdBox(screen(naver,n("아이디"),n("",edit=true),n("비밀번호"),n("",edit=true,secret=true),n("로그인",tap=true),n("추천 콘텐츠"))))
+        assertNotNull(StartTalk.newIdBox(idPage("")))
+    }
+    @Test fun `after the owner has typed the password the button is pressed once the typing stops`()=runBlocking {
+        val busy=Pages{pass(true)};busy.still=500;StartGuide(busy,table("네이버"),me=sure).run();assertTrue(busy.tapped.isEmpty())
+        val f=Pages{if("다음" in it.tapped)screen(naver,n("홈",tap=true),n("클립",tap=true)) else pass(true)}
+        StartGuide(f,table("네이버"),me=sure).run();assertEquals("다음",f.tapped.first());assertTrue(f.typed.isEmpty())
+    }
+    @Test fun `the sex is chosen on a sheet of its own`(){
+        val s=screen(naver,n("성별을 선택해 주세요"),n("남성",tap=true),n("여성",tap=true),n("선택안함",tap=true))
+        assertEquals("남성",StartTalk.sex(s,sure)?.first?.label)
+    }
     @Test fun `a table in the folder takes the place of the one inside`() {
         val dir=java.nio.file.Files.createTempDirectory("start").toFile();val was=files.map{it.readText()}
         try{

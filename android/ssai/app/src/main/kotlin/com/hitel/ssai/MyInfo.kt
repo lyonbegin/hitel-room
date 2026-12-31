@@ -192,3 +192,20 @@ internal object MyInfoBox {
         }
     }.getOrDefault("")
 }
+
+/** The IDs that were chosen when signing up, by app. Encrypted and on this phone only, like the details above; the chat AI is not told. */
+data class SignId(val app:String="",val id:String="",val done:Boolean=false)
+internal object SignIds {
+    private const val slot="my-ids"
+    private var read=false
+    var all by mutableStateOf<Map<String,SignId>>(emptyMap());private set
+    fun now(c:Context):Map<String,SignId> {
+        if(!read){all=runCatching{Gson().fromJson<Map<String,SignId>>(DeviceKey.load(c,slot),object:com.google.gson.reflect.TypeToken<Map<String,SignId>>(){}.type)}.getOrNull().orEmpty();read=true}
+        return all
+    }
+    private fun save(c:Context,v:Map<String,SignId>){if(DeviceKey.save(c,Gson().toJson(v),slot)){all=v;read=true}}
+    fun keep(c:Context,pkg:String,app:String,id:String)=save(c,now(c)+(pkg to SignId(app,id)))
+    /** The app let the owner in: the ID is in use. */
+    fun done(c:Context,pkg:String){now(c)[pkg]?.let{save(c,all+(pkg to it.copy(done=true)))}}
+    fun drop(c:Context,pkg:String)=save(c,now(c)-pkg)
+}

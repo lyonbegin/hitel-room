@@ -112,6 +112,12 @@ interface StartStage {
     fun knocked():Boolean = false
     fun blocked():String
     suspend fun pause(ms:Long)
+    /** Waits until the screen has changed and come to rest: [quiet] without a change, [most] at the longest. */
+    suspend fun settle(least:Long,quiet:Long,most:Long)=pause(most)
+    /** How long nothing has changed on the screen. */
+    fun quiet():Long = Long.MAX_VALUE
+    /** Remembers the ID chosen for an app, on this phone only. */
+    fun keepId(pkg:String,name:String,id:String){}
     fun now():Long
 }
 /** A sentence for a screen nobody described. */
@@ -298,7 +304,7 @@ object StartTalk {
     private val man=words("남|남자|남성|male|man");private val woman=words("여|여자|여성|female|woman")
     /** What to press, and the other one. */
     fun sex(s:Screen,me:MyInfo):Pair<UiNode,UiNode>? {
-        if(me.back.isEmpty()||s.nodes.none{it.edit&&field(s,it) in listOf(Field.BIRTH,Field.NAME)})return null
+        if(me.back.isEmpty()||s.nodes.none{it.edit&&field(s,it) in listOf(Field.BIRTH,Field.NAME)}&&s.nodes.none{!it.edit&&it.label.length<20&&"성별" in it.label})return null
         fun one(r:Regex)=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&r.matches(it.head)}.singleOrNull()
         val m=one(man)?:return null;val w=one(woman)?:return null
         return if(m.checked==true||w.checked==true)null else if(me.man)m to w else w to m
@@ -315,6 +321,18 @@ object StartTalk {
     private val taken=Regex("이미 ?[가-힣A-Za-z ]{0,16}?(사용 ?중|사용되|가입된|가입되어|등록된|등록되어|존재)|already (in use|registered|exists|taken)",RegexOption.IGNORE_CASE)
     /** What the app says when an address or a number belongs to an account already. */
     fun taken(s:Screen):String? = s.nodes.firstOrNull{!it.edit&&it.label.length<80&&'?' !in it.label&&taken.containsMatchIn(it.label)}?.label
+    private val rules=Regex("추천|영문 ?(대|소|,|과|와|및|\\+)|영문자|중복 ?확인|아이디를? ?(만들|정)|suggested|choose an? (user ?name|id)",RegexOption.IGNORE_CASE)
+    private val spent=Regex("(사용할 ?수 ?없는|중복된|이미 ?(사용|있는|등록|가입)[가-힣 ]{0,8}) ?아이디|아이디.{0,8}(중복|이미 ?(사용|있)|사용할 ?수 ?없)|(id|user ?name).{0,12}(taken|not available|already)",RegexOption.IGNORE_CASE)
+    val idForm=Regex("[A-Za-z][A-Za-z0-9_.-]{3,29}")
+    /** The box in which a new ID is chosen, as opposed to the one for logging in. */
+    fun newIdBox(s:Screen):UiNode? {
+        val box=s.nodes.filter{it.edit&&!it.secret&&field(s,it)==Field.ID}.singleOrNull()?:return null
+        if(s.nodes.any{it.tap&&!it.edit&&signIn.matches(it.head.trim())&&s.nodes.none{p->p.edit&&field(s,p)==Field.PASSWORD2}})return null
+        return box.takeIf{s.nodes.any{rules.containsMatchIn((if(it.edit&&it.filled)"" else it.label)+" "+it.hint)}||s.nodes.any{it.edit&&field(s,it)==Field.PASSWORD2}}
+    }
+    fun idSpent(s:Screen)=s.nodes.any{!it.edit&&it.label.length<80&&spent.containsMatchIn(it.label)}
+    /** Easy to read out, and hardly ever taken: three syllables and four digits. Nothing of the owner is in it. */
+    fun newId(r:java.util.Random=java.security.SecureRandom()):String=(1..3).joinToString(""){"bdghjkmnprst"[r.nextInt(12)].toString()+"aeiou"[r.nextInt(5)]}+(1000+r.nextInt(9000))
     // A box to tick is never the button to go on with, whatever it says.
     private fun button(s:Screen,r:Regex)=s.nodes.filter{it.tap&&!it.edit&&it.checked==null&&it.cls!=".CheckBox"&&it.cls!=".RadioButton"&&r.matches(it.head.trim(' ','.','!'))}
     /** A screen that is in no table, from what is on it. Null when that is not enough. */
@@ -478,8 +496,14 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
     /** The button that led to the page now open, when that page is a web page. */
     private var led=""
     private var redone=0
+    /** The new ID on this form, and how many were made up. */
+    private var chosen="";private var made=0
+    /** Time for a sentence to be seen. Whoever wants it done without questions does not wait for it. */
+    private suspend fun beat(ms:Long)=stage.pause(if(auto)minOf(ms,350) else ms)
     /** After a button on a web page the next page is left alone until it is there. */
-    private suspend fun load(s:Screen,name:String){if(s.nodes.any{it.cls==".WebView"}){led=if("가입" in name.take(16))"" else name;stage.pause(7500)} else led=""}
+    private suspend fun load(s:Screen,name:String){if(s.nodes.any{it.cls==".WebView"}){led=if("가입" in name.take(16))"" else name
+        // Once a page has stayed empty because it was read too early, the next ones get the full time.
+        if(redone>0)stage.pause(7500) else stage.settle(1200,900,7500)} else led=""}
     /** Buttons that lead on, up to the one that signs up. Paying and passwords stay with the owner. */
     private val goOn=Regex("단추 (다음|다음으로|확인|완료|(입력|인증|가입) ?완료|인증 ?확인|(본인 ?)?인증하기|계속|계속하기|동의|동의하기|동의하고 ?.{2,6}|(회원 ?)?가입|가입하기|가입 ?완료하기|(.{1,8} )?시작하기|next|continue|agree|sign ?up)",RegexOption.IGNORE_CASE)
     private val auto=me?.confirmed==true
@@ -495,7 +519,11 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             // One box may take either, and the number may stand behind that of the country.
             StartTalk.Field.PHONE,StartTalk.Field.EMAIL->n.label.trim()==m.email||StartTalk.sameNumber(n.label,m.phone)
             StartTalk.Field.CODE->n.label.count(Char::isDigit)>=4
-            StartTalk.Field.PASSWORD,StartTalk.Field.PASSWORD2->false
+            // The owner has typed it, and has stopped typing. What it is stays unread.
+            StartTalk.Field.PASSWORD,StartTalk.Field.PASSWORD2->auto&&account!="old"&&n.filled&&stage.quiet()>4000
+            StartTalk.Field.ID->chosen.isNotEmpty()&&n.label.trim()==chosen
+            // The app has put a name for others to see there itself.
+            StartTalk.Field.NICK->auto&&n.filled
             else->StartTalk.known(s,n,m)?.let{n.secret||n.label.filter(Char::isDigit)==it}==true
         }}
     }
@@ -509,12 +537,27 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 trail+=if(ok)"인증번호 넣음" else "인증번호 못 넣음"
                 stage.pause(500)
                 stage.tell(if(ok)t("$from 온 인증번호를 넣었어요.","I filled in the code that came.") else t("인증번호는 "+digits.toList().joinToString(" ")+"예요. 직접 넣어 주세요.","The code is "+digits.toList().joinToString(" ")+". Please type it."),if(ok)null else to[0])
-                stage.pause(if(ok)1800 else 9000);return true
+                if(ok)stage.settle(300,500,1800) else stage.pause(9000);return true
             }
         }
         if(me==null||StartTalk.permission(s))return false
         // The terms come first where they are at the top: once something is typed they are out of sight.
         if(StartTalk.guess(s,ko,agreed)?.let{it.go=="ask"&&it.key!=null}==true)return false
+        if(auto&&account!="old"&&stage.now()-since>700)StartTalk.newIdBox(s)?.let{b->
+            val now=b.label.trim();val spent=StartTalk.idSpent(s)
+            if(b.filled&&!spent&&now!=chosen&&StartTalk.idForm.matches(now)){
+                // The one the app proposes is free for certain.
+                chosen=now;stage.keepId(table.pkg,table.app,now);trail+="추천 아이디 씀"
+                stage.tell(t("아이디는 ‘$now’로 할게요. 제가 기억해 둘게요.","The ID will be “$now”. I will remember it."),b);beat(1500);return true
+            }
+            if((!b.filled||spent)&&made<4){
+                made++;val id=StartTalk.newId()
+                if(stage.fill(b,id)){
+                    chosen=id;stage.keepId(table.pkg,table.app,id);trail+="아이디 만듦"
+                    stage.tell(t("아이디를 ‘$id’로 만들었어요. 제가 기억해 둘게요.","I made the ID “$id” and will remember it."),b);stage.settle(500,600,2000);return true
+                }
+            }
+        }
         val form=StartTalk.shape(s);val done=mutableListOf<String>()
         var open=""
         if(me.carrier.isNotEmpty()&&StartTalk.halfRead(s)&&halves<4){halves++;trail+="덜 읽힌 화면";stage.wake();stage.pause(1800);return true}
@@ -542,7 +585,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
         }
         if(done.isEmpty())return false
         trail+="채움 "+done.distinct().joinToString(","){it.substringBefore(" ‘")}
-        stage.tell(t(done.distinct().joinToString(", ")+" 칸을 채웠어요. 맞는지 보세요.","I filled in: "+done.distinct().joinToString(", ")+". Please check."));stage.pause(1500)
+        stage.tell(t(done.distinct().joinToString(", ")+" 칸을 채웠어요. 맞는지 보세요.","I filled in: "+done.distinct().joinToString(", ")+". Please check."));stage.settle(250,400,if(auto)900 else 1500)
         return true
     }
 
@@ -598,7 +641,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
         when{
             scene.go=="tap"&&at!=null&&tries<2->{
                 pressed[scene.name]=tries+1;trail+=scene.name;step=scene.name;said=now;frame=null
-                stage.tell(say,at,true);stage.pause(900);stage.tap(at);stage.pause(1200)
+                stage.tell(say,at,true);beat(900);stage.tap(at);stage.settle(300,500,1200)
             }
             // Asked once only: pressing "agree to all" a second time would take it back.
             scene.go=="ask"&&at!=null&&(tries==0||auto&&tries<3&&!StartTalk.whole(at)&&now-since>5000)&&scene.name !in own->{
@@ -612,16 +655,16 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             }
             on?.at!=null&&goOn.matches(on.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null&&(pressed[scene.name+" 다음"]?:0)<1&&now-since>900->{
                 pressed[scene.name+" 다음"]=1;trail+=scene.name+" 다음";step="";frame=null
-                stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);stage.pause(1100);press(on.at!!);load(s,scene.name+" 다음");acted=stage.now();changed=stage.now();stage.pause(900)
+                stage.tell(t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on."),on.at,true);beat(1100);press(on.at!!);load(s,scene.name+" 다음");acted=stage.now();stage.settle(150,400,900);changed=stage.now()
             }
             on!=null&&on.name.startsWith("단추")&&scene.name !in trail&&step!=scene.name->if(now-since>900)tell(scene.name,t("미리 적힌 것이 맞는지 먼저 보세요. 다르면 고치고, 맞으면 ‘"+on.at?.head.orEmpty()+"’을 누르세요.","Something is filled in already. Check it, change it if wrong, then press “"+on.at?.head.orEmpty()+"”."),on.at)
             auto&&scene.go=="wait"&&(pressed[scene.name+" 끝"]?:0)<1&&now-since>900&&s.nodes.none{it.edit}&&StartTalk.guess(s,ko,true)?.let{it.name=="이어 가기"&&it.at!=null}==true->{
-                pressed[scene.name+" 끝"]=1;trail+=scene.name+" 끝";val b=StartTalk.guess(s,ko,true)!!.at!!;stage.pause(700);press(b);acted=stage.now();changed=stage.now();stage.pause(900)
+                pressed[scene.name+" 끝"]=1;trail+=scene.name+" 끝";val b=StartTalk.guess(s,ko,true)!!.at!!;stage.pause(700);press(b);acted=stage.now();stage.settle(150,400,900);changed=stage.now()
             }
             // The button the table points at is pressed too, unless something is still to be filled in or it costs something.
             auto&&scene.go=="wait"&&at!=null&&!at.edit&&at.checked==null&&left.isNullOrEmpty()&&(left==null||own(s)&&ready(s))&&StartTalk.safe(s,at.head)&&(pressed[scene.name+" 스스로"]?:0)<2&&now-since>(if((pressed[scene.name+" 스스로"]?:0)==0)900 else 6000)->{
                 pressed[scene.name+" 스스로"]=(pressed[scene.name+" 스스로"]?:0)+1;trail+=scene.name+" 스스로";step="";frame=null
-                stage.tell(t("‘"+at.head.take(20)+"’을(를) 누를게요.","I will press “"+at.head.take(20)+"”."),at);stage.pause(1000);stage.tap(at);load(s,scene.name);acted=stage.now();changed=stage.now();stage.pause(900)
+                stage.tell(t("‘"+at.head.take(20)+"’을(를) 누를게요.","I will press “"+at.head.take(20)+"”."),at);beat(1000);stage.tap(at);load(s,scene.name);acted=stage.now();stage.settle(150,400,900);changed=stage.now()
             }
             on!=null->if(step==scene.name&&said>changed-1&&now-changed<20_000){} else if(on.name==step||now-since>(if(on.name.startsWith("단추"))2500 else 900))tell(on.name,on.say,on.at)
             scene.go=="ask"&&scene.name in own&&scene.other.isNotEmpty()->tell(scene.name,t(scene.other,scene.otherEn),null)
@@ -658,9 +701,9 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             if((pressed["자판 $form"]?:0)<1){pressed["자판 $form"]=1;if(stage.unboard()){trail+="자판 닫기";stage.pause(900);changed=stage.now();return true}}
             // It is there to the eye, but the web page does not tell of it.
             if(s.nodes.any{it.cls==".WebView"}&&(pressed["바닥 단추 $form"]?:0)<1){
-                pressed["바닥 단추 $form"]=1;trail+="맨 아래 단추";stage.tell(t("맞게 적혀 있어서 아래 단추를 누를게요.","It is all right, so I will press the button below."));stage.pause(1000);stage.unboard();stage.bottom();acted=stage.now();stage.pause(3500);changed=stage.now();return true}
+                pressed["바닥 단추 $form"]=1;trail+="맨 아래 단추";stage.tell(t("맞게 적혀 있어서 아래 단추를 누를게요.","It is all right, so I will press the button below."));stage.pause(1000);stage.unboard();stage.bottom();acted=stage.now();stage.settle(700,800,3500);changed=stage.now();return true}
             if((pressed["글쇠 $form"]?:0)<1){
-            pressed["글쇠 $form"]=1;trail+="글쇠로 다음";stage.touch(b);stage.pause(900);stage.enter();stage.pause(2500);changed=stage.now();return true}}
+            pressed["글쇠 $form"]=1;trail+="글쇠로 다음";stage.touch(b);stage.settle(300,400,900);stage.enter();stage.settle(500,700,2500);changed=stage.now();return true}}
         if(g!=null){
             if(g.go=="ask"&&g.key!=null){
                 trail+=g.name
@@ -670,12 +713,16 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 if(yes==true){stage.pause(700);step="";agreed=agreed+StartTalk.shape(stage.screen())} else tell("약관 직접",g.other,null)
             }
             // Nothing is decided here: something that can be left for later, or a code sent to the owner's own confirmed number.
-            else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<1&&(g.name.startsWith("건너뛰기")||g.name=="이어 가기"||goOn.matches(g.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null||g.name=="번호 받기"&&ready(s)&&me!=null&&me.phone.isNotEmpty()&&
+            else if(g.at!=null&&now-since>900&&(pressed[g.name+form]?:0)<(if(goOn.matches(g.name)&&now-acted>8000)2 else 1)&&(g.name.startsWith("건너뛰기")||g.name=="이어 가기"||goOn.matches(g.name)&&own(s)&&ready(s)&&StartTalk.taken(s)==null&&!StartTalk.idSpent(s)||g.name=="번호 받기"&&ready(s)&&me!=null&&me.phone.isNotEmpty()&&
                     s.nodes.any{it.edit&&(StartTalk.field(s,it)==StartTalk.Field.PHONE&&StartTalk.sameNumber(it.label,me.phone)||StartTalk.field(s,it)==StartTalk.Field.EMAIL&&me.email.isNotEmpty()&&it.label.trim()==me.email)})){
-                pressed[g.name+form]=1;trail+=g.name;step="";frame=null
+                pressed[g.name+form]=(pressed[g.name+form]?:0)+1;trail+=g.name;step="";frame=null
                 stage.tell(if(g.name=="번호 받기")t("인증번호를 받을게요. 문자가 오면 제가 넣을게요.","I will ask for the code and fill it in when it comes.") else if(g.name=="이어 가기")t("다음으로 갈게요.","I will go on.") else if(g.name.startsWith("단추"))t("맞게 적혀 있어서 다음으로 갈게요.","It is all right, so I will go on.") else t("지금 안 해도 되는 것이라 넘길게요.","This can wait, so I will skip it."),g.at,true)
-                stage.pause(1100);press(g.at);if(StartTalk.terms(s)&&s.nodes.none{it.edit})leftTerms=true;load(s,g.name+form);acted=stage.now();changed=stage.now();stage.pause(900)
+                beat(1100);press(g.at);if(StartTalk.terms(s)&&s.nodes.none{it.edit})leftTerms=true;load(s,g.name+form);acted=stage.now();stage.settle(150,400,900);changed=stage.now()
             }
+            // It was pressed and the same page is still there: that is said, not that the owner should press.
+            else if(auto&&g.name.startsWith("단추")&&(pressed[g.name+form]?:0)>0){if(now-acted>12_000)tell("그대로임 $form",t("‘"+g.at?.head.orEmpty()+"’을 눌렀는데 화면이 그대로예요. 화면에 빨간 글씨가 있는지 봐 주세요.","I pressed “"+g.at?.head.orEmpty()+"” but the page is still here. See whether it shows a message."),g.at)}
+            // Typed by the owner just now: it is pressed as soon as the typing stops.
+            else if(auto&&account!="old"&&goOn.matches(g.name)&&s.nodes.any{it.edit&&it.secret&&it.filled}&&stage.quiet()<=4000&&ready(s)){}
             // Somebody is still typing: the next thing is said when the hands are still.
             else if(g.name==step||now-since>(if(g.name.startsWith("단추"))2500 else 900))tell(g.name,g.say,g.at)
             stage.pause(400);return true
@@ -708,7 +755,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
         val h=hint.takeIf{hinted==form}
         // The button the AI points at is pressed as well, once, as long as it costs nothing and takes nothing away.
         if(auto&&h!=null&&h.press.isNotBlank()&&(pressed["AI $form"]?:0)<1&&StartTalk.safe(s,h.press)&&(s.nodes.none{it.edit&&StartTalk.field(s,it)!=StartTalk.Field.SEARCH}||own(s)&&ready(s)))s.nodes.firstOrNull{it.tap&&!it.edit&&it.checked==null&&AppTalk.squash(it.label).startsWith(AppTalk.squash(h.press))}?.let{b->
-            pressed["AI $form"]=1;trail+="AI가 고른 단추 "+StartTalk.hide(b.head.take(16));stage.tell(t("‘"+b.head.take(20)+"’을(를) 누를게요.","I will press “"+b.head.take(20)+"”."),b);stage.pause(1100);press(b);load(s,"AI $form");acted=stage.now();changed=stage.now();stage.pause(900);return null}
+            pressed["AI $form"]=1;trail+="AI가 고른 단추 "+StartTalk.hide(b.head.take(16));stage.tell(t("‘"+b.head.take(20)+"’을(를) 누를게요.","I will press “"+b.head.take(20)+"”."),b);beat(1100);press(b);load(s,"AI $form");acted=stage.now();stage.settle(150,400,900);changed=stage.now();return null}
         tell("모르는 화면 $form",h?.say?:t("화면에 나온 말을 읽고 하나를 골라 누르세요. 어려우면 ‘그만하기’를 눌러도 돼요.","Read what the screen says and choose one. You can also stop here."),
             h?.press?.takeIf{it.isNotBlank()}?.let{p->s.nodes.firstOrNull{it.tap&&AppTalk.squash(it.label).startsWith(AppTalk.squash(p))}})
         stage.pause(500)
@@ -767,7 +814,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             StartTalk.cutOff(s)?.takeIf{now-since>6000}?.let{return end("멈춤",t("앱에 ‘"+it.replace('\n',' ').take(60)+"’라고 나와요. 앱이 서버에 연결하지 못해서 더 갈 수 없어요.","The app says “"+it.replace('\n',' ').take(60)+"”. It does not get through to its server."),"연결 안 됨")}
             if(auto&&account!="old"&&now-since>900&&s.app!="com.kakao.talk"&&(pressed["회원가입 $form"]?:0)<2&&(s.app!=table.pkg||StartTalk.scene(s,table)==null))StartTalk.join(s)?.let{b->
                 pressed["회원가입 $form"]=(pressed["회원가입 $form"]?:0)+1;trail+="회원가입으로";step="";frame=null
-                stage.tell(t("‘"+b.head+"’을 누를게요.","I will press “"+b.head+"”."),b);stage.pause(900);press(b);load(s,"");acted=stage.now();changed=stage.now();stage.pause(900);continue}
+                stage.tell(t("‘"+b.head+"’을 누를게요.","I will press “"+b.head+"”."),b);beat(900);press(b);load(s,"");acted=stage.now();stage.settle(150,400,900);changed=stage.now();continue}
             if(help(s,dealt)){step="";frame=null;changed=stage.now();continue}
             val scene=if(s.app==table.pkg||table.scenes.any{x->x.marks.any{':' in it.id&&it.id.startsWith(s.app)}})StartTalk.scene(s,table) else null
             // Something other than the first screen came up after the way in was taken.

@@ -134,6 +134,17 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         "spot"->{val (x,y)=m.text.split(',').map{it.trim().toInt()};bar.hide();hands.pause(200);hands.spot(x,y)}
         else->false
     }
+    /** Follows the changes the phone reports instead of a clock: done when they have come and stopped. */
+    override suspend fun settle(least:Long,quiet:Long,most:Long){
+        val from=now();delay(least)
+        while(true){
+            val now=now();val last=CallAccessibilityService.screenChangedAt()
+            if(now-from>=most||last>=from-1200&&now-last>=quiet||last<from-1200&&now-from>=minOf(most,3000))return
+            delay(60)
+        }
+    }
+    override fun quiet()=now()-CallAccessibilityService.screenChangedAt()
+    override fun keepId(pkg:String,name:String,id:String){SignIds.keep(app,pkg,name,id)}
     override suspend fun unboard():Boolean {if(hands.keyboard()<=0)return false;hands.back();delay(700);return true}
     override suspend fun scroll():Boolean {
         val s=hands.screen();val list=s.nodes.filter{it.scroll}
