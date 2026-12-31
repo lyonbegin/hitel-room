@@ -1,3 +1,4 @@
+# Final geometry prompt verification, one request only.
 name: SSAM one-time live prompt benchmark
 on:
   push:
