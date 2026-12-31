@@ -95,7 +95,8 @@ private class PdfPages(file:File){
         // 문제 번호 앞에 앉아 기다리는 몬. 맞힌 문제에는 표시를 남긴다
         val vm=LocalReaderModel.current
         val day=vm.lessonNow()?.second
-        val chances=remember(rows,day,Town.book,r.code){r.chances(vm,n)}
+        LaunchedEffect(b.id,n){Sheets.of(vm,b,n,false)}
+        val chances=remember(rows,day,Town.book,r.code,Sheets.now(b.id,n)){r.chances(vm,n)}
         chances.forEach{c->
             val q=rows.getOrNull(c.at)?.boxes?.firstOrNull()?:return@forEach
             if(c.done)Icon(Icons.Outlined.CheckCircle,"맞힌 문제",Modifier.offset((wide*q[0]-20.dp).coerceAtLeast(0.dp),high*q[1]-1.dp).size(18.dp),tint=green)

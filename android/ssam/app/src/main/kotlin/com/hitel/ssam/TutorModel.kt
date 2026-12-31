@@ -61,6 +61,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     var flying by mutableStateOf<Flight?>(null)
     /** 교재에서 다음 문제를 찾는 중 */
     var finding by mutableStateOf(false)
+    /** 교재의 문제를 읽지 못해 다시 시도할 수 있는지 */
+    var lost by mutableStateOf(false)
     fun see(village:String,panel:String=""){navigate(Screen.Home);mo="";visit=village;if(panel.isNotEmpty())Village.panel(panel)}
     /** 마을을 눌렀다: 그 마을 쌤과 바로 수업한다. 수업에서 뺀 마을은 구경만 한다 */
     fun enterVillage(id:String){book.classes.find{it.course.id==id}?.let(::lesson)?:see(id)}

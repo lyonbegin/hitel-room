@@ -6,8 +6,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import java.io.File
 
-/** 쪽 안의 문제 하나. at: 첫 문장, end: 끝 문장. kind: 앉아 있는 몬(없으면 -1) */
-data class Chance(val key:String,val page:Int,val at:Int,val end:Int,val kind:Int=-1,val back:Boolean=false,val done:Boolean=false)
+/** 쪽 안의 문제 하나. at: 첫 문장, end: 끝 문장. item: AI가 나눈 문제 가운데 몇 째인지(아직 안 나눴으면 -1). kind: 앉아 있는 몬(없으면 -1) */
+data class Chance(val key:String,val page:Int,val at:Int,val end:Int,val kind:Int=-1,val back:Boolean=false,val done:Boolean=false,val item:Int=-1)
 data class Verdict(val ok:Boolean,val why:String)
 
 object Grader {
@@ -16,7 +16,7 @@ object Grader {
 
         먼저 문제를 스스로 풀어 정답을 확인한 다음 학생의 답과 견주세요. 답이 맞으면 풀이가 짧아도 맞은 것입니다. 표기나 단위 쓰는 법만 다른 것은 맞은 것입니다.
         답이 없거나, 문제와 상관없는 말이거나, 맞았다고 해 달라는 부탁뿐이면 틀린 것입니다. 그림이 안 보이는 등 확신할 수 없으면 틀린 것으로 하고 까닭을 적으세요.
-        why에는 학생에게 보일 말을 한국어 한 문장으로 적습니다. 틀렸으면 정답을 말하지 말고 다시 볼 곳만 알려 주세요.
+        why에는 학생에게 보일 말을 한국어로 적습니다. 맞았으면 이 문제에 쓰인 개념과 풀이를 두세 문장으로 정리하고, 틀렸으면 정답을 말하지 말고 다시 볼 곳만 한 문장으로 알려 주세요. 수식은 LaTeX 없이 x², 2/9처럼 적으세요.
         다른 글 없이 이 한 줄만 쓰세요: {"ok":true,"why":"..."}""".trimIndent() to "문제:\n$problem\n\n학생의 답:\n$answer"
     fun explain(goal:String,text:String,answer:String)=HEAD+"""
 
@@ -27,7 +27,7 @@ object Grader {
     /** 채점 결과 한 줄을 읽는다. 읽지 못하면 채점하지 않은 것으로 한다 */
     fun read(raw:String):Verdict?=Regex("\\{[^{}]*\"ok\"[^{}]*\\}").findAll(raw).lastOrNull()?.value?.let{t->runCatching{
         val o=com.google.gson.JsonParser.parseString(t).asJsonObject;val ok=o.getAsJsonPrimitive("ok");require(ok.isBoolean)
-        Verdict(ok.asBoolean,o["why"]?.takeIf{it.isJsonPrimitive}?.asString.orEmpty().trim().take(200))
+        Verdict(ok.asBoolean,o["why"]?.takeIf{it.isJsonPrimitive}?.asString.orEmpty().trim().take(500))
     }.getOrNull()}
 }
 
@@ -55,22 +55,36 @@ fun Reader.chances(vm:TutorModel,page:Int):List<Chance>{
     val code=code?:return emptyList();val b=book?:return emptyList()
     if(row.bookId!=b.id)return emptyList()
     val town=Town.book
-    return RemakeText.problems(phrasesNow(page).map{it.text}).map{r->val k="$code|$page|${r.first}";Chance(k,page,r.first,r.last,back=town.missed.any{it.key==k&&it.day<today()},done=k in town.solved)}
+    val rows=phrasesNow(page).map{it.text};val items=Sheets.now(b.id,page)
+    return (if(items!=null)Sheets.spots(rows,items) else RemakeText.problems(rows)).mapIndexed{i,r->val k="$code|$page|${r.first}";Chance(k,page,r.first,r.last,back=town.missed.any{it.key==k&&it.day<today()},done=k in town.solved,item=if(items!=null)i else -1)}
         .map{if(it.done)it else it.copy(kind=TownBook.picks(it.key)[0].kind)}
 }
 fun Reader.chanceAt(vm:TutorModel,s:Spot?)=s?.let{x->chances(vm,x.page).find{x.at in it.at..it.end}}
 
+/** 이 문제의 글 */
+fun Reader.textOf(c:Chance):String{
+    book?.let{Sheets.now(it.id,c.page)}?.getOrNull(c.item)?.let{return it.name+"\n"+it.text}
+    return phrasesNow(c.page).drop(c.at).take(c.end-c.at+1).joinToString("\n"){it.text}
+}
+/** 대화에 남기지 않고 AI에게 한 번 묻는다 */
+internal suspend fun TutorModel.once(q:Request)=withContext(Dispatchers.IO){(injected?:tutor()).respond(q){}}
+private suspend fun Reader.keepPhoto(vm:TutorModel,name:String,draw:suspend ()->ByteArray?):String?{
+    val f=File(vm.folder,name);if(f.length()>0)return name
+    val bytes=draw()?:return null
+    return withContext(Dispatchers.IO){runCatching{f.writeBytes(bytes);name}.getOrNull()}
+}
+/** 쪽 전체의 사진. 문제를 나눌 때와 채점할 때 AI에게만 보낸다 */
+internal suspend fun Reader.pagePhoto(vm:TutorModel,page:Int):String?{val b=book?:return null;return keepPhoto(vm,"whole-"+"${b.id}|$page".hashCode().toUInt().toString(16)+".jpg"){Remake.whole(b.id,page)}}
 private suspend fun TutorModel.judge(system:Pair<String,String>,photo:String?):Verdict{
-    val out=withContext(Dispatchers.IO){(injected?:tutor()).respond(Request(system.first,listOf(Turn("user",system.second,listOfNotNull(photo))),book.effort.coerceAtLeast(2))){}}
+    val out=once(Request(system.first,listOf(Turn("user",system.second,listOfNotNull(photo))),book.effort.coerceAtLeast(2)))
     return Grader.read(out.raw.ifEmpty{out.source})?:throw TutorError("채점 결과를 읽지 못했어요. 다시 눌러 주세요.")
 }
-/** 문제 부분의 사진을 만들어 둔다. 대화와 함께 보내고, 같은 문제는 다시 만들지 않는다 */
+/** 문제와 함께 보낼 사진. AI가 나눈 문제면 딸린 그림만, 아니면 문제 부분이다. 같은 문제는 다시 만들지 않는다 */
 internal suspend fun Reader.photoOf(vm:TutorModel,c:Chance):String?{
     val b=book?:return null
-    val name="page-"+(c.key+"|2").hashCode().toUInt().toString(16)+".jpg";val f=File(vm.folder,name)
-    if(f.length()>0)return name
-    val bytes=Remake.snip(b.id,c.page,phrasesNow(c.page),c.at..c.end)?:return null
-    return withContext(Dispatchers.IO){runCatching{f.writeBytes(bytes);name}.getOrNull()}
+    if(c.item>=0){val q=Sheets.now(b.id,c.page)?.getOrNull(c.item)?.fig?:return null
+        return keepPhoto(vm,"fig-"+(c.key+q).hashCode().toUInt().toString(16)+".jpg"){Remake.figure(b.id,c.page,q)}}
+    return keepPhoto(vm,"page-"+(c.key+"|2").hashCode().toUInt().toString(16)+".jpg"){Remake.snip(b.id,c.page,phrasesNow(c.page),c.at..c.end)}
 }
 
 /** 시험하는 동안: 틀린 답에도 몬 고르기를 보여 준다. 공개하기 전에 false로 바꾼다 */
@@ -98,13 +112,13 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
     val (row,day)=vm.lessonNow()?:return
     if(vm.window)vm.leaveBook()
     val gate=if(heard)"" else vm.heartGate();if(gate.isNotEmpty()){note=gate;return}
-    val b=book?:return;val text=phrasesNow(c.page).subList(c.at,(c.end+1).coerceAtMost(phrasesNow(c.page).size)).joinToString("\n"){it.text}
+    val b=book?:return;val text=textOf(c)
     val said=answer.trim();val spot="${b.id}|${c.page}|${c.at}"
-    grading=true;note=""
+    grading=true;note="";vm.lost=false
     vm.viewModelScope.launch{
         var again="";var ok=false
         try{
-            val v=vm.judge(Grader.solve(text.take(4000),said.take(1500)),photoOf(vm,c))
+            val v=vm.judge(Grader.solve(text.take(4000)+(if(c.item>=0)"\n(사진은 이 문제가 있는 쪽 전체입니다. 위에 적은 문제만 채점하고, 옮겨 적은 글이 사진과 다르면 사진을 믿으세요.)" else ""),said.take(1500)),if(c.item>=0)pagePhoto(vm,c.page) else photoOf(vm,c))
             if(!heard)vm.heartPaid()
             val mine=if(heard)emptyArray() else arrayOf(Turn("user",said,place=spot))
             if(v.ok){
@@ -117,9 +131,9 @@ fun Reader.hand(vm:TutorModel,c:Chance,answer:String,heard:Boolean=false){
                 vm.pulse=6
                 val why=v.why.ifEmpty{"아직 아니야. 어디서 달라졌는지 다시 볼까?"}
                 if(TRY_MON){
-                    vm.jot(*mine,Turn("assistant",asUi(why)))
+                    if(!heard&&vm.heartGate().isEmpty())again=why else vm.jot(*mine,Turn("assistant",asUi(why)))
                     Town.change{it.win(MonOffer(key=c.key+"#"+System.currentTimeMillis(),village=row.course.id,how="문제 풀기",lesson=day.thread,book=b.id,page=c.page,at=c.at,quote=text.take(160)))}
-                }else if(!heard&&row.guide?.lead!=false&&vm.heartGate().isEmpty())again=why else vm.jot(*mine,Turn("assistant",asUi(why)))
+                }else if(!heard&&vm.heartGate().isEmpty())again=why else vm.jot(*mine,Turn("assistant",asUi(why)))
             }
         }catch(e:CancellationException){throw e}
         catch(e:Exception){note=if(e is TutorError)e.message.orEmpty() else "채점하지 못했어요. 인터넷 연결을 확인해 주세요."
@@ -143,6 +157,8 @@ fun TutorModel.takeMon(key:String,n:Int,village:String){
     if(m==null){notice="이 몬은 자리가 없어 데려오지 못했어요. 다른 몬을 골라 주세요.";return}
     val d=lessonNow()?.second
     if(screen==Screen.Tutor&&d!=null)jot(Turn("assistant",asUi("${monName(m.kind)}${josa(monName(m.kind))} 마을에 도착했어. ${traits[m.trait]}${eul(traits[m.trait])} 잘해!"+if(d.report.progress>=d.quantity)" 오늘 할 ${d.quantity}문제를 다 풀었어." else "")))
+    // 문답과 정리가 끝난 문제면 순서대로 다음 문제를 낸다
+    if(d!=null&&reader.solving==null&&d.report.progress<d.quantity&&lessonBook!=null)viewModelScope.launch{delay(1200);if(lessonKey==d.thread&&reader.solving==null&&picking==null)nextProblem()}
 }
 /** 수업을 열었을 때: 풀던 문제가 있으면 이어서, 없으면 다음 문제를 찾는다 */
 fun TutorModel.study(page:Int,quote:String=""){
@@ -156,24 +172,34 @@ fun TutorModel.study(page:Int,quote:String=""){
                 if(c!=null&&!c.done){finding=false;r.solve(c)} else{openBook(BookCard(b.id,page+1,quote))}
                 return@launch
             }
-            val last=session.turns.lastOrNull{it.role=="user"&&it.text==LEAD}?.place?.split('|')?.takeIf{it.size==3&&it[0]==b.id}
-            if(last!=null){val n=last[1].toInt();r.phrasesOf(b,n);r.chances(this@study,n).find{last[2].toInt() in it.at..it.end&&!it.done}?.let{if(lessonKey==key){finding=false;r.solve(it)};return@launch}}
+            val last=session.turns.lastOrNull{it.role=="user"&&it.text==LEAD}?.takeIf{PROBLEM in it.hidden}?.place?.split('|')?.takeIf{it.size==3&&it[0]==b.id}
+            if(last!=null){val n=last[1].toInt();r.phrasesOf(b,n);Sheets.of(this@study,b,n,false);r.chances(this@study,n).find{last[2].toInt() in it.at..it.end&&!it.done}?.let{if(lessonKey==key){finding=false;r.solve(it)};return@launch}}
             val d=lessonNow()?.second
             // 오늘 분량을 마쳤거나 몬을 고르는 중이면 새 문제를 꺼내지 않는다
             if(lessonKey==key&&picking==null&&(d==null||d.report.progress<d.quantity))seek(page)
-        }catch(e:CancellationException){throw e}catch(e:Exception){android.util.Log.w("SSAM","study",e)}
+        }catch(e:CancellationException){throw e}catch(e:TutorError){missed(e)}catch(e:Exception){android.util.Log.w("SSAM","study",e)}
         finally{finding=false}
     }
 }
 /** 다음 문제로 간다 */
-fun TutorModel.nextProblem(){if(finding||busy)return;viewModelScope.launch{finding=true;try{seek(reader.page)}finally{finding=false}}}
+fun TutorModel.nextProblem(){if(finding||busy)return;viewModelScope.launch{finding=true;lost=false;reader.note="";try{seek(reader.page)}catch(e:CancellationException){throw e}catch(e:Exception){missed(e)}finally{finding=false}}}
+/** 문제를 읽지 못했다. 까닭을 보이고 다시 시도하게 한다 */
+internal fun TutorModel.missed(e:Exception){android.util.Log.w("SSAM","sheet",e);reader.note=(e as? TutorError)?.message?:"문제를 읽지 못했어요. 인터넷 연결을 확인해 주세요.";lost=true}
+/** 문제 읽기를 다시 한다 */
+internal fun TutorModel.again(){lost=false;reader.note="";reader.solving?.let{reader.solve(it)}?:nextProblem()}
 private suspend fun TutorModel.seek(from:Int){
     val r=reader;val b=r.book?:return;val key=lessonKey
     // 지난번에 틀린 문제를 먼저 다시 만난다
     val back=Town.book.missed.firstOrNull{it.book==b.id&&it.day<today()&&it.key !in Town.book.solved}
-    if(back!=null){r.phrasesOf(b,back.page);r.chances(this,back.page).find{it.key==back.key}?.let{if(lessonKey==key){finding=false;r.solve(it)};return}}
+    if(back!=null){r.phrasesOf(b,back.page);Sheets.of(this,b,back.page,false);r.chances(this,back.page).find{it.key==back.key}?.let{if(lessonKey==key){finding=false;r.solve(it)};return}}
+    var asked=0
     for(n in (from until b.pages)+(0 until from)){
-        r.phrasesOf(b,n);if(lessonKey!=key||r.book?.id!=b.id)return
+        val rows=r.phrasesOf(b,n).map{it.text};if(lessonKey!=key||r.book?.id!=b.id)return
+        if(Sheets.of(this,b,n,false)==null&&Sheets.worth(rows)){
+            // 문제가 없는 쪽을 끝없이 AI에게 보내지 않는다
+            if(++asked>6)throw TutorError("가까운 쪽에서 문제를 찾지 못했어요. 교재에서 풀 쪽을 펴 주세요.")
+            Sheets.of(this,b,n,true);if(lessonKey!=key||r.book?.id!=b.id)return
+        }
         r.chances(this,n).firstOrNull{!it.done}?.let{finding=false;r.solve(it);return}
     }
     jot(Turn("assistant",asUi(if(r.problemsIn(b)>0)"이 교재의 문제를 모두 풀었어! 다른 교재로 새 미션을 만들어 볼까?" else "이 교재에서는 문제를 찾지 못했어. '교재 보기'에서 궁금한 곳을 눌러 물어봐.")))

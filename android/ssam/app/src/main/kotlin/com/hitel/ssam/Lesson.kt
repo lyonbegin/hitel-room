@@ -110,19 +110,19 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
         if(lead==null&&vm.lessonBook!=null)item(key="book"){Row(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{book()}.testTag("open-book").padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Mo("교재 보기",17,moText,Modifier.weight(1f),bold=true);Wide()}}
         if(s.turns.isEmpty()&&!vm.busy&&s.retry==null)item{Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){Face(LocalNight.current,Modifier.size(130.dp));Mo(if(row.bookId==null)"오늘은 ${d.goal}. 무엇부터 볼까?" else "안녕! 오늘은 ${d.quantity}문제를 같이 풀 거야.",18,moText,bold=true,align=TextAlign.Center)}}
-        items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t,t.id==lead?.id){book()} else Column(Modifier.fillMaxWidth()){RenderTurn(vm,s,t);t.note?.let{if(it.answer.isEmpty())Note9(it)};if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}
-        if(s.retry!=null&&(vm.busy||s.issue.isNotEmpty()))item(key="retry"){if(s.retry.text==LEAD)ProblemCard(vm,s.retry,true){book()} else RenderTurn(vm,s,s.retry)}
+        items(s.turns,key={it.id}){t->if(t.role=="user"&&t.text==LEAD)ProblemCard(vm,t) else Column(Modifier.fillMaxWidth()){RenderTurn(vm,s,t);t.note?.let{if(it.answer.isEmpty())Note9(it)};if(t.role=="assistant"&&t.id==s.turns.last().id&&!vm.busy&&offer==null)Helps(vm,t,quiz!=null){book()}}}
+        if(s.retry!=null&&(vm.busy||s.issue.isNotEmpty()))item(key="retry"){if(s.retry.text==LEAD)ProblemCard(vm,s.retry) else RenderTurn(vm,s,s.retry)}
         if(s.partial.isNotBlank())item(key="partial"){if(s.partial.startsWith("root"))RenderTurn(vm,s,Turn("assistant",s.partial,id="partial"),true) else Mo(plainMath(s.partial),17,moText)}
-        if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=moText,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "교재에서 문제를 찾고 있어",16,moText,Modifier.padding(start=10.dp))}}
+        if(vm.finding||r.grading)item(key="wait"){Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),color=moText,strokeWidth=2.dp);Mo(if(r.grading)"답을 확인하고 있어" else "교재의 문제를 읽고 있어",16,moText,Modifier.padding(start=10.dp))}}
         if(offer!=null&&vm.flying==null)item(key="pick"){MoGoDark("상으로 받은 몬 고르기","pick-open"){keys?.hide();vm.later=""}}
-        else if(quiz==null&&!vm.busy&&!vm.finding&&!r.grading&&vm.flying==null&&s.turns.isNotEmpty()&&row.bookId!=null)item(key="next"){if(met)DayEnd(vm,row,d) else Column(Modifier.fillMaxWidth()){MoGoDark("다음 문제","next"){vm.nextProblem()}}}
+        else if(quiz==null&&!vm.lost&&!vm.busy&&!vm.finding&&!r.grading&&vm.flying==null&&s.turns.isNotEmpty()&&row.bookId!=null)item(key="next"){if(met)DayEnd(vm,row,d) else Column(Modifier.fillMaxWidth()){MoGoDark("다음 문제","next"){vm.nextProblem()}}}
     }
     }
     // 내가 멈춘 것은 알리지 않는다. 연결이 안 된 것처럼 알아야 할 것만 보인다
     val issue=if(vm.busy)"" else r.note.ifEmpty{s.issue.takeUnless{it in quietIssues}.orEmpty()}
     if(issue.isNotEmpty())Column(Modifier.fillMaxWidth().padding(horizontal=18.dp)){
         Mo(issue,15,moText,Modifier.testTag("grade-note"),bold=true)
-        Row{if(NO_POWER in issue)MoLink("배터리 채우기",color=moText,size=15){Village.heartSheet=true};if("AI 설정" in issue)MoLink("AI 설정",color=moText,size=15){vm.keySheet=true}
+        Row{if(vm.lost)MoLink("다시 시도",Modifier.testTag("again"),moText,15){vm.again()};if(NO_POWER in issue)MoLink("배터리 채우기",color=moText,size=15){Village.heartSheet=true};if("AI 설정" in issue)MoLink("AI 설정",color=moText,size=15){vm.keySheet=true}
             if(s.issue.isNotEmpty()&&s.issue !in quietIssues)MoLink("다시 시도",Modifier.testTag("retry"),moText,15){vm.retry()}}
     }
     if(!vm.busy&&s.retry!=null&&s.issue in quietIssues)MoLink("다시 보내기",Modifier.padding(horizontal=18.dp).testTag("retry"),moText,15){vm.retry()}
@@ -161,17 +161,19 @@ private fun markOf(r:Reader,page:Int,at:Int):String{
     return numberIn(spans.map{x->rows.subList(x.first,(x.last+1).coerceAtMost(rows.size)).joinToString(" ")},k).let{if(it.isEmpty())"${page+1}쪽" else "${it}번"}
 }
 private val now9=Color(0xFF3F55B5)
-/** 문제. 대화의 한 칸이라 말과 함께 올라간다. 누르면 교재가 크게 덮인다 */
-@Composable private fun ProblemCard(vm:TutorModel,t:Turn,now:Boolean,go:()->Unit){
+/** 문제. 쌤이 대화로 낸 글이다. 원문은 아래 교재 단추로 본다 */
+@Composable private fun ProblemCard(vm:TutorModel,t:Turn){
     val (book,page,line)=t.place?.split('|')?.takeIf{it.size==3}?:return
     val r=vm.reader;val n=page.toInt();val at=line.toInt()
-    val pic=remember(t.photos){t.photos.firstOrNull()?.let{BitmapFactory.decodeFile(File(vm.folder,it).path)?.asImageBitmap()}}
-    val mark=if(r.book?.id==book)remember(r.phrasesNow(n)){markOf(r,n,at)} else "${n+1}쪽"
-    fun open(){if(now)go() else if(r.books.any{it.id==book})vm.openBook(BookCard(book,n+1,r.quoteAt(book,n,at)))}
-    Column(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(if(now)1.6.dp else 1.dp,if(now)now9 else Color(0xFFE6E0CF),sheet).clickable{open()}.testTag(if(now)"open-book" else "problem-old").padding(horizontal=12.dp,vertical=8.dp)){
-        Row(Modifier.fillMaxWidth().heightIn(min=34.dp),verticalAlignment=Alignment.CenterVertically){Mo(mark,16,moText,Modifier.weight(1f),bold=true,lines=1);Wide()}
-        if(pic!=null)Image(pic,"교재의 문제",Modifier.fillMaxWidth().heightIn(max=if(now)420.dp else 160.dp).testTag("problem"),contentScale=ContentScale.Fit)
-        else Mo(r.quoteAt(book,n,at).ifEmpty{"교재의 문제"},17,moText,Modifier.testTag("problem").padding(vertical=4.dp),lines=6)
+    val said=t.hidden.substringAfter(PROBLEM,"")
+    // 예전에 낸 문제에는 글이 없어 교재에서 찾는다
+    val name=if(said.isNotEmpty())said.substringBefore('\n') else if(r.book?.id==book)remember(r.phrasesNow(n)){markOf(r,n,at)} else "${n+1}쪽"
+    val body=if(said.isNotEmpty())said.substringAfter('\n') else r.quoteAt(book,n,at).ifEmpty{"교재의 문제"}
+    val pic=remember(t.photos){t.photos.firstOrNull{it.startsWith("fig-")}?.let{BitmapFactory.decodeFile(File(vm.folder,it).path)?.asImageBitmap()}}
+    Column(Modifier.fillMaxWidth().testTag("problem")){
+        Mo(name,18,moText,bold=true)
+        Mo(plainMath(body),17,moText,Modifier.padding(top=6.dp))
+        if(pic!=null)Image(pic,"문제의 그림",Modifier.padding(top=8.dp).fillMaxWidth().heightIn(max=240.dp),contentScale=ContentScale.Fit)
     }
 }
 /** 쌤이 답과 함께 남긴 공부 기록(SSAM_RESULT). 글자 그대로가 아니라 읽을 수 있게 보인다 */

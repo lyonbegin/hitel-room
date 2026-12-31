@@ -165,10 +165,10 @@ object Remake {
         }.also{library["$book|$page"]=it}
     }
     /** 쪽 전체나 문제 부분만 잘라 Gemma가 볼 사진으로 만든다 */
-    private suspend fun photo(book:String,page:Int,area:RectF)=withContext(Dispatchers.IO){runCatching{
+    private suspend fun photo(book:String,page:Int,area:RectF,size:Float=1100f)=withContext(Dispatchers.IO){runCatching{
         ParcelFileDescriptor.open(File(home(book),"book.pdf"),ParcelFileDescriptor.MODE_READ_ONLY).use{fd->PdfRenderer(fd).use{r->r.openPage(page).use{p->
             val w=area.width()*p.width;val h=area.height()*p.height
-            val k=min(1100f/max(w,h),4f)
+            val k=min(size/max(w,h),4f)
             val b=Bitmap.createBitmap((w*k).roundToInt().coerceAtLeast(8),(h*k).roundToInt().coerceAtLeast(8),Bitmap.Config.ARGB_8888)
             b.eraseColor(Color.WHITE)
             p.render(b,null,Matrix().apply{setScale(k,k);postTranslate(-area.left*p.width*k,-area.top*p.height*k)},PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -194,6 +194,9 @@ object Remake {
         return RectF(side.first,(top-.012f).coerceAtLeast(0f),side.second,(low+.004f).coerceAtMost(1f))
     }
     /** 문제 부분만 잘라 낸 사진. 리더에서 쌤에게 물을 때와 채점할 때 쓴다 */
+    internal suspend fun whole(book:String,page:Int)=photo(book,page,RectF(0f,0f,1f,1f),2000f)
+    /** 문제에 딸린 그림. AI가 짚은 자리보다 조금 넓게 자른다 */
+    internal suspend fun figure(book:String,page:Int,q:List<Float>)=photo(book,page,RectF((q[0]-.02f).coerceAtLeast(0f),(q[1]-.012f).coerceAtLeast(0f),(q[2]+.02f).coerceAtMost(1f),(q[3]+.012f).coerceAtMost(1f)))
     internal suspend fun snip(book:String,page:Int,all:List<Phrase>,span:IntRange)=photo(book,page,area(all,span))
     private suspend fun ask(q:GemmaAsk)=GemmaEngine.ask(app,q)
 

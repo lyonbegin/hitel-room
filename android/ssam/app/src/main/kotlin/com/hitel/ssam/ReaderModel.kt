@@ -218,17 +218,26 @@ class Reader(private val vm:TutorModel){
     var met by mutableStateOf<Mon?>(null)
     fun say(text:String){bubble=Bubble(BubbleKind.Info,text)}
     /** 이 문제를 마을 쌤과 푼다. 책에서 눌렀으면 문답 대화로 간다 */
-    fun solve(c:Chance){
-        halt();met=null;note="";solving=c;focus=Spot(c.page,c.at);bubble=null;if(page!=c.page)visible(c.page)
+    fun solve(c:Chance,sure:Boolean=false){
+        halt();met=null;note="";vm.lost=false;solving=c;focus=Spot(c.page,c.at);bubble=null;if(page!=c.page)visible(c.page)
         if(vm.screen==Screen.Reader)vm.navigate(Screen.Tutor)
-        if(talked(c).isNotEmpty()||vm.busy)return
-        // 먼저 묻는 쌤이면 첫 질문부터 한다. 스스로 풀게 하는 쌤이면 문제만 보여 준다
-        if(vm.lessonNow()?.first?.guide?.lead!=false&&vm.heartGate().isEmpty())lead()
-        else vm.viewModelScope.launch{val shot=photoOf(vm,c);if(solving?.key==c.key&&talked(c).isEmpty())vm.jot(Turn("user",LEAD,listOfNotNull(shot),place=place(Spot(c.page,c.at))),Turn("assistant",asUi("먼저 스스로 풀어 볼래? 막히면 나한테 물어봐.")))}
+        if(posed(c)||vm.busy)return
+        // 아직 나누지 않은 쪽이면 AI가 문제를 읽은 다음에 낸다
+        if(c.item<0&&!sure){vm.viewModelScope.launch{
+            val b=book?:return@launch;val key=vm.lessonKey;vm.finding=true
+            val whole=textOf(c).filter{it.isLetterOrDigit()}
+            val now=try{Sheets.of(vm,b,c.page,true);chances(vm,c.page).let{all->all.find{it.at in c.at..c.end}?:all.find{x->textOf(x).substringAfter('\n').filter{it.isLetterOrDigit()}.take(10).let{it.length>5&&it in whole}}}}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(solving==c)vm.missed(e);return@launch}finally{vm.finding=false}
+            if(solving==c&&vm.lessonKey==key)solve(now?:c,true)
+        };return}
+        // 어느 쌤이든 문제를 내고 바로 첫 질문을 한다
+        lead()
     }
+    /** 이 문제를 대화에 이미 냈는지 */
+    private fun posed(c:Chance)=vm.session.turns.any{t->t.role=="user"&&t.text==LEAD&&PROBLEM in t.hidden&&t.place?.split('|')?.let{it.size==3&&it[0]==book?.id&&it[1]==c.page.toString()&&(it[2].toIntOrNull()?:-1) in c.at..c.end}==true}
     /** 물을 자리를 이 문제로 맞춘다 */
     fun aim(c:Chance){focus=Spot(c.page,c.at)}
-    fun lead()=ask(LEAD)
+    fun lead(){val c=solving?:return;ask(LEAD,"학생의 화면에는 아래 문제가 이미 보입니다. 문제를 다시 옮겨 적지 말고, 스스로 풀어 보라고 미루지도 말고, 이 문제를 풀어 갈 첫 질문 하나를 바로 하세요.\n"+PROBLEM+textOf(c))}
     /** 이 문제를 두고 나눈 말 */
     fun talked(c:Chance):List<Pair<String,String>>{
         val head="${book?.id}|${c.page}|";val turns=vm.session.turns
@@ -529,7 +538,7 @@ class Reader(private val vm:TutorModel){
         // 교재 창에서 물었으면 창을 닫고 대화로 돌아가 답을 본다
         if(vm.window)vm.leaveBook()
         // 문제를 두고 물으면 그 문제의 그림도 함께 보낸다. 같은 문제는 한 대화에 한 번만 보낸다
-        val span=s?.let{x->RemakeText.problems(phrasesNow(x.page).map{it.text}).find{x.at in it}?.let{Chance("${code?:b.id}|${x.page}|${it.first}",x.page,it.first,it.last)}}
+        val span=solving?.takeIf{c->s!=null&&s.page==c.page&&s.at in c.at..c.end}?:s?.let{x->RemakeText.problems(phrasesNow(x.page).map{it.text}).find{x.at in it}?.let{Chance("${code?:b.id}|${x.page}|${it.first}",x.page,it.first,it.last)}}
         val sent=span!=null&&vm.session.turns.any{t->t.photos.isNotEmpty()&&t.place?.split('|')?.let{it.size==3&&it[0]==b.id&&it[1]==span.page.toString()&&(it[2].toIntOrNull()?:-1) in span.at..span.end}==true}
         if(!prefs.getBoolean("told",false)){prefs.edit().putBoolean("told",true).apply();vm.notice="고른 문장과 이 쪽의 글, 문제 그림이 AI로 전송돼요."}
         job=vm.viewModelScope.launch{
@@ -701,8 +710,7 @@ class Reader(private val vm:TutorModel){
     /** 문제를 함께 푸는 동안의 규칙: 답을 말하지 않고 질문으로 이끈다 */
     fun coaching():String{
         if(vm.lessonKey.isEmpty())return ""
-        val c=solving?:return "";val rows=phrasesNow(c.page)
-        val text=rows.subList(c.at.coerceAtMost(rows.size),(c.end+1).coerceAtMost(rows.size)).joinToString(" "){it.text}.take(1500)
+        val c=solving?:return "";val text=textOf(c).take(2500)
         return "\n학생은 지금 교재 ${c.page+1}쪽의 이 문제를 풀고 있습니다: "+text+"\n소크라테스처럼 문답으로 가르치세요. 이 문제에 쓰이는 개념을 묻는 것부터 시작해, 학생의 답을 받아 다음 질문으로 이어 가세요. 그림이나 고를 수 있는 단추가 도움이 되면 쓰세요. 정답도 풀이 전체도 말하지 말고, 답에 가까워지는 짧은 질문을 한 번에 하나만 하세요. 학생이 맞게 답하면 짧게 인정하고 다음 질문을, 틀리면 같은 곳을 더 쉬운 다른 질문으로 물으세요. 학생이 최종 답을 말하면 맞았는지 알려 주지 말고 확인해 보겠다고만 하세요. 채점과 진도와 몬은 앱이 셉니다."
     }
     private fun cards(query:String):String{
