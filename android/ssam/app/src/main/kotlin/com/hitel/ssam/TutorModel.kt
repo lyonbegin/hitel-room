@@ -17,7 +17,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
     private val storage=app.getSharedPreferences("ssam",0)
     val data=app.assets.open("education.json").bufferedReader().use{json.fromJson(it,Education::class.java)}
-    private val prompt by lazy{app.assets.open("openui-prompt.txt").bufferedReader().use{it.readText()}}
+    internal val prompt by lazy{app.assets.open("openui-prompt.txt").bufferedReader().use{it.readText()}}
     var book by mutableStateOf(runCatching{json.fromJson(storage.getString("study",null),Notebook::class.java)}.getOrNull()?:Notebook())
         private set
     var screen by mutableStateOf(Screen.Home)
