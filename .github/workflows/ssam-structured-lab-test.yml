@@ -1,0 +1,32 @@
+name: SSAM structured lesson tests
+on:
+  push:
+    branches: [tool/ssam-tutor-lab-structured-20270101]
+    paths:
+      - android/ssam/backend/lab/structured*
+      - android/ssam/backend/lab/tests/**
+      - android/ssam/backend/chat.ts
+      - .github/workflows/ssam-structured-lab-test.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Unit and renderer tests
+        run: node --test android/ssam/backend/lab/tests/*.test.mjs
+      - name: Install browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ssam-pw" --no-save --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/ssam-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser smoke test with mocked API
+        env:
+          NODE_PATH: ${{ runner.temp }}/ssam-pw/node_modules
+        run: node android/ssam/backend/lab/tests/ui-smoke.cjs

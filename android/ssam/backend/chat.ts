@@ -74,7 +74,7 @@ export async function chat(req: Request, ip: string): Promise<Response> {
   }
   // 먼저 해 볼 수업은 바로, 나머지는 값이 절반인 Flex로 만든다. Flex 자리가 없으면 보통 방식으로 한 번 더 부른다
   const ask = (flex: boolean) => fetch((env.OPENAI_BASE ?? "https://api.openai.com") + (big ? "/v1/responses" : "/v1/chat/completions"), { method: "POST", signal: req.signal, ...(big ? { timeout: false } : {}), headers: { authorization: "Bearer " + unseal(k.sealed), "content-type": "application/json", accept: "text/event-stream" },
-    body: JSON.stringify(big ? { model: ai.model, input: messages.map(parts), stream: true, store: false, reasoning: { effort }, max_output_tokens: 60000, ...(flex ? { service_tier: "flex" } : {}) } : { model: ai.model, messages, stream: true, reasoning_effort: effort, max_completion_tokens: 16000 }) } as RequestInit).catch((e) => { console.error("chat", (e as Error).message); return null; });
+    body: JSON.stringify(big ? { model: ai.model, input: messages.map(parts), stream: true, store: false, reasoning: { effort }, max_output_tokens: 60000, ...(b.json === true ? { text: { format: { type: "json_object" } } } : {}), ...(flex ? { service_tier: "flex" } : {}) } : { model: ai.model, messages, stream: true, reasoning_effort: effort, max_completion_tokens: 16000, ...(b.usage === true ? { stream_options: { include_usage: true } } : {}), ...(b.json === true ? { response_format: { type: "json_object" } } : {}) }) } as RequestInit).catch((e) => { console.error("chat", (e as Error).message); return null; });
   const take = async (flex: boolean) => {
     let r = await ask(flex);
     if (flex && !r?.ok && !req.signal.aborted) { console.error("chat flex", r?.status, r ? text(await r.text(), 300) : ""); r = await ask(false); }

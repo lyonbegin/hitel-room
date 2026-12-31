@@ -1,0 +1,103 @@
+// Declarative lessons only. No model-generated HTML, code or expressions are executed.
+export const PROFILES = {
+  auto: "과목과 분야를 판별하고 가장 알맞은 표현을 고르세요.",
+  algebra: "수와 식·방정식. 항을 직접 옮기거나 같은 양을 양쪽에 적용하게 하세요. 기호 설명보다 작은 수와 실제 조작으로 시작하세요.",
+  geometry: "도형·측정. 점과 선을 직접 움직이거나 각을 바꿔 무엇이 유지되는지 살피게 하세요. 길이와 각의 주어진 조건을 보존하세요.",
+  functions: "함수·수열. 먼저 입력과 출력의 대응을 직접 바꾸고 관찰하게 하세요. 관계를 찾은 뒤 필요할 때만 그래프나 표로 일반화하세요.",
+  statistics: "확률·통계. 실제 자료를 분류하거나 반복 실험의 결과를 비교하게 하세요. 빈도와 확률을 구별하고 작은 표본의 한계를 드러내세요.",
+  korean: "국어·독해. 지문의 정확한 구절을 근거로 선택하고 표현과 문맥을 비교하게 하세요. 해석을 먼저 알려주지 마세요.",
+  english: "영어. 짧은 문장의 순서·뜻·문맥을 조작하고 근거를 찾게 하세요. 번역과 문법 용어를 처음부터 제시하지 마세요.",
+  science: "과학. 관찰과 추론을 구분하고 변인을 하나씩 바꾸어 결과를 비교하게 하세요. 모형과 실제 현상을 구별하세요.",
+  history: "사회·역사. 자료의 시점과 관점을 확인하고 사건의 순서와 근거를 연결하게 하세요. 자료에 없는 사실은 만들지 마세요."
+};
+
+export const FORMAT = `JSON 객체 하나만 출력하세요. HTML, 코드, 마크다운, LaTeX는 쓰지 마세요. 수식은 x², √3, ×처럼 읽을 수 있는 글자로 쓰세요.
+형식 {"v":1,"subject":"분야","goal":"학습 목표","source":"원문 조건을 충실히 옮긴 글","review":"","steps":[{"q":"질문 하나","scene":{"type":"tiles","items":["조각 1","조각 2"]},"mode":"text","answers":["허용 답"],"hints":["첫 힌트","더 쉬운 힌트"]}],"final":{"q":"원래 문제의 답을 직접 구해 보세요.","scene":{"type":"tiles","items":["원문 조각 1","원문 조각 2"]},"mode":"text","answers":["최종 답"],"hints":["힌트"]}}
+steps는 필요한 만큼만 2~7개입니다. 각 단계는 바로 앞의 발견을 다음 단계에서 쓰고, 원문까지 돌아가게 하세요. 쉬운 예를 너무 잘게 쪼개 모호하게 만들지 마세요. 학생의 질문에 답이 들어가면 안 됩니다. 틀리거나 모른다고 할 때도 정답 대신 관찰할 대상을 좁히세요.
+각 단계에 질문의 이해에 필요한 조작 장치를 반드시 넣으세요. 장식 그림과 그래프만 넣는 방식은 피하세요. 학생이 직접 움직이거나 선택하면 표현이 즉시 달라져야 합니다. 그래프는 관계를 확인하거나 일반화할 때 선택적으로 보세요.
+scene 유형과 필드만 사용하세요.
+tiles: {"type":"tiles","items":["..."]} 순서 이동
+bars: {"type":"bars","parts":[1,2]} 같은 크기 전체를 나눈 양, 각 수는 양의 정수
+diagonals: {"type":"diagonals","ac":8,"bd":6,"angle":120} 두 대각선과 끼인각 조작
+mapping: {"type":"mapping","pairs":[[0,4],[1,1],[2,0.25]]} 대응을 선택하여 관찰, 선택적 그래프
+numberline: {"type":"numberline","min":-3,"max":5,"value":0} 수직선 이동
+balance: {"type":"balance","coefficient":3,"offset":2,"right":11} ax+b=c의 양쪽에 같은 수를 빼거나 같은 수로 나누기
+shape: {"type":"shape","points":[[10,10,"A"],[90,10,"B"],[50,90,"C"]],"edges":[[0,1],[1,2],[2,0]]} 0~100 좌표의 도형에서 점 선택
+evidence: {"type":"evidence","items":["원문에서 그대로 인용한 구절","다른 구절"]} 근거 선택
+experiment: {"type":"experiment","pairs":[[1,2],[2,4],[3,6]],"labels":["바꾼 값","관찰값"]} 변인별 관찰. 자료가 없으면 쉬운 가상 모형임을 질문에 명시
+table: {"type":"table","rows":[["항목","값"],["가","2"]]} 칸 선택
+mode는 text, number, choice 중 하나입니다. choice만 options 배열을 추가하세요. answers는 채점 가능한 짧은 동의 표현 배열입니다. source에는 원래 조건을 빠뜨리지 마세요. 판독이 불확실하면 review에 불확실한 조건을 적고 steps는 비워 두세요. 최종 답은 final.answers에만 넣으세요. 각 질문과 힌트에 정답을 미리 쓰지 마세요.`;
+
+export const BASE = "학생이 질문과 시각적 조작을 통해 스스로 원리를 발견하도록 수업을 설계하세요. 정답을 먼저 알려주지 말고 학생 수준에 맞추세요.";
+export function promptFor(profile, variant, custom = "", profileRule = undefined) {
+  if (!(profile in PROFILES)) throw Error("알 수 없는 분야입니다.");
+  return [custom.trim() || BASE, variant === "B" ? (profileRule?.trim() || PROFILES[profile]) : "", FORMAT].filter(Boolean).join("\n\n");
+}
+
+export function parseJSON(raw) {
+  const s = raw.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "");
+  try { return JSON.parse(s); } catch { throw Error("수업 JSON을 읽지 못했습니다. 원문을 확인하고 다시 생성해 주세요."); }
+}
+const str = (x, max = 500) => typeof x === "string" && x.trim().length > 0 && x.length <= max;
+const num = (x, min = -10000, max = 10000) => Number.isFinite(x) && x >= min && x <= max;
+const strings = (a, max = 12) => Array.isArray(a) && a.length > 0 && a.length <= max && a.every(x => str(x, 400));
+const pairs = a => Array.isArray(a) && a.length >= 2 && a.length <= 20 && a.every(p => Array.isArray(p) && p.length === 2 && p.every(x => num(x)));
+function validScene(s) {
+  if (!s || typeof s !== "object") return false;
+  switch (s.type) {
+    case "tiles": case "evidence": return strings(s.items, 12) && s.items.length >= 2;
+    case "bars": return Array.isArray(s.parts) && s.parts.length >= 1 && s.parts.length <= 6 && s.parts.every(n => Number.isInteger(n) && num(n, 1, 24));
+    case "diagonals": return num(s.ac, 0.1, 1000) && num(s.bd, 0.1, 1000) && num(s.angle, 1, 179);
+    case "mapping": return pairs(s.pairs);
+    case "numberline": return num(s.min) && num(s.max) && s.max > s.min && s.max - s.min <= 100 && num(s.value, s.min, s.max);
+    case "balance": return num(s.coefficient, 1, 24) && Number.isInteger(s.coefficient) &&
+      num(s.offset, -100, 100) && num(s.right, -100, 100);
+    case "shape": return Array.isArray(s.points) && s.points.length >= 2 && s.points.length <= 12 &&
+      s.points.every(p => Array.isArray(p) && p.length === 3 && num(p[0],0,100) && num(p[1],0,100) && str(p[2],12)) &&
+      Array.isArray(s.edges) && s.edges.length >= 1 && s.edges.length <= 24 &&
+      s.edges.every(e => Array.isArray(e) && e.length === 2 && e.every(i => Number.isInteger(i) && i >= 0 && i < s.points.length));
+    case "experiment": return pairs(s.pairs) && strings(s.labels, 2) && s.labels.length === 2;
+    case "table": return Array.isArray(s.rows) && s.rows.length >= 2 && s.rows.length <= 12 && s.rows.every(r => strings(r, 8) && r.length === s.rows[0].length);
+    default: return false;
+  }
+}
+function validQuestion(s) {
+  return s && str(s.q, 700) && ["text", "number", "choice"].includes(s.mode) &&
+    strings(s.answers, 12) && strings(s.hints, 4) &&
+    (s.mode !== "choice" || (strings(s.options, 8) && s.options.length >= 2 && s.answers.every(a => s.options.includes(a))));
+}
+export function validateLesson(x) {
+  if (!x || x.v !== 1 || !str(x.subject, 80) || !str(x.goal, 300) || !str(x.source, 4000)) throw Error("수업 기본 정보가 올바르지 않습니다.");
+  if (typeof x.review === "string" && x.review.trim()) return {review: x.review.slice(0, 500)};
+  if (!Array.isArray(x.steps) || x.steps.length < 2 || x.steps.length > 7 ||
+      !x.steps.every(s => validQuestion(s) && validScene(s.scene)) || !validQuestion(x.final) || !validScene(x.final.scene)) {
+    throw Error("질문·답·힌트 또는 조작 장치 형식이 맞지 않습니다.");
+  }
+  return x;
+}
+export function normalize(s) {
+  return String(s).normalize("NFKC").toLowerCase().trim().replace(/\s+/g, "").replace(/[.!?。？]$/g, "");
+}
+export function numeric(s) {
+  const t = normalize(s).replace(/−/g, "-").replace(/,/g, "");
+  const f = t.match(/^([+-]?\d+(?:\.\d+)?)\/([+-]?\d+(?:\.\d+)?)$/);
+  if (f && Number(f[2]) !== 0) return Number(f[1]) / Number(f[2]);
+  return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(t) ? Number(t) : NaN;
+}
+export function matches(q, response) {
+  if (!String(response).trim()) return false;
+  if (q.mode === "number") {
+    const v = numeric(response);
+    return Number.isFinite(v) && q.answers.some(a => Number.isFinite(numeric(a)) && Math.abs(numeric(a) - v) < 1e-8);
+  }
+  return q.answers.some(a => normalize(a) === normalize(response));
+}
+export function assessStructure(x) {
+  if (x.review) return ["판독 확인 필요"];
+  return [
+    "질문 " + x.steps.length + "개",
+    "조작 장치 " + x.steps.filter(s => validScene(s.scene)).length + "개",
+    "힌트 " + x.steps.reduce((n, s) => n + s.hints.length, 0) + "개",
+    "원문 복귀 단계 " + (x.final ? "있음" : "없음")
+  ];
+}
