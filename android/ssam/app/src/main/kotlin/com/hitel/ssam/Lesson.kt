@@ -166,20 +166,18 @@ private fun markOf(r:Reader,page:Int,at:Int):String{
     return numberIn(spans.map{x->rows.subList(x.first,(x.last+1).coerceAtMost(rows.size)).joinToString(" ")},k).let{if(it.isEmpty())"${page+1}쪽" else "${it}번"}
 }
 private val now9=Color(0xFF3F55B5)
-/** 문제. 문제집에 찍힌 모양으로 전체를 보인다. 원문은 아래 교재 단추로 본다 */
+/** 문제. AI가 보낸 화면을 그대로 보인다. 원문은 아래 교재 단추로 본다 */
 @Composable private fun ProblemCard(vm:TutorModel,t:Turn){
     val (book,page,line)=t.place?.split('|')?.takeIf{it.size==3}?:return
     val r=vm.reader;val n=page.toInt();val at=line.toInt()
     val said=t.hidden.substringAfter(PROBLEM,"")
-    LaunchedEffect(book,n){r.books.find{it.id==book}?.let{Sheets.of(vm,it,n,false)}}
-    val same=Sheets.now(book,n)?.filter{it.name==said.substringBefore('\n')}.orEmpty()
-    val x=same.find{it.text==said.substringAfter('\n')}?:same.singleOrNull()
-    Column(Modifier.fillMaxWidth()){
-        if(x!=null)Workbook(vm,book,n,x)
+    val drawn=remember(t.id,t.state){t.state?.let{Turn("assistant",it,id="p-"+t.id)}}
+    Column(Modifier.fillMaxWidth().testTag("problem")){
+        if(drawn!=null)RenderTurn(vm,vm.session,drawn)
         else{
-            // 예전에 낸 문제에는 나눠 둔 모양이 없어 글로만 보인다
+            // 예전에 낸 문제에는 받아 둔 화면이 없어 글로만 보인다
             Mo(if(said.isNotEmpty())said.substringBefore('\n') else if(r.book?.id==book)remember(r.phrasesNow(n)){markOf(r,n,at)} else "${n+1}쪽",18,moText,bold=true)
-            Mo(plainMath(if(said.isNotEmpty())said.substringAfter('\n') else r.quoteAt(book,n,at).ifEmpty{"교재의 문제"}),17,moText,Modifier.testTag("problem").padding(top=6.dp),bold=true)
+            Mo(plainMath(if(said.isNotEmpty())said.substringAfter('\n') else r.quoteAt(book,n,at).ifEmpty{"교재의 문제"}),17,moText,Modifier.padding(top=6.dp),bold=true)
         }
         Box(Modifier.padding(top=12.dp).fillMaxWidth().height(1.dp).background(Color(0xFFD9DCE8)))
     }

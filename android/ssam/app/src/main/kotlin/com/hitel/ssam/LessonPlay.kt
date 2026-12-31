@@ -63,7 +63,7 @@ fun Reader.chanceAt(vm:TutorModel,s:Spot?)=s?.let{x->chances(vm,x.page).find{x.a
 
 /** 이 문제의 글 */
 fun Reader.textOf(c:Chance):String{
-    book?.let{Sheets.now(it.id,c.page)}?.getOrNull(c.item)?.let{return it.name+"\n"+it.text}
+    book?.let{Sheets.now(it.id,c)}?.let{return it.name+"\n"+it.text.ifEmpty{it.start}}
     return phrasesNow(c.page).drop(c.at).take(c.end-c.at+1).joinToString("\n"){it.text}
 }
 /** 대화에 남기지 않고 AI에게 한 번 묻는다 */
@@ -79,13 +79,8 @@ private suspend fun TutorModel.judge(system:Pair<String,String>,photo:String?):V
     val out=once(Request(system.first,listOf(Turn("user",system.second,listOfNotNull(photo))),book.effort.coerceAtLeast(2)))
     return Grader.read(out.raw.ifEmpty{out.source})?:throw TutorError("채점 결과를 읽지 못했어요. 다시 눌러 주세요.")
 }
-/** 문제와 함께 보낼 사진. AI가 나눈 문제면 딸린 그림만(세 장까지), 아니면 문제 부분이다. 같은 문제는 다시 만들지 않는다 */
-internal suspend fun Reader.photosOf(vm:TutorModel,c:Chance):List<String>{
-    val b=book?:return emptyList()
-    if(c.item>=0){val x=Sheets.now(b.id,c.page)?.getOrNull(c.item)?:return emptyList()
-        return Sheets.figures(vm,b.id,c.page,x).filterNotNull().take(3).mapNotNull{f->keepPhoto(vm,"fig-"+(b.id+f.name).hashCode().toUInt().toString(16)+".jpg"){withContext(Dispatchers.IO){f.readBytes()}}}}
-    return listOfNotNull(photoOf(vm,c))
-}
+/** 문제와 함께 보낼 사진. AI가 화면을 만든 문제는 그림까지 글로 적혀 있어 보내지 않는다. 같은 문제는 다시 만들지 않는다 */
+internal suspend fun Reader.photosOf(vm:TutorModel,c:Chance)=if(c.item>=0)emptyList() else listOfNotNull(photoOf(vm,c))
 private suspend fun Reader.photoOf(vm:TutorModel,c:Chance):String?{
     val b=book?:return null
     return keepPhoto(vm,"page-"+(c.key+"|2").hashCode().toUInt().toString(16)+".jpg"){Remake.snip(b.id,c.page,phrasesNow(c.page),c.at..c.end)}
@@ -176,7 +171,7 @@ fun TutorModel.study(page:Int,quote:String=""){
                 if(c!=null&&!c.done){finding=false;r.solve(c)} else{openBook(BookCard(b.id,page+1,quote))}
                 return@launch
             }
-            val last=session.turns.lastOrNull{it.role=="user"&&it.text==LEAD}?.takeIf{PROBLEM in it.hidden}?.place?.split('|')?.takeIf{it.size==3&&it[0]==b.id}
+            val last=session.turns.lastOrNull{it.role=="user"&&it.text==LEAD}?.takeIf{it.state!=null}?.place?.split('|')?.takeIf{it.size==3&&it[0]==b.id}
             if(last!=null){val n=last[1].toInt();r.phrasesOf(b,n);Sheets.of(this@study,b,n,false);r.chances(this@study,n).find{last[2].toInt() in it.at..it.end&&!it.done}?.let{if(lessonKey==key){finding=false;r.solve(it)};return@launch}}
             val d=lessonNow()?.second
             // 오늘 분량을 마쳤거나 몬을 고르는 중이면 새 문제를 꺼내지 않는다

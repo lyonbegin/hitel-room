@@ -231,11 +231,18 @@ class Reader(private val vm:TutorModel){
             if(solving==c&&vm.lessonKey==key)solve(now?:c,true)
         };return}
         if(posed(c))return
+        // 문제의 화면을 AI에게서 받은 다음에 낸다
+        if(c.item>=0&&book?.let{Sheets.now(it.id,c)}?.screen.isNullOrEmpty()){vm.viewModelScope.launch{
+            val b=book?:return@launch;val key=vm.lessonKey;vm.finding=true
+            try{Sheets.paint(vm,b,c.page,c.item)?:throw TutorError("문제를 찾지 못했어요. 다시 시도해 주세요.")}
+            catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(solving==c)vm.missed(e);return@launch}finally{vm.finding=false}
+            if(solving==c&&vm.lessonKey==key)solve(c,true)
+        };return}
         // 어느 쌤이든 문제를 내고 바로 첫 질문을 한다
         lead()
     }
     /** 이 문제를 대화에 이미 냈는지 */
-    private fun posed(c:Chance)=vm.session.turns.any{t->t.role=="user"&&t.text==LEAD&&PROBLEM in t.hidden&&t.place?.split('|')?.let{it.size==3&&it[0]==book?.id&&it[1]==c.page.toString()&&(it[2].toIntOrNull()?:-1) in c.at..c.end}==true}
+    private fun posed(c:Chance)=vm.session.turns.any{t->t.role=="user"&&t.text==LEAD&&t.state!=null&&t.place?.split('|')?.let{it.size==3&&it[0]==book?.id&&it[1]==c.page.toString()&&(it[2].toIntOrNull()?:-1) in c.at..c.end}==true}
     /** 물을 자리를 이 문제로 맞춘다 */
     fun aim(c:Chance){focus=Spot(c.page,c.at)}
     fun lead(){val c=solving?:return;ask(LEAD,"학생의 화면에는 아래 문제가 이미 보입니다. 문제를 다시 옮겨 적지 말고, 스스로 풀어 보라고 미루지도 말고, 이 문제를 풀어 갈 첫 질문 하나를 바로 하세요.\n"+PROBLEM+textOf(c))}
@@ -545,7 +552,7 @@ class Reader(private val vm:TutorModel){
         job=vm.viewModelScope.launch{
             val shots=if(span==null||sent||vm.session.photos.isNotEmpty())emptyList() else photosOf(vm,span)
             if(vm.busy)return@launch
-            vm.send(Turn("user",text.trim(),vm.session.photos+shots,hidden=hidden,place=place(s?:Spot(page,-1))))
+            vm.send(Turn("user",text.trim(),vm.session.photos+shots,hidden=hidden,place=place(s?:Spot(page,-1)),state=if(text==LEAD)solving?.let{Sheets.now(b.id,it)}?.screen?.ifEmpty{null} else null))
             snapshotFlow{vm.busy}.first{!it}
             if(text==LEAD&&vm.session.issue.isEmpty())solving?.let{Sheets.ahead(vm,b,it)}
             if(vm.finished.isNotEmpty())bubble=null

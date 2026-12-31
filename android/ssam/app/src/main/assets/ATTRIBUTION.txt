@@ -9,5 +9,3 @@ SenseVoice Small speech recognition model: FunASR / Alibaba, FunASR model licenc
 
 LiteRT-LM (litertlm-android 0.18.0) - Google, Apache License 2.0
 Gemma 4 E2B/E4B - Google. Downloaded by the user from huggingface.co/litert-community; not included in this app.
-
-KaTeX 0.16.11 (MIT, KATEX-LICENSE.txt) and Nanum Myeongjo (SIL Open Font License 1.1, NANUM-MYEONGJO-LICENSE.txt) draw the workbook problems.
