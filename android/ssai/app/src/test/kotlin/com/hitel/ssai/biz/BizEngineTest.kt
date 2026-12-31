@@ -47,4 +47,14 @@ class BizEngineTest{
         args.addProperty("form_ref","official")
         assertEquals("blocked",BizTools.invoke(t,r,"document_render",args,c).get("status").asString)
     }
+    @Test fun recruitmentDraftUsesUserFactsAndDoesNotPost(){
+        val c=catalog();val t=c.task("B094")
+        val values=t.inputs.associateWith{"확인한 조건"}+mapOf("채용 인원" to "2","게시 채널" to "테스트 채널")
+        val r=BizRecord("case-a",t.id,t.name,values)
+        val args=JsonParser.parseString("""{"case_ref":"case-a","job_plan_ref":"case-a","channel_id":"테스트 채널"}""").asJsonObject
+        val result=BizTools.invoke(t,r,"hire_post_prepare",args,c)
+        assertEquals("needs_review",result.get("status").asString)
+        assertTrue(result.get("data").asString.contains("채용 인원: 2"))
+        assertEquals("blocked",BizTools.invoke(t,r,"hire_post_apply",args,c).get("status").asString)
+    }
 }
