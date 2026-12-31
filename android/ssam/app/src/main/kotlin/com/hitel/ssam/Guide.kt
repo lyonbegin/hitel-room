@@ -8,7 +8,7 @@ import kotlinx.coroutines.*
 data class GuideWay(val kind:String="",val `when`:String="",val button:String="",val say:String="")
 data class GuideScene(val ask:String="",val see:String="",val ways:List<GuideWay> = emptyList(),val screen:String="")
 
-object Guide {
+object LessonGuide {
     private val head=Regex("(?m)^\\s*\\[장면[^\\]\\n]*]\\s*$")
     private val split=Regex("(?m)^\\s*\\[화면]\\s*$")
     /** AI가 보낸 수업을 장면으로 나눈다. 하나라도 읽지 못하면 null */
@@ -48,16 +48,16 @@ class GuideTutor(private val app:Context,private val scenes:List<GuideScene>,pri
     @Volatile private var job:Job?=null
     override fun cancel(){job?.cancel()}
     override fun respond(query:Request,emit:(String)->Unit):Output{
-        val n=now?:return Guide.open(scenes,key)
+        val n=now?:return LessonGuide.open(scenes,key)
         val s=scenes[n.coerceIn(scenes.indices)]
-        val hit=Guide.pressed(s,said)
-        if(hit>=0)return Guide.move(scenes,key,n,hit,said)
+        val hit=LessonGuide.pressed(s,said)
+        if(hit>=0)return LessonGuide.move(scenes,key,n,hit,said)
         Gemma.check(app)
         if(Gemma.now()==null&&GemmaEngine.stand==null)throw TutorError("Gemma 모델이 아직 없어요. AI 설정에서 받아 주세요.")
         val rule=app.assets.open("guide.txt").bufferedReader().use{it.readText()}
-        val answer=try{runBlocking{job=coroutineContext[Job];GemmaEngine.ask(app,GemmaAsk(rule,Guide.question(s,said),limit=8,heat=.1))}}
+        val answer=try{runBlocking{job=coroutineContext[Job];GemmaEngine.ask(app,GemmaAsk(rule,LessonGuide.question(s,said),limit=8,heat=.1))}}
             catch(e:GemmaDown){throw TutorError(e.message.orEmpty())}finally{job=null}
-        val way=Guide.picked(answer,s)?:return Output(asUi("무슨 뜻인지 한 번만 더 말해 줄래?"),null,hidden="GUIDE $key $n")
-        return Guide.move(scenes,key,n,way,said)
+        val way=LessonGuide.picked(answer,s)?:return Output(asUi("무슨 뜻인지 한 번만 더 말해 줄래?"),null,hidden="GUIDE $key $n")
+        return LessonGuide.move(scenes,key,n,way,said)
     }
 }

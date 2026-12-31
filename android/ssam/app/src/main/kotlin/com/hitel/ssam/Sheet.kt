@@ -155,7 +155,7 @@ root = Col([...])
         val say="수업 한 벌을 장면으로 만들어 주세요.\n$which\n\n[설계]\n$design"
         repeat(2){
             val raw=once(vm,vm.prompt+"\n"+asset(vm,"lesson-build.txt"),say,b,2,*pages).trim()
-            if(Guide.read(raw)!=null)return design to raw
+            if(LessonGuide.read(raw)!=null)return design to raw
             android.util.Log.w("SSAM","road "+raw.take(300))
         }
         throw TutorError("이 문제의 수업을 만들지 못했어요. 다시 시도해 주세요.")

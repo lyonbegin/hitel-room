@@ -302,17 +302,17 @@ class TutorModel(app:Application):AndroidViewModel(app) {
     fun midway():Boolean{
         val c=reader.solving?:return false;val b=reader.book?:return false
         if(lessonKey.isEmpty())return false
-        val scenes=Sheets.now(b.id,c)?.road?.let{Guide.read(it)}?:return false
-        val at=Guide.at(session.turns,"${b.id}|${c.page}|${c.item}")?:return false
+        val scenes=Sheets.now(b.id,c)?.road?.let{LessonGuide.read(it)}?:return false
+        val at=LessonGuide.at(session.turns,"${b.id}|${c.page}|${c.item}")?:return false
         return at<scenes.lastIndex
     }
     /** 풀고 있는 교재 문제에 미리 짠 수업이 있으면 그 수업이 답한다. 사진을 보낸 말은 쌤 AI에게 간다 */
     private fun guide(turn:Turn):TutorBackend?{
         val c=reader.solving?:return null;val b=reader.book?:return null
         if(lessonKey.isEmpty()||turn.photos.isNotEmpty()&&turn.text!=LEAD)return null
-        val scenes=Sheets.now(b.id,c)?.road?.let{Guide.read(it)}?:return null
+        val scenes=Sheets.now(b.id,c)?.road?.let{LessonGuide.read(it)}?:return null
         val key="${b.id}|${c.page}|${c.item}"
-        val at=if(turn.text==LEAD)null else Guide.at(session.turns,key)?:return null
+        val at=if(turn.text==LEAD)null else LessonGuide.at(session.turns,key)?:return null
         return GuideTutor(getApplication<Application>(),scenes,key,at,turn.text)
     }
     fun send(turn:Turn=Turn("user",session.draft.trim(),session.photos),plan:Plan?=null,retrying:Boolean=false){
