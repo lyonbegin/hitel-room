@@ -14,6 +14,44 @@
   }
  ],
  "refuse": true,
+ "look": [
+  {
+   "go": "tap",
+   "id": "slideMenuView"
+  }
+ ],
+ "change": [
+  {
+   "go": "tap",
+   "id": "slideMenuView"
+  },
+  {
+   "go": "tap",
+   "id": "profileLayout"
+  },
+  {
+   "go": "rest"
+  },
+  {
+   "go": "tap",
+   "labels": [
+    "보안설정"
+   ]
+  },
+  {
+   "go": "rest"
+  },
+  {
+   "go": "after",
+   "text": "비밀번호",
+   "labels": [
+    "수정"
+   ]
+  },
+  {
+   "go": "rest"
+  }
+ ],
  "scenes": [
   {
    "name": "가입 메뉴",

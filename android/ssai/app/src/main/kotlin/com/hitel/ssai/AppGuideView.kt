@@ -108,7 +108,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         if(hands.keyboard()>0){hands.back();delay(700)}
         // A line under the big button is brought out first: a touch there would press the button instead.
         repeat(5){
-            val s=hands.screen();val n=(s.nodes.firstOrNull{it.label==node.label&&it.id==node.id&&it.tap}?:s.nodes.firstOrNull{it.label==node.label&&it.tap})?:return false
+            val s=hands.screen();val n=(s.nodes.firstOrNull{it.label==node.label&&it.id==node.id&&it.tap}?:s.nodes.firstOrNull{it.label==node.label&&it.tap}?:s.nodes.lastOrNull{!node.tap&&it.label==node.label})?:return false
             val r=hands.bounds(n);val over=hands.cover(n,s.nodes)
             if(r!=null&&over==null){delay(350);if(hands.bounds(n)==r)return if(beside)hands.point(r.right+r.height()*.8f,r.exactCenterY()) else hands.touch(n);return@repeat}
             hands.nudge(over?.let{it.top-120f}?:9999f);delay(600)
@@ -129,6 +129,11 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         "link"->hands.link(m.text,pkg)
         "tap"->{val until=hands.now()+6000;var done=false
             while(!done&&hands.now()<until){val s=hands.screen();StartTalk.find(s,StartKey(m.id,m.words,m.labels),pkg)?.let{done=tap(it)};if(!done)hands.pause(400)};done}
+        // The button that belongs to a line: the first one with that name after the words.
+        "after"->{val until=hands.now()+7000;var done=false
+            while(!done&&hands.now()<until){val s=hands.screen();val i=s.nodes.indexOfFirst{!it.edit&&it.head.trim()==m.text}
+                if(i>=0)s.nodes.drop(i+1).firstOrNull{it.tap&&it.head.trim() in m.labels.orEmpty()}?.let{n->bar.hide();hands.pause(300);done=hands.touch(n)};if(!done)hands.pause(400)};done}
+        "rest"->{settle(1500,900,7500);true}
         "back"->{hands.back();true}
         "app"->hands.resume(m.text)
         "spot"->{val (x,y)=m.text.split(',').map{it.trim().toInt()};bar.hide();hands.pause(200);hands.spot(x,y)}
@@ -145,6 +150,8 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     }
     override fun quiet()=now()-CallAccessibilityService.screenChangedAt()
     override fun keepId(pkg:String,name:String,id:String){SignIds.keep(app,pkg,name,id)}
+    override fun keepPass(pkg:String,name:String,id:String,pass:String)=SignIds.pass(app,pkg,name,id,pass)
+    override fun pass(pkg:String)=SignIds.now(app)[pkg]?.pass.orEmpty()
     override suspend fun unboard():Boolean {if(hands.keyboard()<=0)return false;hands.back();delay(700);return true}
     override suspend fun scroll():Boolean {
         val s=hands.screen();val list=s.nodes.filter{it.scroll}

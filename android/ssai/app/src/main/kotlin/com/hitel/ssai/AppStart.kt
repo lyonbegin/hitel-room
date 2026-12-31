@@ -39,6 +39,10 @@ data class StartTable(val app:String="",@SerializedName("package") val pkg:Strin
     val refuse:Boolean=false,
     /** Terms that are marked required on the screen, where the app leaves that mark out of what can be read. */
     val must:List<String>?=null,
+    /** From the first screen to the page for changing the password. */
+    val change:List<SkillMove> = emptyList(),
+    /** Opens the place where the ID of whoever is logged in can be read. */
+    val look:List<SkillMove> = emptyList(),
     @SerializedName("in") val inside:List<StartKey> = emptyList(),
     val scenes:List<StartScene> = emptyList())
 
@@ -63,7 +67,7 @@ object StartTool {
         all.joinToString("\n"){"- "+it.app+(if(has(it.pkg))"" else " (휴대폰에 없음)")+": "+it.join}+
         "\n- 앱을 깔아 달라, 가입해 달라, 로그인이 어렵다는 말이나, 부탁한 일의 결과가 로그인이 필요하다는 것이면 이 함수를 부릅니다. 부탁한 일에 필요한 앱이 휴대폰에 없으면 설치부터 도울지 한 번 물어보고 부릅니다.\n"+
         "- 전에 가입한 적이 있는지 주인이 말했으면 account에 넣고, 모르면 비웁니다. 안내하면서 화면에서 물어봅니다.\n"+
-        "- 이름, 생년월일, 통신사, 전화번호, 이메일은 앱이 처음 한 번 직접 묻고 가입할 때 채워 넣습니다. 문자나 카카오톡으로 온 인증번호도 휴대폰이 받아 넣습니다. 비밀번호는 주인이 넣습니다. 이런 것을 대화에서 묻지 마세요.\n- 결과가 '먼저 필요함'이면 그 앱부터 할지 주인에게 물어보세요. '됨'이면 이제 무엇을 할 수 있는지 한 가지 권하세요."
+        "- 이름, 생년월일, 통신사, 전화번호, 이메일은 앱이 처음 한 번 직접 묻고 가입할 때 채워 넣습니다. 문자나 카카오톡으로 온 인증번호도 휴대폰이 받아 넣습니다. 아이디와 비밀번호도 앱 조건에 맞춰 휴대폰이 만들어 넣고 설정 › 개인 인증 정보에 보관합니다. 결제나 송금 비밀번호만 주인이 정합니다. 이런 것을 대화에서 묻지 마세요.\n- 결과가 '먼저 필요함'이면 그 앱부터 할지 주인에게 물어보세요. '됨'이면 이제 무엇을 할 수 있는지 한 가지 권하세요."
     fun definition(all:List<StartTable>)=mapOf("type" to "function","name" to name,"strict" to false,"description" to "앱을 설치하고 회원 가입이나 로그인이 끝날 때까지 화면마다 안내합니다. 끝나면 결과가 돌아옵니다.",
         "parameters" to mapOf("type" to "object","required" to listOf("app"),"properties" to mapOf("app" to mapOf("type" to "string","enum" to all.map{it.app}),
             "account" to mapOf("type" to "string","enum" to listOf("new","old"),"description" to "new=처음 가입, old=전에 가입했음. 모르면 비움"))))
@@ -118,6 +122,10 @@ interface StartStage {
     fun quiet():Long = Long.MAX_VALUE
     /** Remembers the ID chosen for an app, on this phone only. */
     fun keepId(pkg:String,name:String,id:String){}
+    /** Keeps the password for an app, before it is typed. False when it could not be kept; then it is not typed either. */
+    fun keepPass(pkg:String,name:String,id:String,pass:String):Boolean = false
+    /** The password kept for an app; empty when there is none. */
+    fun pass(pkg:String):String = ""
     fun now():Long
 }
 /** A sentence for a screen nobody described. */
@@ -305,7 +313,9 @@ object StartTalk {
     /** What to press, and the other one. */
     fun sex(s:Screen,me:MyInfo):Pair<UiNode,UiNode>? {
         if(me.back.isEmpty()||s.nodes.none{it.edit&&field(s,it) in listOf(Field.BIRTH,Field.NAME)}&&s.nodes.none{!it.edit&&it.label.length<20&&"성별" in it.label})return null
-        fun one(r:Regex)=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&r.matches(it.head)}.singleOrNull()
+        // On a sheet with nothing else to choose, the line and the words in it may both be there.
+        val sheet=s.nodes.any{words("선택 ?안 ?함|선택하지 ?않음").matches(it.head)}
+        fun one(r:Regex)=s.nodes.filter{!it.edit&&(it.tap||it.checked!=null)&&r.matches(it.head)}.let{l->l.singleOrNull()?:if(sheet)l.lastOrNull()?:s.nodes.lastOrNull{!it.edit&&r.matches(it.head)} else null}
         val m=one(man)?:return null;val w=one(woman)?:return null
         return if(m.checked==true||w.checked==true)null else if(me.man)m to w else w to m
     }
@@ -330,6 +340,17 @@ object StartTalk {
         if(s.nodes.any{it.tap&&!it.edit&&signIn.matches(it.head.trim())&&s.nodes.none{p->p.edit&&field(s,p)==Field.PASSWORD2}})return null
         return box.takeIf{s.nodes.any{rules.containsMatchIn((if(it.edit&&it.filled)"" else it.label)+" "+it.hint)}||s.nodes.any{it.edit&&field(s,it)==Field.PASSWORD2}}
     }
+    private val asksFor=Regex("영문|특수 ?(문자|기호)|대/?소문자|대문자|\\d ?(자|글자)? ?(이상|~|∼|-) ?|characters",RegexOption.IGNORE_CASE)
+    private val money=Regex("\\bPIN\\b|핀 ?번호|숫자 ?\\d ?자리|\\d ?자리 ?숫자|(결제|간편|송금|계좌|카드|출금).{0,6}비밀번호|송금|출금")
+    /** The boxes for a password that is being chosen: not one for logging in, and not a number that guards money. */
+    fun newPass(s:Screen):List<UiNode> {
+        val b=s.nodes.filter{it.edit&&it.secret&&field(s,it) in listOf(Field.PASSWORD,Field.PASSWORD2)}
+        if(b.isEmpty()||b.size>2||s.nodes.any{it.label.length<80&&money.containsMatchIn(it.label)})return emptyList()
+        val twice=b.any{field(s,it)==Field.PASSWORD2}
+        if(!twice&&s.nodes.any{it.tap&&!it.edit&&signIn.matches(it.head.trim())}||s.nodes.any{Regex("(현재|기존).{0,4}비밀번호").containsMatchIn(it.label+it.hint)})return emptyList()
+        return if(twice||s.nodes.any{!it.edit&&it.label.length<200&&asksFor.containsMatchIn(it.label)&&(Regex("비밀번호|영문|특수|문자|password",RegexOption.IGNORE_CASE).containsMatchIn(it.label))})b else emptyList()
+    }
+    val passSpent=Regex("사용할 ?수 ?없는 ?비밀번호|안전도 ?:? ?(위험|낮음)|password.{0,10}(too weak|not allowed)",RegexOption.IGNORE_CASE)
     fun idSpent(s:Screen)=s.nodes.any{!it.edit&&it.label.length<80&&spent.containsMatchIn(it.label)}
     /** Easy to read out, and hardly ever taken: three syllables and four digits. Nothing of the owner is in it. */
     fun newId(r:java.util.Random=java.security.SecureRandom()):String=(1..3).joinToString(""){"bdghjkmnprst"[r.nextInt(12)].toString()+"aeiou"[r.nextInt(5)]}+(1000+r.nextInt(9000))
@@ -498,6 +519,9 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
     private var redone=0
     /** The new ID on this form, and how many were made up. */
     private var chosen="";private var made=0
+    /** The password on the form is the one SSAI put there, how many were made, and what is logged in with. */
+    private var typed=false;private var passes=0;private var login=""
+    private var looked=0
     /** Time for a sentence to be seen. Whoever wants it done without questions does not wait for it. */
     private suspend fun beat(ms:Long)=stage.pause(if(auto)minOf(ms,350) else ms)
     /** After a button on a web page the next page is left alone until it is there. */
@@ -520,7 +544,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             StartTalk.Field.PHONE,StartTalk.Field.EMAIL->n.label.trim()==m.email||StartTalk.sameNumber(n.label,m.phone)
             StartTalk.Field.CODE->n.label.count(Char::isDigit)>=4
             // The owner has typed it, and has stopped typing. What it is stays unread.
-            StartTalk.Field.PASSWORD,StartTalk.Field.PASSWORD2->auto&&account!="old"&&n.filled&&stage.quiet()>4000
+            StartTalk.Field.PASSWORD,StartTalk.Field.PASSWORD2->auto&&account!="old"&&n.filled&&(typed||stage.quiet()>4000)
             StartTalk.Field.ID->chosen.isNotEmpty()&&n.label.trim()==chosen
             // The app has put a name for others to see there itself.
             StartTalk.Field.NICK->auto&&n.filled
@@ -558,9 +582,22 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 }
             }
         }
+        if(auto&&account!="old"&&stage.now()-since>700)StartTalk.newPass(s).takeIf{it.isNotEmpty()}?.let{b->
+            val bad=typed&&s.nodes.any{!it.edit&&it.label.length<60&&StartTalk.passSpent.containsMatchIn(it.label)}
+            if((b.any{!it.filled}||bad)&&passes<4){
+                passes++
+                val rule=PassMaker.rule(s.nodes.filter{!it.edit&&it.label.length<300}.joinToString(" "){it.label}.replace('\n',' '))
+                val v=stage.pass(table.pkg).takeIf{!bad&&PassMaker.fits(it,rule)}?:PassMaker.make(if(bad)rule.copy(min=minOf(rule.max,maxOf(rule.min,10)+2)) else rule)
+                // Kept first: a password nobody knows would lock the owner out.
+                if(stage.keepPass(table.pkg,table.app,chosen.ifEmpty{login},v)&&b.all{n->stage.fill(n,v).also{stage.pause(250)}}){
+                    typed=true;trail+="비밀번호 만듦"
+                    stage.tell(t("앱 조건에 맞춰 비밀번호를 만들어 넣었어요. 설정의 ‘개인 인증 정보’에서 볼 수 있어요.","I made a password that fits and filled it in. You can see it in Settings."));stage.settle(500,600,2000);return true
+                }
+            }
+        }
         val form=StartTalk.shape(s);val done=mutableListOf<String>()
         var open=""
-        if(me.carrier.isNotEmpty()&&StartTalk.halfRead(s)&&halves<4){halves++;trail+="덜 읽힌 화면";stage.wake();stage.pause(1800);return true}
+        if(me.carrier.isNotEmpty()&&StartTalk.halfRead(s)&&halves<(if(s.nodes.any{it.edit&&StartTalk.field(s,it)==StartTalk.Field.RRN})4 else 1)){halves++;trail+="덜 읽힌 화면";stage.wake();stage.pause(1800);return true}
         // Before anything is typed: the keyboard moves everything about.
         StartTalk.carrier(s,me)?.let{if(tried.add("$form carrier")||tried.add("$form carrier again")){if(press(it)){failed=false;done+=t("통신사","phone company")} else open=it.head}}
         if(done.isEmpty())StartTalk.otherCarrier(s,me)?.let{if(tried.count{k->k.endsWith(" company")}<4&&tried.add("$form company")){
@@ -581,7 +618,8 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             val v=StartTalk.known(s,n,me)?:continue
             // It is there already, as the one digit after a date: typing it again sets some forms off once more.
             if(n.filled&&(n.label.trim()==v||v.all(Char::isDigit)&&n.label.filter(Char::isDigit)==v))continue
-            if(stage.fill(n,v)){done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
+            if(stage.fill(n,v)){if(f==StartTalk.Field.EMAIL||f==StartTalk.Field.PHONE&&'@' !in login)login=v
+                done+=when(f){StartTalk.Field.NAME->t("이름","name");StartTalk.Field.PHONE->t("전화번호","number");StartTalk.Field.EMAIL->t("이메일","email");else->t("생년월일","date of birth")};stage.pause(250)}
         }
         if(done.isEmpty())return false
         trail+="채움 "+done.distinct().joinToString(","){it.substringBefore(" ‘")}
@@ -621,6 +659,13 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
         }
         if(!went&&lost!=0L&&now-lost<180_000){stage.pause(500);return null}
         // The way in was taken and the app is back on its own screens.
+        if(now-enteredAt>6000&&now-since>700&&table.look.isNotEmpty()&&looked<2){
+            looked++
+            for(m in table.look){if(!stage.move(m,table.pkg))break;stage.settle(500,600,2500)}
+            val a=stage.screen();val out=a.nodes.any{Regex("로그인( ?해 ?주세요|하세요|하기)?").matches(it.head.trim())}
+            if(chosen.isNotEmpty()&&a.nodes.any{chosen in it.label})return end("됨",t(table.app+"에 새 아이디로 로그인된 것을 확인했어요.","You are logged in to "+table.app+" with the new ID."),"로그인됨")
+            if(out)return end("확인 안 됨",t(table.app+"에 아직 로그인되지 않았어요.","You are not logged in to "+table.app+" yet."),"로그인 안 됨")
+        }
         if(now-enteredAt>6000&&now-since>700)return end(if(table.inside.isEmpty())"됨" else "확인 안 됨",t(table.app+"을(를) 쓸 수 있어요. 로그인이 됐는지는 앱에서 보이는 내 이름으로 확인해 주세요.",table.app+" can be used. Check for your name in the app to see that you are logged in."),step)
         stage.pause(500);return null
         return null
@@ -700,6 +745,9 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             // The button may only be hidden behind the keyboard.
             if((pressed["자판 $form"]?:0)<1){pressed["자판 $form"]=1;if(stage.unboard()){trail+="자판 닫기";stage.pause(900);changed=stage.now();return true}}
             // It is there to the eye, but the web page does not tell of it.
+            if(s.nodes.any{it.cls==".WebView"}&&s.nodes.any{!it.edit&&it.label.length<24&&Regex("성별.{0,6}선택").containsMatchIn(it.label)}&&(pressed["성별 $form"]?:0)<3){
+                // A sheet to choose from lies over the page and has not been read yet: what is at the bottom of it is not a button to go on.
+                pressed["성별 $form"]=(pressed["성별 $form"]?:0)+1;trail+="성별 창 다시 읽기";println("SSAI_SCREEN "+s.app+"\n"+StartTalk.plain(s).take(3500));stage.settle(800,700,2500);if((pressed["성별 $form"]?:0)==2)stage.wake();changed=stage.now();return true}
             if(s.nodes.any{it.cls==".WebView"}&&(pressed["바닥 단추 $form"]?:0)<1){
                 pressed["바닥 단추 $form"]=1;trail+="맨 아래 단추";stage.tell(t("맞게 적혀 있어서 아래 단추를 누를게요.","It is all right, so I will press the button below."));stage.pause(1000);stage.unboard();stage.bottom();acted=stage.now();stage.settle(700,800,3500);changed=stage.now();return true}
             if((pressed["글쇠 $form"]?:0)<1){

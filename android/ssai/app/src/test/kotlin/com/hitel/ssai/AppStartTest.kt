@@ -322,14 +322,19 @@ val f=Fake(listOf(home));var reads=0;var back=0
         override suspend fun touch(node:UiNode)=tap(node)
         override suspend fun fill(node:UiNode,text:String):Boolean{typed+=text;return true}
         override suspend fun tell(words:String,at:UiNode?,loud:Boolean){told+=words}
-        override suspend fun move(m:SkillMove,pkg:String)=true
+        var looks=0
+        override suspend fun move(m:SkillMove,pkg:String):Boolean{if(m.id=="slideMenuView")looks++;return true}
         override fun keepId(pkg:String,name:String,id:String){kept+=id}
+        val passes=mutableListOf<String>();var safe=true
+        override fun keepPass(pkg:String,name:String,id:String,pass:String):Boolean{if(safe)passes+=pass;return safe}
         override fun quiet()=still
         override suspend fun settle(least:Long,quiet:Long,most:Long)=pause(most)
         override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=if(clock>90_000)"끝" else ""
     }
     private val naver="com.nhn.android.search"
     private fun idPage(id:String,vararg more:UiNode)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("아이디를 입력해 주세요"),n("아이디(추천)"),n(id,edit=true,filled=id.isNotEmpty()),n("5~20자의 영문 소문자, 숫자와 특수기호(_),(-)만 사용 가능합니다."),*more,n("다음",tap=true))
+    private fun login(filled:Boolean)=screen(naver,n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("로그인",tap=true),n("다음",tap=true))
+    private fun rules(filled:Boolean)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("비밀번호를 입력해 주세요"),n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("영문 대/소문자, 숫자, 특수문자를 사용하여 8~16자로 설정해 주세요. 쉬운 비밀번호는 사용하지 않도록 주의해 주세요."),n("확인",tap=true))
     private fun pass(filled:Boolean)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("비밀번호를 입력해 주세요"),n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("다음",tap=true))
     @Test fun `the proposed id is taken remembered and gone on with`()=runBlocking {
         val f=Pages{if("다음" in it.tapped)pass(false) else idPage("khn97111")}
@@ -352,6 +357,38 @@ val f=Fake(listOf(home));var reads=0;var back=0
         val busy=Pages{pass(true)};busy.still=500;StartGuide(busy,table("네이버"),me=sure).run();assertTrue(busy.tapped.isEmpty())
         val f=Pages{if("다음" in it.tapped)screen(naver,n("홈",tap=true),n("클립",tap=true)) else pass(true)}
         StartGuide(f,table("네이버"),me=sure).run();assertEquals("다음",f.tapped.first());assertTrue(f.typed.isEmpty())
+    }
+    @Test fun `a password is made to the rules kept first and never told`()=runBlocking {
+        val f=Pages{if("확인" in it.tapped)screen(naver,n("홈",tap=true),n("클립",tap=true)) else rules(it.typed.isNotEmpty())}
+        val r=StartGuide(f,table("네이버"),me=sure).run();val p=f.passes.single()
+        assertEquals(listOf(p),f.typed);assertEquals("확인",f.tapped.first())
+        assertTrue(p.length==10&&p.any{it.isUpperCase()}&&p.any{it.isLowerCase()}&&p.any{it.isDigit()}&&p.any{it in PassMaker.marks})
+        assertTrue(f.told.none{p in it});assertTrue(r.trail.none{p in it});assertFalse(p in r.text)
+        // It could not be kept: then it is not used.
+        val g=Pages{rules(false)};g.safe=false;StartGuide(g,table("네이버"),me=sure).run();assertTrue(g.typed.isEmpty())
+        // Logging in, and numbers that guard money, stay with the owner.
+        assertTrue(StartTalk.newPass(login(false)).isEmpty())
+        assertTrue(StartTalk.newPass(screen("viva.republica.toss",n("송금할 때 쓸 비밀번호 숫자 6자리"),n("",edit=true,secret=true),n("비밀번호 확인"),n("",edit=true,secret=true))).isEmpty())
+    }
+    @Test fun `what a page asks of a password is understood`(){
+        assertEquals(8 to 16,PassMaker.rule("영문 대/소문자, 숫자, 특수문자를 사용하여 8~16자로 설정").let{it.min to it.max})
+        assertEquals(12,PassMaker.rule("12자 이상 입력").min);assertEquals("",PassMaker.rule("특수문자는 사용할 수 없습니다. 6~8자").marks)
+        assertEquals("!@",PassMaker.rule("특수문자(!@&)를 포함해 10자 이상").marks)
+        for(rule in listOf(PassMaker.Rule(),PassMaker.Rule(6,8,""),PassMaker.Rule(12,20)))repeat(300){val p=PassMaker.make(rule);assertTrue(p,PassMaker.fits(p,rule));assertFalse(p,Regex("(.)\\1\\1").containsMatchIn(p))}
+    }
+    @Test fun `the password is changed in the app and only its word counts`()=runBlocking {
+        fun form(k:Int)=screen(naver,n("비밀번호 변경"),n("",edit=true,secret=true,filled=k>0,hint="현재 비밀번호"),n("",edit=true,secret=true,filled=k>1,hint="새 비밀번호"),n("",edit=true,secret=true,filled=k>2,hint="새 비밀번호 확인"),n("확인",tap=true))
+        val f=Pages{if("확인" in it.tapped)screen(naver,n("비밀번호가 변경되었습니다.")) else form(it.typed.size)}
+        assertEquals("됨",PassGuide(f,table("네이버"),"old1","new2").run().status);assertEquals(listOf("old1","new2","new2"),f.typed);assertTrue(f.told.none{"new2" in it||"old1" in it})
+        val g=Pages{if("확인" in it.tapped)screen(naver,n("현재 비밀번호가 일치하지 않습니다."),n("",edit=true,secret=true,hint="현재 비밀번호")) else form(it.typed.size)}
+        assertEquals("못 함",PassGuide(g,table("네이버"),"old1","new2").run().status)
+        val h=Pages{if("확인" in it.tapped)screen(naver,n("네이버ID")) else form(it.typed.size)}
+        assertEquals("확인 필요",PassGuide(h,table("네이버"),"old1","new2").run().status)
+    }
+    @Test fun `whether the owner is in is read from the app`()=runBlocking {
+        fun run(words:String)=Pages{when{"다음" in it.tapped->if(it.looks>0)screen(naver,n(words),n("홈",tap=true),n("클립",tap=true)) else screen(naver,n("홈",tap=true),n("클립",tap=true));else->idPage("khn97111")}}
+        val a=run("khn97111");assertEquals("됨",StartGuide(a,table("네이버"),me=sure).run().status)
+        val b=run("로그인하세요");assertEquals("확인 안 됨",StartGuide(b,table("네이버"),me=sure).run().status)
     }
     @Test fun `the sex is chosen on a sheet of its own`(){
         val s=screen(naver,n("성별을 선택해 주세요"),n("남성",tap=true),n("여성",tap=true),n("선택안함",tap=true))

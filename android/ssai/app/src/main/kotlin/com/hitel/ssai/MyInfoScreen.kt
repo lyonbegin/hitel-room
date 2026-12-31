@@ -39,17 +39,52 @@ import androidx.compose.ui.unit.dp
                 }
             }
         }}
-        val ids=SignIds.now(c).let{SignIds.all}
-        if(ids.isNotEmpty()){
-            Spacer(Modifier.height(14.dp))
-            DeskInfo("SSAI가 가입하면서 정한 아이디입니다.")
-            Spacer(Modifier.height(10.dp))
-            DeskCard{ids.values.sortedBy{it.app}.forEach{DeskRow(it.app,it.id+(if(it.done)"" else " · 가입 확인 전"),{DeskBadge(if(it.done)"✓" else "!")},chevron=false)}}
-        }
+        SignIdCards(notify)
         Spacer(Modifier.height(14.dp))
-        DeskInfo("이 휴대폰 안에만 저장합니다. 비밀번호와 주민등록번호 뒤의 나머지 숫자는 저장하지 않습니다.")
+        DeskInfo("이 휴대폰 안에만 암호로 잠가 저장합니다. 결제 비밀번호와 주민등록번호 뒤의 나머지 숫자는 저장하지 않습니다.")
         if(!me.empty)Danger("모두 지우기"){MyInfoBox.clear(c);open=null;notify("지웠습니다.")}
     }
+}
+
+/** The accounts by app. A password is shown only after the phone's own lock, and then the screen cannot be captured. */
+@Composable private fun SignIdCards(notify:(String)->Unit){
+    val c=LocalContext.current;val ids=SignIds.now(c).let{SignIds.all}
+    if(ids.isEmpty())return
+    var open by remember{mutableStateOf("")};var free by remember{mutableStateOf(false)};var edit by remember{mutableStateOf(false)};var id by remember{mutableStateOf("")};var pass by remember{mutableStateOf("")}
+    val asked=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){if(it.resultCode==android.app.Activity.RESULT_OK)free=true}
+    val window=(c as? android.app.Activity)?.window
+    DisposableEffect(open){
+        if(open.isNotEmpty())window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose{window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
+    }
+    // Left alone, or when another app comes up, it is closed again.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP){free=false;edit=false;pass=""}
+    Spacer(Modifier.height(14.dp))
+    DeskInfo("앱마다 가입할 때 쓴 아이디와 비밀번호입니다.")
+    Spacer(Modifier.height(10.dp))
+    DeskCard{ids.entries.sortedBy{it.value.app}.forEach{(pkg,v)->
+        DeskRow(v.app,v.id.ifEmpty{"아이디 없음"}+(if(v.done)"" else " · 가입 확인 전"),{DeskBadge(if(v.done)"✓" else "!")}){open=if(open==pkg)"" else pkg;edit=false;pass="";id=v.id}
+        if(open==pkg)Column(Modifier.padding(horizontal=16.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            if(!free)Secondary("비밀번호 보기"){
+                @Suppress("DEPRECATION") val i=c.getSystemService(android.app.KeyguardManager::class.java).createConfirmDeviceCredentialIntent("SSAI",v.app+" 비밀번호를 보려면 잠금을 풀어 주세요.")
+                if(i==null)free=true else asked.launch(i)
+            } else if(!edit){
+                Label("비밀번호",14f,650);Label(v.pass.ifEmpty{"저장된 것이 없어요. 직접 정하셨으면 ‘고치기’에서 적어 둘 수 있어요."},if(v.pass.isEmpty())14f else 20f,600)
+                if(v.next.isNotEmpty()){Label("바꾸는 중이던 비밀번호: "+v.next,15f,600);DeskInfo("앱이 바뀌었다고 말하지 않았어요. 둘 중 하나로 로그인돼요.");Secondary("새 비밀번호가 맞아요"){SignIds.pass(c,pkg,v.app,v.id,v.next);SignIds.done(c,pkg)};Secondary("예전 비밀번호가 맞아요"){SignIds.put(c,pkg,v.copy(next=""))}}
+                if(v.past.orEmpty().isNotEmpty())DeskInfo("예전 것: "+v.past!!.joinToString("  "))
+                Secondary("고치기"){edit=true;pass=v.pass}
+                Danger("이 앱 지우기"){SignIds.drop(c,pkg);open="";notify("여기 적힌 것만 지웠어요. 앱의 계정은 그대로예요.")}
+            } else {
+                Input("아이디",id,{id=it.take(80)})
+                Input("비밀번호",pass,{pass=it.take(64)})
+                Secondary("새 비밀번호 만들기"){pass=PassMaker.make()}
+                if(StartTables.all.firstOrNull{it.pkg==pkg}?.change.orEmpty().isNotEmpty())Primary("앱에서도 바꾸기",pass.length>=8&&pass!=v.pass){
+                    edit=false;AppCenter.changePass(pkg,pass){notify(it.text)}
+                } else DeskInfo("이 앱은 비밀번호를 바꾸는 길을 아직 몰라요. 앱에서 직접 바꾼 뒤 여기에 적어 주세요.")
+                Secondary("여기 적힌 것만 고치기"){if(SignIds.pass(c,pkg,v.app,id.trim(),pass)){if(v.done)SignIds.done(c,pkg);edit=false;notify("고쳤어요.")} else notify("저장하지 못했습니다.")}
+            }
+        }
+    }}
 }
 
 /** The same details as a card in the conversation. It fills up while the owner answers, and is confirmed there. */

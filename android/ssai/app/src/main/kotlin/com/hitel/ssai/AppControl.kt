@@ -386,7 +386,7 @@ internal class PhoneHands(private val ctx:Context,private val bar:JobBar,private
         return true
     }
     fun installed(pkg:String)=ctx.packageManager.getLaunchIntentForPackage(pkg)!=null
-    /** For the boxes of a sign-up. Unlike [type] this also works where the digits are hidden; a password never gets here. */
+    /** For the boxes of a sign-up. Unlike [type] this also works where what is typed is hidden. */
     suspend fun put(node:UiNode,text:String):Boolean {
         val v=info(node)?:return false
         if(!v.isFocused&&!v.performAction(AccessibilityNodeInfo.ACTION_FOCUS))v.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -701,8 +701,34 @@ object AppCenter {
         val lack=t.with.takeIf{it.isNotBlank()&&r.status!="됨"&&!InstalledApps.has(app,InstalledApps.usual(it))}.orEmpty()
         log.put("지나온 화면",r.trail);log.put("OpenAI에 돌려준 값",r);log.end(r.status,r.at,if(r.status=="됨")"" else r.text)
         CallAccessibilityService.live()?.let{back(it,"chat",chatId)}
-        if(r.status=="됨"&&r.trail.any{"아이디" in it&&("만듦" in it||"씀" in it)})SignIds.done(app,t.pkg)
+        if(r.status=="됨"&&r.trail.any{("아이디" in it||"비밀번호" in it)&&("만듦" in it||"씀" in it)})SignIds.done(app,t.pkg)
         r.copy(first=lack)
+    }
+    /** Changes the password in the app itself. The new one is kept beside the old one until the app says that it took it. */
+    fun changePass(pkg:String,new:String,told:(PassResult)->Unit) {
+        val t=StartTables.all.firstOrNull{it.pkg==pkg};val now=SignIds.now(app)[pkg]
+        if(!started||live!=null){told(PassResult("멈춤","휴대폰이 지금 다른 일을 하고 있어요."));return}
+        if(!ready(app)){told(PassResult("멈춤","SSAI 설정에서 준비를 먼저 마쳐 주세요."));return}
+        if(t==null||t.change.isEmpty()||now==null){told(PassResult("못 함","이 앱은 비밀번호를 바꾸는 길을 아직 몰라요."));return}
+        if(!SignIds.put(app,pkg,now.copy(next=new))){told(PassResult("못 함","저장하지 못해서 바꾸지 않았어요."));return}
+        val log=RunLogs.open(app,t.app).apply{put("시작 시각",RunLog.clock(System.currentTimeMillis()));put("일","비밀번호 바꾸기")}
+        live=Live("",t.app,"비밀번호 바꾸기",true)
+        val hands=hands{_,_->};val guide=GuideBar(app,::stop)
+        work=scope.launch{
+            var r=PassResult("확인 필요","중간에 멈췄어요. 앱에서 비밀번호를 한 번 확인해 주세요.")
+            try{r=withContext(Dispatchers.Default){
+                bar.close()
+                if(hands.open(pkg)==null&&!hands.resume(pkg))PassResult("못 함",t.app+"을(를) 열지 못했어요.") else PassGuide(PhoneStage(app,hands,guide,true),t,now.pass,new).run()
+            }}catch(e:CancellationException){throw e}
+                catch(e:Exception){android.util.Log.w("AppCenter","PASS_FAILED "+e.javaClass.simpleName)}
+                finally{
+                    live=null;CallAccessibilityService.workInApps(false);bar.close();guide.close()
+                    when(r.status){"됨"->{SignIds.pass(app,pkg,now.app,now.id,new);SignIds.done(app,pkg)};"확인 필요"->{};else->SignIds.put(app,pkg,now)}
+                    log.end(r.status,"비밀번호",r.text)
+                    CallAccessibilityService.live()?.let{back(it,"myInfo","")}
+                    told(r)
+                }
+        }
     }
     /** Tests run without a stored model. */
     internal var scripted=false
