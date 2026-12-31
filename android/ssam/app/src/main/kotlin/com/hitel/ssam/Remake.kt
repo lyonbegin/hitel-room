@@ -195,6 +195,8 @@ object Remake {
     }
     /** 문제 부분만 잘라 낸 사진. 리더에서 쌤에게 물을 때와 채점할 때 쓴다 */
     internal suspend fun whole(book:String,page:Int)=photo(book,page,RectF(0f,0f,1f,1f),2000f)
+    /** Gemma가 쪽을 훑어볼 때 쓰는 작은 사진 */
+    internal suspend fun glance(book:String,page:Int)=photo(book,page,RectF(0f,0f,1f,1f),1024f)
     internal suspend fun snip(book:String,page:Int,all:List<Phrase>,span:IntRange)=photo(book,page,area(all,span))
     private suspend fun ask(q:GemmaAsk)=GemmaEngine.ask(app,q)
 

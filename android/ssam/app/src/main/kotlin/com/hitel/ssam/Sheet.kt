@@ -96,6 +96,22 @@ root = Col([...])
     /** 이 쪽을 AI에게 보일 만한지. 글이 거의 없으면 사진으로 된 쪽일 수 있다 */
     fun worth(rows:List<String>)=rows.sumOf{it.length}<40||rows.any(RemakeText::starts)||RemakeText.asking(rows)
 
+    // ---- 문제가 있는 쪽 찾기: 폰 안의 Gemma가 한다
+    private val seen=ConcurrentHashMap<String,Boolean>()
+    fun eyes(vm:TutorModel):Boolean{Gemma.check(vm.getApplication());return Gemma.now()!=null||GemmaEngine.stand!=null}
+    internal fun yes(answer:String)=Regex("[01]").find(answer)?.value?.let{it=="1"}
+    /** 이 쪽에 풀 문제가 있는지 Gemma에게 묻는다. 글이 거의 없는 쪽은 작은 사진으로 보인다. Gemma를 쓸 수 없으면 null */
+    suspend fun look(vm:TutorModel,b:MyBook,page:Int,rows:List<String>):Boolean?{
+        val key="${b.id}|$page";seen[key]?.let{return it}
+        val text=rows.joinToString("\n").let{if(it.length>1600)it.take(1000)+"\n…\n"+it.takeLast(600) else it}
+        val shot=if(text.length<40)Remake.glance(b.id,page) else null
+        if(shot==null&&text.isBlank())return false
+        val said=try{GemmaEngine.ask(vm.getApplication(),GemmaAsk(asset(vm,"find.txt"),(if(shot!=null)"사진은 교재의 한 쪽입니다." else "교재 한 쪽의 글:\n$text")+"\n\n풀 문제가 있으면 1, 없으면 0:",shot,limit=4,heat=.1))}
+            catch(e:CancellationException){throw e}catch(e:Exception){android.util.Log.w("SSAM","look",e);return null}
+        android.util.Log.i("SSAM","look ${page+1} $said")
+        return (yes(said)?:false).also{seen[key]=it}
+    }
+
     // ---- 쪽 관리: 한 쪽씩 읽고, 받은 것은 책 옆에 두고 다시 묻지 않는다
     private val kept=mutableStateMapOf<String,List<SheetItem>>()
     private val gates=ConcurrentHashMap<String,Mutex>()
@@ -104,8 +120,11 @@ root = Col([...])
     private fun file(r:Reader,book:String,page:Int)=File(r.file(book).parentFile,"sheet3-$page.json")
     private suspend fun keep(vm:TutorModel,book:String,page:Int,items:List<SheetItem>){
         kept["$book|$page"]=items;val f=file(vm.reader,book,page);val raw=write(items)
-        withContext(Dispatchers.IO){runCatching{val t=File(f.path+".new");t.writeText(raw);t.renameTo(f)}}
+        withContext(Dispatchers.IO){synchronized(kept){runCatching{val t=File(f.path+".new");t.writeText(raw);t.renameTo(f)}}}
     }
+    /** 문제 하나에서 받은 것만 바꿔 바로 적어 둔다. 뒤가 실패해도 다시 받지 않는다 */
+    private suspend fun fill(vm:TutorModel,b:MyBook,page:Int,item:Int,change:(SheetItem)->SheetItem)=
+        keep(vm,b.id,page,now(b.id,page).orEmpty().mapIndexed{i,o->if(i==item)change(o) else o})
     private suspend fun once(vm:TutorModel,rule:String,say:String,b:MyBook,effort:Int,vararg pages:Int):String{
         val shots=pages.map{vm.reader.pagePhoto(vm,b,it)?:throw TutorError("교재의 쪽을 열지 못했어요.")}
         return vm.once(Request(rule,listOf(Turn("user",say,shots)),effort)).let{it.raw.ifEmpty{it.source}}
@@ -139,23 +158,23 @@ root = Col([...])
             val two=x.more&&page+1<b.pages
             val say="${x.name} 문제 하나만 옮겨 주세요. 이 문제는 '${x.start}'로 시작합니다."+(if(two)" 첫째 사진에서 시작해 둘째 사진으로 이어집니다." else "")+words(vm,b,page)+(if(two)words(vm,b,page+1) else "")
             val pages=if(two)intArrayOf(page,page+1) else intArrayOf(page)
-            val y=coroutineScope{
-                // 화면과 수업을 함께 받는다
-                val lesson=async{road(vm,b,"${x.name} 문제 하나만 다룹니다. 이 문제는 '${x.start}'로 시작합니다."+words(vm,b,page)+(if(two)words(vm,b,page+1) else ""),x.plan,pages)}
-                val got=if(x.screen.isNotEmpty())x.text to x.screen else draw(vm,b,say,pages)
-                val made=lesson.await();x.copy(text=got.first,screen=got.second,plan=made.first,road=made.second)
+            // 화면과 수업을 함께 받고, 오는 대로 적어 둔다
+            supervisorScope{
+                val lesson=async{road(vm,b,"${x.name} 문제 하나만 다룹니다. 이 문제는 '${x.start}'로 시작합니다."+words(vm,b,page)+(if(two)words(vm,b,page+1) else ""),x.plan,pages){d->fill(vm,b,page,item){it.copy(plan=d)}}}
+                if(x.screen.isEmpty())draw(vm,b,say,pages).let{got->fill(vm,b,page,item){it.copy(text=got.first,screen=got.second)}}
+                val made=lesson.await();fill(vm,b,page,item){it.copy(road=made)}
             }
-            keep(vm,b.id,page,now(b.id,page).orEmpty().mapIndexed{i,o->if(i==item)y else o});y
+            now(b.id,page)?.getOrNull(item)
         }
     }
     private fun asset(vm:TutorModel,name:String)=vm.getApplication<android.app.Application>().assets.open(name).bufferedReader().use{it.readText()}
-    /** 먼저 깊게 설계하고, 그 설계를 장면 화면과 갈래로 옮긴다. 읽을 수 없게 오면 한 번만 다시 받는다 */
-    private suspend fun road(vm:TutorModel,b:MyBook,which:String,old:String,pages:IntArray):Pair<String,String>{
-        val design=old.ifEmpty{once(vm,asset(vm,"lesson-design.txt"),"이 문제의 수업을 설계해 주세요.\n"+which,b,4,*pages).trim().take(12000)}
+    /** 먼저 설계하고, 그 설계를 장면 화면과 갈래로 옮긴다. 읽을 수 없게 오면 한 번만 다시 받는다 */
+    private suspend fun road(vm:TutorModel,b:MyBook,which:String,old:String,pages:IntArray,drawn:suspend (String)->Unit):String{
+        val design=old.ifEmpty{once(vm,asset(vm,"lesson-design.txt"),"이 문제의 수업을 설계해 주세요.\n"+which,b,2,*pages).trim().take(12000).also{drawn(it)}}
         val say="수업 한 벌을 장면으로 만들어 주세요.\n$which\n\n[설계]\n$design"
         repeat(2){
             val raw=once(vm,vm.prompt+"\n"+asset(vm,"lesson-build.txt"),say,b,2,*pages).trim()
-            if(LessonGuide.read(raw)!=null)return design to raw
+            if(LessonGuide.read(raw)!=null)return raw
             android.util.Log.w("SSAM","road "+raw.take(300))
         }
         throw TutorError("이 문제의 수업을 만들지 못했어요. 다시 시도해 주세요.")
@@ -167,7 +186,7 @@ root = Col([...])
         if(c.item<0||early?.isActive==true)return
         early=vm.viewModelScope.launch{try{
             if(c.item<items.lastIndex)paint(vm,b,c.page,c.item+1)
-            else if(c.page+1<b.pages&&worth(vm.reader.phrasesOf(b,c.page+1).map{it.text})&&!of(vm,b,c.page+1,true).isNullOrEmpty())paint(vm,b,c.page+1,0)
+            else if(c.page+1<b.pages&&vm.reader.phrasesOf(b,c.page+1).map{it.text}.let{r->(if(eyes(vm))look(vm,b,c.page+1,r) else null)?:worth(r)}&&!of(vm,b,c.page+1,true).isNullOrEmpty())paint(vm,b,c.page+1,0)
         }catch(e:CancellationException){throw e}catch(e:Exception){android.util.Log.w("SSAM","ahead",e)}}
     }
 }

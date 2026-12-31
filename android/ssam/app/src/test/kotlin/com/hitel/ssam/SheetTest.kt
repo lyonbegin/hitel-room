@@ -38,5 +38,8 @@ f = Svg([Polygon("10,90 190,90 150,20", null, "ink", 1.5)], "0 0 200 100", "삼�
         // 한 덩어리로 뽑힌 쪽에서는 문제마다 따로 자리를 받는다
         assertEquals(listOf(1000..1000,1001..1001,1002..1002),Sheets.spots(listOf("수 학 1. 1이 적힌 2. 일차함수"),x))
     }
+    @Test fun gemmaSaysWhetherAPageHasProblems(){
+        assertEquals(true,Sheets.yes("1"));assertEquals(true,Sheets.yes(" 1입니다"));assertEquals(false,Sheets.yes("0\n"));assertNull(Sheets.yes("모르겠어요"))
+    }
     @Test fun everyTeacherAsksFirst(){assertTrue(coaches.all{it.lead})}
 }

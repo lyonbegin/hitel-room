@@ -107,7 +107,7 @@ class BaseTutor(private val folder:File):TutorBackend{
         val code=try{
             c=Cloud.open("/v1/ai/chat");connection=c
             c.requestMethod="POST";c.doOutput=true;c.connectTimeout=20000;c.readTimeout=120000
-            if(query.effort>=3)c.readTimeout=600000
+            if(query.effort>=2)c.readTimeout=600000
             c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Accept","text/event-stream")
             c.setFixedLengthStreamingMode(data.size);c.outputStream.use{it.write(data)};c.responseCode
         }catch(e:IOException){connection?.disconnect();connection=null;throw TutorError("쌤 서버에 연결하지 못했어요. 인터넷을 확인해 주세요.")}

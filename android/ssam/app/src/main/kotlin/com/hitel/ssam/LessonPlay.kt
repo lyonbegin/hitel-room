@@ -192,7 +192,21 @@ private suspend fun TutorModel.seek(from:Int){
     val back=Town.book.missed.firstOrNull{it.book==b.id&&it.day<today()&&it.key !in Town.book.solved}
     if(back!=null){r.phrasesOf(b,back.page);Sheets.of(this,b,back.page,false);r.chances(this,back.page).find{it.key==back.key}?.let{if(lessonKey==key){finding=false;r.solve(it)};return}}
     var asked=0
-    for(n in (from until b.pages)+(0 until from)){
+    val order=(from until b.pages)+(0 until from)
+    // 폰 안의 Gemma가 쪽을 넘겨 보며 문제가 있는 쪽을 찾고, 찾은 쪽만 그림으로 만들어 보낸다
+    if(Sheets.eyes(this))for(n in order){
+        val rows=r.phrasesOf(b,n).map{it.text};if(lessonKey!=key||r.book?.id!=b.id)return
+        if(Sheets.of(this,b,n,false)==null){
+            if(!(Sheets.look(this,b,n,rows)?:break))continue
+            if(lessonKey!=key||r.book?.id!=b.id)return
+            if(++asked>6)break
+            Sheets.of(this,b,n,true);if(lessonKey!=key||r.book?.id!=b.id)return
+        }
+        r.chances(this,n).firstOrNull{!it.done}?.let{finding=false;r.solve(it);return}
+    }
+    // Gemma가 없거나 찾지 못했으면 글의 모양으로 고른 쪽을 보낸다
+    asked=0
+    for(n in order){
         val rows=r.phrasesOf(b,n).map{it.text};if(lessonKey!=key||r.book?.id!=b.id)return
         if(Sheets.of(this,b,n,false)==null&&Sheets.worth(rows)){
             // 문제가 없는 쪽을 끝없이 AI에게 보내지 않는다
