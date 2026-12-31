@@ -1,0 +1,23 @@
+name: SSAM one-time live prompt benchmark
+on:
+  push:
+    branches: [tool/ssam-tutor-lab-structured-20270101]
+    paths: [.github/workflows/ssam-structured-live-benchmark.yml]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: contains(github.event.head_commit.message, '[run-ssam-live-benchmark]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compare five public sample requests on the existing SSAM server
+        env:
+          SSAM_LIVE_BENCHMARK: '1'
+        run: node android/ssam/backend/lab/tests/bench-live.mjs
