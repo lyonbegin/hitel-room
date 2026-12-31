@@ -11,7 +11,7 @@ button,.file,select,input[type=number],textarea{border:1px solid #b9bed3;backgro
 <label class="file"><span id="name">문제 사진이나 PDF 올리기</span><input id="file" type="file" accept="image/*,application/pdf"></label>
 <div class="row" id="pages" hidden><button id="prev" aria-label="앞쪽">‹</button><input id="page" type="number" min="1" aria-label="쪽"><span id="count"></span><button id="next" aria-label="다음 쪽">›</button><button id="hop">다음 문제 쪽</button></div>
 <img id="shot" alt="AI에게 보낼 쪽" hidden>
-<div class="row"><label>풀 문제 번호 <input id="no" type="number" min="1"></label><label>생각 깊이 <select id="effort"><option>low</option><option selected>medium</option><option>high</option><option>xhigh</option></select></label></div>
+<div class="row"><label>풀 문제 번호 <input id="no" type="number" min="1"></label><label>생각 깊이 <select id="effort"><option>low</option><option>medium</option><option selected>high</option><option>xhigh</option></select></label></div>
 <div class="row"><button class="main" id="make" disabled>수업 만들기</button><button id="stop" hidden>멈추기</button></div><div id="state" role="status"></div>
 <div id="list" aria-label="만든 수업"></div>
 <details><summary>AI에게 보내는 글</summary><label>System Prompt<textarea id="system" spellcheck="false"></textarea></label><label>요청<textarea id="request" spellcheck="false"></textarea></label><button id="reset">처음 글로</button></details></section>
