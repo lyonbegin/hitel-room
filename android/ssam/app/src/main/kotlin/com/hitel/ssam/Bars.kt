@@ -109,14 +109,16 @@ private val navShapes=listOf(
     "M3.6 3.4L6.8 3.4C7.4 3.4 7.8 3.8 7.8 4.4L7.8 19.6C7.8 20.2 7.4 20.6 6.8 20.6L3.6 20.6C3 20.6 2.6 20.2 2.6 19.6L2.6 4.4C2.6 3.8 3 3.4 3.6 3.4Z M10 3.4L13.2 3.4C13.8 3.4 14.2 3.8 14.2 4.4L14.2 19.6C14.2 20.2 13.8 20.6 13.2 20.6L10 20.6C9.4 20.6 9 20.2 9 19.6L9 4.4C9 3.8 9.4 3.4 10 3.4Z M16.1 5.2L18.7 4.5C19.2 4.4 19.8 4.7 19.9 5.2L23.3 18.4C23.4 18.9 23.1 19.5 22.6 19.6L20 20.3C19.5 20.4 18.9 20.1 18.8 19.6L15.4 6.4C15.3 5.9 15.6 5.3 16.1 5.2Z",
     "M8.6 13.6C4.6 13.6 1.6 16 1.6 19.2C1.6 20.1 2.3 20.8 3.2 20.8L14 20.8C14.9 20.8 15.6 20.1 15.6 19.2C15.6 16 12.6 13.6 8.6 13.6Z M16.6 13.4C18.2 14.7 19.3 16.6 19.3 19.2C19.3 19.8 19.2 20.3 19 20.8L21 20.8C21.9 20.8 22.6 20.1 22.6 19.2C22.6 16.1 20 13.7 16.6 13.4Z").map{d->lazy{shape9(d)}}
 /** 채운 작은 그림 넷. 지금 있는 곳만 진하고 뒤에 옅은 바탕이 있다. 글을 적는 동안에는 자리를 비운다 */
-@Composable internal fun NavRow(vm:TutorModel,home:Boolean){
+@Composable internal fun NavRow(vm:TutorModel,home:Boolean,pose:Int=0){
     if(WindowInsets.ime.getBottom(LocalDensity.current)>0)return
     val dark=LocalPen.current==Color.White
     @Composable fun One(k:Int,tag:String,say:String,on:Boolean,go:()->Unit)=Box(Modifier.size(58.dp,36.dp).clip(CircleShape).background(if(!on)Color.Transparent else if(dark)Color(0x40FFFFFF) else Color(0xFFEEEFF4)).clickable(onClick=go).testTag(tag).semantics{contentDescription=say;selected=on},contentAlignment=Alignment.Center){
         val c=if(dark)Color.White.copy(alpha=if(on)1f else .8f) else if(on)moText else Color(0xFF8E92A6)
         Canvas(Modifier.size(21.dp)){val u=size.width/24f;scale(u,u,Offset.Zero){drawPath(navShapes[k].value,c)
             if(k==3){drawCircle(c,4.1f,Offset(8.6f,7.6f));clipRect(13.6f,0f,24f,13f){drawCircle(c,3.7f,Offset(15.6f,7.7f))}}}}}
-    Row(Modifier.fillMaxWidth().padding(horizontal=26.dp).padding(top=5.dp,bottom=4.dp),horizontalArrangement=Arrangement.SpaceAround){
+    Row(Modifier.fillMaxWidth().padding(horizontal=if(home)26.dp else 8.dp).padding(top=5.dp,bottom=4.dp),horizontalArrangement=Arrangement.SpaceAround,verticalAlignment=Alignment.CenterVertically){
+        // 대화 화면에서는 홈 앞에 움직이는 캐릭터가 지금 상태를 보여 준다
+        if(!home)Buddy(pose,34)
         One(0,"nav-village","홈",home){vm.mo="";if(!home)vm.navigate(Screen.Home)}
         One(1,"nav-quests","내 미션",false){vm.mo="quests"}
         One(2,"nav-shelf","내 서재",false){vm.openLearning("library")}

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.*
 import java.io.File
+import kotlinx.coroutines.flow.first
 
 private fun compressPhoto(ctx:Context,uri:Uri,dest:File){
     val resolver=ctx.contentResolver
@@ -84,11 +85,43 @@ class Voice(val ctx:Context,val vm:TutorModel){
         }
     }
     fun finish()=Ears.finish()
+    /** 음성 대화: 듣고, 말이 끝나면 보내고, 쌤의 답을 읽어 주고, 다시 듣는다. 끄거나 아무 말이 없으면 마친다 */
+    var talking by mutableStateOf(false)
+    private var chat:Job?=null
+    fun converse(say:suspend (String)->Unit){
+        hush();cancel();endTalk();talking=true
+        val here=vm.session.id
+        chat=scope.launch{
+            try{
+                while(isActive){
+                    listening=true
+                    val said=try{Ears.hear(ctx,"ko-KR",{rms=it*10-3}){}}finally{listening=false}
+                    if(said.isNullOrBlank()){vm.notice="들리는 말이 없어 음성 대화를 마쳤어요.";break}
+                    if(vm.session.id!=here)break
+                    val before=vm.session.turns.lastOrNull()?.id;val old=vm.session.issue+vm.reader.note
+                    fun working()=vm.busy||vm.reader.grading
+                    fun fresh()=vm.session.turns.lastOrNull()?.takeIf{it.id!=before}
+                    fun trouble()=vm.session.issue.takeUnless{it in quietIssues}.orEmpty()+vm.reader.note
+                    say(said.trim())
+                    // 보내기가 시작되기를 기다린 다음, 답이 다 오기를 기다린다
+                    withTimeoutOrNull(10000){snapshotFlow{working()||fresh()!=null||vm.session.issue+vm.reader.note!=old}.first{it}}?:break
+                    withTimeoutOrNull(150000){snapshotFlow{!working()&&(fresh()?.role=="assistant"||trouble().isNotEmpty())}.first{it}}?:break
+                    val answer=fresh()?.takeIf{it.role=="assistant"}?:break
+                    val words=spoken(answer.text)
+                    if(words.isNotBlank()){speaking=true;try{speechPieces(words.take(3900),600).forEach{mouth?.say(it,"쌤",vm.reader.rate)}}finally{speaking=false}}
+                    // 맞혀서 몬을 고를 차례면 음성 대화를 마친다
+                    if(vm.picking?.let{it.key!=vm.later}==true||vm.villageOpen)break
+                }
+            }catch(e:TutorError){vm.notice=e.message.orEmpty()}
+            finally{if(isActive)talking=false}
+        }
+    }
+    fun endTalk(){val on=talking;chat?.cancel();chat=null;talking=false;if(on){listening=false;mouth?.quiet();speaking=false}}
     fun cancel(){listening=false;hearing?.cancel()}
-    fun release(){active=false;cancel();hush();scope.cancel();mouth?.release()}
+    fun release(){endTalk();active=false;cancel();hush();scope.cancel();mouth?.release()}
 }
 
-@Composable fun MediaActions(vm:TutorModel,voice:Voice,panel:String,show:(String)->Unit,loading:(Boolean)->Unit){
+@Composable fun MediaActions(vm:TutorModel,voice:Voice,panel:String,show:(String)->Unit,say:suspend (String)->Unit,loading:(Boolean)->Unit){
     val ctx=LocalContext.current
     val s=vm.session
     val scope=rememberCoroutineScope()
@@ -108,10 +141,12 @@ class Voice(val ctx:Context,val vm:TutorModel){
     val uri=remember{FileProvider.getUriForFile(ctx,ctx.packageName+".camera",File(ctx.cacheDir,"camera").apply{mkdirs()}.resolve(s.id+".jpg"))}
     val camera=rememberLauncherForActivityResult(TakePicture()){if(it)add(listOf(uri))}
     LaunchedEffect(vm.cameraAsk){if(vm.cameraAsk){vm.cameraAsk=false;runCatching{camera.launch(uri)}.onFailure{vm.notice="카메라를 열 수 없어요."}}}
-    val record=rememberLauncherForActivityResult(RequestPermission()){if(it)voice.start()else vm.notice="마이크 권한이 필요해요."}
-    if(panel=="음성")LaunchedEffect(panel){
+    var talk by remember{mutableStateOf(false)}
+    val record=rememberLauncherForActivityResult(RequestPermission()){if(it){if(talk)voice.converse(say) else voice.start()} else vm.notice="마이크 권한이 필요해요."}
+    if(panel=="음성"||panel=="대화")LaunchedEffect(panel){
+        talk=panel=="대화"
         show("")
-        vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)voice.start() else record.launch(Manifest.permission.RECORD_AUDIO)}
+        vm.withVoice{if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)record.launch(Manifest.permission.RECORD_AUDIO) else if(talk)voice.converse(say) else voice.start()}
     }
     if(panel=="첨부")AlertDialog(onDismissRequest={show("")},title={Heading("학습 자료 추가")},text={
         Column{

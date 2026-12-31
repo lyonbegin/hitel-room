@@ -26,7 +26,10 @@ import kotlinx.coroutines.delay
     val voice=remember{Voice(ctx,vm)}
     DisposableEffect(voice){voice.initialize();onDispose{voice.release()}}
     var loading by remember{mutableStateOf(false)}
-    MediaActions(vm,voice,panel,show){loading=it}
+    // 음성 대화에서 들은 말도 적어서 보낸 것과 같은 길로 간다. 화면이 적은 글을 받은 다음에 보낸다
+    val latest by rememberUpdatedState(send)
+    MediaActions(vm,voice,panel,show,{said->vm.edit(said);delay(150);latest()}){loading=it}
+    LaunchedEffect(vm.pulse){if(vm.pulse!=0){delay(1800);vm.pulse=0}}
     var typing by remember{mutableStateOf(false)}
     var focus by remember{mutableStateOf(false)}
     var value by remember{mutableStateOf(TextFieldValue(s.draft,TextRange(s.draft.length)))}
@@ -35,12 +38,13 @@ import kotlinx.coroutines.delay
         typing=s.draft.isNotEmpty();delay(700);typing=false
     }
     LaunchedEffect(vm.readAsk){if(vm.readAsk.isNotEmpty()){voice.read(vm.readAsk);vm.readAsk=""}}
-    LaunchedEffect(vm.busy){if(vm.busy){voice.cancel();if(voice.speaking)voice.hush()}}
+    LaunchedEffect(vm.busy){if(vm.busy&&!voice.talking){voice.cancel();if(voice.speaking)voice.hush()}}
     val pose=when {
         voice.listening->7
         voice.speaking->3
         vm.busy->if(s.partial.isNotEmpty())3 else 2
-        s.issue.isNotEmpty()->6
+        vm.reader.grading->2
+        s.issue.isNotEmpty()&&s.issue !in quietIssues->6
         loading||panel!=""||s.photos.isNotEmpty()->2
         vm.pulse!=0->vm.pulse
         typing||focus->4
@@ -49,7 +53,7 @@ import kotlinx.coroutines.delay
     val last=s.turns.lastOrNull{it.role=="assistant"}
     val ready=(s.draft.isNotBlank()||s.photos.isNotEmpty())&&!loading&&!voice.listening
     if(dark){
-        Bar(vm,voice,value,{value=it;vm.edit(it.text)},{focus=it},ready,loading,send,show)
+        Bar(vm,voice,value,{value=it;vm.edit(it.text)},{focus=it},ready,loading,pose,send,show)
     }else if(!empty||voice.listening||loading){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).height(if(voice.listening)98.dp else 58.dp),verticalAlignment=Alignment.CenterVertically){
             if(dark)WhoPic(night,Modifier.size(if(voice.listening)88.dp else 54.dp)) else Buddy(pose,if(voice.listening)90 else 52,if(typing)(s.draft.length%25)/12f-1f else 0f)
@@ -77,7 +81,7 @@ import kotlinx.coroutines.delay
         if(s.photos.isNotEmpty()&&!vm.busy)Thumbnails(vm,s.photos,true)
         BasicTextField(value,{next->value=next;vm.edit(next.text)},Modifier.fillMaxWidth().heightIn(min=25.dp).testTag("draft").onFocusChanged{focus=it.isFocused}.onPreviewKeyEvent{e->
             if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter&&!e.isShiftPressed&&value.composition==null&&ready&&!vm.busy){send();true}else false
-        },readOnly=vm.busy||voice.listening,maxLines=5,textStyle=TextStyle(fontSize=16.sp,lineHeight=24.sp,color=pen),cursorBrush=androidx.compose.ui.graphics.SolidColor(pen),
+        },readOnly=voice.listening,maxLines=5,textStyle=TextStyle(fontSize=16.sp,lineHeight=24.sp,color=pen),cursorBrush=androidx.compose.ui.graphics.SolidColor(pen),
             decorationBox={inner->if(value.text.isEmpty())Text(if(s.courseId.isBlank())"쌤에게 질문하세요…" else "제가 생각한 방법은…",fontSize=16.sp,color=if(dark)Color(0xCCFFFFFF) else gray);inner()})
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text("설명   "+effortNames[vm.book.effort],Modifier.weight(1f).clickable(enabled=!vm.busy){show("설명")}.padding(vertical=12.dp),color=if(dark)Color.White else green,fontWeight=FontWeight.Bold,fontSize=12.sp)
@@ -102,11 +106,17 @@ import kotlinx.coroutines.delay
 }
 
 /** 수업과 쌤 대화의 입력창. 첫 화면과 같은 투명한 흰 테두리 한 줄이다. 더하기는 사진과 책, 마이크는 말하기, 흰 동그라미는 보내기 */
-@Composable private fun Bar(vm:TutorModel,voice:Voice,value:TextFieldValue,edit:(TextFieldValue)->Unit,focus:(Boolean)->Unit,ready:Boolean,loading:Boolean,send:()->Unit,show:(String)->Unit){
+@Composable private fun Bar(vm:TutorModel,voice:Voice,value:TextFieldValue,edit:(TextFieldValue)->Unit,focus:(Boolean)->Unit,ready:Boolean,loading:Boolean,pose:Int,send:()->Unit,show:(String)->Unit){
     val pen=LocalPen.current;val white=pen!=Color.White
     @Composable fun Say9(t:String,size:Int,m:Modifier=Modifier,bold:Boolean=false,left:Boolean=false)=if(white)Mo(t,size,pen,m,bold,lines=1) else Wh(t,size,m,bold=bold,align=if(left)androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,lines=1)
     val s=vm.session;val last=s.turns.lastOrNull{it.role=="assistant"};val free=!vm.busy&&!voice.listening&&!loading
-    if(voice.listening)Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).height(64.dp),verticalAlignment=Alignment.CenterVertically){
+    if(voice.talking){
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).heightIn(min=64.dp).then(if(white)Modifier.cloud() else Modifier.glass()).padding(horizontal=16.dp).testTag("talking"),verticalAlignment=Alignment.CenterVertically){
+            Say9(when{voice.listening->"듣고 있어요";voice.speaking->"쌤이 말하고 있어요";else->"생각하고 있어요"},16,Modifier.weight(1f),bold=true,left=true)
+            if(voice.listening)MoLink("다 말했어",color=pen,size=16){voice.finish()}
+            MoLink("끄기",Modifier.testTag("talk-end"),pen,16){voice.endTalk();if(vm.busy)vm.stop()}
+        }
+    }else if(voice.listening)Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).height(64.dp),verticalAlignment=Alignment.CenterVertically){
         Canvas(Modifier.weight(1f).height(44.dp)){val w=size.width/32;for(i in 0..31){val h=(voice.rms+5).coerceIn(1f,15f)/15f*size.height*(.3f+.7f*abs(sin(i+voice.rms)));drawRect(pen,androidx.compose.ui.geometry.Offset(w*i,(size.height-h)/2),androidx.compose.ui.geometry.Size(w*.6f,h))}}
         MoLink("취소",color=pen,size=16){voice.cancel()};MoLink("완료",color=pen,size=16){voice.finish()}
     }else{
@@ -119,15 +129,15 @@ import kotlinx.coroutines.delay
     }
     if(s.photos.isNotEmpty()&&!vm.busy)Box(Modifier.padding(horizontal=20.dp,vertical=6.dp)){Thumbnails(vm,s.photos,true)}
     // 얇은 입력칸 한 줄, 그 아래 작은 메뉴 줄
-    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).heightIn(min=48.dp).then(if(white)Modifier.cloud() else Modifier.glass()).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically){
+    if(!voice.talking)Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).heightIn(min=48.dp).then(if(white)Modifier.cloud() else Modifier.glass()).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically){
         PlusDot("attach","첨부",free){show("첨부")}
         BasicTextField(value,edit,Modifier.weight(1f).padding(horizontal=8.dp,vertical=9.dp).testTag("draft").onFocusChanged{focus(it.isFocused)}.onPreviewKeyEvent{e->
             if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter&&!e.isShiftPressed&&value.composition==null&&ready&&!vm.busy){send();true}else false
-        },readOnly=vm.busy||voice.listening,maxLines=5,textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=16.sp,lineHeight=22.sp,color=pen),cursorBrush=androidx.compose.ui.graphics.SolidColor(pen),
+        },readOnly=voice.listening,maxLines=5,textStyle=TextStyle(fontFamily=moFont,fontWeight=FontWeight.Medium,fontSize=16.sp,lineHeight=22.sp,color=pen),cursorBrush=androidx.compose.ui.graphics.SolidColor(pen),
             decorationBox={inner->if(value.text.isEmpty()){val hint=if(voice.listening)"듣고 있어요…" else if(s.courseId.isBlank())"쌤에게 물어보세요" else "네 생각을 말해 보세요";if(white)Mo(hint,16,Color(0xFF7C8198),lines=1) else Say9(hint,16,left=true)};inner()})
         MicDot("mic","음성 입력",voice.listening,free||voice.listening){if(voice.listening)voice.finish() else show("음성")}
         Spacer(Modifier.width(4.dp))
-        GoDot("send",if(vm.busy)"중지" else if(ready)"보내기" else "말로 하기",if(vm.busy)2 else if(ready)1 else 0,vm.busy||ready||free){if(vm.busy)vm.stop() else if(ready)send() else show("음성")}
+        GoDot("send",if(vm.busy)"중지" else if(ready)"보내기" else "음성 대화",if(vm.busy)2 else if(ready)1 else 0,vm.busy||ready||free){if(vm.busy)vm.stop() else if(ready)send() else show("대화")}
     }
-    NavRow(vm,false)
+    NavRow(vm,false,pose)
 }
