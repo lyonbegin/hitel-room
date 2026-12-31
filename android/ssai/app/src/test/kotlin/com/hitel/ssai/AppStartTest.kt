@@ -300,6 +300,20 @@ val f=Fake(listOf(home));var reads=0;var back=0
         }
         StartGuide(f,t,me=sure).run();assertTrue(next);assertEquals(0,enters)
     }
+    @Test fun `a button the web page does not tell of is pressed in its place`()=runBlocking {
+        val t=table("쿠팡");var board=true;var next=false;var clock=0L;var below=0
+        val f=object:StartStage by Fake(emptyList()){
+            override suspend fun screen()=if(next)screen(t.pkg,n("주문목록",tap=true)) else screen("com.android.chrome",n("회원가입").copy(cls=".WebView"),n("이름을 입력해주세요"),n("홍길동",edit=true,filled=true,hint="이름"))
+            override suspend fun tap(node:UiNode)=true
+            override suspend fun touch(node:UiNode)=true
+            override suspend fun unboard():Boolean{val was=board;board=false;return was}
+            override suspend fun bottom():Boolean{assertFalse(board);below++;next=true;return true}
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun move(m:SkillMove,pkg:String)=true
+            override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=if(clock>60_000)"끝" else ""
+        }
+        StartGuide(f,t,me=sure).run();assertEquals(1,below)
+    }
     @Test fun `a table in the folder takes the place of the one inside`() {
         val dir=java.nio.file.Files.createTempDirectory("start").toFile();val was=files.map{it.readText()}
         try{

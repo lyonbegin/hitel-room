@@ -656,6 +656,9 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
         if(g==null&&auto&&ready(s)&&now-since>900&&own(s)&&StartTalk.taken(s)==null)s.nodes.lastOrNull{it.edit&&it.filled}?.let{b->
             // The button may only be hidden behind the keyboard.
             if((pressed["자판 $form"]?:0)<1){pressed["자판 $form"]=1;if(stage.unboard()){trail+="자판 닫기";stage.pause(900);changed=stage.now();return true}}
+            // It is there to the eye, but the web page does not tell of it.
+            if(s.nodes.any{it.cls==".WebView"}&&(pressed["바닥 단추 $form"]?:0)<1){
+                pressed["바닥 단추 $form"]=1;trail+="맨 아래 단추";stage.tell(t("맞게 적혀 있어서 아래 단추를 누를게요.","It is all right, so I will press the button below."));stage.pause(1000);stage.unboard();stage.bottom();acted=stage.now();stage.pause(3500);changed=stage.now();return true}
             if((pressed["글쇠 $form"]?:0)<1){
             pressed["글쇠 $form"]=1;trail+="글쇠로 다음";stage.touch(b);stage.pause(900);stage.enter();stage.pause(2500);changed=stage.now();return true}}
         if(g!=null){
