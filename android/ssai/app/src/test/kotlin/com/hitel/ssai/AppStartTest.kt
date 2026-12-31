@@ -286,6 +286,20 @@ val f=Fake(listOf(home));var reads=0;var back=0
         assertEquals(listOf("slideMenuView","profileLayout"),t.enter.map{it.id})
         StartGuide(f,t,me=sure).run();assertEquals(listOf("접힘, 찾기가입\n찾기・가입","회원가입"),f.tapped)
     }
+    @Test fun `a button behind the keyboard is brought out and pressed`()=runBlocking {
+        val t=table("쿠팡");val c="com.android.chrome";var board=true;var next=false;var enters=0;var clock=0L
+        val f=object:StartStage by Fake(emptyList()){
+            override suspend fun screen()=if(next)screen(t.pkg,n("주문목록",tap=true)) else Screen(c,listOf(n("이름을 입력해주세요"),n("홍길동",edit=true,filled=true,hint="이름"))+if(board)emptyList() else listOf(n("다음",tap=true)))
+            override suspend fun tap(node:UiNode):Boolean{if(node.label=="다음")next=true;return true}
+            override suspend fun touch(node:UiNode)=tap(node)
+            override suspend fun unboard():Boolean{val was=board;board=false;return was}
+            override suspend fun enter():Boolean{enters++;return true}
+            override suspend fun tell(words:String,at:UiNode?,loud:Boolean){}
+            override suspend fun move(m:SkillMove,pkg:String)=true
+            override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=if(clock>60_000)"끝" else ""
+        }
+        StartGuide(f,t,me=sure).run();assertTrue(next);assertEquals(0,enters)
+    }
     @Test fun `a table in the folder takes the place of the one inside`() {
         val dir=java.nio.file.Files.createTempDirectory("start").toFile();val was=files.map{it.readText()}
         try{

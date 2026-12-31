@@ -134,6 +134,7 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
         "spot"->{val (x,y)=m.text.split(',').map{it.trim().toInt()};bar.hide();hands.pause(200);hands.spot(x,y)}
         else->false
     }
+    override suspend fun unboard():Boolean {if(hands.keyboard()<=0)return false;hands.back();delay(700);return true}
     override suspend fun scroll():Boolean {
         val s=hands.screen();val list=s.nodes.filter{it.scroll}
         val was=s.signature

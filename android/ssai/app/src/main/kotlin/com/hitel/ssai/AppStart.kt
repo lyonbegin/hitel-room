@@ -102,6 +102,8 @@ interface StartStage {
     suspend fun wake():Boolean = false
     /** The key at the bottom right of the keyboard, for the box the cursor is in. */
     suspend fun enter():Boolean = false
+    /** Puts the keyboard away. False when it was not there. */
+    suspend fun unboard():Boolean = false
     /** Touches the wide button at the bottom of a web page. */
     suspend fun bottom():Boolean = false
     /** Whether an app is on this phone. */
@@ -651,7 +653,10 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
         }
         val g=StartTalk.guess(s,ko,dealt,me?.phone.orEmpty())
         // Everything is filled in and there is no button: such a page goes on with the key on the keyboard.
-        if(g==null&&auto&&ready(s)&&now-since>900&&own(s)&&StartTalk.taken(s)==null)s.nodes.lastOrNull{it.edit&&it.filled}?.let{b->if((pressed["글쇠 $form"]?:0)<1){
+        if(g==null&&auto&&ready(s)&&now-since>900&&own(s)&&StartTalk.taken(s)==null)s.nodes.lastOrNull{it.edit&&it.filled}?.let{b->
+            // The button may only be hidden behind the keyboard.
+            if((pressed["자판 $form"]?:0)<1){pressed["자판 $form"]=1;if(stage.unboard()){trail+="자판 닫기";stage.pause(900);changed=stage.now();return true}}
+            if((pressed["글쇠 $form"]?:0)<1){
             pressed["글쇠 $form"]=1;trail+="글쇠로 다음";stage.touch(b);stage.pause(900);stage.enter();stage.pause(2500);changed=stage.now();return true}}
         if(g!=null){
             if(g.go=="ask"&&g.key!=null){
