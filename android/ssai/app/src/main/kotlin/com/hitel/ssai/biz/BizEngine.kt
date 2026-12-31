@@ -24,9 +24,10 @@ internal data class BizTask(
     val closure_evidence:String, val restrictions:List<String>, val source_refs:String,
     val inputs:List<String>, val output:String, val workflow:String, val path:String, val guard:String
 )
+internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
-    val draft:String = "", val updated:Long = System.currentTimeMillis()
+    val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
