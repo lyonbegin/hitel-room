@@ -1,7 +1,7 @@
 name: SSAI Native Android
 on:
   push:
-    branches: [feature/ssai-native-compose-20261221, feature/ssai-native-web-parity-20261222, feature/ssai-call-integration-20261223, feature/ssai-app-control-models-20261223, feature/ssai-crew-occupation-20261230]
+    branches: [feature/ssai-native-compose-20261221, feature/ssai-native-web-parity-20261222, feature/ssai-call-integration-20261223, feature/ssai-app-control-models-20261223, feature/ssai-crew-occupation-20261230, feature/ssai-biz-20261231]
     paths: ['android/ssai/**', '.github/workflows/ssai-native-android.yml']
   workflow_dispatch:
 permissions:
