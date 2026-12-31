@@ -100,7 +100,7 @@ private object BizCipher {
 
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
-    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close")
+    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
         task.allowed_tools.filter{it in implemented}.forEach{add(catalog.tools.getValue(it))}
     }
@@ -127,6 +127,7 @@ internal object BizTools {
             val type=props.getAsJsonObject(k).get("type").asString
             val valid=when(type){
                 "string"->v.isJsonPrimitive&&v.asJsonPrimitive.isString&&v.asString.length<=8192
+                "integer"->v.isJsonPrimitive&&v.asJsonPrimitive.isNumber&&runCatching{v.asBigDecimal.intValueExact() in 1..100000}.getOrDefault(false)
                 "array"->v.isJsonArray&&v.asJsonArray.size()<=100&&v.asJsonArray.all{it.isJsonPrimitive&&it.asJsonPrimitive.isString&&it.asString.length<=8192}
                 else->false
             }
@@ -142,6 +143,26 @@ internal object BizTools {
                 result("ok","내부 준비문서만 생성; 저장은 사용자 버튼으로 수행",draft(task,record))
                 else result("blocked","공식 양식·외부 참조는 연결되지 않았습니다")
             "document_validate"->result("needs_review","누락 후보만 확인; 법적·공식 유효성은 확인되지 않음",missing(task,record))
+            "hire_plan"->{
+                val count=record.values["채용 인원"]?.trim()?.toIntOrNull()
+                val fields=listOf("직무","실제 담당업무","근무지","고용 형태","근무시간·휴게시간","급여·지급조건","채용기간")
+                val missing=fields.filter{record.values[it].isNullOrBlank()}+(if(count==null||count<1)listOf("채용 인원")else emptyList())
+                if(args.get("position_ref").asString!=record.id)return result("blocked","업무 참조 불일치")
+                if(missing.isNotEmpty())result("needs_input","채용 계획의 실제 조건을 확인해 주세요.",missing)
+                else if(args.get("headcount").asInt!=count)result("blocked","입력된 채용 인원과 불일치")
+                else result("needs_review","기록된 조건으로 채용계획 초안을 만들었습니다. 법정 근로조건 및 정책은 검토가 필요합니다.",
+                    mapOf("plan_ref" to record.id,"headcount" to count,"fields" to fields.associateWith{record.values.getValue(it)}))
+            }
+            "hire_post_prepare"->{
+                val keys=listOf("매장 공개 명칭","직무","실제 담당업무","채용 인원","근무지","고용 형태","근무시간·휴게시간","급여·지급조건","지원 방법(공개용)","채용기간","게시 채널")
+                val missing=keys.filter{record.values[it].isNullOrBlank()}
+                if(args.get("job_plan_ref").asString!=record.id)return result("blocked","업무 참조 불일치")
+                if(missing.isNotEmpty())result("needs_input","공고 작성 조건 누락",missing)
+                else if(record.values["채용 인원"]?.toIntOrNull()?.let{it>0}!=true)result("needs_input","채용 인원을 양의 정수로 입력해 주세요.")
+                else if(args.get("channel_id").asString!=record.values["게시 채널"])result("blocked","게시 채널 불일치")
+                else result("needs_review","공고 초안입니다. 실제 게시하지 않았으며 법적·매체 정책 검토 필요.",
+                    keys.joinToString("\n"){it+": "+record.values.getValue(it)})
+            }
             "authority_gate","review_gate"->result("blocked","공식 권한 또는 심사 연동 미구현")
             "task_handoff"->result("needs_review","본인 또는 적격자 확인 필요",task.guard)
             "case_close"->result("blocked","외부/현장 종결 확인 미구현",task.closure_evidence)
