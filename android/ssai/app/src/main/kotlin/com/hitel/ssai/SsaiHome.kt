@@ -85,7 +85,7 @@ private val languages=listOf("한국어","English","Tiếng Việt")
         reading=true
         mouth.speak(words,listOf("ko-KR","en-US","vi-VN")[lang]){reading=false}
     }
-    fun jump(kind:String){val at=sections.indexOfFirst{it.kind==kind};if(at>=0)scope.launch{list.animateScrollToItem(at+2,underComposer)}}
+    fun jump(kind:String){val at=sections.indexOfFirst{it.kind==kind};if(at>=0)scope.launch{list.animateScrollToItem(at+3,underComposer)}}
     fun act(d:HomeDo){
         val say=d.say[lang]
         when{
@@ -128,6 +128,11 @@ private val languages=listOf("한국어","English","Tiếng Việt")
                 Box(Modifier.fillMaxWidth().background(Color.White).padding(start=pad,end=pad,top=6.dp,bottom=12.dp)){
                     HomeComposer(q,{q=it},t("무엇을 해 드릴까요?","How can I help?","Tôi có thể giúp gì?"),
                         camera={photo(q.ifBlank{t("사진을 첨부했어요.","Photo attached.","Đã đính kèm ảnh.")});q=""},send={composerSend()})
+                }
+            }
+            item(key="biz-menu"){
+                Box(Modifier.fillMaxWidth().padding(horizontal=pad,bottom=8.dp)){
+                    SoftButton(t("비즈","Biz","Kinh doanh"),Modifier.fillMaxWidth().testTag("biz-menu"),action={nav.go("biz")})
                 }
             }
             fun section(key:String,top:Dp=14.dp,content:@Composable ColumnScope.()->Unit){
