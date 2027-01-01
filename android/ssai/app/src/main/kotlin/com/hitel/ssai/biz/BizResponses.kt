@@ -21,6 +21,7 @@ internal class BizResponses(context:Context){
     private val client=OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS)
         .callTimeout(100,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     suspend fun ask(task:BizTask,record:BizRecord,catalog:BizCatalog,prompt:String,model:String,localContext:BizContext=BizContext()):String=withContext(Dispatchers.IO){
+        val toolRecord=record.copy(smsStatus=runCatching{BizSmsJournal.read(app,record.id)}.getOrNull())
         val toolContext=localContext.copy(formSpecs=runCatching{BizFormOperations.specs(app,task)}.getOrDefault(emptyList()))
         // Reuse existing SSAI device OpenAI key resolution, including the owner build fallback.
         val key=CallAi.key(app)
@@ -36,6 +37,7 @@ internal class BizResponses(context:Context){
             profile_read의 business_ref는 선택된 사업장 ID, requested_fields는 name, industry, region, entity_kind, staff_band 중 필요한 필드만 사용합니다. evidence_ingest 및 record_link는 첨부된 ID만 사용하며 파일 원문을 읽지 못합니다. record_link link_kind=evidence. deadline_plan rule_set_ref=user_provided, event_ref는 직접 등록한 일정 ID를 사용합니다.
             선택 사업장 참조: ${localContext.profile?.id.orEmpty()}; 첨부 참조(종류): ${Gson().toJson(localContext.evidence.filter{it.caseId==record.id}.map{mapOf("id" to it.id,"kind" to it.kind)})}; 일정 참조: ${Gson().toJson(record.deadlines.orEmpty().map{mapOf("id" to it.id,"date" to it.date)})}
             rule_resolve가 반환하는 local_research_20261231은 조사 참고자료 참조이지 현행 법령 검증 결과가 아닙니다. document_validate는 document_ref=case_ref, rule_set_ref=local_research_20261231로 저장된 내부 문서를 점검합니다. case_close는 result_refs=[case_ref]를 사용해 종결 준비조건만 확인하며 실제 종결 저장은 하지 못합니다.
+            message_send: action_ref=case_ref, approval_ref=device_user_confirmation. 도구 호출은 실제 발송을 하지 않으며 사용자에게 기기 확인 버튼을 안내합니다. message_status: message_ref=case_ref. 실제 기기 SMS 발송 콜백 집계만 조회하며 수신·열람 확인으로 과장하지 않습니다.
             media_review: media_refs=[사용자가 선택한 원본 첨부 ID], media_kind=photo, video_frames 또는 audio. 별도 승인된 원본 분석·전사와 사용자 대조 상태만 확인합니다. 원본 내용, 사람 식별 및 교육 이수 또는 위험 판정은 반환하지 않습니다.
             safety_translate: source_document_ref=연결 원문 ID, language=사용자 선택 언어 코드, output_kind=text_review 또는 voice_review. 별도의 사용자의 승인으로 생성한 번역 및 검토 상태만 조회하며 실제 안전성·음성 전달·교육 이수를 인증하지 않습니다.
             health_exam_plan: exposure_refs=[case_ref], worker_refs=[case_ref], rule_set_ref=user_provided. health_work_action: restricted_result_ref=사용자 연결 비식별 집계 증빙 ID, worker_refs=[case_ref], action_kind=task_id. ergonomic_review: observation_refs=[case_ref], survey_refs=[case_ref], rule_set_ref=user_provided. 사용자 확인 수치 집계만 허용, 작은 집단의 건강 수치와 개인 의료정보 및 위험 판정은 반환하지 않습니다.
@@ -97,7 +99,7 @@ internal class BizResponses(context:Context){
             output.forEach{items.add(it)}
             calls.forEach{e->
                 val c=e.asJsonObject
-                val result=runCatching{BizTools.invoke(task,record,c.get("name").asString,
+                val result=runCatching{BizTools.invoke(task,toolRecord,c.get("name").asString,
                     JsonParser.parseString(c.get("arguments").asString).asJsonObject,catalog,toolContext)}
                     .getOrElse{Gson().toJsonTree(mapOf("status" to "blocked","message" to "잘못된 도구 인자")).asJsonObject}
                 items.add(JsonObject().apply{addProperty("type","function_call_output");addProperty("call_id",c.get("call_id").asString);addProperty("output",result.toString())})

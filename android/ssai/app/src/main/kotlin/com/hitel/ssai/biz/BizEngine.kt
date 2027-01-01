@@ -28,7 +28,7 @@ internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
     val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null,
-    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null,val formInputs:Map<String,String>?=null,val receipts:List<BizReceipt>?=null,val vatData:BizVatData?=null,val reconcileData:BizReconcileData?=null,val timelineData:BizTimelineData?=null,val actionPlans:BizActionPlans?=null,val safetyRecords:BizSafetyRecordsData?=null,val settlementData:BizSettlementData?=null,val storeData:BizStoreData?=null,val msdsData:BizMsdsCaseData?=null,val dossierData:BizDossierData?=null,val calendarSlots:BizCalendarSlotsData?=null,val adAccessData:BizAdAccessData?=null,val safetyLabelData:BizSafetyLabelData?=null,val hireStatusData:BizHireStatusData?=null,val occupationalData:BizOccupationalData?=null,val translationData:BizTranslationData?=null,val mediaReviewData:BizMediaReviewData?=null
+    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null,val formInputs:Map<String,String>?=null,val receipts:List<BizReceipt>?=null,val vatData:BizVatData?=null,val reconcileData:BizReconcileData?=null,val timelineData:BizTimelineData?=null,val actionPlans:BizActionPlans?=null,val safetyRecords:BizSafetyRecordsData?=null,val settlementData:BizSettlementData?=null,val storeData:BizStoreData?=null,val msdsData:BizMsdsCaseData?=null,val dossierData:BizDossierData?=null,val calendarSlots:BizCalendarSlotsData?=null,val adAccessData:BizAdAccessData?=null,val safetyLabelData:BizSafetyLabelData?=null,val hireStatusData:BizHireStatusData?=null,val occupationalData:BizOccupationalData?=null,val translationData:BizTranslationData?=null,val mediaReviewData:BizMediaReviewData?=null,val smsStatus:BizSmsRecord?=null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
@@ -53,6 +53,7 @@ internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObje
 
 /** Local business records only; the existing customer crew tables are not changed. */
 internal class BizDatabase(context:Context):SQLiteOpenHelper(context.applicationContext,"ssai_biz_v1.db",null,3) {
+    private val journalContext=context.applicationContext
     private val gson=Gson()
     override fun onConfigure(db:SQLiteDatabase){super.onConfigure(db);db.setForeignKeyConstraintsEnabled(true)}
     private fun addV2(db:SQLiteDatabase){
@@ -191,10 +192,14 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
         val actions=externalActions(id)
         require(actions.none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
         require(!hasLiveDelivery(actions)){"광고가 ON으로 확인된 업무는 그룹 OFF 확인 후 삭제해 주세요."}
-        return writableDatabase.delete("cases","id=?",arrayOf(id))
+        val sms=BizSmsJournal.read(journalContext,id)
+        require(sms==null||sms.sent.none{it=="pending"}){"미확인 문자 발송 기록이 남아 있습니다."}
+        val removed=writableDatabase.delete("cases","id=?",arrayOf(id))
+        if(removed>0)BizSmsJournal.clear(journalContext,id)
+        return removed
     }
 }
-private object BizCipher {
+internal object BizCipher {
     private const val alias="ssai.biz.local.aes.v1"
     @Synchronized private fun key():SecretKey{
         val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
@@ -221,7 +226,7 @@ private object BizCipher {
 
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
-    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare","approval_request")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers+BizReceiptTools.handlers+BizVat.handlers+BizReconciliation.handlers+BizEvidenceBundle.handlers+BizTimeline.handlers+BizActionPreparation.handlers+BizSafetyRecords.handlers+BizFormOperations.handlers+BizSettlement.handlers+BizStoreAudit.handlers+BizMsdsTools.handlers+BizDossier.handlers+BizCalendarSlots.handlers+BizAdAccess.handlers+BizSafetyLabel.handlers+BizHireStatus.handlers+BizOccupationalRecords.handlers+BizSafetyTranslate.handlers+BizMediaReview.handlers
+    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare","approval_request")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers+BizReceiptTools.handlers+BizVat.handlers+BizReconciliation.handlers+BizEvidenceBundle.handlers+BizTimeline.handlers+BizActionPreparation.handlers+BizSafetyRecords.handlers+BizFormOperations.handlers+BizSettlement.handlers+BizStoreAudit.handlers+BizMsdsTools.handlers+BizDossier.handlers+BizCalendarSlots.handlers+BizAdAccess.handlers+BizSafetyLabel.handlers+BizHireStatus.handlers+BizOccupationalRecords.handlers+BizSafetyTranslate.handlers+BizMediaReview.handlers+BizSms.handlers
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
         task.allowed_tools.filter{it in implemented && (it !in BizFormOperations.handlers || BizFormOperations.supports(task,it)) && (it !in BizActionPreparation.handlers || BizActionPreparation.supports(task,it)) && (it !in BizVat.handlers || BizVat.supports(task)) && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it)) && (it !in BizHiring.handlers || BizHiring.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
@@ -260,6 +265,10 @@ internal object BizTools {
         if(args.has("case_ref") && args.get("case_ref").asString!=record.id)return result("blocked","다른 업무 접근 금지")
         if(name=="review_gate"||name=="approval_request"){
             val (status,message,data)=BizReview.invoke(record,name,args,context)
+            return result(status,message,data)
+        }
+        if(name in BizSms.handlers){
+            val (status,message,data)=BizSms.invoke(task,record,name,args)
             return result(status,message,data)
         }
         if(name in BizMediaReview.handlers){

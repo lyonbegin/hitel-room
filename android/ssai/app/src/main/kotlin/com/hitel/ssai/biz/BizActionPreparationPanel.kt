@@ -1,5 +1,11 @@
 package com.hitel.ssai.biz
 
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.delay
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.*
@@ -12,6 +18,16 @@ import com.hitel.ssai.*
     var number by remember(record.id){mutableStateOf("")}
     var confirm by remember{mutableStateOf("")}
     var notice by remember{mutableStateOf("")}
+    var smsState by remember(record.id){mutableStateOf<BizSmsRecord?>(null)}
+    var smsReadable by remember(record.id){mutableStateOf(false)}
+    var permissionGranted by remember{mutableStateOf(app.checkSelfPermission(Manifest.permission.SEND_SMS)==PackageManager.PERMISSION_GRANTED)}
+    val requestSms=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->permissionGranted=granted;notice=if(granted)"권한이 허용되었습니다. 실제 발송은 별도로 확인하십시오." else "문자 발송 권한이 허용되지 않았습니다."}
+    if("message_send" in task.allowed_tools)LaunchedEffect(record.id){
+        while(true){
+            runCatching{BizSmsJournal.read(app,record.id)}.onSuccess{smsState=it;smsReadable=true}.onFailure{smsReadable=false}
+            delay(1500)
+        }
+    }
     Section("업무 실행 준비")
     if(BizActionPreparation.supports(task,"payment_prepare")){
         val p=data.payment
@@ -40,6 +56,17 @@ import com.hitel.ssai.*
         Input(if(p.channel=="sms")"실제 수신번호(저장하지 않음)" else "실제 수신 이메일(저장하지 않음)",number,{if(!busy)number=it.take(254)})
         fun addressValid()=if(p.channel=="sms")runCatching{BizHiringHandoff.phone(number)}.isSuccess else android.util.Patterns.EMAIL_ADDRESS.matcher(number).matches()&&!number.any{it.isWhitespace()||it in ",;?&#"}
         Primary("확인된 발송안으로 앱 열기",!busy&&p.confirmed&&addressValid()){confirm="message"}
+        if("message_send" in task.allowed_tools&&p.channel=="sms"){
+            Hint("기기 직접 SMS 발송은 업무당 한 번만 시도합니다. 통신 요금 및 발송 실패 가능성이 있습니다.")
+            if(!permissionGranted)Secondary("직접 발송 권한 요청",!busy){requestSms.launch(Manifest.permission.SEND_SMS)}
+            Primary("실제 SMS 발송 확인",!busy&&permissionGranted&&smsReadable&&smsState==null&&p.confirmed&&addressValid()&&record.businessRef!=null){confirm="sms_direct"}
+            if(confirm=="sms_direct")Confirm("실제 SMS 발송","수신 번호: "+number+"\n\n"+p.content+"\n\n위 문구를 실제 문자로 발송합니다.",{confirm=""}){
+                runCatching{require(addressValid());BizSms.send(app,task,record,p,number)}
+                    .onSuccess{smsState=it;number="";notice="문자 발송을 요청했습니다. 콜백 결과를 기다리십시오."}
+                    .onFailure{notice=it.message?:"발송 요청 실패. 자동 재전송하지 않습니다."}
+            }
+            smsState?.let{state->Hint("문자 결과: "+BizSmsJournal.state(state)+" · 발송 콜백 성공 "+state.sent.count{it=="accepted"}+"/"+state.sent.size+" · 전달 보고 "+state.reports.count{it}+"건")}
+        }
         if(confirm=="message")Confirm("작성 앱 열기","현재 입력한 수신 주소와 확정 문구를 작성 앱에 전달합니다. 실제 발송은 해당 앱에서 직접 확인하십시오.",{confirm=""}){
             runCatching{
                 BizActionPreparation.message(task,p);require(addressValid())
