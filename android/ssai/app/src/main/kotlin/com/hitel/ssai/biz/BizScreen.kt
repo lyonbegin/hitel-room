@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
     var adData by remember(record.id){mutableStateOf(record.adData?:BizAdData())}
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
+    var timelineData by remember(record.id){mutableStateOf(record.timelineData?:BizTimelineData())}
     var reconcileData by remember(record.id){mutableStateOf(record.reconcileData?:BizReconcileData())}
     var vatData by remember(record.id){mutableStateOf(record.vatData?:BizVatData())}
     var draft by remember(record.id){mutableStateOf(record.draft)}
@@ -94,7 +95,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -116,6 +117,7 @@ import kotlinx.coroutines.launch
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
     BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
+    if(BizTimeline.enabled(task))BizTimelinePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),timelineData,busy,{timelineData=it},{save(snapshot())})
     BizEvidenceBundlePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),database,!busy)
     BizEdiFilePanel(task.id,!busy)
     if("msds_index" in task.allowed_tools)BizKoshaMsdsPanel(!busy)
