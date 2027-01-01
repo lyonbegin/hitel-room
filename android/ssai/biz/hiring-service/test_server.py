@@ -1,0 +1,64 @@
+import datetime as dt
+import json
+import tempfile
+import threading
+import unittest
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from http.server import ThreadingHTTPServer
+from cryptography.fernet import Fernet
+from server import Recruitment, make_handler, today
+
+class Flow(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.svc=Recruitment(self.temp.name+"/data.sqlite","test-token-"*4,Fernet.generate_key(),"https://hire.example.test")
+        self.server=ThreadingHTTPServer(("127.0.0.1",0),make_handler(self.svc))
+        self.thread=threading.Thread(target=self.server.serve_forever,daemon=True);self.thread.start()
+        self.url="http://127.0.0.1:"+str(self.server.server_port)
+        self.case="test-case-00000001"
+        self.payload={"case_ref":self.case,"company":"테스트 사업장","title":"테스트 직무","conditions":"근무 조건 테스트 <script>","privacy_email":"hr@example.test","deadline":(today()+dt.timedelta(days=2)).isoformat()}
+    def tearDown(self):
+        self.server.shutdown();self.server.server_close();self.thread.join();self.temp.cleanup()
+    def call(self,path,method="GET",data=None,auth=True,form=False):
+        headers={}
+        if auth:headers["Authorization"]="Bearer "+self.svc.token
+        if data is not None:
+            headers["Content-Type"]="application/x-www-form-urlencoded" if form else "application/json"
+            data=(urlencode(data) if form else json.dumps(data)).encode()
+        try:
+            with urlopen(Request(self.url+path,data=data,headers=headers,method=method),timeout=5) as r:
+                body=r.read().decode()
+                return r.status,json.loads(body) if "application/json" in r.headers["Content-Type"] else body
+        except HTTPError as e:return e.code,json.loads(e.read().decode())
+    def test_publish_apply_close_delete(self):
+        self.assertEqual(self.call("/v1/jobs","POST",self.payload,False)[0],401)
+        code,job=self.call("/v1/jobs","POST",self.payload);self.assertEqual(code,200)
+        self.assertEqual(self.call("/v1/jobs","POST",self.payload)[1]["id"],job["id"])
+        self.assertEqual(self.call("/v1/jobs","POST",{**self.payload,"title":"변경"})[0],409)
+        path="/jobs/"+job["id"]
+        _,page=self.call(path,auth=False);self.assertIn("&lt;script&gt;",page);self.assertNotIn("<script>",page)
+        data={"form":self.svc.form_token(job["id"]),"name":"시험 지원자","email":"test@example.test","experience":"사례","consent":"yes","website":""}
+        self.assertEqual(self.call(path+"/apply","POST",{**data,"consent":""},False,True)[0],400)
+        self.assertEqual(self.call(path+"/apply","POST",data,False,True)[0],200)
+        self.assertEqual(self.call(path+"/apply","POST",data,False,True)[0],200)
+        self.assertEqual(self.call(path+"/apply","POST",{**data,"email":"other@example.test"},False,True)[0],409)
+        admin="/v1/jobs/"+job["id"]
+        query="?case_ref="+self.case
+        self.assertEqual(self.call(admin+"/applications"+query,auth=False)[0],401)
+        self.assertEqual(self.call(admin+"/applications?case_ref=test-case-00000002")[0],404)
+        _,apps=self.call(admin+"/applications"+query);self.assertEqual(apps["total"],1)
+        a=apps["applications"][0];self.assertEqual(a["email"],"test@example.test")
+        with self.svc.db() as c:self.assertNotIn(b"test@example.test",c.execute("SELECT cipher FROM applications").fetchone()[0])
+        self.assertEqual(self.call(admin+"/close"+query,"POST")[1]["open"],False)
+        self.assertEqual(self.call(path+"/apply","POST",{**data,"form":self.svc.form_token(job["id"])},False,True)[0],409)
+        self.assertEqual(self.call(admin+"/applications/"+a["id"]+query,"DELETE")[0],200)
+        self.assertEqual(self.call(admin+"/applications"+query)[1]["total"],0)
+    def test_retention(self):
+        _,j=self.call("/v1/jobs","POST",self.payload)
+        self.svc.apply(j["id"],{"form":self.svc.form_token(j["id"]),"name":"Test","email":"test@example.test","experience":"","consent":"yes","website":""})
+        with self.svc.db() as c:c.execute("UPDATE applications SET expires=0")
+        self.svc.purge()
+        self.assertEqual(self.svc.applications(j["id"],self.case,0)["total"],0)
+if __name__=="__main__":unittest.main()

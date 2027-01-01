@@ -1,0 +1,30 @@
+# SSAI 자체 채용 게시·접수 서비스
+고용24/민간 채용 사이트 대행이 아니라 사업주별 자체 공개 공고 및 지원 접수 경로입니다.
+한 배포 인스턴스는 한 사업주 전용입니다. 공유 다중 테넌트 서비스로 배포하지 않습니다.
+
+## 로컬 검증
+`python -m pip install -r requirements.txt`
+`python -m unittest -v`
+
+## 배포
+Dockerfile 빌드, HTTPS 프록시, 지속 볼륨을 설정하십시오.
+- DB_PATH: 서비스 계정만 읽고 쓸 수 있는 지속 볼륨의 SQLite 경로
+- PUBLIC_BASE_URL: 공개 HTTPS Origin (경로 없음)
+- ADMIN_TOKEN: 충분한 무작위성의 32자 이상 비밀값
+- DATA_KEY: Fernet.generate_key()로 생성한 키. 서비스 비밀 설정에서 관리.
+- PORT: 플랫폼 제공 HTTP 포트
+
+키는 앱/코드/로그에 내장하지 않습니다. Android의 전용 입력에서 해당 사업주의 서버 주소와 관리자 토큰을 넣습니다.
+공개 페이지는 이름·이메일·직무 경험만 받아 동의 버전 및 접수 시각과 함께 저장합니다. 지원자 입력은 Fernet 암호화, 사업주 API만 복호화 제공합니다. 30일 만료 후 삭제, 사업주 즉시 삭제 지원. SQLite/볼륨 백업 및 키 보존, 개인정보 문의·처리 정책은 실제 운영자가 검토해야 합니다. 공개 악용 대응용 추가 네트워크 제한/모니터링, 장애 복구, 접근 권한 운영 검증 없이는 다중 사업주 상용 서비스로 사용하지 마십시오.
+
+## API
+- GET /health
+- POST /v1/jobs: case_ref별 동일 본문 멱등 게시; 변경은 409
+- GET /v1/jobs?case_ref=...: 실제 게시 상태 조회
+- GET /jobs/{id}: 공개 공고와 지원 양식
+- POST /jobs/{id}/apply: 동의, 일회성 서명 양식 및 중복 대사
+- GET /v1/jobs/{id}/applications?case_ref=...&offset=0: 관리자만 50건씩 조회
+- POST /v1/jobs/{id}/close?case_ref=...: 신규 접수 마감
+- DELETE /v1/jobs/{id}/applications/{app_id}?case_ref=...: 개인정보 삭제
+
+관리자 API는 Bearer token 필수. 실제 외부 배포·운영 계정 등록은 처리하지 않았습니다. 앱 화면의 실제 게시/마감/삭제는 명시적 사용자 확인을 요구합니다. AI 도구가 지원자를 평가·선발하거나 개인정보를 읽지 않습니다.

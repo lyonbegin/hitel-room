@@ -124,6 +124,7 @@ import kotlinx.coroutines.launch
         if("campaign_apply" in task.allowed_tools||"campaign_prepare" in task.allowed_tools)BizNaverAdOpsPanel(record.id,profiles.firstOrNull{it.id==businessRef},database,!busy)
     }
     if(task.domain=="구인"&&task.id!="B110")BizWork24Panel(!busy)
+    if(task.domain=="구인"&&task.id!="B110"&&("hire_post_apply" in task.allowed_tools||"candidate_intake" in task.allowed_tools||"hire_post_prepare" in task.allowed_tools))BizDirectHirePanel(record.id,profiles.firstOrNull{it.id==businessRef},hireData,!busy)
     BizHiringHandoffPanel(task,!busy)
     if(BizHiring.enabled(task))BizHiringPanel(task,hireData,!busy,{hireData=it},{save(snapshot())})
     BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}
