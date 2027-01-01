@@ -113,9 +113,18 @@ function store(L){validate(L);let values=initial(L),events=new Set(),index=0,ent
  function apply(a,val){check(own(L.vars,a.var)&&finite(val),"조작 값 오류");let v=L.vars[a.var];val=clamp(val,v.min,v.max);if(a.snap&&Math.abs(val-a.snap[0])<=a.snap[1])val=a.snap[0];if(Math.abs(val-values[a.var])>1e-9||a.type==="pick"||a.type==="toggle")events.add(a.id);values[a.var]=val;return ctx()}
  return {enter,ctx,apply,get values(){return {...values}},get events(){return new Set(events)},get index(){return index},ready(){let g=L.steps[index].gate;return g===undefined||Boolean(ctx().ev(g))}};
 }
+function mathNumber(value){
+ let x=String(value).normalize("NFKC").trim().replace(/\s+/g,"").replace(/−/g,"-").replace(/×/g,"*").replace(/루트/g,"√").replace(/sqrt\((\d+(?:\.\d+)?)\)/gi,"√$1").replace(/(?:cm2|mm2|m2|cm|mm|m|도|°|제곱센티미터|제곱미터|센티미터|미터)$/i,"");
+ if(!x)return NaN;
+ let r=x.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+)?)\*?√(\d+(?:\.\d+)?)(?:\/([+-]?\d+(?:\.\d+)?))?$/);
+ if(r){let a=r[1]==="-"?-1:r[1]===""||r[1]==="+"?1:Number(r[1]),b=r[3]?Number(r[3]):1;return b!==0?a*Math.sqrt(Number(r[2]))/b:NaN}
+ let f=x.match(/^([+-]?\d+(?:\.\d+)?)\/([+-]?\d+(?:\.\d+)?)$/);
+ if(f)return Number(f[2])!==0?Number(f[1])/Number(f[2]):NaN;
+ return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(x)?Number(x):NaN;
+}
 function correct(a,value,c){if(a.type==="action")return true;if(a.type==="choice")return Number(value)===a.correct;
- if(a.type==="number"){let x=String(value).trim();if(!x)return false;let f=x.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);let n=f?Number(f[1])/Number(f[2]):Number(x);return finite(n)&&Math.abs(n-c.num(a.value))<=(a.tolerance??1e-6)}
+ if(a.type==="number"){let n=mathNumber(value);return finite(n)&&Math.abs(n-c.num(a.value))<=(a.tolerance??1e-6)}
  let norm=s=>String(s).normalize("NFKC").replace(/\s+/g,"").replace(/−/g,"-").toLowerCase();return a.accept.some(x=>norm(x)===norm(value));
 }
-root.SSAMCore={validate,makeContext,initial,store,correct,plus,minus,times,dot,cross,norm,rad,deg,clamp,wrap,angle,projection,area};
+root.SSAMCore={validate,makeContext,initial,store,correct,mathNumber,plus,minus,times,dot,cross,norm,rad,deg,clamp,wrap,angle,projection,area};
 })(typeof module!=="undefined"?module.exports:globalThis);
