@@ -116,6 +116,7 @@ import kotlinx.coroutines.launch
     if(BizAds.enabled(task))BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})
     if(task.domain=="광고"){
         BizNaverSearchAdsPanel(!busy)
+        if("campaign_status" in task.allowed_tools||"conversion_check" in task.allowed_tools)BizNaverStatsPanel(adData,!busy){adData=it;save(snapshot())}
         if("campaign_apply" in task.allowed_tools||"campaign_prepare" in task.allowed_tools)BizNaverAdOpsPanel(record.id,profiles.firstOrNull{it.id==businessRef},database,!busy)
     }
     if(BizHiring.enabled(task))BizHiringPanel(task,hireData,!busy,{hireData=it},{save(snapshot())})
