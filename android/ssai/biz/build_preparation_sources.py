@@ -4,6 +4,7 @@ from pathlib import Path
 root=Path('v10')
 tasks={r['업무ID']:r for r in csv.DictReader(open(root/'01_업무정의_163개.csv',encoding='utf-8-sig'))}
 rows=list(csv.DictReader(open(root/'03_준비자료_목록.csv',encoding='utf-8-sig')))
+old_to_id={int(t['기존ID(0부터)']):t['업무ID'] for t in tasks.values()}
 def classify(t,name):
  dom=t['대분류']; i=t['업무ID']
  def has(*xs):return any(x in name for x in xs)
@@ -11,8 +12,10 @@ def classify(t,name):
   return dict(mode='공식 조회 후 가져오기',provider=provider,menu=menu,url=url,note=note)
  def internal(provider='사업자 보유 자료',menu='비즈 → 자료 관리 또는 업무별 증빙 첨부',note='사용자 입력·엑셀·PDF·사진으로 수집; 실제 원문 확인'):
   return dict(mode='직접 입력/파일',provider=provider,menu=menu,url='',note=note)
- if re.match(r'^\d+[번~]',name) or '자료와' in name and re.search(r'\d+번',name):
-  return dict(mode='원본 정의 재확인',provider='원본 업무 참조',menu='관련 업무의 준비자료 확인',url='',note='이전 문서 숫자 참조는 업무ID와 일치하는지 확인하기 전 자동 연결 금지')
+ ref=re.match(r'^(\d+)(?:~(\d+))?번',name)
+ if ref:
+  ids=[old_to_id[n] for n in range(int(ref.group(1)),int(ref.group(2) or ref.group(1))+1)]
+  return dict(mode='기존 업무 확인/재사용',provider='SSAI 관련 업무',menu=' · '.join(k+' '+tasks[k]['기존 세부 항목'] for k in ids),url='',note='원본 0부터 시작하는 기존ID 대조 완료. 관련 업무의 준비자료·결과물을 확인하고 사용자 승인 후 재사용',relatedTaskIds=ids)
  if has('인증 수단','인증정보','인증값','본인 인증','수임정보','위임정보','계정 권한','계정·사업자·개발자','권한과 이용','접근 권한','촬영권한','등록 권한','광고주 인증'):
   return dict(mode='사용자 직접 인증/승인',provider='해당 기관 또는 서비스',menu='비즈 → 기관 연결 후 공식 로그인',url='',note='인증서·비밀번호·OTP를 자료함 또는 AI에 입력하지 않음')
  if has('사업자등록증','사업자등록정보','사업자등록·과세유형','사업자등록번호','사업자·대표자'):
