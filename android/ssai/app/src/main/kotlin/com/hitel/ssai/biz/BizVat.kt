@@ -6,7 +6,7 @@ internal data class BizVatData(val period:String="",val salesVat:String="",val t
 internal object BizVat {
     const val rule="kr_vat_general_difference_20270101"
     val handlers=setOf("tax_compute","tax_deduction","tax_return_data")
-    fun supports(t:BizTask)=t.id in setOf("B007","B016")&&"tax_compute" in t.allowed_tools
+    fun supports(t:BizTask)=t.id in setOf("B007","B016","B026")&&"tax_compute" in t.allowed_tools
     private fun won(s:String):Long{require(s.matches(Regex("[0-9]{1,13}")));return s.toLong().also{require(it<=1000000000000L)}}
     fun compute(d:BizVatData):Map<String,Any>{
         require(d.confirmed){"일반과세자 합계 및 공제가능 매입세액 확인이 필요합니다."}
@@ -46,3 +46,4 @@ internal object BizVat {
         catch(e:IllegalArgumentException){Triple("needs_input",e.message?:"세액 입력을 확인하십시오.",null)}
     }
 }
+
