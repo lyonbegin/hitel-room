@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>쌤 · 20번 역함수 대화형 수업</title>
+<style>
+*{box-sizing:border-box} :root{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;color:#18283f;background:#edf2f7;line-height:1.55;--blue:#365bd6;--teal:#087f76;--line:#d7e1ec;--muted:#52657b}
+body{margin:0}button,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:12px;background:white;color:inherit;padding:10px 14px;font-weight:650}button:hover{border-color:#7189c9}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #879ff5;outline-offset:3px}button:disabled{opacity:.5;cursor:default}
+header{background:#17263e;color:white;padding:15px max(18px,calc((100vw - 1060px)/2));display:flex;align-items:center;gap:12px}.logo{display:grid;place-items:center;width:37px;height:37px;background:#a4ebd6;color:#163a33;border-radius:12px;font-weight:900;font-size:21px}header small{display:block;color:#b8cae2;font-size:12px}main{max-width:1100px;margin:auto;padding:22px}h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.055em;line-height:1.2;margin:8px 0}h2{letter-spacing:-.04em;line-height:1.35}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;color:#536984}.muted{color:var(--muted);font-size:14px}.card{background:white;border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 4px 16px #2439540a}
+.source{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:18px;align-items:center;margin:18px 0}.source img{display:block;width:100%;max-height:190px;object-fit:contain;background:white;border:1px solid var(--line);border-radius:10px}.source summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13px}.source p{margin-top:8px;font-size:15px}.source details[open] img{margin:8px auto}.source details[open]:focus-within img{max-height:55vh}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;align-items:start}.steps{display:grid;gap:8px}.steps button{text-align:left;padding:10px;background:#f6f8fc;font-size:14px}.steps button[aria-current=step]{background:#e5ecff;border-color:#8ea5f1;color:#2547ad}.steps b{display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#dce5f2;margin-right:6px;font-size:12px}.steps .done b{background:#d0f0e5;color:#096d5d}
+.progress{height:6px;background:#e5eaf3;border-radius:8px;overflow:hidden;margin:10px 0 15px}.progress i{display:block;height:100%;background:var(--blue);transition:width .2s}.question{font-size:clamp(20px,3vw,27px);margin:6px 0 12px;letter-spacing:-.04em}.stage{background:#f2f6fb;border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0 16px}.stage svg{display:block;width:100%;max-height:265px}.stage .muted{margin:5px 0}.tools,.choices,.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tools{margin-top:10px}.selected,.choices button[aria-pressed=true]{background:#e0e9ff;border-color:#7391e8;color:#2348b2}.primary{background:var(--blue);border-color:var(--blue);color:white}.choices button{min-width:65px}.answer{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.answer input{min-width:100px;width:160px;border:1px solid #b8c8dd;border-radius:11px;padding:9px 12px}.feedback{margin-top:12px;padding:12px;border-radius:12px;background:#e1f4ed;color:#155b4a}.feedback.warn{background:#fff1d9;color:#745017}.feedback:empty{display:none}.actions{margin-top:14px;justify-content:space-between}.range{display:flex;gap:12px;align-items:center;margin:8px 0}.range input{flex:1;accent-color:var(--blue)}.tiles{display:grid;grid-template-columns:1fr 35px 1fr;align-items:center;text-align:center;gap:8px;margin:14px 0}.tile{border-radius:14px;background:#dce7ff;padding:14px 5px;color:#25449d}.tile.inverse{background:#d7f1e8;color:#126551}.tile strong{display:block;font-size:27px}.tile small{font-size:12px}.arrow{font-size:24px;color:#617592}.graph{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.graph summary{cursor:pointer;color:#3557b7;font-weight:700}.graph svg{width:100%;max-height:360px;display:block}.graph p{font-size:12px;color:var(--muted)}.reset{margin-top:14px;font-size:13px;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:700px){main{padding:12px}.card{padding:14px}.source{grid-template-columns:1fr 100px;gap:9px}.layout{grid-template-columns:1fr}.steps{display:flex;overflow:auto;gap:6px}.steps button{white-space:nowrap}.navcard{padding:8px}.navcard>.eyebrow{display:none}.stage{padding:9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><span class="logo">S</span><div><b>쌤 · 대화형 수업</b><small>수학 · 역함수 · 20번</small></div></header>
+<main>
+<div class="eyebrow">원문에서 출발하는 문답</div>
+<h1>AB와 BC의 길이를 찾아보세요</h1>
+<section class="card source">
+  <div><div class="eyebrow">원래 문제</div><p>함수 y=log₃x의 그래프와 그 역함수 y=g(x)의 그래프가 있습니다. 로그함수 위의 B와 역함수 위의 A, C에 대하여 AB는 x축에 평행하고 BC는 y축에 평행합니다. A는 y축 위의 점입니다. <b>AB+BC의 값은 얼마일까요?</b></p></div>
+  <details open><summary>원문 그래프 재현</summary><img id="originalImage" alt="20번 원문 그림을 바탕으로 재현한 두 함수의 그래프" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMTAgMjM1Ij4KPHJlY3Qgd2lkdGg9IjMxMCIgaGVpZ2h0PSIyMzUiIGZpbGw9IndoaXRlIi8+CjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzI1MjUyNSIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CjxwYXRoIGQ9Ik0gMTYgMTc3IEggMjk3IE0gMTEwIDIyNiBWIDE0Ii8+PHBhdGggZD0iTSAyOTEgMTc0IEwgMjk3IDE3NyBMIDI5MSAxODAgTSAxMDcgMjAgTCAxMTAgMTQgTCAxMTMgMjAiLz4KPHBhdGggZD0iTSAxOCAxNjYgQyA1NSAxNjUgOTAgMTYyIDExMCAxNTUgQyAxNDUgMTQ0IDE3NiAxMDggMTgzIDQ1IEMgMTg2IDI5IDE4OSAyMCAxOTEgMTQiIHN0cm9rZS13aWR0aD0iMi40Ii8+CjxwYXRoIGQ9Ik0gMTE2IDIyNSBDIDExNyAxOTYgMTIwIDE4MiAxMzIgMTc1IEMgMTQ5IDE2NSAxNjcgMTU5IDE4MyAxNTUgQyAyMjIgMTQ0IDI2MCAxMzIgMjk0IDEyNiIgc3Ryb2tlLXdpZHRoPSIyLjQiLz4KPHBhdGggZD0iTSAxMTAgMTU1IEggMTgzIFYgNDUiIHN0cm9rZS13aWR0aD0iMi4zIi8+CjwvZz4KPGcgZm9udC1mYW1pbHk9Ikdlb3JnaWEsc2VyaWYiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtc3R5bGU9Iml0YWxpYyIgZmlsbD0iIzIyMiI+Cjx0ZXh0IHg9Ijk1IiB5PSIxNTEiPkE8L3RleHQ+PHRleHQgeD0iMTg4IiB5PSIxNTEiPkI8L3RleHQ+PHRleHQgeD0iMTkwIiB5PSI0OCI+QzwvdGV4dD4KPHRleHQgeD0iOTciIHk9IjE5MiI+TzwvdGV4dD48dGV4dCB4PSIyOTciIHk9IjE5MyI+eDwvdGV4dD48dGV4dCB4PSI5NiIgeT0iMTkiPnk8L3RleHQ+Cjx0ZXh0IHg9IjE5NiIgeT0iMjIiPnk9Zyh4KTwvdGV4dD48dGV4dCB4PSIyMTMiIHk9IjExOSI+eT1sb2figoN4PC90ZXh0Pgo8L2c+PC9zdmc+"><button id="zoom">그래프 크게 보기</button></details>
+</section>
+<div class="layout">
+  <aside class="card navcard"><div class="eyebrow">수업 순서</div><nav class="steps" id="steps" aria-label="수업 단계"></nav><button class="reset" id="reset">처음부터 다시</button></aside>
+  <section class="card" aria-live="polite">
+    <div class="eyebrow" id="stepNo"></div><div class="progress"><i id="progress"></i></div>
+    <h2 class="question" id="question"></h2>
+    <div class="stage"><p class="muted" id="instruction"></p><div id="art"></div><div id="controls"></div></div>
+    <div id="answer"></div>
+    <div class="feedback" id="feedback" role="status"></div>
+    <div class="actions"><button id="prev">이전 질문</button><button id="hint">잘 모르겠어요 · 힌트</button><button class="primary" id="next" hidden>다음 질문</button></div>
+    <details class="graph" id="graph"><summary>그래프로 확인하기</summary><div id="graphArt"></div><p>실제 좌표에 맞춘 그래프입니다. 세로축 범위가 커서 A와 B가 아래쪽에 가깝게 보입니다.</p></details>
+  </section>
+</div>
+</main>
+<dialog id="photo" style="max-width:95vw;max-height:95vh;border:1px solid #ccd8e6;border-radius:16px;padding:14px"><form method="dialog"><button>닫기</button></form><img id="largeImage" alt="확대한 그래프 재현" style="display:block;max-width:85vw;max-height:75vh;margin:8px auto"></dialog>
+<script>
+const $=id=>document.getElementById(id);
+$("zoom").onclick=()=>{$("largeImage").src=$("originalImage").src;$("photo").showModal();};
+const data=[
+ {name:"A 찾기",q:"로그 그래프의 (1, 0)을 뒤집으면 A는 어디에 있을까요?",i:"좌표 바꾸기를 눌러 두 숫자의 자리가 어떻게 바뀌는지 보세요.",choices:["(1, 0)","(0, 1)","(0, 3)"],answer:"(0, 1)",hint:["역함수에서는 x와 y의 자리를 바꿉니다.","첫 번째 숫자 1과 두 번째 숫자 0의 자리를 바꿔 보세요."],why:"log₃1=0이므로 (1, 0)은 로그 그래프 위에 있습니다. 좌표를 바꾸면 A=(0, 1)입니다."},
+ {name:"B 찾기",q:"A와 같은 높이에서 로그 그래프를 만나려면 B의 x좌표는 얼마일까요?",i:"후보를 바꾸며 A와 같은 높이의 점을 찾아보세요.",choices:["1","3","9","27"],answer:"3",hint:["A의 높이는 1입니다. 후보 점의 높이를 비교해 보세요.","로그의 출력이 1이 되는 입력을 찾으세요."],why:"log₃3=1이므로 B=(3, 1)입니다. AB가 가로 방향이라는 조건과 맞습니다."},
+ {name:"C 찾기",q:"B에서 곧장 위로 올라가 역함수와 만나면 C의 좌표는 무엇일까요?",i:"역함수의 입력을 바꿔 보세요. B의 x좌표 3과 같은 입력을 찾으세요.",choices:["(3, 3)","(3, 9)","(3, 27)"],answer:"(3, 27)",hint:["BC가 세로이므로 C의 x좌표는 B와 같은 3입니다.","g(x)=3ˣ이므로 x=3에서 3을 세 번 곱해 보세요."],why:"로그 점 (27, 3)을 뒤집으면 역함수 점 (3, 27)입니다. 따라서 C=(3, 27)입니다."},
+ {name:"AB 재기",q:"A=(0, 1), B=(3, 1)일 때 AB의 길이는 얼마일까요?",i:"가로 자의 손잡이를 움직여 0에서 B까지의 길이를 재어 보세요.",number:true,answer:"3",hint:["가로로만 움직이는 길이입니다.","오른쪽 x좌표에서 왼쪽 x좌표를 빼 보세요."],why:"AB=3−0=3입니다. 두 점의 y좌표는 같습니다."},
+ {name:"BC 재기",q:"B=(3, 1), C=(3, 27)일 때 BC의 길이는 얼마일까요?",i:"세로 자의 손잡이를 움직여 높이 차이를 살펴보세요.",number:true,answer:"26",hint:["B는 높이 1, C는 높이 27에 있습니다.","27에서 1을 빼면 두 점 사이의 길이가 나옵니다."],why:"BC=27−1=26입니다. 두 점의 x좌표는 같습니다."},
+ {name:"원문 풀기",q:"이제 원래 문제의 AB+BC는 얼마일까요?",i:"두 선분의 길이를 이어 붙인 막대를 살펴보고 답을 골라 주세요.",choices:["25","27","29","31","33"],answer:"29",hint:["앞에서 구한 AB와 BC를 각각 떠올려 보세요.","3과 26을 더해 보세요."],why:"AB+BC=3+26=29입니다. 정답은 ③ 29입니다."}
+];
+let at=0,unlocked=0,flipped=false,candidate=1,inverse=1,measure=0,choice="",passed=false,hints=0;
+const answers=Array(data.length).fill(false);
+const logPairs=[[1,0],[3,1],[9,2],[27,3]];
+const svg=(body,w=480,h=200)=>'<svg viewBox="0 0 '+w+' '+h+'" role="img" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>';
+const txt=(x,y,t,c="#243b58",size=15,anchor="middle")=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="'+size+'" text-anchor="'+anchor+'" font-family="system-ui,sans-serif">'+t+'</text>';
+const line=(x,y,a,b,c="#6a7e98",w=2,d="")=>'<line x1="'+x+'" y1="'+y+'" x2="'+a+'" y2="'+b+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" '+(d?'stroke-dasharray="'+d+'"':'')+'/>';
+const dot=(x,y,c="#365bd6",r=7)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="white" stroke-width="2"/>';
+const tile=(label,coords,cls="")=>'<div class="tile '+cls+'"><small>'+label+'</small><strong>'+coords+'</strong></div>';
+function nav(){
+  $("steps").innerHTML=data.map((d,i)=>'<button data-step="'+i+'" '+(i>unlocked?'disabled':'')+' '+(i===at?'aria-current="step"':'')+' class="'+(answers[i]?'done':'')+'"><b>'+(answers[i]?'✓':i+1)+'</b>'+d.name+'</button>').join("");
+}
+function tools(){
+  if(at===0) return '<div class="tools"><button data-action="flip">'+(flipped?"원래 좌표로":"좌표 바꾸기")+'</button></div>';
+  if(at===1||at===2){let n=at===1?[1,3,9,27]:[0,1,2,3],v=at===1?candidate:inverse;return '<div class="tools">'+n.map(k=>'<button data-pick="'+k+'" class="'+(k===v?'selected':'')+'">'+(at===1?"x=":"입력 ")+k+'</button>').join("")+'</div>';}
+  if(at===3||at===4){const lo=at===3?0:1,hi=at===3?3:27;return '<div class="range"><span>'+lo+'</span><input id="ruler" type="range" min="'+lo+'" max="'+hi+'" step="1" value="'+measure+'" aria-label="자의 끝점"><span>'+hi+'</span></div>';}
+  return "";
+}
+function paint(){
+  let art="";
+  if(at===0){
+    art='<div class="tiles">'+tile("로그 그래프의 점","(1, 0)")+'<span class="arrow">⇄</span>'+tile(flipped?"역함수의 점 A":"좌표를 바꿔 보세요",flipped?"(0, 1)":"( ?, ? )","inverse")+'</div>';
+  }else if(at===1){
+    const y=logPairs.find(p=>p[0]===candidate)[1],Y=v=>154-36*v;
+    let b="";
+    for(let n=0;n<=3;n++){b+=line(48,Y(n),432,Y(n),"#d5dfec",1,"4 5")+txt(29,Y(n)+5,n,"#52657b",12);}
+    b+=line(130,Y(0),130,Y(3))+line(350,Y(0),350,Y(3));
+    b+=line(130,Y(1),350,Y(1),"#087f76",2,"6 5")+dot(130,Y(1),"#087f76")+dot(350,Y(y));
+    b+=txt(130,185,"A · 높이 1","#087f76")+txt(350,185,"후보 B · 높이 "+y,"#365bd6");
+    art=svg(b);
+  }else if(at===2){
+    const output=3**inverse;
+    art='<div class="tiles">'+tile("역함수 입력 x",inverse)+'<span class="arrow">→</span>'+tile("g(x)=3ˣ",output,"inverse")+'</div><p class="muted">역함수 위의 좌표는 ('+inverse+', '+output+')입니다.</p>';
+  }else if(at===3||at===4){
+    const vertical=at===4,lo=vertical?1:0,hi=vertical?27:3;
+    const pos=v=>vertical?168-(v-lo)/(hi-lo)*138:44+(v-lo)/(hi-lo)*390;
+    let b=vertical?line(152,pos(lo),152,pos(hi)):line(pos(lo),105,pos(hi),105);
+    const ticks=vertical?[1,5,10,15,20,25,27]:[0,1,2,3];
+    for(const n of ticks){const p=pos(n);b+=vertical?line(145,p,159,p)+txt(132,p+5,n,"#52657b",13,"end"):line(p,98,p,112,105,"#52657b",1)+txt(p,132,n,"#52657b",13);}
+    if(vertical){b+=line(152,pos(lo),152,pos(measure),"#365bd6",7)+dot(152,pos(lo),"#087f76")+dot(152,pos(measure));b+=txt(225,pos(lo)+5,"B · 1","#087f76",15,"start")+txt(225,42,"C · 27","#365bd6",15,"start");}
+    else{b+=line(pos(lo),105,pos(measure),105,"#365bd6",7)+dot(pos(lo),105,"#087f76")+dot(pos(measure),105);b+=txt(pos(lo),80,"A · 0","#087f76")+txt(pos(hi),80,"B · 3","#365bd6");}
+    b+=txt(vertical?320:240,vertical?110:172,"현재 길이 "+(measure-lo),"#25449d",19);
+    art=svg(b);
+  }else{
+    art=svg('<rect x="28" y="76" width="44" height="38" rx="5" fill="#087f76"/><rect x="72" y="76" width="380" height="38" rx="5" fill="#365bd6"/>'+txt(50,63,"AB 3","#087f76",13)+txt(262,100,"BC 26","#fff",17)+txt(240,152,"두 길이를 이어 붙였습니다","#52657b",15),480,180);
+  }
+  $("art").innerHTML=art;
+}
+function answerUI(){
+  const d=data[at];
+  $("answer").innerHTML='<div class="eyebrow">내가 생각한 답</div>'+(d.number?'<div class="answer"><input id="numAnswer" inputmode="decimal" aria-label="숫자 답" placeholder="숫자 입력"></div>':'<div class="choices">'+d.choices.map(v=>'<button data-choice="'+v+'" aria-pressed="false">'+v+'</button>').join("")+'</div>')+'<div class="actions"><button class="primary" id="check">답 확인</button></div>';
+  $("check").onclick=check;
+  if(d.number)$("numAnswer").addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+  else $("answer").querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{
+    choice=b.dataset.choice;$("answer").querySelectorAll("[data-choice]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  });
+}
+function check(){
+  if(passed)return;
+  const d=data[at],value=d.number?$("numAnswer").value.trim():choice;
+  const ok=d.number?value!==""&&Number(value)===Number(d.answer):value===d.answer;
+  $("feedback").className="feedback"+(ok?"":" warn");
+  if(!value){$("feedback").textContent="답을 입력하거나 선택해 주세요.";return;}
+  if(!ok){$("feedback").textContent="조금 더 살펴보세요. "+d.hint[Math.min(hints,1)];hints++;return;}
+  passed=true;answers[at]=true;unlocked=Math.max(unlocked,Math.min(at+1,data.length-1));
+  $("feedback").textContent="맞았습니다. "+d.why;
+  $("next").hidden=false;$("next").textContent=at===data.length-1?"처음부터":"다음 질문";
+  $("check").disabled=true;nav();
+}
+function render(){
+  passed=false;choice="";hints=0;flipped=false;candidate=1;inverse=1;measure=at===4?1:0;
+  const d=data[at];$("stepNo").textContent="질문 "+(at+1)+" / "+data.length;
+  $("progress").style.width=(at/data.length*100)+"%";$("question").textContent=d.q;$("instruction").textContent=d.i;
+  $("controls").innerHTML=tools();$("feedback").textContent="";$("next").hidden=true;$("prev").disabled=at===0;
+  paint();answerUI();nav();
+  bindControls();
+}
+function bindControls(){
+  $("controls").querySelectorAll("[data-action],[data-pick]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.action==="flip")flipped=!flipped;
+    else if(at===1)candidate=Number(b.dataset.pick);else inverse=Number(b.dataset.pick);
+    $("controls").innerHTML=tools();paint();bindControls();
+  });
+  if($("ruler"))$("ruler").oninput=e=>{measure=Number(e.target.value);paint();};
+}
+function go(i){at=i;render();$("question").scrollIntoView({block:"nearest",behavior:"smooth"});}
+$("steps").onclick=e=>{const b=e.target.closest("[data-step]");if(b&&!b.disabled&&Number(b.dataset.step)<=unlocked)go(Number(b.dataset.step));};
+$("prev").onclick=()=>{if(at>0)go(at-1);};
+$("next").onclick=()=>{if(at<data.length-1)go(at+1);else reset();};
+$("hint").onclick=()=>{const d=data[at];$("feedback").className="feedback warn";$("feedback").textContent="힌트 · "+d.hint[Math.min(hints++,d.hint.length-1)];};
+function reset(){answers.fill(false);unlocked=0;go(0);}
+$("reset").onclick=reset;
+function graph(){
+  const X=x=>45+(x+2)/6*380,Y=y=>270-(y+2)/32*240;
+  let b="";
+  for(let y=0;y<=30;y+=5)b+=line(X(-2),Y(y),X(4),Y(y),"#dbe4ef",1)+txt(35,Y(y)+4,y,"#52657b",11,"end");
+  b+=line(X(-2),Y(0),X(4),Y(0))+line(X(0),Y(-2),X(0),Y(30));
+  for(let x=-2;x<=4;x++)b+=txt(X(x),291,x,"#52657b",11);
+  const curve=(fn,a,z,color)=>{let p=[];for(let n=0;n<=180;n++){let x=a+(z-a)*n/180,y=fn(x);if(y>=-2&&y<=30)p.push(X(x)+","+Y(y));}return '<polyline points="'+p.join(" ")+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round"/>';};
+  b+=curve(x=>3**x,-2,Math.log(30)/Math.log(3),"#087f76")+curve(x=>Math.log(x)/Math.log(3),.12,4,"#365bd6");
+  b+=line(X(0),Y(1),X(3),Y(1),"#8654bf",3,"5 4")+line(X(3),Y(1),X(3),Y(27),"#8654bf",3,"5 4");
+  for(const [x,y,l,dx,dy] of [[0,1,"A", -12,-12],[3,1,"B",10,14],[3,27,"C",11,0]])b+=dot(X(x),Y(y),"#8654bf",5)+txt(X(x)+dx,Y(y)+dy,l,"#633aa4",15);
+  b+=txt(170,35,"초록 · g(x)=3ˣ","#087f76",13)+txt(305,55,"파랑 · log₃x","#365bd6",13);
+  $("graphArt").innerHTML=svg(b,460,310);
+}
+render();graph();
+</script>
+</body>
+</html>
