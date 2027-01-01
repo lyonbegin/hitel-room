@@ -73,3 +73,10 @@
 - 응답 번호, status_code, request_cnt, match_cnt 대조. 계속/휴업/폐업/미등록 또는 삭제 구분. 번호 뒷자리만 표시. 소유권 인증·신고·사업장 상태 자동 변경 아님.
 - 공식 명세: https://www.data.go.kr/data/15081808/openapi.do 및 https://infuser.odcloud.kr/api/stages/28493/api-docs
 - 단위시험은 가상 응답에 대한 검증이며 공급자 계정 실호출은 미실행.
+
+### 고용24 공개 공고 확인
+- 공식 채용정보 목록 GET /cm/openApi/call/wk/callOpenApiSvcInfo210L01.do, authKey, callTp=L, returnType=XML, busino, startPage, display=20.
+- 구인 업무 화면에서 조회하고 XML의 사업자번호와 선택 구인인증번호를 대조. 번호 불일치·누락 행 제외, 정확한 페이지의 결과만 표시. 미확인 결과를 미게시나 불승인으로 해석하지 않음.
+- XML DTD/외부 엔티티 거부, 응답 크기 제한, HTTPS 고정, 리디렉션·재시도 금지. 번호·키·결과를 저장하거나 AI에게 보내지 않음.
+- 공식 명세 https://www.work24.go.kr/cm/e/a/0110/selectOpenApiSvcInfo.do?fullApiSvcId=000000000000000000000000000000
+- 공개 구인신청 쓰기 API를 해당 공개 문서에서 확인하지 못했으므로 등록·승인 자동화로 표기하지 않음. 단위시험 가상 XML이며 실제 기업 인증키 호출 미실시.

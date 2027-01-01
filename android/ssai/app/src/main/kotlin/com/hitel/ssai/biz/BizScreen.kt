@@ -119,6 +119,7 @@ import kotlinx.coroutines.launch
         if("campaign_status" in task.allowed_tools||"conversion_check" in task.allowed_tools)BizNaverStatsPanel(adData,!busy){adData=it;save(snapshot())}
         if("campaign_apply" in task.allowed_tools||"campaign_prepare" in task.allowed_tools)BizNaverAdOpsPanel(record.id,profiles.firstOrNull{it.id==businessRef},database,!busy)
     }
+    if(task.domain=="구인")BizWork24Panel(!busy)
     if(BizHiring.enabled(task))BizHiringPanel(task,hireData,!busy,{hireData=it},{save(snapshot())})
     BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}
     Section("업무 절차")
