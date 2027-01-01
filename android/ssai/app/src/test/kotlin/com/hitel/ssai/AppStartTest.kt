@@ -350,6 +350,16 @@ val f=Fake(listOf(home));var reads=0;var back=0
         StartGuide(f,table("알바천국").copy(pkg=p),me=sure).run()
         assertEquals(1,peeks);assertEquals(listOf("482913"),f.typed)
     }
+    @Test fun `the small questions of a form and the button beside the code`(){
+        val own="010-1234-5678"
+        assertEquals("취소",StartTalk.answer(screen("x",n("회원가입을 다음에 진행하시겠습니까?"),n("취소",tap=true),n("확인",tap=true)),own)!!.label)
+        val send=screen("x",n("010-1234-5678로 인증하시겠습니까?"),n("취소",tap=true),n("확인",tap=true))
+        assertEquals("확인",StartTalk.answer(send,own)!!.label);assertNull(StartTalk.answer(send,"010-9999-0000"))
+        assertNull(StartTalk.answer(screen("x",n("결제하시겠습니까?"),n("취소",tap=true),n("확인",tap=true)),own))
+        val form=screen("x",n("482913",edit=true,filled=true,hint="인증번호"),n("확인",tap=true),n("가입하기",tap=true))
+        assertEquals("확인",StartTalk.codeDone(form,"482913")!!.label)
+        assertNull(StartTalk.codeDone(screen("x",n("482913",edit=true,filled=true),n("가입하기",tap=true)),"482913"))
+    }
     private val naver="com.nhn.android.search"
     private fun idPage(id:String,vararg more:UiNode)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("아이디를 입력해 주세요"),n("아이디(추천)"),n(id,edit=true,filled=id.isNotEmpty()),n("5~20자의 영문 소문자, 숫자와 특수기호(_),(-)만 사용 가능합니다."),*more,n("다음",tap=true))
     private fun login(filled:Boolean)=screen(naver,n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("로그인",tap=true),n("다음",tap=true))

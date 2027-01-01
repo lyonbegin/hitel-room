@@ -483,6 +483,24 @@ object StartTalk {
     private val shut=words("닫기( ?버튼)?|close( button)?")
     private val refuse=words("안 ?받고 나가기|(혜택 ?)?받지 ?않(기|을게요)|관심 ?없(음|어요)|괜찮아요|no,? thanks")
     /** The button that closes an advertisement: only where the same window also offers not to show it again. */
+    private val leaving=Regex("다음에 ?(진행|하)|(가입|인증|작성|입력).{0,14}(취소|중단|그만)|나가시겠|종료하시겠")
+    private val stay=Regex("취소|아니[오요]|계속( ?(하기|진행))?")
+    private val yes=Regex("확인|예|네|인증( ?하기)?")
+    /** A small question of the app that needs no asking: whether to give up the form (no), or to send the code to the owner's own number (yes). */
+    fun answer(s:Screen,phone:String):UiNode? {
+        if(s.nodes.any{it.edit}||s.nodes.count{it.label.isNotBlank()}>7)return null
+        val text=s.nodes.filter{!it.tap}.joinToString(" "){it.label}
+        fun button(r:Regex)=s.nodes.firstOrNull{it.tap&&r.matches(it.head.trim())}
+        if(leaving.containsMatchIn(text))return button(stay)
+        val own=phone.filter(Char::isDigit)
+        return if(own.length>=10&&"인증하시겠" in text&&own in text.filter(Char::isDigit))button(yes) else null
+    }
+    private val check=Regex("(인증 ?번호 ?)?확인|인증( ?(하기|확인|완료))?")
+    /** The button that belongs to the box the code was put into. */
+    fun codeDone(s:Screen,code:String):UiNode? {
+        val i=s.nodes.indexOfFirst{it.edit&&it.label.filter(Char::isDigit)==code}
+        return if(i<0)null else s.nodes.drop(i+1).take(3).takeWhile{!it.edit}.firstOrNull{it.tap&&check.matches(it.head.trim())}
+    }
     fun advert(s:Screen):UiNode? {
         // A window laid over the app by its message service: the button to close is the one inside it.
         val over=s.nodes.indexOfFirst{Regex("in_?app_?message",RegexOption.IGNORE_CASE).containsMatchIn(it.id)}
@@ -645,7 +663,11 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 trail+=if(ok)"인증번호 넣음" else "인증번호 못 넣음"
                 stage.pause(500)
                 stage.tell(if(ok)t("$from 온 인증번호를 넣었어요.","I filled in the code that came.") else t("인증번호는 "+digits.toList().joinToString(" ")+"예요. 직접 넣어 주세요.","The code is "+digits.toList().joinToString(" ")+". Please type it."),if(ok)null else to[0])
-                if(ok)stage.settle(300,500,1800) else stage.pause(9000);return true
+                if(ok){
+                    stage.settle(300,500,1800)
+                    // Without this the number does not count, however right it is.
+                    if(auto&&to.size==1)StartTalk.codeDone(stage.screen(),digits)?.let{b->trail+="인증번호 확인 누름";press(b);stage.settle(500,700,3000)}
+                } else stage.pause(9000);return true
             }
         }
         if(stage.code()==null&&StartTalk.codeBoxes(s,6).isNotEmpty()&&stage.sealed(table.app)){
@@ -946,6 +968,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             }
             // A screen that is still being drawn is not judged yet.
             if(now-since<700){stage.pause(250);continue}
+            val form0=StartTalk.shape(s)
             val ad=if(s.app==table.pkg)StartTalk.advert(s) else null
             if(ad!=null&&(pressed["광고"]?:0)<6){
                 pressed["광고"]=(pressed["광고"]?:0)+1;trail+="광고 닫기";step="광고";frame=null
@@ -954,6 +977,9 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 if((':' !in ad.id)==(pressed["광고"]!!%2==1))stage.touch(ad) else stage.tap(ad)
                 acted=stage.now();stage.pause(1000);continue
             }
+            if(auto&&s.app==table.pkg&&now-since>700&&(pressed["물음 $form0"]?:0)<3)StartTalk.answer(s,me?.phone.orEmpty())?.let{b->
+                pressed["물음 $form0"]=(pressed["물음 $form0"]?:0)+1;trail+="물음에 ‘"+b.head.take(8)+"’";step="";frame=null
+                stage.tell(t("‘"+b.head+"’을(를) 누를게요.","I will press “"+b.head+"”."),b);beat(700);press(b);acted=stage.now();stage.settle(400,600,3000);changed=stage.now();continue}
             if(auto&&joining()&&now-since>700)StartTalk.welcome(s)?.takeIf{welcomed<3}?.let{b->
                 welcomed++;trail+="가입 완료 화면";step="";frame=null
                 stage.tell(t("가입이 됐어요. ‘"+b.head.take(20)+"’을(를) 누르고 확인할게요.","You have joined. I will press “"+b.head.take(20)+"” and check."),b);beat(900);press(b);acted=stage.now();stage.settle(600,800,5000);changed=stage.now();continue}
