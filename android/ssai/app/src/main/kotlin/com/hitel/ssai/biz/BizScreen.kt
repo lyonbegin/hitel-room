@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
     DisposableEffect(database){onDispose{database.close()}}
     var error by remember{mutableStateOf("")}
     var records by remember{mutableStateOf(runCatching{database.all()}.getOrElse{error="업무 기록을 열 수 없습니다.";emptyList()})}
+    var profiles by remember{mutableStateOf(runCatching{database.businesses()}.getOrElse{error="사업장 정보를 열 수 없습니다.";emptyList()})}
+    var businessSelected by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableStateOf("")}
     var query by rememberSaveable{mutableStateOf("")}
     var selected by rememberSaveable{mutableStateOf("")}
@@ -32,7 +34,7 @@ import kotlinx.coroutines.launch
     Page("비즈",nav){
         if(error.isNotBlank())Hint(error)
         if(record!=null){
-            key(record.id){BizCaseScreen(catalog,record,save={next->
+            key(record.id){BizCaseScreen(catalog,record,database,profiles,save={next->
                 runCatching{database.save(next)}.onSuccess{saved->records=listOf(saved)+records.filter{it.id!=saved.id};error=""}
                     .onFailure{error="저장하지 못했습니다. 기기 저장 상태를 확인해 주세요."}
             },close={selected=""},remove={
@@ -42,6 +44,9 @@ import kotlinx.coroutines.launch
         }else{
             Label("사업 운영",24f,800)
             Hint("고객 응대 크루와 별도로 사업주님의 서류와 운영 업무를 준비합니다.")
+            BizBusinessPanel(profiles,businessSelected,{businessSelected=it},{p->
+                runCatching{database.saveBusiness(p)}.onSuccess{profiles=listOf(it)+profiles.filter{old->old.id!=it.id};businessSelected=it.id;error=""}.onFailure{error="사업장을 저장하지 못했습니다."}
+            },{id->runCatching{database.removeBusiness(id)}.onSuccess{if(it){profiles=profiles.filter{p->p.id!=id};if(businessSelected==id)businessSelected="";error=""}else error="연결된 업무가 있어 삭제할 수 없습니다."}.onFailure{error="삭제하지 못했습니다."}})
             if(records.isNotEmpty()){
                 Section("진행 중인 업무")
                 records.take(20).forEach{item->RowItem(item.title,catalog.task(item.taskId).domain+" · 작성 중"){selected=item.id}}
@@ -58,18 +63,22 @@ import kotlinx.coroutines.launch
             if(found.isEmpty())Hint("다른 검색어를 입력해 주세요.")
             else found.forEach{task->
                 RowItem(task.name,task.domain+" · "+task.variant){
-                    runCatching{database.create(task)}.onSuccess{created->records=listOf(created)+records;selected=created.id;error=""}
+                    runCatching{database.create(task,businessSelected.takeIf{id->profiles.any{it.id==id}})}.onSuccess{created->records=listOf(created)+records;selected=created.id;error=""}
                         .onFailure{error="업무를 생성하지 못했습니다."}
                 }
             }
         }
     }
 }
-@Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,save:(BizRecord)->Unit,close:()->Unit,remove:()->Unit){
+@Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,database:BizDatabase,profiles:List<BizBusiness>,save:(BizRecord)->Unit,close:()->Unit,remove:()->Unit){
     val context=LocalContext.current
     val task=catalog.task(record.taskId)
     val scope=rememberCoroutineScope()
     var values by remember(record.id){mutableStateOf(record.values)}
+    var businessRef by remember(record.id){mutableStateOf(record.businessRef.orEmpty())}
+    var deadlines by remember(record.id){mutableStateOf(record.deadlines.orEmpty())}
+    var evidence by remember(record.id){mutableStateOf(runCatching{database.evidence(record.id)}.getOrDefault(emptyList()))}
+    var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
     var draft by remember(record.id){mutableStateOf(record.draft)}
     var question by rememberSaveable(record.id){mutableStateOf("")}
@@ -79,7 +88,7 @@ import kotlinx.coroutines.launch
     var notice by remember{mutableStateOf("")}
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -88,12 +97,18 @@ import kotlinx.coroutines.launch
     Label(task.name,23f,800)
     Badge("서류 준비 단계")
     Hint("외부 신고·접수·결제는 아직 연결되지 않았습니다. 아래 자료는 조사 자료이며 현행 법정 요건 확인이 필요합니다.")
+    Section("연결 사업장")
+    Pill("미지정",businessRef.isBlank()){if(!busy){businessRef="";save(snapshot())}}
+    profiles.forEach{p->Pill(p.name,p.id==businessRef){if(!busy){businessRef=p.id;save(snapshot())}}}
     Section("준비할 자료")
     task.inputs.forEach{field->
         Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
     }
     Primary("기기 안에 기록 저장",!busy){save(snapshot())}
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
+    BizEvidencePanel(database,record.id,!busy){evidence=it}
+    if(BizSafety.enabled(task))BizSafetyPanel(task,record.id,safetyData,evidence,!busy,{safetyData=it},{save(snapshot())})
+    BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}
     Section("업무 절차")
     Hint(task.workflow)
     Section("작성할 서류")
@@ -105,11 +120,11 @@ import kotlinx.coroutines.launch
     Input("모델",model,{if(!busy)model=it.take(80)})
     Input("AI에게 요청",question,{question=it.take(3000)},multi=true,placeholder="준비 자료를 확인하고 서류 초안을 작성해 주세요.")
     Primary(if(busy)"AI 처리 중…" else "AI에게 요청",!busy&&question.isNotBlank()){confirmSend=true}
-    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 일반 자료와 이번 요청, 이전 대화 및 로컬 금액표 집계 결과를 API에 보낼 수 있습니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
+    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 일반 자료, 이전 대화, 선택 사업장의 기본정보, 증빙 종류·크기 및 확인한 일정 날짜, 금액표·현장기록 집계 결과를 API에 보낼 수 있습니다. 첨부 원문은 전송하지 않습니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
         val current=snapshot();val sent=question;val chosen=model
         busy=true;notice=""
         scope.launch{
-            try{val answer=BizResponses(context).ask(task,current,catalog,sent,chosen);history=(history+BizTurn("user",sent)+BizTurn("assistant",answer)).takeLast(12);save(snapshot());question=""}
+            try{val answer=BizResponses(context).ask(task,current,catalog,sent,chosen,BizContext(profiles.firstOrNull{it.id==current.businessRef},database.evidence(current.id)));history=(history+BizTurn("user",sent)+BizTurn("assistant",answer)).takeLast(12);save(snapshot());question=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){notice=e.message?.takeIf{it.startsWith("AI 요청 실패")||it.contains("연결 설정")||it.contains("모델 이름")}?: "AI 응답을 받지 못했습니다. 연결을 확인해 주세요."}
             finally{busy=false}
@@ -132,7 +147,7 @@ import kotlinx.coroutines.launch
     if(task.source_refs.isNotBlank())Hint("조사 근거 ID: "+task.source_refs)
     var showTools by remember{mutableStateOf(false)}
     Secondary(if(showTools)"도구 목록 닫기" else "AI 도구 확인",!busy){showTools=!showTools}
-    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)))"준비/내부 처리" else "미연동"))}
+    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)) && (n !in BizSafety.handlers || BizSafety.supports(task,n)))"준비/내부 처리" else "미연동"))}
     Secondary("업무 기록 삭제",!busy){confirmRemove=true}
-    if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록과 초안을 삭제합니다.",{confirmRemove=false},remove)
+    if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록, 첨부파일과 초안을 삭제합니다.",{confirmRemove=false},remove)
 }
