@@ -27,7 +27,8 @@ internal data class BizTask(
 internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
-    val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null
+    val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null,
+    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
@@ -50,14 +51,24 @@ internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObje
     }
 }
 
-/** Local business records only; no customer crew or underlying action-agent tables are changed. */
-internal class BizDatabase(context:Context):SQLiteOpenHelper(context.applicationContext,"ssai_biz_v1.db",null,1) {
+/** Local business records only; the existing customer crew tables are not changed. */
+internal class BizDatabase(context:Context):SQLiteOpenHelper(context.applicationContext,"ssai_biz_v1.db",null,2) {
     private val gson=Gson()
+    override fun onConfigure(db:SQLiteDatabase){super.onConfigure(db);db.setForeignKeyConstraintsEnabled(true)}
+    private fun addV2(db:SQLiteDatabase){
+        db.execSQL("CREATE TABLE businesses (id TEXT PRIMARY KEY, encrypted_record TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE evidence (id TEXT PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE, encrypted_meta TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX evidence_case ON evidence(case_id)")
+        db.execSQL("CREATE TABLE evidence_chunks (evidence_id TEXT NOT NULL REFERENCES evidence(id) ON DELETE CASCADE, seq INTEGER NOT NULL, ciphertext BLOB NOT NULL, PRIMARY KEY(evidence_id,seq))")
+    }
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE cases (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, encrypted_record TEXT NOT NULL, updated INTEGER NOT NULL)")
         db.execSQL("CREATE INDEX cases_updated ON cases(updated)")
+        addV2(db)
     }
-    override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int) { error("Biz migration required") }
+    override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int) {
+        require(oldVersion==1&&newVersion==2);addV2(db)
+    }
     fun save(record:BizRecord):BizRecord {
         val saved=record.copy(updated=System.currentTimeMillis())
         val values=ContentValues().apply{
@@ -65,13 +76,76 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
             put("encrypted_record",BizCipher.encrypt(gson.toJson(saved),saved.id))
             put("updated",saved.updated)
         }
-        check(writableDatabase.insertWithOnConflict("cases",null,values,SQLiteDatabase.CONFLICT_REPLACE)!=-1L)
+        val db=writableDatabase;db.beginTransaction()
+        try {
+            // REPLACE deletes the row and would cascade-delete attachments.
+            if(db.update("cases",values,"id=?",arrayOf(saved.id))==0)check(db.insertOrThrow("cases",null,values)!=-1L)
+            db.setTransactionSuccessful()
+        }finally{db.endTransaction()}
         return saved
     }
-    fun create(task:BizTask)=save(BizRecord(UUID.randomUUID().toString(),task.id,task.name))
+    fun create(task:BizTask,businessRef:String?=null)=save(BizRecord(UUID.randomUUID().toString(),task.id,task.name,businessRef=businessRef))
     fun all():List<BizRecord> = readableDatabase.query("cases",arrayOf("id","encrypted_record"),null,null,null,null,"updated DESC").use{c->
         buildList{while(c.moveToNext())add(gson.fromJson(BizCipher.decrypt(c.getString(1),c.getString(0)),BizRecord::class.java))}
     }
+    fun saveBusiness(profile:BizBusiness):BizBusiness{
+        require(profile.name.isNotBlank()&&profile.fields().values.all{it.length<=200})
+        val v=ContentValues().apply{put("id",profile.id);put("encrypted_record",BizCipher.encrypt(gson.toJson(profile),"business:"+profile.id))}
+        check(writableDatabase.insertWithOnConflict("businesses",null,v,SQLiteDatabase.CONFLICT_REPLACE)!=-1L)
+        return profile
+    }
+    fun businesses():List<BizBusiness> = readableDatabase.query("businesses",arrayOf("id","encrypted_record"),null,null,null,null,null).use{c->
+        buildList{while(c.moveToNext())add(gson.fromJson(BizCipher.decrypt(c.getString(1),"business:"+c.getString(0)),BizBusiness::class.java))}
+    }
+    fun removeBusiness(id:String):Boolean{
+        val db=writableDatabase;db.beginTransaction()
+        try {
+            if(all().any{it.businessRef==id})return false
+            val removed=db.delete("businesses","id=?",arrayOf(id))==1;db.setTransactionSuccessful();return removed
+        }finally{db.endTransaction()}
+    }
+    fun evidence(caseId:String):List<BizEvidence> = readableDatabase.query("evidence",arrayOf("id","encrypted_meta"),"case_id=?",arrayOf(caseId),null,null,null).use{c->
+        buildList{while(c.moveToNext())add(gson.fromJson(BizCipher.decrypt(c.getString(1),"evidence:"+caseId+":"+c.getString(0)),BizEvidence::class.java))}
+    }
+    fun addEvidence(caseId:String,label:String,kind:String,input:java.io.InputStream):BizEvidence{
+        require(label.isNotBlank()&&label.length<=160&&kind in BizCommon.kinds)
+        val db=writableDatabase;db.beginTransaction()
+        try {
+            require(evidence(caseId).size<5){"업무당 첨부파일은 5개까지 허용합니다."}
+            val id=UUID.randomUUID().toString()
+            val record=ContentValues().apply{put("id",id);put("case_id",caseId);put("encrypted_meta","")}
+            db.insertOrThrow("evidence",null,record)
+            val digest=java.security.MessageDigest.getInstance("SHA-256")
+            var total=0L;var seq=0;val buffer=ByteArray(128*1024)
+            while(true){
+                val n=input.read(buffer);if(n<0)break;if(n==0)continue
+                total+=n;require(total<=8L*1024*1024){"파일은 8MiB 이하만 첨부할 수 있습니다."}
+                val plain=buffer.copyOf(n);digest.update(plain)
+                val row=ContentValues().apply{put("evidence_id",id);put("seq",seq);put("ciphertext",BizCipher.encryptBytes(plain,"chunk:$caseId:$id:$seq"))}
+                db.insertOrThrow("evidence_chunks",null,row);seq++
+            }
+            require(total>0){"빈 파일은 첨부할 수 없습니다."}
+            val meta=BizEvidence(id,caseId,label,kind,total,digest.digest().joinToString(""){"%02x".format(it)})
+            val v=ContentValues().apply{put("encrypted_meta",BizCipher.encrypt(gson.toJson(meta),"evidence:$caseId:$id"))}
+            check(db.update("evidence",v,"id=? AND case_id=?",arrayOf(id,caseId))==1)
+            db.setTransactionSuccessful();return meta
+        }finally{db.endTransaction()}
+    }
+    fun readEvidence(caseId:String,id:String):ByteArray {
+        val db=readableDatabase;db.beginTransaction()
+        try {
+            val meta=evidence(caseId).firstOrNull{it.id==id}?:error("현재 업무에 속하지 않은 첨부파일")
+            val out=java.io.ByteArrayOutputStream();var next=0
+            db.query("evidence_chunks",arrayOf("seq","ciphertext"),"evidence_id=?",arrayOf(id),null,null,"seq ASC").use{c->
+                while(c.moveToNext()){check(c.getInt(0)==next);val bytes=BizCipher.decryptBytes(c.getBlob(1),"chunk:$caseId:$id:$next")
+                    check(out.size()+bytes.size<=8*1024*1024);out.write(bytes);next++}
+            }
+            val bytes=out.toByteArray();check(bytes.size.toLong()==meta.size)
+            check(java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}==meta.sha256)
+            db.setTransactionSuccessful();return bytes
+        }finally{db.endTransaction()}
+    }
+    fun removeEvidence(caseId:String,id:String)=writableDatabase.delete("evidence","id=? AND case_id=?",arrayOf(id,caseId))
     fun remove(id:String)=writableDatabase.delete("cases","id=?",arrayOf(id))
 }
 private object BizCipher {
@@ -84,25 +158,26 @@ private object BizCipher {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
         }.generateKey()
     }
-    fun encrypt(text:String,id:String):String{
+    fun encrypt(text:String,id:String):String=Base64.encodeToString(encryptBytes(text.toByteArray(Charsets.UTF_8),id),Base64.NO_WRAP)
+    fun encryptBytes(bytes:ByteArray,id:String):ByteArray{
         val c=Cipher.getInstance("AES/GCM/NoPadding").apply{init(Cipher.ENCRYPT_MODE,key());updateAAD(id.toByteArray(Charsets.UTF_8))}
-        return Base64.encodeToString(c.iv+c.doFinal(text.toByteArray(Charsets.UTF_8)),Base64.NO_WRAP)
+        return c.iv+c.doFinal(bytes)
     }
-    fun decrypt(text:String,id:String):String{
-        val bytes=Base64.decode(text,Base64.NO_WRAP)
+    fun decrypt(text:String,id:String):String=decryptBytes(Base64.decode(text,Base64.NO_WRAP),id).toString(Charsets.UTF_8)
+    fun decryptBytes(bytes:ByteArray,id:String):ByteArray{
         require(bytes.size>12)
         val c=Cipher.getInstance("AES/GCM/NoPadding").apply{
             init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(0,12)));updateAAD(id.toByteArray(Charsets.UTF_8))
         }
-        return c.doFinal(bytes.copyOfRange(12,bytes.size)).toString(Charsets.UTF_8)
+        return c.doFinal(bytes.copyOfRange(12,bytes.size))
     }
 }
 
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
-    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")+BizNumbers.handlers
+    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
-        task.allowed_tools.filter{it in implemented && (it !in BizNumbers.handlers || BizNumbers.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
+        task.allowed_tools.filter{it in implemented && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
     fun missing(task:BizTask,record:BizRecord)=task.inputs.filter{record.values[it].isNullOrBlank()}
     fun draft(task:BizTask,record:BizRecord):String=buildString{
@@ -115,7 +190,7 @@ internal object BizTools {
         appendLine("종결에 필요한 증빙: "+task.closure_evidence)
         appendLine("최신 규칙과 실제 제출 권한 확인 필요. 외부 실행 없음.")
     }
-    fun invoke(task:BizTask,record:BizRecord,name:String,args:JsonObject,catalog:BizCatalog):JsonObject{
+    fun invoke(task:BizTask,record:BizRecord,name:String,args:JsonObject,catalog:BizCatalog,context:BizContext=BizContext()):JsonObject{
         fun result(status:String,message:String,data:Any?=null)=Gson().toJsonTree(mapOf(
             "status" to status,"case_ref" to record.id,"message" to message,"data" to data,
             "external_status" to "not_applicable","live_execution" to false)).asJsonObject
@@ -134,6 +209,14 @@ internal object BizTools {
             if(!valid)return result("blocked","인자 유형 불일치")
         }
         if(args.has("case_ref") && args.get("case_ref").asString!=record.id)return result("blocked","다른 업무 접근 금지")
+        if(name in BizSafety.handlers){
+            val (status,message,data)=BizSafety.invoke(task,record,name,args,context)
+            return result(status,message,data)
+        }
+        if(name in BizCommon.handlers){
+            val (status,message,data)=BizCommon.invoke(record,name,args,context)
+            return result(status,message,data)
+        }
         if(name in BizNumbers.handlers){
             val (status,message,data)=BizNumbers.invoke(task,record,name,args)
             return result(status,message,data)
