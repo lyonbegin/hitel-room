@@ -10,7 +10,7 @@ import com.hitel.ssai.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
-@Composable internal fun BizKoshaMsdsPanel(enabled:Boolean){
+@Composable internal fun BizKoshaMsdsPanel(enabled:Boolean,onSelect:(BizMsdsEntry)->Unit={}){
     val scope=rememberCoroutineScope()
     var cas by remember{mutableStateOf("")}
     var key by remember{mutableStateOf("")}
@@ -35,7 +35,7 @@ import kotlinx.coroutines.CancellationException
     if(busy)Hint("공식 데이터 조회 중")
     result?.let{r->
         Hint("공단 전체 검색 결과 "+r.total+"건 / 첫 페이지에서 CAS가 일치한 자료 "+r.entries.size+"건. 미조회가 물질 없음 또는 안전함을 의미하지 않습니다.")
-        r.entries.forEach{entry->CardBlock{Label(entry.name,15f,650);Hint("CAS "+entry.cas+" / 공단 ID "+entry.chemId+" / 갱신일 "+entry.updated)}}
+        r.entries.forEach{entry->CardBlock{Label(entry.name,15f,650);Hint("CAS "+entry.cas+" / 공단 ID "+entry.chemId+" / 갱신일 "+entry.updated);Secondary("참고자료 연결",enabled&&!busy){onSelect(entry)}}}
     }
     if(notice.isNotBlank())Hint(notice)
 }

@@ -8,7 +8,7 @@ import com.hitel.ssai.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
-@Composable internal fun BizSafetyPdfPanel(database:BizDatabase,caseId:String,evidence:List<BizEvidence>,enabled:Boolean){
+@Composable internal fun BizSafetyPdfPanel(database:BizDatabase,caseId:String,evidence:List<BizEvidence>,enabled:Boolean,onCompared:(String,String,BizPdfTextDiff)->Unit={_,_,_->}){
     val ctx=LocalContext.current;val scope=rememberCoroutineScope()
     var oldId by remember(caseId){mutableStateOf("")}
     var newId by remember(caseId){mutableStateOf("")}
@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
     Primary("PDF 텍스트 변경 검출",enabled&&!busy&&oldId!=newId&&rows.any{it.id==oldId}&&rows.any{it.id==newId}){
         val a=oldId;val b=newId;busy=true;notice="";result=null
         scope.launch{
-            try{result=BizSafetyPdf.compareEvidence(ctx,database,caseId,a,b)}
+            try{val compared=BizSafetyPdf.compareEvidence(ctx,database,caseId,a,b);result=compared;onCompared(a,b,compared)}
             catch(e:CancellationException){throw e}
             catch(e:Exception){notice="PDF 텍스트 추출 또는 대조 실패. 스캔본·암호화·형식·크기를 확인하십시오."}
             finally{busy=false}

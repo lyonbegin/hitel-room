@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
     var adData by remember(record.id){mutableStateOf(record.adData?:BizAdData())}
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
+    var msdsData by remember(record.id){mutableStateOf(record.msdsData?:BizMsdsCaseData())}
     var storeData by remember(record.id){mutableStateOf(record.storeData?:BizStoreData())}
     var settlementData by remember(record.id){mutableStateOf(record.settlementData?:BizSettlementData())}
     var safetyRecords by remember(record.id){mutableStateOf(record.safetyRecords?:BizSafetyRecordsData())}
@@ -99,7 +100,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -125,8 +126,13 @@ import kotlinx.coroutines.launch
     if(BizTimeline.enabled(task))BizTimelinePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),timelineData,busy,{timelineData=it},{save(snapshot())})
     BizEvidenceBundlePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),database,!busy)
     BizEdiFilePanel(task.id,!busy)
-    if("msds_index" in task.allowed_tools)BizKoshaMsdsPanel(!busy)
-    if("msds_compare" in task.allowed_tools)BizSafetyPdfPanel(database,record.id,evidence,!busy)
+    if("msds_index" in task.allowed_tools){
+        BizKoshaMsdsPanel(!busy){entry->msdsData=msdsData.copy(index=msdsData.index.copy(cas=entry.cas,publicEntry=entry,confirmed=false));save(snapshot())}
+        BizMsdsIndexPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),msdsData.index,busy,{msdsData=msdsData.copy(index=it)},{save(snapshot())})
+    }
+    if("msds_compare" in task.allowed_tools)BizSafetyPdfPanel(database,record.id,evidence,!busy){a,b,d->
+        runCatching{BizMsdsTools.recordDiff(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),a,b,d)}.onSuccess{msdsData=msdsData.copy(diff=it);save(snapshot())}
+    }
     if(BizSafetyRecords.enabled(task))BizSafetyRecordsPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),safetyRecords,busy,{safetyRecords=it},{save(snapshot())})
     if(BizSafety.enabled(task))BizSafetyPanel(task,record.id,safetyData,evidence,!busy,{safetyData=it},{save(snapshot())})
     if(BizStoreAudit.enabled(task))BizStoreAuditPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),storeData,busy,{storeData=it},{save(snapshot())})
