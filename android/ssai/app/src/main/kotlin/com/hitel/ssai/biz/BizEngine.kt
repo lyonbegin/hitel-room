@@ -28,7 +28,7 @@ internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
     val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null,
-    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null
+    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
@@ -175,9 +175,9 @@ private object BizCipher {
 
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
-    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers
+    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
-        task.allowed_tools.filter{it in implemented && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
+        task.allowed_tools.filter{it in implemented && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
     fun missing(task:BizTask,record:BizRecord)=task.inputs.filter{record.values[it].isNullOrBlank()}
     fun draft(task:BizTask,record:BizRecord):String=buildString{
@@ -203,12 +203,17 @@ internal object BizTools {
             val valid=when(type){
                 "string"->v.isJsonPrimitive&&v.asJsonPrimitive.isString&&v.asString.length<=8192
                 "integer"->v.isJsonPrimitive&&v.asJsonPrimitive.isNumber&&runCatching{v.asBigDecimal.intValueExact() in 1..100000}.getOrDefault(false)
+                "number"->v.isJsonPrimitive&&v.asJsonPrimitive.isNumber&&runCatching{v.asBigDecimal.signum()>=0&&v.asBigDecimal<=java.math.BigDecimal("999999999999")}.getOrDefault(false)
                 "array"->v.isJsonArray&&v.asJsonArray.size()<=100&&v.asJsonArray.all{it.isJsonPrimitive&&it.asJsonPrimitive.isString&&it.asString.length<=8192}
                 else->false
             }
             if(!valid)return result("blocked","인자 유형 불일치")
         }
         if(args.has("case_ref") && args.get("case_ref").asString!=record.id)return result("blocked","다른 업무 접근 금지")
+        if(name in BizAds.handlers){
+            val (status,message,data)=BizAds.invoke(task,record,name,args)
+            return result(status,message,data)
+        }
         if(name in BizSafety.handlers){
             val (status,message,data)=BizSafety.invoke(task,record,name,args,context)
             return result(status,message,data)
