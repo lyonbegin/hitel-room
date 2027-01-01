@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
     val task=catalog.task(record.taskId)
     val scope=rememberCoroutineScope()
     var values by remember(record.id){mutableStateOf(record.values)}
+    var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
     var draft by remember(record.id){mutableStateOf(record.draft)}
     var question by rememberSaveable(record.id){mutableStateOf("")}
     var history by remember(record.id){mutableStateOf(record.history.orEmpty())}
@@ -78,7 +79,7 @@ import kotlinx.coroutines.launch
     var notice by remember{mutableStateOf("")}
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -92,18 +93,19 @@ import kotlinx.coroutines.launch
         Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
     }
     Primary("기기 안에 기록 저장",!busy){save(snapshot())}
+    if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
     Section("업무 절차")
     Hint(task.workflow)
     Section("작성할 서류")
     Hint(task.output)
     Section("AI에게 맡기기")
-    Hint("아래 요청과 입력한 자료, 이전 대화 최대 12개 메시지가 OpenAI API로 전송됩니다. 주민번호, 계좌번호, 고객·근로자 개인정보, 비밀키는 입력하지 마세요.")
+    Hint("아래 요청과 입력한 자료, 이전 대화 최대 12개 메시지가 OpenAI API로 전송됩니다. 로컬 금액표는 집계 결과만 전달될 수 있습니다. 주민번호, 계좌번호, 고객·근로자 개인정보, 비밀키는 입력하지 마세요.")
     history.takeLast(12).forEach{turn->CardBlock{Label(if(turn.role=="user")"나" else "AI",13f,650);SelectionContainer{Text(turn.text)}}}
     if(history.isNotEmpty())Secondary("대화 기록 지우기",!busy){history=emptyList();save(snapshot())}
     Input("모델",model,{if(!busy)model=it.take(80)})
     Input("AI에게 요청",question,{question=it.take(3000)},multi=true,placeholder="준비 자료를 확인하고 서류 초안을 작성해 주세요.")
     Primary(if(busy)"AI 처리 중…" else "AI에게 요청",!busy&&question.isNotBlank()){confirmSend=true}
-    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 자료와 이번 요청, 이전 대화를 API에 보냅니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
+    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 일반 자료와 이번 요청, 이전 대화 및 로컬 금액표 집계 결과를 API에 보낼 수 있습니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
         val current=snapshot();val sent=question;val chosen=model
         busy=true;notice=""
         scope.launch{
@@ -130,7 +132,7 @@ import kotlinx.coroutines.launch
     if(task.source_refs.isNotBlank())Hint("조사 근거 ID: "+task.source_refs)
     var showTools by remember{mutableStateOf(false)}
     Secondary(if(showTools)"도구 목록 닫기" else "AI 도구 확인",!busy){showTools=!showTools}
-    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented)"준비 단계" else "미연동"))}
+    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)))"준비/내부 처리" else "미연동"))}
     Secondary("업무 기록 삭제",!busy){confirmRemove=true}
     if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록과 초안을 삭제합니다.",{confirmRemove=false},remove)
 }
