@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
     var adData by remember(record.id){mutableStateOf(record.adData?:BizAdData())}
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
+    var hireStatusData by remember(record.id){mutableStateOf(record.hireStatusData)}
     var safetyLabelData by remember(record.id){mutableStateOf(record.safetyLabelData?:BizSafetyLabelData())}
     var adAccessData by remember(record.id){mutableStateOf(record.adAccessData)}
     var calendarSlots by remember(record.id){mutableStateOf(record.calendarSlots?:BizCalendarSlotsData())}
@@ -104,7 +105,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData,hireStatusData=hireStatusData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -158,7 +159,9 @@ import kotlinx.coroutines.launch
         }
     }
     if(task.domain=="구인"&&task.id!="B110")BizWork24Panel(!busy)
-    if(task.domain=="구인"&&task.id!="B110"&&("hire_post_apply" in task.allowed_tools||"candidate_intake" in task.allowed_tools||"hire_post_prepare" in task.allowed_tools))BizDirectHirePanel(record.id,profiles.firstOrNull{it.id==businessRef},hireData,!busy)
+    if(task.domain=="구인"&&task.id!="B110"&&("hire_post_apply" in task.allowed_tools||"candidate_intake" in task.allowed_tools||"hire_post_prepare" in task.allowed_tools))key(businessRef){BizDirectHirePanel(record.id,profiles.firstOrNull{it.id==businessRef},hireData,!busy){state->
+        if("hire_post_status" in task.allowed_tools){hireStatusData=state;save(snapshot())}
+    }}
     BizHiringHandoffPanel(task,!busy)
     if(BizHiring.enabled(task))BizHiringPanel(task,hireData,!busy,{hireData=it},{save(snapshot())})
     BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}

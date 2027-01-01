@@ -36,6 +36,7 @@ internal class BizResponses(context:Context){
             profile_read의 business_ref는 선택된 사업장 ID, requested_fields는 name, industry, region, entity_kind, staff_band 중 필요한 필드만 사용합니다. evidence_ingest 및 record_link는 첨부된 ID만 사용하며 파일 원문을 읽지 못합니다. record_link link_kind=evidence. deadline_plan rule_set_ref=user_provided, event_ref는 직접 등록한 일정 ID를 사용합니다.
             선택 사업장 참조: ${localContext.profile?.id.orEmpty()}; 첨부 참조(종류): ${Gson().toJson(localContext.evidence.filter{it.caseId==record.id}.map{mapOf("id" to it.id,"kind" to it.kind)})}; 일정 참조: ${Gson().toJson(record.deadlines.orEmpty().map{mapOf("id" to it.id,"date" to it.date)})}
             rule_resolve가 반환하는 local_research_20261231은 조사 참고자료 참조이지 현행 법령 검증 결과가 아닙니다. document_validate는 document_ref=case_ref, rule_set_ref=local_research_20261231로 저장된 내부 문서를 점검합니다. case_close는 result_refs=[case_ref]를 사용해 종결 준비조건만 확인하며 실제 종결 저장은 하지 못합니다.
+            hire_post_status: post_ref=case_ref. 현재 사업장 자체 채용 서버에서 조회·게시·마감 확인된 10분 이내 상태 및 지원서 집계 건수만 조회합니다. 이름·연락처·지원서 내용 및 다른 채용 매체의 상태는 반환하지 않습니다.
             safety_label: source_refs=[사용자 연결 원문 첨부 ID], rule_set_ref=local_research_20261231, label_kind=task_id. 사용자 원문 전사 기록만 확인하며 법정 표지 또는 현장 부착용 문서를 인증하지 않습니다.
             ad_access_prepare: channel_id=naver_searchad, permission_scopes=[campaign_read]. 사용자 직접 입력 인증으로 캠페인 목록을 실제 조회한 10분 이내의 성공 기록만 확인합니다. 계정 소유권·쓰기·집행 권한은 검증하지 않습니다.
             appointment_slots: calendar_ref=device_calendar, period=사용자가 조회한 YYYY-MM-DD. 10분 이내 기기에서 직접 조회한 빈 시간 후보만 반환하며 예약 가능한 기관 또는 상대방 시간으로 해석하지 않습니다.
