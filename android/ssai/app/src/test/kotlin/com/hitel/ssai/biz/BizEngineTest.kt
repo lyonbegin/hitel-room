@@ -57,4 +57,16 @@ class BizEngineTest{
         assertTrue(result.get("data").asString.contains("채용 인원: 2"))
         assertEquals("blocked",BizTools.invoke(t,r,"hire_post_apply",args,c).get("status").asString)
     }
+    @Test fun localLedgerToolReturnsAggregatesOnly(){
+        val c=catalog();val t=c.task("B001")
+        val d=BizLocalData("2027-01",BizNumbers.taxHeader+"\nSECRET_ID\t2027-01-01\t매출\t1000\t100")
+        val r=BizRecord("case-a",t.id,t.name,localData=d)
+        val args=JsonParser.parseString("""{"case_ref":"case-a","source_refs":["case-a"],"period":"2027-01"}""").asJsonObject
+        val result=BizTools.invoke(t,r,"tax_import",args,c)
+        assertEquals("needs_review",result.get("status").asString)
+        assertEquals(1100L,result.getAsJsonObject("data").get("sales_gross").asLong)
+        assertFalse(result.toString().contains("SECRET_ID"))
+        args.addProperty("case_ref","case-b")
+        assertEquals("blocked",BizTools.invoke(t,r,"tax_import",args,c).get("status").asString)
+    }
 }
