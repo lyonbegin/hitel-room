@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
                     .onFailure{error="저장하지 못했습니다. 기기 저장 상태를 확인해 주세요."}
             },close={selected=""},remove={
                 runCatching{database.remove(record.id)}.onSuccess{records=records.filter{it.id!=record.id};selected="";error=""}
-                    .onFailure{error="삭제에 실패했습니다."}
+                    .onFailure{error="삭제하지 못했습니다. 미확인 외부 실행 기록이 남아 있다면 먼저 대사해 주세요."}
             })}
         }else{
             Label("사업 운영",24f,800)
@@ -100,7 +100,7 @@ import kotlinx.coroutines.launch
     Secondary("업무 목록",enabled=!busy){save(snapshot());close()}
     Label(task.name,23f,800)
     Badge("서류 준비 단계")
-    Hint("외부 신고·접수·결제는 아직 연결되지 않았습니다. 아래 자료는 조사 자료이며 현행 법정 요건 확인이 필요합니다.")
+    Hint("세무·행정 신고 및 결제는 아직 연결되지 않았습니다. 일부 광고 업무는 별도의 실제 API 작업 화면을 제공합니다. 아래 자료는 조사 자료이며 현행 법정 요건 확인이 필요합니다.")
     Section("연결 사업장")
     Pill("미지정",businessRef.isBlank()){if(!busy){businessRef="";save(snapshot())}}
     profiles.forEach{p->Pill(p.name,p.id==businessRef){if(!busy){businessRef=p.id;save(snapshot())}}}
@@ -114,7 +114,10 @@ import kotlinx.coroutines.launch
     BizEvidencePanel(database,record.id,!busy){evidence=it}
     if(BizSafety.enabled(task))BizSafetyPanel(task,record.id,safetyData,evidence,!busy,{safetyData=it},{save(snapshot())})
     if(BizAds.enabled(task))BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})
-    if(task.domain=="광고")BizNaverSearchAdsPanel(!busy)
+    if(task.domain=="광고"){
+        BizNaverSearchAdsPanel(!busy)
+        if("campaign_apply" in task.allowed_tools||"campaign_prepare" in task.allowed_tools)BizNaverAdOpsPanel(record.id,profiles.firstOrNull{it.id==businessRef},database,!busy)
+    }
     if(BizHiring.enabled(task))BizHiringPanel(task,hireData,!busy,{hireData=it},{save(snapshot())})
     BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}
     Section("업무 절차")

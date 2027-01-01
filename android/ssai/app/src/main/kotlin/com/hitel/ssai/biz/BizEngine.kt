@@ -52,7 +52,7 @@ internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObje
 }
 
 /** Local business records only; the existing customer crew tables are not changed. */
-internal class BizDatabase(context:Context):SQLiteOpenHelper(context.applicationContext,"ssai_biz_v1.db",null,2) {
+internal class BizDatabase(context:Context):SQLiteOpenHelper(context.applicationContext,"ssai_biz_v1.db",null,3) {
     private val gson=Gson()
     override fun onConfigure(db:SQLiteDatabase){super.onConfigure(db);db.setForeignKeyConstraintsEnabled(true)}
     private fun addV2(db:SQLiteDatabase){
@@ -61,13 +61,17 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
         db.execSQL("CREATE INDEX evidence_case ON evidence(case_id)")
         db.execSQL("CREATE TABLE evidence_chunks (evidence_id TEXT NOT NULL REFERENCES evidence(id) ON DELETE CASCADE, seq INTEGER NOT NULL, ciphertext BLOB NOT NULL, PRIMARY KEY(evidence_id,seq))")
     }
+    private fun addV3(db:SQLiteDatabase){
+        db.execSQL("CREATE TABLE external_actions (id TEXT PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE, encrypted_record TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX external_actions_case ON external_actions(case_id)")
+    }
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE cases (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, encrypted_record TEXT NOT NULL, updated INTEGER NOT NULL)")
         db.execSQL("CREATE INDEX cases_updated ON cases(updated)")
-        addV2(db)
+        addV2(db);addV3(db)
     }
     override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int) {
-        require(oldVersion==1&&newVersion==2);addV2(db)
+        require(oldVersion in 1..2&&newVersion==3);if(oldVersion<2)addV2(db);addV3(db)
     }
     fun save(record:BizRecord):BizRecord {
         val saved=record.copy(updated=System.currentTimeMillis())
@@ -78,6 +82,7 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
         }
         val db=writableDatabase;db.beginTransaction()
         try {
+            require(externalActions(saved.id).none{it.status in listOf("pending","uncertain")&&it.businessRef!=saved.businessRef}){"미확인 외부 작업의 사업장을 변경할 수 없습니다."}
             // REPLACE deletes the row and would cascade-delete attachments.
             if(db.update("cases",values,"id=?",arrayOf(saved.id))==0)check(db.insertOrThrow("cases",null,values)!=-1L)
             db.setTransactionSuccessful()
@@ -146,7 +151,40 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
         }finally{db.endTransaction()}
     }
     fun removeEvidence(caseId:String,id:String)=writableDatabase.delete("evidence","id=? AND case_id=?",arrayOf(id,caseId))
-    fun remove(id:String)=writableDatabase.delete("cases","id=?",arrayOf(id))
+    fun externalActions(caseId:String):List<BizExternalAction> = readableDatabase.query("external_actions",arrayOf("id","encrypted_record"),"case_id=?",arrayOf(caseId),null,null,null).use{c->
+        buildList{while(c.moveToNext())add(gson.fromJson(BizCipher.decrypt(c.getString(1),"external:$caseId:"+c.getString(0)),BizExternalAction::class.java))}.sortedByDescending{it.createdAt}
+    }
+    fun beginExternalAction(a:BizExternalAction){
+        require(a.status=="pending"&&a.remoteId.isBlank())
+        val db=writableDatabase;db.beginTransaction()
+        try{
+            val linked=db.query("cases",arrayOf("encrypted_record"),"id=?",arrayOf(a.caseId),null,null,null).use{c->
+                if(c.moveToFirst())gson.fromJson(BizCipher.decrypt(c.getString(0),a.caseId),BizRecord::class.java).businessRef else null
+            }
+            require(a.businessRef.isNotBlank()&&linked==a.businessRef){"저장된 업무와 사업장 연결이 일치하지 않습니다."}
+            val existing=externalActions(a.caseId)
+            require(existing.none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
+            require(existing.none{it.account==a.account&&it.campaign==a.campaign&&it.name==a.name&&it.status in listOf("verified_locked","matched_locked")}){"이미 확인한 그룹입니다."}
+            val v=ContentValues().apply{put("id",a.id);put("case_id",a.caseId);put("encrypted_record",BizCipher.encrypt(gson.toJson(a),"external:${a.caseId}:${a.id}"))}
+            db.insertOrThrow("external_actions",null,v);db.setTransactionSuccessful()
+        }finally{db.endTransaction()}
+    }
+    fun finishExternalAction(a:BizExternalAction,outcome:BizNaverOutcome):BizExternalAction{
+        require(outcome.state in listOf("not_sent","uncertain","verified_locked","matched_locked"))
+        val db=writableDatabase;db.beginTransaction()
+        try{
+            val before=externalActions(a.caseId).singleOrNull{it.id==a.id}?:error("실행 기록 없음")
+            require(before==a&&before.status in listOf("pending","uncertain"))
+            val next=before.copy(status=outcome.state,remoteId=outcome.remoteId,note=outcome.note,updatedAt=System.currentTimeMillis())
+            val v=ContentValues().apply{put("encrypted_record",BizCipher.encrypt(gson.toJson(next),"external:${a.caseId}:${a.id}"))}
+            check(db.update("external_actions",v,"id=? AND case_id=?",arrayOf(a.id,a.caseId))==1)
+            db.setTransactionSuccessful();return next
+        }finally{db.endTransaction()}
+    }
+    fun remove(id:String):Int{
+        require(externalActions(id).none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
+        return writableDatabase.delete("cases","id=?",arrayOf(id))
+    }
 }
 private object BizCipher {
     private const val alias="ssai.biz.local.aes.v1"

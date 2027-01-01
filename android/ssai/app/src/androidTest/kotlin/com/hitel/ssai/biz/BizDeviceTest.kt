@@ -37,7 +37,7 @@ class BizDeviceTest{
         val q=store.saveBusiness(BizBusiness(name="테스트 사업장 B"))
         val a=store.create(task,p.id);val b=store.create(task,q.id)
         try{
-            assertEquals(2,store.readableDatabase.version)
+            assertEquals(3,store.readableDatabase.version)
             assertFalse(store.removeBusiness(p.id))
             val bytes=ByteArray(2200000){(it%251).toByte()}
             val e=store.addEvidence(a.id,"sample.bin","증빙",bytes.inputStream())
@@ -52,5 +52,28 @@ class BizDeviceTest{
             assertTrue(store.evidence(a.id).isEmpty())
             assertTrue(store.removeBusiness(p.id))
         }finally{store.remove(a.id);store.remove(b.id);store.removeBusiness(p.id);store.removeBusiness(q.id);store.close()}
+    }
+    @Test fun externalJournalPersistsAndBlocksAmbiguousRetry(){
+        val c=compose.activity
+        val task=BizCatalog.read(c).tasks.first{it.domain=="광고"}
+        val store=BizDatabase(c)
+        val profile=store.saveBusiness(BizBusiness(name="외부 실행 시험 사업장"))
+        val a=store.create(task,profile.id)
+        val action=BizExternalAction("action-test",a.id,profile.id,"1234","campaign","template","pc","mobile","test-group")
+        try{
+            store.beginExternalAction(action)
+            assertEquals(action,store.externalActions(a.id).single())
+            assertTrue(runCatching{store.beginExternalAction(action.copy(id="duplicate"))}.isFailure)
+            assertTrue(runCatching{store.remove(a.id)}.isFailure)
+            val uncertain=store.finishExternalAction(action,BizNaverOutcome("uncertain"))
+            assertEquals("uncertain",store.externalActions(a.id).single().status)
+            val done=store.finishExternalAction(uncertain,BizNaverOutcome("matched_locked","grp1"))
+            assertEquals("matched_locked",done.status)
+            assertEquals("grp1",store.externalActions(a.id).single().remoteId)
+        }finally{
+            val pending=store.externalActions(a.id).firstOrNull{it.status in listOf("pending","uncertain")}
+            if(pending!=null)store.finishExternalAction(pending,BizNaverOutcome("not_sent"))
+            store.remove(a.id);store.removeBusiness(profile.id);store.close()
+        }
     }
 }
