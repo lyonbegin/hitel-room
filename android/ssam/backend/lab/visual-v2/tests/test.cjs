@@ -57,3 +57,7 @@ test('API parses actual SSE shape across chunks, usage and error',async()=>{
  assert.equal(received.messages[0].content,'contract');assert.equal(result.usage.completion_tokens,123);assert.equal(result.lesson.title,circle.title);assert.equal(result.bytes,new TextEncoder().encode(raw).length);
  await assert.rejects(api.generate({prompt:'x',question:'q',fetchImpl:async()=>new Response('bad',{status:500})}),/500/);
 });
+
+test('exact school mathematics answers including radical and units',()=>{
+ near(C.mathNumber('6√3'),6*Math.sqrt(3));near(C.mathNumber('12√3/5'),12*Math.sqrt(3)/5);near(C.mathNumber('6sqrt(3) cm²'),6*Math.sqrt(3));near(C.mathNumber('1/2'),.5);assert.ok(Number.isNaN(C.mathNumber('1/0')));assert.ok(!Number.isFinite(C.mathNumber('0x10')));assert.ok(C.correct({type:'number',value:'areaABC'},'6√3',C.makeContext(circle,C.initial(circle))));
+});
