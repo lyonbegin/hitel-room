@@ -30,6 +30,13 @@ async function main(){
     const page=await browser.newPage({viewport:{width:1200,height:900}}), errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto("http://127.0.0.1:"+server.address().port+"/structured.html");
+    await page.getByRole("heading",{name:"지금 살펴볼 질문"}).waitFor();
+    assert.match(await page.locator("#lessonLabel").innerText(),/미리 만든 예제/);
+    assert.equal(calls,0);
+    await page.selectOption("#example","1");
+    await page.getByLabel("끼인각").waitFor({state:"hidden"});
+    assert.match(await page.locator("#lesson").innerText(),/입력을 0으로/);
+    await page.selectOption("#example","0");
     await page.getByRole("button",{name:"AI 없이 예제 체험"}).click();
     await page.getByRole("button",{name:"AC에 내린 높이 보기"}).click();
     await page.getByLabel("끼인각").press("Home");
@@ -57,6 +64,7 @@ async function main(){
     assert.deepEqual(errors,[]);
     await page.setViewportSize({width:390,height:844});
     assert.ok(await page.locator("body").evaluate(x=>x.scrollWidth<=window.innerWidth));
+    assert.ok(await page.getByRole("button",{name:"현재 문제로 AI 수업 만들기"}).isVisible());
     console.log("UI smoke passed: offline interaction, answer, A/B SSE, judge, mobile layout");
   }finally{if(browser)await browser.close();server.close();}
 }
