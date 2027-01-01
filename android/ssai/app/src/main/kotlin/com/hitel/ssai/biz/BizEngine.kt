@@ -28,7 +28,7 @@ internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
     val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null,
-    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null,val formInputs:Map<String,String>?=null,val receipts:List<BizReceipt>?=null,val vatData:BizVatData?=null
+    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null,val formInputs:Map<String,String>?=null,val receipts:List<BizReceipt>?=null,val vatData:BizVatData?=null,val reconcileData:BizReconcileData?=null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
@@ -221,7 +221,7 @@ private object BizCipher {
 
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
-    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare","approval_request")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers+BizReceiptTools.handlers+BizVat.handlers
+    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare","approval_request")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers+BizReceiptTools.handlers+BizVat.handlers+BizReconciliation.handlers
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
         task.allowed_tools.filter{it in implemented && (it !in BizVat.handlers || BizVat.supports(task)) && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it)) && (it !in BizHiring.handlers || BizHiring.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
@@ -260,6 +260,10 @@ internal object BizTools {
         if(args.has("case_ref") && args.get("case_ref").asString!=record.id)return result("blocked","다른 업무 접근 금지")
         if(name=="review_gate"||name=="approval_request"){
             val (status,message,data)=BizReview.invoke(record,name,args,context)
+            return result(status,message,data)
+        }
+        if(name in BizReconciliation.handlers){
+            val (status,message,data)=BizReconciliation.invoke(task,record,name,args)
             return result(status,message,data)
         }
         if(name in BizVat.handlers){
