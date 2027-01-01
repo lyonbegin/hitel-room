@@ -61,3 +61,9 @@ test('API parses actual SSE shape across chunks, usage and error',async()=>{
 test('exact school mathematics answers including radical and units',()=>{
  near(C.mathNumber('6√3'),6*Math.sqrt(3));near(C.mathNumber('12√3/5'),12*Math.sqrt(3)/5);near(C.mathNumber('6sqrt(3) cm²'),6*Math.sqrt(3));near(C.mathNumber('1/2'),.5);assert.ok(Number.isNaN(C.mathNumber('1/0')));assert.ok(!Number.isFinite(C.mathNumber('0x10')));assert.ok(C.correct({type:'number',value:'areaABC'},'6√3',C.makeContext(circle,C.initial(circle))));
 });
+
+test('angle follows textbook vertex-in-middle notation (BAC = 60°) in expression and diagram',()=>{
+ const l=structuredClone(quad);l.points={A:['xy',0,0],B:['xy',6,0],C:['polar','A',4,'phi']};l.vars={phi:{initial:60,min:30,max:90}};l.metrics={angleBAC:['angle','B','A','C']};l.objects={angleA:{type:'angle',p:['B','A','C'],measure:true}};l.original={show:['angleA'],set:{phi:60}};
+ const ctx=C.makeContext(l,{phi:60});near(ctx.num('angleBAC'),60);
+ const svg=new E('svg');R.draw(svg,l,ctx,l.original.show);let walk=n=>[n.textContent,...n.children.flatMap(c=>c instanceof E?walk(c):[])];assert.ok(walk(svg).includes('60°'));near(C.makeContext(l,{phi:90}).num('angleBAC'),90);
+});
