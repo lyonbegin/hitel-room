@@ -172,6 +172,7 @@ import kotlinx.coroutines.launch
     Hint("종결 증빙: "+task.closure_evidence)
     Hint("공식 처리 경로 후보: "+task.path)
     if(task.source_refs.isNotBlank())Hint("조사 근거 ID: "+task.source_refs)
+    BizReferencePanel(task.id)
     var showTools by remember{mutableStateOf(false)}
     Secondary(if(showTools)"도구 목록 닫기" else "AI 도구 확인",!busy){showTools=!showTools}
     if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)) && (n !in BizSafety.handlers || BizSafety.supports(task,n)) && (n !in BizAds.handlers || BizAds.supports(task,n)) && (n !in BizHiring.handlers || BizHiring.supports(task,n)))"준비/내부 처리" else "미연동"))}
