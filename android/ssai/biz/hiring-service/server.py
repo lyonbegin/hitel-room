@@ -66,11 +66,13 @@ class Recruitment:
               nonce TEXT NOT NULL UNIQUE, cipher BLOB NOT NULL, received INTEGER NOT NULL,
               expires INTEGER NOT NULL, consent_version TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS app_job ON applications(job_id, received, id);
+            CREATE TABLE IF NOT EXISTS reviews(app_id TEXT PRIMARY KEY REFERENCES applications(id) ON DELETE CASCADE, cipher BLOB NOT NULL, version INTEGER NOT NULL);
             """)
     def db(self):
         c = sqlite3.connect(self.path, timeout=10)
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
+        c.execute("PRAGMA secure_delete=ON")
         return c
     def purge(self):
         with self.db() as c:
@@ -166,10 +168,43 @@ class Recruitment:
         self.purge()
         with self.db() as c:
             total = c.execute("SELECT count(*) FROM applications WHERE job_id=?", (job_id,)).fetchone()[0]
-            rows = c.execute("SELECT * FROM applications WHERE job_id=? ORDER BY received DESC,id LIMIT 50 OFFSET ?", (job_id, offset)).fetchall()
+            rows = c.execute("SELECT a.*,r.cipher AS review_cipher,r.version AS review_version FROM applications a LEFT JOIN reviews r ON r.app_id=a.id WHERE a.job_id=? ORDER BY a.received DESC,a.id LIMIT 50 OFFSET ?", (job_id, offset)).fetchall()
         return {"job_id": job_id, "case_ref": case, "total": total, "offset": offset,
                 "applications": [{"id": r["id"], **json.loads(self.box.decrypt(r["cipher"])),
-                                  "received": r["received"], "expires": r["expires"], "consent_version": r["consent_version"]} for r in rows]}
+                                  "received": r["received"], "expires": r["expires"], "consent_version": r["consent_version"],
+                                  "review": self.review_obj(r["review_cipher"],r["review_version"])} for r in rows]}
+    def review_obj(self, cipher, version):
+        if cipher is None:
+            return {"status": "received", "interview_at": "", "version": 0}
+        return {**json.loads(self.box.decrypt(cipher)), "version": version}
+
+    def review(self, job_id, case, app_id, data):
+        self.job(job_id, case)
+        ident(app_id)
+        if not isinstance(data, dict) or set(data) != {"status", "interview_at", "version"}:
+            raise Problem(400, "invalid_review")
+        status, interview, version = data["status"], data["interview_at"], data["version"]
+        if status not in ("received", "review", "interview", "hired", "closed") or not isinstance(interview,str) or type(version) is not int or version < 0:
+            raise Problem(400, "invalid_review")
+        if status == "interview":
+            try:
+                when = dt.datetime.strptime(interview,"%Y-%m-%dT%H:%M")
+                if when.strftime("%Y-%m-%dT%H:%M") != interview:
+                    raise ValueError
+            except ValueError:
+                raise Problem(400, "invalid_interview_time")
+        elif interview:
+            raise Problem(400,"unexpected_interview_time")
+        with self.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row = c.execute("SELECT a.id,r.version FROM applications a LEFT JOIN reviews r ON r.app_id=a.id WHERE a.job_id=? AND a.id=? AND a.expires>?",(job_id,app_id,now())).fetchone()
+            if not row:
+                raise Problem(404,"application_not_found")
+            if (row["version"] or 0) != version:
+                raise Problem(409,"review_version_changed")
+            blob=self.box.encrypt(json.dumps({"status":status,"interview_at":interview}).encode())
+            c.execute("INSERT INTO reviews VALUES (?,?,?) ON CONFLICT(app_id) DO UPDATE SET cipher=excluded.cipher,version=excluded.version",(app_id,blob,version+1))
+            return {"job_id":job_id,"case_ref":case,"id":app_id,"review":self.review_obj(blob,version+1)}
     def delete(self, job_id, case, app_id):
         self.job(job_id, case)
         with self.db() as c:
@@ -242,6 +277,8 @@ def make_handler(service):
                 return self.reply(200, service.close(p[2], query("case_ref")))
             if len(p) == 4 and p[3] == "applications" and self.command == "GET":
                 return self.reply(200, service.applications(p[2], query("case_ref"), int(query("offset") or "0")))
+            if len(p) == 6 and p[3] == "applications" and p[5] == "review" and self.command == "PUT":
+                return self.reply(200, service.review(p[2],query("case_ref"),p[4],json.loads(self.body("application/json"))))
             if len(p) == 5 and p[3] == "applications" and self.command == "DELETE":
                 return self.reply(200, service.delete(p[2], query("case_ref"), p[4]))
             raise Problem(404, "not_found")
@@ -249,6 +286,7 @@ def make_handler(service):
             self.handle_request()
         do_POST = do_GET
         do_DELETE = do_GET
+        do_PUT = do_GET
         def handle_request(self):
             try:
                 self.dispatch()

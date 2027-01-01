@@ -25,6 +25,9 @@ Dockerfile 빌드, HTTPS 프록시, 지속 볼륨을 설정하십시오.
 - POST /jobs/{id}/apply: 동의, 일회성 서명 양식 및 중복 대사
 - GET /v1/jobs/{id}/applications?case_ref=...&offset=0: 관리자만 50건씩 조회
 - POST /v1/jobs/{id}/close?case_ref=...: 신규 접수 마감
-- DELETE /v1/jobs/{id}/applications/{app_id}?case_ref=...: 개인정보 삭제
+- PUT /v1/jobs/{id}/applications/{app_id}/review?case_ref=...: 사업주가 직접 선택한 진행 상태와 면접 일시(KST) 저장, 버전 충돌 검사. 평가·선발 자동화 및 지원자 연락 없음.
+- DELETE /v1/jobs/{id}/applications/{app_id}?case_ref=...: 개인정보와 진행 상태 삭제
 
 관리자 API는 Bearer token 필수. 실제 외부 배포·운영 계정 등록은 처리하지 않았습니다. 앱 화면의 실제 게시/마감/삭제는 명시적 사용자 확인을 요구합니다. AI 도구가 지원자를 평가·선발하거나 개인정보를 읽지 않습니다.
+
+진행 상태는 별도의 암호화 레코드로 저장하고 최초 버전 0부터 변경 시 증가합니다. 삭제·만료 시 연결된 상태도 삭제합니다. 서버와 Android를 같은 버전으로 업데이트하십시오. 면접 상태 저장은 지원자에게 통지한 것으로 표시하지 않습니다.

@@ -51,10 +51,20 @@ class Flow(unittest.TestCase):
         _,apps=self.call(admin+"/applications"+query);self.assertEqual(apps["total"],1)
         a=apps["applications"][0];self.assertEqual(a["email"],"test@example.test")
         with self.svc.db() as c:self.assertNotIn(b"test@example.test",c.execute("SELECT cipher FROM applications").fetchone()[0])
+        review_path=admin+"/applications/"+a["id"]+"/review"+query
+        self.assertEqual(a["review"]["version"],0)
+        review={"status":"interview","interview_at":"2027-01-10T10:30","version":0}
+        self.assertEqual(self.call(review_path,"PUT",review,False)[0],401)
+        self.assertEqual(self.call(review_path,"PUT",{**review,"interview_at":"invalid"})[0],400)
+        self.assertEqual(self.call(review_path,"PUT",review)[1]["review"]["version"],1)
+        self.assertEqual(self.call(review_path,"PUT",review)[0],409)
+        self.assertEqual(self.call(admin+"/applications"+query)[1]["applications"][0]["review"]["interview_at"],review["interview_at"])
+        self.assertEqual(self.call(path+"/apply","POST",data,False,True)[0],200)
         self.assertEqual(self.call(admin+"/close"+query,"POST")[1]["open"],False)
         self.assertEqual(self.call(path+"/apply","POST",{**data,"form":self.svc.form_token(job["id"])},False,True)[0],409)
         self.assertEqual(self.call(admin+"/applications/"+a["id"]+query,"DELETE")[0],200)
         self.assertEqual(self.call(admin+"/applications"+query)[1]["total"],0)
+        with self.svc.db() as c:self.assertEqual(c.execute("SELECT count(*) FROM reviews").fetchone()[0],0)
     def test_retention(self):
         _,j=self.call("/v1/jobs","POST",self.payload)
         self.svc.apply(j["id"],{"form":self.svc.form_token(j["id"]),"name":"Test","email":"test@example.test","experience":"","consent":"yes","website":""})
