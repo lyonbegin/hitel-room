@@ -72,12 +72,20 @@ object Village {
             w.webViewClient=object:WebViewClient(){
                 override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest)=true
                 // 그림을 그리는 쪽이 죽어도 앱은 살려 둔다. 마을은 저장본에서 다시 연다
-                override fun onRenderProcessGone(v:WebView,d:RenderProcessGoneDetail):Boolean{if(web===v){close();problem="마을 화면이 멈춰서 닫았어요. 다시 열면 저장한 곳부터 이어져요."};return true}
+                override fun onRenderProcessGone(v:WebView,d:RenderProcessGoneDetail):Boolean{if(web===v){close();again()};return true}
             }
             w.webChromeClient=object:WebChromeClient(){override fun onConsoleMessage(m:ConsoleMessage):Boolean{if(m.messageLevel()==ConsoleMessage.MessageLevel.ERROR)android.util.Log.w("SSAM","village ${m.message().take(400)} ${m.lineNumber()}");return true}}
             w.addJavascriptInterface(Bridge(life),"Ssam")
             w.loadUrl(PAGE)
         }
+    }
+    /** 화면이 죽은 때들. 5분 안에 세 번까지는 저장한 곳에서 스스로 다시 열고, 그 뒤에는 알리고 멈춘다 */
+    private val falls=ArrayDeque<Long>()
+    private fun again(){
+        val now=System.currentTimeMillis();while(falls.isNotEmpty()&&now-falls.first()>300_000)falls.removeFirst()
+        falls.addLast(now)
+        if(falls.size>3){problem="마을 화면이 멈춰서 닫았어요. 다시 열면 저장한 곳부터 이어져요.";return}
+        scope.launch{delay(1000);if(web!=null)return@launch;if(dark)alone() else turn++}
     }
     private fun run(js:String,back:((String)->Unit)?=null){web?.evaluateJavascript("try{$js}catch(e){console.error(e.stack||e);null}",back)}
 
