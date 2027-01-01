@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
     var adData by remember(record.id){mutableStateOf(record.adData?:BizAdData())}
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
+    var actionPlans by remember(record.id){mutableStateOf(record.actionPlans?:BizActionPlans())}
     var timelineData by remember(record.id){mutableStateOf(record.timelineData?:BizTimelineData())}
     var reconcileData by remember(record.id){mutableStateOf(record.reconcileData?:BizReconcileData())}
     var vatData by remember(record.id){mutableStateOf(record.vatData?:BizVatData())}
@@ -95,7 +96,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -190,6 +191,7 @@ import kotlinx.coroutines.launch
         if(record.draftReview!=null)Secondary("내부 검토 기록 취소",!busy){save(snapshot().copy(draftReview=null))}
     }
     if(notice.isNotBlank())Hint(notice)
+    if(BizActionPreparation.enabled(task))BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),actionPlans,busy,{actionPlans=it},{save(snapshot())})
     BizPortalPanel(task,!busy)
     BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     Section("확인해야 할 조건")
@@ -200,7 +202,7 @@ import kotlinx.coroutines.launch
     BizReferencePanel(task.id)
     var showTools by remember{mutableStateOf(false)}
     Secondary(if(showTools)"도구 목록 닫기" else "AI 도구 확인",!busy){showTools=!showTools}
-    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)) && (n !in BizSafety.handlers || BizSafety.supports(task,n)) && (n !in BizAds.handlers || BizAds.supports(task,n)) && (n !in BizHiring.handlers || BizHiring.supports(task,n)))"준비/내부 처리" else "미연동"))}
+    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizActionPreparation.handlers || BizActionPreparation.supports(task,n)) && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)) && (n !in BizSafety.handlers || BizSafety.supports(task,n)) && (n !in BizAds.handlers || BizAds.supports(task,n)) && (n !in BizHiring.handlers || BizHiring.supports(task,n)))"준비/내부 처리" else "미연동"))}
     Secondary("업무 기록 삭제",!busy){confirmRemove=true}
     if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록, 첨부파일과 초안을 삭제합니다.",{confirmRemove=false},remove)
 }
