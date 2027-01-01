@@ -76,7 +76,7 @@ internal object BizNaverKeywordOps {
             check(!source.request(2L*1024*1024+1));source.readUtf8()
         }
         val groups={BizNaverAdOps.rawGroups(read(BizNaverAdOps.request(a.account,license,secret,"GET",BizNaverAdOps.base))).map(BizNaverAdOps::group)}
-        val exchange:(String,JsonArray?)->List<JsonObject>={method,body->BizNaverAdOps.rawGroups(read(request(a,license,secret,method,body)))}
+        val exchange:(String,JsonArray?)->List<JsonObject> = {method,body->BizNaverAdOps.rawGroups(read(request(a,license,secret,method,body)))}
         if(write)create(a,groups,exchange) else verify(a,groups,exchange)
     }
     suspend fun create(a:BizExternalAction,license:String,secret:String)=execute(a,license,secret,true)
