@@ -8,13 +8,17 @@ import com.hitel.ssai.*
 
 internal data class BizPrepSource(val taskId:String,val inputId:String,val name:String,val mode:String,
     val provider:String,val menu:String,val url:String,val note:String,val relatedTaskIds:List<String>?=null)
+internal object BizPrepSources {
+    fun read(context:android.content.Context):List<BizPrepSource> =
+        context.assets.open("biz/preparation_sources.json").bufferedReader().use{
+            Gson().fromJson(it,Array<BizPrepSource>::class.java).toList()
+        }
+}
 @Composable internal fun BizPreparationSourcePanel(task:BizTask){
     val context=LocalContext.current;val uri=LocalUriHandler.current
     var expanded by remember(task.id){mutableStateOf(false)}
     var message by remember(task.id){mutableStateOf("")}
-    val all=remember{runCatching{context.assets.open("biz/preparation_sources.json").bufferedReader().use{
-        Gson().fromJson(it,Array<BizPrepSource>::class.java).toList()
-    }}.getOrDefault(emptyList())}
+    val all=remember{runCatching{BizPrepSources.read(context)}.getOrDefault(emptyList())}
     val items=all.filter{it.taskId==task.id}
     Section("준비자료 수집처")
     if(items.isEmpty()){Hint("준비자료 수집처 목록을 확인할 수 없습니다.");return}

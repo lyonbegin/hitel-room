@@ -28,7 +28,7 @@ internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
     val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null,
-    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null,val formInputs:Map<String,String>?=null,val receipts:List<BizReceipt>?=null,val vatData:BizVatData?=null,val reconcileData:BizReconcileData?=null,val timelineData:BizTimelineData?=null,val actionPlans:BizActionPlans?=null,val safetyRecords:BizSafetyRecordsData?=null,val settlementData:BizSettlementData?=null,val storeData:BizStoreData?=null,val msdsData:BizMsdsCaseData?=null,val dossierData:BizDossierData?=null,val calendarSlots:BizCalendarSlotsData?=null,val adAccessData:BizAdAccessData?=null,val safetyLabelData:BizSafetyLabelData?=null,val hireStatusData:BizHireStatusData?=null,val occupationalData:BizOccupationalData?=null,val translationData:BizTranslationData?=null,val mediaReviewData:BizMediaReviewData?=null,val smsStatus:BizSmsRecord?=null,val calendarCommit:BizCalendarCommitData?=null,val adExecutionStates:Map<String,Int>?=null,val paymentReconcileData:BizPaymentReconcileData?=null
+    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null,val formInputs:Map<String,String>?=null,val receipts:List<BizReceipt>?=null,val vatData:BizVatData?=null,val reconcileData:BizReconcileData?=null,val timelineData:BizTimelineData?=null,val actionPlans:BizActionPlans?=null,val safetyRecords:BizSafetyRecordsData?=null,val settlementData:BizSettlementData?=null,val storeData:BizStoreData?=null,val msdsData:BizMsdsCaseData?=null,val dossierData:BizDossierData?=null,val calendarSlots:BizCalendarSlotsData?=null,val adAccessData:BizAdAccessData?=null,val safetyLabelData:BizSafetyLabelData?=null,val hireStatusData:BizHireStatusData?=null,val occupationalData:BizOccupationalData?=null,val translationData:BizTranslationData?=null,val mediaReviewData:BizMediaReviewData?=null,val smsStatus:BizSmsRecord?=null,val calendarCommit:BizCalendarCommitData?=null,val adExecutionStates:Map<String,Int>?=null,val paymentReconcileData:BizPaymentReconcileData?=null,val collection:Map<String,BizCollectionMark>?=null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
@@ -76,6 +76,10 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
     }
     private fun hasLiveDelivery(actions:List<BizExternalAction>)=BizNaverDelivery.hasLiveDelivery(actions)
     fun save(record:BizRecord):BizRecord {
+        require(record.collection.orEmpty().size<=50&&record.collection.orEmpty().all{(id,m)->
+            id.startsWith(record.taskId+"-I")&&id.length<=20&&m.businessRef.length<=100&&m.kind in BizCollection.kinds&&
+                m.ref.length<=100&&m.note.isNotBlank()&&m.note.length<=500&&m.fingerprint.matches(Regex("[0-9a-f]{64}"))
+        }){"준비자료 확인 기록이 잘못되었습니다."}
         val saved=record.copy(updated=System.currentTimeMillis())
         val values=ContentValues().apply{
             put("id",saved.id);put("task_id",saved.taskId)

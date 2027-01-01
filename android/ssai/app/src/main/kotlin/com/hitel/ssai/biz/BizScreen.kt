@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
     Page("비즈",nav){
         if(error.isNotBlank())Hint(error)
         if(record!=null){
-            key(record.id){BizCaseScreen(catalog,record,database,profiles,save={next->
+            key(record.id){BizCaseScreen(catalog,record,database,profiles,records,save={next->
                 runCatching{database.save(next)}.onSuccess{saved->records=listOf(saved)+records.filter{it.id!=saved.id};error=""}
                     .onFailure{error="저장하지 못했습니다. 기기 저장 상태를 확인해 주세요."}.isSuccess
             },close={selected=""},remove={
@@ -114,7 +114,7 @@ import kotlinx.coroutines.launch
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,database:BizDatabase,profiles:List<BizBusiness>,save:(BizRecord)->Boolean,close:()->Unit,remove:()->Unit){
+@Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,database:BizDatabase,profiles:List<BizBusiness>,records:List<BizRecord>,save:(BizRecord)->Boolean,close:()->Unit,remove:()->Unit){
     val context=LocalContext.current
     val task=catalog.task(record.taskId)
     val scope=rememberCoroutineScope()
@@ -183,6 +183,7 @@ import kotlinx.coroutines.launch
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
     BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
+    BizCollectionPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
     if("media_review" in task.allowed_tools)BizMediaReviewPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),mediaReviewData,model,database,busy,{mediaReviewData=it},{save(snapshot())})
     if("safety_translate" in task.allowed_tools)BizSafetyTranslatePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),translationData,model,busy,{translationData=it},{save(snapshot())})
     if(BizOccupationalRecords.enabled(task))BizOccupationalPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),occupationalData,busy,{occupationalData=it},{save(snapshot())})
@@ -289,7 +290,10 @@ import kotlinx.coroutines.launch
         BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),actionPlans,busy,{actionPlans=it},{save(snapshot())})
         if("payment_execute" in task.allowed_tools)BizPaymentReconcilePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),paymentReconcileData,busy,{paymentReconcileData=it},{save(snapshot())})
     }
-    Column(Modifier.bringIntoViewRequester(portalRequester)){BizPortalPanel(task,!busy)}
+    Column(Modifier.bringIntoViewRequester(portalRequester)){
+        BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy)
+        BizPortalPanel(task,!busy)
+    }
     BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     Section("확인해야 할 조건")
     Hint(task.guard)
