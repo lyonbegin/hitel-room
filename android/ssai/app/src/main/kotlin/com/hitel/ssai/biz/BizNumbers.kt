@@ -18,7 +18,7 @@ internal object BizNumbers {
     private const val maxWon=1000000000000L
     fun mode(task:BizTask):String?=when {
         task.id=="B038"&&"insurance_reconcile" in task.allowed_tools -> "insurance"
-        "tax_import" in task.allowed_tools || "tax_ledger" in task.allowed_tools -> "tax"
+        "tax_import" in task.allowed_tools || "tax_ledger" in task.allowed_tools || (task.id=="B013"&&"tax_reconcile" in task.allowed_tools) -> "tax"
         "payroll_compute" in task.allowed_tools || "payroll_docs" in task.allowed_tools || "payroll_reconcile" in task.allowed_tools -> "payroll"
         else -> null
     }
@@ -197,3 +197,4 @@ internal object BizNumbers {
         }catch(e:IllegalArgumentException){needs(e.message?:"표 형식을 확인해 주세요.")}
     }
 }
+

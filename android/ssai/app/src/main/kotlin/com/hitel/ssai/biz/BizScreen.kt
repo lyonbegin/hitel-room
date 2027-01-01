@@ -147,6 +147,7 @@ import kotlinx.coroutines.launch
     var actionPlans by remember(record.id){mutableStateOf(record.actionPlans?:BizActionPlans())}
     var timelineData by remember(record.id){mutableStateOf(record.timelineData?:BizTimelineData())}
     var reconcileData by remember(record.id){mutableStateOf(record.reconcileData?:BizReconcileData())}
+    var applicantData by remember(record.id){mutableStateOf(record.applicantData?:BizApplicantData())}
     var nationalTaxData by remember(record.id){mutableStateOf(record.nationalTaxData?:BizNationalTaxData())}
     var vatData by remember(record.id){mutableStateOf(record.vatData?:BizVatData())}
     var draft by remember(record.id){mutableStateOf(record.draft)}
@@ -164,7 +165,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,nationalTaxData=nationalTaxData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData,hireStatusData=hireStatusData,occupationalData=occupationalData,translationData=translationData,mediaReviewData=mediaReviewData,paymentReconcileData=paymentReconcileData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,nationalTaxData=nationalTaxData,applicantData=applicantData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData,hireStatusData=hireStatusData,occupationalData=occupationalData,translationData=translationData,mediaReviewData=mediaReviewData,paymentReconcileData=paymentReconcileData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -188,6 +189,7 @@ import kotlinx.coroutines.launch
     if(BizNationalTax.supports(task,"tax_compute"))BizNationalTaxPanel(task,nationalTaxData,businessRef,!busy,{nationalTaxData=it},{save(snapshot())})
     if(BizVat.supports(task))BizVatPanel(vatData,!busy,{vatData=it},{save(snapshot())})
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
+    if(task.id=="B110")BizApplicantPanel(applicantData,!busy,{applicantData=it},{save(snapshot())},{draft=it;save(snapshot())})
     if(BizWorkerRecords.columns(task.id).isNotEmpty())BizWorkerRecordsPanel(task,profiles.firstOrNull{it.id==businessRef},record.workerTable,!busy){table->save(snapshot().copy(workerTable=table))}
     BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
