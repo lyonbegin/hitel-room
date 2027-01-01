@@ -64,7 +64,11 @@ import kotlinx.coroutines.launch
                 }.onFailure{error=it.message?:"사업장 자료를 저장하지 못했습니다."}.isSuccess
             }
             when(section){
-                "기관 연결"->BizProviderPanel()
+                "기관 연결"->{
+                    if(profile==null)Hint("기관 자료 연결은 사업장을 먼저 선택하십시오.")
+                    else key(profile.id){BizProfileSourcesPanel(profile,::saveOps)}
+                    BizProviderPanel()
+                }
                 "자료 관리"->if(profile==null)Hint("사업장을 등록하고 선택해 주세요.") else key(profile.id){
                     BizBusinessIdentityPanel(profile,::saveOps)
                     BizBusinessDataPanel(profile,::saveOps)

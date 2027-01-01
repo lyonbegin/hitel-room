@@ -37,7 +37,7 @@ import com.hitel.ssai.*
                 }
                 when(kind){
                     "증빙파일"->{
-                        if(evidence.isEmpty())Hint("아래 증빙파일 보관에서 먼저 첨부하십시오.")
+                        if(evidence.isEmpty())Hint("위 증빙파일 보관에서 먼저 첨부하십시오.")
                         evidence.filter{it.caseId==record.id}.forEach{e->Pill(e.label,ref==e.id){if(enabled)ref=e.id}}
                     }
                     "사업장 자료표"->{

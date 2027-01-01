@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
     if(notice.isNotBlank())Hint(notice)
 }
 
-@Composable internal fun BizBusinessDataPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean){
+@Composable internal fun BizBusinessDataPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,source:String?=null){
     val ops=profile.ops?:BizBusinessOps()
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var cat by remember(profile.id){mutableStateOf("세무")}
@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
                 try{pending=withContext(Dispatchers.IO){
                     val n=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0) else null}.orEmpty()
                     val bytes=context.contentResolver.openInputStream(uri)?.use(BizSpreadsheet::read)?:error("파일 열기 실패")
-                    BizSpreadsheet.parse(bytes,n.ifBlank{"자료.csv"},category)
+                    BizSpreadsheet.parse(bytes,n.ifBlank{"자료.csv"},category).let{if(source!=null)it.copy(origin=source) else it}
                 };notice="미리보기를 확인한 후 저장하십시오."}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}
                 catch(e:Exception){notice=e.message?.take(200)?:"자료를 읽을 수 없습니다."}finally{busy=false}
@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
         Secondary("행 추가 ("+manualRows.size+")",manualRow.any{it.isNotBlank()}&&manualRows.size<500){manualRows=manualRows+listOf(manualRow);manualRow=List(manualRow.size){""}}
         if(manualRows.isNotEmpty())Secondary("마지막 행 취소"){manualRows=manualRows.dropLast(1)}
         Primary("입력자료 검토",name.isNotBlank()&&(manualRows.isNotEmpty()||manualRow.any{it.isNotBlank()})){
-            val data=BizDataset(name=name,category=cat,columns=BizOperations.columns.getValue(cat),rows=manualRows+(if(manualRow.any{it.isNotBlank()})listOf(manualRow) else emptyList()),origin="직접 입력")
+            val data=BizDataset(name=name,category=cat,columns=BizOperations.columns.getValue(cat),rows=manualRows+(if(manualRow.any{it.isNotBlank()})listOf(manualRow) else emptyList()),origin=source?:"직접 입력")
             runCatching{BizOperations.validateDataset(data);pending=data;manual=false}.onFailure{notice=it.message?:"입력 확인 필요"}
         }
     }
@@ -88,7 +88,7 @@ import kotlinx.coroutines.withContext
             Secondary("가져오기 취소"){pending=null}
         }
     }
-    ops.datasets.filter{it.category==cat}.forEach{d->
+    ops.datasets.filter{it.category==cat&&(source==null||it.origin==source)}.forEach{d->
         CardBlock{
             RowItem(d.name,d.rows.size.toString()+"행 · "+d.columns.size+"열 · "+d.origin){viewed=if(viewed==d.id)"" else d.id}
             if(viewed==d.id){
