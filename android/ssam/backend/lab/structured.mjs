@@ -1,5 +1,5 @@
-import {PROFILES, BASE, promptFor, parseJSON, validateLesson, matches, assessStructure} from "./structured-core.mjs";
-import {el, renderScene} from "./structured-render.mjs";
+import {PROFILES, BASE, promptFor, parseJSON, validateLesson, repairScenes, matches, assessStructure} from "./structured-core.mjs?v=3";
+import {el, renderScene} from "./structured-render.mjs?v=3";
 import {EXAMPLES} from "./structured-examples.mjs";
 import {HTML_SYSTEM, HTML_REQUEST} from "./structured-baseline.mjs";
 
@@ -66,7 +66,7 @@ $("image").onchange=async()=>{
 };
 function busy(on){
   state.busy=on;
-  for(const id of ["quickGenerate","generate","compare","benchmark","offline","example","source","profile","variant","effort","custom","profileRule","image","clearImage","resetPrompt","savePrompt","judge","export"])$(id).disabled=on;
+  for(const id of ["quickGenerate","generate","compare","benchmark","offline","example","source","profile","variant","effort","custom","profileRule","image","clearImage","resetPrompt","savePrompt","judge","export","importRaw","importOpen"])$(id).disabled=on;
 }
 function device(){
   try{let d=localStorage.getItem("device");if(!d){d="lab-"+crypto.randomUUID();localStorage.setItem("device",d);}return d;}
@@ -111,8 +111,9 @@ function metric(r){
     :r.offline?"오프라인 예제 · API 호출 없음":"토큰 사용량 미제공"));
   const reasoning=u?.output_tokens_details?.reasoning_tokens??u?.completion_tokens_details?.reasoning_tokens;
   if(reasoning!=null)m.append(el("small","추론 토큰 "+reasoning+" · 출력 토큰에 포함"));
-  m.append(el("small",(r.ms/1000).toFixed(1)+"초 · 응답 "+r.bytes.toLocaleString()+"바이트"));
+  m.append(el("small",r.imported?"가져온 응답 · 생성 시간 미제공":(r.ms/1000).toFixed(1)+"초 · 응답 "+r.bytes.toLocaleString()+"바이트"));
   if(r.lesson)m.append(el("div",assessStructure(r.lesson).join(" · "),"muted"));
+  if(r.repaired)m.append(el("small","질문에 맞게 좌표 조작 장치를 보정했습니다."));
   return m;
 }
 function showResults(){
@@ -138,7 +139,7 @@ function showResults(){
 function activate(i){
   const r=state.results[i];if(!r?.lesson||r.lesson.review)return;
   state.active=i;state.index=0;state.attempts=0;state.passed=false;state.history=[];
-  $("lessonLabel").textContent=r.offline?"학생 화면 · 미리 만든 예제":"학생 화면 · AI 생성 수업";
+  $("lessonLabel").textContent=r.offline?"학생 화면 · 미리 만든 예제":r.imported?"학생 화면 · 가져온 응답":"학생 화면 · AI 생성 수업";
   $("transcription").hidden=!state.snapshot?.image;
   $("readText").textContent=r.lesson.source;
   showResults();drawLesson();
@@ -159,7 +160,10 @@ async function generate(variants,benchmark=false){
       let r={label:v+(v==="B"?" · 분야별 교수법":" · 공통 교수법"),benchmark};
       try{
         Object.assign(r,await call([{role:"system",content:promptFor(profile,v,custom,rule)},inputMessage(source,image,profile)],effort,state.controller.signal,benchmark));
-        r.lesson=validateLesson(parseJSON(r.raw));
+        const parsed=parseJSON(r.raw), before=JSON.stringify(parsed);
+        repairScenes(parsed);
+        r.repaired=JSON.stringify(parsed)!==before;
+        r.lesson=validateLesson(parsed);
         if(r.lesson.review)r.error="원문 확인 필요 · "+r.lesson.review;
       }catch(e){r.error=e.message||"생성 실패";}
       state.results.push(r);
@@ -177,7 +181,14 @@ async function generate(variants,benchmark=false){
     }
     const i=state.results.findIndex(r=>r.lesson&&!r.lesson.review&&!r.error);
     if(i>=0){activate(i);status("수업 데이터를 받았습니다. 원문과 질문을 대조해 주세요.");}
-    else {showResults();$("lesson").replaceChildren(el("p","수업을 열지 못했습니다. 응답 기록을 확인해 주세요."));status("수업 생성 또는 판독에 문제가 있습니다.",true);}
+    else {
+      showResults();
+      const reason=state.results.map(r=>r.error).filter(Boolean).join(" · ")||"완전한 수업 응답을 받지 못했습니다.";
+      const rawButton=btn("응답 원문 보기",()=>{$("raw").closest("details").open=true;$("results").scrollIntoView({behavior:"smooth"});},"secondary");
+      $("lesson").replaceChildren(el("h3","수업을 열지 못했습니다"),el("p",reason,"feedback warn"),rawButton);
+      $("lessonLabel").textContent="학생 화면 · 확인 필요";
+      status("수업 생성 또는 판독에 문제가 있습니다. 아래에 사유를 표시했습니다.",true);
+    }
   }finally{stop.remove();busy(false);state.controller=null;}
 }
 $("generate").onclick=()=>generate([$("variant").value]);
@@ -206,6 +217,25 @@ function previewExample(){
   activate(0);status("예제가 열렸습니다. 그림을 직접 조작하고 질문에 답해 보세요. AI 호출은 없습니다.");
 }
 $("offline").onclick=previewExample;
+$("openImport").onclick=()=>{$("importPanel").open=true;};
+$("importOpen").onclick=()=>{
+  if(state.busy)return;
+  try{
+    const text=$("importRaw").value.trim(), start=text.indexOf("{"), end=text.lastIndexOf("}");
+    if(start<0||end<start)throw Error("JSON 객체를 붙여 넣어 주세요.");
+    const raw=text.slice(start,end+1), parsed=parseJSON(raw), before=JSON.stringify(parsed);
+    repairScenes(parsed);const lesson=validateLesson(parsed);
+    if(lesson.review)throw Error("원문 확인 필요 · "+lesson.review);
+    $("example").value="";$("source").value=lesson.source;$("profile").value="auto";
+    currentProfile="auto";loadProfile();clearImage();refreshPrompt();$("judgments").replaceChildren();
+    state.snapshot={source:lesson.source,image:"",profile:"auto",effort:$("effort").value};
+    state.results=[{label:"붙여넣은 응답",lesson,raw,imported:true,repaired:JSON.stringify(parsed)!==before,
+      bytes:new TextEncoder().encode(raw).length}];
+    activate(0);$("importStatus").textContent="수업을 열었습니다. 추가 AI 호출은 없습니다.";
+    status("기존 응답을 열었습니다. 학생 화면에서 질문을 조작해 보세요.");
+    $("lessonPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){$("importStatus").textContent="열지 못했습니다. "+e.message;}
+};
 $("judge").onclick=async()=>{
   if(state.busy||!state.snapshot)return;
   const candidates=state.results.filter(r=>r.lesson&&!r.lesson.review&&!r.offline);
