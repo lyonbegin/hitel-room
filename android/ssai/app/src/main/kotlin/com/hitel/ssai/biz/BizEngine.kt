@@ -27,7 +27,7 @@ internal data class BizTask(
 internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
-    val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null
+    val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
@@ -100,9 +100,9 @@ private object BizCipher {
 
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
-    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")
+    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")+BizNumbers.handlers
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
-        task.allowed_tools.filter{it in implemented}.forEach{add(catalog.tools.getValue(it))}
+        task.allowed_tools.filter{it in implemented && (it !in BizNumbers.handlers || BizNumbers.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
     fun missing(task:BizTask,record:BizRecord)=task.inputs.filter{record.values[it].isNullOrBlank()}
     fun draft(task:BizTask,record:BizRecord):String=buildString{
@@ -134,6 +134,10 @@ internal object BizTools {
             if(!valid)return result("blocked","인자 유형 불일치")
         }
         if(args.has("case_ref") && args.get("case_ref").asString!=record.id)return result("blocked","다른 업무 접근 금지")
+        if(name in BizNumbers.handlers){
+            val (status,message,data)=BizNumbers.invoke(task,record,name,args)
+            return result(status,message,data)
+        }
         return when(name){
             "case_open"->if(args.get("task_id").asString==task.id)result("ok","현재 선택된 업무만 조회",mapOf("case_ref" to record.id,"task_id" to task.id)) else result("blocked","다른 업무 생성 금지")
             "missing_fields"->result(if(missing(task,record).isEmpty())"needs_review" else "needs_input",
