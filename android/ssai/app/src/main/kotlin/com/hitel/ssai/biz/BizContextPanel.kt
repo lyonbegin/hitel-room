@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
     }
     if(selected.isNotBlank())Secondary("사업장 미지정"){onSelect("")}
     Secondary("사업장 추가"){editing=BizBusiness()}
+    BizNtsStatusPanel()
     val p=editing
     if(p!=null){
         CardBlock{
