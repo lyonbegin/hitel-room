@@ -8,19 +8,22 @@ import java.time.YearMonth
 internal data class BizLocalData(val period:String="",val rows:String="",val matches:String="")
 internal object BizNumbers {
     val handlers=setOf("tax_import","tax_classify","tax_reconcile","tax_ledger",
-        "worker_record","payroll_compute","payroll_reconcile","payroll_docs")
+        "worker_record","payroll_compute","payroll_reconcile","payroll_docs","insurance_reconcile")
     const val taxHeader="id\tdate\ttype\tnet\tvat"
     const val payHeader="id\tbase\tallowance\tdeduction"
+    const val insuranceHeader="id\tinsurance\tpayroll_employee\tledger_employer\tbill_employee\tbill_employer"
     const val matchHeader="id\tamount"
     private const val maxChars=200000
     private const val maxRows=2000
     private const val maxWon=1000000000000L
     fun mode(task:BizTask):String?=when {
+        task.id=="B038"&&"insurance_reconcile" in task.allowed_tools -> "insurance"
         "tax_import" in task.allowed_tools || "tax_ledger" in task.allowed_tools -> "tax"
         "payroll_compute" in task.allowed_tools || "payroll_docs" in task.allowed_tools || "payroll_reconcile" in task.allowed_tools -> "payroll"
         else -> null
     }
     fun supports(task:BizTask,name:String)=when{
+        name=="insurance_reconcile"->mode(task)=="insurance"
         name.startsWith("tax_")->mode(task)=="tax"
         name=="worker_record"||name.startsWith("payroll_")->mode(task)=="payroll"
         else->false
@@ -91,6 +94,24 @@ internal object BizNumbers {
             "sales_net" to sale.sumOf{it.net},"sales_vat_recorded" to sale.sumOf{it.vat},"sales_gross" to sale.sumOf{it.gross},
             "purchase_net" to buy.sumOf{it.net},"purchase_vat_recorded" to buy.sumOf{it.vat},"purchase_gross" to buy.sumOf{it.gross})
     }
+    internal data class InsuranceRow(val id:String,val insurance:String,val employee:Long,val employer:Long,val billEmployee:Long,val billEmployer:Long){
+        val consistent get()=employee==billEmployee&&employer==billEmployer
+    }
+    fun insurance(data:BizLocalData):List<InsuranceRow>{
+        period(data)
+        require(data.matches.isBlank()){"보험료 대조는 기초 표의 양쪽 금액을 사용합니다. 별도 대조표는 비워 주세요."}
+        return lines(data.rows,insuranceHeader).map{f->
+            require(f[1] in listOf("국민연금","건강보험","장기요양보험","고용보험","산재보험")){"보험 종류를 확인해 주세요."}
+            InsuranceRow(f[0],f[1],won(f[2]),won(f[3]),won(f[4]),won(f[5]))
+        }
+    }
+    fun insuranceTotals(rows:List<InsuranceRow>):Map<String,Any> = mapOf(
+        "rows" to rows.size,"matched" to rows.count{it.consistent},"different" to rows.count{!it.consistent},
+        "by_insurance" to rows.groupBy{it.insurance}.mapValues{(_,items)->mapOf(
+            "payroll_employee" to items.sumOf{it.employee},"ledger_employer" to items.sumOf{it.employer},
+            "bill_employee" to items.sumOf{it.billEmployee},"bill_employer" to items.sumOf{it.billEmployer},
+            "employee_difference" to items.sumOf{it.billEmployee-it.employee},"employer_difference" to items.sumOf{it.billEmployer-it.employer},
+            "different_rows" to items.count{!it.consistent})})
     fun payTotals(rows:List<Pay>):Map<String,Any> = mapOf("workers" to rows.size,
         "base_total" to rows.sumOf{it.base},"allowance_total" to rows.sumOf{it.allowance},
         "gross_total" to rows.sumOf{it.gross},"deduction_total" to rows.sumOf{it.deduction},"net_total" to rows.sumOf{it.net})
@@ -99,6 +120,14 @@ internal object BizNumbers {
     fun report(task:BizTask,data:BizLocalData):String=buildString{
         appendLine("[내부 검토용 — 법정 신고서·임금명세서·납부확인서 아님]")
         appendLine("업무: "+task.name);appendLine("기간: "+period(data));appendLine("단위: KRW")
+        if(mode(task)=="insurance"){
+            val rows=insurance(data)
+            appendLine("ID\t보험\t급여 근로자분\t장부 사업주분\t고지 근로자분\t고지 사업주분\t근로자 차이\t사업주 차이")
+            rows.forEach{appendLine("${it.id}\t${it.insurance}\t${it.employee}\t${it.employer}\t${it.billEmployee}\t${it.billEmployer}\t${it.billEmployee-it.employee}\t${it.billEmployer-it.employer}")}
+            insuranceTotals(rows).forEach{(k,v)->appendLine("$k: $v")}
+            appendLine("사용자 입력 고지·장부 값 대사만 수행. 보험료율·부과 적정성·실제 고지서·납부는 확인하지 않았습니다.")
+            return@buildString
+        }
         val expected=when(mode(task)){
             "tax"->{
                 val list=trades(data);appendLine("거래 ID\t거래일\t구분\t공급가액\t기록 세액\t합계")
@@ -137,6 +166,7 @@ internal object BizNumbers {
             "payroll_compute"->arg("worker_data_ref")==record.id&&arg("period")==d.period&&
                 arg("rule_set_ref")=="user_provided"&&arg("pay_kind")=="explicit_amounts"
             "payroll_reconcile"->arg("payroll_ref")==record.id&&refs("payment_refs")
+            "insurance_reconcile"->arg("payroll_ref")==record.id&&refs("bill_refs")
             "payroll_docs"->arg("payroll_ref")==record.id&&arg("document_kind")=="internal_payroll"
             else->false
         }
@@ -145,6 +175,7 @@ internal object BizNumbers {
         return try{
             val message="입력된 표의 산술 처리만 완료. 실제 원천증빙·법정 세액·급여 적정성·접수·납부는 미검증."
             when(name){
+                "insurance_reconcile"->out("기록된 고지·급여·사업주 부담 금액을 보험별로 대조했습니다. 실제 고지 및 납부 확인은 아닙니다.",insuranceTotals(insurance(d))+mapOf("period" to d.period,"reconciliation_ref" to record.id))
                 "tax_import","tax_classify","tax_ledger"->{
                     if(mode(task)!="tax")return blocked("세무 표가 아닙니다.")
                     val rows=trades(d)

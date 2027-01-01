@@ -42,4 +42,21 @@ class BizNumbersTest {
         assertTrue(runCatching{BizNumbers.trades(data(taxes()+"\nT3\t2027-01-05\t매입\t1"))}.isFailure)
         assertTrue(runCatching{BizNumbers.payroll(data(wages()+"\nW3\t1\t0\t0\t1"))}.isFailure)
     }
+    @Test fun insuranceRowsKeepEmployeeAndEmployerSeparate(){
+        val rows=BizNumbers.insurance(data(BizNumbers.insuranceHeader+"\nA1\t국민연금\t45000\t45000\t45000\t45000\nA2\t국민연금\t40000\t40000\t41000\t39000"))
+        assertTrue(rows.first().consistent)
+        assertFalse(rows.last().consistent)
+        val summary=BizNumbers.insuranceTotals(rows)
+        assertEquals(1,summary["different"])
+        val groups=summary["by_insurance"] as Map<*,*>
+        val pension=groups["국민연금"] as Map<*,*>
+        assertEquals(1000L,pension["employee_difference"])
+        assertEquals(-1000L,pension["employer_difference"])
+    }
+    @Test fun insuranceRejectsInvalidInputs(){
+        val head=BizNumbers.insuranceHeader
+        assertTrue(runCatching{BizNumbers.insurance(data(head+"\nA1\t기타\t0\t0\t0\t0"))}.isFailure)
+        assertTrue(runCatching{BizNumbers.insurance(data(head+"\nA1\t건강보험\t0\t0\t-1\t0"))}.isFailure)
+        assertTrue(runCatching{BizNumbers.insurance(data(head+"\nA1\t건강보험\t0\t0\t0\t0\nA1\t고용보험\t0\t0\t0\t0"))}.isFailure)
+    }
 }
