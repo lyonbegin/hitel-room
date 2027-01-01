@@ -188,6 +188,7 @@ import kotlinx.coroutines.launch
     if(BizNationalTax.supports(task,"tax_compute"))BizNationalTaxPanel(task,nationalTaxData,businessRef,!busy,{nationalTaxData=it},{save(snapshot())})
     if(BizVat.supports(task))BizVatPanel(vatData,!busy,{vatData=it},{save(snapshot())})
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
+    if(BizWorkerRecords.columns(task.id).isNotEmpty())BizWorkerRecordsPanel(task,profiles.firstOrNull{it.id==businessRef},record.workerTable,!busy){table->save(snapshot().copy(workerTable=table))}
     BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
     BizCollectionPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
