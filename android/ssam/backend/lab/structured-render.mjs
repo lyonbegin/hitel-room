@@ -158,6 +158,11 @@ function numberline(host,s) {
     line(art,18,118,342,118,"#526787",2);
     const stride=Math.max(1,Math.ceil((s.max-s.min)/12));
     for(let n=Math.ceil(s.min);n<=s.max;n+=stride){line(art,X(n),111,X(n),125,"#526787",1.5);label(art,X(n),143,n);}
+    if(Number.isFinite(s.from)){
+      line(art,X(s.from),118,X(v),118,"#6385e2",8);
+      dot(art,X(s.from),118,"#18594b",6);
+      label(art,180,190,"기준 "+s.from+" · 현재 거리 "+Number(Math.abs(v-s.from).toFixed(4)),"#18594b",15);
+    }
     dot(art,X(v),118,"#395dd8",8);label(art,X(v),85,v,"#395dd8",18);
   };
   paint(s.value);range(host,s.min,s.max,s.value,Math.max(.1,(s.max-s.min)/100),"점 위치",paint);
