@@ -114,6 +114,7 @@ import kotlinx.coroutines.launch
     BizEvidencePanel(database,record.id,!busy){evidence=it}
     if(BizSafety.enabled(task))BizSafetyPanel(task,record.id,safetyData,evidence,!busy,{safetyData=it},{save(snapshot())})
     if(BizAds.enabled(task))BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})
+    if(task.domain=="광고")BizNaverSearchAdsPanel(!busy)
     if(BizHiring.enabled(task))BizHiringPanel(task,hireData,!busy,{hireData=it},{save(snapshot())})
     BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}
     Section("업무 절차")
