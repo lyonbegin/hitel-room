@@ -19,13 +19,10 @@ for k in KS:
                 m=Image.fromarray((np.dstack([c,a])[ys.min():ys.max()+1,xs.min():xs.max()+1]*255).astype(np.uint8));s=max(m.size);t=Image.new('RGBA',(s,s));t.paste(m,((s-m.width)//2,s-m.height));pics.append(enc(t.resize((200,200),Image.LANCZOS),quality=84))
     # 칸 전체(여백 포함)가 놓일 자리. 그림 가운데는 위로 .62
     u=1/PPU/S_;cx=((x0+x1)/2-n/2)/PPU+(cw/2-pad-w/2)*u;cy=.62-((y0+y1)/2-n/2)/PPU-(ch/2-pad-h/2)*u;B.append((img,dep,cw,ch,[cx,cy,cw*u,ch*u,lo,hi]))
-x=y=rh=0;P=[]
-for j in sorted(range(len(B)),key=lambda j:-B[j][3]):
-    w,h=B[j][0].shape[1],B[j][0].shape[0]
-    if x+w>W:x=0;y+=rh;rh=0
-    P.append((j,x,y));x+=w;rh=max(rh,h)
-H=(y+rh+3)//4*4;C=np.zeros((H,W,4),np.uint8);D=np.zeros((H//2,W//2,3),np.uint8);f=[None]*len(B)
-for j,x,y in P:
-    img,dep,cw,ch,o=B[j];C[y:y+2*ch,x:x+9*cw]=img;D[y//2:y//2+ch,x//2:x//2+9*cw//2]=dep[:,:9*cw//2];f[j]=[round(v,6) for v in(x/W,y/H,cw/W,ch/H,*o)]
-# 눌러 담으면 빨강만 쓰는 깊이에 다른 색이 섞여 얼룩이 진다
-c=enc(Image.fromarray(C),quality=90,alpha_quality=92,exact=True);d=enc(Image.fromarray(D),lossless=True);open(out+'/cast.js','w').write('window.CAST='+json.dumps(dict(f=f,p=pics,c=c,d=d),separators=(',',':')));print('캐릭터',len(B),W,'x',H,len(c)//1024,len(d)//1024,'KB')
+# 몬마다 색과 깊이를 따로 담는다. 게임은 마을에 있는 몬의 것만 펼친다
+f=[];cs=[];ds=[];n=0
+for img,dep,cw,ch,o in B:
+    f.append([round(v,6) for v in(0,0,1/9,1/2,*o)]);cs.append(enc(Image.fromarray(img),quality=90,alpha_quality=92,exact=True))
+    # 눌러 담으면 빨강만 쓰는 깊이에 다른 색이 섞여 얼룩이 진다
+    e=np.zeros((ch,9*cw//2,3),np.uint8);e[...]=dep[:ch,:9*cw//2];ds.append(enc(Image.fromarray(e),lossless=True));n+=img.shape[0]*img.shape[1]*5
+open(out+'/cast.js','w').write('window.CAST='+json.dumps(dict(f=f,p=pics,c=cs,d=ds),separators=(',',':')));print('캐릭터',len(B),'펼치면 하나에 %.1fMB'%(n/len(B)/1e6),sum(map(len,cs))//1024,sum(map(len,ds))//1024)
