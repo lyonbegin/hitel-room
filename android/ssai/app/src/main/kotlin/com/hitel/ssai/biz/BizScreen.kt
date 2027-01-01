@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
     var adData by remember(record.id){mutableStateOf(record.adData?:BizAdData())}
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
+    var adAccessData by remember(record.id){mutableStateOf(record.adAccessData)}
     var calendarSlots by remember(record.id){mutableStateOf(record.calendarSlots?:BizCalendarSlotsData())}
     var dossierData by remember(record.id){mutableStateOf(record.dossierData?:BizDossierData())}
     var msdsData by remember(record.id){mutableStateOf(record.msdsData?:BizMsdsCaseData())}
@@ -102,7 +103,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -141,7 +142,13 @@ import kotlinx.coroutines.launch
     if(BizStoreAudit.enabled(task))BizStoreAuditPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),storeData,busy,{storeData=it},{save(snapshot())})
     if(BizAds.enabled(task))BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})
     if(task.domain=="광고"){
-        BizNaverSearchAdsPanel(!busy)
+        if("ad_access_prepare" in task.allowed_tools){
+            Hint("사업장을 연결하고 공식 API 읽기 조회에 성공하면 10분간 조회 성공 상태를 확인할 수 있습니다. 인증값은 저장하지 않습니다.")
+            key(businessRef){BizNaverSearchAdsPanel(!busy&&businessRef.isNotBlank()){count->
+                adAccessData=if(count!=null&&businessRef.isNotBlank())BizAdAccessData(businessRef,System.currentTimeMillis(),count) else null
+                save(snapshot())
+            }}
+        }else BizNaverSearchAdsPanel(!busy)
         if("campaign_status" in task.allowed_tools||"conversion_check" in task.allowed_tools)BizNaverStatsPanel(adData,!busy){adData=it;save(snapshot())}
         if("campaign_apply" in task.allowed_tools||"campaign_prepare" in task.allowed_tools){
             BizNaverAdOpsPanel(record.id,profiles.firstOrNull{it.id==businessRef},database,!busy)
