@@ -34,7 +34,7 @@ function draw(svg,L,ctx,show,actions=[],onPick=()=>{}){
   else if(o.type==="circle"){circle(pt(o.center),ctx.num(o.radius)*scale,"none",{stroke:col,"stroke-width":1.8});}
   else if(o.type==="arc"){let v=pt(o.center),a=pt(o.a),b=pt(o.b);arc(v,a,b,C.norm(pSub(v,a)),col);}
   else if(o.type==="segment"){let [a,b]=o.p.map(pt);line(a,b,col,o.measure?2.7:2.2);if(o.measure){let mid=pMul(pAdd(a,b),.5),delta=pSub(b,a),len=C.norm(delta),off=len?[-delta[1]/len*14,delta[0]/len*14]:[0,0];text(pAdd(mid,off),(o.label?o.label+" ":"")+fmt(C.norm(pSub(ctx.point(o.p[0]),ctx.point(o.p[1])))),col);}}
-  else if(o.type==="angle"){let [v,a,b]=o.p.map(pt),r=o.radius||25,m=arc(v,a,b,r,col);if(o.measure){let offset=pMul(pSub(m,v),1.48);text(pAdd(v,offset),fmt(C.angle(...o.p.map(ctx.point)))+"°",col,0,0,13);}}
+  else if(o.type==="angle"){let [a,v,b]=o.p.map(pt),r=o.radius||25,m=arc(v,a,b,r,col);if(o.measure){let offset=pMul(pSub(m,v),1.48);text(pAdd(v,offset),fmt(C.angle(...o.p.map(ctx.point)))+"°",col,0,0,13);}}
   else if(o.type==="altitude")altitude(o,col);
   else if(o.type==="point"){let p=pt(o.p);circle(p,4,col,{stroke:"white","stroke-width":1.4});text(p,o.label||o.p,col,0,-14);}
  }
