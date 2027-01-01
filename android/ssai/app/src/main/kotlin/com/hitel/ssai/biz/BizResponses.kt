@@ -55,6 +55,7 @@ internal class BizResponses(context:Context){
             leave_compute: worker_data_ref=case_ref, period는 사용자가 확인한 정산기간. severance_compute: worker_data_ref=case_ref, wage_refs=[case_ref]. claim_amount_compute: claim_ref=case_ref. rule_set_ref=user_provided. 사용자가 확인한 전제만 산술 계산하고 법정 연차·퇴직금·채권액 및 이율은 확정하지 않습니다.
             insurance_data: worker_data_ref=case_ref, event_kind=업무 ID. employment_docs: worker_data_ref=case_ref, document_kind=업무 ID. legal_document_data: facts_ref=case_ref, document_kind=업무 ID. permit_check: profile_ref=선택 사업장 ID, permit_kind=업무 ID. permit_data: requirements_ref=local_research_20261231, record_refs=[case_ref], permit_kind=업무 ID. immigration_data: subject_ref=case_ref, event_kind=업무 ID, evidence_refs는 현재 업무 첨부 ID입니다. rule_set_ref는 local_research_20261231. 관련 조사 서식의 작성 상태만 반환하며 입력 원문·공식 제출 파일·현행 법적 검증은 제공하지 않습니다.
             measurement_review: measurement_refs=[case_ref], rule_set_ref=user_provided. training_prepare: plan_ref=case_ref, hazard_refs=[case_ref], language는 직접 확인한 교육 언어. training_record: plan_ref=case_ref, attendance_refs=[case_ref], observation_refs=[case_ref]. 입력 수치 및 교육기록만 집계하며 현행 기준·실시 사실·법정 요건은 인증하지 않습니다.
+            원천세·지급명세·종소세·법인세 등 부가세 산술 지원 범위 밖의 tax_return_data는 tax_kind=업무 ID, calculation_ref=none, record_refs=[case_ref]를 사용합니다. 실제 계산 또는 신고서 생성이 아니라 조사 서식 기재 상태만 조회합니다.
             payment_prepare: bill_ref는 사용자가 확정한 납부안의 현재 업무 첨부 ID, payment_kind는 세무 tax 또는 그 외 payroll. message_prepare: recipient_refs=[case_ref], content_ref=case_ref, channel=sms/email. appointment_prepare: slot_ref=case_ref, participant_refs=[case_ref], appointment_kind=업무 ID. portal_prepare: portal_id=업무 ID, action_kind=manual_submission, document_refs=[case_ref]. 모두 사용자 확인된 로컬 실행안 준비만 점검합니다. 실제 이체·발송·예약·신고 실행 및 성공 확인은 하지 않습니다.
             dispute_facts: notice_ref는 사용자가 타임라인에 지정한 현재 업무 첨부 ID, dispute_kind=업무 ID, evidence_refs는 기록에 연결된 첨부 ID 전체. incident_pack: incident_ref=case_ref, rule_set_ref=user_provided, evidence_refs는 기록에 연결된 첨부 ID 전체입니다. 원문·주장·사실은 외부로 보내지 않고 집계만 반환하며 실제 신고·사고원인·책임 확인은 하지 않습니다.
             tax_audit_pack: notice_ref는 현재 업무의 고지·요청 첨부 ID, record_refs는 해당 notice_ref를 포함한 사용자가 선택한 현재 업무 첨부 ID 배열입니다. 메타데이터만 확인하고 ZIP 내보내기는 사용자가 기기 화면에서 실행합니다.
@@ -113,3 +114,4 @@ internal class BizResponses(context:Context){
         error("도구 호출 한도에 도달했습니다. 요청을 나누어 다시 시도해 주세요.")
     }
 }
+

@@ -308,7 +308,10 @@ import kotlinx.coroutines.launch
     BizReferencePanel(task.id)
     var showTools by remember{mutableStateOf(false)}
     Secondary(if(showTools)"도구 목록 닫기" else "AI 도구 확인",!busy){showTools=!showTools}
-    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizFormOperations.handlers || BizFormOperations.supports(task,n)) && (n !in BizActionPreparation.handlers || BizActionPreparation.supports(task,n)) && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)) && (n !in BizSafety.handlers || BizSafety.supports(task,n)) && (n !in BizAds.handlers || BizAds.supports(task,n)) && (n !in BizHiring.handlers || BizHiring.supports(task,n)))"준비/내부 처리" else "미연동"))}
+    if(showTools){
+        val available=BizTools.available(task,catalog).map{it.asJsonObject.get("name").asString}.toSet()
+        task.steps.distinct().forEach{n->Hint(n+" · "+(if(n in available)"준비/내부 처리" else "미연동"))}
+    }
     Secondary("업무 기록 삭제",!busy){confirmRemove=true}
     if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록, 첨부파일과 초안을 삭제합니다.",{confirmRemove=false},remove)
 }

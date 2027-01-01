@@ -236,7 +236,7 @@ internal object BizCipher {
 internal object BizTools {
     val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare","approval_request")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers+BizReceiptTools.handlers+BizVat.handlers+BizReconciliation.handlers+BizEvidenceBundle.handlers+BizTimeline.handlers+BizActionPreparation.handlers+BizSafetyRecords.handlers+BizFormOperations.handlers+BizSettlement.handlers+BizStoreAudit.handlers+BizMsdsTools.handlers+BizDossier.handlers+BizCalendarSlots.handlers+BizAdAccess.handlers+BizSafetyLabel.handlers+BizHireStatus.handlers+BizOccupationalRecords.handlers+BizSafetyTranslate.handlers+BizMediaReview.handlers+BizSms.handlers+BizCalendarCommit.handlers+BizExecutionRoute.handlers+BizOfficialExecution.handlers
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
-        task.allowed_tools.filter{it in implemented && (it !in BizFormOperations.handlers || BizFormOperations.supports(task,it)) && (it !in BizActionPreparation.handlers || BizActionPreparation.supports(task,it)) && (it !in BizVat.handlers || BizVat.supports(task)) && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it)) && (it !in BizHiring.handlers || BizHiring.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
+        task.allowed_tools.filter{it in implemented && (it !in BizFormOperations.handlers || BizFormOperations.supports(task,it)) && (it !in BizActionPreparation.handlers || BizActionPreparation.supports(task,it)) && (it !in BizVat.handlers || BizVat.supports(task) || BizTaxForm.supports(task,it)) && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it)) && (it !in BizHiring.handlers || BizHiring.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
     const val researchRuleRef = "local_research_20261231"
     fun missing(task:BizTask,record:BizRecord)=task.inputs.filter{record.values[it].isNullOrBlank()}
@@ -357,6 +357,10 @@ internal object BizTools {
         }
         if(name in BizReconciliation.handlers){
             val (status,message,data)=BizReconciliation.invoke(task,record,name,args)
+            return result(status,message,data)
+        }
+        if(BizTaxForm.supports(task,name)){
+            val (status,message,data)=BizTaxForm.invoke(task,record,args,context)
             return result(status,message,data)
         }
         if(name in BizVat.handlers){
