@@ -390,11 +390,11 @@ object StartTalk {
     }
     private val joined=Regex("회원이? ?되신|회원 ?가입(이|을)? ?(완료|축하|환영|되었|됐)|가입(이|을)? ?(완료되|완료했|축하|환영)|account (has been |was )?created|welcome aboard",RegexOption.IGNORE_CASE)
     private val finish=words("(회원 ?)?가입 ?완료|완료|확인|닫기|시작하기|.{1,8} ?시작하기|(홈|메인)(으로)?.{0,6}|done|ok|start|get started")
-    private val later=words("나중에( ?(하기|할게요))?|다음에( ?(하기|할게요))?")
+    private val notNow=words("나중에( ?(하기|할게요))?|다음에( ?(하기|할게요))?")
     /** A window that says welcome and offers more work, such as writing a resume: the button that leaves it for later. */
     fun thanked(s:Screen):UiNode? {
         if(terms(s)||pays(s)||s.nodes.none{it.label.length<80&&joined.containsMatchIn(it.label)&&!it.tap})return null
-        return s.nodes.firstOrNull{it.tap&&!it.edit&&later.matches(it.head.trim())}
+        return s.nodes.firstOrNull{it.tap&&!it.edit&&notNow.matches(it.head.trim())}
     }
     /** The page that says the account is there, and its last button. */
     fun welcome(s:Screen):UiNode? {
