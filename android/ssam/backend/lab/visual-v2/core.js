@@ -3,7 +3,7 @@
 const finite=n=>typeof n==="number"&&Number.isFinite(n), P=(x,y)=>[x,y], plus=(a,b)=>P(a[0]+b[0],a[1]+b[1]), minus=(a,b)=>P(a[0]-b[0],a[1]-b[1]), times=(a,k)=>P(a[0]*k,a[1]*k), dot=(a,b)=>a[0]*b[0]+a[1]*b[1], cross=(a,b)=>a[0]*b[1]-a[1]*b[0], norm=a=>Math.hypot(...a), clamp=(x,min,max)=>Math.min(max,Math.max(min,x)), rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const wrap=x=>((x+180)%360+360)%360-180;
 function projection(v,a,b){let u=minus(b,a),d=dot(u,u);if(d<1e-12)throw Error("밑변의 양 끝점이 같습니다.");return plus(a,times(u,dot(minus(v,a),u)/d))}
-function angle(v,a,b){let u=minus(a,v),w=minus(b,v);if(norm(u)*norm(w)<1e-10)throw Error("각을 이루는 점이 겹칩니다.");return deg(Math.acos(clamp(dot(u,w)/(norm(u)*norm(w)),-1,1)))}
+function angle(a,v,b){let u=minus(a,v),w=minus(b,v);if(norm(u)*norm(w)<1e-10)throw Error("각을 이루는 점이 겹칩니다.");return deg(Math.acos(clamp(dot(u,w)/(norm(u)*norm(w)),-1,1)))}
 function area(pts){return Math.abs(pts.reduce((s,p,i)=>s+cross(p,pts[(i+1)%pts.length]),0))/2}
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k), id=k=>typeof k==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(k), plain=o=>o&&typeof o==="object"&&!Array.isArray(o), fail=m=>{throw Error(m)}, check=(b,m)=>{if(!b)fail(m)}, str=(x,max=1000)=>typeof x==="string"&&x.length>0&&x.length<=max;
 const ARITY={xy:2,polar:3,mix:3,foot:3,add:2,sub:2,mul:2,div:2,abs:1,sqrt:1,sin:1,cos:1,dist:2,angle:3,height:3,area:-1,eq:2,near:3,and:-1,or:-1,not:1,acted:1};
