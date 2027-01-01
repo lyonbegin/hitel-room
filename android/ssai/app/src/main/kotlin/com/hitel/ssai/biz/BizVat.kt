@@ -18,7 +18,7 @@ internal object BizVat {
             "confirmed_deductible_purchase_vat" to eligible,"excluded_purchase_vat" to total-eligible,
             "pre_adjustment_difference" to difference,"final_tax_calculated" to false)
     }
-    fun invoke(t:BizTask,r:BizRecord,a:JsonObject):Triple<String,String,Any?>=invoke(t,r,"tax_compute",a)
+    fun invoke(t:BizTask,r:BizRecord,a:JsonObject):Triple<String,String,Any?> = invoke(t,r,"tax_compute",a)
     fun invoke(t:BizTask,r:BizRecord,name:String,a:JsonObject):Triple<String,String,Any?>{
         if(name!="tax_compute"){
             if(!supports(t)||name !in t.allowed_tools||name !in handlers||a.get("case_ref").asString!=r.id||a.get("tax_kind").asString!="vat_general")
