@@ -121,6 +121,7 @@ import kotlinx.coroutines.launch
 @Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,database:BizDatabase,profiles:List<BizBusiness>,records:List<BizRecord>,save:(BizRecord)->Boolean,close:()->Unit,remove:()->Unit){
     val context=LocalContext.current
     val task=catalog.task(record.taskId)
+    val prepItems=remember(task.id){runCatching{BizPrepSources.read(context).filter{it.taskId==task.id}}.getOrDefault(emptyList())}
     val scope=rememberCoroutineScope()
     var values by remember(record.id){mutableStateOf(record.values)}
     var businessRef by remember(record.id){mutableStateOf(record.businessRef.orEmpty())}
@@ -245,7 +246,7 @@ import kotlinx.coroutines.launch
         val current=snapshot();val sent=question;val chosen=model
         busy=true;notice=""
         scope.launch{
-            try{val routes=mutableSetOf<String>();val answer=BizResponses(context).ask(task,current,catalog,sent,chosen,BizContext(profiles.firstOrNull{it.id==current.businessRef},database.evidence(current.id)),routes);requestedRoutes=routes.toSet();history=(history+BizTurn("user",sent)+BizTurn("assistant",answer)).takeLast(12);save(snapshot());question=""}
+            try{val routes=mutableSetOf<String>();val answer=BizResponses(context).ask(task,current,catalog,sent,chosen,BizContext(profiles.firstOrNull{it.id==current.businessRef},database.evidence(current.id),collectionItems=prepItems,relatedRecords=records),routes);requestedRoutes=routes.toSet();history=(history+BizTurn("user",sent)+BizTurn("assistant",answer)).takeLast(12);save(snapshot());question=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){notice=e.message?.takeIf{it.startsWith("AI 요청 실패")||it.contains("연결 설정")||it.contains("모델 이름")}?: "AI 응답을 받지 못했습니다. 연결을 확인해 주세요."}
             finally{busy=false}
@@ -291,7 +292,7 @@ import kotlinx.coroutines.launch
     if(notice.isNotBlank())Hint(notice)
     if("appointment_slots" in task.allowed_tools)BizCalendarSlotsPanel(snapshot(),calendarSlots,busy,{calendarSlots=it},{save(snapshot())})
     if(BizActionPreparation.enabled(task))Column(Modifier.bringIntoViewRequester(actionRequester)){
-        BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),actionPlans,busy,{actionPlans=it},{save(snapshot())})
+        BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence,collectionItems=prepItems,relatedRecords=records),actionPlans,busy,{actionPlans=it},{save(snapshot())})
         if("payment_execute" in task.allowed_tools)BizPaymentReconcilePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),paymentReconcileData,busy,{paymentReconcileData=it},{save(snapshot())})
     }
     Column(Modifier.bringIntoViewRequester(portalRequester)){

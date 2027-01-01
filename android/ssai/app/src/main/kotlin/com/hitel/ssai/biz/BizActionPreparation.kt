@@ -41,9 +41,15 @@ internal object BizActionPreparation{
         val missing=BizTools.missing(t,r)
         val review=BizReview.status(r,c)
         val business=r.businessRef!=null&&r.businessRef==c.profile?.id
+        val items=c.collectionItems.filter{it.taskId==t.id}
+        val missingCollection=BizCollection.missing(items,r,c.profile,c.evidence,c.relatedRecords)
+        val collectionReady=items.isNotEmpty()&&missingCollection.isEmpty()
         return mapOf("portal_id" to t.id,"portal_name" to route.name,"business_selected" to business,
             "missing_candidate_fields" to missing,"draft_saved" to r.draft.isNotBlank(),"review_state" to review,
-            "attachment_count" to c.evidence.count{it.caseId==r.id},"manual_preparation_ready" to (business&&r.draft.isNotBlank()&&review=="local_reviewed"&&missing.isEmpty()),
+            "attachment_count" to c.evidence.count{it.caseId==r.id},
+            "collection_candidates" to items.size,"collection_user_confirmed" to (items.size-missingCollection.size),
+            "collection_unconfirmed" to missingCollection.map{it.name},"collection_mapping_loaded" to items.isNotEmpty(),
+            "manual_preparation_ready" to (business&&r.draft.isNotBlank()&&review=="local_reviewed"&&missing.isEmpty()&&collectionReady),
             "official_payload_generated" to false,"authentication_verified" to false,"submitted" to false)
     }
     fun invoke(t:BizTask,r:BizRecord,n:String,a:JsonObject,c:BizContext):Triple<String,String,Any?>{
@@ -64,3 +70,4 @@ internal object BizActionPreparation{
         }.getOrElse{Triple("needs_input",it.message?:"실행안 입력 확인 필요",null)}
     }
 }
+

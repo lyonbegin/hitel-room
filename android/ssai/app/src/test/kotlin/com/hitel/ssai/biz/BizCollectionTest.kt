@@ -34,6 +34,17 @@ class BizCollectionTest {
         assertFalse(BizCollection.valid(input,row,p,listOf(e),listOf(other.copy(draft="변경"))))
         assertFalse(BizCollection.related(input,r,other.copy(businessRef="x")))
     }
+    @Test fun portalToolDoesNotExposeNotesAndFailsClosedWithoutCollection(){
+        val task=BizTask("B003","업무","세무","",emptyList(),listOf("portal_prepare"),"","",emptyList(),"",emptyList(),"","","","")
+        val row=marked("직접 확인","")
+        val context=BizContext(p,listOf(e),collectionItems=listOf(item))
+        val prepared=BizActionPreparation.portal(task,row,context)
+        assertEquals(1,prepared["collection_user_confirmed"])
+        assertFalse(prepared.toString().contains("원문 확인"))
+        val unmapped=BizActionPreparation.portal(task,row,context.copy(collectionItems=emptyList()))
+        assertEquals(false,unmapped["manual_preparation_ready"])
+        assertEquals(false,unmapped["collection_mapping_loaded"])
+    }
     @Test fun handoffBlocksMissingAndIncludesActualFormValues(){
         val task=BizTask("B003","업무","세무","",emptyList(),emptyList(),"","",emptyList(),"",listOf("금액"),"","","","")
         val items=listOf(item)
