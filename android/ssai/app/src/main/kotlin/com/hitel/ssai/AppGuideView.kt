@@ -104,17 +104,23 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
             if(Build.VERSION.SDK_INT>=34)open.send(android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()) else open.send()
         }.isSuccess
         if(!sent)return false
+        // A number that was put in before is an old one, even when it is the lowest that can be seen yet.
+        val memory=app.getSharedPreferences("codes",Context.MODE_PRIVATE)
+        val used=memory.getString("used","").orEmpty().split(',').filter{it.isNotEmpty()}
         var code="";var inside=false
-        val until=now()+9000
+        val until=now()+14000
         while(code.isEmpty()&&now()<until){
             delay(700)
             val s=hands.screen();if(s.app!="com.kakao.talk")continue
-            inside=true
-            code=CodeTalk.latest(s.nodes.filter{!it.edit}.map{it.label})
+            if(!inside){inside=true;delay(1200)}
+            // The newest message may be lower than what is showing.
+            hands.nudge(9999f);delay(700)
+            code=CodeTalk.latest(hands.screen().nodes.filter{!it.edit}.map{it.label})
             // A message card may be drawn with no words the phone can be told.
             if(code.isEmpty()&&now()>until-6000)code=CodeTalk.latest(runCatching{hands.picture()}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrDefault(emptyList()).map{it.first})
+            if(code in used)code=""
         }
-        if(code.isNotEmpty())inbox.read(code)
+        if(code.isNotEmpty()){inbox.read(code);memory.edit().putString("used",(used+code).takeLast(30).joinToString(",")).apply()}
         if(inside||hands.screen().app!=back){hands.resume(back);settle(600,700,4000)}
         return code.isNotEmpty()
     }
