@@ -39,8 +39,11 @@ function draw(svg,L,ctx,show,actions=[],onPick=()=>{}){
   else if(o.type==="point"){let p=pt(o.p);circle(p,4,col,{stroke:"white","stroke-width":1.4});text(p,o.label||o.p,col,0,-14);}
  }
  for(let a of actions){
-  if(a.type==="drag"){let p=pt(a.point);circle(p,15,"transparent",{stroke:COL.amber,"stroke-width":2,"stroke-dasharray":"4 3","data-drag":a.id});circle(p,6,COL.amber,{"pointer-events":"none"});}
-  if(a.type==="pick"){for(let o of a.options){let obj=L.objects[o.object];if(!obj||!show.includes(o.object))continue;if(obj.type==="segment"){let [p,q]=obj.p.map(pt);let n=line(p,q,"transparent",24);n.setAttribute("data-pick",a.id);n.setAttribute("data-value",o.value)}else if(obj.type==="point"){circle(pt(obj.p),17,"transparent",{"data-pick":a.id,"data-value":o.value})}}}
+  if(a.type==="drag"){let p=pt(a.point);
+   if(a.path.type==="circle"){let cc=ctx.point(a.path.center),rr=C.norm(pSub(ctx.point(a.point),cc)),v=L.vars[a.var],pts=[];for(let i=0;i<=64;i++){let z=C.rad(v.min+(v.max-v.min)*i/64);pts.push(map(pAdd(cc,[rr*Math.cos(z),rr*Math.sin(z)])))}append("polyline",{points:pts.map(q=>q.join(",")).join(" "),fill:"none",stroke:COL.amber,"stroke-width":2.3,"stroke-dasharray":"5 5","stroke-opacity":.65,"pointer-events":"none"})}
+   else if(a.path.type==="segment"){let p0=ctx.point(a.path.a),p1=ctx.point(a.path.b),v=L.vars[a.var],d=pSub(p1,p0);line(map(pAdd(p0,pMul(d,v.min))),map(pAdd(p0,pMul(d,v.max))),COL.amber,2.5,"5 5").setAttribute("pointer-events","none")}
+   circle(p,15,"transparent",{stroke:COL.amber,"stroke-width":2,"stroke-dasharray":"4 3","data-drag":a.id});circle(p,6,COL.amber,{"pointer-events":"none"});}
+  if(a.type==="pick"){for(let o of a.options){let obj=L.objects[o.object];if(!obj||!show.includes(o.object))continue;if(obj.type==="segment"){let [p,q]=obj.p.map(pt);if(ctx.ev(a.var)===o.value)line(p,q,COL.amber,4.3);let n=line(p,q,"transparent",24);n.setAttribute("data-pick",a.id);n.setAttribute("data-value",o.value)}else if(obj.type==="point"){circle(pt(obj.p),17,"transparent",{"data-pick":a.id,"data-value":o.value})}}}
  }
  return {map,unmap};
 }
