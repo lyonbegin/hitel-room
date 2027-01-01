@@ -21,6 +21,7 @@ import java.util.UUID
     var groups by remember(caseId){mutableStateOf<List<BizNaverGroup>>(emptyList())}
     var selected by remember(caseId){mutableStateOf<BizNaverGroup?>(null)}
     var groupName by remember(caseId){mutableStateOf("")}
+    var keyword by remember(caseId){mutableStateOf("")}
     var busy by remember(caseId){mutableStateOf(false)}
     var message by remember(caseId){mutableStateOf("")}
     var journal by remember(caseId){mutableStateOf(runCatching{database.externalActions(caseId)}.getOrNull())}
@@ -35,10 +36,10 @@ import java.util.UUID
     Section("네이버 실제 광고그룹 등록")
     Secondary(if(expanded)"등록 화면 닫기" else "광고그룹 만들기 (빈 그룹·OFF)",available){
         expanded=!expanded
-        if(!expanded){account="";license="";secret="";groups=emptyList();selected=null;groupName="";message=""}
+        if(!expanded){account="";license="";secret="";groups=emptyList();selected=null;groupName="";keyword="";message=""}
     }
     if(!expanded)return
-    Hint("기존 파워링크 광고그룹의 채널과 캠페인을 선택해 빈 그룹을 등록하고 OFF로 변경한 뒤 다시 조회합니다. 키워드·소재 추가, 활성화, 입찰·예산 변경은 하지 않습니다.")
+    Hint("기존 파워링크 광고그룹의 채널과 캠페인을 선택해 빈 그룹을 등록하고 OFF로 변경한 뒤 다시 조회합니다. OFF 파워링크 그룹에 키워드 1개씩 등록할 수 있습니다. 소재 추가, 활성화, 입찰·예산 변경은 하지 않습니다.")
     if(businessName.isNullOrBlank())Hint("업무에 사업장을 먼저 연결하세요.") else Hint("연결 사업장: "+businessName)
     Input("네이버 광고 계정번호",account,{if(available){account=it.take(20);selected=null;groups=emptyList();message=""}},placeholder="Customer ID")
     OutlinedTextField(license,{if(available)license=it.take(512)},singleLine=true,label={Text("API License")},enabled=available,modifier=Modifier.fillMaxWidth(),visualTransformation=PasswordVisualTransformation())
@@ -57,7 +58,7 @@ import java.util.UUID
     }
     groups.take(showLimit).forEach{g->CardBlock{
         Label(g.name,15f,650);Hint("캠페인 "+g.campaign+" / 그룹 "+g.id+" / "+g.status)
-        Pill(if(selected==g)"선택됨" else "이 채널로 신규 그룹 만들기",selected==g){if(available)selected=g}
+        Pill(if(selected==g)"선택됨" else "이 광고그룹 선택",selected==g){if(available)selected=g}
     }}
     if(groups.size>showLimit)Secondary("그룹 더 보기",available){showLimit+=20}
     selected?.let{g->
@@ -66,10 +67,16 @@ import java.util.UUID
         Primary("빈 광고그룹 실제 등록 요청",available&&credentials&&!blocked&&!businessName.isNullOrBlank()&&BizNaverAdOps.validName(groupName)){
             createConfirm=BizExternalAction(UUID.randomUUID().toString(),caseId,business!!.id,account,g.campaign,g.id,g.pc,g.mobile,groupName)
         }
+        if(g.locked==true){
+            Input("새 키워드",keyword,{if(available)keyword=it.take(50)},placeholder="등록할 키워드")
+            Primary("OFF 그룹에 키워드 실제 등록",available&&credentials&&!blocked&&!businessName.isNullOrBlank()&&BizNaverKeywordOps.validKeyword(keyword)){
+                createConfirm=BizExternalAction(UUID.randomUUID().toString(),caseId,business!!.id,account,g.campaign,g.id,g.pc,g.mobile,keyword,kind="keyword")
+            }
+        }
     }
     if(blocked)Hint("미확인 실행 기록이 있거나 기록을 열 수 없어 신규 등록을 차단했습니다. 먼저 아래 조회 대사를 수행하세요.")
     createConfirm?.let{a->
-        Confirm("네이버 광고그룹 실제 등록","사업장: "+businessName+"\n광고계정: "+a.account+"\n캠페인: "+a.campaign+"\n새 그룹: "+a.name+"\nPC/모바일 채널: "+a.pc+" / "+a.mobile+"\n실제 빈 광고그룹 등록 후 OFF로 변경합니다. 광고 활성화·소재·키워드·예산 변경은 없습니다.",{createConfirm=null}){
+        Confirm(if(a.kind=="keyword")"네이버 키워드 실제 등록" else "네이버 광고그룹 실제 등록","사업장: "+businessName+"\n광고계정: "+a.account+"\n캠페인: "+a.campaign+(if(a.kind=="keyword")"\nOFF 그룹: "+a.template+"\n키워드: "+a.name+"\n실제 키워드 등록 후 OFF로 설정하고 재조회합니다. 활성화나 예산 변경은 없습니다." else "\n새 그룹: "+a.name+"\nPC/모바일 채널: "+a.pc+" / "+a.mobile+"\n실제 빈 광고그룹 등록 후 OFF로 변경합니다. 광고 활성화·소재·키워드·예산 변경은 없습니다."),{createConfirm=null}){
             val l=license;val s=secret
             if(account!=a.account||!credentials||!available||blocked||business?.id!=a.businessRef){message="실행 조건 변경. 요청을 다시 확인하세요."}
             else if(runCatching{database.beginExternalAction(a)}.isFailure){message="실행 기록 저장 실패 또는 미확인 실행 존재. 등록 요청은 보내지 않았습니다.";refresh()}
@@ -77,7 +84,7 @@ import java.util.UUID
                 refresh();busy=true;license="";secret="";message="등록 요청 중"
                 scope.launch{
                     try{
-                        val outcome=BizNaverAdOps.create(a,l,s)
+                        val outcome=if(a.kind=="keyword")BizNaverKeywordOps.create(a,l,s) else BizNaverAdOps.create(a,l,s)
                         if(runCatching{database.finishExternalAction(a,outcome)}.isSuccess){message=outcome.note}
                         else message="실행 결과 기록 저장 실패. 재등록하지 말고 조회 대사를 수행하세요."
                     }catch(e:CancellationException){throw e}catch(e:Exception){message="실행 결과 미확인. 재등록하지 마세요."}finally{refresh();busy=false}
@@ -87,20 +94,20 @@ import java.util.UUID
     }
     Section("이 업무의 외부 실행 기록")
     journal.orEmpty().forEach{a->CardBlock{
-        Label(a.name+" · "+when(a.status){
+        Label((if(a.kind=="keyword")"키워드: " else "그룹: ")+a.name+" · "+when(a.status){
             "pending"->"요청 결과 미확인";"uncertain"->"대사 필요";"verified_locked"->"OFF 확인";"matched_locked"->"일치 OFF 그룹 확인";"not_sent"->"등록 미전송";else->a.status},15f,650)
         Hint("계정 "+a.account+" / 캠페인 "+a.campaign)
-        if(a.remoteId.isNotBlank())Hint("외부 광고그룹 ID: "+a.remoteId)
+        if(a.remoteId.isNotBlank())Hint("외부 ID: "+a.remoteId)
         if(a.note.isNotBlank())Hint(a.note)
         if(a.status in listOf("pending","uncertain"))Secondary("네이버 조회로 결과 대사",available&&credentials&&account==a.account){verifyConfirm=a}
     }}
     verifyConfirm?.let{a->
-        Confirm("외부 결과 조회 대사","계정 "+a.account+"의 그룹 "+a.name+"을 조회합니다. 새로 등록하거나 수정하지 않습니다.",{verifyConfirm=null}){
+        Confirm("외부 결과 조회 대사","계정 "+a.account+"의 "+(if(a.kind=="keyword")"키워드 " else "그룹 ")+a.name+"을 조회합니다. 새로 등록하거나 수정하지 않습니다.",{verifyConfirm=null}){
             val l=license;val s=secret
             if(account!=a.account||!credentials||!available)message="동일 계정의 인증값을 입력하세요."
             else{busy=true;license="";secret="";message=""
                 scope.launch{
-                    try{val outcome=BizNaverAdOps.verify(a,l,s)
+                    try{val outcome=if(a.kind=="keyword")BizNaverKeywordOps.verify(a,l,s) else BizNaverAdOps.verify(a,l,s)
                         if(runCatching{database.finishExternalAction(a,outcome)}.isSuccess)message=outcome.note else message="대사 결과 저장 실패"
                     }catch(e:CancellationException){throw e}catch(e:Exception){message="조회 대사 실패"}finally{refresh();busy=false}
                 }

@@ -104,3 +104,8 @@
 ### 접수·납부 기록의 제한 도구 조회
 - portal_status, payment_status 2개 도구를 현재 사업장·업무의 사용자 확인 증빙 집계로 연결. 43/91 제한 핸들러.
 - 첨부 ID/해시 및 현재 초안 해시를 대조하고 불일치 건수를 표시. 기관·은행 접수 상태 또는 금액을 확인한 것으로 표시하지 않음. 접수번호·첨부 원문·기관명은 모델에 보내지 않음.
+
+### 네이버 파워링크 키워드 등록
+- 공식 Python/PHP 예제 기반: OFF 그룹 조회 및 사전 중복 확인 → POST /ncc/keywords?nccAdgroupId=… (단건 배열) → PUT /ncc/keywords?fields=userLock → 키워드 및 그룹 OFF 재조회. 실제 사용자 승인 전에는 요청하지 않으며 활성화·입찰·예산 변경 없음.
+- 기존 암호화 실행 기록에 유형을 추가하고 이전 기록과 호환. 응답 불확실 시 재등록 차단, 조회 대사만 허용. 외부 동시 상태 변경 가능성은 배제할 수 없음. 가상 응답 단위시험 추가, 실제 광고계정 미검증.
+- 공식 예제: https://github.com/naver/searchad-apidoc/blob/master/python-sample/examples/ad_management_sample.py
