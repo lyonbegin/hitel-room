@@ -29,10 +29,10 @@ HTML, JavaScript, SVG, 코드 블록을 출력하지 마세요. JSON 객체 하�
 
 ## 수식 어휘 (수치 또는 이름 또는 연산 배열)
 - ["xy",x,y] 좌표, ["polar",중심점,반지름,각도] 원 위의 좌표(양의 x축부터 반시계 방향, 도 단위), ["mix",점1,점2,t] 선분 보간, ["foot",점,밑변점1,밑변점2] 수선의 발
-- ["dist",점1,점2], ["angle",꼭짓점,점1,점2], ["height",점,밑변점1,밑변점2], ["area",점1,점2,점3,...] 순서가 맞는 다각형 넓이
+- ["dist",점1,점2], ["angle",점1,꼭짓점,점2], ["height",점,밑변점1,밑변점2], ["area",점1,점2,점3,...] 순서가 맞는 다각형 넓이
 - ["add",a,b], ["sub",a,b], ["mul",a,b], ["div",a,b], ["sqrt",a], ["abs",a], ["sin",도], ["cos",도]
 - ["eq",a,b], ["near",a,b,허용오차], ["and",조건,...], ["or",조건,...], ["not",조건], ["acted","현재단계 행동ID"]
-- 임의 코드나 다른 연산 금지. 각도는 항상 도 단위입니다. 수치 비교는 near를 우선 사용하세요.
+- 임의 코드나 다른 연산 금지. 각도는 항상 도 단위입니다. 각 연산과 angle 객체 모두 교과서 표기 순서와 동일합니다. ∠BAC = ["angle","B","A","C"], p=["B","A","C"]. 가운데 A가 꼭짓점입니다. ∠BOC의 경우 p=["B","O","C"]입니다. 수치 비교는 near를 우선 사용하세요.
 
 ## 표현 객체
 공통 color는 blue/green/amber/purple/muted/ink, when은 표시 조건, label은 짧은 라벨, measure:true는 길이·각도·높이를 실측 표시합니다(그림에서 자동 계산).
@@ -41,7 +41,7 @@ HTML, JavaScript, SVG, 코드 블록을 출력하지 마세요. JSON 객체 하�
 - {"type":"arc","center":"O","a":"B","b":"C"} (작은 호)
 - {"type":"segment","p":["A","B"],"measure":true}
 - {"type":"polygon","p":["A","B","C"],"color":"blue"}
-- {"type":"angle","p":["A","B","D"],"measure":true} (A가 꼭짓점)
+- {"type":"angle","p":["B","A","D"],"measure":true} (∠BAD, A가 꼭짓점)
 - {"type":"altitude","p":["B","A","D"],"measure":true} (B에서 직선 AD까지)
 - {"type":"rectangles","width":"AD","widthLabel":"AD = x","rows":[{"label":"ABD","color":"blue","height":["div","hB",2],"heightLabel":"3/2"}],"when":["eq","unfold",1]} (같은 넓이를 옆에 표시; 각 행의 높이는 삼각형 높이의 절반 등 실제 계산식으로 정의)
 
