@@ -225,6 +225,7 @@ internal object BizTools {
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
         task.allowed_tools.filter{it in implemented && (it !in BizVat.handlers || BizVat.supports(task)) && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it)) && (it !in BizHiring.handlers || BizHiring.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
+    const val researchRuleRef = "local_research_20261231"
     fun missing(task:BizTask,record:BizRecord)=task.inputs.filter{record.values[it].isNullOrBlank()}
     fun draft(task:BizTask,record:BizRecord):String=buildString{
         appendLine("[검토용 업무 준비 문서 — 공식 서식/접수증 아님]")
@@ -240,6 +241,7 @@ internal object BizTools {
         fun result(status:String,message:String,data:Any?=null)=Gson().toJsonTree(mapOf(
             "status" to status,"case_ref" to record.id,"message" to message,"data" to data,
             "external_status" to "not_applicable","live_execution" to false)).asJsonObject
+        if(task.id!=record.taskId)return result("blocked","선택된 업무 유형과 저장 기록이 불일치합니다.")
         if(name !in task.allowed_tools || name !in implemented)return result("blocked","등록 또는 허용되지 않은 실행")
         val schema=catalog.tools.getValue(name).getAsJsonObject("parameters")
         val props=schema.getAsJsonObject("properties")
@@ -292,11 +294,30 @@ internal object BizTools {
             "case_open"->if(args.get("task_id").asString==task.id)result("ok","현재 선택된 업무만 조회",mapOf("case_ref" to record.id,"task_id" to task.id)) else result("blocked","다른 업무 생성 금지")
             "missing_fields"->result(if(missing(task,record).isEmpty())"needs_review" else "needs_input",
                 "조사 자료에서 추출한 후보 항목입니다. 법정 필수 여부는 현행화가 필요합니다.",missing(task,record))
-            "rule_resolve"->result("needs_review","최신 원문·판본 미검증; 자동 적용 금지",mapOf("source_refs" to task.source_refs,"guard" to task.guard))
+            "rule_resolve"->result("needs_review","최신 원문·판본 미검증; 자동 적용 금지",mapOf("rule_set_ref" to researchRuleRef,"source_refs" to task.source_refs,"guard" to task.guard,"current_law_verified" to false))
             "document_render"->if(args.get("form_ref").asString=="internal_draft" && args.get("data_ref").asString==record.id && args.getAsJsonArray("attachment_refs").size()==0)
                 result("ok","내부 준비문서만 생성; 저장은 사용자 버튼으로 수행",draft(task,record))
                 else result("blocked","공식 양식·외부 참조는 연결되지 않았습니다")
-            "document_validate"->result("needs_review","누락 후보만 확인; 법적·공식 유효성은 확인되지 않음",missing(task,record))
+            "document_validate"->{
+                if(args.get("document_ref").asString!=record.id||args.get("rule_set_ref").asString!=researchRuleRef)
+                    return result("blocked","현재 업무의 저장된 내부 문서와 조사 자료 참조만 허용합니다.")
+                val errors=buildList{
+                    if(record.draft.isBlank())add("저장된 내부 문서 없음")
+                    if(record.businessRef==null||record.businessRef!=context.profile?.id)add("연결 사업장 확인 필요")
+                    missing(task,record).forEach{add("준비 후보 미기재: "+it)}
+                }
+                val review=BizReview.status(record,context)
+                val evidence=context.evidence.filter{it.caseId==record.id}
+                val warnings=buildList{
+                    if(review!="local_reviewed")add("현재 문서와 자료의 사용자 검토 필요")
+                    if(evidence.isEmpty())add("첨부 증빙 없음; 필수 여부 별도 확인")
+                    add("현행 공식 양식·법정 필수 항목 및 증빙 진위 미검증")
+                }
+                result(if(errors.isEmpty())"needs_review" else "needs_input",
+                    "저장 문서와 입력 후보·연결 사업장·검토 상태의 내부 검증입니다.",
+                    mapOf("validation_ref" to record.id,"errors" to errors,"warnings" to warnings,
+                        "local_review_state" to review,"attachment_count" to evidence.size,"official_validated" to false))
+            }
             "hire_plan"->{
                 val count=record.values["채용 인원"]?.trim()?.toIntOrNull()
                 val fields=listOf("직무","실제 담당업무","근무지","고용 형태","근무시간·휴게시간","급여·지급조건","채용기간")
@@ -319,7 +340,28 @@ internal object BizTools {
             }
             "authority_gate"->result("blocked","공식 권한 또는 심사 연동 미구현")
             "task_handoff"->result("needs_review","본인 또는 적격자 확인 필요",task.guard)
-            "case_close"->result("blocked","외부/현장 종결 확인 미구현",task.closure_evidence)
+            "case_close"->{
+                if(args.getAsJsonArray("result_refs").map{it.asString}!=listOf(record.id))
+                    return result("blocked","현재 업무의 결과 참조만 허용합니다.")
+                val evidence=context.evidence.filter{it.caseId==record.id}
+                val receipts=record.receipts.orEmpty().filter{row->
+                    record.businessRef!=null&&row.businessRef==record.businessRef&&
+                    row.draftSha256==BizReceipts.draftHash(record.draft)&&
+                    evidence.any{it.id==row.evidenceId&&it.sha256==row.evidenceSha256}
+                }
+                val unmet=buildList{
+                    if(record.businessRef==null||record.businessRef!=context.profile?.id)add("사업장 확인 필요")
+                    if(record.draft.isBlank())add("내부 문서 저장 필요")
+                    if(missing(task,record).isNotEmpty())add("준비 자료 후보 누락 확인 필요")
+                    if(BizReview.status(record,context)!="local_reviewed")add("현재 자료의 사용자 검토 필요")
+                    if(receipts.isEmpty())add("현재 문서와 연결된 처리 증빙 없음")
+                    add("업무별 공식 또는 현장 종결조건 별도 검증 필요")
+                }
+                result("blocked","종결 준비 상태를 검사했습니다. 실제 완료 상태를 저장하지 않습니다.",
+                    mapOf("case_state" to "not_closed","unmet_conditions" to unmet,
+                        "matching_user_reported_receipts" to receipts.size,"closure_evidence" to task.closure_evidence,
+                        "agency_verified" to false,"closed" to false))
+            }
             else->result("blocked","미구현")
         }
     }
