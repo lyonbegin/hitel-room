@@ -73,6 +73,7 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
     override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int) {
         require(oldVersion in 1..2&&newVersion==3);if(oldVersion<2)addV2(db);addV3(db)
     }
+    private fun hasLiveDelivery(actions:List<BizExternalAction>)=BizNaverDelivery.hasLiveDelivery(actions)
     fun save(record:BizRecord):BizRecord {
         val saved=record.copy(updated=System.currentTimeMillis())
         val values=ContentValues().apply{
@@ -82,7 +83,9 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
         }
         val db=writableDatabase;db.beginTransaction()
         try {
-            require(externalActions(saved.id).none{it.status in listOf("pending","uncertain")&&it.businessRef!=saved.businessRef}){"미확인 외부 작업의 사업장을 변경할 수 없습니다."}
+            val actions=externalActions(saved.id)
+            require(actions.none{it.status in listOf("pending","uncertain")&&it.businessRef!=saved.businessRef}){"미확인 외부 작업의 사업장을 변경할 수 없습니다."}
+            require(!hasLiveDelivery(actions.filter{it.businessRef!=saved.businessRef})){"광고가 ON으로 확인된 업무는 OFF 확인 전 사업장을 변경할 수 없습니다."}
             // REPLACE deletes the row and would cascade-delete attachments.
             if(db.update("cases",values,"id=?",arrayOf(saved.id))==0)check(db.insertOrThrow("cases",null,values)!=-1L)
             db.setTransactionSuccessful()
@@ -185,7 +188,9 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
         }finally{db.endTransaction()}
     }
     fun remove(id:String):Int{
-        require(externalActions(id).none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
+        val actions=externalActions(id)
+        require(actions.none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
+        require(!hasLiveDelivery(actions)){"광고가 ON으로 확인된 업무는 그룹 OFF 확인 후 삭제해 주세요."}
         return writableDatabase.delete("cases","id=?",arrayOf(id))
     }
 }

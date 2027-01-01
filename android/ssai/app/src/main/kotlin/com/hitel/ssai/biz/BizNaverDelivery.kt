@@ -31,6 +31,12 @@ internal data class CampaignBudgetPreview(val id:String,val name:String,val lock
     fun eligible(amount:Long)=locked==true&&!shared&&amount in 50L..100000L&&amount%10L==0L
 }
 internal object BizNaverDelivery {
+    /** Keep the case and business scope until a later OFF verification for that exact group. */
+    fun hasLiveDelivery(actions:List<BizExternalAction>)=actions.any{on->
+        on.kind=="delivery_on"&&on.status=="verified_active"&&actions.none{off->
+            off.kind in listOf("delivery_on","delivery_off")&&off.status=="verified_locked"&&off.account==on.account&&off.campaign==on.campaign&&off.template==on.template&&off.businessRef==on.businessRef&&off.updatedAt>on.updatedAt
+        }
+    }
     const val GROUP="/ncc/adgroups"
     const val CAMPAIGN="/ncc/campaigns"
     const val KEYWORD="/ncc/keywords"

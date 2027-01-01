@@ -69,6 +69,19 @@ class BizEngineTest{
         args.addProperty("case_ref","case-b")
         assertEquals("blocked",BizTools.invoke(t,r,"tax_import",args,c).get("status").asString)
     }
+    @Test fun vatReturnToolIsScopedAndNeverClaimsFiling(){
+        val c=catalog();val t=c.task("B007")
+        val d=BizVatLedger.apply(BizVatLedger.summarize("2026-H2",BizVatLedger.header+"\nPRIVATE_SOURCE_ID\t2026-08-01\t매출\t10000\t1000\t0"))
+        val r=BizRecord("case-a",t.id,t.name,vatData=d)
+        val args=JsonParser.parseString("""{"case_ref":"case-a","tax_kind":"vat_general","calculation_ref":"case-a","record_refs":["case-a"]}""").asJsonObject
+        assertTrue(BizTools.available(t,c).any{it.asJsonObject.get("name").asString=="tax_return_data"})
+        val result=BizTools.invoke(t,r,"tax_return_data",args,c)
+        assertEquals("needs_review",result.get("status").asString)
+        assertFalse(result.getAsJsonObject("data").get("official_electronic_return").asBoolean)
+        assertFalse(result.toString().contains("PRIVATE_SOURCE_ID"))
+        args.addProperty("calculation_ref","case-b")
+        assertEquals("blocked",BizTools.invoke(t,r,"tax_return_data",args,c).get("status").asString)
+    }
     @Test fun commonContextScopeAndDates(){
         val c=catalog();val t=c.task("B001")
         val p=BizBusiness(id="business-a",name="사업장 A")

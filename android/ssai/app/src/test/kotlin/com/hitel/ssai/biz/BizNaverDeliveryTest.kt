@@ -58,6 +58,14 @@ class BizNaverDeliveryTest{
         f.campaign.addProperty("useDailyBudget",false)
         assertTrue(runCatching{BizNaverDelivery.request("123","license","secret","PUT","/ncc/campaigns/cmp",mapOf("fields" to "budget"),f.campaign)}.isFailure)
     }
+    @Test fun activeDeliveryRequiresLaterExactOff(){
+        val on=BizExternalAction("on","case","business","123","cmp","grp","","","group",status="verified_active",createdAt=10,updatedAt=20,kind="delivery_on")
+        val off=on.copy(id="off",kind="delivery_off",status="verified_locked",createdAt=30,updatedAt=40)
+        assertTrue(BizNaverDelivery.hasLiveDelivery(listOf(on)))
+        assertTrue(BizNaverDelivery.hasLiveDelivery(listOf(on,off.copy(template="other"))))
+        assertTrue(BizNaverDelivery.hasLiveDelivery(listOf(on,off.copy(updatedAt=15))))
+        assertFalse(BizNaverDelivery.hasLiveDelivery(listOf(on,off)))
+    }
     @Test fun restrictedTransport(){
         val f=Fake()
         val r=BizNaverDelivery.request("123","license","secret","PUT","/ncc/adgroups/grp",mapOf("fields" to "userLock"),f.group,123)
