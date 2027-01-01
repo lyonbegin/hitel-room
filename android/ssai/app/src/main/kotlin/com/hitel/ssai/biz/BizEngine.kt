@@ -163,14 +163,16 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
             }
             require(a.businessRef.isNotBlank()&&linked==a.businessRef){"저장된 업무와 사업장 연결이 일치하지 않습니다."}
             val existing=externalActions(a.caseId)
-            require(existing.none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
-            require(existing.none{it.account==a.account&&it.kind==a.kind&&it.campaign==a.campaign&&(a.kind !in listOf("keyword","creative")||it.template==a.template)&&it.name==a.name&&(a.kind!="creative"||(it.creativeDescription==a.creativeDescription&&it.creativePcUrl==a.creativePcUrl&&it.creativeMobileUrl==a.creativeMobileUrl))&&it.status in listOf("verified_locked","matched_locked")}){"이미 확인한 외부 항목입니다."}
+            if(a.kind!="delivery_off")require(existing.none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
+            if(a.kind=="delivery_on")require(a.deliveryPreview?.let{it.campaign==a.campaign&&it.group==a.template&&it.eligible(a.deliveryCap?:0)}==true)
+            if(a.kind in listOf("delivery_on","delivery_off"))require(BizNaverAdOps.validId(a.campaign)&&BizNaverAdOps.validId(a.template))
+            if(a.kind !in listOf("delivery_on","delivery_off"))require(existing.none{it.account==a.account&&it.kind==a.kind&&it.campaign==a.campaign&&(a.kind !in listOf("keyword","creative")||it.template==a.template)&&it.name==a.name&&(a.kind!="creative"||(it.creativeDescription==a.creativeDescription&&it.creativePcUrl==a.creativePcUrl&&it.creativeMobileUrl==a.creativeMobileUrl))&&it.status in listOf("verified_locked","matched_locked")}){"이미 확인한 외부 항목입니다."}
             val v=ContentValues().apply{put("id",a.id);put("case_id",a.caseId);put("encrypted_record",BizCipher.encrypt(gson.toJson(a),"external:${a.caseId}:${a.id}"))}
             db.insertOrThrow("external_actions",null,v);db.setTransactionSuccessful()
         }finally{db.endTransaction()}
     }
     fun finishExternalAction(a:BizExternalAction,outcome:BizNaverOutcome):BizExternalAction{
-        require(outcome.state in listOf("not_sent","uncertain","verified_locked","matched_locked"))
+        require(outcome.state in listOf("not_sent","uncertain","verified_locked","matched_locked","verified_active"))
         val db=writableDatabase;db.beginTransaction()
         try{
             val before=externalActions(a.caseId).singleOrNull{it.id==a.id}?:error("실행 기록 없음")

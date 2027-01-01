@@ -85,7 +85,7 @@ import java.util.UUID
             }
         }
     }
-    if(blocked)Hint("미확인 실행 기록이 있거나 기록을 열 수 없어 신규 등록을 차단했습니다. 먼저 아래 조회 대사를 수행하세요.")
+    if(blocked)Hint("미확인 실행 기록이 있거나 기록을 열 수 없어 신규 등록을 차단했습니다. 등록 또는 집행 화면의 조회 대사를 먼저 수행하세요.")
     createConfirm?.let{a->
         Confirm(when(a.kind){"creative"->"네이버 광고 소재 실제 등록";"keyword"->"네이버 키워드 실제 등록";else->"네이버 광고그룹 실제 등록"},"사업장: "+businessName+"\n광고계정: "+a.account+"\n캠페인: "+a.campaign+(if(a.kind=="creative")"\nOFF 그룹: "+a.template+"\n소재: "+a.name+"\n설명: "+a.creativeDescription+"\nPC: "+a.creativePcUrl+"\n모바일: "+a.creativeMobileUrl+"\n등록 후 OFF 확인, 광고 노출·예산 변경 없음. 다른 관리자가 동시에 그룹을 활성화하지 않도록 확인하세요." else if(a.kind=="keyword")"\nOFF 그룹: "+a.template+"\n키워드: "+a.name+"\n실제 키워드 등록 후 OFF로 설정하고 재조회합니다. 활성화나 예산 변경은 없습니다." else "\n새 그룹: "+a.name+"\nPC/모바일 채널: "+a.pc+" / "+a.mobile+"\n실제 빈 광고그룹 등록 후 OFF로 변경합니다. 광고 활성화·소재·키워드·예산 변경은 없습니다."),{createConfirm=null}){
             val l=license;val s=secret
@@ -104,7 +104,7 @@ import java.util.UUID
         }
     }
     Section("이 업무의 외부 실행 기록")
-    journal.orEmpty().forEach{a->CardBlock{
+    journal.orEmpty().filter{it.kind !in listOf("delivery_on","delivery_off")}.forEach{a->CardBlock{
         Label((when(a.kind){"creative"->"소재: ";"keyword"->"키워드: ";else->"그룹: "})+a.name+" · "+when(a.status){
             "pending"->"요청 결과 미확인";"uncertain"->"대사 필요";"verified_locked"->"OFF 확인";"matched_locked"->"일치 OFF 항목 확인";"not_sent"->"등록 미전송";else->a.status},15f,650)
         Hint("계정 "+a.account+" / 캠페인 "+a.campaign)

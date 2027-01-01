@@ -18,7 +18,8 @@ internal data class BizExternalAction(
     val id:String,val caseId:String,val businessRef:String,val account:String,val campaign:String,val template:String,
     val pc:String,val mobile:String,val name:String,val status:String="pending",val remoteId:String="",
     val note:String="",val createdAt:Long=System.currentTimeMillis(),val updatedAt:Long=createdAt,val kind:String?=null,
-    val creativeDescription:String?=null,val creativePcUrl:String?=null,val creativeMobileUrl:String?=null
+    val creativeDescription:String?=null,val creativePcUrl:String?=null,val creativeMobileUrl:String?=null,
+    val deliveryPreview:DeliveryPreview?=null,val deliveryCap:Long?=null
 )
 internal data class BizNaverOutcome(val state:String,val remoteId:String="",val note:String="")
 /** The provider is fixed, with explicit read/create-empty/pause operations. No generic AI URL or activation command. */
