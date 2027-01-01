@@ -193,6 +193,7 @@ import kotlinx.coroutines.launch
     if(BizWorkerRecords.columns(task.id).isNotEmpty())BizWorkerRecordsPanel(task,profiles.firstOrNull{it.id==businessRef},record.workerTable,!busy){table->save(snapshot().copy(workerTable=table))}
     BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
+    if(BizDeductionReview.supports(task,"tax_deduction"))BizDeductionReviewPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     BizCollectionPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
     if("media_review" in task.allowed_tools)BizMediaReviewPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),mediaReviewData,model,database,busy,{mediaReviewData=it},{save(snapshot())})
     if("safety_translate" in task.allowed_tools)BizSafetyTranslatePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),translationData,model,busy,{translationData=it},{save(snapshot())})
