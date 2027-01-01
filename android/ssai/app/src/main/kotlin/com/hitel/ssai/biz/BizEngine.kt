@@ -256,7 +256,7 @@ internal object BizTools {
             return result(status,message,data)
         }
         if(name in BizVat.handlers){
-            val (status,message,data)=BizVat.invoke(task,record,args)
+            val (status,message,data)=BizVat.invoke(task,record,name,args)
             return result(status,message,data)
         }
         if(name in BizReceiptTools.handlers){
