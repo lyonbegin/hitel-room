@@ -90,6 +90,7 @@ import kotlinx.coroutines.launch
     var notice by remember{mutableStateOf("")}
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
+    var confirmReview by remember{mutableStateOf(false)}
     fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
@@ -142,6 +143,28 @@ import kotlinx.coroutines.launch
         Input("문서 초안",draft,{if(!busy)draft=it.take(30000)},multi=true)
         Primary("초안 저장",!busy){save(snapshot())}
         Secondary("텍스트 파일 내보내기",!busy){save(snapshot());export.launch(task.id+"_검토용.txt")}
+    }
+    if(draft.isNotBlank()){
+        Section("제출 전 내부 검토")
+        val reviewContext=BizContext(profiles.firstOrNull{it.id==businessRef},evidence)
+        var reviewNow by remember{mutableLongStateOf(System.currentTimeMillis())}
+        LaunchedEffect(record.draftReview){while(true){reviewNow=System.currentTimeMillis();kotlinx.coroutines.delay(1000)}}
+        val reviewStatus=BizReview.status(snapshot(),reviewContext,reviewNow)
+        Hint(when(reviewStatus){
+            "local_reviewed"->"현재 초안 검토 기록이 유효합니다. 외부 제출·결제 권한은 없습니다."
+            "changed"->"초안·자료·사업장 정보가 변경되어 다시 검토해야 합니다."
+            "expired"->"검토 유효기간이 지났습니다."
+            else->"아직 내부 검토 기록이 없습니다."
+        })
+        Primary("현재 초안 검토 확인",!busy&&reviewStatus!="local_reviewed"){confirmReview=true}
+        if(confirmReview)Confirm("내부 초안 검토 확인","현재 사업장, 입력 자료, 첨부 목록 및 문서 초안을 확인하셨나요? 이 기록은 1시간 동안 유효하며 변경하면 무효입니다. 법적 확인이나 외부 전송 승인으로 사용되지 않습니다.",{confirmReview=false}){
+            runCatching{
+                val current=snapshot()
+                val ctx=BizContext(profiles.firstOrNull{it.id==current.businessRef},database.evidence(current.id))
+                current.copy(draftReview=BizReview.acknowledge(task,current,ctx))
+            }.onSuccess{save(it)}.onFailure{notice=it.message.orEmpty()}
+        }
+        if(record.draftReview!=null)Secondary("내부 검토 기록 취소",!busy){save(snapshot().copy(draftReview=null))}
     }
     if(notice.isNotBlank())Hint(notice)
     Section("확인해야 할 조건")

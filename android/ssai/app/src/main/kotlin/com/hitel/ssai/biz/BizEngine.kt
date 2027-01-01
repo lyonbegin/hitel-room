@@ -28,7 +28,7 @@ internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
     val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null,
-    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null
+    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {
@@ -175,7 +175,7 @@ private object BizCipher {
 
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
-    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers
+    val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare","approval_request")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
         task.allowed_tools.filter{it in implemented && (it !in BizNumbers.handlers || BizNumbers.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it)) && (it !in BizHiring.handlers || BizHiring.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
     }
@@ -210,6 +210,10 @@ internal object BizTools {
             if(!valid)return result("blocked","인자 유형 불일치")
         }
         if(args.has("case_ref") && args.get("case_ref").asString!=record.id)return result("blocked","다른 업무 접근 금지")
+        if(name=="review_gate"||name=="approval_request"){
+            val (status,message,data)=BizReview.invoke(record,name,args,context)
+            return result(status,message,data)
+        }
         if(name in BizHiring.handlers){
             val (status,message,data)=BizHiring.invoke(task,record,name,args)
             return result(status,message,data)
@@ -259,7 +263,7 @@ internal object BizTools {
                 else result("needs_review","공고 초안입니다. 실제 게시하지 않았으며 법적·매체 정책 검토 필요.",
                     keys.joinToString("\n"){it+": "+record.values.getValue(it)})
             }
-            "authority_gate","review_gate"->result("blocked","공식 권한 또는 심사 연동 미구현")
+            "authority_gate"->result("blocked","공식 권한 또는 심사 연동 미구현")
             "task_handoff"->result("needs_review","본인 또는 적격자 확인 필요",task.guard)
             "case_close"->result("blocked","외부/현장 종결 확인 미구현",task.closure_evidence)
             else->result("blocked","미구현")
