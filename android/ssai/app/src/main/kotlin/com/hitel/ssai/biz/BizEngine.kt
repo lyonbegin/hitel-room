@@ -28,7 +28,7 @@ internal data class BizTurn(val role:String,val text:String)
 internal data class BizRecord(
     val id:String, val taskId:String, val title:String, val values:Map<String,String> = emptyMap(),
     val draft:String = "", val updated:Long = System.currentTimeMillis(), val history:List<BizTurn>? = null, val localData:BizLocalData? = null,
-    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null
+    val businessRef:String?=null,val deadlines:List<BizDeadline>?=null,val safetyData:BizSafetyData?=null,val adData:BizAdData?=null,val hireData:BizHireData?=null,val draftReview:BizDraftReview?=null,val formInputs:Map<String,String>?=null
 )
 internal class BizCatalog(val tasks:List<BizTask>, val tools:Map<String,JsonObject>){
     init {

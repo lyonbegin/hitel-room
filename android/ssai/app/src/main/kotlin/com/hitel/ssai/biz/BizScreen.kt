@@ -83,6 +83,7 @@ import kotlinx.coroutines.launch
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
     var draft by remember(record.id){mutableStateOf(record.draft)}
+    var formInputs by remember(record.id){mutableStateOf(record.formInputs.orEmpty())}
     var question by rememberSaveable(record.id){mutableStateOf("")}
     var history by remember(record.id){mutableStateOf(record.history.orEmpty())}
     var model by rememberSaveable(record.id){mutableStateOf(ActionProtocol.model)}
@@ -91,7 +92,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -109,6 +110,7 @@ import kotlinx.coroutines.launch
     }
     Primary("기기 안에 기록 저장",!busy){save(snapshot())}
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
+    BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
     if(BizSafety.enabled(task))BizSafetyPanel(task,record.id,safetyData,evidence,!busy,{safetyData=it},{save(snapshot())})
     if(BizAds.enabled(task))BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})
@@ -140,7 +142,7 @@ import kotlinx.coroutines.launch
     Section("검토용 문서")
     Secondary("입력 자료로 준비 문서 만들기",!busy){draft=BizTools.draft(task,snapshot());save(snapshot())}
     if(draft.isNotBlank()){
-        Input("문서 초안",draft,{if(!busy)draft=it.take(30000)},multi=true)
+        Input("문서 초안",draft,{if(!busy)draft=it.take(150000)},multi=true)
         Primary("초안 저장",!busy){save(snapshot())}
         Secondary("텍스트 파일 내보내기",!busy){save(snapshot());export.launch(task.id+"_검토용.txt")}
     }
