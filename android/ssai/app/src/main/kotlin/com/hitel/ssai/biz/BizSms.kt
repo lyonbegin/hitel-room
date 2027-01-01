@@ -87,7 +87,7 @@ internal object BizSms{
             return Triple("blocked","현재 업무의 문자 발송 기록만 허용합니다.",null)
         if(n=="message_send"){
             if(a.get("action_ref")?.asString!=r.id||a.get("approval_ref")?.asString!="device_user_confirmation")return Triple("blocked","실제 발송은 기기에서 별도 승인해야 합니다.",null)
-            return Triple("needs_review","AI 호출만으로 발송하지 않습니다. 확정 문구·수신번호를 확인한 뒤 기기 발송 버튼에서 실제 승인을 수행하십시오.",mapOf("sent_by_this_call" to false))
+            return Triple("needs_review","AI 호출만으로 발송하지 않습니다. 확정 문구·수신번호를 확인한 뒤 기기 발송 버튼에서 실제 승인을 수행하십시오.",mapOf("route" to "message_device","sent_by_this_call" to false))
         }
         if(a.get("message_ref")?.asString!=r.id)return Triple("blocked","현재 업무 참조만 허용합니다.",null)
         val d=r.smsStatus?.takeIf{it.caseId==r.id&&it.businessRef==r.businessRef}?:return Triple("needs_input","현재 업무에 실제 SMS 발송 기록이 없습니다.",null)

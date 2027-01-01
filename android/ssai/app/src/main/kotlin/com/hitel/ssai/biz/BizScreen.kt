@@ -3,6 +3,9 @@ package com.hitel.ssai.biz
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -70,6 +73,7 @@ import kotlinx.coroutines.launch
         }
     }
 }
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,database:BizDatabase,profiles:List<BizBusiness>,save:(BizRecord)->Boolean,close:()->Unit,remove:()->Unit){
     val context=LocalContext.current
     val task=catalog.task(record.taskId)
@@ -100,6 +104,10 @@ import kotlinx.coroutines.launch
     var vatData by remember(record.id){mutableStateOf(record.vatData?:BizVatData())}
     var draft by remember(record.id){mutableStateOf(record.draft)}
     var formInputs by remember(record.id){mutableStateOf(record.formInputs.orEmpty())}
+    val hireRequester=remember{BringIntoViewRequester()}
+    val adRequester=remember{BringIntoViewRequester()}
+    val actionRequester=remember{BringIntoViewRequester()}
+    var requestedRoutes by remember(record.id){mutableStateOf(setOf<String>())}
     var question by rememberSaveable(record.id){mutableStateOf("")}
     var history by remember(record.id){mutableStateOf(record.history.orEmpty())}
     var model by rememberSaveable(record.id){mutableStateOf(ActionProtocol.model)}
@@ -160,14 +168,16 @@ import kotlinx.coroutines.launch
         }else BizNaverSearchAdsPanel(!busy)
         if("campaign_status" in task.allowed_tools||"conversion_check" in task.allowed_tools)BizNaverStatsPanel(adData,!busy){adData=it;save(snapshot())}
         if("campaign_apply" in task.allowed_tools||"campaign_prepare" in task.allowed_tools){
+            Column(Modifier.bringIntoViewRequester(adRequester),verticalArrangement=Arrangement.spacedBy(8.dp)){
             BizNaverAdOpsPanel(record.id,profiles.firstOrNull{it.id==businessRef},database,!busy)
             BizNaverDeliveryPanel(record.id,profiles.firstOrNull{it.id==businessRef},database,!busy)
+            }
         }
     }
     if(task.domain=="구인"&&task.id!="B110")BizWork24Panel(!busy)
-    if(task.domain=="구인"&&task.id!="B110"&&("hire_post_apply" in task.allowed_tools||"candidate_intake" in task.allowed_tools||"hire_post_prepare" in task.allowed_tools))key(businessRef){BizDirectHirePanel(record.id,profiles.firstOrNull{it.id==businessRef},hireData,!busy){state->
+    if(task.domain=="구인"&&task.id!="B110"&&("hire_post_apply" in task.allowed_tools||"candidate_intake" in task.allowed_tools||"hire_post_prepare" in task.allowed_tools))Column(Modifier.bringIntoViewRequester(hireRequester)){key(businessRef){BizDirectHirePanel(record.id,profiles.firstOrNull{it.id==businessRef},hireData,!busy){state->
         if("hire_post_status" in task.allowed_tools){hireStatusData=state;save(snapshot())}
-    }}
+    }}}
     BizHiringHandoffPanel(task,!busy)
     if(BizHiring.enabled(task))BizHiringPanel(task,hireData,!busy,{hireData=it},{save(snapshot())})
     BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}
@@ -186,10 +196,16 @@ import kotlinx.coroutines.launch
         val current=snapshot();val sent=question;val chosen=model
         busy=true;notice=""
         scope.launch{
-            try{val answer=BizResponses(context).ask(task,current,catalog,sent,chosen,BizContext(profiles.firstOrNull{it.id==current.businessRef},database.evidence(current.id)));history=(history+BizTurn("user",sent)+BizTurn("assistant",answer)).takeLast(12);save(snapshot());question=""}
+            try{val routes=mutableSetOf<String>();val answer=BizResponses(context).ask(task,current,catalog,sent,chosen,BizContext(profiles.firstOrNull{it.id==current.businessRef},database.evidence(current.id)),routes);requestedRoutes=routes.toSet();history=(history+BizTurn("user",sent)+BizTurn("assistant",answer)).takeLast(12);save(snapshot());question=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){notice=e.message?.takeIf{it.startsWith("AI 요청 실패")||it.contains("연결 설정")||it.contains("모델 이름")}?: "AI 응답을 받지 못했습니다. 연결을 확인해 주세요."}
             finally{busy=false}
+        }
+    }
+    requestedRoutes.forEach{route->
+        val label=when(route){"hire_provider"->"채용 게시 실행 화면";"ad_provider"->"광고 실제 실행 화면";"message_device"->"문자 발송 확인 화면";"calendar_device"->"캘린더 등록 확인 화면";else->"업무 실행 화면"}
+        Secondary(label+"으로 이동",!busy){
+            scope.launch{when(route){"hire_provider"->hireRequester.bringIntoView();"ad_provider"->adRequester.bringIntoView();else->actionRequester.bringIntoView()}}
         }
     }
     val lastAnswer=history.lastOrNull{it.role=="assistant"}?.text.orEmpty()
@@ -225,7 +241,7 @@ import kotlinx.coroutines.launch
     }
     if(notice.isNotBlank())Hint(notice)
     if("appointment_slots" in task.allowed_tools)BizCalendarSlotsPanel(snapshot(),calendarSlots,busy,{calendarSlots=it},{save(snapshot())})
-    if(BizActionPreparation.enabled(task))BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),actionPlans,busy,{actionPlans=it},{save(snapshot())})
+    if(BizActionPreparation.enabled(task))Column(Modifier.bringIntoViewRequester(actionRequester)){BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),actionPlans,busy,{actionPlans=it},{save(snapshot())})}
     BizPortalPanel(task,!busy)
     BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     Section("확인해야 할 조건")

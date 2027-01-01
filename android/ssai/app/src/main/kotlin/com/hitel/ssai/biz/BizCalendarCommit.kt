@@ -57,6 +57,6 @@ internal object BizCalendarCommit{
             return Triple("blocked","현재 업무의 사용자 직접 확인만 허용합니다.",null)
         val d=r.calendarCommit?.takeIf{it.caseId==r.id&&it.businessRef==r.businessRef}
         return Triple("needs_review",if(verified(d,r.id,r.businessRef))"기기 캘린더의 저장 후 대조 기록입니다. 외부 기관 또는 참가자의 예약 확정은 아닙니다." else "선택 캘린더의 실제 등록은 기기에서 사용자가 별도로 확인해야 합니다.",
-            mapOf("calendar_state" to (d?.state?:"not_started"),"local_event_verified" to verified(d,r.id,r.businessRef),"external_booking_verified" to false,"write_by_this_call" to false))
+            mapOf("route" to "calendar_device","calendar_state" to (d?.state?:"not_started"),"local_event_verified" to verified(d,r.id,r.businessRef),"external_booking_verified" to false,"write_by_this_call" to false))
     }
 }
