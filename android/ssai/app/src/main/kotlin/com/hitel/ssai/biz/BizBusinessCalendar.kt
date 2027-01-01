@@ -1,6 +1,12 @@
 package com.hitel.ssai.biz
 
 import android.Manifest
+import android.content.Intent
+import android.provider.CalendarContract
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.os.Build
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,6 +39,25 @@ import java.time.ZoneId
     var remove by remember(profile.id){mutableStateOf<BizScheduleEvent?>(null)}
     var notice by remember(profile.id){mutableStateOf("")}
     var seed by remember(profile.id){mutableStateOf<BizScheduleEvent?>(null)}
+    var imported by remember(profile.id){mutableStateOf<List<BizScheduleEvent>?>(null)}
+    var exportConfirm by remember(profile.id){mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    val scheduleFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->
+        if(file!=null)scope.launch{
+            try{imported=withContext(Dispatchers.IO){
+                val n=context.contentResolver.query(file,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0) else null}.orEmpty()
+                val b=context.contentResolver.openInputStream(file)?.use(BizSpreadsheet::read)?:error("파일 열기 실패")
+                BizCalendarFiles.import(BizSpreadsheet.parse(b,n.ifBlank{"일정.csv"},"공통"),catalog.tasks.map{it.id}.toSet())
+            };notice="가져올 일정을 확인하십시오."}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){notice=e.message?:"일정 파일 오류"}
+        }
+    }
+    val template=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){file->
+        if(file!=null)runCatching{context.contentResolver.openOutputStream(file)?.use{it.write(BizSpreadsheet.csv(BizCalendarFiles.columns))}?:error("저장 실패")}.onSuccess{notice="일정 양식을 저장했습니다."}.onFailure{notice="양식 저장 실패"}
+    }
+    val ics=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")){file->
+        if(file!=null)runCatching{context.contentResolver.openOutputStream(file)?.use{it.write(BizCalendarFiles.ics(ops.events))}?:error("저장 실패")}.onSuccess{notice="사업장 수동 등록 일정을 ICS 파일로 저장했습니다."}.onFailure{notice="일정 파일 저장 실패"}
+    }
+
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         if(granted){if(onSave(ops.copy(remindersEnabled=true)))notice="일일 업무 알림을 설정했습니다."}
         else notice="알림 권한이 거부되었습니다. 캘린더에서 직접 확인할 수 있습니다."
@@ -81,6 +106,21 @@ import java.time.ZoneId
             else if(onSave(ops.copy(remindersEnabled=true)))notice="일일 업무 알림을 설정했습니다."
         }
     }
+    Secondary("일정 CSV 양식"){template.launch("사업장_일정.csv")}
+    Secondary("엑셀·CSV 일정 가져오기"){scheduleFile.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/*","application/octet-stream"))}
+    Secondary("ICS 내보내기",ops.events.isNotEmpty()){exportConfirm=true}
+    if(exportConfirm)Confirm("외부 캘린더 파일 저장","사업장 수동 일정 제목과 날짜를 ICS 파일로 저장합니다. 이후 외부 캘린더에 직접 가져올 수 있습니다. 29~31일 월간 반복은 12회, 윤일 연간 반복은 5회까지 명시적 날짜로 출력합니다.",{exportConfirm=false}){exportConfirm=false;ics.launch("사업장_일정.ics")}
+    imported?.let{items->
+        val fresh=items.filter{e->ops.events.none{it.title==e.title&&it.date==e.date&&it.category==e.category&&it.recurrence==e.recurrence&&it.taskId==e.taskId}}
+        CardBlock{
+            Hint("신규 "+fresh.size+"건 / 중복 "+(items.size-fresh.size)+"건")
+            fresh.take(10).forEach{e->Hint(e.date+" · "+e.title+" · "+e.category)}
+            Primary("검토한 일정 일괄 저장",fresh.isNotEmpty()&&ops.events.size+fresh.size<=500){
+                if(onSave(ops.copy(events=ops.events+fresh))){imported=null;notice="일정을 저장했습니다."}
+            }
+            Secondary("가져오기 취소"){imported=null}
+        }
+    }
     Hint("알림: 마감 30·14·7·3·1일 전, 당일 및 기한 초과 7일 이내의 미완료 일정을 오전 9시 전후로 확인합니다. 기기의 배터리 정책에 따라 지연될 수 있습니다.")
     val shown=when(view){"목록"->visible;"주간"->{val start=selected.minusDays((selected.dayOfWeek.value%7).toLong());BizOperations.calendar(profile,records,catalog,start,start.plusDays(6)).filter{category=="전체"||it.event.category==category}};else->visible.filter{it.date==selected}}
     Label(if(view=="목록")"이번 달 일정" else if(view=="주간")"이번 주 일정" else selected.toString()+" 일정",16f,700)
@@ -90,6 +130,18 @@ import java.time.ZoneId
         CardBlock{
             Label(e.title,16f,700);Hint(o.date.toString()+" · "+e.category+" · "+if(o.completed)"내부 완료" else if(o.date.isBefore(today))"기한 경과" else "준비 중")
             Hint("출처: "+e.source)
+            Secondary("기기 캘린더로 전달"){
+                runCatching{
+                    val begin=o.date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                    val end=o.date.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                    context.startActivity(Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
+                        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY,true)
+                        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,begin)
+                        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME,end)
+                        .putExtra(CalendarContract.Events.TITLE,e.title))
+                }.onSuccess{notice="기기 캘린더에서 직접 확인하고 저장하십시오."}.onFailure{notice="캘린더 앱을 열 수 없습니다."}
+            }
+
             if(e.preparationDays>0)Hint("준비 시작 권장일: "+o.date.minusDays(e.preparationDays.toLong()))
             if(e.sourceUrl==BizOperations.taxCalendar)Secondary("국세청 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
             val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId

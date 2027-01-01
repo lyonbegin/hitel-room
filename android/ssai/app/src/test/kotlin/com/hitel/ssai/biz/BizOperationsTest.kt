@@ -45,6 +45,13 @@ class BizOperationsTest {
         val result=BizSpreadsheet.parse(bytes.toByteArray(),"테스트.xlsx","세무")
         assertEquals(listOf("매출","1000"),result.rows.single())
     }
+    @Test fun calendarFileRejectsUnknownTasksAndExportsRecurrence(){
+        val d=BizDataset(name="일정",category="공통",columns=BizCalendarFiles.columns,rows=listOf(listOf("월 마감","2027-01-31","세무","매월","B001","사용자")),origin="CSV")
+        val event=BizCalendarFiles.import(d,setOf("B001")).single()
+        assertEquals("monthly",event.recurrence)
+        assertTrue(String(BizCalendarFiles.ics(listOf(event))).contains("RDATE;VALUE=DATE:20270228,20270331"))
+        assertTrue(runCatching{BizCalendarFiles.import(d,emptySet())}.isFailure)
+    }
     @Test fun remindersAndOfficialDatesAreExplicit(){
         val today=LocalDate.parse("2027-01-04")
         val e=BizOperations.officialJanuary2027().first()

@@ -171,6 +171,7 @@ import kotlinx.coroutines.launch
     Pill("미지정",businessRef.isBlank()){if(!busy){businessRef="";save(snapshot())}}
     profiles.forEach{p->Pill(p.name,p.id==businessRef){if(!busy){businessRef=p.id;save(snapshot())}}}
     BizCaseDataPanel(profiles.firstOrNull{it.id==businessRef},task,!busy){field,value->values=values+(field to value);save(snapshot())}
+    BizPreparationSourcePanel(task)
     Section("준비할 자료")
     task.inputs.forEach{field->
         Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
