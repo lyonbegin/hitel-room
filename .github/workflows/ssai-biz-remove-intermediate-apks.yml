@@ -1,0 +1,52 @@
+name: SSAI Biz intermediate APK cleanup
+on:
+  push:
+    branches: [feature/ssai-biz-20261231]
+    paths: ['.github/workflows/ssai-biz-remove-intermediate-apks.yml']
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    if: github.ref == 'refs/heads/feature/ssai-biz-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BRANCH: feature/ssai-biz-20261231
+    steps:
+      - name: Delete only intermediate APK artifacts from completed Biz runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          runs=$(gh api --paginate -X GET "repos/$REPO/actions/workflows/462642168/runs" -f branch="$BRANCH" -f status=completed -f per_page=100 --jq '.workflow_runs[].id')
+          total=0
+          count=0
+          for run in $runs; do
+            rows=$(gh api --paginate "repos/$REPO/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "SSAI-native-debug" or .name == "SSAI-native-compile-only" or .name == "SSAI-native-instrumentation" or .name == "SSAI-owner-apk") | select(.expired == false) | [.id, .size_in_bytes, .name] | @tsv')
+            while IFS=$'\t' read -r id bytes name; do
+              [[ -n "$id" ]] || continue
+              gh api --method DELETE "repos/$REPO/actions/artifacts/$id" --silent
+              echo "Deleted run=$run artifact=$id name=$name bytes=$bytes"
+              count=$((count+1))
+              total=$((total+bytes))
+            done <<< "$rows"
+          done
+          echo "APK artifacts deleted: $count; bytes: $total"
+      - name: Remove only Biz branch build-output caches containing APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          rows=$(gh api --paginate -X GET "repos/$REPO/actions/caches" -f ref="refs/heads/$BRANCH" -f key=ssai-build- -f per_page=100 --jq '.actions_caches[] | select(.key | startswith("ssai-build-")) | [.id, .size_in_bytes] | @tsv')
+          total=0
+          count=0
+          while IFS=$'\t' read -r id bytes; do
+            [[ -n "$id" ]] || continue
+            gh api --method DELETE "repos/$REPO/actions/caches/$id" --silent
+            echo "Deleted Biz build cache=$id bytes=$bytes"
+            total=$((total+bytes))
+            count=$((count+1))
+          done <<< "$rows"
+          echo "Build caches deleted: $count; bytes: $total"
