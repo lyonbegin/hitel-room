@@ -21,8 +21,27 @@ class BizEngineTest{
         assertTrue(c.tasks.all{it.inputs.isNotEmpty()})
         for(t in c.tasks){
             assertTrue(BizTools.available(t,c).all{it.asJsonObject.get("name").asString in BizTools.implemented})
-            assertFalse(BizTools.available(t,c).any{it.asJsonObject.get("name").asString=="portal_execute"})
+            assertTrue(BizTools.available(t,c).all{it.asJsonObject.get("name").asString in t.allowed_tools})
         }
+    }
+    @Test fun officialExecutionRoutesNeverSubmitOrPay(){
+        val c=catalog();val t=c.task("B016");val p=BizBusiness(id="business-a",name="사업장 A")
+        val r=BizRecord("case-a",t.id,t.name,businessRef=p.id)
+        val args=JsonParser.parseString("""{"case_ref":"case-a","action_ref":"case-a","approval_ref":"device_user_confirmation"}""").asJsonObject
+        val portal=BizTools.invoke(t,r,"portal_execute",args,c,BizContext(p))
+        assertEquals("needs_review",portal.get("status").asString)
+        assertFalse(portal.get("live_execution").asBoolean)
+        assertFalse(portal.getAsJsonObject("data").get("submitted_by_this_call").asBoolean)
+        assertEquals("not_connected",portal.getAsJsonObject("data").get("provider_api").asString)
+        assertEquals("official_portal",BizExecutionRoute.route(portal))
+        val payment=BizTools.invoke(t,r,"payment_execute",args,c,BizContext(p))
+        assertEquals("needs_review",payment.get("status").asString)
+        assertFalse(payment.get("live_execution").asBoolean)
+        assertFalse(payment.getAsJsonObject("data").get("paid_by_this_call").asBoolean)
+        assertEquals("payment_review",BizExecutionRoute.route(payment))
+        args.addProperty("approval_ref","forged")
+        assertEquals("blocked",BizTools.invoke(t,r,"portal_execute",args,c,BizContext(p)).get("status").asString)
+        assertEquals("blocked",BizTools.invoke(t,r,"payment_execute",args,c,BizContext(p)).get("status").asString)
     }
     @Test fun documentValidationAndClosureCheckCurrentCaseOnly(){
         val c=catalog();val t=c.task("B001")
