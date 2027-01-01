@@ -201,10 +201,17 @@ private val languages=listOf("한국어","English","Tiếng Việt")
                         Spacer(Modifier.height(12.dp))
                         LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             itemsIndexed(s.items){n,i->
-                                val apps=doc.uses(i.act).map{it.first.app}.distinct()
+                                val jobs=doc.uses(i.act).map{(skill,values)->skill.job(values)}
+                                val apps=jobs.map{it.app}.distinct()
                                 val colors=if(n%2==0)listOf(Color(0xffe9efff),Color(0xffeef8ff))else listOf(Color(0xffefecff),Color(0xfff8f4ff))
                                 Column(Modifier.width((width*.77f).dp).clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(colors))
-                                    .clickable{act(i.act)}.padding(17.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+                                    .clickable{
+                                        // Comparison cards already describe an exact job list. Do not
+                                        // re-resolve their sentence through possibly learned shortcuts.
+                                        val say=i.act.say[lang]
+                                        if(jobs.isNotEmpty()&&say.isNotBlank()&&i.act.go.isEmpty()&&!i.act.photo)openJobs(say,jobs)
+                                        else act(i.act)
+                                    }.padding(17.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
                                     Label(i.label[lang],18f,700)
                                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
                                         apps.take(3).forEach{Box(Modifier.background(Color.White,RoundedCornerShape(10.dp)).padding(horizontal=8.dp,vertical=9.dp)){Label(it,13f,700,lines=1)}}

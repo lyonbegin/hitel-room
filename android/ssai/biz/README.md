@@ -48,3 +48,8 @@
 - 공식 Search Ads API 문서(https://naver.github.io/searchad-apidoc/) 및 공식 서명 예제(https://github.com/naver/searchad-apidoc/blob/master/python-sample/examples/signaturehelper.py) 기준으로 고정 HTTPS 호스트의 GET /ncc/campaigns를 연결.
 - 광고주가 계정번호, API License, Secret Key를 직접 입력하고 확인한 경우만 조회. 인증값은 화면의 휘발성 상태에만 보관하며 AI/API 대화·DB·로그·내보내기에 포함하지 않음. 응답의 캠페인 목록을 화면에만 표시하며 응답 크기 제한과 리디렉션 금지 적용.
 - 서명·요청·응답 계약의 가상 자료 검증용 단위시험을 추가. 실제 광고계정 인증 성공은 미실증이며 광고 생성·수정·비용을 발생시키는 POST/PUT/DELETE 실행 미구현.
+
+## 10차 — 홈 비교 카드의 기존 자동화 경로 회귀 보완
+- 이전 Actions 182의 `NativeUiTest.theHomeIsTheWebHome` 144행(무선 헤드폰 비교 실행)이 시간 초과. 비즈 기기시험 3개는 통과.
+- 홈 비교 카드에서 화면이 이미 가진 `HomeDoc.uses(i.act)`의 정확한 목표·입력값·앱 목록으로 `openJobs` 호출. 동일 문장에 대한 기존 학습·피드 재조회에 의해 카드의 명시 대상이 바뀌지 않도록 국소 변경.
+- 기존 전체 에뮬레이터 시험으로 재검증 필요. 이 변경이 시간초과 원인을 제거했는지는 실제 재실행으로 확인해야 함.
