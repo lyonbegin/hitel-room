@@ -492,6 +492,7 @@ object StartTalk {
         val text=s.nodes.filter{!it.tap}.joinToString(" "){it.label}
         fun button(r:Regex)=s.nodes.firstOrNull{it.tap&&r.matches(it.head.trim())}
         if(leaving.containsMatchIn(text))return button(stay)
+        if(Regex("인증.{0,6}(완료|되었|성공)").containsMatchIn(text)&&s.nodes.count{it.tap}==1)return button(yes)
         val own=phone.filter(Char::isDigit)
         return if(own.length>=10&&"인증하시겠" in text&&own in text.filter(Char::isDigit))button(yes) else null
     }
@@ -589,6 +590,15 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
     /** The button that led to the page now open, when that page is a web page. */
     private var led=""
     private var redone=0
+    /** A code that is in its box and whose button has not been pressed yet. */
+    private var unsent=""
+    private suspend fun confirmCode(s:Screen):Boolean {
+        val b=StartTalk.codeDone(s,unsent)?:return false
+        unsent="";trail+="인증번호 확인 누름";press(b)
+        // What was pressed in vain before can be pressed again now.
+        pressed.keys.removeAll{it.startsWith("단추")||it.startsWith("바닥")}
+        stage.settle(500,700,3000);return true
+    }
     /** The new ID on this form, and how many were made up. */
     private var chosen="";private var made=0
     /** The password on the form is the one SSAI put there, how many were made, and what is logged in with. */
@@ -665,8 +675,8 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 stage.tell(if(ok)t("$from 온 인증번호를 넣었어요.","I filled in the code that came.") else t("인증번호는 "+digits.toList().joinToString(" ")+"예요. 직접 넣어 주세요.","The code is "+digits.toList().joinToString(" ")+". Please type it."),if(ok)null else to[0])
                 if(ok){
                     stage.settle(300,500,1800)
-                    // Without this the number does not count, however right it is.
-                    if(auto&&to.size==1)StartTalk.codeDone(stage.screen(),digits)?.let{b->trail+="인증번호 확인 누름";press(b);stage.settle(500,700,3000)}
+                    // Without this the number does not count, however right it is. A window may be over it just now.
+                    if(auto&&to.size==1){unsent=digits;confirmCode(stage.screen())}
                 } else stage.pause(9000);return true
             }
         }
@@ -980,6 +990,7 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
             if(auto&&s.app==table.pkg&&now-since>700&&(pressed["물음 $form0"]?:0)<3)StartTalk.answer(s,me?.phone.orEmpty())?.let{b->
                 pressed["물음 $form0"]=(pressed["물음 $form0"]?:0)+1;trail+="물음에 ‘"+b.head.take(8)+"’";step="";frame=null
                 stage.tell(t("‘"+b.head+"’을(를) 누를게요.","I will press “"+b.head+"”."),b);beat(700);press(b);acted=stage.now();stage.settle(400,600,3000);changed=stage.now();continue}
+            if(auto&&unsent.isNotEmpty()&&s.app==table.pkg&&now-since>700&&confirmCode(s)){step="";frame=null;changed=stage.now();continue}
             if(auto&&joining()&&now-since>700)StartTalk.welcome(s)?.takeIf{welcomed<3}?.let{b->
                 welcomed++;trail+="가입 완료 화면";step="";frame=null
                 stage.tell(t("가입이 됐어요. ‘"+b.head.take(20)+"’을(를) 누르고 확인할게요.","You have joined. I will press “"+b.head.take(20)+"” and check."),b);beat(900);press(b);acted=stage.now();stage.settle(600,800,5000);changed=stage.now();continue}

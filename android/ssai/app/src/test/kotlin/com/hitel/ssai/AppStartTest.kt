@@ -360,6 +360,20 @@ val f=Fake(listOf(home));var reads=0;var back=0
         assertEquals("확인",StartTalk.codeDone(form,"482913")!!.label)
         assertNull(StartTalk.codeDone(screen("x",n("482913",edit=true,filled=true),n("가입하기",tap=true)),"482913"))
     }
+    @Test fun `the button beside the code is pressed after a window over it is gone`()=runBlocking {
+        val p="x.alba";var got:Pair<String,String>?="482913" to "카카오톡으로"
+        fun form(filled:Boolean)=screen(p,n("01012345678",edit=true,filled=true,hint="휴대폰 번호"),n(if(filled)"482913" else "",edit=true,filled=filled,hint="인증번호"),n("인증번호"),n("확인",tap=true))
+        val window=screen(p,n("개인정보 수집 및 이용에 동의하시겠습니까?"),n("취소",tap=true),n("동의",tap=true))
+        val f=object:Pages({when{it.typed.isEmpty()->form(false);"동의" !in it.tapped->window;else->form(true)}}){
+            override fun code()=got
+            override fun codeUsed(){got=null}
+            override suspend fun tap(node:UiNode):Boolean{tapped+=node.label;return true}
+            var windows=0
+            override suspend fun screen():Screen{val s=page(this);if(s===window&&++windows>3)tapped+="동의";return s}
+        }
+        StartGuide(f,table("알바천국").copy(pkg=p),me=sure).run()
+        assertEquals(listOf("482913"),f.typed);assertTrue("확인" in f.tapped)
+    }
     private val naver="com.nhn.android.search"
     private fun idPage(id:String,vararg more:UiNode)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("아이디를 입력해 주세요"),n("아이디(추천)"),n(id,edit=true,filled=id.isNotEmpty()),n("5~20자의 영문 소문자, 숫자와 특수기호(_),(-)만 사용 가능합니다."),*more,n("다음",tap=true))
     private fun login(filled:Boolean)=screen(naver,n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("로그인",tap=true),n("다음",tap=true))
