@@ -11,7 +11,7 @@ class BizDeviceTest{
     @Test fun openDedicatedBizMenu(){
         compose.onNodeWithTag("biz-menu").performScrollTo().performClick()
         compose.onNodeWithText("사업 운영").assertExists()
-        compose.onNodeWithTag("업무 검색").performTextInput("부가세 직접")
+        compose.onNodeWithTag("업무 검색").performScrollTo().performTextInput("부가세 직접")
         compose.onNodeWithText("부가세 직접 신고",substring=true).assertExists()
     }
     @Test fun encryptedDatabaseRoundTrip(){
@@ -28,5 +28,29 @@ class BizDeviceTest{
             val cursor=store.readableDatabase.rawQuery("SELECT encrypted_record FROM cases WHERE id=?",arrayOf(record.id))
             cursor.use{assertTrue(it.moveToFirst());assertFalse(it.getString(0).contains(value))}
         }finally{store.remove(record.id);store.close()}
+    }
+    @Test fun businessEvidenceRoundTripAndIsolation(){
+        val c=compose.activity
+        val task=BizCatalog.read(c).task("B001")
+        val store=BizDatabase(c)
+        val p=store.saveBusiness(BizBusiness(name="테스트 사업장 A"))
+        val q=store.saveBusiness(BizBusiness(name="테스트 사업장 B"))
+        val a=store.create(task,p.id);val b=store.create(task,q.id)
+        try{
+            assertEquals(2,store.readableDatabase.version)
+            assertFalse(store.removeBusiness(p.id))
+            val bytes=ByteArray(2200000){(it%251).toByte()}
+            val e=store.addEvidence(a.id,"sample.bin","증빙",bytes.inputStream())
+            assertEquals(bytes.size.toLong(),e.size)
+            assertArrayEquals(bytes,store.readEvidence(a.id,e.id))
+            assertTrue(store.evidence(b.id).isEmpty())
+            assertTrue(runCatching{store.readEvidence(b.id,e.id)}.isFailure)
+            store.save(a.copy(draft="updated"))
+            assertEquals(e.id,store.evidence(a.id).single().id)
+            assertEquals(p.id,store.all().first{it.id==a.id}.businessRef)
+            store.remove(a.id)
+            assertTrue(store.evidence(a.id).isEmpty())
+            assertTrue(store.removeBusiness(p.id))
+        }finally{store.remove(a.id);store.remove(b.id);store.removeBusiness(p.id);store.removeBusiness(q.id);store.close()}
     }
 }
