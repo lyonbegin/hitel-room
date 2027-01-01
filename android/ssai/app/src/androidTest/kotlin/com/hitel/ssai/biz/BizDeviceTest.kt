@@ -76,4 +76,23 @@ class BizDeviceTest{
             store.remove(a.id);store.removeBusiness(profile.id);store.close()
         }
     }
+    @Test fun manualReceiptEncryptedPersistence(){
+        val store=BizDatabase(compose.activity)
+        val task=BizCatalog.read(compose.activity).task("B016")
+        val profile=store.saveBusiness(BizBusiness(name="접수 증빙 시험 사업장"))
+        val r=store.create(task,profile.id)
+        try{
+            val e=store.addEvidence(r.id,"test.pdf","증빙","receipt".byteInputStream())
+            val ctx=BizContext(profile,listOf(e))
+            val saved=BizReceipts.append(r,ctx,"접수 확인","공식 서비스","receipt-test-unique","2026-12-31",e.id)
+            store.save(saved)
+            val loaded=store.all().first{it.id==r.id}
+            assertEquals("receipt-test-unique",loaded.receipts!!.single().receiptRef)
+            store.readableDatabase.rawQuery("SELECT encrypted_record FROM cases WHERE id=?",arrayOf(r.id)).use{
+                assertTrue(it.moveToFirst());assertFalse(it.getString(0).contains("receipt-test-unique"))
+            }
+            store.removeEvidence(r.id,e.id)
+            assertEquals("연결 증빙 없음",BizReceipts.integrity(loaded.receipts!!.single(),loaded,store.evidence(r.id)))
+        }finally{store.remove(r.id);store.removeBusiness(profile.id);store.close()}
+    }
 }
