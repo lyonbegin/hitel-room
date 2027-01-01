@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
         if(record!=null){
             key(record.id){BizCaseScreen(catalog,record,database,profiles,save={next->
                 runCatching{database.save(next)}.onSuccess{saved->records=listOf(saved)+records.filter{it.id!=saved.id};error=""}
-                    .onFailure{error="저장하지 못했습니다. 기기 저장 상태를 확인해 주세요."}
+                    .onFailure{error="저장하지 못했습니다. 기기 저장 상태를 확인해 주세요."}.isSuccess
             },close={selected=""},remove={
                 runCatching{database.remove(record.id)}.onSuccess{records=records.filter{it.id!=record.id};selected="";error=""}
                     .onFailure{error="삭제하지 못했습니다. 미확인 외부 실행 기록이 남아 있다면 먼저 대사해 주세요."}
@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
             },{id->runCatching{database.removeBusiness(id)}.onSuccess{if(it){profiles=profiles.filter{p->p.id!=id};if(businessSelected==id)businessSelected="";error=""}else error="연결된 업무가 있어 삭제할 수 없습니다."}.onFailure{error="삭제하지 못했습니다."}})
             if(records.isNotEmpty()){
                 Section("진행 중인 업무")
-                records.take(20).forEach{item->RowItem(item.title,catalog.task(item.taskId).domain+" · 작성 중"){selected=item.id}}
+                records.take(20).forEach{item->RowItem(item.title,catalog.task(item.taskId).domain+" · "+(if(item.receipts.orEmpty().isNotEmpty())"처리 확인 기록 있음" else "작성 중")){selected=item.id}}
             }
             Section("전문 업무")
             Input("업무 검색",query,{query=it},placeholder="부가세, 채용 공고, 안전점검")
@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
         }
     }
 }
-@Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,database:BizDatabase,profiles:List<BizBusiness>,save:(BizRecord)->Unit,close:()->Unit,remove:()->Unit){
+@Composable private fun BizCaseScreen(catalog:BizCatalog,record:BizRecord,database:BizDatabase,profiles:List<BizBusiness>,save:(BizRecord)->Boolean,close:()->Unit,remove:()->Unit){
     val context=LocalContext.current
     val task=catalog.task(record.taskId)
     val scope=rememberCoroutineScope()
@@ -175,6 +175,7 @@ import kotlinx.coroutines.launch
         if(record.draftReview!=null)Secondary("내부 검토 기록 취소",!busy){save(snapshot().copy(draftReview=null))}
     }
     if(notice.isNotBlank())Hint(notice)
+    BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     Section("확인해야 할 조건")
     Hint(task.guard)
     Hint("종결 증빙: "+task.closure_evidence)
