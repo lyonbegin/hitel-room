@@ -20,8 +20,8 @@ scene 유형과 필드만 사용하세요.
 tiles: {"type":"tiles","items":["..."]} 순서 이동. 배열 문제는 올바른 순서로 보내면 화면에서 섞습니다
 bars: {"type":"bars","parts":[1,2]} 같은 크기 전체를 나눈 양, 각 수는 양의 정수
 diagonals: {"type":"diagonals","ac":8,"bd":6,"angle":120} 두 대각선과 끼인각 조작, 높이가 필요하면 heights:true 추가
-mapping: {"type":"mapping","pairs":[[0,4],[1,1],[2,0.25]]} 대응을 선택하여 관찰, 선택적 그래프
-numberline: {"type":"numberline","min":-3,"max":5,"value":0} 수직선 이동
+mapping: {"type":"mapping","pairs":[[0,4],[1,1],[2,0.25]]} 대응을 선택하여 관찰, 선택적 그래프. 역함수의 대응은 각 좌표의 순서를 뒤집어 넣으세요.
+numberline: {"type":"numberline","min":-3,"max":5,"value":0} 수직선 이동. 두 좌표의 거리는 from과 to를 추가해 기준점과 목표점을 표시하세요.
 balance: {"type":"balance","coefficient":3,"offset":2,"right":11} ax+b=c의 양쪽에 같은 수를 빼거나 같은 수로 나누기
 shape: {"type":"shape","points":[[10,10,"A"],[90,10,"B"],[50,90,"C"]],"edges":[[0,1],[1,2],[2,0]]} 0~100 좌표의 도형에서 점 선택
 evidence: {"type":"evidence","items":["원문에서 그대로 인용한 구절","다른 구절"]} 근거 선택
@@ -50,7 +50,8 @@ function validScene(s) {
     case "bars": return Array.isArray(s.parts) && s.parts.length >= 1 && s.parts.length <= 6 && s.parts.every(n => Number.isInteger(n) && num(n, 1, 24));
     case "diagonals": return num(s.ac, 0.1, 1000) && num(s.bd, 0.1, 1000) && num(s.angle, 1, 179);
     case "mapping": return pairs(s.pairs);
-    case "numberline": return num(s.min) && num(s.max) && s.max > s.min && s.max - s.min <= 100 && num(s.value, s.min, s.max);
+    case "numberline": return num(s.min) && num(s.max) && s.max > s.min && s.max - s.min <= 100 && num(s.value, s.min, s.max) &&
+      (s.from === undefined || num(s.from,s.min,s.max)) && (s.to === undefined || num(s.to,s.min,s.max));
     case "balance": return num(s.coefficient, 1, 24) && Number.isInteger(s.coefficient) &&
       num(s.offset, -100, 100) && num(s.right, -100, 100);
     case "shape": return Array.isArray(s.points) && s.points.length >= 2 && s.points.length <= 12 &&
@@ -68,12 +69,42 @@ function validQuestion(s) {
     (s.mode !== "number" || s.answers.every(a => Number.isFinite(numeric(a)))) &&
     (s.mode !== "choice" || (strings(s.options, 8) && s.options.length >= 2 && s.answers.some(a => s.options.includes(a))));
 }
+// Convert a mislabelled fraction diagram into a distance on a number line
+// only when the question and its numeric answer independently agree.
+export function repairScenes(lesson) {
+  if (!lesson || !Array.isArray(lesson.steps)) return lesson;
+  for (const q of [...lesson.steps, lesson.final]) {
+    if (q?.scene?.type==="mapping" && Array.isArray(q.scene.labels) &&
+        q.scene.labels.join(" ").includes("g(x)") && /역함수/.test(q.q||"") &&
+        Array.isArray(q.scene.pairs) && Array.isArray(q.answers)) {
+      const input=(String(q.q).match(/(?:x좌표|입력)(?:는|가|를|을)?\s*([+-]?\d+(?:\.\d+)?)/)||[])[1];
+      if (input!==undefined && q.scene.pairs.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))) {
+        const swapped=q.scene.pairs.map(([x,y])=>[y,x]);
+        if (swapped.some(([x,y])=>x===Number(input)&&q.answers.some(a=>numeric(a)===y)) &&
+            !q.scene.pairs.some(([x,y])=>x===Number(input)&&q.answers.some(a=>numeric(a)===y))) {
+          q.scene={...q.scene,pairs:swapped};
+        }
+      }
+    }
+    if (!q || q.scene?.type !== "bars" || !Array.isArray(q.scene.parts) || !q.scene.parts.some(n=>n>24) ||
+        q.mode !== "number" || typeof q.q !== "string" || !/좌표|거리|길이|차이/.test(q.q)) continue;
+    const nums=(q.q.match(/[+-]?\d+(?:\.\d+)?/g)||[]).map(Number);
+    if (nums.length!==2 || !Array.isArray(q.answers) || !q.answers.length) continue;
+    const [a,b]=nums, distance=Math.abs(b-a);
+    if (!distance || distance>100 || !q.answers.every(v=>Math.abs(numeric(v)-distance)<1e-8)) continue;
+    q.scene={type:"numberline",min:Math.min(a,b),max:Math.max(a,b),value:a,from:a,to:b};
+  }
+  return lesson;
+}
 export function validateLesson(x) {
   if (!x || x.v !== 1 || !str(x.subject, 80) || !str(x.goal, 300) || !str(x.source, 4000)) throw Error("수업 기본 정보가 올바르지 않습니다.");
   if (typeof x.review === "string" && x.review.trim()) return {review: x.review.slice(0, 500)};
-  if (!Array.isArray(x.steps) || x.steps.length < 2 || x.steps.length > 7 ||
-      !x.steps.every(s => validQuestion(s) && validScene(s.scene)) || !validQuestion(x.final) || !validScene(x.final.scene)) {
-    throw Error("질문·답·힌트 또는 조작 장치 형식이 맞지 않습니다.");
+  if (!Array.isArray(x.steps) || x.steps.length < 2 || x.steps.length > 7)
+    throw Error("중간 질문은 2~7개여야 합니다.");
+  for (const [i,q] of [...x.steps,x.final].entries()) {
+    const where=i===x.steps.length?"마지막 질문":(i+1)+"번째 질문";
+    if (!validQuestion(q)) throw Error(where+"의 답 또는 힌트 형식이 맞지 않습니다.");
+    if (!validScene(q.scene)) throw Error(where+"의 조작 장치("+String(q.scene?.type||"없음")+") 형식이 맞지 않습니다.");
   }
   for(const s of x.steps){
     if(s.scene.type==="diagonals" && /수선의 길이|높이는 얼마|높이는 몇|높이가 얼마|높이가 몇/.test(s.q) &&
