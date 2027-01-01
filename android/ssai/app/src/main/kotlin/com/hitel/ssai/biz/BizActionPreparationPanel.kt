@@ -88,6 +88,7 @@ import com.hitel.ssai.*
         Secondary("일정안 확인",!busy){runCatching{val next=p.copy(confirmed=true);BizActionPreparation.appointment(task,next);next}
             .onSuccess{update(data.copy(appointment=it));save();notice="일정안을 확인했습니다. 기관 예약은 하지 않았습니다."}.onFailure{notice=it.message?:"날짜·시간·인원 확인 필요"}}
         Primary("캘린더 등록 화면 열기",!busy&&p.confirmed){confirm="appointment"}
+        if("appointment_commit" in task.allowed_tools)BizCalendarCommitPanel(task,record,p,busy)
         if(confirm=="appointment")Confirm("일정 앱 열기","확정한 일정안을 기기의 캘린더로 전달합니다. 일정 저장 및 실제 기관·면접 예약 여부는 별도로 확인하십시오.",{confirm=""}){
             runCatching{BizActionPreparation.appointment(task,p);app.startActivity(BizHiringHandoff.calendar(p.title,p.date,p.start,p.end,p.location))}
                 .onSuccess{notice="일정 등록 화면 열기를 요청했습니다."}.onFailure{notice="일정 앱을 열지 못했습니다."}
