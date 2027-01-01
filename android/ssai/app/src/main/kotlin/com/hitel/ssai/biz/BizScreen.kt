@@ -125,8 +125,8 @@ import kotlinx.coroutines.launch
     }
     Secondary("업무 목록",enabled=!busy){save(snapshot());close()}
     Label(task.name,23f,800)
-    Badge("서류 준비 단계")
-    Hint("세무·행정 신고 및 결제는 아직 연결되지 않았습니다. 일부 광고 업무는 별도의 실제 API 작업 화면을 제공합니다. 아래 자료는 조사 자료이며 현행 법정 요건 확인이 필요합니다.")
+    Badge("업무 준비·사용자 확인 실행")
+    Hint("공식 기관 신고 및 은행 납부 API는 아직 연결되지 않았습니다. 문자·캘린더 및 지원되는 채용·광고는 기기 확인 후 실제 실행 화면에서 처리합니다. 조사 자료의 현행 요건은 별도로 확인하십시오.")
     Section("연결 사업장")
     Pill("미지정",businessRef.isBlank()){if(!busy){businessRef="";save(snapshot())}}
     profiles.forEach{p->Pill(p.name,p.id==businessRef){if(!busy){businessRef=p.id;save(snapshot())}}}
