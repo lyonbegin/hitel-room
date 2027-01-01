@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
     var adData by remember(record.id){mutableStateOf(record.adData?:BizAdData())}
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
+    var settlementData by remember(record.id){mutableStateOf(record.settlementData?:BizSettlementData())}
     var safetyRecords by remember(record.id){mutableStateOf(record.safetyRecords?:BizSafetyRecordsData())}
     var actionPlans by remember(record.id){mutableStateOf(record.actionPlans?:BizActionPlans())}
     var timelineData by remember(record.id){mutableStateOf(record.timelineData?:BizTimelineData())}
@@ -97,7 +98,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -114,6 +115,7 @@ import kotlinx.coroutines.launch
         Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
     }
     Primary("기기 안에 기록 저장",!busy){save(snapshot())}
+    if(BizSettlement.enabled(task))BizSettlementPanel(task,settlementData,busy,{settlementData=it},{save(snapshot())})
     if(BizReconciliation.enabled(task))BizReconcilePanel(task,reconcileData,busy,{reconcileData=it},{save(snapshot())})
     if(BizVat.supports(task))BizVatPanel(vatData,!busy,{vatData=it},{save(snapshot())})
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
