@@ -61,6 +61,16 @@ async function main(){
     await page.getByRole("button",{name:"기존 HTML과 동일 조건 측정"}).click();
     await page.getByText(/동일 조건 출력 토큰 차이/).waitFor();
     assert.equal(calls,5);
+    const imported=structuredClone(EXAMPLES[1].lesson);
+    imported.steps[0]={q:"역함수에서 x좌표는 3일 때 y좌표는 얼마인가요?",mode:"number",answers:["27"],
+      hints:["좌표를 바꿔 보세요."],scene:{type:"mapping",pairs:[[1,0],[3,1],[27,3]],labels:["y=g(x)의 입력","y=g(x)의 출력"]}};
+    imported.steps[1]={q:"B와 C의 y좌표가 각각 1과 27일 때, BC의 길이는 얼마인가요?",mode:"number",
+      answers:["26"],hints:["차이를 살펴보세요."],scene:{type:"bars",parts:[1,26]}};
+    await page.locator("#openImport").click();
+    await page.locator("#importRaw").fill("B · 분야별 교수법\n"+JSON.stringify(imported));
+    await page.locator("#importOpen").click();
+    await page.getByText("학생 화면 · 가져온 응답").waitFor();
+    assert.equal(calls,5);
     assert.deepEqual(errors,[]);
     await page.setViewportSize({width:390,height:844});
     assert.ok(await page.locator("body").evaluate(x=>x.scrollWidth<=window.innerWidth));
