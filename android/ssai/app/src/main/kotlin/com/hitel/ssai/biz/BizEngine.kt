@@ -164,7 +164,7 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
             require(a.businessRef.isNotBlank()&&linked==a.businessRef){"저장된 업무와 사업장 연결이 일치하지 않습니다."}
             val existing=externalActions(a.caseId)
             require(existing.none{it.status in listOf("pending","uncertain")}){"미확인 외부 실행 기록을 먼저 대사해 주세요."}
-            require(existing.none{it.account==a.account&&it.kind==a.kind&&it.campaign==a.campaign&&(a.kind!="keyword"||it.template==a.template)&&it.name==a.name&&it.status in listOf("verified_locked","matched_locked")}){"이미 확인한 그룹입니다."}
+            require(existing.none{it.account==a.account&&it.kind==a.kind&&it.campaign==a.campaign&&(a.kind !in listOf("keyword","creative")||it.template==a.template)&&it.name==a.name&&(a.kind!="creative"||(it.creativeDescription==a.creativeDescription&&it.creativePcUrl==a.creativePcUrl&&it.creativeMobileUrl==a.creativeMobileUrl))&&it.status in listOf("verified_locked","matched_locked")}){"이미 확인한 외부 항목입니다."}
             val v=ContentValues().apply{put("id",a.id);put("case_id",a.caseId);put("encrypted_record",BizCipher.encrypt(gson.toJson(a),"external:${a.caseId}:${a.id}"))}
             db.insertOrThrow("external_actions",null,v);db.setTransactionSuccessful()
         }finally{db.endTransaction()}
