@@ -116,4 +116,16 @@ class BizEngineTest{
         assertEquals("blocked",BizTools.invoke(t,r,"campaign_prepare",args,c).get("status").asString)
         assertEquals("blocked",BizTools.invoke(t,r,"campaign_apply",args,c).get("status").asString)
     }
+    @Test fun hiringOnlyAggregatesAndNoDecisions(){
+        val c=catalog();val t=c.task("B097")
+        val data=BizHireData("직무","담당 업무",listOf(BizHireRow("A-1","접수"),BizHireRow("A-2","면접 실시 기록")))
+        val r=BizRecord("case-a",t.id,t.name,hireData=data)
+        val args=JsonParser.parseString("""{"case_ref":"case-a","job_ref":"case-a","candidate_refs":["case-a"]}""").asJsonObject
+        val result=BizTools.invoke(t,r,"candidate_summary",args,c)
+        assertEquals("needs_review",result.get("status").asString);assertFalse(result.toString().contains("A-1"))
+        assertEquals(2,result.getAsJsonObject("data").get("total").asInt)
+        assertTrue(runCatching{BizHiring.check(data.copy(rows=listOf(BizHireRow("actual-name"))))}.isFailure)
+        assertTrue(BizHiring.interview(data).contains("평가·합격 결정 없음"))
+        assertFalse(BizHiring.enabled(c.task("B110")))
+    }
 }
