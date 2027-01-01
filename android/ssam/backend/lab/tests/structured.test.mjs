@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {PROFILES, promptFor, parseJSON, validateLesson, matches, numeric, mathValue, assessStructure} from "../structured-core.mjs";
+import {PROFILES, promptFor, parseJSON, validateLesson, repairScenes, matches, numeric, mathValue, assessStructure} from "../structured-core.mjs";
 import {EXAMPLES} from "../structured-examples.mjs";
 
 test("all subject profiles produce a fixed output contract and distinct guidance",()=>{
@@ -78,4 +78,25 @@ test("all supported scene types pass validation",()=>{
     const x=structuredClone(EXAMPLES[0].lesson);x.steps[0].scene=scene;
     assert.doesNotThrow(()=>validateLesson(x),scene.type);
   }
+});
+test("inverse-coordinate distance output opens with a matching number line",()=>{
+  const x=structuredClone(EXAMPLES[1].lesson);
+  x.steps[0]={q:"역함수에서 x좌표는 3일 때 y좌표는 얼마인가요?",mode:"number",
+    answers:["27"],hints:["좌표의 순서를 바꿔 보세요."],
+    scene:{type:"mapping",pairs:[[1,0],[3,1],[27,3]],labels:["y=g(x)의 입력","y=g(x)의 출력"]}};
+  x.steps[1]={q:"B와 C의 y좌표가 각각 1과 27일 때, BC의 길이는 얼마인가요?",mode:"number",
+    answers:["26"],hints:["두 좌표의 차이를 살펴보세요."],scene:{type:"bars",parts:[1,26]}};
+  assert.throws(()=>validateLesson(x),/2번째 질문의 조작 장치/);
+  repairScenes(x);
+  assert.deepEqual(x.steps[0].scene.pairs,[[0,1],[1,3],[3,27]]);
+  assert.deepEqual(x.steps[1].scene,{type:"numberline",min:1,max:27,value:1,from:1,to:27});
+  assert.doesNotThrow(()=>validateLesson(x));
+});
+test("distance repair leaves inconsistent answers for validation",()=>{
+  const x=structuredClone(EXAMPLES[1].lesson);
+  x.steps[0]={q:"좌표 1과 27의 거리는 얼마인가요?",mode:"number",answers:["25"],
+    hints:["차이를 살펴보세요."],scene:{type:"bars",parts:[1,26]}};
+  repairScenes(x);
+  assert.equal(x.steps[0].scene.type,"bars");
+  assert.throws(()=>validateLesson(x),/조작 장치/);
 });
