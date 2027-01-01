@@ -87,6 +87,7 @@ import kotlinx.coroutines.launch
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
     var hireStatusData by remember(record.id){mutableStateOf(record.hireStatusData)}
+    var paymentReconcileData by remember(record.id){mutableStateOf(record.paymentReconcileData?:BizPaymentReconcileData())}
     var mediaReviewData by remember(record.id){mutableStateOf(record.mediaReviewData?:BizMediaReviewData(kind=if(task.id=="B151")"audio" else "photo"))}
     var translationData by remember(record.id){mutableStateOf(record.translationData?:BizTranslationData())}
     var occupationalData by remember(record.id){mutableStateOf(record.occupationalData?:BizOccupationalData())}
@@ -107,6 +108,7 @@ import kotlinx.coroutines.launch
     val hireRequester=remember{BringIntoViewRequester()}
     val adRequester=remember{BringIntoViewRequester()}
     val actionRequester=remember{BringIntoViewRequester()}
+    val portalRequester=remember{BringIntoViewRequester()}
     var requestedRoutes by remember(record.id){mutableStateOf(setOf<String>())}
     var question by rememberSaveable(record.id){mutableStateOf("")}
     var history by remember(record.id){mutableStateOf(record.history.orEmpty())}
@@ -116,7 +118,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData,hireStatusData=hireStatusData,occupationalData=occupationalData,translationData=translationData,mediaReviewData=mediaReviewData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData,hireStatusData=hireStatusData,occupationalData=occupationalData,translationData=translationData,mediaReviewData=mediaReviewData,paymentReconcileData=paymentReconcileData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -203,9 +205,9 @@ import kotlinx.coroutines.launch
         }
     }
     requestedRoutes.forEach{route->
-        val label=when(route){"hire_provider"->"채용 게시 실행 화면";"ad_provider"->"광고 실제 실행 화면";"message_device"->"문자 발송 확인 화면";"calendar_device"->"캘린더 등록 확인 화면";else->"업무 실행 화면"}
+        val label=when(route){"hire_provider"->"채용 게시 실행 화면";"ad_provider"->"광고 실제 실행 화면";"message_device"->"문자 발송 확인 화면";"calendar_device"->"캘린더 등록 확인 화면";"official_portal"->"공식 처리 사이트";"payment_review"->"납부 준비·대사 화면";else->"업무 실행 화면"}
         Secondary(label+"으로 이동",!busy){
-            scope.launch{when(route){"hire_provider"->hireRequester.bringIntoView();"ad_provider"->adRequester.bringIntoView();else->actionRequester.bringIntoView()}}
+            scope.launch{when(route){"hire_provider"->hireRequester.bringIntoView();"ad_provider"->adRequester.bringIntoView();"official_portal"->portalRequester.bringIntoView();else->actionRequester.bringIntoView()}}
         }
     }
     val lastAnswer=history.lastOrNull{it.role=="assistant"}?.text.orEmpty()
@@ -241,8 +243,11 @@ import kotlinx.coroutines.launch
     }
     if(notice.isNotBlank())Hint(notice)
     if("appointment_slots" in task.allowed_tools)BizCalendarSlotsPanel(snapshot(),calendarSlots,busy,{calendarSlots=it},{save(snapshot())})
-    if(BizActionPreparation.enabled(task))Column(Modifier.bringIntoViewRequester(actionRequester)){BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),actionPlans,busy,{actionPlans=it},{save(snapshot())})}
-    BizPortalPanel(task,!busy)
+    if(BizActionPreparation.enabled(task))Column(Modifier.bringIntoViewRequester(actionRequester)){
+        BizActionPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),actionPlans,busy,{actionPlans=it},{save(snapshot())})
+        if("payment_execute" in task.allowed_tools)BizPaymentReconcilePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),paymentReconcileData,busy,{paymentReconcileData=it},{save(snapshot())})
+    }
+    Column(Modifier.bringIntoViewRequester(portalRequester)){BizPortalPanel(task,!busy)}
     BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     Section("확인해야 할 조건")
     Hint(task.guard)

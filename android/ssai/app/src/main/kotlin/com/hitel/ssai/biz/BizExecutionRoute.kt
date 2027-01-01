@@ -4,7 +4,7 @@ import com.google.gson.JsonObject
 /** AI can request a case-scoped route; actual provider writes remain behind the native confirmation. */
 internal object BizExecutionRoute{
     val handlers=setOf("hire_post_apply","campaign_apply")
-    val allowedRoutes=setOf("hire_provider","ad_provider","message_device","calendar_device")
+    val allowedRoutes=setOf("hire_provider","ad_provider","message_device","calendar_device","official_portal","payment_review")
     fun invoke(t:BizTask,r:BizRecord,n:String,a:JsonObject,c:BizContext):Triple<String,String,Any?>{
         if(t.id!=r.taskId||n !in handlers||n !in t.allowed_tools||a.get("case_ref")?.asString!=r.id||a.get("action_ref")?.asString!=r.id||
             a.get("approval_ref")?.asString!="device_user_confirmation")return Triple("blocked","현재 업무의 사용자 확인 화면만 연결할 수 있습니다.",null)
