@@ -334,6 +334,22 @@ val f=Fake(listOf(home));var reads=0;var back=0
         override suspend fun settle(least:Long,quiet:Long,most:Long)=pause(most)
         override suspend fun pause(ms:Long){clock+=ms};override fun now()=clock;override fun blocked()=if(clock>90_000)"끝" else ""
     }
+    @Test fun `a number hidden in kakaotalk is read from the chat`()=runBlocking {
+        assertTrue(CodeTalk.sealed("알바천국","메시지가 도착했습니다.","알바천국"));assertFalse(CodeTalk.sealed("친구","메시지가 도착했습니다.","알바천국"))
+        assertEquals("482913",CodeTalk.latest(listOf("[알바천국] 인증번호 [111222] 입니다.","오후 5:01","[알바천국] 인증번호 [482913] 입니다.","고객센터 1661-2544","오후 5:12")))
+        assertEquals("482913",CodeTalk.latest(listOf("인증번호 안내","아래 숫자를 넣어 주세요","482913")))
+        assertEquals("",CodeTalk.latest(listOf("결제 인증번호 482913")))
+        val p="x.alba";var got:Pair<String,String>?=null;var peeks=0;var waiting=true
+        fun form(filled:Boolean)=screen(p,n("휴대폰 번호"),n("01012345678",edit=true,filled=true),n("인증번호"),n(if(filled)"482913" else "",edit=true,filled=filled,hint="인증번호"))
+        val f=object:Pages({form(it.typed.isNotEmpty())}){
+            override fun code()=got
+            override fun codeUsed(){got=null}
+            override fun sealed(app:String)=waiting
+            override suspend fun peek(back:String):Boolean{peeks++;waiting=false;got="482913" to "카카오톡으로";return true}
+        }
+        StartGuide(f,table("알바천국").copy(pkg=p),me=sure).run()
+        assertEquals(1,peeks);assertEquals(listOf("482913"),f.typed)
+    }
     private val naver="com.nhn.android.search"
     private fun idPage(id:String,vararg more:UiNode)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("아이디를 입력해 주세요"),n("아이디(추천)"),n(id,edit=true,filled=id.isNotEmpty()),n("5~20자의 영문 소문자, 숫자와 특수기호(_),(-)만 사용 가능합니다."),*more,n("다음",tap=true))
     private fun login(filled:Boolean)=screen(naver,n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("로그인",tap=true),n("다음",tap=true))

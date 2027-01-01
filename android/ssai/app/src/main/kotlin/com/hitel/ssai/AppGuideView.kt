@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
@@ -95,6 +96,28 @@ internal class PhoneStage(private val app:Context,private val hands:PhoneHands,p
     override fun installed(pkg:String)=hands.installed(pkg)
     override fun code()=inbox?.code()?.let{it.digits to it.from}
     override fun codeUsed(){inbox?.used()}
+    override fun sealed(app:String)=inbox?.sealed(app)==true
+    override suspend fun peek(back:String):Boolean {
+        val open=inbox?.unseal()?:return false
+        bar.hide();delay(200)
+        val sent=runCatching{
+            if(Build.VERSION.SDK_INT>=34)open.send(android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()) else open.send()
+        }.isSuccess
+        if(!sent)return false
+        var code="";var inside=false
+        val until=now()+9000
+        while(code.isEmpty()&&now()<until){
+            delay(700)
+            val s=hands.screen();if(s.app!="com.kakao.talk")continue
+            inside=true
+            code=CodeTalk.latest(s.nodes.filter{!it.edit}.map{it.label})
+            // A message card may be drawn with no words the phone can be told.
+            if(code.isEmpty()&&now()>until-6000)code=CodeTalk.latest(runCatching{hands.picture()}.onFailure{if(it is kotlinx.coroutines.CancellationException)throw it}.getOrDefault(emptyList()).map{it.first})
+        }
+        if(code.isNotEmpty())inbox.read(code)
+        if(inside||hands.screen().app!=back){hands.resume(back);settle(600,700,4000)}
+        return code.isNotEmpty()
+    }
     override fun knocked()=inbox?.knocked()==true
     override suspend fun screen()=hands.screen()
     /** Only the phone's own widgets are clicked by program. In a page drawn by WebView that does nothing, or brings the page and its app down (seen with WebView 134). */

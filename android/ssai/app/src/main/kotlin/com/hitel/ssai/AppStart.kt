@@ -102,6 +102,10 @@ interface StartStage {
     /** The code that has just come, and by what ("문자로"). It stays until [codeUsed]. */
     fun code():Pair<String,String>? = null
     fun codeUsed(){}
+    /** A message for [app] has come to KakaoTalk with its words hidden. */
+    fun sealed(app:String):Boolean = false
+    /** Opens that chat, reads the code off it and comes back to [back]. The code then shows in [code]. */
+    suspend fun peek(back:String):Boolean = false
     /** Makes a web page that has not described itself do so. False when there is none on the screen. */
     suspend fun wake():Boolean = false
     /** The key at the bottom right of the keyboard, for the box the cursor is in. */
@@ -643,6 +647,11 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 stage.tell(if(ok)t("$from 온 인증번호를 넣었어요.","I filled in the code that came.") else t("인증번호는 "+digits.toList().joinToString(" ")+"예요. 직접 넣어 주세요.","The code is "+digits.toList().joinToString(" ")+". Please type it."),if(ok)null else to[0])
                 if(ok)stage.settle(300,500,1800) else stage.pause(9000);return true
             }
+        }
+        if(stage.code()==null&&StartTalk.codeBoxes(s,6).isNotEmpty()&&stage.sealed(table.app)){
+            stage.tell(t("인증번호가 카카오톡에 왔어요. 열어서 보고 올게요.","The code came to KakaoTalk. I will look there."))
+            trail+=if(stage.peek(table.pkg))"카카오톡에서 번호 읽음" else "카카오톡에서 번호 못 찾음"
+            return true
         }
         if(me==null||StartTalk.permission(s))return false
         // The terms come first where they are at the top: once something is typed they are out of sight.
