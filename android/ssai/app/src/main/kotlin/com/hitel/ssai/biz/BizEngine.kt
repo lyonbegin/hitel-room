@@ -99,6 +99,8 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
     }
     fun saveBusiness(profile:BizBusiness):BizBusiness{
         require(profile.name.isNotBlank()&&profile.fields().values.all{it.length<=200})
+        profile.ops?.let(BizOperations::validate)
+        require(gson.toJson(profile).toByteArray(Charsets.UTF_8).size<=480_000){"사업장 자료함 용량 한도입니다. 기존 자료를 정리하십시오."}
         val v=ContentValues().apply{put("id",profile.id);put("encrypted_record",BizCipher.encrypt(gson.toJson(profile),"business:"+profile.id))}
         check(writableDatabase.insertWithOnConflict("businesses",null,v,SQLiteDatabase.CONFLICT_REPLACE)!=-1L)
         return profile
@@ -457,3 +459,4 @@ internal object BizTools {
         }
     }
 }
+

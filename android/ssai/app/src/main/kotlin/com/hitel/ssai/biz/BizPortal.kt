@@ -21,6 +21,17 @@ internal object BizPortals {
         id in (56..62).map{"B%03d".format(java.util.Locale.ROOT,it)}->registry
         id in listOf("B063","B064","B065","B066","B067","B068","B070")->court
         id in listOf("B094","B100","B101")->work
+        id=="B041"->BizPortalRoute("노동포털 취업규칙 신고","https://labor.moel.go.kr/minwonApply/minwonFormat.do?searchVal=SN004","기업회원 인증 후 신고서 작성 및 최종 제출은 직접 확인하십시오.")
+        id=="B044"->BizPortalRoute("고용·산재보험 토탈서비스","https://total.comwel.or.kr/","사업장 로그인 후 보수총액 신고 메뉴를 확인하십시오.")
+        id in listOf("B078","B079","B080","B081")->BizPortalRoute("정부24","https://www.gov.kr/","실제 인허가 기관 및 기존 접수번호를 확인하십시오. 기관별 세부 메뉴는 다릅니다.")
+        id=="B082"->BizPortalRoute("벤처확인시스템","https://www.smes.go.kr/venturein/auth/login","회원 로그인 후 해당 확인 유형과 신청내역을 확인하십시오.")
+        id=="B083"->BizPortalRoute("기업부설연구소 신고관리시스템","https://www.rnd.or.kr/","기업 인증 후 신고내역 또는 신규·변경신고를 선택하십시오.")
+        id in listOf("B086","B087","B088","B089","B090")->BizPortalRoute("하이코리아","https://www.hikorea.go.kr/","본인 또는 적격 권한으로 전자민원·방문예약 가능 유형을 확인하십시오.")
+        id=="B092"->BizPortalRoute("정부24 식품관련 영업신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14600000021&tp_seq=09","업종 및 관할 기관의 인터넷 신청 가능 여부를 확인하십시오.")
+        id in listOf("B113","B120")->BizPortalRoute("네이버 스마트플레이스","https://new.smartplace.naver.com/","업체 관리권한을 확인하고 내 업체의 정보 수정 화면으로 이동하십시오.")
+        id=="B127"->BizPortalRoute("네이버 광고주센터","https://ads.naver.com/help/faq/991","광고계정 인증 후 공식 API 사용 신청 안내를 확인하십시오.")
+        id=="B132"->BizPortalRoute("노동포털 산업재해조사표","https://labor.moel.go.kr/minwonApply/minwonFormat.do?searchGubun=&searchRlm=2&searchVal=AH038","공식 제출 대상 및 사업장별 자료를 확인하십시오.")
+        id=="B069"->BizPortalRoute("대한민국 법원 전자공탁","https://ekt.scourt.go.kr/","당사자 권한 및 공탁신청 유형을 확인하십시오.")
         id=="B091"->commerce
         else->null
     }
@@ -38,3 +49,4 @@ internal object BizPortals {
     }
     if(error.isNotBlank())Hint(error)
 }
+

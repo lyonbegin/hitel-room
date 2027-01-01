@@ -31,8 +31,10 @@ import kotlinx.coroutines.launch
     var profiles by remember{mutableStateOf(runCatching{database.businesses()}.getOrElse{error="사업장 정보를 열 수 없습니다.";emptyList()})}
     var businessSelected by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableStateOf("")}
+    var section by rememberSaveable{mutableStateOf("업무")}
     var query by rememberSaveable{mutableStateOf("")}
     var selected by rememberSaveable{mutableStateOf("")}
+    LaunchedEffect(profiles.map{it.id to (it.ops?.remindersEnabled==true)}){runCatching{BizBusinessReminder.schedule(context,profiles.any{it.ops?.remindersEnabled==true})}}
     val record=records.firstOrNull{it.id==selected}
     Page("비즈",nav){
         if(error.isNotBlank())Hint(error)
@@ -50,6 +52,42 @@ import kotlinx.coroutines.launch
             BizBusinessPanel(profiles,businessSelected,{businessSelected=it},{p->
                 runCatching{database.saveBusiness(p)}.onSuccess{profiles=listOf(it)+profiles.filter{old->old.id!=it.id};businessSelected=it.id;error=""}.onFailure{error="사업장을 저장하지 못했습니다."}
             },{id->runCatching{database.removeBusiness(id)}.onSuccess{if(it){profiles=profiles.filter{p->p.id!=id};if(businessSelected==id)businessSelected="";error=""}else error="연결된 업무가 있어 삭제할 수 없습니다."}.onFailure{error="삭제하지 못했습니다."}})
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                listOf("업무","캘린더","자료 관리","기관 연결").forEach{tab->Pill(tab,section==tab){section=tab}}
+            }
+            val profile=profiles.firstOrNull{it.id==businessSelected}
+            fun saveOps(ops:BizBusinessOps):Boolean{
+                if(profile==null)return false
+                return runCatching{database.saveBusiness(profile.copy(ops=ops))}.onSuccess{saved->
+                    profiles=profiles.map{if(it.id==saved.id)saved else it};error=""
+                    runCatching{BizBusinessReminder.schedule(context,profiles.any{it.ops?.remindersEnabled==true})}
+                }.onFailure{error=it.message?:"사업장 자료를 저장하지 못했습니다."}.isSuccess
+            }
+            when(section){
+                "기관 연결"->BizProviderPanel()
+                "자료 관리"->if(profile==null)Hint("사업장을 등록하고 선택해 주세요.") else key(profile.id){
+                    BizBusinessIdentityPanel(profile,::saveOps)
+                    BizBusinessDataPanel(profile,::saveOps)
+                }
+                "캘린더"->if(profile==null)Hint("사업장을 등록하고 선택해 주세요.") else key(profile.id){
+                    BizBusinessCalendar(profile,records,catalog,::saveOps,{selected=it},{event,occurrenceDate->
+                        val task=catalog.tasks.firstOrNull{it.id==event.taskId}
+                        if(task!=null)runCatching{database.create(task,profile.id)}.onSuccess{created->
+                            records=listOf(created)+records
+                            val ops=profile.ops?:BizBusinessOps()
+                            if(saveOps(ops.copy(events=ops.events.map{if(it.id==event.id)it.copy(occurrenceCases=it.occurrenceCases+(occurrenceDate.toString() to created.id)) else it})))selected=created.id
+                        }.onFailure{error="연결 업무를 생성하지 못했습니다."}
+                    })
+                }
+                else->{
+            if(profile!=null){
+                val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"))
+                val upcoming=BizOperations.calendar(profile,records,catalog,today,today.plusDays(7)).filterNot{it.completed}
+                Section("다가오는 사업장 업무")
+                Hint("앞으로 7일: "+upcoming.size+"건")
+                upcoming.take(3).forEach{o->RowItem(o.event.title,o.date.toString()+" · "+o.event.category){section="캘린더"}}
+                Secondary("사업자 캘린더 열기"){section="캘린더"}
+            }
             if(records.isNotEmpty()){
                 Section("진행 중인 업무")
                 records.take(20).forEach{item->RowItem(item.title,catalog.task(item.taskId).domain+" · "+(if(item.receipts.orEmpty().isNotEmpty())"처리 확인 기록 있음" else "작성 중")){selected=item.id}}
@@ -68,6 +106,8 @@ import kotlinx.coroutines.launch
                 RowItem(task.name,task.domain+" · "+task.variant){
                     runCatching{database.create(task,businessSelected.takeIf{id->profiles.any{it.id==id}})}.onSuccess{created->records=listOf(created)+records;selected=created.id;error=""}
                         .onFailure{error="업무를 생성하지 못했습니다."}
+                }
+            }
                 }
             }
         }
@@ -130,6 +170,7 @@ import kotlinx.coroutines.launch
     Section("연결 사업장")
     Pill("미지정",businessRef.isBlank()){if(!busy){businessRef="";save(snapshot())}}
     profiles.forEach{p->Pill(p.name,p.id==businessRef){if(!busy){businessRef=p.id;save(snapshot())}}}
+    BizCaseDataPanel(profiles.firstOrNull{it.id==businessRef},task,!busy){field,value->values=values+(field to value);save(snapshot())}
     Section("준비할 자료")
     task.inputs.forEach{field->
         Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
@@ -261,3 +302,4 @@ import kotlinx.coroutines.launch
     Secondary("업무 기록 삭제",!busy){confirmRemove=true}
     if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록, 첨부파일과 초안을 삭제합니다.",{confirmRemove=false},remove)
 }
+

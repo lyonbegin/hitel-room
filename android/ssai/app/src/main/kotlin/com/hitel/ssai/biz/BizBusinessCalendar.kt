@@ -1,0 +1,127 @@
+package com.hitel.ssai.biz
+
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
+import com.hitel.ssai.*
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+
+@Composable internal fun BizBusinessCalendar(profile:BizBusiness,records:List<BizRecord>,catalog:BizCatalog,
+    onSave:(BizBusinessOps)->Boolean,openCase:(String)->Unit,createCase:(BizScheduleEvent,LocalDate)->Unit){
+    val ops=profile.ops?:BizBusinessOps()
+    val context=LocalContext.current;val uri=LocalUriHandler.current
+    val today=LocalDate.now(ZoneId.of("Asia/Seoul"))
+    var selected by remember(profile.id){mutableStateOf(today)}
+    var month by remember(profile.id){mutableStateOf(YearMonth.from(today))}
+    var view by remember(profile.id){mutableStateOf("월간")}
+    var category by remember(profile.id){mutableStateOf("전체")}
+    var editing by remember(profile.id){mutableStateOf<BizScheduleEvent?>(null)}
+    var remove by remember(profile.id){mutableStateOf<BizScheduleEvent?>(null)}
+    var notice by remember(profile.id){mutableStateOf("")}
+    var seed by remember(profile.id){mutableStateOf<BizScheduleEvent?>(null)}
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(granted){if(onSave(ops.copy(remindersEnabled=true)))notice="일일 업무 알림을 설정했습니다."}
+        else notice="알림 권한이 거부되었습니다. 캘린더에서 직접 확인할 수 있습니다."
+    }
+    fun changeMonth(n:Long){month=month.plusMonths(n);selected=month.atDay(1)}
+    fun put(e:BizScheduleEvent):Boolean{
+        return runCatching{BizOperations.validateEvent(e);require(e.taskId.isBlank()||catalog.tasks.any{it.id==e.taskId}){"알 수 없는 업무 ID입니다."}
+            check(onSave(ops.copy(events=ops.events.filter{it.id!=e.id}+e)));true}.getOrElse{notice=it.message?:"저장 실패";false}
+    }
+    val visible=BizOperations.calendar(profile,records,catalog,month.atDay(1),month.atEndOfMonth()).filter{category=="전체"||it.event.category==category}
+    Section("사업자 캘린더")
+    Hint("사업장별 사용자 일정과 연결된 업무 기한을 함께 표시합니다. 완료 표시는 내부 업무 확인이며 기관 접수·납부 확인이 아닙니다.")
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Secondary("이전 달"){changeMonth(-1)};Label(month.toString(),18f,700);Secondary("다음 달"){changeMonth(1)}}
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        listOf("월간","주간","목록").forEach{v->Pill(v,view==v){view=v}}
+        Secondary("오늘"){selected=today;month=YearMonth.from(today)}
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        (listOf("전체")+BizOperations.categories).forEach{c->Pill(c,category==c){category=c}}
+    }
+    if(view!="목록"){
+        Row(Modifier.fillMaxWidth()){listOf("일","월","화","수","목","금","토").forEach{d->Box(Modifier.weight(1f)){Text(d)}}}
+        val first=month.atDay(1);val start=first.minusDays((first.dayOfWeek.value%7).toLong())
+        val dates=if(view=="월간")List(42){start.plusDays(it.toLong())} else {
+            val week=selected.minusDays((selected.dayOfWeek.value%7).toLong());List(7){week.plusDays(it.toLong())}
+        }
+        dates.chunked(7).forEach{week->
+            Row(Modifier.fillMaxWidth()){
+                week.forEach{d->
+                    val count=visible.count{it.date==d}
+                    Box(Modifier.weight(1f)){
+                        TextButton(onClick={selected=d;month=YearMonth.from(d)},contentPadding=PaddingValues(0.dp)){
+                            Column{Text((if(d==selected)"●" else "")+d.dayOfMonth);if(count>0)Text(count.toString()+"건")}
+                        }
+                    }
+                }
+            }
+        }
+        if(view=="주간")Row{Secondary("이전 주"){selected=selected.minusWeeks(1);month=YearMonth.from(selected)};Secondary("다음 주"){selected=selected.plusWeeks(1);month=YearMonth.from(selected)}}
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Primary("일정 추가"){editing=BizScheduleEvent(title="",category=category.takeIf{it in BizOperations.categories}?:"공통",date=selected.toString())}
+        Secondary(if(ops.remindersEnabled)"알림 끄기" else "일일 알림 켜기"){
+            if(ops.remindersEnabled){onSave(ops.copy(remindersEnabled=false));notice="일일 알림을 껐습니다."}
+            else if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else if(onSave(ops.copy(remindersEnabled=true)))notice="일일 업무 알림을 설정했습니다."
+        }
+    }
+    Hint("알림: 마감 30·14·7·3·1일 전, 당일 및 기한 초과 7일 이내의 미완료 일정을 오전 9시 전후로 확인합니다. 기기의 배터리 정책에 따라 지연될 수 있습니다.")
+    val shown=when(view){"목록"->visible;"주간"->{val start=selected.minusDays((selected.dayOfWeek.value%7).toLong());BizOperations.calendar(profile,records,catalog,start,start.plusDays(6)).filter{category=="전체"||it.event.category==category}};else->visible.filter{it.date==selected}}
+    Label(if(view=="목록")"이번 달 일정" else if(view=="주간")"이번 주 일정" else selected.toString()+" 일정",16f,700)
+    if(shown.isEmpty())Hint("선택한 기간에 등록된 일정이 없습니다.")
+    shown.forEach{o->
+        val e=o.event
+        CardBlock{
+            Label(e.title,16f,700);Hint(o.date.toString()+" · "+e.category+" · "+if(o.completed)"내부 완료" else if(o.date.isBefore(today))"기한 경과" else "준비 중")
+            Hint("출처: "+e.source)
+            if(e.preparationDays>0)Hint("준비 시작 권장일: "+o.date.minusDays(e.preparationDays.toLong()))
+            if(e.sourceUrl==BizOperations.taxCalendar)Secondary("국세청 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
+            val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId
+            val case=records.firstOrNull{it.id==linkedId&&it.businessRef==profile.id}
+            if(case!=null)Secondary("연결 업무 열기"){openCase(case.id)}
+            else if(!o.caseDeadline&&e.taskId.isNotBlank())Secondary("연결 업무 시작"){createCase(e,o.date)}
+            if(!o.caseDeadline){
+                Secondary(if(o.completed)"내부 완료 취소" else "내부 업무 완료 표시"){put(BizOperations.complete(e,o.date,!o.completed))}
+                Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank())e.copy(source="사용자 수정 일정",sourceUrl="") else e}
+                Secondary("일정 삭제"){remove=e}
+            }else Hint("업무 화면에서 기존 기한을 관리하십시오.")
+        }
+    }
+    Section("공식 일정 등록")
+    Hint("공식 확인된 2027년 1월 세무일정 예시입니다. 사업자 적용 여부를 직접 확인한 뒤 등록하십시오. 다른 연월의 자동 법정기한 산정은 아직 지원하지 않습니다.")
+    Secondary("국세청 세무일정 열기"){runCatching{uri.openUri(BizOperations.taxCalendar)}}
+    BizOperations.officialJanuary2027().filter{s->ops.events.none{it.id==s.id}}.forEach{s->Secondary(s.date+" "+s.title+" 추가"){seed=s}}
+    seed?.let{s->Confirm("적용 대상 확인","사업장이 해당 신고 대상이고 공식 기한이 적용됨을 확인하셨습니까?",{seed=null}){if(put(s))seed=null}}
+    editing?.let{e->
+        Section("일정 작성")
+        Input("업무명",e.title,{editing=e.copy(title=it.take(120))})
+        Input("날짜",e.date,{editing=e.copy(date=it.take(10))},placeholder="YYYY-MM-DD")
+        Row(Modifier.horizontalScroll(rememberScrollState())){BizOperations.categories.forEach{c->Pill(c,e.category==c){editing=e.copy(category=c)}}}
+        Row(Modifier.horizontalScroll(rememberScrollState())){listOf("none" to "한 번","weekly" to "매주","monthly" to "매월","annual" to "매년").forEach{(r,label)->Pill(label,e.recurrence==r){editing=e.copy(recurrence=r)}}}
+        Input("연결 업무 ID (선택)",e.taskId,{editing=e.copy(taskId=it.uppercase().take(4))},placeholder="예: B003")
+        Input("준비 시작 전 일수",e.preparationDays.toString(),{v->v.toIntOrNull()?.takeIf{it in 0..90}?.let{editing=e.copy(preparationDays=it)}})
+        Input("확인 출처",e.source,{editing=e.copy(source=it.take(300))})
+        Primary("일정 저장",e.title.isNotBlank()&&BizCommon.validDate(e.date)){if(put(e))editing=null}
+        Secondary("취소"){editing=null}
+    }
+    remove?.let{e->Confirm("일정 삭제","해당 일정과 반복 일정을 삭제합니다. 연결 업무 기록은 유지됩니다.",{remove=null}){
+        if(onSave(ops.copy(events=ops.events.filter{it.id!=e.id})))remove=null
+    }}
+    if(notice.isNotBlank())Hint(notice)
+}

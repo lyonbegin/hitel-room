@@ -6,7 +6,7 @@ import java.util.UUID
 
 internal data class BizBusiness(
     val id:String=UUID.randomUUID().toString(),val name:String="",val industry:String="",
-    val region:String="",val entityKind:String="",val staffBand:String=""
+    val region:String="",val entityKind:String="",val staffBand:String="",val ops:BizBusinessOps?=null
 ){
     fun fields()=mapOf("name" to name,"industry" to industry,"region" to region,
         "entity_kind" to entityKind,"staff_band" to staffBand)
@@ -65,3 +65,4 @@ internal object BizCommon {
         }
     }
 }
+

@@ -1,0 +1,42 @@
+package com.hitel.ssai.biz
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalUriHandler
+import com.hitel.ssai.*
+
+internal data class BizProviderGuide(val name:String,val url:String,val auth:String,val registration:String,val location:String)
+internal object BizProviderAuth {
+    val guides=listOf(
+        BizProviderGuide("홈택스","https://hometax.go.kr/websquare/websquare.html?w2xPath=%2Fui%2Fcomm%2Fa%2Fb%2FUTXPPABA01.xml","공동·금융인증서 또는 회원 유형별 간편인증","로그인 화면의 인증서 등록. 개인용/사업자용 간편인증 구분.","나의 홈택스, 세금신고, 계산서·영수증·카드"),
+        BizProviderGuide("정부24","https://www.gov.kr/","개인 간편인증 또는 회원 유형에 맞는 법인 인증서","MyGOV → 나의 인증관리 → 인증등록/관리","MyGOV → 나의 신청내역 → 서비스 신청내역"),
+        BizProviderGuide("위택스","https://www.wetax.go.kr/","개인 간편인증 또는 회원 유형별 인증서","회원 로그인 → 인증서 등록/인증센터","나의위택스, 납부, 발급"),
+        BizProviderGuide("고용24","https://www.work24.go.kr/cm/a/a/0120/openEntrMberJoinCrfcPagePre.do","기업용 공동·금융인증서","기업회원 가입 후 마이페이지 → 회원정보 → 회원 인증서 관리","기업 회원정보, 구인신청, 지원자 현황, 외국인 고용관리"),
+        BizProviderGuide("건강보험 EDI","https://edi.nhis.or.kr/homeapp/wep/o/certificateReg.do","법인은 사업장 명의 공동인증서; 개인사업장은 대표자 개인 인증서도 가능","사업장 회원가입 → 공동인증서 등록","받은문서 → 개인별 보험료 고지·산출내역"),
+        BizProviderGuide("4대사회보험","https://www.4insure.or.kr/","사업장 회원 인증","사업장 회원 로그인 화면의 인증 안내","증명서 발급 → 사업장 가입자 명부"),
+        BizProviderGuide("사회보험통합징수포털","https://si4n.nhis.or.kr/jpba/JpBaa00101.do","사업장 회원 및 인증서","사업장관리번호별 회원가입 및 로그인","보험료 조회·납부·제증명 발급"),
+        BizProviderGuide("고용·산재보험 토탈서비스","https://total.comwel.or.kr/","사업장 계정의 지원 인증수단","공식 로그인 화면에서 사업장 유형 및 인증 등록 확인","사업장 조회·신고내역·보수총액"),
+        BizProviderGuide("노동포털","https://labor.moel.go.kr/login/security.do","개인·기업 유형별 인증","회원 유형 선택 후 공식 로그인·회원가입","민원신청·조회"),
+        BizProviderGuide("인터넷등기소","https://www.iros.go.kr/","업무별 지원 인증수단","공식 사이트 등록 및 인증 안내 확인","법인등기 열람·발급 및 신청"),
+        BizProviderGuide("전자소송","https://ecfs.scourt.go.kr/","등록된 인증서","나의전자소송 → 나의정보관리 → 인증서등록 및 갱신","나의사건관리·나의문서함"),
+        BizProviderGuide("하이코리아","https://www.hikorea.go.kr/","민원별 지원되는 사용자 인증","공식 사이트에서 회원 유형 확인","전자민원·방문예약"),
+        BizProviderGuide("기업부설연구소","https://www.rnd.or.kr/","기업용 공동인증서 또는 인정번호 로그인","신고관리시스템 인증 안내","신고내역 확인 및 출력"),
+        BizProviderGuide("벤처확인시스템","https://www.smes.go.kr/venturein/auth/login","기업 회원 로그인","공식 회원 등록 및 계정 인증","확인서·신청내역"),
+        BizProviderGuide("네이버 스마트플레이스","https://new.smartplace.naver.com/","주인·관리 권한 계정","네이버 계정으로 로그인 및 업체 권한 확인","내 업체 → 업체정보, 통계"),
+        BizProviderGuide("네이버 광고주센터","https://ads.naver.com/","광고주 계정 및 권한","공식 광고계정 관리에서 권한 확인","광고 관리·보고서"),
+        BizProviderGuide("산업안전포털","https://portal.kosha.or.kr/kras/implement/","사업장 소속 권한 및 사이트 로그인","사업장 소속 권한신청","위험성평가 실시 및 결과관리")
+    )
+}
+@Composable internal fun BizProviderPanel(){
+    val uri=LocalUriHandler.current
+    var target by remember{mutableStateOf<BizProviderGuide?>(null)}
+    var notice by remember{mutableStateOf("")}
+    Section("공식 기관 로그인·인증서 안내")
+    Hint("인증은 모두 공식 사이트나 인증 앱에서 직접 진행합니다. 간편인증 승인 후 공식 페이지로 돌아와 인증완료를 선택하십시오. SSAI는 비밀번호·인증서·인증세션을 저장하지 않으며 로그인 성공 여부를 자동 확인하지 못합니다.")
+    BizProviderAuth.guides.forEach{g->
+        CardBlock{Label(g.name,15f,700);Hint(g.auth);Hint("등록: "+g.registration);Hint("조회: "+g.location);Secondary("공식 사이트 열기"){target=g}}
+    }
+    target?.let{g->Confirm("공식 사이트 이동","공식 외부 사이트에서 본인 인증을 진행하십시오. 필요한 자료는 공식 다운로드 후 자료함 또는 업무 증빙에 가져오십시오.",{target=null}){
+        target=null;runCatching{uri.openUri(g.url)}.onSuccess{notice="공식 사이트 열기를 요청했습니다. 인증 성공 여부는 사이트에서 확인하십시오."}.onFailure{notice="공식 사이트를 열 수 없습니다."}
+    }}
+    if(notice.isNotBlank())Hint(notice)
+}
