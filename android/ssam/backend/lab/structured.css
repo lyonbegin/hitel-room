@@ -11,3 +11,5 @@ main{max-width:1250px;margin:auto;padding:22px}.intro{padding:12px 0 22px}.eyebr
 .quick-actions a{border:1px solid var(--line);border-radius:11px;background:white}
 #settings,#lessonPanel,#status{scroll-margin-top:12px}
 @media(max-width:760px){.workspace{grid-row:1}.controls{grid-row:2}.quick-actions{gap:6px}.quick-actions button,.quick-actions a{font-size:13px;padding:8px 10px}}
+#importPanel textarea{display:block;width:100%;margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical}
+#importPanel label{font-size:13px;font-weight:700}
