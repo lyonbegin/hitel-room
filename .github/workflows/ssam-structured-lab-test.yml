@@ -2,7 +2,7 @@ name: SSAM structured lesson tests
 on:
   workflow_dispatch:
   push:
-    branches: [tool/ssam-tutor-lab-structured-20270101, fix/ssam-lab-first-screen-20270101]
+    branches: [tool/ssam-tutor-lab-structured-20270101, fix/ssam-lab-first-screen-20270101, fix/ssam-lab-scene-validation-20270101]
     paths:
       - android/ssam/backend/lab/structured*
       - android/ssam/backend/lab/tests/**
