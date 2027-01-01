@@ -24,6 +24,26 @@ class BizEngineTest{
             assertFalse(BizTools.available(t,c).any{it.asJsonObject.get("name").asString=="portal_execute"})
         }
     }
+    @Test fun documentValidationAndClosureCheckCurrentCaseOnly(){
+        val c=catalog();val t=c.task("B001")
+        val p=BizBusiness(id="business-a",name="사업장 A")
+        val r=BizRecord("case-a",t.id,t.name,t.inputs.associateWith{"확인됨"},draft="내부 검토 문서",businessRef=p.id)
+        val ctx=BizContext(p)
+        val args=JsonParser.parseString("""{"case_ref":"case-a","document_ref":"case-a","rule_set_ref":"local_research_20261231"}""").asJsonObject
+        val v=BizTools.invoke(t,r,"document_validate",args,c,ctx)
+        assertEquals("needs_review",v.get("status").asString)
+        assertFalse(v.getAsJsonObject("data").get("official_validated").asBoolean)
+        assertEquals(0,v.getAsJsonObject("data").getAsJsonArray("errors").size())
+        assertEquals("needs_input",BizTools.invoke(t,r.copy(draft=""),"document_validate",args,c,ctx).get("status").asString)
+        args.addProperty("document_ref","foreign")
+        assertEquals("blocked",BizTools.invoke(t,r,"document_validate",args,c,ctx).get("status").asString)
+        val close=JsonParser.parseString("""{"case_ref":"case-a","result_refs":["case-a"]}""").asJsonObject
+        val result=BizTools.invoke(t,r,"case_close",close,c,ctx)
+        assertEquals("blocked",result.get("status").asString)
+        assertFalse(result.getAsJsonObject("data").get("closed").asBoolean)
+        assertTrue(result.getAsJsonObject("data").getAsJsonArray("unmet_conditions").size()>0)
+        assertEquals("blocked",BizTools.invoke(t,r.copy(taskId="B002"),"case_close",close,c,ctx).get("status").asString)
+    }
     @Test fun missingInputsAndDraftContainOnlyGivenFacts(){
         val c=catalog();val t=c.task("B001");val a=t.inputs.first()
         val r=BizRecord("case-a",t.id,t.name,mapOf(a to "테스트 자료"))
