@@ -69,4 +69,36 @@ class BizEngineTest{
         args.addProperty("case_ref","case-b")
         assertEquals("blocked",BizTools.invoke(t,r,"tax_import",args,c).get("status").asString)
     }
+    @Test fun commonContextScopeAndDates(){
+        val c=catalog();val t=c.task("B001")
+        val p=BizBusiness(id="business-a",name="사업장 A")
+        val r=BizRecord("case-a",t.id,t.name,businessRef=p.id,
+            deadlines=listOf(BizDeadline("d","제출 예정","2028-02-29","사용자")))
+        val e=BizEvidence("e","case-b","secret","증빙",123,"hash")
+        val ctx=BizContext(p,listOf(e))
+        fun json(x:String)=JsonParser.parseString(x).asJsonObject
+        val profile=json("""{"business_ref":"business-a","requested_fields":["name"]}""")
+        assertEquals("needs_review",BizCommon.invoke(r,"profile_read",profile,ctx).first)
+        profile.addProperty("business_ref","business-b")
+        assertEquals("blocked",BizCommon.invoke(r,"profile_read",profile,ctx).first)
+        assertEquals("blocked",BizCommon.invoke(r,"evidence_ingest",json("""{"case_ref":"case-a","file_refs":["e"],"evidence_kind":"증빙"}"""),ctx).first)
+        assertTrue(BizCommon.validDate("2028-02-29"))
+        assertFalse(BizCommon.validDate("2027-02-29"))
+        assertEquals("needs_review",BizCommon.invoke(r,"deadline_plan",json("""{"case_ref":"case-a","rule_set_ref":"user_provided","event_ref":"d"}"""),ctx).first)
+    }
+    @Test fun safetyRecordsNeverCertifyCompliance(){
+        val c=catalog();val t=c.task("B128")
+        val item=BizSafetyItem(area="A",question="내부 관찰",status="개선필요",severity="5",likelihood="2")
+        val data=BizSafetyData("2027-01-01","site",listOf(item))
+        val ctx=BizContext()
+        assertEquals(1,BizSafety.metrics(data)["needs_action"])
+        assertEquals(1,BizSafety.metrics(data)["action_details_missing"])
+        assertTrue(BizSafety.report(data,ctx,"case-a").contains("= 10"))
+        assertTrue(BizSafety.report(data,ctx,"case-a").contains("법정 점검 증명서 아님"))
+        val closed=data.copy(entries=listOf(item.copy(status="조치확인 기록")))
+        assertTrue(runCatching{BizSafety.check(closed,emptyList(),"case-a")}.isFailure)
+        val foreign=data.copy(entries=listOf(item.copy(evidenceRef="e")))
+        assertTrue(runCatching{BizSafety.check(foreign,listOf(BizEvidence("e","case-b","x","증빙",1,"hash")),"case-a")}.isFailure)
+        assertTrue(BizSafety.enabled(t))
+    }
 }
