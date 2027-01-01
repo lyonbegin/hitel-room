@@ -131,7 +131,7 @@ private val languages=listOf("한국어","English","Tiếng Việt")
                 }
             }
             item(key="biz-menu"){
-                Box(Modifier.fillMaxWidth().padding(horizontal=pad,bottom=8.dp)){
+                Box(Modifier.fillMaxWidth().padding(start=pad,end=pad,bottom=8.dp)){
                     SoftButton(t("비즈","Biz","Kinh doanh"),Modifier.fillMaxWidth().testTag("biz-menu"),action={nav.go("biz")})
                 }
             }
