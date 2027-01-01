@@ -31,6 +31,7 @@ function original(){
 function invalidate(){
   if(!state.results.length)return;
   state.results=[];state.snapshot=null;$("results").hidden=true;$("transcription").hidden=true;
+  $("lessonLabel").textContent="학생 화면";
   $("lesson").replaceChildren(el("p","원문이 바뀌었습니다. 다시 생성해 주세요.","muted"));
 }
 function clearImage(){state.image="";state.imageName="";$("image").value="";original();}
@@ -39,10 +40,10 @@ function chooseExample(){
   if(i===""){refreshPrompt();return;}
   const e=EXAMPLES[Number(i)];invalidate();$("source").value=e.source;$("profile").value=e.profile;
   currentProfile=e.profile;loadProfile();clearImage();refreshPrompt();
-  status("예제를 선택했습니다. 생성하거나 AI 없이 체험해 보세요.");
+  previewExample();
 }
 $("example").onchange=chooseExample;
-$("source").oninput=()=>{invalidate();$("example").value="";original();};
+$("source").oninput=()=>{invalidate();$("example").value="";original();status("문제가 바뀌었습니다. AI 수업 만들기를 눌러 주세요.");};
 $("profile").onchange=()=>{drafts[currentProfile]=$("profileRule").value;currentProfile=$("profile").value;loadProfile();refreshPrompt();};
 for(const id of ["variant","custom"]) $(id).oninput=refreshPrompt;
 $("profileRule").oninput=()=>{drafts[currentProfile]=$("profileRule").value;refreshPrompt();};
@@ -65,7 +66,7 @@ $("image").onchange=async()=>{
 };
 function busy(on){
   state.busy=on;
-  for(const id of ["generate","compare","benchmark","offline","example","source","profile","variant","effort","custom","profileRule","image","clearImage","resetPrompt","savePrompt","judge","export"])$(id).disabled=on;
+  for(const id of ["quickGenerate","generate","compare","benchmark","offline","example","source","profile","variant","effort","custom","profileRule","image","clearImage","resetPrompt","savePrompt","judge","export"])$(id).disabled=on;
 }
 function device(){
   try{let d=localStorage.getItem("device");if(!d){d="lab-"+crypto.randomUUID();localStorage.setItem("device",d);}return d;}
@@ -115,6 +116,7 @@ function metric(r){
   return m;
 }
 function showResults(){
+  if(state.results.length===1&&state.results[0].offline){$("results").hidden=true;return;}
   $("results").hidden=false;$("metrics").replaceChildren();$("variants").replaceChildren();
   state.results.forEach((r,i)=>{
     $("metrics").append(metric(r));
@@ -136,6 +138,7 @@ function showResults(){
 function activate(i){
   const r=state.results[i];if(!r?.lesson||r.lesson.review)return;
   state.active=i;state.index=0;state.attempts=0;state.passed=false;state.history=[];
+  $("lessonLabel").textContent=r.offline?"학생 화면 · 미리 만든 예제":"학생 화면 · AI 생성 수업";
   $("transcription").hidden=!state.snapshot?.image;
   $("readText").textContent=r.lesson.source;
   showResults();drawLesson();
@@ -178,6 +181,10 @@ async function generate(variants,benchmark=false){
   }finally{stop.remove();busy(false);state.controller=null;}
 }
 $("generate").onclick=()=>generate([$("variant").value]);
+$("quickGenerate").onclick=()=>{
+  generate([$("variant").value]);
+  $("status").scrollIntoView({behavior:"smooth",block:"start"});
+};
 $("compare").onclick=()=>generate(["A","B"]);
 $("benchmark").onclick=()=>generate([$("variant").value],true);
 $("export").onclick=()=>{
@@ -188,7 +195,7 @@ $("export").onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:"application/json"}));
   const a=el("a");a.href=url;a.download="ssam-tuning-"+Date.now()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-$("offline").onclick=()=>{
+function previewExample(){
   const i=$("example").value;
   if(i===""){status("AI 없이 체험하려면 목록에서 예제를 먼저 골라 주세요.",true);return;}
   const ex=EXAMPLES[Number(i)];
@@ -196,8 +203,9 @@ $("offline").onclick=()=>{
   const raw=JSON.stringify(validateLesson(ex.lesson),null,2);
   state.snapshot={source:ex.source,image:"",profile:ex.profile};$("judgments").replaceChildren();
   state.results=[{label:"오프라인 예제",lesson:ex.lesson,raw,offline:true,ms:0,bytes:new TextEncoder().encode(raw).length}];
-  activate(0);status("미리 만든 예제입니다. AI 호출 없이 조작과 문답을 시험합니다.");
-};
+  activate(0);status("예제가 열렸습니다. 그림을 직접 조작하고 질문에 답해 보세요. AI 호출은 없습니다.");
+}
+$("offline").onclick=previewExample;
 $("judge").onclick=async()=>{
   if(state.busy||!state.snapshot)return;
   const candidates=state.results.filter(r=>r.lesson&&!r.lesson.review&&!r.offline);
