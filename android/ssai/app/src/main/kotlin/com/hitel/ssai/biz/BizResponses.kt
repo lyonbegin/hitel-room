@@ -21,6 +21,7 @@ internal class BizResponses(context:Context){
     private val client=OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS)
         .callTimeout(100,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     suspend fun ask(task:BizTask,record:BizRecord,catalog:BizCatalog,prompt:String,model:String,localContext:BizContext=BizContext()):String=withContext(Dispatchers.IO){
+        val toolContext=localContext.copy(formSpecs=runCatching{BizFormOperations.specs(app,task)}.getOrDefault(emptyList()))
         // Reuse existing SSAI device OpenAI key resolution, including the owner build fallback.
         val key=CallAi.key(app)
         require(key.isNotBlank() && key!="ssai-compile-only-placeholder" && key.none{it.isWhitespace()}){"이 빌드에는 AI 연결 설정이 없습니다."}
@@ -35,6 +36,7 @@ internal class BizResponses(context:Context){
             profile_read의 business_ref는 선택된 사업장 ID, requested_fields는 name, industry, region, entity_kind, staff_band 중 필요한 필드만 사용합니다. evidence_ingest 및 record_link는 첨부된 ID만 사용하며 파일 원문을 읽지 못합니다. record_link link_kind=evidence. deadline_plan rule_set_ref=user_provided, event_ref는 직접 등록한 일정 ID를 사용합니다.
             선택 사업장 참조: ${localContext.profile?.id.orEmpty()}; 첨부 참조(종류): ${Gson().toJson(localContext.evidence.filter{it.caseId==record.id}.map{mapOf("id" to it.id,"kind" to it.kind)})}; 일정 참조: ${Gson().toJson(record.deadlines.orEmpty().map{mapOf("id" to it.id,"date" to it.date)})}
             rule_resolve가 반환하는 local_research_20261231은 조사 참고자료 참조이지 현행 법령 검증 결과가 아닙니다. document_validate는 document_ref=case_ref, rule_set_ref=local_research_20261231로 저장된 내부 문서를 점검합니다. case_close는 result_refs=[case_ref]를 사용해 종결 준비조건만 확인하며 실제 종결 저장은 하지 못합니다.
+            insurance_data: worker_data_ref=case_ref, event_kind=업무 ID. employment_docs: worker_data_ref=case_ref, document_kind=업무 ID. legal_document_data: facts_ref=case_ref, document_kind=업무 ID. permit_check: profile_ref=선택 사업장 ID, permit_kind=업무 ID. permit_data: requirements_ref=local_research_20261231, record_refs=[case_ref], permit_kind=업무 ID. immigration_data: subject_ref=case_ref, event_kind=업무 ID, evidence_refs는 현재 업무 첨부 ID입니다. rule_set_ref는 local_research_20261231. 관련 조사 서식의 작성 상태만 반환하며 입력 원문·공식 제출 파일·현행 법적 검증은 제공하지 않습니다.
             measurement_review: measurement_refs=[case_ref], rule_set_ref=user_provided. training_prepare: plan_ref=case_ref, hazard_refs=[case_ref], language는 직접 확인한 교육 언어. training_record: plan_ref=case_ref, attendance_refs=[case_ref], observation_refs=[case_ref]. 입력 수치 및 교육기록만 집계하며 현행 기준·실시 사실·법정 요건은 인증하지 않습니다.
             payment_prepare: bill_ref는 사용자가 확정한 납부안의 현재 업무 첨부 ID, payment_kind는 세무 tax 또는 그 외 payroll. message_prepare: recipient_refs=[case_ref], content_ref=case_ref, channel=sms/email. appointment_prepare: slot_ref=case_ref, participant_refs=[case_ref], appointment_kind=업무 ID. portal_prepare: portal_id=업무 ID, action_kind=manual_submission, document_refs=[case_ref]. 모두 사용자 확인된 로컬 실행안 준비만 점검합니다. 실제 이체·발송·예약·신고 실행 및 성공 확인은 하지 않습니다.
             dispute_facts: notice_ref는 사용자가 타임라인에 지정한 현재 업무 첨부 ID, dispute_kind=업무 ID, evidence_refs는 기록에 연결된 첨부 ID 전체. incident_pack: incident_ref=case_ref, rule_set_ref=user_provided, evidence_refs는 기록에 연결된 첨부 ID 전체입니다. 원문·주장·사실은 외부로 보내지 않고 집계만 반환하며 실제 신고·사고원인·책임 확인은 하지 않습니다.
@@ -85,7 +87,7 @@ internal class BizResponses(context:Context){
             calls.forEach{e->
                 val c=e.asJsonObject
                 val result=runCatching{BizTools.invoke(task,record,c.get("name").asString,
-                    JsonParser.parseString(c.get("arguments").asString).asJsonObject,catalog,localContext)}
+                    JsonParser.parseString(c.get("arguments").asString).asJsonObject,catalog,toolContext)}
                     .getOrElse{Gson().toJsonTree(mapOf("status" to "blocked","message" to "잘못된 도구 인자")).asJsonObject}
                 items.add(JsonObject().apply{addProperty("type","function_call_output");addProperty("call_id",c.get("call_id").asString);addProperty("output",result.toString())})
             }

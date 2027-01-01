@@ -15,7 +15,7 @@ internal data class BizEvidence(val id:String,val caseId:String,val label:String
     val size:Long,val sha256:String,val importedAt:Long=System.currentTimeMillis())
 internal data class BizDeadline(val id:String=UUID.randomUUID().toString(),val title:String,
     val date:String,val source:String)
-internal data class BizContext(val profile:BizBusiness?=null,val evidence:List<BizEvidence> = emptyList())
+internal data class BizContext(val profile:BizBusiness?=null,val evidence:List<BizEvidence> = emptyList(),val formSpecs:List<BizFormSpec> = emptyList())
 
 /** Read user-entered information only. The selected case is the access boundary. */
 internal object BizCommon {
