@@ -27,6 +27,9 @@ internal data class DeliveryPreview(
         campaignBudget!=null&&campaignBudget in 50L..cap&&groupBudget!=null&&groupBudget in 50L..cap&&bid!=null&&bid in 1L..cap&&
         keywordLocked!=null&&adLocked!=null
 }
+internal data class CampaignBudgetPreview(val id:String,val name:String,val locked:Boolean?,val budget:Long?,val shared:Boolean){
+    fun eligible(amount:Long)=locked==true&&!shared&&amount in 50L..100000L&&amount%10L==0L
+}
 internal object BizNaverDelivery {
     const val GROUP="/ncc/adgroups"
     const val CAMPAIGN="/ncc/campaigns"
@@ -65,6 +68,29 @@ internal object BizNaverDelivery {
         return Snapshot(p,group,k,ad)
     }
     fun preview(x:Exchange,c:String,g:String)=snapshot(x,c,g).p
+    private fun campaignRow(x:Exchange,id:String):JsonObject{
+        require(BizNaverAdOps.validId(id))
+        val row=one(get(x,"$CAMPAIGN/$id"))
+        require(str(row,"nccCampaignId")==id&&str(row,"campaignTp")=="WEB_SITE")
+        return row
+    }
+    private fun budgetView(o:JsonObject)=CampaignBudgetPreview(str(o,"nccCampaignId"),str(o,"name"),bool(o,"userLock"),budget(o),shared(o))
+    fun budgetPreview(x:Exchange,id:String)=budgetView(campaignRow(x,id))
+    /** No campaign activation here; only a reviewed, OFF, non-shared campaign. */
+    fun setBudget(p:CampaignBudgetPreview,amount:Long,x:Exchange):BizNaverOutcome{
+        var sent=false
+        try{
+            if(!p.eligible(amount))return BizNaverOutcome("not_sent",note="OFF 캠페인·개별 예산·금액 조건 미충족")
+            val row=campaignRow(x,p.id)
+            if(budgetView(row)!=p)return BizNaverOutcome("not_sent",note="승인한 기존 캠페인 상태 변경")
+            if(p.budget==amount)return BizNaverOutcome("verified_budget",p.id,"기존 설정값 동일. 변경 없이 OFF·예산 확인")
+            val body=row.deepCopy().apply{addProperty("useDailyBudget",true);addProperty("dailyBudget",amount)}
+            sent=true;x.send("PUT","$CAMPAIGN/"+p.id,mapOf("fields" to "budget"),body)
+            val after=budgetPreview(x,p.id)
+            return if(after==p.copy(budget=amount))BizNaverOutcome("verified_budget",p.id,"OFF 캠페인 하루 예산 재조회 확인: "+amount+"원")
+            else BizNaverOutcome("uncertain",p.id,"예산 또는 OFF 상태 미확인. 관리자에서 확인하세요.")
+        }catch(e:Exception){return BizNaverOutcome(if(sent)"uncertain" else "not_sent",p.id,"캠페인 예산 변경 결과 미확인. 재전송하지 마세요.")}
+    }
     /** Only the exact reviewed single-keyword/single-creative group. Never changes bids or budgets. */
     fun activate(p:DeliveryPreview,cap:Long,x:Exchange):BizNaverOutcome{
         var sent=false
@@ -106,6 +132,10 @@ internal object BizNaverDelivery {
     }
     fun reconcile(a:BizExternalAction,x:Exchange):BizNaverOutcome{
         try{
+            if(a.kind=="delivery_budget"){
+                val p=budgetPreview(x,a.campaign)
+                return if(p==a.campaignBudgetPreview?.copy(budget=a.deliveryCap))BizNaverOutcome("verified_budget",a.campaign,"현재 OFF 캠페인 예산 재조회 일치") else BizNaverOutcome("uncertain",a.campaign,"현재 캠페인 예산 또는 OFF 상태 불일치")
+            }
             val row=group(x,a.template)
             require(str(row,"nccCampaignId")==a.campaign)
             if(bool(row,"userLock")==true)return BizNaverOutcome("verified_locked",a.template,"현재 그룹 OFF 확인. 과거 실행 여부는 확정하지 않습니다.")
@@ -127,10 +157,13 @@ internal object BizNaverDelivery {
                     path in listOf(KEYWORD,AD)&&query.keys==setOf("nccAdgroupId")&&BizNaverAdOps.validId(query.getValue("nccAdgroupId")))
             }
             "PUT"->{
-                require(query==mapOf("fields" to "userLock")&&body!=null)
+                require(body!=null)
+                val budgetWrite=idPath(CAMPAIGN)&&query==mapOf("fields" to "budget")
+                require(budgetWrite||query==mapOf("fields" to "userLock"))
                 val row=if(path==KEYWORD)body.asJsonArray.single().asJsonObject else body.asJsonObject
                 require(bool(row,"userLock")!=null)
                 require(when{
+                    budgetWrite->str(row,"nccCampaignId")==path.removePrefix("$CAMPAIGN/")&&str(row,"campaignTp")=="WEB_SITE"&&bool(row,"userLock")==true&&bool(row,"useDailyBudget")==true&&(number(row,"dailyBudget")?.let{it in 50L..100000L&&it%10L==0L}==true)&&!shared(row)
                     idPath(GROUP)->str(row,"nccAdgroupId")==path.removePrefix("$GROUP/")
                     idPath(AD)->str(row,"nccAdId")==path.removePrefix("$AD/")&&str(row,"type")=="TEXT_45"
                     path==KEYWORD->BizNaverAdOps.validId(str(row,"nccKeywordId"))
@@ -156,11 +189,13 @@ internal object BizNaverDelivery {
         }
     }
     suspend fun preview(account:String,license:String,secret:String,c:String,g:String)=withContext(Dispatchers.IO){preview(transport(account,license,secret),c,g)}
+    suspend fun budgetPreview(account:String,license:String,secret:String,c:String)=withContext(Dispatchers.IO){budgetPreview(transport(account,license,secret),c)}
     suspend fun execute(a:BizExternalAction,license:String,secret:String)=withContext(Dispatchers.IO){
         val x=transport(a.account,license,secret)
         when(a.kind){
             "delivery_on"->activate(a.deliveryPreview?:error("missing"),a.deliveryCap?:error("missing"),x)
             "delivery_off"->pause(a.campaign,a.template,x)
+            "delivery_budget"->setBudget(a.campaignBudgetPreview?:error("missing"),a.deliveryCap?:error("missing"),x)
             else->error("unsupported")
         }
     }

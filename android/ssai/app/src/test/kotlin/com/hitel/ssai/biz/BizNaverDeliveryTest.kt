@@ -15,7 +15,7 @@ class BizNaverDeliveryTest{
         val x=BizNaverDelivery.Exchange{m,p,_,b->
             if(m=="GET")when(p){"/ncc/campaigns/cmp"->campaign.toString();"/ncc/adgroups/grp"->group.toString();"/ncc/keywords"->if(extraKeyword)"[$keyword,$keyword]" else "[$keyword]";"/ncc/ads"->"[$ad]";else->error("unexpected")}
             else{writes.add(p)
-                when(p){"/ncc/keywords"->keyword.add("userLock",b!!.asJsonArray[0].asJsonObject.get("userLock"));"/ncc/ads/ad"->ad.add("userLock",b!!.asJsonObject.get("userLock"));"/ncc/adgroups/grp"->{if(failGroup)error("timeout");group.add("userLock",b!!.asJsonObject.get("userLock"))};else->error("unexpected")};"{}"
+                when(p){"/ncc/campaigns/cmp"->{val row=b!!.asJsonObject;campaign.add("useDailyBudget",row.get("useDailyBudget"));campaign.add("dailyBudget",row.get("dailyBudget"))};"/ncc/keywords"->keyword.add("userLock",b!!.asJsonArray[0].asJsonObject.get("userLock"));"/ncc/ads/ad"->ad.add("userLock",b!!.asJsonObject.get("userLock"));"/ncc/adgroups/grp"->{if(failGroup)error("timeout");group.add("userLock",b!!.asJsonObject.get("userLock"))};else->error("unexpected")};"{}"
             }
         }
     }
@@ -42,6 +42,21 @@ class BizNaverDeliveryTest{
         assertEquals("uncertain",BizNaverDelivery.activate(p,5000,f.x).state)
         assertEquals(1,f.writes.count{it=="/ncc/adgroups/grp"})
         assertTrue(f.group.get("userLock").asBoolean)
+    }
+    @Test fun budgetRequiresOffAndBothFields(){
+        val f=Fake()
+        val on=BizNaverDelivery.budgetPreview(f.x,"cmp")
+        assertEquals("not_sent",BizNaverDelivery.setBudget(on,6000,f.x).state)
+        f.campaign.addProperty("userLock",true)
+        val p=BizNaverDelivery.budgetPreview(f.x,"cmp")
+        assertEquals("verified_budget",BizNaverDelivery.setBudget(p,6000,f.x).state)
+        assertEquals(6000L,f.campaign.get("dailyBudget").asLong)
+        assertTrue(f.campaign.get("useDailyBudget").asBoolean)
+        assertTrue(f.campaign.get("userLock").asBoolean)
+        val req=BizNaverDelivery.request("123","license","secret","PUT","/ncc/campaigns/cmp",mapOf("fields" to "budget"),f.campaign)
+        assertEquals("budget",req.url.queryParameter("fields"))
+        f.campaign.addProperty("useDailyBudget",false)
+        assertTrue(runCatching{BizNaverDelivery.request("123","license","secret","PUT","/ncc/campaigns/cmp",mapOf("fields" to "budget"),f.campaign)}.isFailure)
     }
     @Test fun restrictedTransport(){
         val f=Fake()

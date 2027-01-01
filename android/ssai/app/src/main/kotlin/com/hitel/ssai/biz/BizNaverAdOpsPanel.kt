@@ -104,7 +104,7 @@ import java.util.UUID
         }
     }
     Section("이 업무의 외부 실행 기록")
-    journal.orEmpty().filter{it.kind !in listOf("delivery_on","delivery_off")}.forEach{a->CardBlock{
+    journal.orEmpty().filter{it.kind !in listOf("delivery_on","delivery_off","delivery_budget")}.forEach{a->CardBlock{
         Label((when(a.kind){"creative"->"소재: ";"keyword"->"키워드: ";else->"그룹: "})+a.name+" · "+when(a.status){
             "pending"->"요청 결과 미확인";"uncertain"->"대사 필요";"verified_locked"->"OFF 확인";"matched_locked"->"일치 OFF 항목 확인";"not_sent"->"등록 미전송";else->a.status},15f,650)
         Hint("계정 "+a.account+" / 캠페인 "+a.campaign)

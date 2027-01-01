@@ -134,3 +134,5 @@
 
 ### 파워링크 집행 승인·중지 (제한된 단일 그룹)
 캠페인과 그룹 하루 예산이 이미 개별 설정되어 있고 캠페인 ON/그룹 OFF 상태인 단일 키워드·TEXT_45 소재 그룹만 집행을 승인할 수 있습니다. 사용자 승인 설정값은 최대 100,000원이며 예산/입찰가 자체를 변경하지 않습니다. 조회한 내용을 그대로 재확인한 후 그룹 OFF를 유지하며 각 항목을 ON, 마지막으로 그룹 ON 및 재조회합니다. 응답/상태 불일치 시 미확인으로 남기며 재활성화를 차단합니다. 별도 긴급 OFF 요청과 조회 대사를 제공합니다. 실제 예산 초과 과금 및 중지 지연 가능성, 외부 관리자 동시 변경 위험이 있으므로 운영 계정 검증이 필요합니다. 실제 노출, 과금, 자동 종료를 보장하지 않습니다. 네이버 공식 샘플 https://github.com/naver/searchad-apidoc/blob/master/python-sample/examples/ad_management_sample.py 및 예산 안내 https://ads.naver.com/help/faq/1103 참고.
+
+OFF 파워링크 캠페인 개별 하루 예산 설정도 별도 사용자 승인 아래 제공합니다. `PUT /ncc/campaigns/{id}?fields=budget` 요청에 useDailyBudget=true와 dailyBudget을 함께 보내며, 기존 설정/상태 변경 확인 및 새 설정값 재조회 기준으로 결과를 구분합니다. SSAI 자체 범위 50~100,000원, 10원 단위이며 ON 캠페인·공유예산은 변경하지 않습니다. 광고그룹 예산은 관리자에서 직접 설정해야 합니다. 공식 답변: https://github.com/naver/searchad-apidoc/issues/732
