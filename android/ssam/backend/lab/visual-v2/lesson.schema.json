@@ -317,7 +317,8 @@
                 "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$"
               },
               "minItems": 3,
-              "maxItems": 3
+              "maxItems": 3,
+              "description": "Conventional angle notation: ray point, vertex, ray point (BAC -> [B,A,C])"
             },
             "radius": {
               "type": "number"
