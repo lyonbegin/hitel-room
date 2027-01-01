@@ -65,6 +65,37 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.call(admin+"/applications/"+a["id"]+query,"DELETE")[0],200)
         self.assertEqual(self.call(admin+"/applications"+query)[1]["total"],0)
         with self.svc.db() as c:self.assertEqual(c.execute("SELECT count(*) FROM reviews").fetchone()[0],0)
+    def test_interview_notification_reserves_and_never_retries(self):
+        _,j=self.call("/v1/jobs","POST",self.payload)
+        app=self.svc.apply(j["id"],{"form":self.svc.form_token(j["id"]),"name":"Test","email":"test@example.test","experience":"","consent":"yes","website":""})
+        query="?case_ref="+self.case
+        path="/v1/jobs/"+j["id"]+"/applications/"+app
+        review={"status":"interview","interview_at":"2027-01-10T10:30","version":0}
+        self.assertEqual(self.call(path+"/review"+query,"PUT",review)[0],200)
+        payload={"version":1,"interview_at":review["interview_at"],"recipient":"test@example.test"}
+        url=path+"/interview-notice"+query
+        self.assertEqual(self.call(url,"POST",payload)[0],503)
+        sent=[]
+        self.svc.mailer=lambda recipient,subject,body:sent.append((recipient,subject,body))
+        self.assertEqual(self.call(url,"POST",payload,False)[0],401)
+        self.assertEqual(self.call(url,"POST",{**payload,"recipient":"different@example.test"})[0],409)
+        self.assertEqual(self.call(url,"POST",payload)[1]["notice_status"],"accepted")
+        self.assertEqual(self.call(url,"POST",payload)[1]["notice_status"],"accepted")
+        self.assertEqual(len(sent),1)
+        self.assertIn("2027-01-10 10:30",sent[0][2])
+        self.assertEqual(self.call(path+"/review"+query,"PUT",{**review,"version":1})[1]["review"]["version"],1)
+        self.assertEqual(self.call("/v1/jobs/"+j["id"]+"/applications"+query)[1]["applications"][0]["notice_status"],"accepted")
+        self.assertEqual(self.call(path+"/review"+query,"PUT",{**review,"version":1,"interview_at":"2027-01-11T10:30"})[1]["review"]["version"],2)
+        def timeout(*args):
+            sent.append(args)
+            raise TimeoutError()
+        self.svc.mailer=timeout
+        changed={**payload,"version":2,"interview_at":"2027-01-11T10:30"}
+        self.assertEqual(self.call(url,"POST",changed)[1]["notice_status"],"uncertain")
+        self.assertEqual(self.call(url,"POST",changed)[1]["notice_status"],"uncertain")
+        self.assertEqual(len(sent),2)
+        self.assertEqual(self.call(path+query,"DELETE")[0],200)
+        with self.svc.db() as c:self.assertEqual(c.execute("SELECT count(*) FROM interview_notices").fetchone()[0],0)
     def test_retention(self):
         _,j=self.call("/v1/jobs","POST",self.payload)
         self.svc.apply(j["id"],{"form":self.svc.form_token(j["id"]),"name":"Test","email":"test@example.test","experience":"","consent":"yes","website":""})

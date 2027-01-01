@@ -17,8 +17,8 @@ import java.util.concurrent.TimeUnit
 
 internal data class DirectJob(val id:String,val caseRef:String,val company:String,val title:String,val conditions:String,val deadline:String,val privacyEmail:String,val open:Boolean,val url:String)
 internal data class DirectReview(val status:String,val interviewAt:String,val version:Int)
-internal data class DirectApplication(val id:String,val name:String,val email:String,val experience:String,val received:Long,val expires:Long,val review:DirectReview)
-internal data class DirectApplications(val total:Int,val offset:Int,val rows:List<DirectApplication>)
+internal data class DirectApplication(val id:String,val name:String,val email:String,val experience:String,val received:Long,val expires:Long,val review:DirectReview,val noticeStatus:String)
+internal data class DirectApplications(val total:Int,val offset:Int,val rows:List<DirectApplication>,val mailConfigured:Boolean)
 internal object BizDirectHire {
     private val idPattern=Regex("[A-Za-z0-9_-]{16,80}")
     private val media="application/json".toMediaType()
@@ -45,8 +45,10 @@ internal object BizDirectHire {
         if(action!=null){require(job!=null&&action in listOf("close","applications"));builder.addPathSegment(action)}
         if(app!=null){require(action=="applications"&&validId(app));builder.addPathSegment(app)}
         if(method=="PUT"){require(job!=null&&app!=null&&action=="applications"&&payload!=null);builder.addPathSegment("review");builder.addQueryParameter("case_ref",case);require(payload==reviewPayload(payload.get("status").asString,payload.get("interview_at").asString,payload.get("version").asInt))}
+        val notice=method=="POST"&&job!=null&&app!=null&&action=="applications"&&payload!=null
+        if(notice){val data=payload?:error("missing");builder.addPathSegment("interview-notice");builder.addQueryParameter("case_ref",case);require(data==noticePayload(data.get("version").asInt,data.get("interview_at").asString,data.get("recipient").asString))}
         if(method=="POST"&&job==null){require(action==null&&payload!=null&&payload.get("case_ref").asString==case)}
-        else if(method!="PUT"){
+        else if(method!="PUT"&&!notice){
             require(payload==null);builder.addQueryParameter("case_ref",case)
             if(action=="applications"&&method=="GET"){require(offset in 0..300);builder.addQueryParameter("offset",offset.toString())}
             require((method=="GET"&&job==null&&action==null)||(method=="GET"&&action=="applications"&&app==null)||(method=="POST"&&action=="close")||(method=="DELETE"&&app!=null))
@@ -60,6 +62,12 @@ internal object BizDirectHire {
         if(status=="interview"){require(interview.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}")));LocalDateTime.parse(interview)}else require(interview.isBlank())
         return JsonObject().apply{addProperty("status",status);addProperty("interview_at",interview);addProperty("version",version)}
     }
+    fun noticePayload(version:Int,interview:String,recipient:String):JsonObject{
+        require(version>=1&&recipient.length in 5..200&&recipient.count{it=='@'}==1&&recipient.none{it.isWhitespace()||it in "<>,;"})
+        reviewPayload("interview",interview,version)
+        return JsonObject().apply{addProperty("version",version);addProperty("interview_at",interview);addProperty("recipient",recipient)}
+    }
+    val noticeStatuses=setOf("none","pending","accepted","uncertain")
     private fun parseReview(o:JsonObject):DirectReview{
         val r=DirectReview(str(o,"status"),str(o,"interview_at"),o.get("version").asInt);reviewPayload(r.status,r.interviewAt,r.version);return r
     }
@@ -76,9 +84,9 @@ internal object BizDirectHire {
         val rows=o.getAsJsonArray("applications").map{v->
             val x=v.asJsonObject;val id=str(x,"id");require(validId(id))
             val received=x.get("received").asLong;val expires=x.get("expires").asLong;require(received>0&&expires>received)
-            DirectApplication(id,str(x,"name").take(80),str(x,"email").take(200),str(x,"experience").take(2000),received,expires,parseReview(x.getAsJsonObject("review")))
+            DirectApplication(id,str(x,"name").take(80),str(x,"email").take(200),str(x,"experience").take(2000),received,expires,parseReview(x.getAsJsonObject("review")),str(x,"notice_status").also{require(it in noticeStatuses)})
         };require(rows.size<=50&&rows.map{it.id}.distinct().size==rows.size&&rows.size<=total)
-        return DirectApplications(total,offset,rows)
+        return DirectApplications(total,offset,rows,o.get("mail_configured").asBoolean)
     }
     private suspend fun send(r:Request):JsonObject=withContext(Dispatchers.IO){
         http.newCall(r).execute().use{response->
@@ -98,7 +106,14 @@ internal object BizDirectHire {
     suspend fun review(base:String,token:String,case:String,j:DirectJob,id:String,status:String,interview:String,version:Int):DirectReview{
         val r=send(request(base,token,"PUT",case,j.id,"applications",id,payload=reviewPayload(status,interview,version)))
         require(str(r,"id")==id&&str(r,"case_ref")==case&&str(r,"job_id")==j.id)
-        return parseReview(r.getAsJsonObject("review")).also{require(it.status==status&&it.interviewAt==interview&&it.version==version+1)}
+        return parseReview(r.getAsJsonObject("review")).also{require(it.status==status&&it.interviewAt==interview&&it.version in version..(version+1))}
+    }
+    suspend fun notifyInterview(base:String,token:String,case:String,j:DirectJob,a:DirectApplication):String{
+        require(a.review.status=="interview")
+        val payload=noticePayload(a.review.version,a.review.interviewAt,a.email)
+        val r=send(request(base,token,"POST",case,j.id,"applications",a.id,payload=payload))
+        require(str(r,"id")==a.id&&str(r,"case_ref")==case&&str(r,"job_id")==j.id&&r.get("version").asInt==a.review.version)
+        return str(r,"notice_status").also{require(it in noticeStatuses&&it!="none")}
     }
     suspend fun delete(base:String,token:String,case:String,j:DirectJob,id:String){
         val r=send(request(base,token,"DELETE",case,j.id,"applications",id));require(r.get("deleted").asBoolean&&str(r,"id")==id&&str(r,"case_ref")==case&&str(r,"job_id")==j.id)

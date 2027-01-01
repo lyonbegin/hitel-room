@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
     var confirm by remember{mutableStateOf("")}
     var deleteId by remember{mutableStateOf("")}
     var reviewTarget by remember(caseRef,endpoint){mutableStateOf<DirectApplication?>(null)}
+    var noticeTarget by remember(caseRef,endpoint){mutableStateOf<DirectApplication?>(null)}
     var reviewStatus by remember{mutableStateOf("received")}
     var interviewAt by remember{mutableStateOf("")}
     val ready=enabled&&!busy&&runCatching{BizDirectHire.origin(endpoint)}.isSuccess&&token.length>=32
@@ -33,10 +34,10 @@ import kotlinx.coroutines.launch
     Section("SSAI 자체 채용공고·지원서 접수")
     Hint("사업주 전용으로 배포한 SSAI 채용 서버에 연결합니다. 고용24 게시가 아닙니다. 지원서 성명·연락처는 AI 대화나 기기 업무 DB에 보내지 않습니다.")
     Input("채용 서버 HTTPS 주소",endpoint,{if(!busy){endpoint=it.take(500);token="";notice=""}},placeholder="https://채용서버")
-    Input("사업주 API 토큰",token,{if(!busy){token=it.take(512);job=null;applications=null;reviewTarget=null;checked=false}},secret=true)
+    Input("사업주 API 토큰",token,{if(!busy){token=it.take(512);job=null;applications=null;reviewTarget=null;noticeTarget=null;checked=false}},secret=true)
     Primary("이 업무의 게시 상태 조회",ready){
         val base=endpoint;val key=token;busy=true;notice=""
-        scope.launch{try{job=BizDirectHire.lookup(base,key,caseRef);applications=null;reviewTarget=null;checked=true;notice=if(job==null)"게시 기록 없음" else "공식 서버 조회 완료"}
+        scope.launch{try{job=BizDirectHire.lookup(base,key,caseRef);applications=null;reviewTarget=null;noticeTarget=null;checked=true;notice=if(job==null)"게시 기록 없음" else "공식 서버 조회 완료"}
             catch(e:CancellationException){throw e}catch(e:Exception){checked=false;notice="조회 실패. 서버 주소와 인증값을 확인하십시오."}finally{busy=false}}
     }
     if(job==null){
@@ -58,7 +59,11 @@ import kotlinx.coroutines.launch
         }
         applications?.let{a->
             Hint("접수 지원서 "+a.total+"건 · "+(a.offset+1)+"번째부터 최대 50건 · 개인정보는 화면 메모리에만 표시")
-            a.rows.forEach{x->CardBlock{Label(x.name,15f,650);Hint(x.email);Hint(x.experience);Hint("진행: "+(BizDirectHire.reviewStatuses[x.review.status]?:x.review.status)+(if(x.review.interviewAt.isNotBlank())" · "+x.review.interviewAt.replace("T"," ")+" (한국시간)" else ""));Secondary("진행 상태·면접일 관리",ready){reviewTarget=x;reviewStatus=x.review.status;interviewAt=x.review.interviewAt};Secondary("이 지원서 삭제",ready){deleteId=x.id;confirm="delete"}}}
+            a.rows.forEach{x->CardBlock{Label(x.name,15f,650);Hint(x.email);Hint(x.experience);Hint("진행: "+(BizDirectHire.reviewStatuses[x.review.status]?:x.review.status)+(if(x.review.interviewAt.isNotBlank())" · "+x.review.interviewAt.replace("T"," ")+" (한국시간)" else ""));Secondary("진행 상태·면접일 관리",ready){reviewTarget=x;reviewStatus=x.review.status;interviewAt=x.review.interviewAt};if(x.review.status=="interview"){
+                Hint("면접 이메일: "+when(x.noticeStatus){"accepted"->"SMTP 접수 확인 (수신 확인 아님)";"pending"->"전송 결과 미확인";"uncertain"->"전송 결과 미확인";else->"미발송"})
+                if(a.mailConfigured&&x.noticeStatus=="none")Secondary("면접 안내 이메일 실제 발송",ready){noticeTarget=x;confirm="notify"}
+                if(!a.mailConfigured)Hint("채용 서버 SMTP 설정 필요")
+            };Secondary("이 지원서 삭제",ready){deleteId=x.id;confirm="delete"}}}
             if(a.offset+50<a.total)Secondary("다음 50건",ready){confirm="next"}
             if(a.offset>0)Secondary("이전 50건",ready){confirm="prev"}
             Secondary("개인정보 화면 지우기",!busy){applications=null;reviewTarget=null}
@@ -69,7 +74,7 @@ import kotlinx.coroutines.launch
             Label(target.name+" · 사업주 직접 결정",16f,650)
             BizDirectHire.reviewStatuses.forEach{(key,label)->Pill(label,reviewStatus==key){if(!busy){reviewStatus=key;if(key!="interview")interviewAt=""}}}
             if(reviewStatus=="interview")Input("면접 예정일시 (한국시간)",interviewAt,{if(!busy)interviewAt=it.take(16)},placeholder="YYYY-MM-DDTHH:MM")
-            Hint("사업주가 직접 선택한 상태와 면접 일시만 저장합니다. AI 심사·자동 선발 또는 지원자 연락은 수행하지 않습니다.")
+            Hint("사업주가 직접 선택한 상태와 면접 일시만 저장합니다. 이메일 발송은 별도 승인하며 AI 심사·자동 선발은 수행하지 않습니다.")
             Primary("진행 상태 저장",ready&&runCatching{BizDirectHire.reviewPayload(reviewStatus,interviewAt,target.review.version)}.isSuccess){confirm="review"}
             Secondary("편집 닫기",!busy){reviewTarget=null}
         }
@@ -80,11 +85,12 @@ import kotlinx.coroutines.launch
             "publish"->"사업장명, 제목, 근무 조건 및 문의 이메일을 연결된 서버의 공개 채용공고로 게시합니다. 내용과 채용 권한을 확인하셨습니까?"
             "close"->"이 공개 공고의 신규 지원서 접수를 마감합니다."
             "delete"->"선택한 지원서의 성명·연락처와 작성 내용을 서버에서 삭제합니다."
+            "notify"->"지원자 "+noticeTarget?.name+" ("+noticeTarget?.email+")에게 저장된 면접 일시 "+noticeTarget?.review?.interviewAt+" (한국시간)를 실제 이메일로 발송합니다. 장소와 참석 관련 문의는 공고의 문의 이메일로 안내합니다."
             "review"->"선택한 지원자의 진행 상태를 "+BizDirectHire.reviewStatuses[reviewStatus]+(if(interviewAt.isNotBlank())" ("+interviewAt+" 한국시간)" else "")+"로 변경합니다. 지원자에게 자동 연락하지 않습니다."
             else->"사업주만 열람할 수 있는 지원자 개인정보를 이 화면에 조회합니다."
         }
         Confirm("실제 채용 업무 확인",message,{confirm=""}){
-            val base=endpoint;val key=token;val current=job;val offset=applications?.offset?:0;val target=deleteId;val review=reviewTarget;val status=reviewStatus;val date=interviewAt
+            val base=endpoint;val key=token;val current=job;val offset=applications?.offset?:0;val target=deleteId;val review=reviewTarget;val status=reviewStatus;val date=interviewAt;val mailTarget=noticeTarget
             busy=true;notice=""
             scope.launch{
                 try{
@@ -92,10 +98,11 @@ import kotlinx.coroutines.launch
                         "publish"->{job=BizDirectHire.publish(base,key,caseRef,payload?:error("invalid"));notice="공개 공고 게시 응답 확인"}
                         "close"->{job=BizDirectHire.close(base,key,caseRef,current?:error("missing"));notice="공고 마감 확인"}
                         "delete"->{BizDirectHire.delete(base,key,caseRef,current?:error("missing"),target);applications=null;reviewTarget=null;notice="삭제 응답 확인. 다시 조회하십시오."}
-                        "review"->{val selected=review?:error("missing");val r=BizDirectHire.review(base,key,caseRef,current?:error("missing"),selected.id,status,date,selected.review.version);applications=applications?.let{page->page.copy(rows=page.rows.map{if(it.id==selected.id)it.copy(review=r) else it})};reviewTarget=null;notice="사업주 결정 저장 확인"}
+                         "notify"->{val a=mailTarget?:error("missing");val status=BizDirectHire.notifyInterview(base,key,caseRef,current?:error("missing"),a);applications=applications?.let{page->page.copy(rows=page.rows.map{if(it.id==a.id)it.copy(noticeStatus=status) else it})};noticeTarget=null;notice=if(status=="accepted")"SMTP 접수 확인. 실제 수신 여부는 미확인입니다." else "전송 결과 미확인. 다시 발송하지 마세요."}
+                        "review"->{val selected=review?:error("missing");val r=BizDirectHire.review(base,key,caseRef,current?:error("missing"),selected.id,status,date,selected.review.version);applications=applications?.let{page->page.copy(rows=page.rows.map{if(it.id==selected.id)it.copy(review=r,noticeStatus=if(r.version==it.review.version)it.noticeStatus else "none") else it})};reviewTarget=null;notice="사업주 결정 저장 확인"}
                         else->{applications=BizDirectHire.list(base,key,caseRef,current?:error("missing"),when(action){"next"->offset+50;"prev"->(offset-50).coerceAtLeast(0);else->0});reviewTarget=null}
                     }
-                }catch(e:CancellationException){throw e}catch(e:Exception){notice="처리 결과를 확인하지 못했습니다. 게시 상태를 다시 조회하십시오.";checked=false;applications=null;reviewTarget=null}finally{busy=false}
+                }catch(e:CancellationException){throw e}catch(e:Exception){notice="처리 결과를 확인하지 못했습니다. 게시 상태를 다시 조회하십시오.";checked=false;applications=null;reviewTarget=null;noticeTarget=null}finally{busy=false}
             }
         }
     }

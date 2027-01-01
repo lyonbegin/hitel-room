@@ -8,6 +8,10 @@ import os
 import re
 import secrets
 import sqlite3
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.headerregistry import Address
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -50,13 +54,14 @@ def today():
 
 
 class Recruitment:
-    def __init__(self, path, token, encryption_key, public_base):
+    def __init__(self, path, token, encryption_key, public_base, mailer=None):
         if len(token) < 32:
             raise ValueError("ADMIN_TOKEN must be at least 32 characters")
         uri = urlsplit(public_base)
         if uri.scheme != "https" or not uri.hostname or uri.username or uri.password or uri.path not in ("", "/") or uri.query or uri.fragment:
             raise ValueError("PUBLIC_BASE_URL must be an HTTPS origin")
         self.path, self.token, self.box, self.base = path, token, Fernet(encryption_key), public_base.rstrip("/")
+        self.mailer=mailer
         with self.db() as c:
             c.executescript("""
             CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, case_ref TEXT NOT NULL UNIQUE, company TEXT NOT NULL,
@@ -67,6 +72,7 @@ class Recruitment:
               expires INTEGER NOT NULL, consent_version TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS app_job ON applications(job_id, received, id);
             CREATE TABLE IF NOT EXISTS reviews(app_id TEXT PRIMARY KEY REFERENCES applications(id) ON DELETE CASCADE, cipher BLOB NOT NULL, version INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS interview_notices(app_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, version INTEGER NOT NULL, status TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(app_id,version));
             """)
     def db(self):
         c = sqlite3.connect(self.path, timeout=10)
@@ -168,11 +174,11 @@ class Recruitment:
         self.purge()
         with self.db() as c:
             total = c.execute("SELECT count(*) FROM applications WHERE job_id=?", (job_id,)).fetchone()[0]
-            rows = c.execute("SELECT a.*,r.cipher AS review_cipher,r.version AS review_version FROM applications a LEFT JOIN reviews r ON r.app_id=a.id WHERE a.job_id=? ORDER BY a.received DESC,a.id LIMIT 50 OFFSET ?", (job_id, offset)).fetchall()
+            rows = c.execute("SELECT a.*,r.cipher AS review_cipher,r.version AS review_version,n.status AS notice_status FROM applications a LEFT JOIN reviews r ON r.app_id=a.id LEFT JOIN interview_notices n ON n.app_id=a.id AND n.version=r.version WHERE a.job_id=? ORDER BY a.received DESC,a.id LIMIT 50 OFFSET ?", (job_id, offset)).fetchall()
         return {"job_id": job_id, "case_ref": case, "total": total, "offset": offset,
                 "applications": [{"id": r["id"], **json.loads(self.box.decrypt(r["cipher"])),
                                   "received": r["received"], "expires": r["expires"], "consent_version": r["consent_version"],
-                                  "review": self.review_obj(r["review_cipher"],r["review_version"])} for r in rows]}
+                                  "review": self.review_obj(r["review_cipher"],r["review_version"]), "notice_status": r["notice_status"] or "none"} for r in rows], "mail_configured": self.mailer is not None}
     def review_obj(self, cipher, version):
         if cipher is None:
             return {"status": "received", "interview_at": "", "version": 0}
@@ -197,14 +203,60 @@ class Recruitment:
             raise Problem(400,"unexpected_interview_time")
         with self.db() as c:
             c.execute("BEGIN IMMEDIATE")
-            row = c.execute("SELECT a.id,r.version FROM applications a LEFT JOIN reviews r ON r.app_id=a.id WHERE a.job_id=? AND a.id=? AND a.expires>?",(job_id,app_id,now())).fetchone()
+            row = c.execute("SELECT a.id,r.version,r.cipher AS review_cipher FROM applications a LEFT JOIN reviews r ON r.app_id=a.id WHERE a.job_id=? AND a.id=? AND a.expires>?",(job_id,app_id,now())).fetchone()
             if not row:
                 raise Problem(404,"application_not_found")
             if (row["version"] or 0) != version:
                 raise Problem(409,"review_version_changed")
+            prior=self.review_obj(row["review_cipher"],row["version"])
+            if prior["status"]==status and prior["interview_at"]==interview:
+                return {"job_id":job_id,"case_ref":case,"id":app_id,"review":prior}
             blob=self.box.encrypt(json.dumps({"status":status,"interview_at":interview}).encode())
             c.execute("INSERT INTO reviews VALUES (?,?,?) ON CONFLICT(app_id) DO UPDATE SET cipher=excluded.cipher,version=excluded.version",(app_id,blob,version+1))
             return {"job_id":job_id,"case_ref":case,"id":app_id,"review":self.review_obj(blob,version+1)}
+    def interview_notice(self, job_id, case, app_id, data):
+        job=self.job(job_id,case)
+        ident(app_id)
+        if not isinstance(data,dict) or set(data)!={"version","interview_at","recipient"} or type(data["version"]) is not int or data["version"]<1:
+            raise Problem(400,"invalid_notice")
+        version=data["version"]
+        def result(status):
+            return {"job_id":job_id,"case_ref":case,"id":app_id,"version":version,"notice_status":status}
+        if self.mailer is None:
+            raise Problem(503,"mail_not_configured")
+        with self.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT a.cipher,r.cipher AS review_cipher,r.version FROM applications a JOIN reviews r ON r.app_id=a.id WHERE a.job_id=? AND a.id=? AND a.expires>?",(job_id,app_id,now())).fetchone()
+            if not row:
+                raise Problem(404,"application_not_found")
+            if row["version"]!=version:
+                raise Problem(409,"review_version_changed")
+            review=self.review_obj(row["review_cipher"],row["version"])
+            applicant=json.loads(self.box.decrypt(row["cipher"]))
+            if review["status"]!="interview" or review["interview_at"]!=data["interview_at"] or applicant["email"]!=data["recipient"]:
+                raise Problem(409,"notice_preview_changed")
+            try:
+                recipient=Address(addr_spec=applicant["email"]).addr_spec
+                if recipient!=applicant["email"] or not EMAIL.fullmatch(recipient):
+                    raise ValueError
+            except (ValueError,IndexError):
+                raise Problem(400,"invalid_recipient")
+            prior=c.execute("SELECT status FROM interview_notices WHERE app_id=? AND version=?",(app_id,version)).fetchone()
+            if prior:
+                return result(prior["status"])
+            c.execute("INSERT INTO interview_notices VALUES (?,?,?,?)",(app_id,version,"pending",now()))
+        # Commit the reservation before SMTP. A crash or ambiguous response never triggers an automatic resend.
+        body=f"{job['company']}의 {job['title']} 채용 면접 일정 안내입니다.\n\n면접 예정 일시: {review['interview_at'].replace('T',' ')} (한국시간)\n장소·참석 여부와 기타 문의: {job['privacy_email']}\n\n본 안내는 채용 확정을 뜻하지 않습니다."
+        status="uncertain"
+        try:
+            self.mailer(recipient,"면접 일정 안내",body)
+            status="accepted"
+        except Exception:
+            pass
+        with self.db() as c:
+            c.execute("UPDATE interview_notices SET status=?,updated=? WHERE app_id=? AND version=? AND status='pending'",(status,now(),app_id,version))
+        return result(status)
+
     def delete(self, job_id, case, app_id):
         self.job(job_id, case)
         with self.db() as c:
@@ -277,6 +329,8 @@ def make_handler(service):
                 return self.reply(200, service.close(p[2], query("case_ref")))
             if len(p) == 4 and p[3] == "applications" and self.command == "GET":
                 return self.reply(200, service.applications(p[2], query("case_ref"), int(query("offset") or "0")))
+            if len(p) == 6 and p[3] == "applications" and p[5] == "interview-notice" and self.command == "POST":
+                return self.reply(200, service.interview_notice(p[2],query("case_ref"),p[4],json.loads(self.body("application/json"))))
             if len(p) == 6 and p[3] == "applications" and p[5] == "review" and self.command == "PUT":
                 return self.reply(200, service.review(p[2],query("case_ref"),p[4],json.loads(self.body("application/json"))))
             if len(p) == 5 and p[3] == "applications" and self.command == "DELETE":
@@ -299,8 +353,31 @@ def make_handler(service):
     return Handler
 
 
+def configured_mailer():
+    names=("SMTP_HOST","SMTP_USER","SMTP_PASSWORD","SMTP_FROM")
+    values=[os.environ.get(k,"") for k in names]
+    if not any(values):
+        return None
+    if not all(values):
+        raise ValueError("Incomplete SMTP configuration")
+    host,user,password,sender=values
+    sender=Address(addr_spec=sender).addr_spec
+    port=int(os.environ.get("SMTP_PORT","465"))
+    def send(recipient,subject,body):
+        msg=EmailMessage()
+        msg["From"]=sender
+        msg["To"]=recipient
+        msg["Subject"]=subject
+        msg.set_content(body)
+        with smtplib.SMTP_SSL(host,port,timeout=15,context=ssl.create_default_context()) as smtp:
+            smtp.login(user,password)
+            refusals=smtp.send_message(msg,from_addr=sender,to_addrs=[recipient])
+            if refusals:
+                raise RuntimeError("recipient refused")
+    return send
+
 def main():
-    svc = Recruitment(os.environ["DB_PATH"], os.environ["ADMIN_TOKEN"], os.environ["DATA_KEY"].encode(), os.environ["PUBLIC_BASE_URL"])
+    svc = Recruitment(os.environ["DB_PATH"], os.environ["ADMIN_TOKEN"], os.environ["DATA_KEY"].encode(), os.environ["PUBLIC_BASE_URL"],configured_mailer())
     def purge_loop():
         while True:
             try:
