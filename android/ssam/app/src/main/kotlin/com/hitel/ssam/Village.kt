@@ -191,12 +191,14 @@ object Village {
         @JavascriptInterface fun heart(village:String,n:Int,id:String)=main{Town.tax(village,n,id)}
         @JavascriptInterface fun meet(id:String)=main{vm?.let{m->Town.book.mons.find{it.id==id}?.let(m::meetAgain)}}
         @JavascriptInterface fun ask(id:Int,state:String,q:String,options:String)=main{VillageMind.ask(app,id,state,q,options)}
+        @JavascriptInterface fun write(id:Int,state:String,q:String)=main{VillageMind.write(app,id,state,q)}
         @JavascriptInterface fun share(name:String,text:String)=main{runCatching{
             val f=File(File(app.cacheDir,"export").apply{mkdirs()},name.replace(Regex("[^가-힣A-Za-z0-9 ._-]"),"_"));f.writeText("\ufeff"+text)
             app.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM,FileProvider.getUriForFile(app,app.packageName+".camera",f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"마을 기록 보내기").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure{problem="기록을 보내지 못했어요."}}
     }
     internal fun answer(id:Int,i:Int,ms:Long,err:String="")=run("G9answer($id,$i,$ms,${json.toJson(err)})")
+    internal fun said(id:Int,text:String,ms:Long,err:String="")=run("G9said($id,${json.toJson(text)},$ms,${json.toJson(err)})")
 }
 
 /** 몬의 물음에 폰 안의 Gemma가 답한다. 번호를 못 고르면 다시 묻고, 앱이 대신 고르지 않는다 */
@@ -219,6 +221,25 @@ object VillageMind {
     /** 답의 첫 번호. 보기에 없는 번호면 -1 */
     fun number(out:String,size:Int)=Regex("\\d+").find(out)?.value?.toIntOrNull()?.minus(1)?.takeIf{it in 0 until size}?:-1
     fun stop(){job?.cancel();job=null}
+    /** 계획과 흥정은 번호가 아니라 글로 답한다. 비어 있으면 다시 묻고, 앱이 대신 정하지 않는다 */
+    fun write(c:Context,id:Int,state:String,q:String){
+        job?.cancel()
+        job=scope.launch{
+            var tries=0
+            try{
+                while(true){
+                    while(able(c).isNotEmpty()){delay(5000)}
+                    val from=System.nanoTime()
+                    val said=GemmaEngine.ask(c,GemmaAsk(state,q,limit=220,heat=.3,seed=tries+1))
+                    val ms=(System.nanoTime()-from)/1_000_000
+                    while(log.size>=60)log.removeFirst();log.addLast("${ms}ms, 글 '${said.replace('\n','/').take(160)}'")
+                    if(said.isNotBlank()){count++;Village.said(id,said,ms);return@launch}
+                    if(++tries>=5){Village.said(id,"",ms,"Gemma가 답을 쓰지 못했어요.");return@launch}
+                }
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){android.util.Log.w("SSAM","village write",e);Village.said(id,"",0,if(e is GemmaDown||e is TutorError)e.message.orEmpty() else "Gemma가 답하지 못했어요.")}
+        }
+    }
     fun ask(c:Context,id:Int,state:String,q:String,raw:String){
         job?.cancel()
         job=scope.launch{
