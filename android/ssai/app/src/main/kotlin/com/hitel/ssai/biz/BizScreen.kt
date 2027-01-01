@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
     var businessRef by remember(record.id){mutableStateOf(record.businessRef.orEmpty())}
     var deadlines by remember(record.id){mutableStateOf(record.deadlines.orEmpty())}
     var evidence by remember(record.id){mutableStateOf(runCatching{database.evidence(record.id)}.getOrDefault(emptyList()))}
+    var adData by remember(record.id){mutableStateOf(record.adData?:BizAdData())}
     var safetyData by remember(record.id){mutableStateOf(record.safetyData?:BizSafetyData())}
     var localData by remember(record.id){mutableStateOf(record.localData?:BizLocalData())}
     var draft by remember(record.id){mutableStateOf(record.draft)}
@@ -88,7 +89,7 @@ import kotlinx.coroutines.launch
     var notice by remember{mutableStateOf("")}
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData)
+    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -108,6 +109,7 @@ import kotlinx.coroutines.launch
     if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
     if(BizSafety.enabled(task))BizSafetyPanel(task,record.id,safetyData,evidence,!busy,{safetyData=it},{save(snapshot())})
+    if(BizAds.enabled(task))BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})
     BizDeadlinePanel(deadlines,!busy){deadlines=it;save(snapshot())}
     Section("업무 절차")
     Hint(task.workflow)
@@ -120,7 +122,7 @@ import kotlinx.coroutines.launch
     Input("모델",model,{if(!busy)model=it.take(80)})
     Input("AI에게 요청",question,{question=it.take(3000)},multi=true,placeholder="준비 자료를 확인하고 서류 초안을 작성해 주세요.")
     Primary(if(busy)"AI 처리 중…" else "AI에게 요청",!busy&&question.isNotBlank()){confirmSend=true}
-    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 일반 자료, 이전 대화, 선택 사업장의 기본정보, 증빙 종류·크기 및 확인한 일정 날짜, 금액표·현장기록 집계 결과를 API에 보낼 수 있습니다. 첨부 원문은 전송하지 않습니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
+    if(confirmSend)Confirm("AI 자료 전송","현재 입력한 일반 자료, 이전 대화, 선택 사업장의 기본정보, 증빙 종류·크기 및 확인한 일정 날짜, 금액표·현장기록 집계와 광고 소재·설정·성과 집계 결과를 API에 보낼 수 있습니다. 첨부 원문은 전송하지 않습니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
         val current=snapshot();val sent=question;val chosen=model
         busy=true;notice=""
         scope.launch{
@@ -147,7 +149,7 @@ import kotlinx.coroutines.launch
     if(task.source_refs.isNotBlank())Hint("조사 근거 ID: "+task.source_refs)
     var showTools by remember{mutableStateOf(false)}
     Secondary(if(showTools)"도구 목록 닫기" else "AI 도구 확인",!busy){showTools=!showTools}
-    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)) && (n !in BizSafety.handlers || BizSafety.supports(task,n)))"준비/내부 처리" else "미연동"))}
+    if(showTools)task.steps.forEach{n->Hint(n+" · "+(if(n in BizTools.implemented && (n !in BizNumbers.handlers || BizNumbers.supports(task,n)) && (n !in BizSafety.handlers || BizSafety.supports(task,n)) && (n !in BizAds.handlers || BizAds.supports(task,n)))"준비/내부 처리" else "미연동"))}
     Secondary("업무 기록 삭제",!busy){confirmRemove=true}
     if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록, 첨부파일과 초안을 삭제합니다.",{confirmRemove=false},remove)
 }
