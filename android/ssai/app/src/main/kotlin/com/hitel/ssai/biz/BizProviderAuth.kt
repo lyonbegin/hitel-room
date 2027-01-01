@@ -23,7 +23,16 @@ internal object BizProviderAuth {
         BizProviderGuide("벤처확인시스템","https://www.smes.go.kr/venturein/auth/login","기업 회원 로그인","공식 회원 등록 및 계정 인증","확인서·신청내역"),
         BizProviderGuide("네이버 스마트플레이스","https://new.smartplace.naver.com/","주인·관리 권한 계정","네이버 계정으로 로그인 및 업체 권한 확인","내 업체 → 업체정보, 통계"),
         BizProviderGuide("네이버 광고주센터","https://ads.naver.com/","광고주 계정 및 권한","공식 광고계정 관리에서 권한 확인","광고 관리·보고서"),
-        BizProviderGuide("산업안전포털","https://portal.kosha.or.kr/kras/implement/","사업장 소속 권한 및 사이트 로그인","사업장 소속 권한신청","위험성평가 실시 및 결과관리")
+        BizProviderGuide("산업안전포털","https://portal.kosha.or.kr/kras/implement/","사업장 소속 권한 및 사이트 로그인","사업장 소속 권한신청","위험성평가 실시 및 결과관리"),
+        BizProviderGuide("가맹점 카드매출 조회","https://www.cardsales.or.kr/","가맹점 회원 로그인","공식 가맹점 회원 등록 및 가맹점 확인","매출장부 → 매출/입금 조회"),
+        BizProviderGuide("IBK 기업인터넷뱅킹","https://kiup.ibk.co.kr/","해당 기업 인터넷뱅킹 인증","은행 공식 인증센터 및 기업 계좌 권한 등록","계좌조회 → 거래내역조회"),
+        BizProviderGuide("전자공탁","https://ekt.scourt.go.kr/","당사자 해당 사용자 인증","공식 사이트 사용자 등록 안내","나의공탁·공탁신청서 작성"),
+        BizProviderGuide("식품안전나라","https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoCompany.do?menu_grp=MENU_NEW04","공개 업체검색","업소명·인허가번호 등으로 검색","업체정보검색 → 영업상태·인허가기관"),
+        BizProviderGuide("전기안전여기로","https://safety.kesco.or.kr/","사이트 회원 로그인 및 고객정보","공식 로그인 및 고객안내번호 확인","고객설비찾기·정기검사"),
+        BizProviderGuide("안전보건공단 MSDS","https://msds.kosha.or.kr/MSDSInfo/kcic/msdssearchMsds.do","공개 참고정보 조회","실제 제품 MSDS는 공급자에게 요청","화학물질정보검색 → MSDS검색"),
+        BizProviderGuide("Google Ads","https://ads.google.com/","Google 광고계정 및 추가인증","공식 계정 로그인 및 광고계정 권한 확인","캠페인·실적 보고서"),
+        BizProviderGuide("Meta 광고 관리자","https://adsmanager.facebook.com/","Meta 계정 및 사업자 권한","공식 광고관리자 로그인","캠페인·광고세트·광고성과"),
+        BizProviderGuide("카카오모먼트","https://moment.kakao.com/","카카오 계정·광고계정 권한","공식 가입/로그인 및 광고계정 확인","광고관리·보고서")
     )
 }
 @Composable internal fun BizProviderPanel(){

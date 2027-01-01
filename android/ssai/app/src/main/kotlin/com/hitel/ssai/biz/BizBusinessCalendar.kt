@@ -41,6 +41,8 @@ import java.time.ZoneId
     var seed by remember(profile.id){mutableStateOf<BizScheduleEvent?>(null)}
     var imported by remember(profile.id){mutableStateOf<List<BizScheduleEvent>?>(null)}
     var exportConfirm by remember(profile.id){mutableStateOf(false)}
+    var officialCandidates by remember(profile.id){mutableStateOf(emptyList<BizScheduleEvent>())}
+    var fetching by remember(profile.id){mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     val scheduleFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->
         if(file!=null)scope.launch{
@@ -143,7 +145,7 @@ import java.time.ZoneId
             }
 
             if(e.preparationDays>0)Hint("준비 시작 권장일: "+o.date.minusDays(e.preparationDays.toLong()))
-            if(e.sourceUrl==BizOperations.taxCalendar)Secondary("국세청 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
+            if(BizOfficialCalendar.isOfficial(e.sourceUrl))Secondary("국세청 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
             val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId
             val case=records.firstOrNull{it.id==linkedId&&it.businessRef==profile.id}
             if(case!=null)Secondary("연결 업무 열기"){openCase(case.id)}
@@ -156,9 +158,21 @@ import java.time.ZoneId
         }
     }
     Section("공식 일정 등록")
-    Hint("공식 확인된 2027년 1월 세무일정 예시입니다. 사업자 적용 여부를 직접 확인한 뒤 등록하십시오. 다른 연월의 자동 법정기한 산정은 아직 지원하지 않습니다.")
-    Secondary("국세청 세무일정 열기"){runCatching{uri.openUri(BizOperations.taxCalendar)}}
-    BizOperations.officialJanuary2027().filter{s->ops.events.none{it.id==s.id}}.forEach{s->Secondary(s.date+" "+s.title+" 추가"){seed=s}}
+    Hint("국세청 공개 월별 세무일정을 조회할 수 있습니다. 실제 사업장에 해당하는 신고인지, 기한·대상기간이 맞는지 확인한 다음 선택해 등록하십시오. 로그인 및 신고는 직접 수행합니다.")
+    Secondary("선택 월 공식 세무일정 열기"){runCatching{uri.openUri(BizOfficialCalendar.url(month))}}
+    Primary(if(fetching)"공식 일정 조회 중…" else "선택 월 공개 세무일정 가져오기",!fetching){
+        val target=month;fetching=true;officialCandidates=emptyList()
+        scope.launch{
+            try{officialCandidates=withContext(Dispatchers.IO){BizOfficialCalendar.fetch(target)};notice="공개 일정 후보를 확인하십시오."}
+            catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(e:Exception){notice=e.message?:"공식 조회 실패. 공식 페이지에서 직접 확인하십시오."}
+            finally{fetching=false}
+        }
+    }
+    officialCandidates.filter{s->ops.events.none{it.id==s.id||(it.date==s.date&&it.title==s.title&&it.category==s.category)}}.forEach{s->
+        CardBlock{Label(s.date+" · "+s.title,14f,600);Hint(s.source);Secondary("적용 대상 확인 후 추가"){seed=s}}
+    }
+    BizOperations.officialJanuary2027().filter{month==YearMonth.of(2027,1)}.filter{s->ops.events.none{it.id==s.id}}.forEach{s->Secondary(s.date+" "+s.title+" 추가"){seed=s}}
     seed?.let{s->Confirm("적용 대상 확인","사업장이 해당 신고 대상이고 공식 기한이 적용됨을 확인하셨습니까?",{seed=null}){if(put(s))seed=null}}
     editing?.let{e->
         Section("일정 작성")

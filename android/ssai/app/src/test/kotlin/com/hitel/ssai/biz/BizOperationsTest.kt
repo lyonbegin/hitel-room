@@ -52,6 +52,13 @@ class BizOperationsTest {
         assertTrue(String(BizCalendarFiles.ics(listOf(event))).contains("RDATE;VALUE=DATE:20270228,20270331"))
         assertTrue(runCatching{BizCalendarFiles.import(d,emptySet())}.isFailure)
     }
+    @Test fun publicTaxScheduleRequiresMatchingMonth(){
+        val html="""<table><tr><th>월</th><th>일</th><th>일정</th><th>비고</th></tr><tr><td>01</td><td>11</td><td>원천세 신고 납부</td><td>2026.12월분</td></tr><tr><td>02</td><td>11</td><td>다른 월</td><td></td></tr></table>"""
+        val events=BizOfficialCalendar.parse(html,java.time.YearMonth.of(2027,1))
+        assertEquals("B003",events.single().taskId);assertEquals("2027-01-11",events.single().date)
+        assertTrue(BizOfficialCalendar.isOfficial(events.single().sourceUrl))
+        assertTrue(runCatching{BizOfficialCalendar.parse(html,java.time.YearMonth.of(2027,3))}.isFailure)
+    }
     @Test fun remindersAndOfficialDatesAreExplicit(){
         val today=LocalDate.parse("2027-01-04")
         val e=BizOperations.officialJanuary2027().first()
