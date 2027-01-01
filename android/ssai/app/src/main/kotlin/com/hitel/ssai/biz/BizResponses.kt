@@ -42,6 +42,7 @@ internal class BizResponses(context:Context){
             광고 도구 참조용 설정: ${Gson().toJson(record.adData?.let{mapOf("channel" to it.channel,"format" to it.format,"change" to it.change,"budget" to it.budget,"period" to it.period)})}
             채용 절차 자료는 개인별 코드·개별 날짜를 전송하지 않습니다. candidate_intake application_refs=[case_ref], job_ref=case_ref; candidate_summary/interview_pack candidate_refs=[case_ref], job_ref=case_ref; hire_decision_record decision_ref=case_ref, candidate_refs=[case_ref]; onboarding_pack candidate_ref=case_ref, job_ref=case_ref. 모든 지원자에게 동일한 직무 관련 질문 준비 및 사용자 기록 단계 건수 집계만 허용하며 지원자 선택·합격 결정·순위·개인별 평가 금지.
             approval_request는 action_ref=internal_draft_review, artifact_refs=[case_ref], review_gate는 review_kind=internal_draft_review, artifact_ref=case_ref만 허용됩니다. 기존 내부 검토 상태를 조회할 뿐 기록 변경·외부 실행 승인·법적 확인은 불가능합니다.
+            portal_status external_action_ref=case_ref, portal_id=local_receipts; payment_status payment_ref=case_ref. 두 도구는 사용자 기록 집계만 읽으며 기관·은행 확인이 아닙니다. 영수증 원문과 번호는 제공하지 않습니다.
             업무 ID: ${task.id}; case_ref: ${record.id}; 업무: ${task.name}; 유형: ${task.variant}
             업무 절차: ${task.workflow}; 준비 자료 후보: ${task.inputs.joinToString()}; 산출물: ${task.output}
             제한: ${task.guard}; 종결 기준: ${task.closure_evidence}

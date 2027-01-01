@@ -100,3 +100,7 @@
 - 공식 POST /api/nts-businessman/v1/validate, businesses 배열에 b_no/start_dt/p_nm만 전달. 응답의 요청항목 대조, valid/valid_cnt/request_cnt/status_code 일치 검사.
 - 사용자에게 번호·개업일·대표자명을 국세청에 전송한다는 별도 확인을 제공. 키와 원문은 휘발 상태로만 처리, 결과는 번호 뒷자리와 일치/확인불가만 표시. 사용자 본인 여부나 소유권·대리권을 판정하지 않음.
 - 공식 스키마 https://infuser.odcloud.kr/api/stages/28493/api-docs, 실제 서비스키 호출은 미실증. 가상 계약시험 추가.
+
+### 접수·납부 기록의 제한 도구 조회
+- portal_status, payment_status 2개 도구를 현재 사업장·업무의 사용자 확인 증빙 집계로 연결. 43/91 제한 핸들러.
+- 첨부 ID/해시 및 현재 초안 해시를 대조하고 불일치 건수를 표시. 기관·은행 접수 상태 또는 금액을 확인한 것으로 표시하지 않음. 접수번호·첨부 원문·기관명은 모델에 보내지 않음.
