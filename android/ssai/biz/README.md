@@ -95,3 +95,8 @@
 - B099/B104/B105: 사업주가 확정한 단일 수신번호·문구를 Android ACTION_SENDTO smsto:로 전달. B095/B105/B108: 사업주가 확인한 한국시간 일정을 Android Calendar ACTION_INSERT로 전달.
 - 기기의 앱에서 최종 발송·일정 저장을 직접 선택. 발송권한·캘린더 쓰기 권한을 요구하지 않고 발송·저장 성공도 주장하지 않음. AI가 수신자·판정·내용을 정하거나 전화번호/문구를 읽지 않음.
 - 입력은 휘발 상태이며 업무 DB에 기록하지 않음. 번호·날짜 형식 단위시험. Android 공식 Common intents: https://developer.android.com/guide/components/intents-common
+
+### 국세청 등록정보 진위확인
+- 공식 POST /api/nts-businessman/v1/validate, businesses 배열에 b_no/start_dt/p_nm만 전달. 응답의 요청항목 대조, valid/valid_cnt/request_cnt/status_code 일치 검사.
+- 사용자에게 번호·개업일·대표자명을 국세청에 전송한다는 별도 확인을 제공. 키와 원문은 휘발 상태로만 처리, 결과는 번호 뒷자리와 일치/확인불가만 표시. 사용자 본인 여부나 소유권·대리권을 판정하지 않음.
+- 공식 스키마 https://infuser.odcloud.kr/api/stages/28493/api-docs, 실제 서비스키 호출은 미실증. 가상 계약시험 추가.
