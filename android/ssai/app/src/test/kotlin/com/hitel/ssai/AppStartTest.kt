@@ -374,6 +374,11 @@ val f=Fake(listOf(home));var reads=0;var back=0
         StartGuide(f,table("알바천국").copy(pkg=p),me=sure).run()
         assertEquals(listOf("482913"),f.typed);assertTrue("확인" in f.tapped)
     }
+    @Test fun `a welcome window over a resume form ends the sign up`(){
+        val s=screen("x",n("",edit=true,hint="나를 표현할 한마디"),n("회원가입을 환영합니다!"),n("지금 이력서를 등록하면 바로 지원할 수 있어요."),n("나중에",tap=true),n("이력서 등록하기",tap=true))
+        assertEquals("나중에",StartTalk.thanked(s)!!.label)
+        assertNull(StartTalk.thanked(screen("x",n("알림을 켜시겠어요?"),n("나중에",tap=true))))
+    }
     private val naver="com.nhn.android.search"
     private fun idPage(id:String,vararg more:UiNode)=screen(naver,n("네이버 : 회원가입").copy(cls=".WebView"),n("아이디를 입력해 주세요"),n("아이디(추천)"),n(id,edit=true,filled=id.isNotEmpty()),n("5~20자의 영문 소문자, 숫자와 특수기호(_),(-)만 사용 가능합니다."),*more,n("다음",tap=true))
     private fun login(filled:Boolean)=screen(naver,n("비밀번호"),n("",edit=true,secret=true,filled=filled),n("로그인",tap=true),n("다음",tap=true))

@@ -390,6 +390,12 @@ object StartTalk {
     }
     private val joined=Regex("회원이? ?되신|회원 ?가입(이|을)? ?(완료|축하|환영|되었|됐)|가입(이|을)? ?(완료되|완료했|축하|환영)|account (has been |was )?created|welcome aboard",RegexOption.IGNORE_CASE)
     private val finish=words("(회원 ?)?가입 ?완료|완료|확인|닫기|시작하기|.{1,8} ?시작하기|(홈|메인)(으로)?.{0,6}|done|ok|start|get started")
+    private val later=words("나중에( ?(하기|할게요))?|다음에( ?(하기|할게요))?")
+    /** A window that says welcome and offers more work, such as writing a resume: the button that leaves it for later. */
+    fun thanked(s:Screen):UiNode? {
+        if(terms(s)||pays(s)||s.nodes.none{it.label.length<80&&joined.containsMatchIn(it.label)&&!it.tap})return null
+        return s.nodes.firstOrNull{it.tap&&!it.edit&&later.matches(it.head.trim())}
+    }
     /** The page that says the account is there, and its last button. */
     fun welcome(s:Screen):UiNode? {
         if(s.nodes.any{it.edit}||terms(s)||pays(s)||s.nodes.none{it.label.length<80&&joined.containsMatchIn(it.label)&&!it.tap})return null
@@ -991,6 +997,9 @@ class StartGuide(phone:StartStage,private val table:StartTable,private var accou
                 pressed["물음 $form0"]=(pressed["물음 $form0"]?:0)+1;trail+="물음에 ‘"+b.head.take(8)+"’";step="";frame=null
                 stage.tell(t("‘"+b.head+"’을(를) 누를게요.","I will press “"+b.head+"”."),b);beat(700);press(b);acted=stage.now();stage.settle(400,600,3000);changed=stage.now();continue}
             if(auto&&unsent.isNotEmpty()&&s.app==table.pkg&&now-since>700&&confirmCode(s)){step="";frame=null;changed=stage.now();continue}
+            if(auto&&joining()&&s.app==table.pkg&&now-since>700)StartTalk.thanked(s)?.let{b->
+                trail+="가입 완료 화면";step="";frame=null
+                stage.tell(t("가입이 됐어요. 나머지는 나중에 할게요.","You have joined. The rest can wait."),b);beat(700);press(b);acted=stage.now();stage.settle(500,700,3000);return inApp()}
             if(auto&&joining()&&now-since>700)StartTalk.welcome(s)?.takeIf{welcomed<3}?.let{b->
                 welcomed++;trail+="가입 완료 화면";step="";frame=null
                 stage.tell(t("가입이 됐어요. ‘"+b.head.take(20)+"’을(를) 누르고 확인할게요.","You have joined. I will press “"+b.head.take(20)+"” and check."),b);beat(900);press(b);acted=stage.now();stage.settle(600,800,5000);changed=stage.now();continue}
