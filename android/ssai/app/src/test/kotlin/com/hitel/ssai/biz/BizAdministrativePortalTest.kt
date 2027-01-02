@@ -33,8 +33,8 @@ class BizAdministrativePortalTest {
     }
     @Test fun userDatesSuggestReviewEventsNotStatutoryDeadlines(){
         val day=LocalDate.parse("2027-01-02")
-        val legal=BizDataset(id="legal",name="조정 확인표",category="법무",columns=listOf("조정기일","추가서류제출예정일"),rows=listOf(listOf(day.toString(),"미확인")))
-        val admin=BizDataset(id="admin",name="민원 확인표",category="행정",columns=listOf("민원보완확인기한","증서수령예정일"),rows=listOf(listOf(day.toString(),day.toString())))
+        val legal=BizDataset(id="legal",name="조정 확인표",category="법무",columns=listOf("조정기일","추가서류제출예정일"),rows=listOf(listOf(day.toString(),"미확인")),origin="직접 입력")
+        val admin=BizDataset(id="admin",name="민원 확인표",category="행정",columns=listOf("민원보완확인기한","증서수령예정일"),rows=listOf(listOf(day.toString(),day.toString())),origin="직접 입력")
         val ids=setOf("B079","B080")
         val legalEvents=BizCalendarIntake.candidates(legal,ids,day,day)
         assertEquals(1,legalEvents.size)
