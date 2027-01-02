@@ -6,7 +6,7 @@ import com.hitel.ssai.*
 import java.time.LocalDate
 import java.time.ZoneId
 
-@Composable internal fun BizDutyPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean){
+@Composable internal fun BizDutyPanel(profile:BizBusiness,catalog:BizCatalog,onSave:(BizBusinessOps)->Boolean){
     val ops=profile.ops?:BizBusinessOps();val stored=ops.dutyFacts
     val today=LocalDate.now(ZoneId.of("Asia/Seoul"))
     val uri=LocalUriHandler.current
@@ -18,6 +18,7 @@ import java.time.ZoneId
     var date by remember(profile.id,choice){mutableStateOf("")}
     var note by remember(profile.id,choice){mutableStateOf("")}
     var notice by remember(profile.id){mutableStateOf("")}
+    var planConfirm by remember(profile.id){mutableStateOf(false)}
     Section("사업장 법정 의무 검토")
     Hint("등록 업종: "+profile.industry+" · 직원 규모: "+profile.staffBand+" · 사업형태: "+profile.entityKind)
     Hint("아래 직접 확인한 조건으로 후보를 분류합니다. 법적 적용을 확정하지 않으며 업종별 예외·근로자 수 산정·개별 기한은 공식 근거와 대조하십시오.")
@@ -35,6 +36,19 @@ import java.time.ZoneId
         Primary("확인한 조건 저장"){
             runCatching{val next=facts.copy(checkedOn=today.toString());BizDuty.validate(next);check(onSave(ops.copy(dutyFacts=next)))}
                 .onSuccess{edit=false;notice="조건을 저장했습니다. 일정은 확인 후 등록하십시오."}.onFailure{notice=it.message?:"저장 실패"}
+        }
+    }
+    if(stored!=null){
+        val tasks=catalog.tasks.map{it.id}.toSet()
+        val plan=BizDutyPlan.preview(ops,2027,today,tasks)
+        Section("사업장 맞춤 자동 준비 캘린더")
+        Hint("확인 조건과 일치하는 2027년 신고 유형의 내부 준비 알림 "+plan.size+"건. 공식 기한은 캘린더에서 별도 확인·등록합니다.")
+        plan.take(5).forEach{e->Hint(e.date+" · "+e.title)}
+        Primary("연간 준비 일정 구성·갱신"){planConfirm=true}
+        if(planConfirm)Confirm("준비 일정 구성","향후 미완료 자동 준비 알림만 갱신합니다. 수동 일정, 지난 일정, 완료·연결 업무 일정은 유지하며 실제 법정기한은 자동 등록하지 않습니다.",{planConfirm=false}){
+            planConfirm=false
+            runCatching{check(onSave(BizDutyPlan.sync(ops,2027,today,tasks,true)))}
+                .onSuccess{notice="사업장 캘린더에 준비 알림을 구성했습니다."}.onFailure{notice=it.message?:"일정 구성 실패"}
         }
     }
     val results=BizDuty.rules.map{it to BizDuty.status(stored,it)}

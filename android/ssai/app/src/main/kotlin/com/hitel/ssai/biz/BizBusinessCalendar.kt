@@ -173,7 +173,7 @@ import java.time.ZoneId
             else if(!o.caseDeadline&&e.taskId.isNotBlank())Secondary("연결 업무 시작"){createCase(e,o.date)}
             if(!o.caseDeadline){
                 Secondary(if(o.completed)"내부 완료 취소" else "내부 업무 완료 표시"){put(BizOperations.complete(e,o.date,!o.completed))}
-                if(e.id.startsWith("grant-"))Hint("지원사업 메뉴에서 공고 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith("provider-review-"))Hint("기관 연결 메뉴에서 재확인 일정 수정·삭제를 관리하십시오.") else {
+                if(e.id.startsWith("grant-"))Hint("지원사업 메뉴에서 공고 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith("provider-review-"))Hint("기관 연결 메뉴에서 재확인 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith(BizDutyPlan.prefix))Hint("법정 의무 메뉴에서 자동 준비 알림을 갱신하십시오. 실제 신고기한과는 별도입니다.") else {
                     Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank())e.copy(source="사용자 수정 일정",sourceUrl="") else e}
                     Secondary("일정 삭제"){remove=e}
                 }

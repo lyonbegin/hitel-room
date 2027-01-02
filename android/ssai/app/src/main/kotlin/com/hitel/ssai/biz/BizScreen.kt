@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
                 }.onFailure{error=it.message?:"사업장 자료를 저장하지 못했습니다."}.isSuccess
             }
             when(section){
-                "법정 의무"->if(profile==null)Hint("사업장을 먼저 선택하십시오.") else key(profile.id){BizDutyPanel(profile,::saveOps)}
+                "법정 의무"->if(profile==null)Hint("사업장을 먼저 선택하십시오.") else key(profile.id){BizDutyPanel(profile,catalog,::saveOps)}
                 "지원사업"->if(profile==null)Hint("사업장을 먼저 선택하십시오.") else key(profile.id){BizGrantPanel(profile,::saveOps)}
                 "기관 연결"->{
                     if(profile==null)Hint("기관 자료 연결은 사업장을 먼저 선택하십시오.")
