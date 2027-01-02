@@ -47,6 +47,7 @@ internal object BizBusinessOverview {
     Section("사업장 자료 현황")
     Hint("상세정보 입력 "+basic+"/"+BizProfileSources.fields.size+"개 · 기관 자료 대조 "+linked+"개")
     Hint("기관 자료 대조는 사용자가 연결한 파일 기준이며 인증·기관 조회의 성공을 뜻하지 않습니다.")
+    Hint("내부 준비 마침 기록 "+records.count{it.businessRef==profile.id&&it.localPreparation!=null}+"건 · 현재 유효 여부는 업무 상세에서 확인")
     Secondary("사업장 정보·자료 관리"){openData()}
     Secondary("기관 자료 연결"){openProvider()}
     if(industries!=null&&sector!=null){

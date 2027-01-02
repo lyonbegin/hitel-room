@@ -18,16 +18,7 @@ import com.hitel.ssai.*
     val refs=remember{runCatching{BizReferences.read(context)}.getOrNull()}
     val forms=remember{runCatching{BizFormDraft.read(context)}.getOrDefault(emptyMap())}
     val eligible=refs?.let{BizFormDraft.eligible(t.id,it,forms)}.orEmpty()
-    val legal=BizPortalTransfer.legal(t,r,c)
-    val groups=linkedMapOf("general" to BizPortalTransfer.general(t,r))
-    val identity=BizPortalTransfer.business(r,c.profile)
-    if(identity.isNotEmpty())groups["business"]=identity
-    if(legal.isNotEmpty())groups["legal"]=legal
-    eligible.forEach{id->groups[id]=BizPortalTransfer.form(forms.getValue(id),r)}
-    groups[BizPortalTransfer.submissionGroup]=BizPortalTransfer.submission(route.mode,t.id)
-    val attachments=BizPortalTransfer.attachments(r,c)
-    if(attachments.isNotEmpty())groups[BizPortalTransfer.attachmentGroup]=attachments
-    val available=groups.filterValues{it.isNotEmpty()}
+    val available=BizPortalTransfer.fields(t,r,c,route,eligible.associateWith{forms.getValue(it)})
     val mandatory=BizPortalTransfer.requiredGroups(available)
     if(available.isEmpty())return
     var group by remember(r.id){mutableStateOf(BizPortalTransfer.groups(r).keys.firstOrNull{it in available}?:available.keys.first())}

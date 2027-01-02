@@ -359,6 +359,7 @@ import kotlinx.coroutines.launch
         BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
         BizPortalPanel(task,!busy,profiles.firstOrNull{it.id==businessRef})
     }
+    BizLocalPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence,collectionItems=prepItems,relatedRecords=records),!busy,save)
     BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     Section("확인해야 할 조건")
     Hint(task.guard)

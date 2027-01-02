@@ -84,6 +84,19 @@ internal object BizPortalTransfer {
                 BizTransferField("biz-"+i,f,BizProfileSources.field(ops.identity,f),detail)
             }
     }
+    fun fields(t:BizTask,r:BizRecord,c:BizContext,route:BizPortalRoute,eligibleForms:Map<String,List<BizFormField>>):Map<String,List<BizTransferField>>{
+        require(route in BizPortalVariants.choices(t.id).values&&t.id==r.taskId)
+        val fields=linkedMapOf("general" to general(t,r))
+        val identity=business(r,c.profile)
+        if(identity.isNotEmpty())fields["business"]=identity
+        val checkedLegal=legal(t,r,c)
+        if(checkedLegal.isNotEmpty())fields["legal"]=checkedLegal
+        eligibleForms.forEach{(id,items)->fields[id]=form(items,r)}
+        fields[submissionGroup]=submission(route.mode,t.id)
+        val attach=attachments(r,c)
+        if(attach.isNotEmpty())fields[attachmentGroup]=attach
+        return fields.filterValues{it.isNotEmpty()}
+    }
     fun groups(r:BizRecord):Map<String,BizPortalTransferData> =
         r.portalTransfers.orEmpty()+listOfNotNull(r.portalTransfer).filter{it.groupId !in r.portalTransfers.orEmpty()}.associateBy{it.groupId}
     fun remember(r:BizRecord,d:BizPortalTransferData):BizRecord{

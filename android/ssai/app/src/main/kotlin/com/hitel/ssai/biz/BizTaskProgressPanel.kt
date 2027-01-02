@@ -73,6 +73,11 @@ import com.hitel.ssai.*
                     Hint("입력 후보 미충족 "+missingFields.size+"개 · 내부 초안 "+if(r.draft.isBlank())"없음" else "있음")
                     Hint(if(missing==null)"첨부 확인 실패 — 준비 상태 미확인" else "준비자료 대조 ${items.size-missing.size}/${items.size}개 · 첨부 ${evid?.size?:0}개")
                     missing?.take(5)?.forEach{Hint("미확인: "+it.name)}
+                    if(r.localPreparation!=null){
+                        val forms=remember(t.id){runCatching{BizLocalPreparation.readForms(context,t)}.getOrNull()}
+                        val valid=evid!=null&&forms!=null&&BizLocalPreparation.current(t,r,BizContext(profile,evid,collectionItems=items,relatedRecords=records),forms)
+                        Hint(if(valid)BizLocalPreparation.summary(r)+" · 현재 자료 기준 유효" else "준비 마침 기록 · 재확인 필요")
+                    }
                     Hint("처리 기록 "+r.receipts.orEmpty().size+"개 (공식 완료 여부 별도)")
                     Secondary("이 업무 계속 작성"){openCase(r.id)}
                 }

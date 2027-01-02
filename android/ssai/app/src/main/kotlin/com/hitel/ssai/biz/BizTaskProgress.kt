@@ -7,12 +7,13 @@ internal data class BizTaskProgressRow(val task:BizTask,val ownCases:List<BizRec
     val state get()=when{
         ownCases.isEmpty()->"미시작"
         ownCases.any{it.receipts.orEmpty().isNotEmpty()}->"처리 기록 있음"
+        ownCases.any{it.localPreparation!=null}->"준비 마침 기록 있음"
         ownCases.any{it.draft.isNotBlank()}->"초안 있음"
         else->"작성 중"
     }
 }
 internal object BizTaskProgress{
-    val states=listOf("전체","미시작","작성 중","초안 있음","처리 기록 있음")
+    val states=listOf("전체","미시작","작성 중","초안 있음","준비 마침 기록 있음","처리 기록 있음")
     val handlingKinds=listOf("공식 공개 조회","공식 인증·절차 준비","내부 자료·작성","현장 관찰·기록","사용자 확인·실행 준비","본인·적격자 확인","별도 경로 조사 필요")
     val routeFilters=listOf("전체","공식 경로 있음","공식 경로 별도 확인")+handlingKinds
     /** Do not treat absence of an agency portal as missing implementation for internal or on-site work. */
