@@ -18,13 +18,14 @@ import com.hitel.ssai.*
     Secondary("법령 원문 확인"){runCatching{uri.openUri(BizLeaveReview.source)}}
     fun update(next:BizLeaveReviewData){if(enabled)d=next.copy(confirmed=false)}
     BizLeaveReview.modes.forEach{m->Secondary((if(d.mode==m)"선택: " else "")+m,enabled){update(d.copy(mode=m))}}
+    Input("확인 정산월 (YYYY-MM)",d.period,{update(d.copy(period=it.take(7)))})
     Input("확인된 최초 입사 이후 완성 근속연수",d.completedYears,{update(d.copy(completedYears=it.take(3)))})
     Input("해당 발생분의 확인 개근월수 (연간 유형 0)",d.completeMonths,{update(d.copy(completeMonths=it.take(2)))})
     Input("해당 발생분에서 사용한 일수",d.usedDays,{update(d.copy(usedDays=it.take(5)))})
     Input("실제 수당 정산 대상으로 확인한 일수",d.payableDays,{update(d.copy(payableDays=it.take(5)))})
     Input("확인한 1일 수당 계산 임금 (원)",d.dailyPay,{update(d.copy(dailyPay=it.take(10)))})
     Hint("미사용 일수 전부가 곧바로 지급 대상인 것은 아닙니다. 지급 사유·사용촉진·소멸 및 임금 산정 기준을 확인한 일수만 입력하십시오.")
-    Primary("확인 자료로 계산",enabled){confirm=true}
+    Primary("확인 자료로 계산",enabled&&d.period.matches(Regex("20[0-9]{2}-(0[1-9]|1[0-2])"))){confirm=true}
     if(confirm)Confirm("연차 산정 조건 확인","현재 발생분의 법 적용, 발생 시점, 개근 또는 출근율, 사용 및 실제 정산대상 일수, 임금 기준을 직접 확인하셨습니까?",{confirm=false}){
         confirm=false
         runCatching{val next=d.copy(confirmed=true);BizLeaveReview.compute(next);check(save(record.copy(leaveReview=next)));d=next}

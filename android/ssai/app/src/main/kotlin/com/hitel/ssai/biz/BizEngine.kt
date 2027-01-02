@@ -300,6 +300,10 @@ internal object BizTools {
             if(!valid)return result("blocked","인자 유형 불일치")
         }
         if(args.has("case_ref") && args.get("case_ref").asString!=record.id)return result("blocked","다른 업무 접근 금지")
+        if(args.get("rule_set_ref")?.takeIf{it.isJsonPrimitive}?.asString==BizPayrollReviewTools.rule){
+            val (status,message,data)=BizPayrollReviewTools.invoke(task,record,name,args,context)
+            return result(status,message,data)
+        }
         if(name=="review_gate"||name=="approval_request"){
             val (status,message,data)=BizReview.invoke(record,name,args,context)
             return result(status,message,data)

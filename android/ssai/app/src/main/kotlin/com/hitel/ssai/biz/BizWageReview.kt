@@ -6,7 +6,7 @@ import java.math.RoundingMode
 /** Internal estimate from user-classified work minutes, not a legal applicability determination. */
 internal data class BizWageReviewData(val ordinaryHourly:String="",val regularMinutes:String="",
     val overtimeMinutes:String="",val holidayFirstMinutes:String="",val holidayExtraMinutes:String="",val nightMinutes:String="",
-    val paidRestMinutes:String="",val otherPay:String="",val deduction:String="",val confirmed:Boolean=false)
+    val paidRestMinutes:String="",val otherPay:String="",val deduction:String="",val confirmed:Boolean=false,val period:String="")
 internal object BizWageReview{
     const val source="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1032123593"
     val tasks=setOf("B032","B034","B051")
@@ -15,6 +15,7 @@ internal object BizWageReview{
         return s.toLong().also{require(it<=max){"입력 범위 초과"}}
     }
     fun compute(d:BizWageReviewData):Map<String,Long>{
+        require(d.period.isBlank()||d.period.matches(Regex("20[0-9]{2}-(0[1-9]|1[0-2])"))){"정산월은 YYYY-MM입니다."}
         require(d.confirmed){"법정 가산 적용 여부·통상시급 및 시간 분류를 먼저 확인하십시오."}
         val wage=number(d.ordinaryHourly,1_000_000)
         require(wage>0)

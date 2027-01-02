@@ -5,7 +5,7 @@ import java.math.RoundingMode
 
 /** One entitlement cohort, from confirmed facts. Not an automatic legal eligibility ruling. */
 internal data class BizLeaveReviewData(val mode:String="",val completedYears:String="",val completeMonths:String="",
-    val usedDays:String="",val payableDays:String="",val dailyPay:String="",val confirmed:Boolean=false)
+    val usedDays:String="",val payableDays:String="",val dailyPay:String="",val confirmed:Boolean=false,val period:String="")
 internal object BizLeaveReview {
     const val task="B035"
     const val source="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1034322531"
@@ -20,6 +20,7 @@ internal object BizLeaveReview {
         return BigDecimal(s)
     }
     fun compute(d:BizLeaveReviewData):Result{
+        require(d.period.isBlank()||d.period.matches(Regex("20[0-9]{2}-(0[1-9]|1[0-2])"))){"정산월은 YYYY-MM입니다."}
         require(d.confirmed&&d.mode in modes){"적용 조건과 휴가 발생·사용·정산 범위를 먼저 확인하십시오."}
         val years=whole(d.completedYears,100)
         val months=whole(d.completeMonths,12)
