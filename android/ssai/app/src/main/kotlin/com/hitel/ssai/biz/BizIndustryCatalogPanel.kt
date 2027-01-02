@@ -127,9 +127,9 @@ import java.time.ZoneId
                 Input("직접 확인한 준비 날짜",date,{date=it.take(10)},placeholder="YYYY-MM-DD")
                 Input("날짜 확인 근거",dateNote,{dateNote=it.take(140)})
                 Secondary("사업장 캘린더에 등록",BizCommon.validDate(date)&&dateNote.isNotBlank()){calConfirm=true}
-                if(calConfirm)Confirm("준비 일정 등록","사용자가 확인한 날짜만 준비 일정으로 저장합니다. 신고·검사 기한을 자동 확정하지 않습니다.",{calConfirm=false}){
+                if(calConfirm)Confirm("준비 일정 등록","사용자가 확인한 날짜만 준비 일정으로 저장합니다. 같은 날짜의 재확인 필요 일정은 새 근거로 갱신하며 이전 완료 표시는 이어받지 않습니다. 신고·검사 기한을 자동 확정하지 않습니다.",{calConfirm=false}){
                     calConfirm=false
-                    runCatching{val event=BizSectorDutyReview.event(profile,e,date,dateNote,true);require(ops.events.none{it.id==event.id}){"동일 일정이 이미 있습니다."};kotlin.check(onSave(ops.copy(events=ops.events+event)))}
+                    runCatching{kotlin.check(onSave(BizSectorDutyReview.register(profile,e,date,dateNote,catalog,true)))}
                         .onSuccess{notice="사업장 캘린더 일정 등록 완료"}.onFailure{notice=it.message?:"등록 실패"}
                 }
             }

@@ -1,6 +1,7 @@
 package com.hitel.ssai.biz
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import com.hitel.ssai.*
 import java.time.Instant
 import java.time.ZoneId
@@ -32,8 +33,13 @@ internal object BizBusinessOverview {
         }
     }
 }
-@Composable internal fun BizBusinessOverviewPanel(profile:BizBusiness,catalog:BizCatalog,records:List<BizRecord>,openData:()->Unit,openProvider:()->Unit,openDomain:(String)->Unit){
+@Composable internal fun BizBusinessOverviewPanel(profile:BizBusiness,catalog:BizCatalog,records:List<BizRecord>,openData:()->Unit,openProvider:()->Unit,openDomain:(String)->Unit,openIndustry:()->Unit,openSector:()->Unit){
     val ops=profile.ops?:BizBusinessOps()
+    val context=LocalContext.current
+    val industries=remember{runCatching{BizIndustryCatalog.read(context)}.getOrNull()}
+    val sector=remember{runCatching{BizSectorDutyCatalog.read(context)}.getOrNull()}
+    val chosen=industries?.selected(ops.industrySourceIds.orEmpty()).orEmpty()
+    val suggested=BizIndustryRules.suggested(chosen)
     val basic=BizProfileSources.fields.count{BizProfileSources.field(ops.identity,it).isNotBlank()}
     val linked=BizProfileSources.fields.count{BizProfileSources.valid(ops,it)}
     var expanded by remember(profile.id){mutableStateOf(false)}
@@ -43,6 +49,13 @@ internal object BizBusinessOverview {
     Hint("기관 자료 대조는 사용자가 연결한 파일 기준이며 인증·기관 조회의 성공을 뜻하지 않습니다.")
     Secondary("사업장 정보·자료 관리"){openData()}
     Secondary("기관 자료 연결"){openProvider()}
+    if(industries!=null&&sector!=null){
+        Hint("실제 영업 선택 "+chosen.size+"개 · 업종 의무 추천 후보 "+sector.entries.count{it.group in suggested}+"건")
+        val status=remember(profile,sector){sector.entries.groupingBy{BizSectorDutyReview.status(profile,it)}.eachCount()}
+        Hint("사용자 적용 확인 "+(status["사용자가 적용 확인"]?:0)+"건 · 재확인 필요 "+((status["자료·조건 재확인 필요"]?:0)+(status["추가 확인 필요"]?:0))+"건 · 미검토 "+(status["미검토"]?:0)+"건")
+        Secondary("실제 영업 선택·인허가"){openIndustry()}
+        Secondary("업종별 의무 검토"){openSector()}
+    }else Hint("업종 조사 자료를 불러오지 못했습니다.")
     Secondary(if(expanded)"분야별 현황 닫기" else "분야별 자료·업무 확인"){expanded=!expanded}
     if(expanded)BizBusinessOverview.rows(profile,catalog.tasks,records).forEach{row->
         CardBlock{

@@ -111,7 +111,7 @@ import kotlinx.coroutines.launch
                 }
                 else->{
             if(profile!=null){
-                BizBusinessOverviewPanel(profile,catalog,records,{section="자료 관리"},{section="기관 연결"},{domain->category=domain;query=""})
+                BizBusinessOverviewPanel(profile,catalog,records,{section="자료 관리"},{section="기관 연결"},{domain->category=domain;query=""},{section="업종 인허가"},{section="업종 의무"})
                 val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"))
                 val upcoming=BizOperations.calendar(profile,records,catalog,today,today.plusDays(7)).filterNot{it.completed}
                 Section("다가오는 사업장 업무")

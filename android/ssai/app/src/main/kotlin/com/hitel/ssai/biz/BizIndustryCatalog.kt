@@ -106,6 +106,15 @@ internal object BizSectorDutyReview{
         return BizScheduleEvent(id="sector-"+UUID.nameUUIDFromBytes((e.id+"|"+date).toByteArray(Charsets.UTF_8)),title=e.title.take(120),category=e.category,date=date,
             source="사용자 확인 업종 검토 "+e.id+" / "+note.trim(),sourceUrl=e.source,preparationDays=14,sectorFingerprint=BizCollection.hash(p.ops?.sectorReviews.orEmpty().getValue(e.id)))
     }
+    fun register(p:BizBusiness,e:BizSectorDutyEntry,date:String,note:String,catalog:BizSectorDutyCatalog,confirmed:Boolean):BizBusinessOps{
+        val ops=p.ops?:BizBusinessOps()
+        require(catalog.entries.any{it==e}){"원본 조사 자료를 다시 확인하십시오."}
+        val event=event(p,e,date,note,confirmed)
+        val existing=ops.events.firstOrNull{it.id==event.id}
+        require(existing==null||(!eventCurrent(p,existing,catalog)&&existing.source!="사용자 수정 일정")){"동일 날짜의 현재 일정이 이미 있습니다."}
+        // A freshly confirmed review must not silently inherit a prior completion.
+        return ops.copy(events=ops.events.filterNot{it.id==event.id}+event)
+    }
     fun eventCurrent(p:BizBusiness,event:BizScheduleEvent,catalog:BizSectorDutyCatalog?):Boolean{
         if(!event.id.startsWith("sector-")||event.source=="사용자 수정 일정")return true
         val id=event.source.removePrefix("사용자 확인 업종 검토 ").substringBefore(" / ")

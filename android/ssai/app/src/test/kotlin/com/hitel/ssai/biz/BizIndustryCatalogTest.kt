@@ -40,6 +40,12 @@ class BizIndustryCatalogTest{
         assertEquals("자료·조건 재확인 필요",BizSectorDutyReview.status(saved,e.copy(condition="변경")))
         val reviewed=saved.copy(ops=BizSectorDutyReview.save(saved,e,"사용자가 적용 확인","2027-01-03","다시 확인",true))
         assertFalse(BizSectorDutyReview.eventCurrent(reviewed,event,c))
+        val stale=reviewed.copy(ops=reviewed.ops!!.copy(events=listOf(event.copy(completedDates=listOf(event.date)))))
+        val refreshed=BizSectorDutyReview.register(stale,e,event.date,"새 근거",c,true)
+        assertEquals(1,refreshed.events.size)
+        assertTrue(refreshed.events.single().completedDates.isEmpty())
+        assertTrue(BizSectorDutyReview.eventCurrent(stale.copy(ops=refreshed),refreshed.events.single(),c))
+        assertTrue(runCatching{BizSectorDutyReview.register(stale.copy(ops=refreshed),e,event.date,"중복",c,true)}.isFailure)
         assertFalse(BizSectorDutyReview.eventCurrent(saved,event,null))
         assertTrue(runCatching{BizSectorDutyReview.event(saved,e,"2027-02-30","근거",true)}.isFailure)
     }
