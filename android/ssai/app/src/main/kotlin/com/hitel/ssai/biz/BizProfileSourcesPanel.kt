@@ -40,9 +40,10 @@ import java.time.ZoneId
         var recipeCategory by remember(provider){mutableStateOf("세무")}
         var recipeTemplate by remember(provider){mutableStateOf("")}
         BizProviderRecipePanel(provider,{category,template->recipeCategory=category;recipeTemplate=template;open=true},openTask)
-        BizProfilePdfPanel(profile,provider,onSave)
+        if(!guide.publicLookup)BizProfilePdfPanel(profile,provider,onSave)
         Secondary(if(open)"기관 자료 가져오기 닫기" else "이 기관의 엑셀·CSV·직접 자료 가져오기"){open=!open}
         if(open)BizBusinessDataPanel(profile,onSave,BizProfileSources.origin(provider),recipeCategory,recipeTemplate)
+        if(guide.publicLookup){Hint("공개 소재지 조회 자료는 인허가 검토에 사용합니다. 사업자 신원 자료로 연결하지 않습니다.");return@key}
         val data=ops.datasets.filter{it.origin==BizProfileSources.origin(provider)}
         if(data.isEmpty()){Hint("아직 이 기관으로 지정된 자료가 없습니다.");return@key}
         var selected by remember{mutableStateOf("")}

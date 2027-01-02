@@ -79,6 +79,12 @@ internal object BizProviderRecipes{
             "https://www.cardsales.or.kr/","",listOf("가맹점","거래기간","승인금액","매입금액","입금금액","입금일"),documentTask="B020"),
         BizProviderRecipe("bank-transactions","IBK 기업인터넷뱅킹","수신 거래내역","세무","기업 계정으로 직접 인증 → 조회 업무의 수신거래내역 → 계좌·조회구분·기간 선택 → 거래내역 확인 후 인쇄 또는 PDF 인쇄. 계좌 식별정보는 필요한 범위만 남기고 이체·출금은 실행하지 않습니다.",
             "https://kiup.ibk.co.kr/","https://kiup.ibk.co.kr/uib/jsp/guest/csc/ECSC105000_i.jsp",listOf("내부 계좌 별칭","거래일","입금액","출금액","거래 적요"),documentTask="B020"),
+        BizProviderRecipe("land-use","토지이음","소재지 토지이용·인허가 규제 확인","행정","주소 검색 → 토지이용계획 열람 → 지역·지구, 행위제한 내용 및 규제안내서 확인. 건축물대장과 관할의 실제 업종 요건을 별도로 대조하고 공개 조회값을 직접 기록합니다.",
+            "https://www.eum.go.kr/web/am/amMain.jsp","https://www.eum.go.kr/web/am/visit.jsp",listOf("소재지","용도지역·지구","행위제한 확인","확인일","비고"),"land-use","B077"),
+        BizProviderRecipe("labor-dispute","노동위원회","나의 사건 및 회신·심문 일정","노무","온라인 사건 조회 → 사용자 직접 본인확인 → 해당 사건과 통지문 대조. 사업주 답변서의 제출경로·회신기한 및 심문일은 통지 원문에서 직접 확인합니다.",
+            "https://nlrc.go.kr/nlrc/login/phoneLogin.do?page_kind=MY_EVENT_LOGIN&sear_gubn=","https://nlrc.go.kr/nlrc/gyeonggi/main.do",listOf("사건 별칭","관할기관","회신예정일","심문예정일","비고"),"labor-dispute-calendar","B047"),
+        BizProviderRecipe("nts-dispute","홈택스","불복청구 통지·제출 준비 일정","세무","국세청 불복청구 안내에서 절차별 신청 경로 확인 → 홈택스 본인 또는 적격 권한 로그인 → 통지 원문 및 적용 절차 확인. 제출일·보완일은 사용자가 원문과 대조한 날짜만 기록합니다.",
+            "https://d.nts.go.kr/taxpayer_advocate/cm/cntnts/cntntsView.do?cntntsId=8298&mi=11490","https://www.nts.go.kr/taxpayer_advocate/cm/cntnts/cntntsView.do?cntntsId=8349&mi=11813",listOf("사건 별칭","관할기관","불복제출예정일","보완예정일","비고"),"tax-dispute-calendar","B015"),
         BizProviderRecipe("food-info","식품안전나라","업체 인허가 및 영업상태 검색","행정","업체검색 → 업소명 또는 인허가번호·소재지로 대상 선택 → 인허가기관·업종·영업상태 직접 대조. 공개 검색은 본인 업체 소유권 인증이 아닙니다.",
             "https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoCompany.do?menu_grp=MENU_NEW04","",listOf("인허가번호","업체명","업종","소재지","인허가기관","영업상태"),documentTask="B092")
     )

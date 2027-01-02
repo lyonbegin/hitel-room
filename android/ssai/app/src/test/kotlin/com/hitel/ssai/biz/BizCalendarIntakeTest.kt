@@ -52,4 +52,16 @@ class BizCalendarIntakeTest {
         assertEquals(setOf("기한 경과","오늘","준비 시작","예정"),items.keys)
         assertEquals(1,items.getValue("오늘").size)
     }
+    @Test fun disputeCalendarOnlyUsesExplicitPlannedDates(){
+        val day=LocalDate.parse("2027-01-02")
+        val labor=BizDataset(id="labor-case",name="사건 일정",category="노무",
+            columns=listOf("사건 별칭","회신예정일","심문예정일","접수일"),
+            rows=listOf(listOf("개별 사건 식별자료","2027-01-10","2027-01-20","2027-01-03")),origin="직접 입력")
+        val events=BizCalendarIntake.candidates(labor,emptySet(),day,day.plusDays(30))
+        assertEquals(2,events.size)
+        assertTrue(events.all{it.taskId.isBlank()&&!it.title.contains("개별 사건")})
+        val tax=BizDataset(id="tax-case",name="세무 일정",category="세무",
+            columns=listOf("불복제출예정일","보완예정일"),rows=listOf(listOf("2027-01-11","2027-01-12")),origin="직접 입력")
+        assertEquals(listOf("B015","B015"),BizCalendarIntake.candidates(tax,setOf("B015"),day,day.plusDays(30)).map{it.taskId})
+    }
 }

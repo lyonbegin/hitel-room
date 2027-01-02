@@ -22,6 +22,7 @@ internal object BizProfileSources {
     fun cell(dataset:BizDataset,row:Int,col:String)=dataset.rows.getOrNull(row)?.getOrNull(dataset.columns.indexOf(col)).orEmpty()
     fun link(ops:BizBusinessOps,provider:String,datasetId:String,row:Int,col:String,f:String,date:String):BizBusinessOps{
         require(provider in BizProviderAuth.guides.map{it.name}&&f in fields&&BizCommon.validDate(date))
+        require(!BizProviderAccess.publicOnly(provider)){"공개 소재지 조회는 사업자 기본정보의 증빙으로 연결하지 않습니다."}
         val d=ops.datasets.singleOrNull{it.id==datasetId&&it.origin==origin(provider)}?:error("해당 기관 자료를 먼저 가져오십시오.")
         val value=normalize(f,cell(d,row,col));require(value.isNotBlank()){"빈 값은 연결할 수 없습니다."}
         val identity=replace(ops.identity,f,value);BizOperations.validateIdentity(identity)
@@ -30,6 +31,7 @@ internal object BizProfileSources {
     }
     fun valid(ops:BizBusinessOps,f:String):Boolean{
         val l=ops.identitySources.orEmpty()[f]?:return false
+        if(BizProviderAccess.publicOnly(l.provider))return false
         val d=ops.datasets.singleOrNull{it.id==l.datasetId&&it.origin==origin(l.provider)}?:return false
         return l.datasetHash==BizCollection.hash(d)&&l.valueHash==BizCollection.hash(field(ops.identity,f))&&
             normalize(f,cell(d,l.row,l.column))==field(ops.identity,f)

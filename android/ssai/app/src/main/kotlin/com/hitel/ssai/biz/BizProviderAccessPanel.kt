@@ -18,9 +18,9 @@ import java.time.ZoneId
     Hint("공식 사이트에서 사업장 선택·로그인·권한을 직접 확인한 기록입니다. 앱에서 인증을 대신하거나 연결 유지 여부를 검사하지 않습니다.")
     Secondary(if(edit)"준비 상태 편집 닫기" else "준비 상태 기록"){edit=!edit}
     if(edit){
-        Hint("1. 공식 페이지에서 회원 유형과 사업장 권한을 확인하십시오. 2. 사이트에서 제공하는 인증 방법을 선택하고 공식 인증 앱에서 승인하십시오. 3. 원래 공식 화면에서 로그인과 사업장 정보를 확인하십시오.")
-        BizProviderAccess.states.forEach{s->Pill(s,current.state==s){current=current.copy(state=s)}}
-        BizProviderAccess.methods.forEach{m->Pill(m,current.method==m){current=current.copy(method=m)}}
+        if(BizProviderAccess.publicOnly(provider))Hint("공개 자료를 직접 조회한 기록입니다. 사업자 본인인증이나 소유 권한 확인으로 표시하지 않습니다.") else Hint("1. 공식 페이지에서 회원 유형과 사업장 권한을 확인하십시오. 2. 사이트에서 제공하는 인증 방법을 선택하고 공식 인증 앱에서 승인하십시오. 3. 원래 공식 화면에서 로그인과 사업장 정보를 확인하십시오.")
+        BizProviderAccess.statesFor(provider).forEach{s->Pill(s,current.state==s){current=current.copy(state=s)}}
+        BizProviderAccess.methodsFor(provider).forEach{m->Pill(m,current.method==m){current=current.copy(method=m)}}
         Input("직접 확인일",current.checkedOn,{current=current.copy(checkedOn=it.take(10))},placeholder="YYYY-MM-DD")
         Input("캘린더 재확인 날짜 (선택)",current.reviewOn,{current=current.copy(reviewOn=it.take(10))},placeholder="YYYY-MM-DD")
         Primary("상태 저장"){confirm=true}

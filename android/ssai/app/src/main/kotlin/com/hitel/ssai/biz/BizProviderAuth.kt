@@ -4,7 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalUriHandler
 import com.hitel.ssai.*
 
-internal data class BizProviderGuide(val name:String,val url:String,val auth:String,val registration:String,val location:String)
+internal data class BizProviderGuide(val name:String,val url:String,val auth:String,val registration:String,val location:String,val publicLookup:Boolean=false)
 internal object BizProviderAuth {
     val guides=listOf(
         BizProviderGuide("홈택스","https://hometax.go.kr/websquare/websquare.html?w2xPath=%2Fui%2Fcomm%2Fa%2Fb%2FUTXPPABA01.xml","공동·금융인증서 또는 회원 유형별 간편인증","로그인 화면의 인증서 등록. 개인용/사업자용 간편인증 구분.","나의 홈택스, 세금신고, 계산서·영수증·카드"),
@@ -34,6 +34,8 @@ internal object BizProviderAuth {
         BizProviderGuide("Meta 광고 관리자","https://adsmanager.facebook.com/","Meta 계정 및 사업자 권한","공식 광고관리자 로그인","캠페인·광고세트·광고성과"),
         BizProviderGuide("소상공인24","https://www.sbiz24.kr/?menu_id=220400","공식 계정 및 서비스별 사용자 인증","회원가입·회원정보관리에서 기관/업체정보 등록 및 해당 서비스 인증 확인","지원사업 조회 및 신청 → 신청사업 진행현황"),
         BizProviderGuide("K-Startup","https://www.k-startup.go.kr/web","창업지원포털 로그인·통합회원 로그인","공식 회원가입·통합회원 로그인 후 사업신청관리의 개인·기업 권한 확인","사업공고 → 모집중 / 사업신청관리"),
+        BizProviderGuide("노동위원회","https://nlrc.go.kr/nlrc/login/phoneLogin.do?page_kind=MY_EVENT_LOGIN&sear_gubn=","개인 본인확인(휴대폰 인증) 및 실제 사건 권한 확인","온라인 사건신청·조회에서 제공되는 인증과 사건 당사자 권한 확인","나의 사건 조회 → 사건 및 통지문 → 관할·기일·회신 안내 확인"),
+        BizProviderGuide("토지이음","https://www.eum.go.kr/web/am/amMain.jsp","공개 소재지 검색 (사업자 인증 아님)","공개 토지이용계획 열람은 사업자 인증 등록 없이 조회","주소 검색 → 토지이용계획 → 행위제한·규제안내서",true),
         BizProviderGuide("카카오모먼트","https://moment.kakao.com/","카카오 계정·광고계정 권한","공식 가입/로그인 및 광고계정 확인","광고관리·보고서")
     )
 }
@@ -46,7 +48,7 @@ internal object BizProviderAuth {
     BizProviderAuth.guides.forEach{g->
         CardBlock{Label(g.name,15f,700);Hint(g.auth);Hint("등록: "+g.registration);Hint("조회: "+g.location);Secondary("공식 사이트 열기"){target=g}}
     }
-    target?.let{g->Confirm("공식 사이트 이동","공식 외부 사이트에서 본인 인증을 진행하십시오. 필요한 자료는 공식 다운로드 후 자료함 또는 업무 증빙에 가져오십시오.",{target=null}){
+    target?.let{g->Confirm("공식 사이트 이동","공식 외부 사이트에서 필요한 조회 또는 본인 인증을 직접 진행하십시오. 필요한 자료는 공식 제공 기능을 이용하거나 직접 기록한 뒤 자료함에 가져오십시오.",{target=null}){
         target=null;runCatching{uri.openUri(g.url)}.onSuccess{notice="공식 사이트 열기를 요청했습니다. 인증 성공 여부는 사이트에서 확인하십시오."}.onFailure{notice="공식 사이트를 열 수 없습니다."}
     }}
     if(notice.isNotBlank())Hint(notice)
