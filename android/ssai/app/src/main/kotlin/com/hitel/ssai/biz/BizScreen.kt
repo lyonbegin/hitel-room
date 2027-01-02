@@ -208,6 +208,7 @@ import kotlinx.coroutines.launch
         Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
     }
     Primary("기기 안에 기록 저장",!busy){save(snapshot())}
+    BizWageReviewPanel(task,snapshot(),!busy,save)
     if(BizSettlement.enabled(task))BizSettlementPanel(task,settlementData,busy,{settlementData=it},{save(snapshot())})
     if(BizReconciliation.enabled(task))BizReconcilePanel(task,reconcileData,busy,{reconcileData=it},{save(snapshot())})
     if(BizNationalTax.supports(task,"tax_compute"))BizNationalTaxPanel(task,nationalTaxData,businessRef,!busy,{nationalTaxData=it},{save(snapshot())})
