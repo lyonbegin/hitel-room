@@ -80,11 +80,16 @@ import kotlinx.coroutines.launch
                             records=listOf(created)+records
                             val ops=profile.ops?:BizBusinessOps()
                             if(saveOps(ops.copy(events=ops.events.map{if(it.id==event.id)it.copy(occurrenceCases=it.occurrenceCases+(occurrenceDate.toString() to created.id)) else it})))selected=created.id
+                            else {
+                                runCatching{database.remove(created.id)}.onSuccess{records=records.filterNot{it.id==created.id}}
+                                .onFailure{error="일정 연결과 새 업무 정리가 실패했습니다. 업무 목록에서 새 업무를 확인하십시오."}
+                            }
                         }.onFailure{error="연결 업무를 생성하지 못했습니다."}
                     })
                 }
                 else->{
             if(profile!=null){
+                BizBusinessOverviewPanel(profile,catalog,records,{section="자료 관리"},{section="기관 연결"},{domain->category=domain;query=""})
                 val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"))
                 val upcoming=BizOperations.calendar(profile,records,catalog,today,today.plusDays(7)).filterNot{it.completed}
                 Section("다가오는 사업장 업무")
@@ -92,9 +97,10 @@ import kotlinx.coroutines.launch
                 upcoming.take(3).forEach{o->RowItem(o.event.title,o.date.toString()+" · "+o.event.category){section="캘린더"}}
                 Secondary("사업자 캘린더 열기"){section="캘린더"}
             }
-            if(records.isNotEmpty()){
-                Section("진행 중인 업무")
-                records.take(20).forEach{item->RowItem(item.title,catalog.task(item.taskId).domain+" · "+(if(item.receipts.orEmpty().isNotEmpty())"처리 확인 기록 있음" else "작성 중")){selected=item.id}}
+            val visibleRecords=if(profile==null)records else records.filter{it.businessRef==profile.id}
+            if(visibleRecords.isNotEmpty()){
+                Section(if(profile==null)"진행 중인 전체 업무" else "이 사업장의 진행 업무")
+                visibleRecords.take(20).forEach{item->RowItem(item.title,catalog.task(item.taskId).domain+" · "+(if(item.receipts.orEmpty().isNotEmpty())"처리 확인 기록 있음" else "작성 중")){selected=item.id}}
             }
             Section("전문 업무")
             Input("업무 검색",query,{query=it},placeholder="부가세, 채용 공고, 안전점검")
