@@ -7,7 +7,7 @@ import java.util.UUID
 internal data class BizDutyFacts(val checkedOn:String,val staff:Int?=null,val entity:String="",val vat:String="",val fiscalMonth:Int?=null,
     val answers:Map<String,String> = emptyMap())
 internal data class BizDutyRule(val id:String,val title:String,val category:String,val task:String,val law:String,val source:String,val condition:String,
-    val flag:String="",val minStaff:Int?=null)
+    val flag:String="",val minStaff:Int?=null,val annualPreparation:Boolean=false)
 internal object BizDuty {
     const val MATCH="검토 대상"
     const val UNKNOWN="추가 확인 필요"
@@ -33,7 +33,12 @@ internal object BizDuty {
         "measurement" to "작업환경측정 대상 작업장 확인",
         "msds" to "물질안전보건자료 대상물질 취급 확인",
         "food" to "식품위생법 건강진단 대상 영업·종업원 확인",
-        "online" to "통신판매업 신고 대상 확인(면제 기준 포함)"
+        "online" to "통신판매업 신고 대상 확인(면제 기준 포함)",
+        "harassment" to "직장 내 성희롱 예방교육 적용 대상 확인",
+        "disability" to "직장 내 장애인 인식개선교육 적용 대상 확인",
+        "foodEducation" to "식품위생교육 적용 영업자·종업원 확인",
+        "privacy" to "개인정보처리자로서 직원·고객 정보를 처리하는지 확인",
+        "retirement" to "퇴직급여제도 적용 대상 근로자 확인(근속기간·소정근로시간 기준)"
     )
     private const val labor="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029728399"
     private const val safety="https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1033667281"
@@ -51,6 +56,11 @@ internal object BizDuty {
         BizDutyRule("measurement","작업환경측정","안전·보건관리","B139","산업안전보건법 제125조","https://law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1028064603","작업장·유해인자·도급 여부 및 측정 시기 확인","measurement"),
         BizDutyRule("msds","MSDS 게시·교육","안전·보건관리","B160","산업안전보건법 제114조","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029199069","대상물질 확인 및 교육·자료 갱신","msds"),
         BizDutyRule("food","식품영업자 및 종업원 건강진단","행정","B092","식품위생법 제40조","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1034924849","영업 종류·종업원 적용 및 검사 주기 확인","food"),
+        BizDutyRule("harassment","직장 내 성희롱 예방교육·게시","노무","","남녀고용평등법 제13조","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029221855","매년 교육, 규모·구성에 따른 교육 방법과 자료 게시 확인","harassment",annualPreparation=true),
+        BizDutyRule("disability","직장 내 장애인 인식개선교육","노무","","장애인고용법 제5조의2","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1026964351","시행령상 연 1회 교육 및 사업장별 방식 확인","disability",annualPreparation=true),
+        BizDutyRule("food-education","식품위생교육","행정","B092","식품위생법 제41조","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1026748987","신규 영업 전 교육 및 매년 교육 적용·책임자 지정 예외 확인","foodEducation",annualPreparation=true),
+        BizDutyRule("privacy","개인정보 안전성 확보조치","행정","","개인정보 보호법 제29조","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1035328875","개인정보처리 범위, 접근통제·기록·내부 관리계획과 예외 확인","privacy"),
+        BizDutyRule("retirement","퇴직급여제도·퇴직금 산정","노무","B045","퇴직급여법 제4조","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1030452635","계속근로 1년 및 주 15시간 기준, 퇴직급여제도 유형 확인","retirement"),
         BizDutyRule("online","통신판매업 신고","행정","B091","전자상거래법 제12조","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1027062931","거래 규모·횟수에 따른 신고 면제 확인","online")
     )
     fun validate(f:BizDutyFacts){

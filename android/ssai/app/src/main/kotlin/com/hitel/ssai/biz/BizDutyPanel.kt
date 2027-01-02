@@ -42,7 +42,7 @@ import java.time.ZoneId
         val tasks=catalog.tasks.map{it.id}.toSet()
         val plan=BizDutyPlan.preview(ops,2027,today,tasks)
         Section("사업장 맞춤 자동 준비 캘린더")
-        Hint("확인 조건과 일치하는 2027년 신고 유형의 내부 준비 알림 "+plan.size+"건. 공식 기한은 캘린더에서 별도 확인·등록합니다.")
+        Hint("확인 조건과 일치하는 2027년 신고·연간교육의 내부 준비 알림 "+plan.size+"건. 공식 기한은 캘린더에서 별도 확인·등록합니다.")
         plan.take(5).forEach{e->Hint(e.date+" · "+e.title)}
         Primary("연간 준비 일정 구성·갱신"){planConfirm=true}
         if(planConfirm)Confirm("준비 일정 구성","향후 미완료 자동 준비 알림만 갱신합니다. 수동 일정, 지난 일정, 완료·연결 업무 일정은 유지하며 실제 법정기한은 자동 등록하지 않습니다.",{planConfirm=false}){

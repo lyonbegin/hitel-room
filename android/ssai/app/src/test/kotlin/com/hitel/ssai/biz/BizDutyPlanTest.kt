@@ -16,5 +16,8 @@ class BizDutyPlanTest{
         val switched=a.copy(dutyFacts=facts.copy(vat="면세",answers=emptyMap()))
         assertEquals(listOf(own),BizDutyPlan.sync(switched,2027,now,tasks,true).events)
         assertTrue(runCatching{BizDutyPlan.sync(ops,2027,now,tasks,false)}.isFailure)
+        val annual=BizDutyPlan.preview(ops.copy(dutyFacts=facts.copy(answers=mapOf("harassment" to "예","disability" to "예"))),2027,now,tasks)
+        assertEquals(2,annual.count{it.id.contains("annual-2027")})
+        assertTrue(annual.filter{it.id.contains("annual-2027")}.all{it.date=="2027-01-02"&&it.source.contains("법정기한 아님")})
     }
 }
