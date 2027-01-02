@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.StringReader
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
+import java.time.LocalDate
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 import org.xml.sax.InputSource
@@ -69,16 +70,37 @@ internal object BizSpreadsheet {
         val nodes=el.getElementsByTagNameNS("*","t")
         return (0 until nodes.length).joinToString(""){nodes.item(it).textContent.orEmpty()}
     }
+    /** Interpret only an explicit date format. Bare numbers and timestamps are not guessed. */
+    internal fun excelDate(value:String,date1904:Boolean):String?=runCatching{
+        val n=value.toBigDecimal().longValueExact()
+        require(n in 0L..120000L&& (date1904||n>=1&&n!=60L))
+        val date=if(date1904)LocalDate.of(1904,1,1).plusDays(n)
+            else LocalDate.of(1899,12,31).plusDays(if(n>60)n-1 else n)
+        date.toString().takeIf{BizCommon.validDate(it)}
+    }.getOrNull()
+    private fun dateStyles(styles:Element?):Set<Int>{
+        if(styles==null)return emptySet()
+        val custom=children(styles,"numFmts").flatMap{children(it,"numFmt")}.filter{f->
+            val format=f.getAttribute("formatCode").lowercase(java.util.Locale.ROOT)
+            format in setOf("yyyy-mm-dd","yyyy/mm/dd","yyyy.mm.dd","yyyy-m-d","yyyy/m/d","yyyy.m.d","mm/dd/yyyy","m/d/yyyy","dd/mm/yyyy","d/m/yyyy")
+        }.mapNotNull{it.getAttribute("numFmtId").toIntOrNull()}.toSet()
+        // Excel built-in date-only formats, excluding time and combined date/time.
+        val formats=setOf(14,15,16,17)+custom
+        return children(styles,"cellXfs").singleOrNull()?.let{children(it,"xf")}.orEmpty()
+            .mapIndexedNotNull{i,xf->if(xf.getAttribute("numFmtId").toIntOrNull() in formats)i else null}.toSet()
+    }
     private fun xlsx(bytes:ByteArray):List<List<String>> {
         val entries=mutableMapOf<String,ByteArray>();var total=0;var count=0
         ZipInputStream(ByteArrayInputStream(bytes)).use{z->while(true){
             val entry=z.nextEntry?:break;require(++count<=250)
-            val collect=entry.name in setOf("xl/workbook.xml","xl/_rels/workbook.xml.rels","xl/sharedStrings.xml")||entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml"))
+            val collect=entry.name in setOf("xl/workbook.xml","xl/_rels/workbook.xml.rels","xl/sharedStrings.xml","xl/styles.xml")||entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml"))
             val buffer=ByteArray(8192);val out=ByteArrayOutputStream()
             while(true){val n=z.read(buffer);if(n<0)break;if(n==0)continue;total+=n;require(total<=XML_LIMIT){"압축 해제 한도 초과"};if(collect)out.write(buffer,0,n)}
             if(collect){require(entry.name !in entries);entries[entry.name]=out.toByteArray()};z.closeEntry()
         }}
         val workbook=xml(entries["xl/workbook.xml"]?:error("XLSX 통합문서 없음"))
+        val date1904=children(workbook,"workbookPr").firstOrNull()?.getAttribute("date1904") in setOf("1","true")
+        val styles=dateStyles(entries["xl/styles.xml"]?.let(::xml))
         val sheets=workbook.getElementsByTagNameNS("*","sheet")
         require(sheets.length==1){"여러 시트는 각각 별도 XLSX 또는 CSV로 저장해 주세요."}
         val sheet=sheets.item(0) as Element
@@ -104,7 +126,12 @@ internal object BizSpreadsheet {
                 while(line.size<col)line.add("")
                 require(children(c,"f").isEmpty()){"수식이 있는 셀은 값으로 붙여넣어 저장하십시오."}
                 val v=children(c,"v").firstOrNull()?.textContent.orEmpty()
-                val value=when(c.getAttribute("t")){"s"->shared[v.toInt()];"inlineStr"->children(c,"is").firstOrNull()?.let(::strings).orEmpty();"e"->error("오류 셀");else->v}
+                val type=c.getAttribute("t")
+                val value=when(type){"s"->shared[v.toInt()];"inlineStr"->children(c,"is").firstOrNull()?.let(::strings).orEmpty();"e"->error("오류 셀");else->{
+                    if(type in setOf("","n")&& (c.getAttribute("s").toIntOrNull()?:0) in styles&&v.isNotBlank())
+                        excelDate(v,date1904)?:error("날짜 셀 "+ref+"에 시간 또는 지원되지 않는 날짜가 있습니다. 날짜만 입력하십시오.")
+                    else v
+                }}
                 require(value.length<=2000);line.add(value)
             }
             line.toList()
