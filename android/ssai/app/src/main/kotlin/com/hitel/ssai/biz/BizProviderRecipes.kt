@@ -21,6 +21,8 @@ internal object BizProviderRecipes{
             "https://www.hometax.go.kr/","https://www.nts.go.kr/taxpayer_advocate/na/ntt/selectNttInfo.do?nttSn=1302766",listOf("사업자등록번호","등록상호","등록업태","등록종목","등록업종코드","확인일"),"registration-identity","B022"),
         BizProviderRecipe("gov-business","정부24","사업자등록증명","공통",govMenu,
             "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000016&tp_seq=01","",listOf("사업자등록번호","상호","대표자","사업장 소재지","개업일"),"identity","B022"),
+        BizProviderRecipe("gov-permit-procedure","정부24","인허가 민원 접수내역 및 보완·수령 예정일","행정","정부24 신청 건은 사용자 직접 로그인 → MyGOV → 나의 신청내역 → 서비스 신청내역 → 민원명·접수번호·처리상태 대조. 보완 또는 수령 방법은 실제 기관 통지에서 확인하고 필요한 날짜를 직접 기록하십시오.",BizAdministrativePortal.gov,BizAdministrativePortal.govGuide,listOf("민원명","처리기관","접수번호","처리상태","민원보완확인기한","증서수령예정일","확인일","비고"),"permit-procedure","B079"),
+        BizProviderRecipe("mediation-case",BizAdministrativePortal.mediationProvider,"상가 임대차 조정 사건·일정","법무","직접 본인 인증 및 사건 권한 확인 → 분쟁조정의 조정신청 목록 → 나의 사건 조회 → 조정 통지·추가서류 요청의 날짜 대조. 사건 별칭과 일정만 기록하십시오. 조정 신청 및 수락은 직접 수행합니다.",BizAdministrativePortal.mediationHome,BizAdministrativePortal.mediationGuide,listOf("사건 별칭","관할기관","조정기일","추가서류제출예정일","확인일","비고"),"mediation-calendar","B073"),
         BizProviderRecipe("gov-national","정부24","국세 납세증명","세무",govMenu,
             "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000011","",listOf("사업자 또는 납세자 표시","증명 발급일","증명 유효기간","증명에 표시된 예외"),documentTask="B012"),
         BizProviderRecipe("gov-local","정부24","지방세 납세증명","세무",govMenu,

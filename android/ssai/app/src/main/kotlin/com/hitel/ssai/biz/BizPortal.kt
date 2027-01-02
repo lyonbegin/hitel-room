@@ -81,7 +81,7 @@ internal object BizPortals {
         "4insure.or.kr" to "4대사회보험","edi.nhis.or.kr" to "건강보험 EDI",
         "iros.go.kr" to "인터넷등기소","ecfs.scourt.go.kr" to "전자소송","ekt.scourt.go.kr" to "전자공탁",
         "work24.go.kr" to "고용24","labor.moel.go.kr" to "노동포털","total.comwel.or.kr" to "고용·산재보험 토탈서비스",
-        "nlrc.go.kr" to "노동위원회","eum.go.kr" to "토지이음","portal.kosha.or.kr" to "산업안전포털",
+        "nlrc.go.kr" to "노동위원회","adrhome.reb.or.kr" to BizAdministrativePortal.mediationProvider,"eum.go.kr" to "토지이음","portal.kosha.or.kr" to "산업안전포털",
         "smes.go.kr" to "벤처확인시스템","rnd.or.kr" to "기업부설연구소","hikorea.go.kr" to "하이코리아",
         "new.smartplace.naver.com" to "네이버 스마트플레이스","ads.naver.com" to "네이버 광고주센터","business.daangn.com" to "당근비즈니스"
     )
@@ -119,7 +119,7 @@ internal object BizPortals {
         id=="B050"->BizPortalRoute("고용노동부 노동포털","https://labor.moel.go.kr/minwonApply/minwonApply.do?searchGubun=2","받은 조사·출석 요청과 실제 당사자 역할을 확인 → 관할 지방고용노동관서가 지정한 회신 경로에서 사실자료를 대조. 파견 관련 민원 목록은 참고용이며 사업주 답변을 근로자 진정서로 제출하지 마십시오.","https://labor.moel.go.kr/portalGuide/portal_guide.do")
         id in listOf("B077","B084")->BizPortalRoute("토지이음 토지이용·인허가 규제 조회","https://www.eum.go.kr/web/am/amMain.jsp","소재지 검색 → 토지이용계획 열람 → 용도지역·행위제한·규제안내서 확인. 건축물 용도 및 해당 업종의 관할 기관 요건은 별도 대조하십시오. 공개 조회는 허가 가능 여부 확정이 아닙니다.","https://www.eum.go.kr/web/am/visit.jsp")
         id=="B150"->BizPortalRoute("산업안전포털 KRAS 위험성평가","https://portal.kosha.or.kr/kras/implement/","사업장 소속 권한 확인 → 위험성평가 실시 → 연도·사업장·평가구분·방법 확인 → 평가 등록 화면 확인. 현장 근로자 참여·개선조치·공유 자료를 대조하며 위험성평가 인정 신청과 구별합니다.","https://portal.kosha.or.kr/kras/evaluation/outline")
-        id in listOf("B078","B079","B080","B081")->BizPortalRoute("정부24","https://www.gov.kr/","실제 인허가 기관 및 기존 접수번호를 확인하십시오. 기관별 세부 메뉴는 다릅니다.")
+        id in BizAdministrativePortal.ids->BizAdministrativePortal.route(id)
         id=="B082"->BizPortalRoute("벤처확인시스템","https://www.smes.go.kr/venturein/auth/login","회원 로그인 후 해당 확인 유형과 신청내역을 확인하십시오.")
         id=="B083"->BizPortalRoute("기업부설연구소 신고관리시스템","https://www.rnd.or.kr/","기업 인증 후 신고내역 또는 신규·변경신고를 선택하십시오.")
         id in BizForeignPortal.ids->BizForeignPortal.route(id)

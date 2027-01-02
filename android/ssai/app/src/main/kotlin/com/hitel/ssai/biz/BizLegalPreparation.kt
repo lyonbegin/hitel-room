@@ -16,6 +16,8 @@ internal object BizLegalPreparation {
         "B070" to BizLegalPrepSpec("개인회생·파산 자료 검토안",listOf("희망 절차(회생/파산/미결정)","채권자 목록 확보 상태 및 합계","재산 목록 및 확인 기준일","월 수입·지출 목록","부양·생활비 관련 증빙 확보 상태","기존 거래·처분·신청 이력","첨부 및 미확인 자료"),"https://slb.scourt.go.kr/rel/information/qna/practice_rule.pdf?v=20260407#page=228"),
         "B071" to BizLegalPrepSpec("상가 차임 연체 관련 통지 검토안",listOf("계약 당사자 구분·목적물 확인 상태","임대차 기간 및 차임 약정","기별 납입·연체 내역 및 기준일","입금·보증금·정산 관련 다툼","이전 통지와 도달 기록","요청 사항 및 희망 통지 문안","법적 요건 별도 검토 사항"),"https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033113827"),
         "B072" to BizLegalPrepSpec("상가 임대차 갱신 관련 통지 검토안",listOf("계약 종류·당사자 및 목적물 확인 상태","최초 계약·현재 계약의 기간","갱신 이력 및 요구 접수일","거절 주장 사실 및 근거 자료","통지·도달 기록 및 예정일","요청 사항 및 희망 통지 문안","법적 요건 별도 검토 사항"),"https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031458337"),
+        "B073" to BizLegalPrepSpec("상가 권리금 회수 관련 사실 검토안",listOf("계약 당사자 및 목적물 확인 상태","기존 임대차 기간과 종료 예정일","권리금 제안·계약 및 산정 자료","신규 임차인 제안·협의 사실","임대인 응답과 거절 주장·근거","증거 목록 및 날짜","요청 사항 및 별도 검토 사항"),BizAdministrativePortal.mediationGuide),
+        "B074" to BizLegalPrepSpec("상가 원상복구 범위 관련 사실 검토안",listOf("계약 당사자 및 목적물 확인 상태","약정 내용과 원상복구 특약","입점 당시 상태 및 사진","시설 변경 내역과 합의 기록","퇴거 상태·사진·견적","당사자 주장·협의 이력","요청 사항 및 별도 검토 사항"),BizAdministrativePortal.mediationGuide),
         "B022" to BizLegalPrepSpec("사업자등록증명 발급 준비표",listOf("사업자등록번호 보유·대조 상태","발급 언어","발급 용도","제출처","수령 방법","본인 인증 가능 여부"),"https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000016&tp_seq=01",false),
         "B039" to BizLegalPrepSpec("사업장 보험 증명 발급 준비표",listOf("사업장관리번호 보유·대조 상태","요청한 증명 종류(가입/납부/완납 등)","보험 종류 및 해당 기간","발급 용도·제출처","수령 방법","사업장 인증·발급기관 확인 상태"),"https://si4n.nhis.or.kr/jpca/JpCab00105.do",false)
     )
