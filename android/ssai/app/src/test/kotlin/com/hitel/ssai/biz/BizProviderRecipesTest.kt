@@ -5,8 +5,8 @@ import org.junit.Test
 class BizProviderRecipesTest{
     @Test fun recipesLinkKnownProvidersAndMatchingTemplates(){
         val providers=BizProviderAuth.guides.map{it.name}.toSet()
-        assertEquals(40,BizProviderRecipes.all.size)
-        assertEquals(40,BizProviderRecipes.all.map{it.id}.distinct().size)
+        assertEquals(42,BizProviderRecipes.all.size)
+        assertEquals(42,BizProviderRecipes.all.map{it.id}.distinct().size)
         assertEquals(providers,BizProviderRecipes.all.map{it.provider}.toSet())
         for(r in BizProviderRecipes.all){
             assertTrue(r.provider in providers)
@@ -15,6 +15,8 @@ class BizProviderRecipesTest{
             assertTrue(r.fields.isNotEmpty())
             if(r.templateId.isNotBlank())assertTrue(BizDatasetMapping.templates.any{it.id==r.templateId&&it.category==r.category})
         }
+        assertEquals("safety-provider",BizProviderRecipes.forProvider(BizSafetyPortal.provider).single().templateId)
+        assertTrue(BizProviderRecipes.forProvider("건강보험 EDI").any{it.templateId=="health-check-plan"})
         assertTrue(BizProviderRecipes.forProvider("홈택스").any{it.templateId=="registration-identity"})
         assertTrue(BizProviderRecipes.forProvider("하이코리아").any{it.templateId=="immigration-calendar"})
         assertEquals("ads",BizProviderRecipes.forProvider("당근비즈니스").single().templateId)

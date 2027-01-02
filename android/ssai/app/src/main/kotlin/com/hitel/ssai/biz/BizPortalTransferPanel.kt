@@ -14,6 +14,7 @@ import com.hitel.ssai.*
     val context=LocalContext.current
     val uri=LocalUriHandler.current
     val route=BizPortals.route(t.id)?:return
+    val publicLookup=BizPortals.provider(route)?.publicLookup==true
     val refs=remember{runCatching{BizReferences.read(context)}.getOrNull()}
     val forms=remember{runCatching{BizFormDraft.read(context)}.getOrDefault(emptyMap())}
     val eligible=refs?.let{BizFormDraft.eligible(t.id,it,forms)}.orEmpty()
@@ -50,8 +51,8 @@ import com.hitel.ssai.*
     Secondary("공식 처리 사이트 다시 열기",enabled){runCatching{uri.openUri(route.url)}.onFailure{notice="공식 사이트 열기 실패"}}
     if(current==null){
         if(group in BizPortalTransfer.groups(r))Hint("자료 변경: 해당 서식의 기존 대조 기록을 다시 확인해야 합니다.")
-        Primary("공식 로그인·입력 화면 직접 확인 후 시작",enabled){start=true}
-        if(start)Confirm("공식 화면 확인","해당 기관에서 본인 또는 정당한 권한으로 로그인하고, 실제 작성 화면 및 대상 서식을 직접 확인하셨습니까? 인증정보를 수집하거나 성공 여부를 자동 확인하지 않습니다.",{start=false}){
+        Primary(if(publicLookup)"공개 조회 화면 직접 확인 후 시작" else "공식 로그인·입력 화면 직접 확인 후 시작",enabled){start=true}
+        if(start)Confirm("공식 화면 확인",if(publicLookup)"공식 공개 조회 화면에서 실제 조회 대상과 기관 정보를 직접 확인하셨습니까? 사업자 인증을 확인한 것이 아닙니다." else "해당 기관에서 본인 또는 정당한 권한으로 로그인하고, 실제 작성 화면 및 대상 서식을 직접 확인하셨습니까? 인증정보를 수집하거나 성공 여부를 자동 확인하지 않습니다.",{start=false}){
             runCatching{check(save(BizPortalTransfer.remember(r,BizPortalTransfer.start(r,group,prepared,fields,true))))}
                 .onFailure{notice=it.message?:"대조 기록 저장 실패"}
         }

@@ -68,6 +68,7 @@ internal object BizPortals {
     private val commerce=BizPortalRoute("정부24 통신판매업 신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000006&HighCtgCD=-","민원 신청 안내에서 신청 자격과 첨부서류를 확인하십시오.")
     private val taxIds=setOf("B003","B004","B005","B007","B008","B009","B010","B011","B012","B016","B017","B019","B021","B022","B025","B026","B028","B029","B030","B031","B015","B027")
     private fun mode(id:String)=when(id){
+        in BizSafetyPortal.ids->"lookup"
         in BizAdPortal.ids->"registration"
         "B019","B021","B027","B029","B038","B039","B077","B080","B084"->"lookup"
         "B012","B046","B047","B048","B049","B050","B064","B065","B079"->"response"
@@ -87,6 +88,7 @@ internal object BizPortals {
     fun provider(route:BizPortalRoute):BizProviderGuide?{
         if(!BizReferences.safeUrl(route.url))return null
         val host=runCatching{java.net.URI(route.url).host.lowercase(java.util.Locale.ROOT)}.getOrNull()?:return null
+        if(host=="labor.moel.go.kr"&&runCatching{java.net.URI(route.url).path=="/inforls/dsgnInst.do"}.getOrDefault(false))return BizProviderAuth.guides.singleOrNull{it.name==BizSafetyPortal.provider}
         val name=providerHosts.entries.firstOrNull{host==it.key||host.endsWith("."+it.key)}?.value?:return null
         return BizProviderAuth.guides.singleOrNull{it.name==name}
     }
@@ -97,7 +99,7 @@ internal object BizPortals {
         "B038"->listOf(BizPortalRoute("사회보험통합징수포털 고지·산출내역","https://si4n.nhis.or.kr/jpba/JpBaa00101.do",
             "사업장 로그인 → 보험료 산출내역 및 납부 결과 조회 → 보험 종류·고지월·금액을 대조하십시오.",
             "https://si4n.nhis.or.kr/jpca/JpCab00101.do","lookup"))
-        else->emptyList()
+        else->BizSafetyPortal.alternatives(id)
     }
     fun route(id:String):BizPortalRoute?=rawRoute(id)?.copy(mode=mode(id))
     private fun rawRoute(id:String):BizPortalRoute?=when{
@@ -124,6 +126,7 @@ internal object BizPortals {
         id=="B092"->BizPortalRoute("정부24 식품관련 영업신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14600000021&tp_seq=09","업종 및 관할 기관의 인터넷 신청 가능 여부를 확인하십시오.")
         id in listOf("B113","B120")->BizPortalRoute("네이버 스마트플레이스","https://new.smartplace.naver.com/","업체 관리권한을 확인하고 내 업체의 정보 수정 화면으로 이동하십시오.")
         id in BizAdPortal.ids->BizAdPortal.route(id)
+        id in BizSafetyPortal.ids->BizSafetyPortal.route(id)
         id=="B132"->BizPortalRoute("노동포털 산업재해조사표","https://labor.moel.go.kr/minwonApply/minwonFormat.do?searchGubun=&searchRlm=2&searchVal=AH038","공식 제출 대상 및 사업장별 자료를 확인하십시오.")
         id=="B069"->BizPortalRoute("대한민국 법원 전자공탁","https://ekt.scourt.go.kr/","당사자 권한 및 공탁신청 유형을 확인하십시오.")
         id=="B091"->commerce
@@ -159,7 +162,7 @@ internal object BizPortals {
     BizPortals.relatedLookup(task.id).forEach{alt->CardBlock{
         Label(alt.name,14f,700);Hint(alt.instruction)
         BizPortals.provider(alt)?.let{Hint(it.auth+" / "+it.registration)}
-        Secondary("별도 공식 조회·발급 경로 열기",enabled){runCatching{uri.openUri(alt.url)}.onFailure{error="공식 조회 경로 열기 실패"}}
+        Secondary("별도 "+alt.actionLabel+" 경로 열기",enabled){runCatching{uri.openUri(alt.url)}.onFailure{error="공식 조회 경로 열기 실패"}}
         Secondary("기관별 발급 안내",enabled){runCatching{uri.openUri(alt.guideUrl)}.onFailure{error="발급 안내 열기 실패"}}
     }}
     Secondary(route.name+" 열기",enabled){confirm=true}

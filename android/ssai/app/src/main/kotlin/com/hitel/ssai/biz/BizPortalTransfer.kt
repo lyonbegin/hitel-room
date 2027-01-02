@@ -22,7 +22,7 @@ internal object BizPortalTransfer {
             item("edition","공식 조회 메뉴 및 결과 유형","공식 조회·발급 기능과 현재 표시 기준을 확인합니다."),
             item("fee","발급비 또는 납부 안내","수수료나 납부 안내만 대조합니다. 결제·이체는 직접 수행합니다.",true),
             item("review","최종 조회 화면 대조","조회 조건과 제공 서류 또는 결과를 직접 확인합니다. 실제 발급·납부를 인증하지 않습니다.")
-        )
+        )+BizSafetyPortal.extraChecks(taskId)
         if(mode=="response")return listOf(
             item("authority","사건 대응 권한","통지상 당사자·대리 권한을 직접 확인합니다."),
             item("target","사건·관할 및 회신기한","받은 공식 통지와 사건번호, 담당 기관, 기한을 대조합니다."),
@@ -36,7 +36,7 @@ internal object BizPortalTransfer {
             item("edition","현재 등록 화면","등록 유형·필수 입력·자료 조건을 확인합니다."),
             item("required-evidence","등록에 필요한 자료","현장 확인 자료와 해당 시스템에서 요구하는 증빙을 대조합니다."),
             item("review","등록·변경 직전 대조","저장·등록 버튼을 누르기 전에 전체 내용을 확인합니다.")
-        )+BizAdPortal.extraChecks(taskId)
+        )+BizAdPortal.extraChecks(taskId)+BizSafetyPortal.extraChecks(taskId)
         return listOf(
             item("authority","신청인·대리 권한","공식 화면에서 본인/사업자/법인 회원 및 대리 권한을 대조합니다."),
             item("target","신청 대상 사업장 및 기간","공식 화면의 사업장·관할·대상 기간 또는 해당 사건을 확인합니다."),
