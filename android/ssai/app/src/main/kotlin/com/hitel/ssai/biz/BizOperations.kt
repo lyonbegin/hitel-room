@@ -25,7 +25,8 @@ internal data class BizBusinessOps(
     val identity:BizIdentity=BizIdentity(),val datasets:List<BizDataset> = emptyList(),
     val events:List<BizScheduleEvent> = emptyList(),val remindersEnabled:Boolean=false,
     val identitySources:Map<String,BizIdentitySource>?=null,
-    val providerAccess:Map<String,BizProviderAccessCheck>?=null
+    val providerAccess:Map<String,BizProviderAccessCheck>?=null,
+    val grantProjects:List<BizGrantProject>?=null
 )
 internal data class BizOccurrence(val event:BizScheduleEvent,val date:LocalDate,val caseDeadline:Boolean=false){
     val completed get()=date.toString() in event.completedDates
@@ -67,6 +68,8 @@ internal object BizOperations {
     }
     fun validate(ops:BizBusinessOps){
         validateIdentity(ops.identity)
+        require(ops.grantProjects.orEmpty().size<=100&&ops.grantProjects.orEmpty().distinctBy{it.id}.size==ops.grantProjects.orEmpty().size)
+        ops.grantProjects.orEmpty().forEach(BizGrant::validate)
         require(ops.providerAccess.orEmpty().size<=BizProviderAuth.guides.size)
         ops.providerAccess.orEmpty().forEach{(provider,check)->BizProviderAccess.validate(provider,check)}
         require(ops.identitySources.orEmpty().size<=BizProfileSources.fields.size&&ops.identitySources.orEmpty().all{(f,l)->

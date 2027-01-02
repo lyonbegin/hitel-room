@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
                 runCatching{database.saveBusiness(p)}.onSuccess{profiles=listOf(it)+profiles.filter{old->old.id!=it.id};businessSelected=it.id;error=""}.onFailure{error="사업장을 저장하지 못했습니다."}
             },{id->runCatching{database.removeBusiness(id)}.onSuccess{if(it){profiles=profiles.filter{p->p.id!=id};if(businessSelected==id)businessSelected="";error=""}else error="연결된 업무가 있어 삭제할 수 없습니다."}.onFailure{error="삭제하지 못했습니다."}})
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                listOf("업무","캘린더","자료 관리","기관 연결").forEach{tab->Pill(tab,section==tab){section=tab}}
+                listOf("업무","캘린더","자료 관리","기관 연결","지원사업").forEach{tab->Pill(tab,section==tab){section=tab}}
             }
             val profile=profiles.firstOrNull{it.id==businessSelected}
             fun saveOps(ops:BizBusinessOps):Boolean{
@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
                 }.onFailure{error=it.message?:"사업장 자료를 저장하지 못했습니다."}.isSuccess
             }
             when(section){
+                "지원사업"->if(profile==null)Hint("사업장을 먼저 선택하십시오.") else key(profile.id){BizGrantPanel(profile,::saveOps)}
                 "기관 연결"->{
                     if(profile==null)Hint("기관 자료 연결은 사업장을 먼저 선택하십시오.")
                     else key(profile.id){BizProfileSourcesPanel(profile,::saveOps){id->

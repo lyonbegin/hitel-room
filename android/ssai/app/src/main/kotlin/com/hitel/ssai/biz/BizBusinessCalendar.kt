@@ -173,8 +173,10 @@ import java.time.ZoneId
             else if(!o.caseDeadline&&e.taskId.isNotBlank())Secondary("연결 업무 시작"){createCase(e,o.date)}
             if(!o.caseDeadline){
                 Secondary(if(o.completed)"내부 완료 취소" else "내부 업무 완료 표시"){put(BizOperations.complete(e,o.date,!o.completed))}
-                Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank())e.copy(source="사용자 수정 일정",sourceUrl="") else e}
-                Secondary("일정 삭제"){remove=e}
+                if(e.id.startsWith("grant-"))Hint("지원사업 메뉴에서 공고 일정 수정·삭제를 관리하십시오.") else {
+                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank())e.copy(source="사용자 수정 일정",sourceUrl="") else e}
+                    Secondary("일정 삭제"){remove=e}
+                }
             }else Hint("업무 화면에서 기존 기한을 관리하십시오.")
         }
     }
