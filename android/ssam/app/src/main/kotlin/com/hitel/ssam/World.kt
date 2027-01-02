@@ -58,7 +58,9 @@ private val amber=Color(0xFFE59B1A)
         // 첫 화면은 언제나 내 마을들이다. 함께하는 마을은 그 마을에 들어갔을 때만 연다
         LaunchedEffect(one,vm.teamSheet,Village.world){if(one.isEmpty()&&!vm.teamSheet&&Village.world.isNotEmpty())Village.enter("")}
         val top=with(LocalDensity.current){WindowInsets.statusBars.getTop(this).toDp().value.toInt()}
-        LaunchedEffect(one,rows,classes,town.villages,town.lands.size,Quests.names,Village.ready,top){if(one.isEmpty())Village.frame("all",top) else{Village.look(one);Village.frame("full",top)}}
+        // 마을 아래 단추가 폰의 뒤로 가기 줄에 가리지 않게 한다
+        val low=with(LocalDensity.current){WindowInsets.navigationBars.getBottom(this).toDp().value.toInt()}
+        LaunchedEffect(one,rows,classes,town.villages,town.lands.size,Quests.names,Village.ready,top,low){if(one.isEmpty())Village.frame("all",top) else{Village.look(one);Village.frame("full",top,low)}}
         // 글씨가 읽히도록 위아래에 마을 색의 옅은 그늘만 둔다
         if(one.isEmpty()){Box(Modifier.fillMaxWidth().height(130.dp).background(Brush.verticalGradient(listOf(Color(0x7A8A4A08),Color.Transparent))));Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(210.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x99933A1C)))))}
         Column(Modifier.fillMaxSize().safeDrawingPadding()){

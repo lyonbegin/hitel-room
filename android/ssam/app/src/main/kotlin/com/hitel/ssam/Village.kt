@@ -101,8 +101,8 @@ object Village {
         run("G9.sync("+json.toJson(d)+")")
     }
     /** 화면의 모습: all 내 세계, full 마을 하나, mini 수업 중의 작은 마을. top은 위쪽 알림 줄의 높이 */
-    private var kind="";private var high=0
-    fun frame(v:String,top:Int){kind=v;high=top;if(ready)pose()}
+    private var kind="";private var high=0;private var low=0
+    fun frame(v:String,top:Int,bottom:Int=0){kind=v;high=top;low=bottom;if(ready)pose()}
     private var press=""
     /** 마을 화면의 단추를 대신 누른다: books 살림, mons 가방, fast 빠르기 */
     fun panel(k:String){press=k;if(ready&&kind=="full")tapPanel()}
@@ -112,7 +112,7 @@ object Village {
         val rows=if(kind=="all")Town.book.villages.map{v->
             val e=vm?.book?.classes?.find{it.course.id==v.id};val d=e?.day();val q=Quests.now(v.id);val left=d?.let{it.report.progress<it.quantity}==true
             mapOf("id" to v.id,"name" to Quests.shown(v.id),"sub" to (if(d==null)"" else if(left)"${d.report.progress}/${d.quantity}" else "오늘 끝")+(Weather.skies[v.id]?.clouds?.size?.takeIf{it>0&&v.share.isEmpty()}?.let{", 비 ${it}곳"}?:""),"steps" to (q?.days?:-1),"done" to !left,"wait" to (q?.state=="ask"),"size" to 4+(TownCloud.shares.find{it.id==v.share}?.lands?.size?:0)*6)} else null
-        run("G9.screen(${json.toJson(kind)},${rows?.let{json.toJson(it)}?:"null"},$high)");if(kind=="full")tapPanel()
+        run("G9.screen(${json.toJson(kind)},${rows?.let{json.toJson(it)}?:"null"},$high,$low)");if(kind=="full")tapPanel()
     }
     /** 수업의 마을을 보여 준다. 함께하는 마을이면 그 세계로 옮긴다 */
     fun look(village:String){

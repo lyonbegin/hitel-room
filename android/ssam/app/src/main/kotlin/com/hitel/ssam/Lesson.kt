@@ -49,7 +49,8 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     val strip by androidx.compose.animation.core.animateDpAsState(if(!near)0.dp else if(grown)STRIP else 92.dp,tween(420,easing=FastOutSlowInEasing),label="strip")
     BackHandler(party&&vm.flying==null&&prize!=null){vm.later=prize?.key.orEmpty()}
     BackHandler(open){Village.back{if(!it)vm.villageOpen=false}}
-    LaunchedEffect(course,open,Village.ready,top){Village.look(course);Village.frame(if(open)"full" else "mini",top.value.toInt()+if(open)56 else 0)}
+    val low=with(LocalDensity.current){WindowInsets.navigationBars.getBottom(this).toDp().value.toInt()}
+    LaunchedEffect(course,open,Village.ready,top,low){Village.look(course);Village.frame(if(open)"full" else "mini",top.value.toInt()+(if(open)56 else 0),low)}
     Box(Modifier.fillMaxSize().onGloballyPositioned{at.root=it.positionInRoot()}.testTag("lesson")){
         Box(Modifier.fillMaxSize().background(Color.White))
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(open||party)Modifier.alpha(0f).clearAndSetSemantics{} else Modifier),horizontalAlignment=Alignment.CenterHorizontally){Column(Modifier.widthIn(max=620.dp).fillMaxWidth()){CompositionLocalProvider(LocalNight provides (row.guide?.let(::faceOf)?:3),LocalPen provides moText){Talk(vm,row,d,strip)}}}
