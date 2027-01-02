@@ -70,6 +70,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     }
     LaunchedEffect(glow){if(glow){delay(2200);glow=false}}
     val ctx9=LocalContext.current
+    LaunchedEffect(course){while(true){Village.sky();delay(10_000)}}
     LaunchedEffect(Unit){vm.welcomeVoice();Gemma.check(ctx9);Village.wake()}
 }
 
@@ -111,6 +112,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         }
         BatterySpot();MenuThin(vm)
     }
+    SkyLine(row.course.id){keys?.hide();focus.clearFocus();vm.villageOpen=true}
     Box(Modifier.weight(1f).fillMaxWidth()){
     LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
         if(lead==null&&vm.lessonBook!=null)item(key="book"){Row(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{book()}.testTag("open-book").padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Mo("교재 보기",17,moText,Modifier.weight(1f),bold=true);Wide()}}

@@ -11,7 +11,7 @@ enum class Screen { Home, Classes, Tutor, Together, Missions, Explore, Reader }
 /** 학생이 스스로 멈춘 것이라 화면에 알리지 않는 말 */
 internal val quietIssues=setOf("답변을 중지했어요.","전송이 중단됐어요.")
 class TutorModel(app:Application):AndroidViewModel(app) {
-    init{Cloud.init(app);Town.load(app);Quests.load(app)}
+    init{Cloud.init(app);Town.load(app);Quests.load(app);Weather.load(app)}
     /** 다른 계정으로 바뀌어 더는 쓰지 않는 화면 자료. 폰에 다시 적지 않는다 */
     var gone=false
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
@@ -248,7 +248,7 @@ class TutorModel(app:Application):AndroidViewModel(app) {
         openClasses()
     }
     fun updateDay(id:String,d:Day){
-        record(book.copy(classes=book.classes.map{if(it.course.id==id)it.save(d) else it}))
+        record(book.copy(classes=book.classes.map{if(it.course.id==id)it.save(d) else it}));Village.sky()
     }
     /** 화면을 옮기지 않고 오늘 수업의 대화를 고른다 */
     private fun enter(c:Enrollment){
