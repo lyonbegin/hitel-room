@@ -19,7 +19,7 @@ import kotlin.math.*
 
 /** age: 하늘에 떠 있던 시간(분). bolt: 번개 구름이 됐는지 */
 data class Cloud9(val id:Int=0,val age:Double=0.0,val bolt:Boolean=false){
-    /** 1 졸린 흰 구름, 2 회색 비구름, 3 화난 먹구름, 4 번개 구름 */
+    /** 1 흰 구름, 2 회색 비구름, 3 먹구름, 4 번개 구름 */
     val level get()=if(bolt)4 else if(age>=Sky.DARK)3 else if(age>=Sky.GRAY)2 else 1
 }
 /** 마을 하나의 하늘. charge: 다음 구름이 얼마나 찼는지(0~1). bolts: 오늘 생긴 번개 구름 수 */
