@@ -65,7 +65,7 @@ import com.hitel.ssai.*
     if(notice.isNotBlank())Hint(notice)
 }
 
-@Composable internal fun BizPortalHandoffPanel(task:BizTask,record:BizRecord,profile:BizBusiness?,evidence:List<BizEvidence>,records:List<BizRecord>,enabled:Boolean){
+@Composable internal fun BizPortalHandoffPanel(task:BizTask,record:BizRecord,profile:BizBusiness?,evidence:List<BizEvidence>,records:List<BizRecord>,enabled:Boolean,save:(BizRecord)->Boolean){
     val context=LocalContext.current
     if(BizPortals.route(task.id)==null)return
     val items=remember(task.id){runCatching{BizPrepSources.read(context).filter{it.taskId==task.id}}.getOrDefault(emptyList())}
@@ -104,6 +104,7 @@ import com.hitel.ssai.*
             pending=current!! to prepared;export.launch(task.id+"_접수준비표.txt")
         }
         Hint("내보낸 파일은 암호화 보관 영역 밖에 저장됩니다. 개인·사업정보 노출에 유의하십시오.")
+        BizPortalTransferPanel(task,record,BizContext(profile,evidence),prepared,enabled,save)
     }else if(approved!=null)Hint("자료가 변경되어 다시 확인해야 합니다.")
     if(notice.isNotBlank())Hint(notice)
 }

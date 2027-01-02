@@ -316,7 +316,7 @@ import kotlinx.coroutines.launch
         if("payment_execute" in task.allowed_tools)BizPaymentReconcilePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),paymentReconcileData,busy,{paymentReconcileData=it},{save(snapshot())})
     }
     Column(Modifier.bringIntoViewRequester(portalRequester)){
-        BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy)
+        BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
         BizPortalPanel(task,!busy)
     }
     BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
