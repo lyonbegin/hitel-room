@@ -118,7 +118,7 @@ def main():
         errors.append("Not every task passed its input-contract scenario")
     if summary["local_preparation_sequences_passed"] != len(rows):
         errors.append("Not every task passed its simulated local preparation sequence")
-    if summary["specialized_ad_plans_passed"] != 6:
+    if summary["specialized_ad_plans_passed"] != 10:
         errors.append("Not every specialized advertising planning scenario passed")
     if summary["registry_reconciliations_passed"] != 7:
         errors.append("Not every registry reconciliation passed")

@@ -12,6 +12,10 @@ import java.io.File
 
 internal fun bizAdPlanFixture(taskId:String):BizAdPlanData?{
         val p=when(taskId){
+            "B115"->BizAdPlanData(rows="2027-01-02|5000\n2027-01-03|7000")
+            "B117"->BizAdPlanData(rows="A|1000|5000\nB|2000|7000",allowedRows="A|1000|5\nB|2000|8")
+            "B118"->BizAdPlanData(rows="A|100|70|예\nB|50|40|아니오")
+            "B124"->BizAdPlanData(rows="A|가상 상품|1000|무료 배송\nB|가상 상품2|2000|포장",allowedRows="20|80")
             "B116"->BizAdPlanData(rows="가상 A\t100\t6000\n가상 B\t200\t9000")
             "B121"->BizAdPlanData(rows="kw1\t100\t150\nkw2\t200\t100")
             "B122"->BizAdPlanData(rows="서울 강서구",allowedRows="서울 강서구\n서울 양천구")
@@ -344,6 +348,10 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
         assertEquals(taskId,result.get("task_id").asString)
         fun check(key:String,value:Any){assertEquals(key,gson.toJsonTree(value),result.get(key))}
         val invalid=when(taskId){
+            "B115"->{check("scheduled_days",2);check("allocated_krw",12000);check("unallocated_krw",8000);p.copy(rows="2027-02-01|5000")}
+            "B117"->{check("product_count",2);check("allocated_krw",12000);p.copy(rows="A|999|5000")}
+            "B118"->{check("audience_group_count",2);check("eligible_count",70);check("excluded_count",80);check("audience_uploaded",false);p.copy(rows="A|100|110|예")}
+            "B124"->{check("creative_count",2);check("published",false);assertEquals("가상 상품 1000원 · 무료 배송",result.getAsJsonArray("creatives")[0].asJsonObject.get("body").asString);p.copy(allowedRows="1|1")}
             "B116"->{check("keyword_count",2);check("allocated_krw",15000);check("unallocated_krw",5000);p.copy(rows="A\t100\t21000")}
             "B121"->{check("changed_count",2)
                 val rows=result.getAsJsonArray("changes")

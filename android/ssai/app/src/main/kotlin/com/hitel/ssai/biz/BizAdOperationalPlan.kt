@@ -10,9 +10,13 @@ internal data class BizAdPlanData(
     val source:String="", val confirmed:Boolean=false
 )
 internal object BizAdOperationalPlan {
-    val tasks=setOf("B116","B121","B122","B123","B125","B126")
+    val tasks=setOf("B115","B117","B118","B124","B116","B121","B122","B123","B125","B126")
     data class Spec(val rowsLabel:String,val rowsHint:String,val allowedLabel:String="",val allowedHint:String="",val cpa:Boolean=false)
     fun spec(id:String):Spec?=when(id){
+        "B115"->Spec("날짜별 광고 예산","날짜(YYYY-MM-DD)|예산(원), 하루 한 줄")
+        "B117"->Spec("광고 상품·가격·배정 예산","상품 ID|광고 가격(원)|상품별 예산(원)","확인한 상품 피드","상품 ID|판매 가격(원)|판매 가능 재고 수")
+        "B118"->Spec("집계 대상별 측정·동의 확인","대상 그룹|전체 건수|동의 확인 건수|태그 확인(예/아니오)")
+        "B124"->Spec("상품별 광고 문구 생성","상품 ID|상품명|실제 가격(원)|확인된 혜택","제목·본문 길이 상한","제목 글자수|본문 글자수 (직접 확인한 매체 기준)")
         "B116"->Spec("키워드·입찰가·배정 예산","키워드\t입찰가(원)\t예산(원), 한 줄에 한 키워드")
         "B121"->Spec("키워드 ID·기존 입찰가·변경 입찰가","키워드 ID\t기존 입찰가(원)\t변경 입찰가(원), 한 줄에 한 키워드")
         "B122"->Spec("광고 노출 희망 지역","지역명 한 줄에 하나","직접 확인한 서비스 가능 지역","지역명 한 줄에 하나")
@@ -23,7 +27,7 @@ internal object BizAdOperationalPlan {
     }
     private fun rows(text:String,width:Int):List<List<String>>{
         require(text.length<=30000){"계획 입력 한도 초과"}
-        val out=text.lines().filter{it.isNotBlank()}.map{line->line.split('\t').map{it.trim()}}
+        val out=text.lines().filter{it.isNotBlank()}.map{line->(if('\t' in line)line.split('\t') else line.split('|')).map{it.trim()}}
         require(out.size in 1..100&&out.all{it.size==width&&it.all{v->v.isNotBlank()&&v.length<=160}}){"행 수 또는 탭 구분 필드를 확인하십시오."}
         return out
     }
@@ -55,6 +59,10 @@ internal object BizAdOperationalPlan {
     fun render(task:BizTask,data:BizAdData):String{
         val result=evaluate(task.id,data)
         val labels=mapOf("task_id" to "업무 ID","target_ref" to "대상","budget_cap_krw" to "총 예산 상한(원)",
+            "scheduled_days" to "예산 설정 일수","daily_allocations" to "일별 예산",
+            "product_count" to "상품 수","product_allocations" to "상품별 광고 설정",
+            "eligible_count" to "사용자 확인 동의·태그 집계","excluded_count" to "제외 집계",
+            "audience_group_count" to "대상 그룹 수","creative_count" to "소재 초안 수","creatives" to "생성된 상품별 문구",
             "keyword_count" to "키워드 수","allocated_krw" to "배정 예산(원)","unallocated_krw" to "미배정 예산(원)",
             "keywords" to "키워드별 입찰·배정","changes" to "입찰 변경안","changed_count" to "변경 항목 수",
             "selected_regions" to "선택 지역","excluded_regions" to "제외 지역","selected_count" to "선택 지역 수",
@@ -76,6 +84,53 @@ internal object BizAdOperationalPlan {
         require(p.confirmed&&p.targetRef.isNotBlank()&&p.targetRef.length<=160&&p.source.isNotBlank()&&p.source.length<=300){"대상과 자료 출처를 직접 확인하십시오."}
         val budget=number(data.budget,true)
         val result:Map<String,Any?> = when(taskId){
+            "B115"->{
+                val r=rows(p.rows,2);unique(r)
+                val daily=r.map{v->
+                    require(BizCommon.validDate(v[0])&&v[0]>=data.start&&v[0]<=data.end){"설정 날짜가 캠페인 기간을 벗어납니다."}
+                    mapOf("date" to v[0],"budget_krw" to number(v[1],true))
+                }
+                val total=daily.sumOf{it["budget_krw"] as Long}
+                require(total<=budget){"일별 예산 합계가 총 예산 상한을 초과합니다."}
+                mapOf("scheduled_days" to daily.size,"allocated_krw" to total,"unallocated_krw" to budget-total,"daily_allocations" to daily)
+            }
+            "B117"->{
+                val feed=rows(p.allowedRows,3);unique(feed)
+                val ads=rows(p.rows,3);unique(ads)
+                val index=feed.associateBy{it[0]}
+                val plans=ads.map{v->
+                    val f=requireNotNull(index[v[0]]){"상품 피드에 없는 상품입니다."}
+                    val price=number(v[1],true);val inventory=number(f[2]);val allocation=number(v[2],true)
+                    require(price==number(f[1],true)&&inventory>0){"상품 가격 불일치 또는 재고 없음"}
+                    mapOf("product_ref" to v[0],"price_krw" to price,"stock_recorded" to inventory,"allocated_krw" to allocation)
+                }
+                val total=plans.sumOf{it["allocated_krw"] as Long};require(total<=budget){"상품별 배정 합계가 총 예산을 초과합니다."}
+                mapOf("product_count" to plans.size,"allocated_krw" to total,"unallocated_krw" to budget-total,"product_allocations" to plans)
+            }
+            "B118"->{
+                val r=rows(p.rows,4);unique(r)
+                val groups=r.map{v->
+                    val total=number(v[1]);val consent=number(v[2]);require(consent<=total&&v[3] in setOf("예","아니오"))
+                    // Only aggregate user-reported counts, never individual targeting or legal approval.
+                    val eligible=if(v[3]=="예")consent else 0L
+                    Triple(total,eligible,total-eligible)
+                }
+                mapOf("audience_group_count" to groups.size,"eligible_count" to groups.sumOf{it.second},"excluded_count" to groups.sumOf{it.third},
+                    "consent_legally_verified" to false,"audience_uploaded" to false,"tag_live_verified" to false)
+            }
+            "B124"->{
+                val limits=rows(p.allowedRows,2).single()
+                val titleCap=number(limits[0],true);val bodyCap=number(limits[1],true)
+                require(titleCap<=300&&bodyCap<=500)
+                val r=rows(p.rows,4);unique(r)
+                val drafts=r.map{v->
+                    val price=number(v[2],true)
+                    val title=v[1];val body=v[1]+" "+price+"원 · "+v[3]
+                    require(title.codePointCount(0,title.length)<=titleCap&&body.codePointCount(0,body.length)<=bodyCap){"문구가 사용자 확인 글자수 상한을 초과합니다."}
+                    mapOf("product_ref" to v[0],"title" to title,"body" to body)
+                }
+                mapOf("creative_count" to drafts.size,"creatives" to drafts,"media_created" to false,"published" to false)
+            }
             "B116"->{
                 val r=rows(p.rows,3);unique(r)
                 val plans=r.map{val bid=number(it[1],true);val cap=number(it[2],true)

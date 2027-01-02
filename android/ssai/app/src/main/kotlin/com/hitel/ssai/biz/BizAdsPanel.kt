@@ -11,7 +11,7 @@ import com.hitel.ssai.*
     var report by remember(data){mutableStateOf("")}
     fun edit(d:BizAdData){
         if(enabled){
-            val updated=if(d.budget!=data.budget||d.channel!=data.channel||d.start!=data.start||d.end!=data.end||d.targeting!=data.targeting||d.change!=data.change||d.goal!=data.goal||d.creative!=data.creative||d.product!=data.product||d.landing!=data.landing)
+            val updated=if(d.budget!=data.budget||d.channel!=data.channel||d.start!=data.start||d.end!=data.end||d.targeting!=data.targeting||d.change!=data.change||d.goal!=data.goal||d.creative!=data.creative||d.product!=data.product||d.landing!=data.landing||d.offer!=data.offer||d.format!=data.format||d.rights!=data.rights)
                 d.copy(operationalPlan=d.operationalPlan?.copy(confirmed=false)) else d
             update(updated)
         }
