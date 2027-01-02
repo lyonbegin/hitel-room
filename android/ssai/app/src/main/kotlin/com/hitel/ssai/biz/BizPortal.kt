@@ -4,9 +4,32 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalUriHandler
 import com.hitel.ssai.*
 
-internal data class BizPortalRoute(val name:String,val url:String,val instruction:String)
+internal data class BizPortalRoute(val name:String,val url:String,val instruction:String,val guideUrl:String="")
 internal object BizPortals {
-    private val tax=BizPortalRoute("국세청 홈택스","https://www.hometax.go.kr/","로그인 후 해당 신고·납부·신청 메뉴와 제출 권한을 확인하십시오.")
+    private const val incomeGuide="https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=238910"
+    private const val vatGuide="https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2163&nttSn=1352987"
+    private const val incomeDataGuide="https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=239045"
+    private const val reportGuide="https://www.nts.go.kr/nts/na/ntt/selectNttList.do?bbsId=50701&mi=40324"
+    private const val corpGuide="https://www.nts.go.kr/upload/contents/cntnts/1627607248581_13513913529835896.pdf"
+    private fun tax(instruction:String,guide:String="")=BizPortalRoute("국세청 홈택스","https://www.hometax.go.kr/",instruction,guide)
+    private fun taxRoute(id:String)=when(id){
+        "B003"->tax("사업장 인증 → 세금신고 → 원천세 신고 → 신고 종류 선택 → 귀속·지급연월 및 입력 자료 대조 → 제출 직전 검토. 손택스에서도 원천세 신고 메뉴를 확인할 수 있습니다.")
+        "B004"->tax("회원 로그인 → 지급명세 관련 자료 제출 메뉴 → 소득 종류와 제출 주기 선택 → 작성 또는 지원 파일 변환 → 제출 직전 검토.",incomeDataGuide)
+        "B005"->tax("회원 로그인 → 지급명세·자료·공익법인 → 일용·간이지급명세서 제출 → 일용근로소득 종류 → 직접작성 자료 대조. 기간 및 지급내역 확인 후 최종 전송은 사용자만 수행합니다.",incomeDataGuide)
+        "B007","B016","B026"->tax("사업장 인증 → 세금신고 → 부가가치세 신고 → 신고 유형 선택 → 기간·매출·매입 자료 대조 → 미리보기까지 확인. 대리 신고 권한은 별도 확인하십시오.",vatGuide)
+        "B008","B017","B025"->tax("본인 인증 → 세금신고 → 종합소득세 신고 → 해당 신고서 및 정기·기한후 등 유형 선택 → 신고서 입력·검토. 세무대리 권한 확인 및 제출·지방소득세 신고는 별도입니다.",incomeGuide)
+        "B009"->tax("법인 권한 인증 → 세금신고 → 법인세 → 해당 정기신고·중간예납 등 선택 → 작성·변환 및 부속서류 준비 → 최종 검토. 공개 안내 자료의 메뉴 명칭은 현재 화면과 다를 수 있습니다.",corpGuide)
+        "B010"->tax("세금신고에서 대상 세목과 원 신고내역을 확인하십시오. 경정청구 가능 여부 및 기간을 검토한 뒤 해당 세목의 경정청구 메뉴가 지원되는지 확인합니다.")
+        "B011"->tax("대상 세목의 신고내역과 환급 발생 여부를 확인하고 환급금·환급계좌 관련 메뉴를 검색하십시오. 환급 종류에 따라 별도 신청 여부가 다릅니다.")
+        "B012"->tax("통지 원문에서 요청기관·세목·기한·문서번호를 확인하십시오. 해당 통지의 온라인 회신 경로가 안내된 경우 그 경로에서 자료를 대조하십시오.")
+        "B019","B021"->tax("대상 세목 신고내역에서 접수증·납부서를 열어 과세기간·금액·납부기한·계좌를 대조하십시오. 납부·이체 및 계좌 확인은 공식 화면에서 사용자가 직접 수행합니다.",reportGuide)
+        "B022"->BizPortalRoute("정부24 사업자등록증명 발급","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000016&tp_seq=01","증명 발급 안내 → 본인 인증 → 사업자·용도·수령 방식 확인 → 신청 직전 검토. 온라인 대리 신청은 지원되지 않습니다. 발급 후 MyGOV 신청내역에서 수령물을 확인하십시오.")
+        "B028"->tax("세금신고 → 해당 세목 및 신고 유형 → 작성된 신고서 미리보기 → 제출 직전 최종 확인. 비즈는 전송하지 않습니다.",reportGuide)
+        "B029"->tax("세금신고 → 신고서 조회·삭제·부속서류 → 전자신고 결과조회 또는 해당 세목 신고내역에서 접수증·납부서를 확인하십시오.",reportGuide)
+        "B030"->tax("세금신고 → 해당 세목 → 신고 부속·증빙서류 제출 화면 → 원 신고와 첨부 서류 대조. 최종 제출은 사용자가 공식 사이트에서 확인합니다.",reportGuide)
+        "B031"->tax("사업자등록 관련 메뉴에서 휴·폐업 신고를 찾으십시오. 폐업일·사업장·인허가 폐업 여부·미처리 세금신고를 확인하고 최종 접수는 직접 수행합니다.","https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7779&mi=2447")
+        else->error("미등록 세무 경로")
+    }
     private val insurance=BizPortalRoute("4대사회보험 정보연계센터","https://www.4insure.or.kr/","사업장 인증 후 자격 취득·상실 또는 가입내역 확인 업무를 선택하십시오.")
     private val edi=BizPortalRoute("건강보험 EDI","https://edi.nhis.or.kr/","사업장 인증 후 보험료 고지내역 조회 또는 보수월액 변경 서식을 확인하십시오.")
     private val registry=BizPortalRoute("대법원 인터넷등기소","https://www.iros.go.kr/index.jsp","해당 등기 유형과 전자신청 가능 여부를 확인하십시오.")
@@ -15,7 +38,7 @@ internal object BizPortals {
     private val commerce=BizPortalRoute("정부24 통신판매업 신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000006&HighCtgCD=-","민원 신청 안내에서 신청 자격과 첨부서류를 확인하십시오.")
     private val taxIds=setOf("B003","B004","B005","B007","B008","B009","B010","B011","B012","B016","B017","B019","B021","B022","B025","B026","B028","B029","B030","B031")
     fun route(id:String):BizPortalRoute?=when{
-        id in taxIds->tax
+        id in taxIds->taxRoute(id)
         id in listOf("B036","B037","B039")->insurance
         id in listOf("B038","B043")->edi
         id in (56..62).map{"B%03d".format(java.util.Locale.ROOT,it)}->registry
@@ -43,6 +66,9 @@ internal object BizPortals {
     var error by remember(task.id){mutableStateOf("")}
     Section("공식 처리 사이트")
     Hint(route.instruction)
+    if(route.guideUrl.isNotBlank()&&BizReferences.safeUrl(route.guideUrl)){
+        Secondary("공식 업무 안내 보기",enabled){runCatching{uri.openUri(route.guideUrl)}.onFailure{error="안내 페이지를 열지 못했습니다."}}
+    }
     Secondary(route.name+" 열기",enabled){confirm=true}
     if(confirm)Confirm("공식 사이트 열기","외부 브라우저에서 해당 사이트를 엽니다. 비즈의 업무 자료, 인증정보, 첨부파일은 자동 전송하지 않습니다. 본인이 공식 사이트에서 확인하고 처리해 주세요.",{confirm=false}){
         runCatching{uri.openUri(route.url)}.onFailure{error="공식 사이트를 열지 못했습니다."}
