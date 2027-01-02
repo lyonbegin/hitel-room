@@ -49,7 +49,8 @@ import java.time.ZoneId
         var selected by remember{mutableStateOf("")}
         var row by remember(selected){mutableIntStateOf(0)}
         var col by remember(selected){mutableStateOf("")}
-        var field by remember{mutableStateOf(BizProfileSources.fields.first())}
+        val eligibleFields=BizProfileSources.fields.filter{BizProfileSources.allows(provider,it)}
+        var field by remember{mutableStateOf(eligibleFields.first())}
         var date by remember{mutableStateOf(LocalDate.now(ZoneId.of("Asia/Seoul")).toString())}
         var confirm by remember{mutableStateOf(false)}
         data.forEach{d->Pill(d.name,selected==d.id){selected=d.id}}
@@ -58,7 +59,7 @@ import java.time.ZoneId
             Hint((row+1).toString()+"/"+d.rows.size+" 행")
             Secondary("이전 행",row>0){row--};Secondary("다음 행",row+1<d.rows.size){row++}
             d.columns.forEach{c->Pill(c,col==c){col=c}}
-            BizProfileSources.fields.forEach{f->Pill(f,field==f){field=f}}
+            eligibleFields.forEach{f->Pill(f,field==f){field=f}}
             val value=BizProfileSources.normalize(field,BizProfileSources.cell(d,row,col))
             if(value.isNotBlank())Hint("연결할 값: "+value+" → "+field)
             Input("기관 자료 대조 날짜",date,{date=it.take(10)},placeholder="YYYY-MM-DD")

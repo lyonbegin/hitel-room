@@ -38,7 +38,11 @@ import java.time.ZoneId
     var confirm by remember(profile.id){mutableStateOf(false)}
     var notice by remember(profile.id){mutableStateOf("")}
     Hint("원본 ${catalog.index.count}개 · 선택 가능 ${catalog.entries.count{it.selectable}}개 · 최대 20개. 조사 플랫폼 분류이며 표준산업분류·법정 등록 업종이 아닙니다. 실제 영업 내용을 복수 선택하십시오.")
-    Hint("사업장 등록 업종: "+profile.industry+" / 선택 ${selected.size}개")
+    Hint("사업장 설정 업종: "+profile.industry+" / 선택 ${selected.size}개")
+    val registered=BizProfileSources.registrationFields.filter{BizProfileSources.field(ops.identity,it).isNotBlank()}
+    if(registered.isNotEmpty())registered.forEach{f->Hint(f+": "+BizProfileSources.field(ops.identity,f)+" · "+if(BizProfileSources.valid(ops,f))"등록 자료 사용자 대조" else "직접 입력 또는 재확인 필요")}
+    else Hint("등록업태·종목은 자료 관리 또는 기관 연결에서 따로 확인하십시오.")
+    Secondary("사업자등록 정정 공식 안내"){runCatching{uri.openUri("https://www.nts.go.kr/taxpayer_advocate/na/ntt/selectNttInfo.do?nttSn=1302766")}.onFailure{notice="공식 안내 열기 실패"}}
     catalog.selected(selected.toList()).forEach{e->Secondary(e.name+" · "+e.platform+" 선택 해제"){selected=selected-e.id;page=0}}
     Input("업종·서비스 검색",search,{search=it.take(80);page=0})
     IndustryFilters(listOf("전체","크몽","숨고","네이버 플레이스","당근"),platform){platform=it;page=0}

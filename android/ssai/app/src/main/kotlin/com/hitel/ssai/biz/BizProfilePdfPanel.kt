@@ -57,7 +57,7 @@ import kotlinx.coroutines.withContext
     Secondary("사업자등록증 등 사진 선택",!busy){picker.launch(arrayOf("image/jpeg","image/png"))}
     origin?.let{doc->
         Hint(doc.label+" / "+(when(doc.method){"image-ocr"->"사진 OCR 후보";"pdf-ocr"->"스캔 PDF OCR 후보";else->"PDF 텍스트 후보"})+" / SHA-256 "+doc.sha256)
-        found.groupBy{it.field}.forEach{(f,candidates)->
+        found.filter{BizProfileSources.allows(provider,it.field)}.groupBy{it.field}.forEach{(f,candidates)->
             Label(f,14f,700)
             Hint("기존 값: "+BizProfileSources.field(ops.identity,f).ifBlank{"미입력"})
             candidates.forEach{c->Pill(c.value+" (추출 "+c.line+"번째 줄)",selected[f]==c.value){if(!busy)selected=selected+(f to c.value)}}

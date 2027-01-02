@@ -14,7 +14,11 @@ internal object BizProfilePdf{
         "사업장 주소" to listOf("사업장소재지","사업장주소","사업장 소재지"),
         "개업일" to listOf("개업연월일","개업일자","개업일"),
         "과세유형" to listOf("과세유형","과세구분"),
-        "보험 사업장관리번호" to listOf("사업장관리번호")
+        "보험 사업장관리번호" to listOf("사업장관리번호"),
+        "등록상호" to listOf("상호(법인명)","등록상호","상호명","상호"),
+        "등록업태" to listOf("등록업태","업태"),
+        "등록종목" to listOf("등록종목","종목"),
+        "등록업종코드" to listOf("등록업종코드","업종코드")
     )
     private fun expression(label:String)=label.filterNot{it.isWhitespace()}.map{Regex.escape(it.toString())}.joinToString("[ \\t]*")
     private val patterns=labels.flatMap{(field,aliases)->aliases.map{alias->Triple(field,alias,expression(alias))}}.sortedByDescending{it.second.length}
@@ -55,7 +59,10 @@ internal object BizProfilePdf{
     fun fingerprint(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it.toInt() and 255)}
     fun save(ops:BizBusinessOps,provider:String,origin:BizDocumentOrigin,found:List<BizProfilePdfCandidate>,selected:Map<String,String>,date:String,confirmed:Boolean):BizBusinessOps{
         require(confirmed&&selected.isNotEmpty()&&provider in BizProviderAuth.guides.map{it.name})
-        require(selected.all{(k,v)->k in BizProfileSources.fields&&found.any{it.field==k&&it.value==v}}){"추출 후보에서 확인한 값만 연결할 수 있습니다."}
+        require(selected.all{(k,v)->BizProfileSources.allows(provider,k)&&found.any{it.field==k&&it.value==v}}){"추출 후보에서 확인한 값만 연결할 수 있습니다."}
+        val docNumbers=found.filter{it.field=="사업자등록번호"}.map{it.value}.distinct()
+        val currentNumber=ops.identity.businessNumber
+        require(docNumbers.size<=1&&(currentNumber.isBlank()||docNumbers.all{it==currentNumber})){"문서의 사업자등록번호가 현재 사업장과 다르거나 여러 개입니다. 원본을 다시 확인하십시오."}
         val cols=BizProfileSources.fields.filter{it in selected}
         val d=BizDataset(name=("문서 확인: "+origin.label).take(160),category="공통",columns=cols,rows=listOf(cols.map{selected.getValue(it)}),
             origin=BizProfileSources.origin(provider),documentOrigin=origin)

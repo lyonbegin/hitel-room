@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable internal fun BizBusinessIdentityPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean){
+@Composable internal fun BizBusinessIdentityPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,hasCases:Boolean=false){
     val ops=profile.ops?:BizBusinessOps()
     var x by remember(profile.id,ops.identity){mutableStateOf(ops.identity)}
     var notice by remember(profile.id){mutableStateOf("")}
@@ -28,7 +28,9 @@ import kotlinx.coroutines.withContext
     Input("개업일",x.opened,{x=x.copy(opened=it.take(10))},placeholder="YYYY-MM-DD")
     Input("과세유형",x.taxType,{x=x.copy(taxType=it.take(80))})
     Input("보험 사업장관리번호",x.insuranceNumber,{x=x.copy(insuranceNumber=it.take(60))})
-    Primary("상세정보 저장"){runCatching{BizOperations.validateIdentity(x);check(onSave(ops.copy(identity=x)))}.onSuccess{notice="기기에 저장했습니다."}.onFailure{notice=it.message?:"저장 실패"}}
+    Hint("등록상호·업태·종목은 공식 등록 자료에 표시된 값입니다. 사업장 별칭과 실제 영업 유형은 별도로 관리합니다. 업종코드는 자료에 명시된 경우만 입력하십시오.")
+    BizProfileSources.registrationFields.forEach{f->Input(f,BizProfileSources.field(x,f),{x=BizProfileSources.replace(x,f,it.take(200))})}
+    Primary("상세정보 저장"){runCatching{check(onSave(BizProfileSources.manual(ops,x,hasCases)))}.onSuccess{notice="기기에 저장했습니다."}.onFailure{notice=it.message?:"저장 실패"}}
     if(notice.isNotBlank())Hint(notice)
 }
 

@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
                     BizProviderPanel()
                 }
                 "자료 관리"->if(profile==null)Hint("사업장을 등록하고 선택해 주세요.") else key(profile.id){
-                    BizBusinessIdentityPanel(profile,::saveOps)
+                    BizBusinessIdentityPanel(profile,::saveOps,records.any{it.businessRef==profile.id})
                     BizBusinessDataPanel(profile,::saveOps)
                 }
                 "캘린더"->if(profile==null)Hint("사업장을 등록하고 선택해 주세요.") else key(profile.id){

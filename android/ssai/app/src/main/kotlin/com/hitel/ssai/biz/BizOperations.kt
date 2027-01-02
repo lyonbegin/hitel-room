@@ -8,7 +8,8 @@ import java.util.UUID
 /** These records stay in the encrypted business profile, never in profile_read/AI payloads. */
 internal data class BizIdentity(
     val businessNumber:String="",val corporateNumber:String="",val representative:String="",
-    val address:String="",val opened:String="",val taxType:String="",val insuranceNumber:String=""
+    val address:String="",val opened:String="",val taxType:String="",val insuranceNumber:String="",
+    val registeredName:String?=null,val registeredType:String?=null,val registeredItems:String?=null,val registeredCode:String?=null
 )
 internal data class BizDataset(
     val id:String=UUID.randomUUID().toString(),val name:String,val category:String,
@@ -47,7 +48,7 @@ internal object BizOperations {
         "공통" to listOf("항목","내용","확인일","출처")
     )
     fun validateIdentity(x:BizIdentity){
-        require(listOf(x.businessNumber,x.corporateNumber,x.representative,x.address,x.opened,x.taxType,x.insuranceNumber).all{it.length<=200})
+        require(listOf(x.businessNumber,x.corporateNumber,x.representative,x.address,x.opened,x.taxType,x.insuranceNumber,x.registeredName.orEmpty(),x.registeredType.orEmpty(),x.registeredItems.orEmpty(),x.registeredCode.orEmpty()).all{it.length<=200})
         require(x.businessNumber.isBlank()||x.businessNumber.matches(Regex("[0-9]{10}"))){"사업자등록번호는 숫자 10자리입니다."}
         require(x.corporateNumber.isBlank()||x.corporateNumber.matches(Regex("[0-9]{13}"))){"법인등록번호는 숫자 13자리입니다."}
         require(x.opened.isBlank()||BizCommon.validDate(x.opened)){"개업일은 YYYY-MM-DD 형식입니다."}

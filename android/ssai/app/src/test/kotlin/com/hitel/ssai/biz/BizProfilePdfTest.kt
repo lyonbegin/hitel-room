@@ -19,4 +19,17 @@ class BizProfilePdfTest{
         assertTrue(BizProfileSources.valid(p,"사업자등록번호"))
         assertTrue(runCatching{BizProfilePdf.save(BizBusinessOps(),"정부24",origin,found,mapOf("사업자등록번호" to "0000000000"),"2027-01-02",true)}.isFailure)
     }
+    @Test fun registrationFieldsAreExplicitAndDocumentBusinessMustMatch(){
+        val found=BizProfilePdf.candidates("사업자등록번호: 123-45-67890\n상호(법인명): 시험 업체\n업태: 서비스 종목: 교육\n업종코드: 123456")
+        assertEquals("시험 업체",found.single{it.field=="등록상호"}.value)
+        assertEquals("서비스",found.single{it.field=="등록업태"}.value)
+        assertEquals("교육",found.single{it.field=="등록종목"}.value)
+        val origin=BizDocumentOrigin("fixture.pdf","b".repeat(64))
+        val p=BizBusinessOps(identity=BizIdentity(businessNumber="1234567890"))
+        val linked=BizProfilePdf.save(p,"홈택스",origin,found,mapOf("등록업종코드" to "123456"),"2027-01-02",true)
+        assertEquals("123456",linked.identity.registeredCode)
+        assertTrue(BizProfileSources.valid(linked,"등록업종코드"))
+        assertTrue(runCatching{BizProfilePdf.save(p.copy(identity=BizIdentity(businessNumber="9999999999")),"홈택스",origin,found,mapOf("등록상호" to "시험 업체"),"2027-01-02",true)}.isFailure)
+        assertTrue(runCatching{BizProfilePdf.save(p,"건강보험 EDI",origin,found,mapOf("등록상호" to "시험 업체"),"2027-01-02",true)}.isFailure)
+    }
 }

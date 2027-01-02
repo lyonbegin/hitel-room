@@ -17,6 +17,8 @@ internal object BizProviderRecipes{
             "https://www.hometax.go.kr/",ntsInvoice,listOf("거래일","구분","공급가액","세액","합계"),"tax-ledger"),
         BizProviderRecipe("nts-report","홈택스","세금 신고내역·접수증·납부서","세무","세금신고 → 해당 세목 신고내역 조회 또는 신고서 조회·삭제·부속서류 메뉴 → 접수번호·신고서·납부서 확인.",
             "https://www.hometax.go.kr/",ntsReport,listOf("세목","귀속기간","납부기한","고지금액","접수번호"),"tax-payment","B029"),
+        BizProviderRecipe("nts-registration","홈택스","사업자등록 내용 확인·정정 준비","공통","사업장 권한으로 홈택스에 접속해 현재 사업자등록 내용 또는 발급받은 사업자등록증을 확인하십시오. 내용 변경이 필요할 때 국세청 공식 정정안내에서 적용 사유와 증빙을 대조하고 현재 홈택스 사업자등록 신청·정정 메뉴를 확인합니다. 손택스는 일부 변경 항목만 지원할 수 있으며 비즈는 정정신고를 전송하지 않습니다.",
+            "https://www.hometax.go.kr/","https://www.nts.go.kr/taxpayer_advocate/na/ntt/selectNttInfo.do?nttSn=1302766",listOf("사업자등록번호","등록상호","등록업태","등록종목","등록업종코드","확인일"),"registration-identity","B022"),
         BizProviderRecipe("gov-business","정부24","사업자등록증명","공통",govMenu,
             "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000016&tp_seq=01","",listOf("사업자등록번호","상호","대표자","사업장 소재지","개업일"),"identity","B022"),
         BizProviderRecipe("gov-national","정부24","국세 납세증명","세무",govMenu,
