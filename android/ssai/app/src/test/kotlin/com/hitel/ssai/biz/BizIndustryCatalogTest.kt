@@ -1,0 +1,46 @@
+package com.hitel.ssai.biz
+
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Test
+
+class BizIndustryCatalogTest{
+    private val dir=listOf(File("src/main/assets/biz"),File("app/src/main/assets/biz")).first{it.isDirectory}
+    private fun industries()=BizIndustryCatalog.read{File(dir,it).readText()}
+    private fun duties()=BizSectorDutyCatalog.parse(File(dir,"sector_duties.json").readText())
+    @Test fun sourceCountsAndSelection(){
+        val c=industries()
+        assertEquals(899,c.entries.size)
+        assertEquals(mapOf("크몽" to 317,"숨고" to 413,"네이버 플레이스" to 77,"당근" to 92),c.entries.groupingBy{it.platform}.eachCount())
+        assertEquals(891,c.entries.count{it.selectable})
+        val e=c.entries.first{it.selectable}
+        val selected=BizIndustryRules.select(c,BizBusinessOps(),listOf(e.id),true)
+        BizOperations.validate(selected)
+        assertEquals(listOf(e),c.selected(selected.industrySourceIds.orEmpty()))
+        assertTrue(runCatching{BizIndustryRules.select(c,selected,listOf(c.entries.first{!it.selectable}.id),true)}.isFailure)
+        assertTrue(runCatching{BizIndustryRules.select(c,selected,listOf(e.id),false)}.isFailure)
+        assertTrue(runCatching{BizIndustryRules.select(c,selected,listOf("KMG-999999"),true)}.isFailure)
+        assertTrue(BizIndustryRules.suggested(emptyList()).isEmpty())
+        assertTrue("세무" in BizIndustryRules.suggested(listOf(e)))
+    }
+    @Test fun sourceReviewAndCalendarFingerprint(){
+        val c=duties();assertEquals(122,c.entries.size)
+        assertEquals(118,c.entries.count{it.type=="법정 의무·행정절차 검토"})
+        assertEquals(4,c.entries.count{it.type.startsWith("현장 점검")})
+        val e=c.entries.first();val p=BizBusiness(id="fixture",name="사업장",industry="음식")
+        assertEquals("미검토",BizSectorDutyReview.status(p,e))
+        assertTrue(runCatching{BizSectorDutyReview.event(p,e,"2027-01-12","근거",true)}.isFailure)
+        val saved=p.copy(ops=BizSectorDutyReview.save(p,e,"사용자가 적용 확인","2027-01-02","확인 자료",true))
+        BizOperations.validate(saved.ops!!)
+        assertEquals("사용자가 적용 확인",BizSectorDutyReview.status(saved,e))
+        val event=BizSectorDutyReview.event(saved,e,"2027-01-12","직접 확인",true)
+        BizOperations.validateEvent(event)
+        assertTrue(BizSectorDutyReview.eventCurrent(saved,event,c))
+        assertFalse(BizSectorDutyReview.eventCurrent(saved.copy(industry="다른 업종"),event,c))
+        assertEquals("자료·조건 재확인 필요",BizSectorDutyReview.status(saved,e.copy(condition="변경")))
+        val reviewed=saved.copy(ops=BizSectorDutyReview.save(saved,e,"사용자가 적용 확인","2027-01-03","다시 확인",true))
+        assertFalse(BizSectorDutyReview.eventCurrent(reviewed,event,c))
+        assertFalse(BizSectorDutyReview.eventCurrent(saved,event,null))
+        assertTrue(runCatching{BizSectorDutyReview.event(saved,e,"2027-02-30","근거",true)}.isFailure)
+    }
+}

@@ -19,7 +19,7 @@ internal data class BizScheduleEvent(
     val id:String=UUID.randomUUID().toString(),val title:String,val category:String,
     val date:String,val recurrence:String="none",val taskId:String="",val caseId:String="",
     val source:String="사용자 확인",val sourceUrl:String="",val completedDates:List<String> = emptyList(),
-    val preparationDays:Int=7,val occurrenceCases:Map<String,String> = emptyMap(),val datasetFingerprint:String?=null
+    val preparationDays:Int=7,val occurrenceCases:Map<String,String> = emptyMap(),val datasetFingerprint:String?=null,val sectorFingerprint:String?=null
 )
 internal data class BizBusinessOps(
     val identity:BizIdentity=BizIdentity(),val datasets:List<BizDataset> = emptyList(),
@@ -27,7 +27,8 @@ internal data class BizBusinessOps(
     val identitySources:Map<String,BizIdentitySource>?=null,
     val providerAccess:Map<String,BizProviderAccessCheck>?=null,
     val grantProjects:List<BizGrantProject>?=null,
-    val dutyFacts:BizDutyFacts?=null,val permitChecks:Map<String,BizIndustryPermitCheck>?=null
+    val dutyFacts:BizDutyFacts?=null,val permitChecks:Map<String,BizIndustryPermitCheck>?=null,
+    val industrySourceIds:List<String>?=null,val sectorReviews:Map<String,BizSectorReview>?=null
 )
 internal data class BizOccurrence(val event:BizScheduleEvent,val date:LocalDate,val caseDeadline:Boolean=false){
     val completed get()=date.toString() in event.completedDates
@@ -65,12 +66,16 @@ internal object BizOperations {
         require(x.taskId.isBlank()||x.taskId.matches(Regex("B[0-9]{3}")))
         require(x.source.length<=300&&x.preparationDays in 0..90&&x.completedDates.size<=2000)
         require(x.datasetFingerprint==null||x.datasetFingerprint.matches(Regex("[0-9a-f]{64}")))
+        require(x.sectorFingerprint==null||x.sectorFingerprint.matches(Regex("[0-9a-f]{64}")))
         require(x.completedDates.all{BizCommon.validDate(it)})
         require(x.occurrenceCases.size<=500&&x.occurrenceCases.keys.all{BizCommon.validDate(it)})
     }
     fun validate(ops:BizBusinessOps){
         validateIdentity(ops.identity)
         ops.dutyFacts?.let(BizDuty::validate)
+        BizIndustryRules.validate(ops.industrySourceIds.orEmpty())
+        require(ops.sectorReviews.orEmpty().size<=122)
+        ops.sectorReviews.orEmpty().forEach{(id,c)->BizSectorDutyReview.validate(id,c)}
         require(ops.permitChecks.orEmpty().size<=BizIndustryPermit.rules.size)
         ops.permitChecks.orEmpty().forEach{(id,c)->BizIndustryPermit.validate(id,c)}
         require(ops.grantProjects.orEmpty().size<=100&&ops.grantProjects.orEmpty().distinctBy{it.id}.size==ops.grantProjects.orEmpty().size)

@@ -47,7 +47,8 @@ import java.time.ZoneId
     var candidateDataset by remember(profile.id){mutableStateOf("")}
     var candidatePage by remember(profile.id){mutableStateOf(0)}
     val knownTasks=remember(catalog.tasks){catalog.tasks.map{it.id}.toSet()}
-    val staleIds=remember(ops.events,ops.datasets,knownTasks){BizCalendarIntake.staleIds(ops.events,ops.datasets,knownTasks)}
+    val sector=remember{runCatching{BizSectorDutyCatalog.read(context)}.getOrNull()}
+    val staleIds=remember(profile,knownTasks,sector){BizCalendarIntake.staleIds(ops.events,ops.datasets,knownTasks)+ops.events.filter{!BizSectorDutyReview.eventCurrent(profile,it,sector)}.map{it.id}}
     val exportable=ops.events.filter{it.id !in staleIds}
     val scope=rememberCoroutineScope()
     val scheduleFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->
@@ -158,7 +159,7 @@ import java.time.ZoneId
             Label(e.title,16f,700);Hint(o.date.toString()+" · "+e.category+" · "+if(o.completed)"내부 완료" else if(o.date.isBefore(today))"기한 경과" else "준비 중")
             Hint("출처: "+e.source)
             val sourceCurrent=e.id !in staleIds
-            if(!sourceCurrent)Hint("원본 일정 자료가 변경되었거나 삭제되었습니다. 날짜를 다시 대조한 뒤 수정·재등록하십시오.")
+            if(!sourceCurrent)Hint("원본 자료 또는 사업장 확인 조건이 변경되었거나 삭제되었습니다. 날짜를 다시 대조한 뒤 수정·재등록하십시오.")
             Secondary("기기 캘린더로 전달",sourceCurrent){
                 runCatching{
                     val begin=o.date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -173,6 +174,7 @@ import java.time.ZoneId
 
             if(e.preparationDays>0)Hint("준비 시작 권장일: "+o.date.minusDays(e.preparationDays.toLong()))
             if(BizOfficialCalendar.isOfficial(e.sourceUrl)||BizObligationCalendar.officialSource(e.sourceUrl)||BizDuty.source(e.sourceUrl)||BizIndustryPermit.source(e.sourceUrl))Secondary("공식 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
+            if(e.id.startsWith("sector-")&&sector?.entries?.any{it.source==e.sourceUrl}==true&&BizReferences.safeUrl(e.sourceUrl))Secondary("조사 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
             val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId
             val case=records.firstOrNull{it.id==linkedId&&it.businessRef==profile.id}
             if(case!=null)Secondary("연결 업무 열기"){openCase(case.id)}
@@ -180,7 +182,7 @@ import java.time.ZoneId
             if(!o.caseDeadline){
                 Secondary(if(o.completed)"내부 완료 취소" else "내부 업무 완료 표시"){put(BizOperations.complete(e,o.date,!o.completed))}
                 if(e.id.startsWith("grant-"))Hint("지원사업 메뉴에서 공고 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith("provider-review-"))Hint("기관 연결 메뉴에서 재확인 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith(BizDutyPlan.prefix))Hint("법정 의무 메뉴에서 자동 준비 알림을 갱신하십시오. 실제 신고기한과는 별도입니다.") else {
-                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank()||BizCalendarIntake.isDatasetEvent(e))e.copy(source="사용자 수정 일정",sourceUrl="",datasetFingerprint=null) else e}
+                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank()||BizCalendarIntake.isDatasetEvent(e))e.copy(source="사용자 수정 일정",sourceUrl="",datasetFingerprint=null,sectorFingerprint=null) else e}
                     Secondary("일정 삭제"){remove=e}
                 }
             }else Hint("업무 화면에서 기존 기한을 관리하십시오.")
