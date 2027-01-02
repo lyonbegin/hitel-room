@@ -19,6 +19,11 @@ class BizPortalTransferTest{
         assertFalse(BizPortalTransfer.current(r,all,"general","변경",f))
         assertFalse(BizPortalTransfer.current(r,all,"general","준비표",f.map{it.copy(value="다른값")}))
     }
+    @Test fun apiCredentialLabelsNeverTransfer(){
+        val task=t.copy(inputs=listOf("광고 계정 별칭","API 키","액세스 라이선스","비밀키","access token","refresh token","secret key"))
+        val fields=BizPortalTransfer.general(task,r.copy(values=task.inputs.associateWith{"fixture"}))
+        assertEquals(listOf("광고 계정 별칭"),fields.map{it.label})
+    }
     @Test fun businessIdentityIsLocalAndGroupsSurviveSwitch(){
         val profile=BizBusiness(id="biz",name="업체",ops=BizBusinessOps(identity=BizIdentity(businessNumber="1234567890")))
         val fields=BizPortalTransfer.business(r,profile)

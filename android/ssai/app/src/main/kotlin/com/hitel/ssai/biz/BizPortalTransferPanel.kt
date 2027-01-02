@@ -23,7 +23,7 @@ import com.hitel.ssai.*
     if(identity.isNotEmpty())groups["business"]=identity
     if(legal.isNotEmpty())groups["legal"]=legal
     eligible.forEach{id->groups[id]=BizPortalTransfer.form(forms.getValue(id),r)}
-    groups[BizPortalTransfer.submissionGroup]=BizPortalTransfer.submission(route.mode)
+    groups[BizPortalTransfer.submissionGroup]=BizPortalTransfer.submission(route.mode,t.id)
     val attachments=BizPortalTransfer.attachments(r,c)
     if(attachments.isNotEmpty())groups[BizPortalTransfer.attachmentGroup]=attachments
     val available=groups.filterValues{it.isNotEmpty()}

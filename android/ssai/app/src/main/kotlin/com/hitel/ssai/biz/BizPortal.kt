@@ -68,6 +68,7 @@ internal object BizPortals {
     private val commerce=BizPortalRoute("정부24 통신판매업 신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000006&HighCtgCD=-","민원 신청 안내에서 신청 자격과 첨부서류를 확인하십시오.")
     private val taxIds=setOf("B003","B004","B005","B007","B008","B009","B010","B011","B012","B016","B017","B019","B021","B022","B025","B026","B028","B029","B030","B031","B015","B027")
     private fun mode(id:String)=when(id){
+        in BizAdPortal.ids->"registration"
         "B019","B021","B027","B029","B038","B039","B077","B080","B084"->"lookup"
         "B012","B046","B047","B048","B049","B050","B064","B065","B079"->"response"
         "B113","B120","B150"->"registration"
@@ -81,7 +82,7 @@ internal object BizPortals {
         "work24.go.kr" to "고용24","labor.moel.go.kr" to "노동포털","total.comwel.or.kr" to "고용·산재보험 토탈서비스",
         "nlrc.go.kr" to "노동위원회","eum.go.kr" to "토지이음","portal.kosha.or.kr" to "산업안전포털",
         "smes.go.kr" to "벤처확인시스템","rnd.or.kr" to "기업부설연구소","hikorea.go.kr" to "하이코리아",
-        "new.smartplace.naver.com" to "네이버 스마트플레이스","ads.naver.com" to "네이버 광고주센터"
+        "new.smartplace.naver.com" to "네이버 스마트플레이스","ads.naver.com" to "네이버 광고주센터","business.daangn.com" to "당근비즈니스"
     )
     fun provider(route:BizPortalRoute):BizProviderGuide?{
         if(!BizReferences.safeUrl(route.url))return null
@@ -122,7 +123,7 @@ internal object BizPortals {
         id in listOf("B086","B087","B088","B089","B090")->BizPortalRoute("하이코리아","https://www.hikorea.go.kr/","본인 또는 적격 권한으로 전자민원·방문예약 가능 유형을 확인하십시오.")
         id=="B092"->BizPortalRoute("정부24 식품관련 영업신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14600000021&tp_seq=09","업종 및 관할 기관의 인터넷 신청 가능 여부를 확인하십시오.")
         id in listOf("B113","B120")->BizPortalRoute("네이버 스마트플레이스","https://new.smartplace.naver.com/","업체 관리권한을 확인하고 내 업체의 정보 수정 화면으로 이동하십시오.")
-        id=="B127"->BizPortalRoute("네이버 광고주센터","https://ads.naver.com/help/faq/991","광고계정 인증 후 공식 API 사용 신청 안내를 확인하십시오.")
+        id in BizAdPortal.ids->BizAdPortal.route(id)
         id=="B132"->BizPortalRoute("노동포털 산업재해조사표","https://labor.moel.go.kr/minwonApply/minwonFormat.do?searchGubun=&searchRlm=2&searchVal=AH038","공식 제출 대상 및 사업장별 자료를 확인하십시오.")
         id=="B069"->BizPortalRoute("대한민국 법원 전자공탁","https://ekt.scourt.go.kr/","당사자 권한 및 공탁신청 유형을 확인하십시오.")
         id=="B091"->commerce

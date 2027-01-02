@@ -36,6 +36,7 @@ internal object BizProviderAuth {
         BizProviderGuide("K-Startup","https://www.k-startup.go.kr/web","창업지원포털 로그인·통합회원 로그인","공식 회원가입·통합회원 로그인 후 사업신청관리의 개인·기업 권한 확인","사업공고 → 모집중 / 사업신청관리"),
         BizProviderGuide("노동위원회","https://nlrc.go.kr/nlrc/login/phoneLogin.do?page_kind=MY_EVENT_LOGIN&sear_gubn=","개인 본인확인(휴대폰 인증) 및 실제 사건 권한 확인","온라인 사건신청·조회에서 제공되는 인증과 사건 당사자 권한 확인","나의 사건 조회 → 사건 및 통지문 → 관할·기일·회신 안내 확인"),
         BizProviderGuide("토지이음","https://www.eum.go.kr/web/am/amMain.jsp","공개 소재지 검색 (사업자 인증 아님)","공개 토지이용계획 열람은 사업자 인증 등록 없이 조회","주소 검색 → 토지이용계획 → 행위제한·규제안내서",true),
+        BizProviderGuide("당근비즈니스","https://business.daangn.com/ads/marketer","당근 광고계정 및 관리 권한","전문가모드 시작 후 광고계정 선택·등록 및 권한 확인","전문가모드 캠페인·광고그룹 및 성과 확인"),
         BizProviderGuide("카카오모먼트","https://moment.kakao.com/","카카오 계정·광고계정 권한","공식 가입/로그인 및 광고계정 확인","광고관리·보고서")
     )
 }

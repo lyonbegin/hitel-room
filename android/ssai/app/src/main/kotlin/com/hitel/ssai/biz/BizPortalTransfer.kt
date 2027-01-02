@@ -12,7 +12,7 @@ internal object BizPortalTransfer {
     const val submissionGroup="submission"
     const val attachmentGroup="attachments"
     fun requiredGroups(fields:Map<String,List<BizTransferField>>)=fields.keys.intersect(setOf(submissionGroup,attachmentGroup,"business"))
-    fun submission(mode:String="submission"):List<BizTransferField>{
+    fun submission(mode:String="submission",taskId:String=""):List<BizTransferField>{
         fun item(id:String,label:String,detail:String,optional:Boolean=false)=BizTransferField(id,label,"",detail,
             if(optional)setOf("공식 화면 확인","미적용 확인") else setOf("공식 화면 확인"),false)
         require(mode in setOf("submission","lookup","response","registration"))
@@ -36,7 +36,7 @@ internal object BizPortalTransfer {
             item("edition","현재 등록 화면","등록 유형·필수 입력·자료 조건을 확인합니다."),
             item("required-evidence","등록에 필요한 자료","현장 확인 자료와 해당 시스템에서 요구하는 증빙을 대조합니다."),
             item("review","등록·변경 직전 대조","저장·등록 버튼을 누르기 전에 전체 내용을 확인합니다.")
-        )
+        )+BizAdPortal.extraChecks(taskId)
         return listOf(
             item("authority","신청인·대리 권한","공식 화면에서 본인/사업자/법인 회원 및 대리 권한을 대조합니다."),
             item("target","신청 대상 사업장 및 기간","공식 화면의 사업장·관할·대상 기간 또는 해당 사건을 확인합니다."),
@@ -55,7 +55,7 @@ internal object BizPortalTransfer {
     }
     private fun secret(label:String):Boolean{
         val norm=label.lowercase(java.util.Locale.ROOT).filter{it.isLetterOrDigit()}
-        return listOf("비밀번호","이체암호","인증번호","인증서암호","보안카드","otp","password","pin번호").any{it in norm}
+        return listOf("비밀번호","이체암호","인증번호","인증서암호","보안카드","otp","password","pin번호","비밀키","액세스라이선스","엑세스라이선스","accesslicense","secretkey","apikey","api키","accesstoken","refreshtoken","액세스토큰","인증토큰").any{it in norm}
     }
     fun general(t:BizTask,r:BizRecord):List<BizTransferField> = t.inputs.distinct().mapIndexedNotNull{i,label->
         if(secret(label))null else BizTransferField("general-"+i,label,r.values[label].orEmpty(),"조사 업무 입력 후보")

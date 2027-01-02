@@ -57,6 +57,8 @@ internal object BizProviderRecipes{
             "https://ads.naver.com/","https://ads.naver.com/help/faq/1241",listOf("캠페인","기간","노출","클릭","비용","전환"),"ads"),
         BizProviderRecipe("meta-ad-report","Meta 광고 관리자","광고성과·인사이트 보고서","광고","권한이 있는 광고계정 선택 → 캠페인·광고세트·광고별 결과 → 기간 및 열 맞춤설정 → 제공되는 내보내기 기능으로 저장. 귀속 설정을 확인하십시오.",
             "https://adsmanager.facebook.com/","https://ko-kr.facebook.com/business/tools/ads-manager/help",listOf("캠페인","기간","광고비","노출","클릭","전환"),"ads"),
+        BizProviderRecipe("daangn-ad-report","당근비즈니스","전문가모드 광고 성과 보고서","광고","전문가모드에서 광고계정 선택 → 광고관리의 캠페인 선택 후 보고서 생성 또는 보고서 작성 화면 → 캠페인·조회기간·성과 항목 설정 → 결과 대조 및 공식 제공 저장 기능 또는 수동 기록. 광고비와 전환의 조회 기간을 통일하십시오.",
+            "https://business.daangn.com/ads/marketer","https://business.daangn.com/notice/detail/81",listOf("캠페인","기간","광고비","노출","클릭","전환"),"ads","B126"),
         BizProviderRecipe("kakao-ad-report","카카오모먼트","맞춤 보고서","광고","광고계정 로그인 → 보고서 → 맞춤형 보고서 → 분석기준과 실적 항목·기간 선택 → 결과 확인 및 제공되는 저장 기능 사용. 당일 데이터는 다음날 확인하십시오.",
             "https://moment.kakao.com/","https://kakaobusiness.gitbook.io/main/ad/moment/intro/efficiency/report",listOf("캠페인","기간","광고비","노출","클릭","전환"),"ads"),
         BizProviderRecipe("naver-place-stats","네이버 스마트플레이스","업체 정보와 플레이스 통계","광고","주인 권한 계정 로그인 → 해당 업체 선택 → 통계 탭에서 조회 기간 및 유입 채널·키워드 확인. 업체 정보와 통계 원문을 필요한 범위에서 직접 기록하십시오.",
