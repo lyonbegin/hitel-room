@@ -222,6 +222,7 @@ import kotlinx.coroutines.launch
     BizWageReviewPanel(task,snapshot(),!busy,save)
     BizRetirementReviewPanel(task,snapshot(),!busy,save)
     BizLeaveReviewPanel(task,snapshot(),!busy,save)
+    BizInsuranceReviewPanel(task,snapshot(),!busy,save)
     if(BizSettlement.enabled(task))BizSettlementPanel(task,settlementData,busy,{settlementData=it},{save(snapshot())})
     if(BizReconciliation.enabled(task))BizReconcilePanel(task,reconcileData,busy,{reconcileData=it},{save(snapshot())})
     if(BizNationalTax.supports(task,"tax_compute"))BizNationalTaxPanel(task,nationalTaxData,businessRef,!busy,{nationalTaxData=it},{save(snapshot())})
