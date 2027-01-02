@@ -23,6 +23,21 @@ class BizIndustryCatalogTest{
         assertTrue(BizIndustryRules.suggested(emptyList()).isEmpty())
         assertTrue("세무" in BizIndustryRules.suggested(listOf(e)))
     }
+    @Test fun specificPermitCoverageDistinguishesUnreviewed(){
+        val c=industries();val rs=BizIndustryPermitMapping.reviews(c)
+        assertEquals(899,rs.size)
+        assertEquals(34,rs.count{it.candidates.isNotEmpty()})
+        assertEquals(857,rs.count{it.status=="개별 인허가 조사 필요"})
+        assertEquals(8,rs.count{it.status=="영업 분류 아님"})
+        rs.flatMap{it.candidates}.forEach{assertNotNull(BizIndustryPermit.rule(it.ruleId));assertTrue(BizReferences.safeUrl(it.source));assertTrue(it.condition.isNotBlank())}
+        fun candidate(id:String)=rs.single{it.entry.id==id}.candidates.map{it.ruleId}
+        assertEquals(listOf("hospital"),candidate("NVR-0248"))
+        assertEquals(listOf("clinic"),candidate("NVR-0249"))
+        assertEquals(listOf("farmstay","hygiene"),candidate("NVR-0253"))
+        assertTrue(candidate("SMG-0120").isEmpty()) // appliance cleaning is not laundry operation
+        assertTrue(candidate("KMG-0159").isEmpty()) // Cafe24 is not a cafe
+        assertTrue(candidate("SMG-0694").isEmpty()) // worker listing is not a restaurant operator
+    }
     @Test fun sourceReviewAndCalendarFingerprint(){
         val c=duties();assertEquals(122,c.entries.size)
         assertEquals(118,c.entries.count{it.type=="법정 의무·행정절차 검토"})

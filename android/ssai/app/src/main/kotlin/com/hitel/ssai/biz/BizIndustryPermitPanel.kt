@@ -2,6 +2,7 @@ package com.hitel.ssai.biz
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import com.hitel.ssai.*
 import java.time.LocalDate
 import java.time.ZoneId
@@ -19,6 +20,31 @@ import java.time.ZoneId
     var notice by remember(profile.id){mutableStateOf("")}
     Section("실제 영업별 인허가 검토")
     Hint("등록 업종: "+profile.industry+". 영업 방식에 따라 복수 인허가가 필요할 수 있으며, 현재 "+BizIndustryPermit.rules.size+"개 조사 유형만 제공합니다. 이름만으로 법적 의무를 확정하지 않습니다.")
+    val context=LocalContext.current
+    val catalog=remember{runCatching{BizIndustryCatalog.read(context)}.getOrNull()}
+    if(catalog!=null){
+        val reviews=remember(catalog){BizIndustryPermitMapping.reviews(catalog)}
+        val mapped=reviews.count{it.candidates.isNotEmpty()}
+        Hint("개별 조사 현황: 공식 민원 후보 연결 "+mapped+"개 / 선택 가능 "+reviews.count{it.entry.selectable}+"개. 아직 조사 중이며 인허가 전수 완료가 아닙니다.")
+        val actual=BizIndustryRules.actual(catalog,ops)
+        if(actual.isEmpty())Hint("사업장 실제 업종을 먼저 선택하면 업종별 후보를 표시합니다.")
+        actual.map(BizIndustryPermitMapping::review).forEach{item->
+            CardBlock{
+                Label(item.entry.name+" · "+item.entry.platform,15f,700)
+                Hint(item.status)
+                if(item.candidates.isEmpty())Hint("공식 민원 연결 미확인. 인허가 불필요라는 의미가 아닙니다.")
+                item.candidates.forEach{candidate->
+                    val rule=BizIndustryPermit.rule(candidate.ruleId)
+                    if(rule!=null){
+                        Label(rule.title,14f,600);Hint(candidate.condition)
+                        Secondary("공식 조사 근거"){runCatching{uri.openUri(candidate.source)}.onFailure{notice="공식 근거 열기 실패"}}
+                        Secondary("해당 민원 자료 준비"){selected=rule}
+                    }
+                }
+            }
+        }
+    }else Hint("개별 업종 자료를 불러오지 못했습니다.")
+    Section("공통 인허가 민원 전체 목록")
     Input("영업 유형·민원명 검색",filter,{filter=it.take(80)})
     BizIndustryPermit.rules.filter{filter.isBlank()||(it.title+" "+it.activity).contains(filter,true)}.forEach{r->
         val saved=ops.permitChecks.orEmpty()[r.id]
