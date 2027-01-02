@@ -107,10 +107,24 @@ import java.time.ZoneId
             }
             Hint("앱에서 인증정보를 받거나 제출·결제·접수를 대신하지 않습니다.")
             Secondary(if(r.officialUrl==null)"공식 민원 안내 열기" else "공식 기관 안내·서식 열기"){runCatching{uri.openUri(r.url)}.onFailure{notice="공식 안내 열기 실패"}}
-            Hint("사업자의 실제 활동");BizIndustryPermit.activityStates.forEach{s->Pill(s,check.activity==s){check=check.copy(activity=s,checks=if(s=="실제 영업 해당")check.checks else emptyMap())}}
+            Hint("사업자의 실제 활동");BizIndustryPermit.activityStates.forEach{s->Pill(s,check.activity==s){check=check.copy(activity=s,checks=if(s=="실제 영업 해당")check.checks else emptyMap(),documentChecks=if(s=="실제 영업 해당")check.documentChecks else null)}}
             if(check.activity=="실제 영업 해당")r.fields.forEach{f->
                 Label(f,14f,600)
                 BizIndustryPermit.fieldStates.forEach{s->Pill(s,(check.checks[f]?:"미확인")==s){check=check.copy(checks=check.checks+(f to s))}}
+            }
+            if(check.activity=="실제 영업 해당"){
+                val guide=BizPermitDocuments.guide(r.id)
+                Section("공식 첨부자료 확인")
+                if(guide==null)Hint("개별 공식 첨부자료 목록은 추가 조사 필요. 해당 민원의 최신 제출서류에서 확인하십시오.")
+                else{
+                    Hint(guide.note+" · 조사 "+guide.asOf)
+                    Secondary("공식 구비자료 안내"){runCatching{uri.openUri(guide.source)}.onFailure{notice="공식 구비자료 열기 실패"}}
+                    guide.documents.forEach{d->
+                        Label(d.title,14f,600);Hint(d.label+" · "+d.condition)
+                        d.states.forEach{s->Pill(s,(check.documentChecks.orEmpty()[d.id]?:"미확인")==s){check=check.copy(documentChecks=check.documentChecks.orEmpty()+(d.id to s))}}
+                    }
+                    Hint("공동이용은 실제 기관 동의 및 확인이 된 경우만 선택하십시오. 준비 확인은 접수 완료가 아닙니다.")
+                }
             }
             Input("확인 근거·조건·예외 메모",check.notes,{check=check.copy(notes=it.take(300))},multi=true)
             Primary("확인한 자료 저장"){confirm=true}

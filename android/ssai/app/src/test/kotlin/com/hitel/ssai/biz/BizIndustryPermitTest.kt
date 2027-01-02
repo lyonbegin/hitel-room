@@ -13,7 +13,7 @@ class BizIndustryPermitTest{
         val saved=BizIndustryPermit.update(BizBusinessOps(),r.id,c,true)
         BizOperations.validate(saved)
         assertTrue(BizIndustryPermit.draft(r,c).contains("자동 접수 없음"))
-        assertEquals("자료 항목 대조 기록",BizIndustryPermit.status(r,c.copy(checks=r.fields.associateWith{"자료 확인"})))
+        assertEquals("자료 항목 대조 기록",BizIndustryPermit.status(r,c.copy(checks=r.fields.associateWith{"자료 확인"},documentChecks=BizPermitDocuments.guide(r.id)!!.documents.associate{it.id to "자료 확인"})))
         assertTrue(runCatching{BizIndustryPermit.update(saved,"food",c,true)}.isFailure)
         assertTrue(runCatching{BizIndustryPermit.update(saved,r.id,c,false)}.isFailure)
         val e=BizIndustryPermit.event(r,"2027-02-01","관할 확인",true)

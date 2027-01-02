@@ -8,7 +8,7 @@ internal data class BizScopedPermitCheck(val industryId:String,val ruleId:String
 internal object BizScopedPermit {
     fun key(industryId:String,ruleId:String)=industryId+"|"+ruleId
     private fun candidate(industryId:String,ruleId:String)=requireNotNull(BizIndustryPermitMapping.candidate(industryId,ruleId))
-    private fun sourceHash(industryId:String,ruleId:String)=BizCollection.hash(listOf(candidate(industryId,ruleId),requireNotNull(BizIndustryPermit.rule(ruleId)),BizPermitRoutes.options(ruleId)))
+    private fun sourceHash(industryId:String,ruleId:String)=BizCollection.hash(listOf(candidate(industryId,ruleId),requireNotNull(BizIndustryPermit.rule(ruleId)),BizPermitRoutes.options(ruleId),BizPermitDocuments.guide(ruleId)))
     private fun profileHash(profile:BizBusiness)=BizSectorDutyReview.profileHash(profile)
     fun validate(key:String,c:BizScopedPermitCheck){
         require(key==this.key(c.industryId,c.ruleId)&&BizIndustryRules.validId(c.industryId))
@@ -26,6 +26,7 @@ internal object BizScopedPermit {
         require(confirmed)
         val ops=profile.ops?:BizBusinessOps()
         require(industryId in ops.industrySourceIds.orEmpty()){"현재 사업장의 선택 업종을 확인하십시오."}
+        BizIndustryPermit.validateNew(ruleId,check)
         val k=key(industryId,ruleId)
         val c=BizScopedPermitCheck(industryId,ruleId,check,sourceHash(industryId,ruleId),profileHash(profile))
         validate(k,c)

@@ -8,7 +8,7 @@ internal data class BizIndustryPermitRule(val id:String,val title:String,val act
     val url get()=officialUrl?:"https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD="+serviceCode
 }
 internal data class BizIndustryPermitCheck(val activity:String="미확인",val checks:Map<String,String> = emptyMap(),
-    val checkedOn:String="",val notes:String="")
+    val checkedOn:String="",val notes:String="",val documentChecks:Map<String,String>?=null)
 internal object BizIndustryPermit{
     val activityStates=listOf("미확인","실제 영업 해당","해당 없음 확인")
     val fieldStates=listOf("미확인","자료 확인","해당 없음 확인","기관 공동이용 확인")
@@ -168,7 +168,7 @@ internal object BizIndustryPermit{
         BizIndustryPermitRule("crowd-broker","온라인소액투자중개업 등록","온라인을 통한 증권 모집·매출의 법정 소액투자중개","금융위원회","11601000069","B078",
             listOf("증권형 중개 실제 영업 여부","법인·자기자본 및 인력·전산설비 요건","사업계획 및 투자자 보호체계","금융투자업규정 별지 제3호의4 및 첨부자료"),"금융위 등록 안내 및 방문 접수 확인. 기부·후원·보상형 프로젝트나 자문 용역과 구별.",authorizationKind="영업"),
         BizIndustryPermitRule("art-service","미술서비스업 신고","미술진흥법상 신고 대상 미술서비스업","사업장 소재지 시·군·구","","B078",
-            listOf("미술품 판매·대여·전시 등 실제 법정 사업 유형","공공기관 운영 등 적용 제외 조건","상호·대표자·영업장 소재지 및 업종","임차 등 사업장 사용권 및 해당 첨부자료"),"2026년 7월 26일 시행 신고 규정과 관할을 확인. 일반 전시장 설치·디자인·작가 개인 활동과 구별. 온라인 접수 미확인.","https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1034129883",authorizationKind="영업"),
+            listOf("미술품 판매·대여·전시 등 실제 법정 사업 유형","공공기관 운영 등 적용 제외 조건","상호·대표자·영업장 소재지 및 업종","임차 등 사업장 사용권 및 해당 첨부자료"),"2026년 7월 26일 시행 신고 규정과 관할을 확인. 일반 전시장 설치·디자인·작가 개인 활동과 구별. 강남구 방문 안내 확인; 관할별 온라인 접수 미확인.","https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1034129883",authorizationKind="영업"),
         BizIndustryPermitRule("van-business","신용카드 등 부가통신업 등록","신용카드 거래 승인·중계 등 법정 부가통신업","금융위원회·금융감독원","","B078",
             listOf("실제 거래 승인·중계 수행 여부","법인·자본금 기준 및 소규모 예외 조건","전산시설·업무계획·보안요건","등록신청서 및 해당 첨부자료"),"여신전문금융업법 제27조의2 및 시행령 확인. 단순 단말기 임대·설치와 구별. 접수 방식 관할 확인.","https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20251001&lsiSeq=277267&urlMode=lsInfoP",authorizationKind="영업"),
         BizIndustryPermitRule("card-terminal","신용카드 단말기 등록","법정 신용카드 단말기의 모델 등록","등록 위탁기관·여신금융협회","","B078",
@@ -183,17 +183,28 @@ internal object BizIndustryPermit{
         val r=requireNotNull(rule(id))
         require(c.activity in activityStates&&BizCommon.validDate(c.checkedOn)&&c.notes.length<=300)
         require(c.checks.keys.all{it in r.fields}&&c.checks.values.all{it in fieldStates})
-        require(c.activity=="실제 영업 해당"||c.checks.isEmpty()){"해당 영업인지 먼저 확인하십시오."}
+        val docs=BizPermitDocuments.guide(id)?.documents.orEmpty().associateBy{it.id}
+        require(c.documentChecks.orEmpty().size<=100)
+        require(c.documentChecks.orEmpty().all{(key,state)->key.matches(Regex("[a-zA-Z0-9_-]{1,50}"))&&state in fieldStates&&(docs[key]?.states?.contains(state)?:true)})
+        require(c.activity=="실제 영업 해당"||(c.checks.isEmpty()&&c.documentChecks.orEmpty().isEmpty())){"해당 영업인지 먼저 확인하십시오."}
         require(c.activity!="해당 없음 확인"||c.notes.isNotBlank()){"해당 없음 확인 근거를 기록하십시오."}
     }
+    fun validateNew(id:String,c:BizIndustryPermitCheck){
+        validate(id,c)
+        val keys=BizPermitDocuments.guide(id)?.documents.orEmpty().map{it.id}.toSet()
+        require(c.documentChecks.orEmpty().keys.all{it in keys}){"현재 공식 첨부자료 목록과 일치하지 않습니다."}
+    }
     fun update(ops:BizBusinessOps,id:String,c:BizIndustryPermitCheck,confirmed:Boolean):BizBusinessOps{
-        require(confirmed);validate(id,c)
+        require(confirmed);validateNew(id,c)
         return ops.copy(permitChecks=ops.permitChecks.orEmpty()+(id to c))
     }
     fun status(r:BizIndustryPermitRule,c:BizIndustryPermitCheck?):String{
         if(c==null||c.activity=="미확인")return "활동 확인 필요"
         if(c.activity=="해당 없음 확인")return "사용자 해당 없음 확인"
-        return if(r.fields.all{c.checks[it] in fieldStates.drop(1)})"자료 항목 대조 기록" else "추가 자료 확인 필요"
+        val guide=BizPermitDocuments.guide(r.id)
+        if(guide==null)return "공식 구비자료 세부 확인 필요"
+        val docs=guide.documents
+        return if(r.fields.all{c.checks[it] in fieldStates.drop(1)}&&docs.all{c.documentChecks.orEmpty()[it.id] in it.states.drop(1)})"자료 항목 대조 기록" else "추가 자료 확인 필요"
     }
     fun draft(r:BizIndustryPermitRule,c:BizIndustryPermitCheck):String{
         validate(r.id,c);require(c.activity=="실제 영업 해당")
@@ -205,6 +216,13 @@ internal object BizIndustryPermit{
             appendLine("공식 경로: "+r.url)
             appendLine(BizPermitRoutes.summary(r.id))
             r.fields.forEach{appendLine(it+": "+(c.checks[it]?:"미확인"))}
+            val guide=BizPermitDocuments.guide(r.id)
+            if(guide==null)appendLine("개별 공식 첨부자료 목록: 추가 조사 필요")
+            else{
+                appendLine("공식 첨부자료 공개 근거: "+guide.source+" / "+guide.asOf)
+                appendLine(guide.note)
+                guide.documents.forEach{d->appendLine(d.label+" / "+d.title+" ("+d.condition+"): "+(c.documentChecks.orEmpty()[d.id]?:"미확인"))}
+            }
             appendLine("사용자 확인 메모: "+c.notes)
             appendLine("실제 의무·공동이용·구비서류 및 신청 가능 여부는 공식 기관에서 재확인하십시오. 자동 접수 없음.")
         }
