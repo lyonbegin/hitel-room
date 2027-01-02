@@ -350,7 +350,7 @@ import kotlinx.coroutines.launch
     }
     Column(Modifier.bringIntoViewRequester(portalRequester)){
         BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
-        BizPortalPanel(task,!busy)
+        BizPortalPanel(task,!busy,profiles.firstOrNull{it.id==businessRef})
     }
     BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     Section("확인해야 할 조건")

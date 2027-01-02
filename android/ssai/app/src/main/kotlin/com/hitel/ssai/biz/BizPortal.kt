@@ -48,6 +48,22 @@ internal object BizPortals {
         "B113","B120","B150"->"registration"
         else->"submission"
     }
+    /** Use only known official host boundaries, never unverified redirects or a task's free text. */
+    private val providerHosts=linkedMapOf(
+        "hometax.go.kr" to "홈택스","nts.go.kr" to "홈택스","gov.kr" to "정부24",
+        "4insure.or.kr" to "4대사회보험","edi.nhis.or.kr" to "건강보험 EDI",
+        "iros.go.kr" to "인터넷등기소","ecfs.scourt.go.kr" to "전자소송","ekt.scourt.go.kr" to "전자공탁",
+        "work24.go.kr" to "고용24","labor.moel.go.kr" to "노동포털","total.comwel.or.kr" to "고용·산재보험 토탈서비스",
+        "nlrc.go.kr" to "노동위원회","eum.go.kr" to "토지이음","portal.kosha.or.kr" to "산업안전포털",
+        "smes.go.kr" to "벤처확인시스템","rnd.or.kr" to "기업부설연구소","hikorea.go.kr" to "하이코리아",
+        "new.smartplace.naver.com" to "네이버 스마트플레이스","ads.naver.com" to "네이버 광고주센터"
+    )
+    fun provider(route:BizPortalRoute):BizProviderGuide?{
+        if(!BizReferences.safeUrl(route.url))return null
+        val host=runCatching{java.net.URI(route.url).host.lowercase(java.util.Locale.ROOT)}.getOrNull()?:return null
+        val name=providerHosts.entries.firstOrNull{host==it.key||host.endsWith("."+it.key)}?.value?:return null
+        return BizProviderAuth.guides.singleOrNull{it.name==name}
+    }
     fun route(id:String):BizPortalRoute?=rawRoute(id)?.copy(mode=mode(id))
     private fun rawRoute(id:String):BizPortalRoute?=when{
         id in taxIds->taxRoute(id)
@@ -76,13 +92,29 @@ internal object BizPortals {
         else->null
     }
 }
-@Composable internal fun BizPortalPanel(task:BizTask,enabled:Boolean){
+@Composable internal fun BizPortalPanel(task:BizTask,enabled:Boolean,profile:BizBusiness?=null){
     val route=BizPortals.route(task.id)?:return
     val uri=LocalUriHandler.current
     var confirm by remember(task.id){mutableStateOf(false)}
     var error by remember(task.id){mutableStateOf("")}
+    var authConfirm by remember(task.id){mutableStateOf(false)}
     Section("공식 처리 사이트")
-    Hint(route.instruction)
+    Hint(route.actionLabel+" · "+route.instruction)
+    BizPortals.provider(route)?.let{guide->
+        CardBlock{
+            Label(guide.name+" 이용 안내",14f,700)
+            Hint(guide.auth)
+            Hint("등록 방법: "+guide.registration)
+            Hint("조회 위치: "+guide.location)
+            val check=profile?.ops?.providerAccess.orEmpty()[guide.name]
+            if(profile!=null)Hint("이 사업장의 사용자 확인 기록: "+BizProviderAccess.summary(check,java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"))))
+            Hint(if(guide.publicLookup)"공개 조회는 사업자 인증이나 소유권 확인이 아닙니다." else "공식 화면에서 현재 회원 유형·권한·지원 인증을 직접 확인하십시오. 인증정보는 비즈에 입력하지 않습니다.")
+            Secondary(if(guide.publicLookup)"공개 조회 시작" else "기관 로그인·인증 안내 열기",enabled){authConfirm=true}
+            if(authConfirm)Confirm("공식 기관 페이지 이동","공식 외부 화면을 엽니다. 로그인 및 인증은 사용자가 직접 진행하며 자료와 인증정보를 자동 전송하지 않습니다.",{authConfirm=false}){
+                runCatching{uri.openUri(guide.url)}.onFailure{error="기관 안내를 열지 못했습니다."}
+            }
+        }
+    }
     if(route.guideUrl.isNotBlank()&&BizReferences.safeUrl(route.guideUrl)){
         Secondary("공식 업무 안내 보기",enabled){runCatching{uri.openUri(route.guideUrl)}.onFailure{error="안내 페이지를 열지 못했습니다."}}
     }
