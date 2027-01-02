@@ -42,20 +42,26 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     var glow by remember{mutableStateOf(false)};var came by remember{mutableStateOf("")}
     val prize=vm.picking?.takeIf{it.key!=vm.later};val party=!open&&(prize!=null||vm.flying!=null||glow)
     val tall=(LocalConfiguration.current.screenHeightDp*.42f).dp
+    // 교재로 푸는 동안에는 위쪽에 마을이 작게 붙어 있다. 재료가 날아오는 동안만 커진다
+    val near=!open&&!party&&vm.lessonBook!=null&&WindowInsets.ime.getBottom(LocalDensity.current)==0&&Town.book.villages.any{it.id==course&&it.share.isEmpty()}
+    val got=Raw.last?.takeIf{it.village==course};var grown by remember{mutableStateOf(false)}
+    LaunchedEffect(got){if(got!=null&&System.currentTimeMillis()-got.at<3000){grown=true;delay(4200)};grown=false}
+    val strip by androidx.compose.animation.core.animateDpAsState(if(!near)0.dp else if(grown)STRIP else 92.dp,tween(420,easing=FastOutSlowInEasing),label="strip")
     BackHandler(party&&vm.flying==null&&prize!=null){vm.later=prize?.key.orEmpty()}
     BackHandler(open){Village.back{if(!it)vm.villageOpen=false}}
     LaunchedEffect(course,open,Village.ready,top){Village.look(course);Village.frame(if(open)"full" else "mini",top.value.toInt()+if(open)56 else 0)}
     Box(Modifier.fillMaxSize().onGloballyPositioned{at.root=it.positionInRoot()}.testTag("lesson")){
         Box(Modifier.fillMaxSize().background(Color.White))
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(open||party)Modifier.alpha(0f).clearAndSetSemantics{} else Modifier),horizontalAlignment=Alignment.CenterHorizontally){Column(Modifier.widthIn(max=620.dp).fillMaxWidth()){CompositionLocalProvider(LocalNight provides (row.guide?.let(::faceOf)?:3),LocalPen provides moText){Talk(vm,row,d)}}}
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(open||party)Modifier.alpha(0f).clearAndSetSemantics{} else Modifier),horizontalAlignment=Alignment.CenterHorizontally){Column(Modifier.widthIn(max=620.dp).fillMaxWidth()){CompositionLocalProvider(LocalNight provides (row.guide?.let(::faceOf)?:3),LocalPen provides moText){Talk(vm,row,d,strip)}}}
         // 마을은 몬을 고르고 보낼 때 교재 자리에 나타난다. 크게 볼 때는 같은 마을이 화면을 채운다
-        if(open||party)Box(if(open)Modifier.fillMaxSize() else Modifier.align(Alignment.TopCenter).padding(top=top).widthIn(max=620.dp).fillMaxWidth().height(tall).onGloballyPositioned{at.nest=it.positionInRoot()+Offset(it.size.width/2f,it.size.height/2f)}){
+        if(open||party||near)Box(if(open)Modifier.fillMaxSize() else if(near)Modifier.align(Alignment.TopCenter).padding(top=top+48.dp).widthIn(max=620.dp).fillMaxWidth().height(strip).clipToBounds() else Modifier.align(Alignment.TopCenter).padding(top=top).widthIn(max=620.dp).fillMaxWidth().height(tall).onGloballyPositioned{at.nest=it.positionInRoot()+Offset(it.size.width/2f,it.size.height/2f)}){
             key(Village.turn){
-                AndroidView(factory={Village.view(it)},modifier=Modifier.fillMaxSize().testTag("village"))
+                AndroidView(factory={Village.view(it)},modifier=(if(near)Modifier.fillMaxWidth().requiredHeight(STRIP) else Modifier.fillMaxSize()).testTag("village"))
                 DisposableEffect(Unit){Village.show();onDispose{Village.hide()}}
             }
             // 가장자리를 배경 색으로 녹여 네모난 창처럼 보이지 않게 한다
-            if(!open){val edge=Color.White;Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to edge,.2f to Color.Transparent,.8f to Color.Transparent,1f to edge)));Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to edge,.12f to Color.Transparent,.88f to Color.Transparent,1f to edge)).testTag("party"))}
+            if(near)StripTop(course,got.takeIf{grown}){vm.villageOpen=true}
+            else if(!open){val edge=Color.White;Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to edge,.2f to Color.Transparent,.8f to Color.Transparent,1f to edge)));Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to edge,.12f to Color.Transparent,.88f to Color.Transparent,1f to edge)).testTag("party"))}
         }
         if(open)Column(Modifier.fillMaxSize().safeDrawingPadding()){
             Row(Modifier.fillMaxWidth().padding(start=12.dp,end=12.dp,top=6.dp),verticalAlignment=Alignment.Top){Box(Modifier.padding(top=1.dp)){Switch9(row.guide?.let(::faceOf)?:3,true){vm.villageOpen=false}};Spacer(Modifier.weight(1f))
@@ -84,7 +90,21 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
     MonPic(f.kind,Modifier.offset{IntOffset((p.x-half).roundToInt(),(p.y-half).roundToInt())}.size(size).scale(1f-.72f*k).rotate((k*14)-7).testTag("flying"))
 }
 
-@Composable private fun ColumnScope.Talk(vm:TutorModel,row:Enrollment,d:Day){
+private val STRIP=200.dp
+/** 작은 마을 위의 표시: 날씨와 방금 생긴 재료. 누르면 마을이 열린다 */
+@Composable private fun BoxScope.StripTop(course:String,got:Landed?,open:()->Unit){
+    val sky=Weather.skies[course]
+    Box(Modifier.matchParentSize().clickable(onClick=open).testTag("strip").semantics{contentDescription="마을 보기"})
+    if(sky!=null&&sky.total>0)Row(Modifier.align(Alignment.TopStart).padding(8.dp).clip(barShape).background(Color(0xF2FFFFFF)).padding(start=7.dp,end=12.dp).heightIn(min=30.dp).testTag("sky"),verticalAlignment=Alignment.CenterVertically){
+        if(sky.clouds.isNotEmpty())CloudPic(sky.worst,Modifier.size(34.dp,23.dp)) else SunPic(Modifier.size(22.dp))
+        Mo(if(sky.left<1)"내일 아침 7시까지 맑음" else if(sky.clouds.isEmpty())"맑음" else if(sky.worst>=4)"비 ${sky.clouds.size}곳, 번개" else "비 ${sky.clouds.size}곳",14,moText,Modifier.padding(start=5.dp),bold=true,lines=1)
+    }
+    androidx.compose.animation.AnimatedVisibility(got!=null,Modifier.align(Alignment.TopEnd).padding(8.dp),enter=androidx.compose.animation.scaleIn(spring(dampingRatio=.55f,stiffness=320f))+androidx.compose.animation.fadeIn(),exit=androidx.compose.animation.fadeOut()){
+        val g=remember{mutableStateOf(got)};if(got!=null)g.value=got
+        g.value?.let{Row(Modifier.clip(barShape).background(Color(0xFF2E7D58)).padding(horizontal=14.dp,vertical=4.dp).testTag("raw").semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite},verticalAlignment=Alignment.CenterVertically){Mo("${it.good} +${it.n}",20,Color.White,bold=true,lines=1)}}
+    }
+}
+@Composable private fun ColumnScope.Talk(vm:TutorModel,row:Enrollment,d:Day,strip:Dp){
     val s=vm.session;val r=vm.reader;val quiz=r.solving;val offer=vm.picking
     var panel by remember{mutableStateOf("")}
     val list=rememberLazyListState((s.turns.size-1).coerceAtLeast(0));val keys=LocalSoftwareKeyboardController.current;val focus=LocalFocusManager.current
@@ -112,7 +132,7 @@ private class Places{var root by mutableStateOf(Offset.Zero);var nest by mutable
         }
         BatterySpot();MenuThin(vm)
     }
-    SkyLine(row.course.id){keys?.hide();focus.clearFocus();vm.villageOpen=true}
+    if(strip>0.dp)Spacer(Modifier.height(strip)) else SkyLine(row.course.id){keys?.hide();focus.clearFocus();vm.villageOpen=true}
     Box(Modifier.weight(1f).fillMaxWidth()){
     LazyColumn(Modifier.fillMaxSize().testTag("talk"),list,contentPadding=PaddingValues(start=18.dp,end=18.dp,top=10.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
         if(lead==null&&vm.lessonBook!=null)item(key="book"){Row(Modifier.fillMaxWidth().clip(sheet).background(Color(0xFFFFFCF3)).border(1.dp,Color(0xFFE6E0CF),sheet).clickable{book()}.testTag("open-book").padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Mo("교재 보기",17,moText,Modifier.weight(1f),bold=true);Wide()}}

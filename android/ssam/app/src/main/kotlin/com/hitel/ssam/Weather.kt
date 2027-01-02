@@ -121,4 +121,4 @@ private fun span9(m:Int)=when{m<60->"${m}분";m%60==0->"${m/60}시간";else->"${
         }
     }
 }
-@Composable private fun SunPic(modifier:Modifier)=androidx.compose.foundation.Canvas(modifier){val r=size.minDimension/2;drawCircle(Color(0xFFF7B733),r*.5f);for(i in 0 until 8){val a=i*PI.toFloat()/4;val d=androidx.compose.ui.geometry.Offset(cos(a),sin(a));drawLine(Color(0xFFF7B733),center+d*(r*.68f),center+d*(r*.95f),r*.16f,StrokeCap.Round)}}
+@Composable internal fun SunPic(modifier:Modifier)=androidx.compose.foundation.Canvas(modifier){val r=size.minDimension/2;drawCircle(Color(0xFFF7B733),r*.5f);for(i in 0 until 8){val a=i*PI.toFloat()/4;val d=androidx.compose.ui.geometry.Offset(cos(a),sin(a));drawLine(Color(0xFFF7B733),center+d*(r*.68f),center+d*(r*.95f),r*.16f,StrokeCap.Round)}}

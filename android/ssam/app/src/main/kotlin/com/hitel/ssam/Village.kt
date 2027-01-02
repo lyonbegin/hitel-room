@@ -147,7 +147,7 @@ object Village {
             while(isActive){
                 if(ready){
                     if(!shown||dark)run("G9.beat()")
-                    if(n%4==0)count();if(n%10==5)sky();if(n++%20==0){spots();wake();news()}
+                    if(n%4==0)count();if(n%10==5)sky();if(n++%20==0){give();spots();wake();news()}
                 }
                 delay(if(shown&&!dark)1000 else 500)
             }
@@ -162,6 +162,12 @@ object Village {
         if(key!=held){held=key;heldAt=now}
         Weather.tick(m,if(now-heldAt<1_800_000)on else "",now)
         if(ready&&world.isEmpty()){val t=Weather.news(force);if(t.isNotEmpty())run("G9.sky($t)")}
+    }
+    /** 수업에서 생긴 재료를 마을에 넣는다. 마을 화면이 아직 없으면 적어 둔 채로 기다린다 */
+    fun give(){
+        if(!ready||world.isNotEmpty())return
+        val l=Raw.queue.take(20);if(l.isEmpty())return
+        run("G9.raw("+json.toJson(l)+")"){raw->runCatching{com.google.gson.JsonParser.parseString(json.fromJson(raw,String::class.java)).asJsonArray.forEach{val o=it.asJsonObject;fun t(k:String)=o[k]?.takeIf{v->v.isJsonPrimitive}?.asString.orEmpty();Raw.landed(t("id"),t("good"),t("name"),t("left").toIntOrNull()?:0)}}.onFailure{android.util.Log.w("SSAM","village raw",it)}}
     }
     private fun spots(){if(world.isEmpty())run("G9.places()"){raw->runCatching{com.google.gson.JsonParser.parseString(json.fromJson(raw,String::class.java)).asJsonObject.entrySet().associate{it.key to it.value.asInt}}.getOrNull()?.let(Weather::places)}}
     private fun news(){for(v in Town.book.villages.filter{it.share==world})run("JSON.stringify(G9.news(${json.toJson(v.share.ifEmpty{v.id})}))"){raw->
@@ -201,7 +207,7 @@ object Village {
         @JavascriptInterface fun load():String=runCatching{file(app).takeIf{it.exists()}?.readText()}.getOrNull().orEmpty()
         @JavascriptInterface fun save(t:String){if(!live||t.length<20||hold||world.isNotEmpty()&&!Team.run)return;synchronized(Village){runCatching{val f=file(app);val n=File(f.path+".new");n.writeText(t);if(!n.renameTo(f)){f.delete();n.renameTo(f)}}.onFailure{android.util.Log.w("SSAM","village save",it)}}}
         @JavascriptInterface fun lost(why:String){if(world.isNotEmpty()){Team.forget(world);return};runCatching{file(app).copyTo(File(app.filesDir,"village/broken.json"),true)};main{problem="저장한 마을을 읽지 못해 몬들을 새 땅에 다시 놓았어요. ($why)"}}
-        @JavascriptInterface fun ready()=main{ready=true;sync();spots();sky(true);if(dev)run("G9.dev(1)");if(want.isNotEmpty())see(want);pose();Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
+        @JavascriptInterface fun ready()=main{ready=true;sync();give();spots();sky(true);if(dev)run("G9.dev(1)");if(want.isNotEmpty())see(want);pose();Team.start();if(!shown||dark)run("G9.hide(1)");wake();pulse()}
         @JavascriptInterface fun halt(why:String)=main{rest=why.ifEmpty{"Gemma가 멈췄어요."}}
         @JavascriptInterface fun hearts()=main{heartSheet=true}
         @JavascriptInterface fun open()=main{vm?.mo="make"}

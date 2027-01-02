@@ -11,7 +11,7 @@ enum class Screen { Home, Classes, Tutor, Together, Missions, Explore, Reader }
 /** 학생이 스스로 멈춘 것이라 화면에 알리지 않는 말 */
 internal val quietIssues=setOf("답변을 중지했어요.","전송이 중단됐어요.")
 class TutorModel(app:Application):AndroidViewModel(app) {
-    init{Cloud.init(app);Town.load(app);Quests.load(app);Weather.load(app)}
+    init{Cloud.init(app);Town.load(app);Quests.load(app);Weather.load(app);Raw.load(app)}
     /** 다른 계정으로 바뀌어 더는 쓰지 않는 화면 자료. 폰에 다시 적지 않는다 */
     var gone=false
     val folder=File(app.filesDir,"photos").apply{mkdirs()}
@@ -354,6 +354,8 @@ class TutorModel(app:Application):AndroidViewModel(app) {
                     }
                 }
                 record(book.copy(classes=classes,sessions=book.sessions.map{if(it.id==s.id)completed else it}))
+                // 쌤의 질문에 한 답만큼 마을에 재료가 생긴다. 마지막 장면의 답은 채점한 뒤에 센다
+                (backend as? GuideTutor)?.heard?.takeIf{quiz!=null&&lesson.isNotEmpty()&&(!it.last||it.kind=="모름"||it.kind=="딴말")}?.let{h->viewModelScope.launch{val near=Raw.near(getApplication<Application>(),h);Raw.earn(s.courseId,lesson+"|"+quiz!!.key,"ask${h.at}",near,Raw.ASK)}}
                 heartPaid(next!=null);if(lesson.isNotEmpty()){
                     val was=book.classes.find{it.course.id==s.courseId}?.days?.find{it.thread==s.id}?.report?.progress?:0
                     // AI가 answer를 빠뜨리고 스스로 끝났다고 적었으면 학생의 마지막 말을 답으로 채점한다

@@ -46,11 +46,14 @@ object LessonGuide {
 /** 이 문제의 수업을 대화의 AI 자리에 끼운다. 첫 장면은 바로, 그 뒤는 단추 또는 Gemma가 고른 갈래로 */
 class GuideTutor(private val app:Context,private val scenes:List<GuideScene>,private val key:String,private val now:Int?,private val said:String):TutorBackend{
     @Volatile private var job:Job?=null
+    /** 학생의 답이 어느 갈래였는지. 마을에 생길 재료의 양을 정할 때 쓴다 */
+    @Volatile var heard:Heard?=null;private set
     override fun cancel(){job?.cancel()}
     override fun respond(query:Request,emit:(String)->Unit):Output{
         val n=now?:return LessonGuide.open(scenes,key)
         val s=scenes[n.coerceIn(scenes.indices)]
         val hit=LessonGuide.pressed(s,said)
+        if(hit>=0)heard=Heard(n,n==scenes.lastIndex,s.ways[hit].kind,s,said)
         if(hit>=0)return LessonGuide.move(scenes,key,n,hit,said)
         Gemma.check(app)
         if(Gemma.now()==null&&GemmaEngine.stand==null)throw TutorError("Gemma 모델이 아직 없어요. AI 설정에서 받아 주세요.")
@@ -58,6 +61,7 @@ class GuideTutor(private val app:Context,private val scenes:List<GuideScene>,pri
         val answer=try{runBlocking{job=coroutineContext[Job];GemmaEngine.ask(app,GemmaAsk(rule,LessonGuide.question(s,said),limit=8,heat=.1))}}
             catch(e:GemmaDown){throw TutorError(e.message.orEmpty())}finally{job=null}
         val way=LessonGuide.picked(answer,s)?:return Output(asUi("무슨 뜻인지 한 번만 더 말해 줄래?"),null,hidden="GUIDE $key $n")
+        heard=Heard(n,n==scenes.lastIndex,s.ways[way].kind,s,said)
         return LessonGuide.move(scenes,key,n,way,said)
     }
 }
