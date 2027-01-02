@@ -44,6 +44,7 @@ internal object BizScopedPermit {
             title=(entry.name+" · "+base.title).take(120),permitScopeKey=k,permitScopeFingerprint=BizCollection.hash(c))
     }
     fun eventCurrent(profile:BizBusiness,event:BizScheduleEvent):Boolean{
+        if(!BizScopeReview.eventCurrent(profile,event))return false
         if(event.permitScopeKey==null)return event.permitScopeFingerprint==null
         val record=profile.ops?.scopedPermitChecks.orEmpty()[event.permitScopeKey]?:return false
         return current(profile,record)&&event.permitScopeFingerprint==BizCollection.hash(record)&&record.check.activity=="실제 영업 해당"

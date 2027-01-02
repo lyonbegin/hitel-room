@@ -174,6 +174,7 @@ import java.time.ZoneId
 
             if(e.preparationDays>0)Hint("준비 시작 권장일: "+o.date.minusDays(e.preparationDays.toLong()))
             if(BizOfficialCalendar.isOfficial(e.sourceUrl)||BizObligationCalendar.officialSource(e.sourceUrl)||BizDuty.source(e.sourceUrl)||BizIndustryPermit.source(e.sourceUrl))Secondary("공식 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
+            if(BizScopeReview.source(e)&&BizReferences.safeUrl(e.sourceUrl))Secondary("업무범위 확인 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
             if(e.id.startsWith("sector-")&&sector?.entries?.any{it.source==e.sourceUrl}==true&&BizReferences.safeUrl(e.sourceUrl))Secondary("조사 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
             val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId
             val case=records.firstOrNull{it.id==linkedId&&it.businessRef==profile.id}
@@ -182,7 +183,7 @@ import java.time.ZoneId
             if(!o.caseDeadline){
                 Secondary(if(o.completed)"내부 완료 취소" else "내부 업무 완료 표시"){put(BizOperations.complete(e,o.date,!o.completed))}
                 if(e.id.startsWith("grant-"))Hint("지원사업 메뉴에서 공고 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith("provider-review-"))Hint("기관 연결 메뉴에서 재확인 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith(BizDutyPlan.prefix))Hint("법정 의무 메뉴에서 자동 준비 알림을 갱신하십시오. 실제 신고기한과는 별도입니다.") else {
-                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank()||BizCalendarIntake.isDatasetEvent(e))e.copy(source="사용자 수정 일정",sourceUrl="",datasetFingerprint=null,sectorFingerprint=null,permitScopeKey=null,permitScopeFingerprint=null) else e}
+                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank()||BizCalendarIntake.isDatasetEvent(e))e.copy(source="사용자 수정 일정",sourceUrl="",datasetFingerprint=null,sectorFingerprint=null,permitScopeKey=null,permitScopeFingerprint=null,scopeReviewId=null,scopeReviewFingerprint=null) else e}
                     Secondary("일정 삭제"){remove=e}
                 }
             }else Hint("업무 화면에서 기존 기한을 관리하십시오.")

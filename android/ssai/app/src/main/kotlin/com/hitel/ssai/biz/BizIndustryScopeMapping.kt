@@ -55,6 +55,7 @@ internal object BizIndustryScopeMapping{
         val detail=BizScopeDetailMapping.detail(entry.id)?:return base
         return base.copy(note=detail.question+" / 공통 검토: "+base.note,source=detail.evidence)
     }
+    fun base(id:String)=records[id]
     fun baseSource(id:String)=records[id]?.source
     fun ids()=records.keys
 }

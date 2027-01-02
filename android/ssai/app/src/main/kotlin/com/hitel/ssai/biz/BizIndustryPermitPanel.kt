@@ -46,6 +46,7 @@ import java.time.ZoneId
                         Secondary("국세청 사업자등록·인허가 서류 안내"){runCatching{uri.openUri("https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7778&mi=2444")}.onFailure{notice="국세청 안내 열기 실패"}}
                     }
                     Hint("개별 인허가가 불필요하다는 판정은 아닙니다. 실제 사업 범위 및 관할의 추가 확인이 필요합니다.")
+                    if(BizScopeReview.eligible(item.entry.id))key(item.entry.id){BizScopeReviewPanel(profile,item.entry,onSave)}
                 }else if(item.candidates.isEmpty())Hint("공식 민원 연결 미확인. 인허가 불필요라는 의미가 아닙니다.")
                 item.candidates.forEach{candidate->
                     val rule=BizIndustryPermit.rule(candidate.ruleId)

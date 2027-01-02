@@ -21,7 +21,8 @@ internal data class BizScheduleEvent(
     val date:String,val recurrence:String="none",val taskId:String="",val caseId:String="",
     val source:String="사용자 확인",val sourceUrl:String="",val completedDates:List<String> = emptyList(),
     val preparationDays:Int=7,val occurrenceCases:Map<String,String> = emptyMap(),val datasetFingerprint:String?=null,val sectorFingerprint:String?=null,
-    val permitScopeKey:String?=null,val permitScopeFingerprint:String?=null
+    val permitScopeKey:String?=null,val permitScopeFingerprint:String?=null,
+    val scopeReviewId:String?=null,val scopeReviewFingerprint:String?=null
 )
 internal data class BizBusinessOps(
     val identity:BizIdentity=BizIdentity(),val datasets:List<BizDataset> = emptyList(),
@@ -31,7 +32,8 @@ internal data class BizBusinessOps(
     val grantProjects:List<BizGrantProject>?=null,
     val dutyFacts:BizDutyFacts?=null,val permitChecks:Map<String,BizIndustryPermitCheck>?=null,
     val industrySourceIds:List<String>?=null,val sectorReviews:Map<String,BizSectorReview>?=null,
-    val industrySupplements:List<BizSupplementIndustry>?=null,val scopedPermitChecks:Map<String,BizScopedPermitCheck>?=null
+    val industrySupplements:List<BizSupplementIndustry>?=null,val scopedPermitChecks:Map<String,BizScopedPermitCheck>?=null,
+    val scopeReviewRecords:Map<String,BizScopeReviewRecord>?=null
 )
 internal data class BizOccurrence(val event:BizScheduleEvent,val date:LocalDate,val caseDeadline:Boolean=false){
     val completed get()=date.toString() in event.completedDates
@@ -73,6 +75,10 @@ internal object BizOperations {
         require((x.permitScopeKey==null)==(x.permitScopeFingerprint==null))
         require(x.permitScopeKey==null||x.permitScopeKey.length<=100)
         require(x.permitScopeFingerprint==null||x.permitScopeFingerprint.matches(Regex("[0-9a-f]{64}")))
+        require((x.scopeReviewId==null)==(x.scopeReviewFingerprint==null))
+        require(x.scopeReviewId==null||BizIndustryRules.validId(x.scopeReviewId))
+        require(x.scopeReviewFingerprint==null||x.scopeReviewFingerprint.matches(Regex("[0-9a-f]{64}")))
+        require(x.scopeReviewId==null||(x.permitScopeKey==null&&x.taskId.isBlank()&&x.recurrence=="none"&&BizReferences.safeUrl(x.sourceUrl)))
         require(x.completedDates.all{BizCommon.validDate(it)})
         require(x.occurrenceCases.size<=500&&x.occurrenceCases.keys.all{BizCommon.validDate(it)})
     }
@@ -88,6 +94,8 @@ internal object BizOperations {
         ops.permitChecks.orEmpty().forEach{(id,c)->BizIndustryPermit.validate(id,c)}
         require(ops.scopedPermitChecks.orEmpty().size<=899*BizIndustryPermit.rules.size)
         ops.scopedPermitChecks.orEmpty().forEach{(id,c)->BizScopedPermit.validate(id,c)}
+        require(ops.scopeReviewRecords.orEmpty().size<=334)
+        ops.scopeReviewRecords.orEmpty().forEach{(id,r)->BizScopeReview.validate(id,r)}
         require(ops.grantProjects.orEmpty().size<=100&&ops.grantProjects.orEmpty().distinctBy{it.id}.size==ops.grantProjects.orEmpty().size)
         ops.grantProjects.orEmpty().forEach(BizGrant::validate)
         require(ops.providerAccess.orEmpty().size<=BizProviderAuth.guides.size)
