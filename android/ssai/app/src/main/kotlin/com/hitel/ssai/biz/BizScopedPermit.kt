@@ -8,7 +8,7 @@ internal data class BizScopedPermitCheck(val industryId:String,val ruleId:String
 internal object BizScopedPermit {
     fun key(industryId:String,ruleId:String)=industryId+"|"+ruleId
     private fun candidate(industryId:String,ruleId:String)=requireNotNull(BizIndustryPermitMapping.candidate(industryId,ruleId))
-    private fun sourceHash(industryId:String,ruleId:String)=BizCollection.hash(listOf(candidate(industryId,ruleId),requireNotNull(BizIndustryPermit.rule(ruleId))))
+    private fun sourceHash(industryId:String,ruleId:String)=BizCollection.hash(listOf(candidate(industryId,ruleId),requireNotNull(BizIndustryPermit.rule(ruleId)),BizPermitRoutes.options(ruleId)))
     private fun profileHash(profile:BizBusiness)=BizSectorDutyReview.profileHash(profile)
     fun validate(key:String,c:BizScopedPermitCheck){
         require(key==this.key(c.industryId,c.ruleId)&&BizIndustryRules.validId(c.industryId))

@@ -80,7 +80,30 @@ import java.time.ZoneId
                 Secondary("조건 조사 근거"){runCatching{uri.openUri(candidate.source)}.onFailure{notice="근거 열기 실패"}}
             }
             if(scopedRecord!=null&&!scopedCurrent)Hint("기존 개별 기록은 사업장 또는 조사 근거가 변경되어 재확인이 필요합니다.")
-            Hint("공식 기관에서 지원하는 간편인증·공동인증서 등으로 사용자가 직접 로그인합니다. 실제 신청 가능 여부와 제출 직전 화면은 기관에서 확인하십시오. 앱은 인증정보를 받거나 접수하지 않습니다.")
+            Section("신청 경로 및 접수 직전 준비")
+            BizPermitRoutes.options(r.id).forEach{o->
+                Label(o.label,15f,700)
+                Hint(o.evidenceLevel+" · 조사 "+BizPermitRoutes.asOf)
+                Hint("공개 신청방법: "+o.channels.joinToString(" · "))
+                Hint("신청인: "+o.applicant)
+                Hint("공개 처리기간(신청 마감 아님): "+o.processing)
+                Hint("신청서: "+o.form)
+                Hint(o.path)
+                Secondary("공식 공개 안내·서식"){runCatching{uri.openUri(o.source)}.onFailure{notice="공식 안내 열기 실패"}}
+                o.extraSource?.let{url->Secondary("추가 공식 조사 근거"){runCatching{uri.openUri(url)}.onFailure{notice="공식 근거 열기 실패"}}}
+                if(o.onlineListed){
+                    Hint(o.auth)
+                    o.onlineUrl?.takeIf{it!=o.source}?.let{url->
+                        Secondary("기관 전자민원 안내 열기"){runCatching{uri.openUri(url)}.onFailure{notice="기관 경로 열기 실패"}}
+                    }
+                    if(o.auth==BizPermitRoutes.governmentAuth){
+                        Secondary("정부24 인증서 사용 안내"){runCatching{uri.openUri(BizPermitRoutes.govAuth)}.onFailure{notice="인증 안내 열기 실패"}}
+                        Secondary("법인회원 인증 안내"){runCatching{uri.openUri(BizPermitRoutes.govCorporateAuth)}.onFailure{notice="인증 안내 열기 실패"}}
+                    }
+                    Hint("관할·신청 유형·신청인 및 첨부자료를 대조하고 제출 전 중단하십시오. 로그인 이후 작성 화면은 아직 직접 검증하지 않았습니다.")
+                }else Hint(BizPermitRoutes.offline)
+            }
+            Hint("앱에서 인증정보를 받거나 제출·결제·접수를 대신하지 않습니다.")
             Secondary(if(r.officialUrl==null)"공식 민원 안내 열기" else "공식 기관 안내·서식 열기"){runCatching{uri.openUri(r.url)}.onFailure{notice="공식 안내 열기 실패"}}
             Hint("사업자의 실제 활동");BizIndustryPermit.activityStates.forEach{s->Pill(s,check.activity==s){check=check.copy(activity=s,checks=if(s=="실제 영업 해당")check.checks else emptyMap())}}
             if(check.activity=="실제 영업 해당")r.fields.forEach{f->
