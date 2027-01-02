@@ -34,7 +34,7 @@ class BizTaxPortalTest{
     @Test fun routeAuthenticationUsesKnownProvidersNotLookalikes(){
         val ids=(1..163).map{"B%03d".format(java.util.Locale.ROOT,it)}
         val routes=ids.mapNotNull(BizPortals::route)
-        assertEquals(72,routes.size)
+        assertEquals(82,routes.size)
         assertTrue(routes.all{BizPortals.provider(it)!=null})
         assertEquals("홈택스",BizPortals.provider(BizPortals.route("B015")!!)!!.name)
         assertEquals("노동위원회",BizPortals.provider(BizPortals.route("B047")!!)!!.name)
