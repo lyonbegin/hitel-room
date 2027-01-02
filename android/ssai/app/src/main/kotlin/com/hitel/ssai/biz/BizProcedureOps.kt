@@ -8,7 +8,7 @@ import java.time.temporal.ChronoUnit
 internal data class BizProcedureData(val reference:String="",val date:String="",val asOf:String="",val rows:String="",
     val comparison:String="",val evidence:Map<String,String> = emptyMap(),val digest:String="")
 internal object BizProcedureOps{
-    val tools=mapOf("B027" to "tax_return_data","B028" to "document_validate","B030" to "document_validate","B031" to "tax_return_data","B041" to "employment_docs")
+    val tools=mapOf("B027" to "tax_return_data","B028" to "document_validate","B030" to "document_validate","B031" to "tax_return_data","B041" to "employment_docs","B079" to "permit_data","B081" to "permit_data","B085" to "permit_data","B087" to "immigration_data","B088" to "immigration_data","B089" to "immigration_data")
     val tasks=tools.keys
     data class Spec(val title:String,val reference:String,val date:String="",val asOf:String="",val rows:String,val comparison:String="")
     fun spec(id:String)=when(id){
@@ -17,6 +17,12 @@ internal object BizProcedureOps{
         "B030"->Spec("부속서류 제출 준비 대조","대상 신고의 내부 참조","직접 확인한 제출기한","확인 기준일","요구 첨부 항목|첨부 표시명")
         "B031"->Spec("폐업 후속 업무 일정 대조","폐업 대상 내부 표시명","폐업 예정·확인일","확인 기준일","후속 업무|직접 확인한 기한|상태(미완료/완료)")
         "B041"->Spec("취업규칙 변경 조항 대조","비교 대상 규칙 버전",rows="기존 조항 ID|내용",comparison="변경 후 조항 ID|내용")
+        "B079"->Spec("관청 보완 요청·답변 대조","대상 접수의 내부 참조","직접 확인한 보완기한","확인 기준일","보완 항목|답변 내용|첨부 표시명")
+        "B081"->Spec("인허가 갱신 변경·일정 대조","인허가 유형·증서 내부 참조","직접 확인한 기존 유효기간 종료일","확인 기준일","변경 항목|기존|현재")
+        "B085"->Spec("민원 서식 입력 매핑","민원명·직접 확인한 서식 판본",rows="서식 항목명|필수/선택",comparison="서식 항목명|확인한 입력값")
+        "B087"->Spec("체류기간 연장 준비","현재 체류자격·내부 표시명","직접 확인한 체류기간 만료일","확인 기준일","요구 첨부 항목|첨부 표시명")
+        "B088"->Spec("체류자격 변경 준비","직접 확인한 변경 민원",rows="체류자격|현재|변경 희망",comparison="요구 첨부 항목|첨부 표시명")
+        "B089"->Spec("근무처 변경 준비","직접 확인한 변경 민원","변경 예정일","확인 기준일","근무처|기존 내부 표시명|새 내부 표시명",comparison="요구 첨부 항목|첨부 표시명")
         else->error("지원 업무 아님")
     }
     fun supports(t:BizTask,n:String)=tools[t.id]==n&&n in t.allowed_tools
@@ -45,7 +51,56 @@ internal object BizProcedureOps{
         val e=attachments(r,c,d)
         val base=linkedMapOf<String,Any>("task_id" to t.id,"attachment_count" to e.size,"submitted" to false,
             "official_verified" to false,"legal_requirements_verified" to false)
+        fun packet(expected:List<List<String>>):Map<String,Any>{
+            require(expected.map{it[1]}.distinct().size==expected.size){"첨부 중복 연결을 확인하십시오."}
+            require(e.map{it.label}.distinct().size==e.size){"첨부 표시명이 중복됩니다."}
+            val byLabel=e.associateBy{it.label}
+            val matched=expected.mapNotNull{row->byLabel[row[1]]?.let{f->mapOf("item" to row[0],"attachment_id" to f.id,"sha256" to f.sha256,"bytes" to f.size)}}
+            val extra=e.count{f->expected.none{it[1]==f.label}}
+            return mapOf("expected_count" to expected.size,"matched_count" to matched.size,"missing_count" to expected.size-matched.size,
+                "unmapped_count" to extra,"packet_matches" to (expected.size==matched.size&&extra==0),"manifest_digest" to BizCollection.hash(matched),"manifest" to matched)
+        }
+        fun dateDifference():Long{
+            require(BizCommon.validDate(d.date)&&BizCommon.validDate(d.asOf))
+            return ChronoUnit.DAYS.between(LocalDate.parse(d.asOf),LocalDate.parse(d.date))
+        }
         when(t.id){
+            "B079"->{
+                val requests=lines(d.rows,3)
+                base.putAll(packet(requests.map{listOf(it[0],it[2])}))
+                base.putAll(mapOf("response_count" to requests.size,"responses" to requests.map{mapOf("request" to it[0],"response" to it[1])},
+                    "days_until_user_deadline" to dateDifference(),"statutory_deadline_verified" to false,"agency_response_accepted" to false))
+            }
+            "B081"->{
+                val changes=lines(d.rows,3).filter{it[1]!=it[2]}
+                val days=dateDifference()
+                base.putAll(mapOf("changed_count" to changes.size,"changes" to changes.map{mapOf("item" to it[0],"before" to it[1],"after" to it[2])},
+                    "days_until_recorded_expiry" to days,"expiry_passed" to (days<0),"renewed" to false,"statutory_deadline_verified" to false))
+            }
+            "B085"->{
+                val schema=lines(d.rows,2).associate{it[0] to it[1]}
+                require(schema.values.all{it in setOf("필수","선택")}){"필수/선택을 직접 확인해서 표시하십시오."}
+                val values=lines(d.comparison,2).associate{it[0] to it[1]}
+                val missing=schema.filter{it.value=="필수"&&it.key !in values}.keys
+                val unknown=values.keys-schema.keys
+                base.putAll(mapOf("schema_count" to schema.size,"filled_count" to values.keys.count{it in schema},"missing_count" to missing.size,
+                    "unknown_count" to unknown.size,"fields_match" to (missing.isEmpty()&&unknown.isEmpty()),"form_fields" to values.filterKeys{it in schema},
+                    "official_schema_verified" to false,"official_payload_generated" to false))
+            }
+            "B087"->{
+                base.putAll(packet(lines(d.rows,2)))
+                val days=dateDifference()
+                base.putAll(mapOf("days_until_recorded_expiry" to days,"expiry_passed" to (days<0),"extension_approved" to false,"statutory_deadline_verified" to false))
+            }
+            "B088","B089"->{
+                val changes=lines(d.rows,3)
+                val key=if(t.id=="B088")"체류자격" else "근무처"
+                require(changes.any{it[0]==key&&it[1]!=it[2]}){"현재와 변경 희망 내용을 구분하십시오."}
+                base.putAll(packet(lines(d.comparison,2)))
+                base.putAll(mapOf("changed_count" to changes.count{it[1]!=it[2]},"changes" to changes.filter{it[1]!=it[2]}.map{mapOf("item" to it[0],"before" to it[1],"after" to it[2])},
+                    "change_approved" to false,"eligibility_verified" to false))
+                if(t.id=="B089")base["days_until_planned_change"]=dateDifference()
+            }
             "B027"->{
                 val items=lines(d.rows,3).map{row->
                     val source=won(row[1]);val form=won(row[2])
@@ -56,14 +111,8 @@ internal object BizProcedureOps{
             }
             "B028","B030"->{
                 val expected=lines(d.rows,2)
-                require(expected.map{it[1]}.distinct().size==expected.size){"한 파일을 서로 다른 요구 항목으로 중복 연결할 수 없습니다."}
-                require(e.map{it.label}.distinct().size==e.size){"증빙 표시명이 중복됩니다. 구별되는 표시명으로 등록하십시오."}
-                val byLabel=e.associateBy{it.label}
                 if(t.id=="B028")require(expected.count{it[0]=="최종신고서"}==1){"최종신고서 항목 1개를 명시하십시오."}
-                val matched=expected.mapNotNull{row->byLabel[row[1]]?.let{f->mapOf("item" to row[0],"attachment_id" to f.id,"sha256" to f.sha256,"bytes" to f.size)}}
-                val extra=e.count{f->expected.none{it[1]==f.label}}
-                base.putAll(mapOf("expected_count" to expected.size,"matched_count" to matched.size,"missing_count" to expected.size-matched.size,
-                    "unmapped_count" to extra,"packet_matches" to (expected.size==matched.size&&extra==0),"manifest_digest" to BizCollection.hash(matched),"manifest" to matched))
+                base.putAll(packet(expected))
                 if(t.id=="B030"){
                     require(BizCommon.validDate(d.date)&&BizCommon.validDate(d.asOf))
                     val remaining=ChronoUnit.DAYS.between(LocalDate.parse(d.asOf),LocalDate.parse(d.date))
@@ -101,7 +150,7 @@ internal object BizProcedureOps{
     }
     fun current(t:BizTask,r:BizRecord,c:BizContext):Boolean=t.id !in tasks||runCatching{
         val o=confirmed(t,r,c,requireNotNull(r.procedureData))
-        when(t.id){"B027"->o["amounts_match"]==true;"B028","B030"->o["packet_matches"]==true;else->true}
+        when(t.id){"B027"->o["amounts_match"]==true;"B028","B030","B079","B087","B088","B089"->o["packet_matches"]==true;"B085"->o["fields_match"]==true;else->true}
     }.getOrDefault(false)
     fun render(t:BizTask,r:BizRecord,c:BizContext):String{
         val d=requireNotNull(r.procedureData)
@@ -119,16 +168,20 @@ internal object BizProcedureOps{
         val allowed=when(n){
             "tax_return_data"->a.get("tax_kind")?.asString==t.id&&a.get("calculation_ref")?.asString=="none"&&a.getAsJsonArray("record_refs").map{it.asString}==listOf(r.id)
             "document_validate"->ref("document_ref")&&a.get("rule_set_ref")?.asString==BizTools.researchRuleRef
+            "permit_data"->a.get("requirements_ref")?.asString==BizTools.researchRuleRef&&a.getAsJsonArray("record_refs").map{it.asString}==listOf(r.id)&&a.get("permit_kind")?.asString==t.id
+            "immigration_data"->ref("subject_ref")&&a.get("event_kind")?.asString==t.id&&a.get("rule_set_ref")?.asString==BizTools.researchRuleRef
             "employment_docs"->ref("worker_data_ref")&&a.get("document_kind")?.asString==t.id&&a.get("rule_set_ref")?.asString==BizTools.researchRuleRef
             else->false
         }
         if(!supports(t,n)||t.id!=r.taskId||!ref("case_ref")||!allowed)return Triple("blocked","현재 업무·기록 참조만 허용합니다.",null)
         return runCatching{
             if(n=="document_validate")require(r.draft.isNotBlank()&&BizTools.missing(t,r).isEmpty()&&BizCaseInputLinks.stale(r,t,c.profile).isEmpty()){"현재 문서 및 업무 입력 자료를 확인하십시오."}
-            val result=confirmed(t,r,c,requireNotNull(r.procedureData))
+            val stored=requireNotNull(r.procedureData)
+            if(n=="immigration_data"&&!a.getAsJsonArray("evidence_refs").map{it.asString}.let{it.distinct().size==it.size&&it.toSet()==stored.evidence.keys})return Triple("blocked","선택한 증빙 참조가 일치하지 않습니다.",null)
+            val result=confirmed(t,r,c,stored)
             // Only counts/differences; never return sensitive entered lines or raw attachment IDs to the model.
             Triple<String,String,Any?>("needs_review","사용자 확인된 내부 대조 결과입니다. 기관 확인이나 접수 완료가 아닙니다.",
-                result.filterKeys{it !in setOf("manifest","comparisons","followups","added","removed","changed")})
+                result.filterKeys{it !in setOf("manifest","comparisons","followups","added","removed","changed","responses","changes","form_fields")})
         }.getOrElse{Triple("needs_input",it.message?:"현재 대조 자료 확인 필요",null)}
     }
 }

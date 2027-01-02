@@ -121,7 +121,7 @@ def main():
         errors.append("Not every task passed its simulated local preparation sequence")
     if summary["specialized_ad_plans_passed"] != 10:
         errors.append("Not every specialized advertising planning scenario passed")
-    if summary["procedure_reconciliations_passed"] != 5:
+    if summary["procedure_reconciliations_passed"] != 11:
         errors.append("Not every procedure reconciliation passed")
     if summary["registry_reconciliations_passed"] != 7:
         errors.append("Not every registry reconciliation passed")

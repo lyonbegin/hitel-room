@@ -53,6 +53,12 @@ internal fun bizProcedureFixture(t:BizTask,r:BizRecord,e:BizEvidence):BizProcedu
         "B028"->BizProcedureData("가상 신고",rows="최종신고서|"+e.label)
         "B030"->BizProcedureData("가상 접수","2027-01-10","2027-01-02",rows="소명자료|"+e.label)
         "B031"->BizProcedureData("가상 사업장","2027-01-01","2027-01-02",rows="A|2027-01-01|미완료\nB|2027-01-10|미완료\nC|2027-01-01|완료")
+        "B079"->BizProcedureData("가상 접수","2027-01-10","2027-01-02",rows="보완1|가상 수정|"+e.label)
+        "B081"->BizProcedureData("가상 증서","2027-01-10","2027-01-02",rows="주소|기존|신규")
+        "B085"->BizProcedureData("가상 서식",rows="A|필수\nB|선택",comparison="A|값")
+        "B087"->BizProcedureData("가상 자격","2027-01-10","2027-01-02",rows="구비자료|"+e.label)
+        "B088"->BizProcedureData("가상 변경",rows="체류자격|기존|희망",comparison="구비자료|"+e.label)
+        "B089"->BizProcedureData("가상 변경","2027-01-10","2027-01-02",rows="근무처|기존|신규",comparison="구비자료|"+e.label)
         "B041"->BizProcedureData("가상 규칙",rows="A|기존\nB|삭제",comparison="A|변경\nC|추가")
         else->return null
     }.copy(evidence=mapOf(e.id to e.sha256))
@@ -526,6 +532,8 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
             "tax_return_data"->args("tax_kind" to taskId,"calculation_ref" to "none","record_refs" to refs)
             "document_validate"->args("document_ref" to id,"rule_set_ref" to BizTools.researchRuleRef)
             "employment_docs"->args("worker_data_ref" to id,"document_kind" to taskId,"rule_set_ref" to BizTools.researchRuleRef)
+            "permit_data"->args("requirements_ref" to BizTools.researchRuleRef,"record_refs" to refs,"permit_kind" to taskId)
+            "immigration_data"->args("subject_ref" to id,"event_kind" to taskId,"rule_set_ref" to BizTools.researchRuleRef,"evidence_refs" to listOf(e.id))
             else->error(tool)
         }
         val expected:Map<String,Any> = when(taskId){
@@ -533,6 +541,12 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
             "B028"->mapOf("expected_count" to 1,"matched_count" to 1,"missing_count" to 0,"packet_matches" to true)
             "B030"->mapOf("matched_count" to 1,"days_until_user_deadline" to 8L,"statutory_deadline_verified" to false)
             "B031"->mapOf("followup_count" to 3,"open_count" to 2,"overdue_count" to 1,"closure_verified" to false)
+            "B079"->mapOf("response_count" to 1,"matched_count" to 1,"days_until_user_deadline" to 8L,"agency_response_accepted" to false)
+            "B081"->mapOf("changed_count" to 1,"days_until_recorded_expiry" to 8L,"renewed" to false)
+            "B085"->mapOf("schema_count" to 2,"filled_count" to 1,"missing_count" to 0,"fields_match" to true)
+            "B087"->mapOf("matched_count" to 1,"days_until_recorded_expiry" to 8L,"extension_approved" to false)
+            "B088"->mapOf("matched_count" to 1,"changed_count" to 1,"eligibility_verified" to false)
+            "B089"->mapOf("matched_count" to 1,"changed_count" to 1,"days_until_planned_change" to 8L,"change_approved" to false)
             "B041"->mapOf("added_count" to 1,"removed_count" to 1,"changed_count" to 1,"worker_consent_verified" to false)
             else->error(taskId)
         }
@@ -542,6 +556,17 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
         reject(r.copy(procedureData=d.copy(rows="changed")),a)
         reject(r,a,c=context.copy(evidence=emptyList()))
         reject(record,a)
+        if(taskId in setOf("B079","B085","B087","B088","B089")){
+            val different=when(taskId){
+                "B079"->d.copy(rows="보완1|답변|없는 파일")
+                "B085"->d.copy(comparison="B|값")
+                "B087"->d.copy(rows="구비자료|없는 파일")
+                else->d.copy(comparison="구비자료|없는 파일")
+            }
+            val changed=r.copy(procedureData=different.copy(digest=BizProcedureOps.digest(t,r,different)))
+            expect(tool,changed,a,if(taskId=="B085")mapOf("missing_count" to 1,"fields_match" to false)else mapOf("missing_count" to 1,"packet_matches" to false))
+            assertFalse(BizProcedureOps.current(t,changed,context))
+        }
         if(taskId in setOf("B027","B028","B030")){
             val different=d.copy(rows=when(taskId){"B027"->"A|1000|2000";"B028"->"최종신고서|없는 파일";else->"소명자료|없는 파일"})
             val changed=r.copy(procedureData=different.copy(digest=BizProcedureOps.digest(t,r,different)))
