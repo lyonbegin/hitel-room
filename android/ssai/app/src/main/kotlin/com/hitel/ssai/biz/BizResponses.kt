@@ -21,6 +21,7 @@ internal class BizResponses(context:Context){
     private val client=OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS)
         .callTimeout(100,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     suspend fun ask(task:BizTask,record:BizRecord,catalog:BizCatalog,prompt:String,model:String,localContext:BizContext=BizContext(),routes:MutableSet<String>?=null):String=withContext(Dispatchers.IO){
+        require(BizCaseInputLinks.stale(record,task,localContext.profile).isEmpty()){"연결 자료 원본이 변경되었습니다. 업무 값 확인 후 다시 요청하십시오."}
         val adStates=if("campaign_apply" in task.allowed_tools)runCatching{BizDatabase(app).use{db->db.externalActions(record.id).filter{it.businessRef==record.businessRef}.groupingBy{it.status}.eachCount()}}.getOrDefault(emptyMap()) else emptyMap()
         val toolRecord=record.copy(adExecutionStates=adStates,smsStatus=runCatching{BizSmsJournal.read(app,record.id)}.getOrNull(),calendarCommit=runCatching{BizCalendarCommit.read(app,record.id)}.getOrNull())
         val toolContext=localContext.copy(formSpecs=runCatching{BizFormOperations.specs(app,task)}.getOrDefault(emptyList()))

@@ -15,6 +15,7 @@ internal object BizLocalPreparation {
             if(t.id!=r.taskId||r.businessRef==null||r.businessRef!=c.profile?.id)add("현재 사업장 연결")
             if(r.draft.isBlank())add("내부 문서 저장")
             if(BizTools.missing(t,r).isNotEmpty())add("업무 입력 후보 확인")
+            if(BizCaseInputLinks.stale(r,t,c.profile).isNotEmpty())add("업무 입력값의 연결 원본 재확인")
             if(items.isEmpty())add("준비자료 목록 확인")
             else if(BizCollection.missing(items,r,c.profile,c.evidence,c.relatedRecords).isNotEmpty())add("준비자료 수집·미적용 근거 재확인")
         }

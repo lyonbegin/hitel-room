@@ -20,6 +20,7 @@ internal object BizReview {
     }
     fun acknowledge(task:BizTask,record:BizRecord,context:BizContext,now:Long=System.currentTimeMillis()):BizDraftReview {
         require(task.id==record.taskId)
+        require(BizCaseInputLinks.stale(record,task,context.profile).isEmpty()){"연결 자료 원본이 변경되었습니다. 다시 불러오거나 직접 확인하십시오."}
         require(record.draft.isNotBlank()){"검토할 문서를 먼저 작성해 주세요."}
         require(BizTools.missing(task,record).isEmpty()){"준비 자료 후보의 미기재 항목을 먼저 확인해 주세요."}
         require(record.businessRef!=null && record.businessRef==context.profile?.id){"사업장을 먼저 연결해 주세요."}

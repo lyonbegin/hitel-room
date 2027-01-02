@@ -38,6 +38,7 @@ internal object BizCollection {
         items.filterNot{valid(it,record,profile,evidence,records)}
     fun prepare(task:BizTask,record:BizRecord,profile:BizBusiness?,items:List<BizPrepSource>,evidence:List<BizEvidence>,records:List<BizRecord>,formLabels:Map<String,String>,routeKey:String=BizPortalVariants.primary):String{
         require(profile!=null&&profile.id==record.businessRef&&task.id==record.taskId&&items.isNotEmpty())
+        require(BizCaseInputLinks.stale(record,task,profile).isEmpty()){"업무 입력값의 연결 원본을 다시 확인하십시오."}
         require(missing(items,record,profile,evidence,records).isEmpty()){"미확인 또는 변경된 준비자료가 있습니다."}
         require(record.draft.isNotBlank()||record.values.values.any{it.isNotBlank()}||record.formInputs.orEmpty().values.any{it.isNotBlank()}){"입력자료 또는 초안을 먼저 작성하십시오."}
         val route=BizPortalVariants.select(task.id,routeKey)

@@ -117,25 +117,42 @@ import kotlinx.coroutines.withContext
     if(notice.isNotBlank())Hint(notice)
 }
 
-@Composable internal fun BizCaseDataPanel(profile:BizBusiness?,task:BizTask,enabled:Boolean,apply:(String,String)->Unit){
-    val list=profile?.ops?.datasets.orEmpty().filter{it.category==task.domain||it.category=="공통"}
-    if(list.isEmpty())return
+@Composable internal fun BizCaseDataPanel(profile:BizBusiness?,task:BizTask,record:BizRecord,enabled:Boolean,save:(BizRecord)->Boolean){
+    val list=BizCaseInputLinks.eligible(task,profile)
+    if(list.isEmpty()&&record.inputLinks.orEmpty().isEmpty())return
     var chosen by remember(profile?.id,task.id){mutableStateOf("")}
     var row by remember(chosen){mutableIntStateOf(0)}
     var column by remember(chosen){mutableStateOf("")}
-    var field by remember(task.id){mutableStateOf(task.inputs.firstOrNull().orEmpty())}
+    val candidates=task.inputs.filterNot(BizCaseInputLinks::restricted)
+    var field by remember(task.id){mutableStateOf(candidates.firstOrNull().orEmpty())}
     val data=list.firstOrNull{it.id==chosen}
-    var confirm by remember{mutableStateOf(false)}
+    var confirm by remember(record.id,chosen,row,column,field){mutableStateOf(false)}
+    var detach by remember(record.id){mutableStateOf("")}
+    var notice by remember(record.id){mutableStateOf("")}
     Section("사업장 저장자료 불러오기")
-    Hint("필요한 일반 업무 값만 선택하십시오. 주민번호, 직원·고객 개인정보, 계좌번호나 인증정보는 AI 입력란에 복사하지 마십시오.")
-    Row(Modifier.horizontalScroll(rememberScrollState())){list.forEach{d->Pill(d.name,chosen==d.id){if(enabled)chosen=d.id}}}
-    if(data!=null){
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Secondary("이전 행",enabled&&row>0){row--};Hint((row+1).toString()+"/"+data.rows.size);Secondary("다음 행",enabled&&row+1<data.rows.size){row++}}
-        Row(Modifier.horizontalScroll(rememberScrollState())){data.columns.forEach{c->Pill(c,column==c){if(enabled)column=c}}}
-        Row(Modifier.horizontalScroll(rememberScrollState())){task.inputs.forEach{f->Pill(f,field==f){if(enabled)field=f}}}
-        val value=data.rows.getOrNull(row)?.getOrNull(data.columns.indexOf(column)).orEmpty()
-        if(value.isNotBlank())Hint("선택값: "+value.take(200)+" → "+field)
-        Primary("선택한 값만 업무 입력란에 복사",enabled&&value.isNotBlank()&&field in task.inputs){confirm=true}
-        if(confirm)Confirm("업무 입력 확인","이 값은 업무에 저장되며 이후 AI 요청을 승인하면 전송될 수 있습니다. 민감정보가 아닌지 확인하십시오.",{confirm=false}){apply(field,value.take(4000))}
+    Hint("일반 업무 값만 연결합니다. 개인정보·계좌·인증정보 등으로 표시된 열은 제외합니다. 나머지 값도 민감정보인지 직접 확인하십시오.")
+    record.inputLinks.orEmpty().forEach{(f,link)->
+        val valid=BizCaseInputLinks.valid(record,task,profile,f)
+        Hint(f+" · "+(if(valid)"연결 원본 현재 유효" else "원본 변경·삭제: 재확인 필요")+" / "+(link.row+1)+"행 "+link.column)
+        Secondary("직접 확인 값으로 전환: "+f,enabled){detach=f}
     }
+    if(detach.isNotBlank())Confirm("자료 출처 연결 해제","현재 값을 직접 확인하셨습니까? 원본 연결을 해제하면 자료 변경 추적을 하지 않습니다. 값을 직접 확인한 경우에만 선택하십시오.",{detach=""}){
+        if(save(BizCaseInputLinks.detach(record,detach)))notice="직접 확인 입력으로 전환했습니다." else notice="저장 실패"
+        detach=""
+    }
+    if(list.isEmpty())Hint("현재 유효한 자료가 없습니다. 사업장 자료함에서 원본을 확인하십시오.")
+    Row(Modifier.horizontalScroll(rememberScrollState())){list.forEach{d->Pill(d.name,chosen==d.id){if(enabled)chosen=d.id}}}
+    if(data!=null&&profile!=null){
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Secondary("이전 행",enabled&&row>0){row--};Hint((row+1).toString()+"/"+data.rows.size);Secondary("다음 행",enabled&&row+1<data.rows.size){row++}}
+        Row(Modifier.horizontalScroll(rememberScrollState())){data.columns.filterNot(BizCaseInputLinks::restricted).forEach{c->Pill(c,column==c){if(enabled)column=c}}}
+        Row(Modifier.horizontalScroll(rememberScrollState())){candidates.forEach{f->Pill(f,field==f){if(enabled)field=f}}}
+        val value=if(BizCaseInputLinks.restricted(column))"" else BizProfileSources.cell(data,row,column)
+        if(value.isNotBlank())Hint("선택값: "+value.take(200)+" → "+field)
+        Primary("선택값 및 원본 업무에 연결",enabled&&value.isNotBlank()&&field in candidates){confirm=true}
+        if(confirm)Confirm("업무 입력 확인","이 값과 원본 행·열을 업무에 연결합니다. 이후 민감정보가 아닌 값만 AI 요청 시 전송될 수 있습니다. 원본 변경 시 재확인해야 합니다.",{confirm=false}){
+            runCatching{check(save(BizCaseInputLinks.bind(task,record,profile,data.id,row,column,field,true)))}
+                .onSuccess{notice="원본과 업무 값을 연결했습니다."}.onFailure{notice=it.message?:"연결 실패"}
+        }
+    }
+    if(notice.isNotBlank())Hint(notice)
 }

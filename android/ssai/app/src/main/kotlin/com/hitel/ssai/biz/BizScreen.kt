@@ -198,7 +198,7 @@ import kotlinx.coroutines.launch
     var confirmSend by remember{mutableStateOf(false)}
     var confirmRemove by remember{mutableStateOf(false)}
     var confirmReview by remember{mutableStateOf(false)}
-    fun snapshot()=record.copy(values=values,draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,nationalTaxData=nationalTaxData,applicantData=applicantData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData,hireStatusData=hireStatusData,occupationalData=occupationalData,translationData=translationData,mediaReviewData=mediaReviewData,paymentReconcileData=paymentReconcileData)
+    fun snapshot()=record.copy(values=values,inputLinks=BizCaseInputLinks.retained(record,values),draft=draft,history=history,localData=localData,businessRef=businessRef.takeIf{it.isNotBlank()},deadlines=deadlines,safetyData=safetyData,adData=adData,hireData=hireData,formInputs=formInputs,vatData=vatData,nationalTaxData=nationalTaxData,applicantData=applicantData,reconcileData=reconcileData,timelineData=timelineData,actionPlans=actionPlans,safetyRecords=safetyRecords,settlementData=settlementData,storeData=storeData,msdsData=msdsData,dossierData=dossierData,calendarSlots=calendarSlots,adAccessData=adAccessData,safetyLabelData=safetyLabelData,hireStatusData=hireStatusData,occupationalData=occupationalData,translationData=translationData,mediaReviewData=mediaReviewData,paymentReconcileData=paymentReconcileData)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(draft.toByteArray(Charsets.UTF_8))}
             ?:error("출력 없음")}.onSuccess{notice="검토용 문서를 내보냈습니다."}.onFailure{notice="파일 저장에 실패했습니다."}
@@ -219,7 +219,9 @@ import kotlinx.coroutines.launch
         Hint((profiles.firstOrNull{it.id==businessRef}?.name?:"연결된 사업장 확인 필요")+" · 사업장 고정")
         Hint("다른 사업장에 대한 업무는 업무 목록에서 새로 만드십시오.")
     }
-    BizCaseDataPanel(profiles.firstOrNull{it.id==businessRef},task,!busy){field,value->values=values+(field to value);save(snapshot())}
+    BizCaseDataPanel(profiles.firstOrNull{it.id==businessRef},task,snapshot(),!busy){next->
+        if(save(next)){values=next.values;true}else false
+    }
     BizPreparationSourcePanel(task)
     Section("준비할 자료")
     task.inputs.forEach{field->
@@ -301,7 +303,7 @@ import kotlinx.coroutines.launch
     if(history.isNotEmpty())Secondary("대화 기록 지우기",!busy){history=emptyList();save(snapshot())}
     Input("모델",model,{if(!busy)model=it.take(80)})
     Input("AI에게 요청",question,{question=it.take(3000)},multi=true,placeholder="준비 자료를 확인하고 서류 초안을 작성해 주세요.")
-    Primary(if(busy)"AI 처리 중…" else "AI에게 요청",!busy&&question.isNotBlank()){confirmSend=true}
+    Primary(if(busy)"AI 처리 중…" else "AI에게 요청",!busy&&question.isNotBlank()&&BizCaseInputLinks.stale(snapshot(),task,profiles.firstOrNull{it.id==businessRef}).isEmpty()){confirmSend=true}
     if(confirmSend)Confirm("AI 자료 전송","현재 입력한 일반 자료, 이전 대화, 선택 사업장의 기본정보, 증빙 종류·크기 및 확인한 일정 날짜, 금액표·현장기록 집계와 광고 소재·설정·성과·채용 진행 건수 및 직무별 면접 준비 내용를 API에 보낼 수 있습니다. 첨부 원문은 전송하지 않습니다. 민감정보가 없는지 확인해 주세요. 실제 외부 접수는 하지 않습니다.",{confirmSend=false}){
         val current=snapshot();val sent=question;val chosen=model
         busy=true;notice=""
