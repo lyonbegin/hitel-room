@@ -41,10 +41,13 @@ import kotlinx.coroutines.withContext
     var pending by remember(profile.id){mutableStateOf<BizDataset?>(null)}
     var viewed by remember(profile.id){mutableStateOf("")}
     var index by remember(profile.id,viewed){mutableIntStateOf(0)}
-    var manual by remember(profile.id,cat){mutableStateOf(false)}
-    var name by remember(profile.id,cat){mutableStateOf("")}
-    var manualRow by remember(profile.id,cat){mutableStateOf(List(BizOperations.columns.getValue(cat).size){""})}
-    var manualRows by remember(profile.id,cat){mutableStateOf(emptyList<List<String>>())}
+    var templateId by remember(profile.id,cat){mutableStateOf("")}
+    val template=BizDatasetMapping.templates.firstOrNull{it.id==templateId&&it.category==cat}
+    val inputColumns=template?.fields?.map{it.name}?:BizOperations.columns.getValue(cat)
+    var manual by remember(profile.id,cat,templateId){mutableStateOf(false)}
+    var name by remember(profile.id,cat,templateId){mutableStateOf("")}
+    var manualRow by remember(profile.id,cat,templateId){mutableStateOf(List(inputColumns.size){""})}
+    var manualRows by remember(profile.id,cat,templateId){mutableStateOf(emptyList<List<String>>())}
     var delete by remember(profile.id){mutableStateOf<BizDataset?>(null)}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null){busy=true;val category=cat
@@ -60,21 +63,26 @@ import kotlinx.coroutines.withContext
         }
     }
     val download=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
-        if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(BizSpreadsheet.csv(BizOperations.columns.getValue(cat)))}?:error("출력 실패")}.onSuccess{notice="엑셀에서 열 수 있는 CSV 양식을 저장했습니다."}.onFailure{notice="양식 저장 실패"}
+        if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.use{it.write(BizSpreadsheet.csv(inputColumns))}?:error("출력 실패")}.onSuccess{notice="엑셀에서 열 수 있는 CSV 양식을 저장했습니다."}.onFailure{notice="양식 저장 실패"}
     }
     Section("사업장 자료함")
     Hint("XLSX(1개 시트, 수식 제외), CSV, TSV를 가져오거나 직접 입력합니다. 첫 행은 열 제목입니다. 날짜·금액 형식을 검토하십시오. PDF 등은 업무별 증빙 첨부 기능에서 보관합니다.")
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){BizOperations.categories.forEach{c->Pill(c,cat==c){if(!busy&&pending==null)cat=c}}}
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){BizOperations.categories.forEach{c->Pill(c,cat==c){if(!busy&&pending==null&&!manual)cat=c}}}
+    Hint("입력·다운로드 양식 선택")
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Pill("기본",templateId.isBlank()){if(!busy&&pending==null&&!manual)templateId=""}
+        BizDatasetMapping.templates.filter{it.category==cat}.forEach{t->Pill(t.name,templateId==t.id){if(!busy&&pending==null&&!manual)templateId=t.id}}
+    }
     Secondary("엑셀·CSV 가져오기",!busy&&pending==null){picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/*","application/octet-stream"))}
     Secondary("표준 CSV 양식",!busy){download.launch(cat+"_양식.csv")}
     Secondary(if(manual)"직접 입력 닫기" else "직접 자료 입력",!busy&&pending==null){manual=!manual}
     if(manual){
         Input("자료명",name,{name=it.take(160)},placeholder="예: 이번 달 직원명부")
-        BizOperations.columns.getValue(cat).forEachIndexed{i,c->Input(c,manualRow[i],{v->manualRow=manualRow.toMutableList().also{it[i]=v.take(2000)}})}
+        inputColumns.forEachIndexed{i,c->Input(c,manualRow[i],{v->manualRow=manualRow.toMutableList().also{it[i]=v.take(2000)}})}
         Secondary("행 추가 ("+manualRows.size+")",manualRow.any{it.isNotBlank()}&&manualRows.size<500){manualRows=manualRows+listOf(manualRow);manualRow=List(manualRow.size){""}}
         if(manualRows.isNotEmpty())Secondary("마지막 행 취소"){manualRows=manualRows.dropLast(1)}
         Primary("입력자료 검토",name.isNotBlank()&&(manualRows.isNotEmpty()||manualRow.any{it.isNotBlank()})){
-            val data=BizDataset(name=name,category=cat,columns=BizOperations.columns.getValue(cat),rows=manualRows+(if(manualRow.any{it.isNotBlank()})listOf(manualRow) else emptyList()),origin=source?:"직접 입력")
+            val data=BizDataset(name=name,category=cat,columns=inputColumns,rows=manualRows+(if(manualRow.any{it.isNotBlank()})listOf(manualRow) else emptyList()),origin=source?:"직접 입력")
             runCatching{BizOperations.validateDataset(data);pending=data;manual=false}.onFailure{notice=it.message?:"입력 확인 필요"}
         }
     }

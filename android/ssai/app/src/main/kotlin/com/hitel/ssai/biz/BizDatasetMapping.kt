@@ -22,6 +22,10 @@ internal object BizDatasetMapping{
         BizDatasetTemplate("ads","광고 성과표","광고",listOf(f("플랫폼",true,"매체","광고매체"),f("캠페인",true,"캠페인명"),f("기간",false,"보고기간","조회기간"),f("광고비",true,"총비용","비용","소진액"),f("노출",false,"노출수"),f("클릭",false,"클릭수"),f("전환",false,"전환수")),listOf("B121","B125")),
         BizDatasetTemplate("safety","현장 점검·조치표","안전·보건관리",listOf(f("시설·공정",true,"시설명","공정명","작업장"),f("점검일",true,"점검일자","예정점검일"),f("위험요인",false,"유해위험요인","지적사항"),f("조치",false,"개선조치","조치내용"),f("담당자",false,"조치담당자")),listOf("B128","B129","B131","B153")),
         BizDatasetTemplate("shop","매장 운영 수입·지출표","매장 운영",listOf(f("항목",true,"거래항목","내역"),f("거래일",true,"일자","거래일자"),f("금액",true,"거래금액"),f("내용",false,"비고")),emptyList()),
+        BizDatasetTemplate("payroll-calendar","급여 예정 일정표","노무",listOf(f("급여구분",true,"급여명"),f("급여예정일",true,"급여지급예정일"),f("보험납부기한",false,"보험료납부기한"),f("비고")),listOf("B033","B038")),
+        BizDatasetTemplate("support-calendar","지원사업 신청·정산 일정표","행정",listOf(f("지원사업명",true,"공고명","사업명"),f("기관",false,"주관기관"),f("신청마감일",true,"접수마감일"),f("보완마감일",false,"보완제출기한"),f("정산마감일",false,"정산기한"),f("공고주소",false,"공고URL"),f("비고")),emptyList()),
+        BizDatasetTemplate("ad-calendar","광고 운영 일정표","광고",listOf(f("캠페인",true,"캠페인명"),f("광고종료예정일",true,"캠페인종료일"),f("성과검토예정일",false,"보고예정일"),f("비고")),emptyList()),
+        BizDatasetTemplate("safety-calendar","안전 개선·교육 일정표","안전·보건관리",listOf(f("시설·공정",true,"시설명","공정명"),f("개선조치기한",true,"개선완료예정일","조치기한"),f("교육예정일",false,"교육일정"),f("비고")),listOf("B131","B135")),
         BizDatasetTemplate("identity","사업자 기본정보표","공통",listOf(f("사업자등록번호",true,"사업자번호"),f("법인등록번호",false,"법인번호"),f("대표자",false,"대표자명"),f("사업장 주소",false,"사업장소재지","소재지"),f("개업일",false,"개업연월일"),f("과세유형",false,"과세구분"),f("보험 사업장관리번호",false,"사업장관리번호")),listOf("B022","B039"))
     )
     private fun normalize(s:String)=s.trim().lowercase(java.util.Locale.ROOT).filter{it.isLetterOrDigit()}

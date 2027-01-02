@@ -7,17 +7,21 @@ import java.util.UUID
 internal object BizCalendarIntake {
     private data class Column(val name:String,val title:String,val task:String,val prep:Int)
     private val definitions=mapOf(
+        "세무" to listOf(Column("납부기한","고지서 납부기한 확인","B019",7)),
+        "노무" to listOf(Column("급여예정일","급여 지급 준비","B033",7),Column("보험납부기한","보험료 고지·납부 확인","B038",7)),
+        "광고" to listOf(Column("광고종료예정일","광고 종료 여부 확인","",3),Column("성과검토예정일","광고 성과 검토","",3)),
         "법무" to listOf(Column("만료일","계약 만료 자료 확인","B075",30)),
-        "행정" to listOf(Column("유효기간","인허가 유효기간 확인","B081",30)),
+        "행정" to listOf(Column("유효기간","인허가 유효기간 확인","B081",30),Column("신청마감일","지원사업 신청마감 확인","",14),Column("보완마감일","지원사업 보완마감 확인","",7),Column("정산마감일","지원사업 정산마감 확인","",14)),
         "구인" to listOf(Column("접수마감","모집 접수마감 확인","B094",3),Column("면접일","면접 일정 확인","B095",3)),
-        "안전·보건관리" to listOf(Column("점검일","점검 일정 확인","B128",7))
+        "안전·보건관리" to listOf(Column("점검일","점검 일정 확인","B128",7),Column("개선조치기한","안전 개선조치 기한 확인","B131",7),Column("교육예정일","교육 일정 확인","B135",7))
     )
+    val eligibleCategories get()=definitions.keys
     fun candidates(dataset:BizDataset,knownTasks:Set<String>,from:LocalDate,to:LocalDate):List<BizScheduleEvent>{
         BizOperations.validateDataset(dataset)
         require(!to.isBefore(from))
         return definitions[dataset.category].orEmpty().flatMap{def->
             val index=dataset.columns.indexOf(def.name)
-            if(index<0||def.task !in knownTasks)return@flatMap emptyList()
+            if(index<0||(def.task.isNotBlank()&&def.task !in knownTasks))return@flatMap emptyList()
             dataset.rows.mapIndexedNotNull{rowIndex,row->
                 val value=row[index].trim()
                 // No inference from Excel serials, ambiguous formats, or date ranges.
