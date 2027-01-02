@@ -204,6 +204,7 @@ internal object BizIndustryPermit{
         val guide=BizPermitDocuments.guide(r.id)
         if(guide==null)return "공식 구비자료 세부 확인 필요"
         val docs=guide.documents
+        if(guide.openQuestions!=null)return "공식 구비자료 일부 추가 확인 필요"
         return if(r.fields.all{c.checks[it] in fieldStates.drop(1)}&&docs.all{c.documentChecks.orEmpty()[it.id] in it.states.drop(1)})"자료 항목 대조 기록" else "추가 자료 확인 필요"
     }
     fun draft(r:BizIndustryPermitRule,c:BizIndustryPermitCheck):String{
@@ -221,6 +222,8 @@ internal object BizIndustryPermit{
             else{
                 appendLine("공식 첨부자료 공개 근거: "+guide.source+" / "+guide.asOf)
                 appendLine(guide.note)
+                guide.openQuestions?.let{appendLine("미확인 세부자료: "+it)}
+                guide.additionalSources.forEach{appendLine("추가 공식 근거: "+it)}
                 guide.documents.forEach{d->appendLine(d.label+" / "+d.title+" ("+d.condition+"): "+(c.documentChecks.orEmpty()[d.id]?:"미확인"))}
             }
             appendLine("사용자 확인 메모: "+c.notes)

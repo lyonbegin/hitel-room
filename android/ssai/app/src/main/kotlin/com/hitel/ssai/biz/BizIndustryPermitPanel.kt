@@ -118,7 +118,9 @@ import java.time.ZoneId
                 if(guide==null)Hint("개별 공식 첨부자료 목록은 추가 조사 필요. 해당 민원의 최신 제출서류에서 확인하십시오.")
                 else{
                     Hint(guide.note+" · 조사 "+guide.asOf)
+                    guide.openQuestions?.let{Hint("추가 확인 필요: "+it)}
                     Secondary("공식 구비자료 안내"){runCatching{uri.openUri(guide.source)}.onFailure{notice="공식 구비자료 열기 실패"}}
+                    guide.additionalSources.forEach{source->Secondary("추가 공식 근거 열기"){runCatching{uri.openUri(source)}.onFailure{notice="공식 근거 열기 실패"}}}
                     guide.documents.forEach{d->
                         Label(d.title,14f,600);Hint(d.label+" · "+d.condition)
                         d.states.forEach{s->Pill(s,(check.documentChecks.orEmpty()[d.id]?:"미확인")==s){check=check.copy(documentChecks=check.documentChecks.orEmpty()+(d.id to s))}}
