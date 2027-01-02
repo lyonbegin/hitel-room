@@ -57,7 +57,7 @@
  // 밥값은 남긴다. 갚을 수 있는 만큼을 넘은 빚에는 이자가 붙지 않는다
  const START9=100,MEAL9=12,TAX9=.5,RATE9=.002,tax9=S_=>{for(const a of S_.E){if(shut(a.n))continue;const pf=a.rev-a.cost;a.rev=a.cost=0;a.day9=(a.day9||0)+pf;a.pf9=(a.pf9||0)+pf;let t1=0;if(a.pf9>0){t1=a.pf9*TAX9;a.pf9=0}const w=wealth(a),t2=own(a).length||S_.w.simTime-(a.in9??(a.in9=S_.w.simTime))>4320?(w.all+a.d)/500:0,lim=Math.max(60,(w.money+w.land+w.places)*.5),t3=Math.min(a.d,lim)*RATE9,due=t1+t2+t3,p=Math.min(due,Math.max(0,a.w-MEAL9));a.w-=p;S_.banks[a.n]=(S_.banks[a.n]||0)+p;if(due-p>.001&&a.d<lim)a.d+=Math.min(due-p,lim-a.d);const back=Math.min(a.d,Math.max(0,a.w-90)*.08);if(back>.1){a.w-=back;a.d-=back;S_.banks[a.n]+=back;S_.stat9.back=(S_.stat9.back||0)+back}const q=a.tx9&&a.tx9.d==S_.day?a.tx9:a.tx9={d:S_.day,y:a.tx9?r1(a.tx9.t+a.tx9.i):0,t:0,i:0};q.t+=t1+t2;q.i+=t3;S_.stat9.tax=(S_.stat9.tax||0)+t1+t2;S_.stat9.int=(S_.stat9.int||0)+t3}};
  // ==== 한 층에 한 마리. 저마다 제 층에 집과 시설을 짓는다. 층이 꽉 차면 그 몬은 한 층을 더 갖는다
- const HOME='f:house',hOf=f=>{const c=s.W.cellOf(f.cell||f.key);return c?.h},flat9=(n,h)=>{const P_=s.W.plan(n);return[...P_.occ.values()].filter(c=>c.t=='f'&&c.on&&!c.pend&&!c.road&&c!=P_.gate&&c.h==h)};
+ const HOME='f:house',/* 칸의 층은 바뀌지 않으니 한 번만 찾는다 */HM=new WeakMap(),hOf=f=>{const P_=s.W.plan(f.n),k=f.cell||f.key;let m=HM.get(P_);if(!m)HM.set(P_,m=new Map());let h=m.get(k);if(h===undefined&&(h=s.W.cellOf(k)?.h)!==undefined)m.set(k,h);return h},flat9=(n,h)=>{const P_=s.W.plan(n);return[...P_.occ.values()].filter(c=>c.t=='f'&&c.on&&!c.pend&&!c.road&&c!=P_.gate&&c.h==h)};
  const levels=n=>{const o=new Set();for(const c of s.W.plan(n).occ.values())if(c.t=='f'&&c.on&&!c.road&&Number.isInteger(c.h))o.add(c.h);return[...o].sort((p,q)=>p-q)};
  // 층마다 거기에 땅을 가진 몬. 미리 정해 두지 않는다. 땅을 처음 만든 몬이 그 층의 주인이 된다
  const landOf=(n,h)=>{const o={};for(const l of s.lots)if(l.n==n&&l.h==h&&l.own>=0){const b=ent(l.own),q=b?.job9&&l.f==null?b.job9.b:l.own;o[q]??=l.id}for(const f of s.fac)if(f.n==n&&f.own>=0&&(V5[f.k]||f.k==HOME)&&hOf(f)==h&&!s.lots.some(l=>l.f==f.id))o[f.own]??=f.id-1e5;return o};
@@ -89,7 +89,9 @@
  const nat9=(S_,f)=>f.left9??(f.left9=dy(f).o[NAT[f.k]]*8);
 const put9=(S_,n,k)=>{const L=S_.E.filter(a=>a.n==n),D=L.filter(a=>tb(a)==0).sort((p,q)=>own(p).length-own(q).length)[0]||who(n,0)||L[0];if(!D)return null;for(let i=0;i<10;i++){const g=S_.land5(D,k);if(!g)return null;if(g.way){const o=S_.opt(D,g.way);if(!o)return null;S_.lay_(n,o.r);continue}const f=set9(S_,D,k,g);if(!f)return null;Object.assign(f,{left9:0});return f}return null};
  P.raw9=function(n,key,amt,id){on_(this);const R=this.rg9||={k:{},ids:[]};if(R.ids.includes(id))return{done:1};let k=R.k[n]?.key==key?R.k[n].k:null,f=k&&has(n,k);if(k&&(!f||f.down9))k=null;
-  if(!k){const L=Object.keys(NAT).map((k,i)=>{const f=has(n,k);return f?f.down9?null:[k,(nat9(this,f)+Math.floor(f.st9?.[NAT[k]]||0))/Math.max(1,DAY[k].o[NAT[k]])]:[k,.6+i*.25]}).filter(Boolean).sort((p,q)=>p[1]-q[1]);k=null;for(const[x]of L){f=has(n,x)||put9(this,n,x);if(f){k=x;break}}if(!k)return{full:1}}
+  if(!k){const L=Object.keys(NAT).map((k,i)=>{const f=has(n,k);return f?f.down9?null:[k,(nat9(this,f)+Math.floor(f.st9?.[NAT[k]]||0))/Math.max(1,DAY[k].o[NAT[k]])]:[k,.6+i*.25]}).filter(Boolean).sort((p,q)=>p[1]-q[1]);k=null;for(const[x]of L){f=has(n,x)||put9(this,n,x);if(f){k=x;break}}
+   // 캐는 곳이 모두 무너졌으면 가장 적게 남은 곳에 쌓아 둔다. 다시 세우면 캘 수 있다
+   if(!k){k=Object.keys(NAT).filter(x=>has(n,x)).sort((p,q)=>nat9(this,has(n,p))-nat9(this,has(n,q)))[0];if(!k)return{full:1};f=has(n,k)}}
   const g=NAT[k],now=Math.floor(amt*.3);R.k[n]={key,k};R.ids.push(id);if(R.ids.length>80)R.ids.shift();nat9(this,f);f.left9+=amt-now;f.st9||={};f.st9[g]=(f.st9[g]||0)+now;this.stat9.made[g]=(this.stat9.made[g]||0)+now;this.ver++;return{f:f.id,k,g,name:BY[k].n,good:I5(g).replace(/\(.*/,''),left:Math.round(f.left9+f.st9[g])}};
  // 자연에서 나는 재료는 중앙 시장에서 비싸게 사고 싸게 판다. 공부로 생긴 것이라 이웃에게는 절반 값까지만 받는다. 그래서 그대로 팔기보다 만들어 파는 편이 낫다
  const buyN=P.buyN,RAWG=new Set(Object.values(NAT));P.buyN=function(g,n){return buyN.call(this,g,n)*(RAWG.has(g)?1.6:1)};const sellN=P.sellN;P.sellN=function(g,n){return sellN.call(this,g,n)*(RAWG.has(g)?.5:1)};
@@ -205,6 +207,8 @@ const put9=(S_,n,k)=>{const L=S_.E.filter(a=>a.n==n),D=L.filter(a=>tb(a)==0).sor
  const after=P.after;P.after=function(q,a,act,text){const m={wage9:'carried loads at the central market',take9:'took goods from my store',deal9:'bought goods from a neighbour',pick9:"loaded a neighbour's goods",mkt9:'traded at the central market for neighbours',own9:'took a place over',help9:'helped a neighbour'}[q.k];return m?[m,text||q.why]:after.call(this,q,a,act,text)};
  P.foresee=function(){};P.util5=function(){};
  // ==== 몬의 하루
+ // 계획 없이 짓기를 고른 몬은 잠깐 쉬고 다시 정한다
+ const go9=P.go;P.go=function(a,th,v){return go9.call(this,a,th,v&&['build','climb','reclaim'].includes(v.k)&&!a.pj?{k:'idle',d:5,why:'다시 정하자'}:v)};
  P.think=function*(a){on_(this);a.unit=null;a.pj=null;a.stuck='';a.plan5=null;const t=T(),md=mood(a),O=this.opts(a).O.filter(x=>!(x.s.f!=null&&this.fac[x.s.f]?.wet9)&&!(x.s.k=='dig'&&!ab(a,0))&&!(x.g=='sell'&&!self(a,3))&&!(x.s.k=='hand'&&!ab(a,0)&&!ab(a,1)));let D=a.dream;if((a.hist||=[]).at(-1)?.[0]!=this.day)a.hist.push([this.day,Math.round(wealth(a).all)]);const out=q=>{const{plan,...z}=q;return z};
   // 새로 온 몬은 첫 시설을 마련할 돈을 들고 온다
   if(!a.new9){a.new9=1;if(a.w<1&&!own(a).length&&a.hist.length<2){a.w+=START9;this.minted+=START9}}
@@ -212,7 +216,7 @@ const put9=(S_,n,k)=>{const L=S_.E.filter(a=>a.n==n),D=L.filter(a=>tb(a)==0).sor
   if(D){const h=D.k&&has(a.n,D.k);if(D.next=='build'&&(!ab(a,JB[D.k])||h&&(h.own==a.i||!can(a,D.k).buy)))end(h?h.own==a.i?'done':`${name(ent(h.own))} built it first`:'my kind cannot own it');else if(D.next=='build'&&!D.job&&!expert(a,D.k)&&this.E.some(x=>x!==a&&x.n==a.n&&expert(x,D.k)&&x.dream?.next=='build'&&x.dream.k==D.k))end('an expert is going to build it');else if(D.next=='raze'&&own(a).filter(f=>f.k==D.k).length<D.c)end('done');else if(D.next=='pay'&&(a.d<1||D.paid))end('done');else if(t-D.t>=(D.next=='build'?5760:1440))end(D.next=='save'?'one day passed':`not finished in 4 days, I have ${Math.round(a.w)} won`)}
   // 비가 마을을 다 덮으면 모두 집에서 그치기를 기다린다
   if(shut(a.n))return{k:'idle',d:60,why:'비가 그치기를 기다리자'};
-  const weak=['satiety','hydration','energy','bladder'].some(k=>a.body[k]<10),urgent=O.filter(x=>x.v>=1900).sort((x,y)=>y.v-x.v)[0];
+  const weak=['satiety','hydration','energy','bladder'].some(k=>a.body[k]<10),urgent=O.filter(x=>x.v>=1900&&!x.pj&&x.g!='build'&&x.g!='land').sort((x,y)=>y.v-x.v)[0];
   if(urgent){if(urgent.s.k=='dine'){const f=['bread','snack'].map(g=>[g,maker(a.n,g)]).find(([g,f])=>f&&st(f,g)>=1);if(f&&f[1].own==a.i)return{k:'take9',f9:f[1].id,o:{[f[0]]:2},why:'먹을 것을 꺼내자'};if(f&&a.w>=P5[f[0]])return{k:'deal9',f9:f[1].id,g:f[0],n:1,p:s.pr9[[a.ch,ent(f[1].own).ch,f[0]].join()]?.p??P5[f[0]],why:'먹을 것을 사자'}}return out(urgent.s)}
   const night=this.clock>=md.rest||this.clock<300;
   if(!weak&&!night){

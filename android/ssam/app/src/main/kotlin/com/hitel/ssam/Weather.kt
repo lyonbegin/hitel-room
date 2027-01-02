@@ -53,7 +53,10 @@ data class Sky(val at:Long=0,val day:String="",val left:Int=0,val total:Int=0,va
     /** 시간을 now까지 보낸다. 아침 7시부터 밤 12시까지만 흐려지고, 날이 바뀌면 새 미션이 열린다 */
     fun until(now:Long,today:Int,done:Int,room:Int,hold:Boolean=false,zone:ZoneId=ZoneId.systemDefault()):Sky{
         val end=Instant.ofEpochMilli(now).atZone(zone).toLocalDateTime();val date=end.toLocalDate().toString()
-        if(at==0L||now<at)return copy(at=now,day=date,left=(today-done).coerceAtLeast(0),total=today)
+        val rest=(today-done).coerceAtLeast(0)
+        if(at==0L)return copy(at=now,day=date,left=rest,total=today)
+        // 시계가 뒤로 갔으면 시간은 보내지 않고, 그사이 푼 문제만큼만 걷는다
+        if(now<at)return copy(at=now,day=date,left=maxOf(left,rest)).solve(rest,today)
         var s=this;var t=Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime();if(t.isBefore(end.minusDays(14)))t=end.minusDays(14)
         if(!hold)while(t.isBefore(end)){
             val d=t.toLocalDate();if(d.toString()!=s.day)s=s.copy(day=d.toString(),left=if(d==end.toLocalDate())(today-done).coerceAtLeast(0) else today,total=today,bolts=0,charge=0.0)
@@ -62,12 +65,13 @@ data class Sky(val at:Long=0,val day:String="",val left:Int=0,val total:Int=0,va
             t=d.plusDays(1).atStartOfDay()
         }
         if(s.day!=date)s=s.copy(day=date,left=(today-done).coerceAtLeast(0),total=today,bolts=0,charge=0.0)
-        return s.copy(at=now).solve((today-done).coerceAtLeast(0),today)
+        // 날이 바뀐 뒤 처음이면 그사이 오늘 푼 문제만큼도 걷는다
+        return s.copy(at=now,left=if(day!=date)today else s.left).solve(rest,today)
     }
-    /** 남은 문제가 줄면 그만큼 걷는다. 험한 구름부터 걷고, 마지막 문제에서 모두 걷힌다 */
+    /** 문제를 하나 풀 때마다 적어도 하나씩 걷는다. 험한 구름부터 걷고, 마지막 문제까지는 모두 걷힌다 */
     private fun solve(rest:Int,today:Int):Sky{
         if(rest>=left)return if(rest==left&&today==total)this else copy(left=rest,total=today)
-        var n=clouds.size;for(r in left downTo rest+1)n=ceil(n*(r-1.0)/r-1e-9).toInt()
+        var n=clouds.size;for(r in left downTo rest+1)n=floor(n*(r-1.0)/r+1e-9).toInt()
         return copy(left=rest,total=today,clouds=clouds.sortedWith(compareBy<Cloud9>{it.level}.thenBy{it.age}).take(n).sortedBy{it.id},charge=if(rest==0)0.0 else charge)
     }
     val worst get()=clouds.maxOfOrNull{it.level}?:0
