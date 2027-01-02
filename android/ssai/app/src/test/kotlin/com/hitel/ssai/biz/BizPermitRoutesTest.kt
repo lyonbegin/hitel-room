@@ -6,8 +6,8 @@ import org.junit.Test
 class BizPermitRoutesTest{
     @Test fun routeCoverageAndExplicitOfflineBoundaries(){
         assertEquals(BizIndustryPermit.rules.map{it.id}.toSet(),BizPermitRoutes.ids())
-        assertEquals(60,BizPermitRoutes.governmentIds().size)
-        assertEquals(42,BizPermitRoutes.governmentIds().count{BizPermitRoutes.options(it).single().onlineListed})
+        assertEquals(63,BizPermitRoutes.governmentIds().size)
+        assertEquals(43,BizPermitRoutes.governmentIds().count{BizPermitRoutes.options(it).single().onlineListed})
         BizPermitRoutes.ids().forEach{id->
             val options=BizPermitRoutes.options(id)
             assertTrue(options.isNotEmpty())
@@ -25,6 +25,11 @@ class BizPermitRoutesTest{
         }
         assertEquals(listOf("소속기관"),BizPermitRoutes.options("card-recruit").single().channels)
         assertEquals(2,BizPermitRoutes.options("loss-adjust").size)
+        assertFalse(BizPermitRoutes.options("water-leisure").single().onlineListed)
+        assertFalse(BizPermitRoutes.options("card-terminal").first().onlineListed)
+        assertTrue(BizPermitRoutes.options("card-terminal").last().onlineListed)
+        assertEquals("제품 인증",BizIndustryPermit.rule("food-disposer-cert")!!.authorizationKind)
+        assertEquals("개별 행위",BizIndustryPermit.rule("moto-tuning")!!.authorizationKind)
         assertTrue(BizPermitRoutes.options("drone").single().onlineUrl!!.contains("drone.onestop.go.kr"))
         assertTrue(BizPermitRoutes.options("demolition-report").single().onlineUrl!!.contains("blcm.go.kr"))
         assertTrue(BizPermitRoutes.options("location-service").single().onlineUrl!!.contains("emsit.go.kr"))

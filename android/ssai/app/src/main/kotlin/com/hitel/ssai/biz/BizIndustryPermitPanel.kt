@@ -49,7 +49,7 @@ import java.time.ZoneId
                 item.candidates.forEach{candidate->
                     val rule=BizIndustryPermit.rule(candidate.ruleId)
                     if(rule!=null){
-                        Label(rule.title,14f,600);Hint(candidate.condition)
+                        Label(rule.title,14f,600);Hint("업무 구분: "+rule.authorizationKind);Hint(candidate.condition)
                         Secondary("공식 조사 근거"){runCatching{uri.openUri(candidate.source)}.onFailure{notice="공식 근거 열기 실패"}}
                         val prior=BizScopedPermit.saved(profile,item.entry.id,rule.id)
                         Hint(if(prior!=null&&!BizScopedPermit.current(profile,prior))"사업장 또는 조사 근거 변경 — 재확인 필요" else BizIndustryPermit.status(rule,prior?.check))

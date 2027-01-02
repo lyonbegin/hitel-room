@@ -24,7 +24,7 @@ internal object BizIndustryScopeMapping{
             BizPermitScope("scope","광고성 메시지 발송·고객 DB 확보 및 관리에서 개인정보 처리 근거, 수신 동의·거부 등 전송 요건 확인. 광고주 대행인지 직접 데이터 판매·플랫폼 운영인지 구별.","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029563507"))
         add("KMG-0339 KMG-0340 KMG-0341 KMG-0467 KMG-0468 KMG-0469 KMG-0470 KMG-0471 KMG-0472 KMG-0473 SMG-0783 SMG-0786 SMG-0787 SMG-0552",
             BizPermitScope("scope","설계·시제품 납품인지 실제 제품의 제조·수입·유통인지 확인. 제품 품목·전기/생활/어린이제품 여부에 따라 안전인증·확인 등 제품별 규제를 조사. 일반적인 제조업 면제로 단정하지 않음.","https://www.kats.go.kr/content.do?cmsid=50"))
-        add("KMG-0343 KMG-0344 SMG-0564 SMG-0586 SMG-0599 SMG-0600 SMG-0601 SMG-0602 SMG-0604 SMG-0581 SMG-0757 SMG-0763 DGN-0022 DGN-0023 DGN-0024",
+        add("KMG-0343 SMG-0564 SMG-0586 SMG-0599 SMG-0600 SMG-0601 SMG-0602 SMG-0604 SMG-0581 SMG-0757 SMG-0763 DGN-0022 DGN-0023 DGN-0024",
             BizPermitScope("scope","단순 자문·이동식 조립·설치·보수인지 실제 건설공사 수급·시공인지 확인. 구조·용도·전기 등 별도 규제 작업과 경미한 공사 기준을 구별.","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1035729103"))
         add("KMG-0218 KMG-0219 KMG-0220 KMG-0221 KMG-0223 KMG-0224 KMG-0419 KMG-0420 KMG-0436 KMG-0437 KMG-0438 KMG-0439 KMG-0440 KMG-0444 KMG-0445 KMG-0446 KMG-0447 KMG-0448 KMG-0453",
             BizPermitScope("scope","촬영·출연·진행·편집 등 용역의 실제 역할을 확인. 공연장 운영, 음반/비디오 제작·배급업, 직접 식품 제공이나 드론 촬영 등은 각각 별도 인허가 검토. 초상권·콘텐츠 이용권도 확인.","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1035513297"))
@@ -36,15 +36,13 @@ internal object BizIndustryScopeMapping{
             BizPermitScope("scope","비의료적 상담·코칭과 의료적 진단·치료 등 의료행위, 법정 자격이 필요한 상담업무를 구별. 실제 프로그램·대상과 의료기관 운영 여부를 확인. 이 분류로 의료행위가 허용되지 않음.","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031169459"))
         add("SMG-0094 SMG-0095 SMG-0096 SMG-0097 SMG-0098 SMG-0099 SMG-0100 SMG-0101 SMG-0102 SMG-0103 SMG-0116 SMG-0117 SMG-0118 SMG-0119 SMG-0120 SMG-0121 SMG-0122 SMG-0123 SMG-0124 SMG-0125 SMG-0126 SMG-0127 DGN-0004 DGN-0005 DGN-0006 DGN-0007 DGN-0008 DGN-0009 DGN-0013",
             BizPermitScope("scope","개별 가정·제품 청소 및 점검인지, 공중이 이용하는 건축물의 위생관리 대행 또는 법정 소독업·저수조청소업인지 확인. 시공·폐기물 운반 포함 시 관련 등록을 별도 검토. 제품 청소는 세탁업으로 자동 분류하지 않음.","https://www.easylaw.go.kr/CSP/csp1/lifeLawDetail/getLifeLawDetail.do?csmfldSeq=1451&itrfldNo=2&itritmNo=1&itrrlNo=1"))
-        add("SMG-0729 SMG-0730 SMG-0731 SMG-0732 SMG-0734 SMG-0740 SMG-0745 SMG-0746 SMG-0749 SMG-0752 DGN-0016 DGN-0018",
+        add("SMG-0729 SMG-0730 SMG-0731 SMG-0732 SMG-0734 SMG-0745 SMG-0746 SMG-0749 SMG-0752 DGN-0016 DGN-0018",
             BizPermitScope("scope","제품 설치·수리와 등록이 필요한 전기설비·정보통신·건설공사를 구별. 경미한 전기공사 예외 및 실제 설비 시공 범위 확인. 제품 제조·수입을 하는 경우 안전인증도 검토.","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033916399"))
-        add("SMG-0565 SMG-0566 SMG-0821 SMG-0822 SMG-0824 SMG-0825 SMG-0826 SMG-0827 SMG-0828 SMG-0830 SMG-0831 SMG-0832 SMG-0833 SMG-0834 SMG-0835",
+        add("SMG-0566 SMG-0822 SMG-0824 SMG-0825 SMG-0826 SMG-0827 SMG-0828 SMG-0831 SMG-0832 SMG-0833 SMG-0834",
             BizPermitScope("scope","일반 물품·장비의 임대인지, 직접 제조·수입·판매 또는 규제되는 운송·건설기계·시설 운영 영업을 수행하는지 확인. 품목별 안전기준 및 실제 온라인 판매의 통신판매 조건을 검토.","https://www.kats.go.kr/content.do?cmsid=50"))
         add("SMG-0733 SMG-0736 SMG-0747",
             BizPermitScope("customer","상품 구매를 원하는 고객의 활동인지 구입 대행·직접 판매를 영업하는 사업자인지 확인. 고객 요청만으로 판매업 신고를 부여하지 않고 사업자 역할과 품목에 따른 규제 여부를 별도 확인.","https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7778&mi=2444"))
-        add("SMG-0148 SMG-0149",
-            BizPermitScope("scope","이륜자동차 정비·튜닝의 실제 작업과 해당 차량 분류를 확인. 자동차관리법상 자동차정비업과 이륜자동차 튜닝 승인 관련 요건의 적용 범위를 관할에 추가 확인해야 하며, 자동차정비 등록을 일괄 적용하지 않음.","https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20261002&lsiSeq=290737&urlMode=lsInfoP"))
-        add("SMG-0743 SMG-0804 SMG-0805 SMG-0806 SMG-0807 SMG-0808 SMG-0809 SMG-0810",
+        add("SMG-0743 SMG-0804 SMG-0805 SMG-0806 SMG-0807 SMG-0809",
             BizPermitScope("scope","일반 자문·상담인지 실제 인허가 대상 직역 업무, 투자중개·유료직업소개·가맹본부 운영·통신사업 등을 영위하는지 확인. 실제 대상 사업의 자격·등록 요건을 추가 조사.","https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=5&cciNo=1&cnpClsNo=1&csmSeq=736"))
         add("KMG-0225",
             BizPermitScope("unresolved","크몽 생활서비스의 웨딩 기타 항목은 특정 영업이 아님. 본인이 진행·촬영·행사대행만 하는지, 예식장 등 시설 운영·식품 제공·미용·여행업 등을 직접 수행하는지 구체적으로 확인한 뒤 해당 업종을 추가 선택. 플랫폼 분류 근거이며 인허가 면제 근거가 아님.","https://kmong.com/category/16"))

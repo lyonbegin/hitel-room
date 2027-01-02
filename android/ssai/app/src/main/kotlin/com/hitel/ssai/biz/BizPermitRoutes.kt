@@ -22,6 +22,9 @@ internal object BizPermitRoutes {
             extra,if(!online)offline else if(portal!=null)"해당 기관에서 지원하는 인증 방식 직접 확인. 정부24 인증과 동일하다고 가정하지 않음." else governmentAuth))
     }
     private val government=mapOf(
+        gov("water-leisure","https://m.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15300000035&HighCtgCD=A07003&tp_seq=01","방문","본인 또는 대리인","신규 14일 / 갱신 5일","수상레저안전법 시행규칙 별지 24호",path="해상·내수면 관할 구별 → 대여·탑승 형태 및 육상 보관형 특례 확인 → 관할 방문 안내 재확인.",extra="https://www.law.go.kr/lsInfoP.do?efYd=20261111&lsiSeq=291899"),
+        gov("franchise-disclosure","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000028","인터넷, 방문, 우편","가맹본부 등록 신청인","총 30일","정보공개서 등록신청서(별지 1호)","https://franchise.ftc.go.kr","가맹사업거래 홈페이지에서 정보공개서 등록 유형과 관할 확인. 가맹점주가 아닌 가맹본부가 대상. 로그인 뒤 실제 신청화면은 미검증.","https://news.seoul.go.kr/economy/archives/501229"),
+        gov("crowd-broker","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11601000069&HighCtgCD=A09004&tp_seq=","방문","본인 또는 대리인","총 2개월","금융투자업규정 별지 3호의4"),
         gov("food","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14600000021&tp_seq=09","인터넷, 방문, 우편","본인 또는 대리인; 온라인 대리 신청 불가","즉시(근무시간 내 3시간)","식품 영업 신고서 (식품위생법 시행규칙: 별지 서식 37호)"),
         gov("hygiene","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14600000292&HighCtgCD=A09006","인터넷, 방문, 우편","본인 또는 대리인; 온라인 대리 신청 불가","즉시(근무시간 내 3시간)","영업신고서 (공중위생관리법 시행규칙: 별지 서식 1호)"),
         gov("academy","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13404000081&HighCtgCD=A04002","방문, 우편","본인 또는 대리인","총 10일","학원설립운영등록신청서 (학원의 설립ㆍ운영 및 과외교습에 관한 법률 시행규칙: 별지 서식 1호)"),
@@ -87,6 +90,12 @@ internal object BizPermitRoutes {
         onlineUrl:String?=null,path:String,extraSource:String?=null,auth:String="공식 기관에서 표시하는 인증수단을 직접 확인")=
         BizPermitRouteOption(label,channels.split(",").map{it.trim()},applicant,processing,form,source,level,onlineUrl,path,extraSource,auth)
     private val specialized=mapOf(
+        "art-service" to listOf(option("미술서비스업 신고","기관 확인","법정 미술서비스업 신고대상 사업자","미확인","미술서비스업 신고서","https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1034129883","법률·시행령 확인·지자체 접수 방식 미확인",path="실제 법정 업종·공공기관 예외 및 사업장 소재지 확인 → 관할 시군구에 최신 신고서와 접수 경로 문의.",extraSource="https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1034130195")),
+        "van-business" to listOf(option("신용카드 등 부가통신업 등록","기관 확인","실제 VAN 운영 법인","미확인","신용카드등부가통신업 등록신청서(별지 1호)","https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20251001&lsiSeq=277267&urlMode=lsInfoP","법정 등록기준·서식 확인·접수 방식 미확인",path="금융위·금감원에서 현행 법인·자본 기준 및 소규모 사업자 조건과 실제 접수 경로 확인.",extraSource="https://www.law.go.kr/LSW/lsInfoR.do?chrClsCd=010202&efGubun=Y&efYd=20261208&lsiSeq=292507&nwJoYnInfo=Y")),
+        "card-terminal" to listOf(option("신용카드 단말기 신규 등록","기관 확인","VAN 또는 해당 직접 가맹점","미확인","신규 등록 및 모델 관련 자료","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1010161553","법정 등록 주체 확인·신규 접수 방식 미확인",path="여신금융협회 등록 모델 목록에서 등록 여부 확인 → 신규 등록 주체와 공식 절차 문의.",extraSource="https://www.crefia.or.kr/portal/store/cardTerminal/cardTerminalList.xx"),
+            option("등록 단말기 단순변경","인터넷","단순변경 대상 등록 주체","미확인","단말기 등록 단순변경 양식","https://www.crefia.or.kr/portal/store/ct/ctRegistSimpleView.xx","단순변경 공개 양식 확인·인증 및 제출 미검증","https://www.crefia.or.kr/portal/store/ct/ctRegistSimpleView.xx","단순변경 신청 대상인지 확인. 초기 모델 등록 경로로 사용하지 않음.")),
+        "moto-tuning" to listOf(option("이륜자동차 튜닝 승인","인터넷","소유자 또는 적법한 대리인","공식 서식상 10일(최신 확인)","이륜자동차 튜닝 승인 신청서","https://main.kotsa.or.kr/portal/bbs/faq_list.do?cateCode=C03&menuCode=04010100","공단 PC 경로 안내 확인·실제 신청 화면 미확인","https://www.cyberts.kr","공단 안내에 따라 PC 사이버검사소에서 해당 승인 민원 확인. 모바일 가능 여부는 재확인. 단순 수리와 구별.",extraSource="https://www.law.go.kr/flDownload.do?bylClsCd=110202&flSeq=158744071&gubun=#page=1")),
+        "food-disposer-cert" to listOf(option("주방용 오물분쇄기 제품 인증","기관 확인","제조·수입 등 인증 신청 주체","미확인","시험·인증 관련 최신 서식","https://www.law.go.kr/admRulLsInfoP.do?admRulSeq=2100000265840","판매·사용 조건 확인·실제 인증 접수 미확인",path="인증 제품 여부와 가정용 허용조건 확인 → 인증기관에서 최신 제품 인증 절차 확인. 설치·수리업체는 기존 모델의 적법성 확인.",extraSource="https://portal.kiwatec.or.kr/kwdMain.do")),
         "lawyer" to listOf(
             option("자격등록 및 신규 개업","기관 확인","변호사 자격·소속지방회 확인","미확인","등록·개업 서식","https://koreanbar.or.kr/pages/board/document1.asp","공식 협회 서식 확인",path="자격등록은 별개. 지방변호사회 및 대한변협에서 현재 등록 경로를 확인."),
             option("등록 후 미개업 중 개업·이전·휴업","인터넷","등록된 회원","유형별 확인","회원 개업·변경·휴업 신고","https://koreanbar.or.kr/pages/board/document1.asp","협회 온라인 안내 확인","https://koreanbar.or.kr/pages/board/document1.asp","서식 목록에서 해당 온라인 유형을 선택. 회원 로그인과 법인 소속 여부 확인."),

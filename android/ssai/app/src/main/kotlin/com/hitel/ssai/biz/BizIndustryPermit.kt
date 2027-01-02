@@ -4,7 +4,7 @@ import java.util.UUID
 
 /** Publicly documented permit-preparation routes; actual activity and authority decide applicability. */
 internal data class BizIndustryPermitRule(val id:String,val title:String,val activity:String,val authority:String,val serviceCode:String,
-    val taskId:String,val fields:List<String>,val route:String,val officialUrl:String?=null){
+    val taskId:String,val fields:List<String>,val route:String,val officialUrl:String?=null,val authorizationKind:String="영업"){
     val url get()=officialUrl?:"https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD="+serviceCode
 }
 internal data class BizIndustryPermitCheck(val activity:String="미확인",val checks:Map<String,String> = emptyMap(),
@@ -160,7 +160,23 @@ internal object BizIndustryPermit{
         BizIndustryPermitRule("wildlife-capture","유해야생동물 포획허가","법정 유해야생동물을 실제 포획하려는 행위","피해 발생지 관할 시·군·구","14800000046","B078",
             listOf("포획 대상 종 및 법정 유해야생동물 해당 여부","피해 현황 및 피해 사진 등 법령상 첨부자료 확인","별지 제32호 신청서","신청인·대행자 자격 및 관할 확인"),"정부24 공개 민원상 인터넷·방문·우편 신청 안내. 관할별 실제 접수 가능 여부 확인. 온라인 신청 지원 시 사용자가 직접 인증하고 작성 화면에서 제출 자료를 대조. 포획허가와 단순 차단시설 설치는 별개.", "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14800000046&tp_seq=01"),
         BizIndustryPermitRule("waste","폐기물처리업 허가","폐기물 수집·운반·처분·재활용업 허가 대상","시·도 또는 환경청","14800000196","B078",
-            listOf("처리업 세부 유형 및 변경 여부","시설·장비·처리 또는 운반계획","기술능력 및 자격 자료","보관용량·공정도·환경 관련 조건","변경허가의 기존 허가 및 변경 자료"),"폐기물 유형·관할 확인 → 선행 사업계획 검토 → 정부24가 안내하는 공식 접수 경로 확인.")
+            listOf("처리업 세부 유형 및 변경 여부","시설·장비·처리 또는 운반계획","기술능력 및 자격 자료","보관용량·공정도·환경 관련 조건","변경허가의 기존 허가 및 변경 자료"),"폐기물 유형·관할 확인 → 선행 사업계획 검토 → 정부24가 안내하는 공식 접수 경로 확인."),
+        BizIndustryPermitRule("water-leisure","수상레저사업 등록","수상레저기구 대여·탑승 등 법정 수상레저사업","해상 관할 해양경찰서·내수면 관할 시군구","15300000035","B078",
+            listOf("사업자·수상레저기구 종류 및 수량","영업구역·시설·안전장비 현황","보험 및 인력·시설 기준","육상 보관 후 이용자가 운반하는 기구의 특례 구비자료","신규·갱신 구분"),"관할 해역 또는 내수면 구분 후 신규·갱신 등록 방문 안내 확인. 육상 보관형 대여의 특례가 등록 면제를 의미하지 않음.",authorizationKind="영업"),
+        BizIndustryPermitRule("franchise-disclosure","가맹본부 정보공개서 등록","가맹사업을 운영하는 가맹본부의 정보공개서 등록","한국공정거래조정원 또는 해당 광역지자체","11300000028","B078",
+            listOf("가맹본부 해당 여부·본점 소재지","정보공개서 및 가맹계약서","재무자료·가맹점 현황과 해당 증빙","신규·변경 등 등록 유형"),"가맹사업거래 홈페이지에서 관할 및 등록 유형 확인. 가맹점주·일반 컨설턴트의 영업허가와 구별.",authorizationKind="가맹본부 정보공개"),
+        BizIndustryPermitRule("crowd-broker","온라인소액투자중개업 등록","온라인을 통한 증권 모집·매출의 법정 소액투자중개","금융위원회","11601000069","B078",
+            listOf("증권형 중개 실제 영업 여부","법인·자기자본 및 인력·전산설비 요건","사업계획 및 투자자 보호체계","금융투자업규정 별지 제3호의4 및 첨부자료"),"금융위 등록 안내 및 방문 접수 확인. 기부·후원·보상형 프로젝트나 자문 용역과 구별.",authorizationKind="영업"),
+        BizIndustryPermitRule("art-service","미술서비스업 신고","미술진흥법상 신고 대상 미술서비스업","사업장 소재지 시·군·구","","B078",
+            listOf("미술품 판매·대여·전시 등 실제 법정 사업 유형","공공기관 운영 등 적용 제외 조건","상호·대표자·영업장 소재지 및 업종","임차 등 사업장 사용권 및 해당 첨부자료"),"2026년 7월 26일 시행 신고 규정과 관할을 확인. 일반 전시장 설치·디자인·작가 개인 활동과 구별. 온라인 접수 미확인.","https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1034129883",authorizationKind="영업"),
+        BizIndustryPermitRule("van-business","신용카드 등 부가통신업 등록","신용카드 거래 승인·중계 등 법정 부가통신업","금융위원회·금융감독원","","B078",
+            listOf("실제 거래 승인·중계 수행 여부","법인·자본금 기준 및 소규모 예외 조건","전산시설·업무계획·보안요건","등록신청서 및 해당 첨부자료"),"여신전문금융업법 제27조의2 및 시행령 확인. 단순 단말기 임대·설치와 구별. 접수 방식 관할 확인.","https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20251001&lsiSeq=277267&urlMode=lsInfoP",authorizationKind="영업"),
+        BizIndustryPermitRule("card-terminal","신용카드 단말기 등록","법정 신용카드 단말기의 모델 등록","등록 위탁기관·여신금융협회","","B078",
+            listOf("등록 주체(VAN 또는 해당 직접 가맹점)","단말기 모델·보안기준 및 등록 목록","신규 또는 변경 여부","제조·공급자와 등록 주체의 구분"),"등록 단말기 목록 확인. 최초 등록 경로는 기관 문의, 단순변경 공개 화면은 해당 변경에만 사용.","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1010161553",authorizationKind="제품·단말기"),
+        BizIndustryPermitRule("moto-tuning","이륜자동차 튜닝 승인","승인 대상 이륜자동차 구조·장치 변경 행위","한국교통안전공단","","B078",
+            listOf("차량 분류·차대번호 및 소유자","일상 수리인지 승인대상 구조·장치 변경인지","변경 전후 제원·도면 및 해당 증빙","현행 승인·검사 필요 여부와 신청 주체"),"공단 안내에 따라 사이버검사소에서 해당 차량 튜닝 승인 경로 확인. PC 이용 안내 기준이며 모바일 로그인·접수 미확인.","https://www.law.go.kr/flDownload.do?bylClsCd=110202&flSeq=158744071&gubun=#page=1",authorizationKind="개별 행위"),
+        BizIndustryPermitRule("food-disposer-cert","주방용 오물분쇄기 제품 인증","고시상 허용되는 주방용 오물분쇄기 제품 인증","한국물기술인증원 등 지정 인증기관","","B078",
+            listOf("제조·수입 또는 설치·수리 역할","제품 모델의 인증 및 전기안전인증 확인","일반 가정용 허용 조건 및 설치·사용 방법","인증 신청 주체·시험자료·최신 서식 확인"),"인증제품 목록과 현행 판매·사용금지 고시 확인. 일반 설치·수리업체에 인증 신청을 일괄 부여하지 않음.","https://www.law.go.kr/admRulLsInfoP.do?admRulSeq=2100000265840",authorizationKind="제품 인증")
     )
     fun rule(id:String)=rules.firstOrNull{it.id==id}
     fun validate(id:String,c:BizIndustryPermitCheck){
@@ -184,6 +200,7 @@ internal object BizIndustryPermit{
         return buildString{
             appendLine("[인허가 준비 검토 문서 — 공식 신청서·허가증 아님]")
             appendLine(r.title+" / 확인일 "+c.checkedOn)
+            appendLine("업무 구분: "+r.authorizationKind)
             appendLine("관할 후보: "+r.authority+" / "+r.activity)
             appendLine("공식 경로: "+r.url)
             appendLine(BizPermitRoutes.summary(r.id))
