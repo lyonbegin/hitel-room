@@ -22,14 +22,14 @@ import java.time.ZoneId
         BizProviderAccess.states.forEach{s->Pill(s,current.state==s){current=current.copy(state=s)}}
         BizProviderAccess.methods.forEach{m->Pill(m,current.method==m){current=current.copy(method=m)}}
         Input("직접 확인일",current.checkedOn,{current=current.copy(checkedOn=it.take(10))},placeholder="YYYY-MM-DD")
-        Input("다시 확인할 날짜 (선택)",current.reviewOn,{current=current.copy(reviewOn=it.take(10))},placeholder="YYYY-MM-DD")
+        Input("캘린더 재확인 날짜 (선택)",current.reviewOn,{current=current.copy(reviewOn=it.take(10))},placeholder="YYYY-MM-DD")
         Primary("상태 저장"){confirm=true}
         if(confirm)Confirm("사용자 확인 기록","공식 사이트에서 확인하신 상태만 기록합니다. 인증서·비밀번호·인증번호·세션은 입력하거나 저장하지 않습니다.",{confirm=false}){
             confirm=false
             runCatching{check(onSave(BizProviderAccess.update(ops,provider,current,true,today)))}
-                .onSuccess{edit=false;notice="사업장별 이용 준비 상태를 저장했습니다."}.onFailure{notice=it.message?:"상태 저장 실패"}
+                .onSuccess{edit=false;notice="사업장별 이용 준비 상태와 선택한 재확인 일정을 저장했습니다."}.onFailure{notice=it.message?:"상태 저장 실패"}
         }
     }
-    if(stored!=null)Secondary("확인 기록 지우기"){if(onSave(ops.copy(providerAccess=ops.providerAccess.orEmpty()-provider)))notice="확인 기록을 지웠습니다."}
+    if(stored!=null)Secondary("확인 기록 지우기"){if(onSave(BizProviderAccess.remove(ops,provider)))notice="확인 기록을 지웠습니다."}
     if(notice.isNotBlank())Hint(notice)
 }

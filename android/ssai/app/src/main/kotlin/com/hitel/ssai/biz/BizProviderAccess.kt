@@ -1,6 +1,7 @@
 package com.hitel.ssai.biz
 
 import java.time.LocalDate
+import java.util.UUID
 
 /** User-attested access readiness, not a login session, credential, or institution-side status. */
 internal data class BizProviderAccessCheck(val state:String,val method:String,val checkedOn:String,val reviewOn:String="")
@@ -14,11 +15,20 @@ internal object BizProviderAccess {
         require(check.state!="직접 인증 확인"||check.method!="미선택"){"사용한 인증 방식을 선택하십시오."}
         require(check.reviewOn.isBlank()||(BizCommon.validDate(check.reviewOn)&&!LocalDate.parse(check.reviewOn).isBefore(LocalDate.parse(check.checkedOn)))){"재확인 날짜를 확인하십시오."}
     }
+    private fun eventId(provider:String)="provider-review-"+UUID.nameUUIDFromBytes(provider.toByteArray(Charsets.UTF_8))
+    fun remove(ops:BizBusinessOps,provider:String):BizBusinessOps=
+        ops.copy(providerAccess=ops.providerAccess.orEmpty()-provider,events=ops.events.filterNot{it.id==eventId(provider)})
     fun update(ops:BizBusinessOps,provider:String,check:BizProviderAccessCheck,confirmed:Boolean,today:LocalDate):BizBusinessOps{
         require(confirmed){"직접 확인 후 저장하십시오."}
         validate(provider,check)
         require(!LocalDate.parse(check.checkedOn).isAfter(today)){"확인일은 미래일 수 없습니다."}
-        return ops.copy(providerAccess=ops.providerAccess.orEmpty()+(provider to check))
+        val id=eventId(provider)
+        val previous=ops.providerAccess.orEmpty()[provider]
+        val oldEvent=ops.events.firstOrNull{it.id==id}
+        val nextEvent=if(check.reviewOn.isBlank())emptyList() else listOf(BizScheduleEvent(id=id,title=provider+" 이용 권한·인증 재확인",
+            category="행정",date=check.reviewOn,source="사용자가 등록한 기관 재확인 일정 (인증서 유효기간 아님)",preparationDays=3,
+            completedDates=if(previous?.checkedOn==check.checkedOn&&oldEvent?.date==check.reviewOn)oldEvent?.completedDates.orEmpty() else emptyList()))
+        return ops.copy(providerAccess=ops.providerAccess.orEmpty()+(provider to check),events=ops.events.filterNot{it.id==id}+nextEvent).also(BizOperations::validate)
     }
     fun summary(check:BizProviderAccessCheck?,today:LocalDate):String{
         if(check==null)return "미확인"
