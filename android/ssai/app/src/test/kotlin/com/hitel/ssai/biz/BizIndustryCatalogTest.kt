@@ -26,8 +26,8 @@ class BizIndustryCatalogTest{
     @Test fun specificPermitCoverageDistinguishesUnreviewed(){
         val c=industries();val rs=BizIndustryPermitMapping.reviews(c)
         assertEquals(899,rs.size)
-        assertEquals(113,rs.count{it.candidates.isNotEmpty()})
-        assertEquals(778,rs.count{it.status=="개별 인허가 조사 필요"})
+        assertEquals(209,rs.count{it.candidates.isNotEmpty()})
+        assertEquals(682,rs.count{it.status=="개별 인허가 조사 필요"})
         assertEquals(8,rs.count{it.status=="영업 분류 아님"})
         rs.flatMap{it.candidates}.forEach{assertNotNull(BizIndustryPermit.rule(it.ruleId));assertTrue(BizReferences.safeUrl(it.source));assertTrue(it.condition.isNotBlank())}
         fun candidate(id:String)=rs.single{it.entry.id==id}.candidates.map{it.ruleId}
@@ -37,6 +37,10 @@ class BizIndustryCatalogTest{
         assertEquals(listOf("tutor","teaching-room","academy"),candidate("SMG-0610"))
         assertEquals(listOf("freight","freight-broker"),candidate("SMG-0139"))
         assertEquals(listOf("elder-care","longterm-care"),candidate("NVR-0251"))
+        assertEquals(listOf("electric"),candidate("DGN-0015"))
+        assertEquals(listOf("tank-clean"),candidate("SMG-0114"))
+        assertEquals(listOf("theme-permit","theme-report"),candidate("NVR-0291"))
+        assertEquals(listOf("construction","demolition-permit","demolition-report"),candidate("DGN-0034"))
         assertTrue(candidate("SMG-0120").isEmpty()) // appliance cleaning is not laundry operation
         assertTrue(candidate("KMG-0159").isEmpty()) // Cafe24 is not a cafe
         assertTrue(candidate("SMG-0694").isEmpty()) // worker listing is not a restaurant operator
