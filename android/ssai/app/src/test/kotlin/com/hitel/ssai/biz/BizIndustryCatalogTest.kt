@@ -26,9 +26,12 @@ class BizIndustryCatalogTest{
     @Test fun specificPermitCoverageDistinguishesUnreviewed(){
         val c=industries();val rs=BizIndustryPermitMapping.reviews(c)
         assertEquals(899,rs.size)
-        assertEquals(516,rs.count{it.candidates.isNotEmpty()})
-        assertEquals(342,rs.count{it.status=="개별 인허가 조사 필요"})
-        assertEquals(33,rs.count{it.scopeNote!=null})
+        assertEquals(546,rs.count{it.candidates.isNotEmpty()})
+        assertEquals(0,rs.count{it.status=="개별 인허가 조사 필요"})
+        assertEquals(33,rs.count{it.scopeKind=="worker"})
+        assertEquals(312,rs.count{it.scopeKind in setOf("scope","customer","unresolved")})
+        assertTrue(rs.filter{it.scopeKind!=null}.all{it.scopeNote!=null&&it.scopeSource?.let({url->BizReferences.safeUrl(url)})==true})
+        assertTrue(BizIndustryScopeMapping.ids().none{candidateId->rs.single{it.entry.id==candidateId}.candidates.isNotEmpty()})
         assertEquals(8,rs.count{it.status=="영업 분류 아님"})
         rs.flatMap{it.candidates}.forEach{assertNotNull(BizIndustryPermit.rule(it.ruleId));assertTrue(BizReferences.safeUrl(it.source));assertTrue(it.condition.isNotBlank())}
         fun candidate(id:String)=rs.single{it.entry.id==id}.candidates.map{it.ruleId}
@@ -44,6 +47,7 @@ class BizIndustryCatalogTest{
         assertEquals(listOf("construction","demolition-permit","demolition-report"),candidate("DGN-0034"))
         assertTrue(candidate("SMG-0120").isEmpty()) // appliance cleaning is not laundry operation
         assertTrue(candidate("KMG-0159").isEmpty()) // Cafe24 is not a cafe
+        assertEquals("scope",rs.single{it.entry.id=="KMG-0159"}.scopeKind)
         assertTrue(candidate("SMG-0694").isEmpty()) // worker listing is not a restaurant operator
         assertNotNull(rs.single{it.entry.id=="SMG-0694"}.scopeNote)
         assertEquals(listOf("academy"),candidate("SMG-0659")) // exam prep is not real estate agency
@@ -53,6 +57,9 @@ class BizIndustryCatalogTest{
         assertEquals(listOf("drone"),candidate("KMG-0418"))
         assertEquals(listOf("publisher","ecommerce"),candidate("KMG-0480"))
         assertEquals(listOf("sewage"),candidate("SMG-0759"))
+        assertEquals(listOf("warehouse"),candidate("DGN-0003"))
+        assertEquals(listOf("water-discharge"),candidate("SMG-0151"))
+        assertEquals(listOf("card-recruit"),candidate("SMG-0843"))
     }
     @Test fun sourceReviewAndCalendarFingerprint(){
         val c=duties();assertEquals(122,c.entries.size)

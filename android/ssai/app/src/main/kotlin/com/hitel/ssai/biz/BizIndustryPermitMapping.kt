@@ -3,10 +3,13 @@ package com.hitel.ssai.biz
 /** Explicit source-entry mappings, not keyword matches or legal decisions. Each linked route
  * is a candidate conditioned on the business actually conducting the regulated activity. */
 internal data class BizPermitCandidate(val ruleId:String,val condition:String,val source:String)
-internal data class BizPermitIndustryReview(val entry:BizIndustryEntry,val candidates:List<BizPermitCandidate>,val scopeNote:String?=null,val scopeSource:String?=null){
+internal data class BizPermitIndustryReview(val entry:BizIndustryEntry,val candidates:List<BizPermitCandidate>,val scopeNote:String?=null,val scopeSource:String?=null,val scopeKind:String?=null){
     val status get()=when{
         !entry.selectable -> "영업 분류 아님"
-        scopeNote!=null -> "종사자 역할 분류 · 운영 여부 별도 확인"
+        scopeKind=="worker" -> "종사자 역할 분류 · 운영 여부 별도 확인"
+        scopeKind=="customer" -> "구매 역할 분류 · 판매 영업 여부 확인"
+        scopeKind=="unresolved" -> "상세 내용 및 추가 인허가 확인 필요"
+        scopeKind=="scope" -> "업무범위 검토 · 인허가 결론 미확정"
         candidates.isEmpty() -> "개별 인허가 조사 필요"
         else -> "공식 민원·등록 안내 후보 연결 · 적용 조건 확인"
     }
@@ -76,7 +79,40 @@ internal object BizIndustryPermitMapping{
     private fun outdoor()=c("outdoor-ad","옥외광고물을 실제 제작·표시·설치 또는 대행하는 영업인 경우. 단순 온라인 시안 디자인과 구별.",official("13100000156"))
     private fun architecture()=c("architect","건축법상 건축사의 업무 범위에 해당하는 건축 설계·감리 및 사무소 개설인지 확인. 단순 CAD 작업·3D 모형 제작과 구별.",official("15000000082"))
     private fun virtualAsset()=c("virtual-asset","가상자산 매매·교환·이전·보관·중개 등을 실제 사업으로 하는 경우. 단순 NFT 이미지 제작·블록체인 소프트웨어 용역 및 해당 법정 제외와 구별.","https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20261002&lsiSeq=290725")
+    private fun spaceUse()=c("building-use","대여 영업에 사용되는 시설의 적법한 기존 용도와 실제 이용형태가 달라 법정 용도변경에 해당하는 경우. 단순 공간 임대 자체와 구별.",official("15000000076"))
+    private fun warehouse()=c("warehouse","실제 유상 물류창고업을 운영하고 법정 창고·보관장소 규모 및 등록대상에 해당하는 경우. 소형 개인 짐 보관, 등록제외 시설 등은 별도 확인.",official("16110000050"))
+    private fun wash()=c("water-discharge","세차 작업의 실제 폐수 발생량·시설 유형이 법정 폐수배출시설에 해당하는지 확인. 출장·무수세차라는 명칭만으로 면제 확정하지 않음.",official("14800000112"))
     private val rows=mapOf(
+        "DGN-0003" to listOf(warehouse()),
+        "KMG-0215" to listOf(buildingCleaning(),disinfect(),build("등록대상 수리·설치 공사")),
+        "KMG-0216" to listOf(build("실제 실내건축·시설물 설치 또는 전문공사")),
+        "KMG-0217" to listOf(spaceUse()),
+        "KMG-0381" to listOf(commerce()),
+        "KMG-0383" to listOf(outdoor()),
+        "KMG-0408" to listOf(performance()),
+        "KMG-0452" to listOf(spaceUse()),
+        "NVR-0300" to listOf(spaceUse()),
+        "NVR-0301" to listOf(spaceUse()),
+        "NVR-0302" to listOf(spaceUse()),
+        "SMG-0113" to listOf(buildingCleaning()),
+        "SMG-0151" to listOf(wash()),
+        "SMG-0152" to listOf(wash()),
+        "SMG-0153" to listOf(wash()),
+        "SMG-0154" to listOf(c("vehicle-management","실제 자동차 매매업을 운영하는 사람인지 확인. 차량을 구입하려는 고객은 등록대상 영업자가 아님.",official("15000000363"))),
+        "SMG-0155" to listOf(c("vehicle-management","실제 자동차 매매업을 운영하는 사람인지 확인. 차량을 구입하려는 고객은 등록대상 영업자가 아님.",official("15000000363"))),
+        "SMG-0574" to listOf(build("실제 실내건축·시설물 설치 또는 전문공사")),
+        "SMG-0580" to listOf(build("실제 실내건축·시설물 설치 또는 전문공사")),
+        "SMG-0596" to listOf(build("실제 실내건축·시설물 설치 또는 전문공사")),
+        "SMG-0605" to listOf(electric("실제 전기시설 시공이 포함되는 경우"),build("설비 시공이 등록대상 기계설비 공사에 해당하는 경우")),
+        "SMG-0738" to listOf(electric("실제 전기시설 시공이 포함되는 경우"),build("설비 시공이 등록대상 기계설비 공사에 해당하는 경우")),
+        "SMG-0750" to listOf(electric("실제 전기시설 시공이 포함되는 경우"),build("설비 시공이 등록대상 기계설비 공사에 해당하는 경우")),
+        "SMG-0817" to listOf(c("water-purifier","렌탈뿐 아니라 정수기를 직접 제조·수입판매하는 사업인 경우. 단순 렌탈·필터 교체·유지관리와 구별.",official("14800000176"))),
+        "SMG-0819" to listOf(warehouse()),
+        "SMG-0823" to listOf(build("실제 실내건축·시설물 설치 또는 전문공사")),
+        "SMG-0837" to listOf(c("loss-adjust","보험 청구 상담 중 실제 보험사고 손해액·보험금 사정 등 법정 손해사정 업무를 영업하는 경우. 본인 보험금 청구 및 단순 서류 안내와 구별.","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1027078185")),
+        "SMG-0842" to listOf(c("investment-advisory","개별 금융투자상품의 투자판단 자문을 실제 영업하는 경우. 일반 가계 재무교육·예산 수립은 구별.","https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq=2100000275618"),c("quasi-invest","대가를 받고 금융투자상품 관련 개별성 없는 조언을 영업하는 경우. 일반 교육과 구별.","https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1032045923")),
+        "SMG-0843" to listOf(c("card-recruit","실제 신용카드회원 모집인으로 영업하는 경우. 카드 발급 신청 고객 또는 카드사 단순 정보제공과 구별.","https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=03&joNo=0014&lsiSeq=277267&urlMode=lsScJoRltInfoR")),
+        "SMG-0854" to listOf(c("loan","실제 대부·대부중개업을 영위하는 경우. 개인 단순 대여금 회수와 구별.",official("11900000051")),c("debt","타인의 채권추심을 법정 영업으로 수행하는 경우. 자신의 채권회수와 구별.","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1026815221"),lawyer()),
         "DGN-0020" to listOf(build("줄눈 시공이 실제 실내건축 또는 습식·방수 공사에 해당하는 경우")),
         "DGN-0021" to listOf(build("기계설비·배관·공조·난방 등 실제 등록대상 공사"),electric("전기설비 공사가 별도 포함된 경우")),
         "KMG-0165" to listOf(commerce(),online()),
@@ -631,9 +667,10 @@ internal object BizIndustryPermitMapping{
     )
     fun review(entry:BizIndustryEntry):BizPermitIndustryReview {
         val worker=entry.id in workerRoles
+        val scope=BizIndustryScopeMapping.scope(entry)
         return BizPermitIndustryReview(entry,if(entry.selectable)rows[entry.id].orEmpty() else emptyList(),
-            if(worker) entry.name+"은 임금을 목적으로 근로하는 종사자 역할 분류입니다. 해당 사업을 소유·운영하거나 인력을 소개·공급하는 경우 별도 업종 인허가를 검토하십시오. 종사자 개인의 자격·교육 의무는 별도 확인." else null,
-            if(worker)employmentLaw else null)
+            if(worker) entry.name+"은 임금을 목적으로 근로하는 종사자 역할 분류입니다. 해당 사업을 소유·운영하거나 인력을 소개·공급하는 경우 별도 업종 인허가를 검토하십시오. 종사자 개인의 자격·교육 의무는 별도 확인." else scope?.let{entry.name+" — "+it.note},
+            if(worker)employmentLaw else scope?.source,if(worker)"worker" else scope?.kind)
     }
     fun reviews(catalog:BizIndustryCatalog)=catalog.entries.map(::review)
 }

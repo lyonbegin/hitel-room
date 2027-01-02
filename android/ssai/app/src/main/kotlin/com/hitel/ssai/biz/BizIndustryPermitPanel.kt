@@ -25,7 +25,7 @@ import java.time.ZoneId
     if(catalog!=null){
         val reviews=remember(catalog){BizIndustryPermitMapping.reviews(catalog)}
         val mapped=reviews.count{it.candidates.isNotEmpty()}
-        Hint("개별 조사 현황: 공식 민원·등록 안내 후보 연결 "+mapped+"개 · 종사자 역할 분류 "+reviews.count{it.scopeNote!=null}+"개 / 선택 가능 "+reviews.count{it.entry.selectable}+"개. 아직 조사 중이며 인허가 전수 완료가 아닙니다.")
+        Hint("개별 조사 현황: 공식 민원·등록 안내 후보 연결 "+mapped+"개 · 종사자 역할 분류 "+reviews.count{it.scopeKind=="worker"}+"개 · 업무범위·구매 역할 등 검토 "+reviews.count{it.scopeKind in setOf("scope","customer","unresolved")}+"개 / 선택 가능 "+reviews.count{it.entry.selectable}+"개. 아직 조사 중이며 인허가 전수 완료가 아닙니다.")
         val actual=BizIndustryRules.actual(catalog,ops)
         if(actual.isEmpty())Hint("사업장 실제 업종을 먼저 선택하면 업종별 후보를 표시합니다.")
         actual.map(BizIndustryPermitMapping::review).forEach{item->
@@ -34,7 +34,11 @@ import java.time.ZoneId
                 Hint(item.status)
                 if(item.scopeNote!=null){
                     Hint(item.scopeNote)
-                    item.scopeSource?.let{source->Secondary("역할 분류 근거 열기"){runCatching{uri.openUri(source)}.onFailure{notice="근거 열기 실패"}}}
+                    item.scopeSource?.let{source->Secondary("업무 범위 근거 열기"){runCatching{uri.openUri(source)}.onFailure{notice="근거 열기 실패"}}}
+                    if(item.scopeKind!="worker"){
+                        Secondary("국세청 사업자등록·인허가 서류 안내"){runCatching{uri.openUri("https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7778&mi=2444")}.onFailure{notice="국세청 안내 열기 실패"}}
+                    }
+                    Hint("개별 인허가가 불필요하다는 판정은 아닙니다. 실제 사업 범위 및 관할의 추가 확인이 필요합니다.")
                 }else if(item.candidates.isEmpty())Hint("공식 민원 연결 미확인. 인허가 불필요라는 의미가 아닙니다.")
                 item.candidates.forEach{candidate->
                     val rule=BizIndustryPermit.rule(candidate.ruleId)
