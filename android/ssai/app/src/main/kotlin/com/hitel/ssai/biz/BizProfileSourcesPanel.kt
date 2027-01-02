@@ -25,6 +25,7 @@ import java.time.ZoneId
     Input("기관 검색",chosen,{chosen=it.take(100)},placeholder="홈택스, 건강보험, 정부24")
     var provider by remember(profile.id){mutableStateOf("")}
     BizProviderAuth.guides.filter{it.name.contains(chosen,true)}.forEach{g->Pill(g.name,provider==g.name){provider=g.name;open=false}}
+    Hint("직접 확인 기록: "+ops.providerAccess.orEmpty().size+" / "+BizProviderAuth.guides.size+"개 기관")
     if(provider.isBlank())return
     key(provider){
         val guide=BizProviderAuth.guides.single{it.name==provider}
@@ -35,6 +36,7 @@ import java.time.ZoneId
         if(openSite)Confirm("공식 사이트 이동","인증은 공식 사이트에서 직접 수행하십시오. 인증서 및 비밀번호는 비즈에 저장하지 않습니다.",{openSite=false}){
             runCatching{uri.openUri(guide.url)}.onFailure{notice="공식 사이트를 열 수 없습니다."}
         }
+        BizProviderAccessPanel(profile,provider,onSave)
         var recipeCategory by remember(provider){mutableStateOf("세무")}
         BizProviderRecipePanel(provider,{category->recipeCategory=category;open=true},openTask)
         BizProfilePdfPanel(profile,provider,onSave)

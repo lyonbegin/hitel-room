@@ -24,7 +24,8 @@ internal data class BizScheduleEvent(
 internal data class BizBusinessOps(
     val identity:BizIdentity=BizIdentity(),val datasets:List<BizDataset> = emptyList(),
     val events:List<BizScheduleEvent> = emptyList(),val remindersEnabled:Boolean=false,
-    val identitySources:Map<String,BizIdentitySource>?=null
+    val identitySources:Map<String,BizIdentitySource>?=null,
+    val providerAccess:Map<String,BizProviderAccessCheck>?=null
 )
 internal data class BizOccurrence(val event:BizScheduleEvent,val date:LocalDate,val caseDeadline:Boolean=false){
     val completed get()=date.toString() in event.completedDates
@@ -66,6 +67,8 @@ internal object BizOperations {
     }
     fun validate(ops:BizBusinessOps){
         validateIdentity(ops.identity)
+        require(ops.providerAccess.orEmpty().size<=BizProviderAuth.guides.size)
+        ops.providerAccess.orEmpty().forEach{(provider,check)->BizProviderAccess.validate(provider,check)}
         require(ops.identitySources.orEmpty().size<=BizProfileSources.fields.size&&ops.identitySources.orEmpty().all{(f,l)->
             f in BizProfileSources.fields&&l.provider.length<=100&&l.datasetId.length<=100&&l.row in 0..499&&l.column.length<=120&&
                 BizCommon.validDate(l.confirmedDate)&&l.datasetHash.matches(Regex("[0-9a-f]{64}"))&&l.valueHash.matches(Regex("[0-9a-f]{64}"))
