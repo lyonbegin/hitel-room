@@ -49,4 +49,41 @@ class BizPortalTransferTest{
         assertFalse(BizPortalTransfer.planCurrent(final,"변경",fields))
         assertFalse(BizPortalTransfer.planCurrent(final,"준비표",fields+("business" to BizPortalTransfer.business(final,profile.copy(name="변경")))))
     }
+    @Test fun submissionAndAttachmentGroupsCannotBeBypassed(){
+        val profile=BizBusiness(id="biz",name="업체")
+        val e=BizEvidence("proof",r.id,"사업장 증빙","증빙",100,"a".repeat(64))
+        val c=BizContext(profile,listOf(e,e.copy(id="other",caseId="foreign")))
+        val attach=BizPortalTransfer.attachments(r,c)
+        assertEquals(1,attach.size)
+        assertFalse(attach.single().copyable)
+        assertTrue(BizPortalTransfer.attachments(r,c.copy(profile=profile.copy(id="different"))).isEmpty())
+        val fields=mapOf("general" to f,"business" to BizPortalTransfer.business(r,profile),
+            BizPortalTransfer.submissionGroup to BizPortalTransfer.submission(),BizPortalTransfer.attachmentGroup to attach)
+        var curr=r
+        fields.forEach{(id,list)->
+            var x=BizPortalTransfer.start(curr,id,"준비표",list,true)
+            list.forEach{field->
+                val allowed=BizPortalTransfer.allowed(field)
+                val choice=when{
+                    "공식 화면 확인" in allowed->"공식 화면 확인"
+                    "첨부 확인" in allowed->"첨부 확인"
+                    field.value.isNotBlank()->"대조 확인"
+                    else->"미적용 확인"
+                }
+                if(field.id=="authority")assertTrue(runCatching{
+                    BizPortalTransfer.mark(curr,x,id,"준비표",list,field.id,"미적용 확인")
+                }.isFailure)
+                x=BizPortalTransfer.mark(curr,x,id,"준비표",list,field.id,choice)
+            }
+            curr=BizPortalTransfer.remember(curr,BizPortalTransfer.finish(curr,x,id,"준비표",list,true))
+        }
+        assertFalse(BizPortalTransfer.allReviewed(curr,"준비표",fields,setOf("general")))
+        assertFalse(BizPortalTransfer.allReviewed(curr,"준비표",fields,fields.keys-BizPortalTransfer.attachmentGroup))
+        assertFalse(BizPortalTransfer.allReviewed(curr,"준비표",fields,fields.keys-"general"))
+        val final=curr.copy(portalReviewPlan=BizPortalTransfer.finishPlan(curr,"준비표",fields,fields.keys,true))
+        assertTrue(BizPortalTransfer.planCurrent(final,"준비표",fields))
+        val changed=BizPortalTransfer.attachments(final,c.copy(evidence=listOf(e.copy(sha256="b".repeat(64)))))
+        assertFalse(BizPortalTransfer.planCurrent(final,"준비표",fields+(BizPortalTransfer.attachmentGroup to changed)))
+        assertFalse(BizPortalTransfer.planCurrent(final,"준비표",fields-BizPortalTransfer.attachmentGroup))
+    }
 }

@@ -1,12 +1,36 @@
 package com.hitel.ssai.biz
 
 /** Local handoff only. Acknowledgements are user observations, never a portal API result. */
-internal data class BizTransferField(val id:String,val label:String,val value:String,val detail:String="")
+internal data class BizTransferField(val id:String,val label:String,val value:String,val detail:String="",val allowedChecks:Set<String>?=null,val copyable:Boolean=true)
 internal data class BizPortalTransferData(val businessRef:String,val groupId:String,val digest:String,
     val checks:Map<String,String> = emptyMap(),val preSubmitReviewed:Boolean=false)
 internal data class BizPortalReviewPlan(val businessRef:String,val groups:List<String>,val digest:String)
 internal object BizPortalTransfer {
-    val checks=setOf("대조 확인","현장 직접 입력 확인","미적용 확인")
+    val checks=setOf("대조 확인","현장 직접 입력 확인","미적용 확인","공식 화면 확인","첨부 확인")
+    private val standardChecks=setOf("대조 확인","현장 직접 입력 확인","미적용 확인")
+    fun allowed(f:BizTransferField)=f.allowedChecks?:standardChecks
+    const val submissionGroup="submission"
+    const val attachmentGroup="attachments"
+    fun requiredGroups(fields:Map<String,List<BizTransferField>>)=fields.keys.intersect(setOf(submissionGroup,attachmentGroup,"business"))
+    fun submission():List<BizTransferField>{
+        fun item(id:String,label:String,detail:String,optional:Boolean=false)=BizTransferField(id,label,"",detail,
+            if(optional)setOf("공식 화면 확인","미적용 확인") else setOf("공식 화면 확인"),false)
+        return listOf(
+            item("authority","신청인·대리 권한","공식 화면에서 본인/사업자/법인 회원 및 대리 권한을 대조합니다."),
+            item("target","신청 대상 사업장 및 기간","공식 화면의 사업장·관할·대상 기간 또는 해당 사건을 확인합니다."),
+            item("edition","현재 공식 서식 및 신청 유형","최신 공식 화면, 접수 유형과 적용 조건을 확인합니다."),
+            item("required-evidence","공식 필수·조건부 첨부 목록","공식 화면에서 요구하는 모든 자료의 첨부 여부 및 해당 없는 조건을 대조합니다."),
+            item("fee","수수료·납부 조건","공식 화면에 표시된 금액 및 납부 조건을 직접 확인합니다. 없으면 미적용을 확인합니다.",true),
+            item("review","최종 제출 직전 화면","제출·전자서명·결제 버튼을 누르기 전 전체 내용을 확인합니다. 완료는 사용자 확인 기록일 뿐입니다.")
+        )
+    }
+    fun attachments(r:BizRecord,c:BizContext):List<BizTransferField>{
+        if(r.businessRef==null||c.profile?.id!=r.businessRef)return emptyList()
+        return c.evidence.filter{it.caseId==r.id}.distinctBy{it.id}.sortedBy{it.id}.map{e->
+            BizTransferField("evidence-"+e.id,e.label,"",e.kind+" / "+e.size+" bytes / SHA-256 "+e.sha256,
+                setOf("첨부 확인","미적용 확인"),false)
+        }
+    }
     private fun secret(label:String):Boolean{
         val norm=label.lowercase(java.util.Locale.ROOT).filter{it.isLetterOrDigit()}
         return listOf("비밀번호","이체암호","인증번호","인증서암호","보안카드","otp","password","pin번호").any{it in norm}
@@ -49,7 +73,8 @@ internal object BizPortalTransfer {
         return BizCollection.hash(listOf(r.id,r.businessRef,prepared,selected.sorted().map{id->id to digest(r,id,prepared,fields.getValue(id))}))
     }
     fun allReviewed(r:BizRecord,prepared:String,fields:Map<String,List<BizTransferField>>,selected:Set<String>):Boolean=
-        selected.isNotEmpty()&&selected.all{id->
+        selected.isNotEmpty()&&selected.containsAll(requiredGroups(fields))&&
+            (fields.keys.all{it in requiredGroups(fields)}||selected.any{it !in requiredGroups(fields)})&&selected.all{id->
             val group=fields[id]?:return@all false
             val done=groups(r)[id]?:return@all false
             done.preSubmitReviewed&&current(r,done,id,prepared,group)&&done.checks.keys==group.map{it.id}.toSet()
@@ -71,10 +96,11 @@ internal object BizPortalTransfer {
     }
     fun current(r:BizRecord,d:BizPortalTransferData,groupId:String,prepared:String,fields:List<BizTransferField>)=
         r.businessRef!=null&&r.businessRef==d.businessRef&&groupId==d.groupId&&d.digest==digest(r,groupId,prepared,fields)&&
-            d.checks.keys.all{key->fields.any{it.id==key}}&&d.checks.values.all{it in checks}
+            d.checks.all{(key,status)->fields.any{it.id==key&&status in allowed(it)&&(status!="대조 확인"||it.value.isNotBlank())}}
     fun mark(r:BizRecord,d:BizPortalTransferData,groupId:String,prepared:String,fields:List<BizTransferField>,fieldId:String,status:String):BizPortalTransferData{
         require(current(r,d,groupId,prepared,fields)&&status in checks&&fields.any{it.id==fieldId}){"준비자료가 변경되었습니다. 현재 자료를 다시 확인하십시오."}
         val f=fields.single{it.id==fieldId}
+        require(status in allowed(f)){"이 항목에 허용된 확인 방식만 선택하십시오."}
         require(status!="대조 확인"||f.value.isNotBlank()){"빈 값은 공식 화면에서 직접 입력하거나 미적용 여부를 확인하십시오."}
         return d.copy(checks=d.checks+(fieldId to status),preSubmitReviewed=false)
     }

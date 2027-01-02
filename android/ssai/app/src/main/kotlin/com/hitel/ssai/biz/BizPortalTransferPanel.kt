@@ -23,7 +23,11 @@ import com.hitel.ssai.*
     if(identity.isNotEmpty())groups["business"]=identity
     if(legal.isNotEmpty())groups["legal"]=legal
     eligible.forEach{id->groups[id]=BizPortalTransfer.form(forms.getValue(id),r)}
+    groups[BizPortalTransfer.submissionGroup]=BizPortalTransfer.submission()
+    val attachments=BizPortalTransfer.attachments(r,c)
+    if(attachments.isNotEmpty())groups[BizPortalTransfer.attachmentGroup]=attachments
     val available=groups.filterValues{it.isNotEmpty()}
+    val mandatory=BizPortalTransfer.requiredGroups(available)
     if(available.isEmpty())return
     var group by remember(r.id){mutableStateOf(BizPortalTransfer.groups(r).keys.firstOrNull{it in available}?:available.keys.first())}
     if(group !in available)group=available.keys.first()
@@ -33,14 +37,14 @@ import com.hitel.ssai.*
     var finish by remember(r.id,group){mutableStateOf(false)}
     var copy by remember(r.id,group){mutableStateOf<BizTransferField?>(null)}
     var notice by remember(r.id){mutableStateOf("")}
-    var selectedGroups by remember(r.id){mutableStateOf(r.portalReviewPlan?.groups.orEmpty().toSet())}
+    var selectedGroups by remember(r.id){mutableStateOf(r.portalReviewPlan?.groups.orEmpty().toSet()+mandatory)}
     var planConfirm by remember(r.id){mutableStateOf(false)}
     val current=BizPortalTransfer.groups(r)[group]?.takeIf{BizPortalTransfer.current(r,it,group,prepared,fields)}
     Section("공식 화면 입력 대조")
     Hint("공식 사이트에서 직접 인증하고 실제 화면과 준비 항목을 비교하십시오. 화면을 자동 제어하거나 접수하지 않습니다. 비밀번호·인증번호는 입력 대상에서 제외합니다. 서식별 기록을 개별 보관합니다. 사업자 기본정보는 공식 화면 대조용이며 AI 입력에 자동 전송되지 않습니다.")
     available.keys.forEach{id->
         val verified=BizPortalTransfer.groups(r)[id]?.let{it.preSubmitReviewed&&BizPortalTransfer.current(r,it,id,prepared,available.getValue(id))}==true
-        val label=when(id){"general"->"업무 입력 후보";"legal"->"확인된 내부 서류";"business"->"사업자 기본정보 (기기 확인)";else->refs?.sources?.get(id)?.title?:id}
+        val label=when(id){"general"->"업무 입력 후보";"legal"->"확인된 내부 서류";"business"->"사업자 기본정보 (기기 확인)";BizPortalTransfer.submissionGroup->"필수 제출 직전 점검";BizPortalTransfer.attachmentGroup->"현재 업무 첨부 확인";else->refs?.sources?.get(id)?.title?:id}
         Pill(label+(if(verified)" · 대조 완료" else ""),group==id){if(enabled){group=id;page=0}}
     }
     Secondary("공식 처리 사이트 다시 열기",enabled){runCatching{uri.openUri(route.url)}.onFailure{notice="공식 사이트 열기 실패"}}
@@ -58,11 +62,11 @@ import com.hitel.ssai.*
         fields.drop(n*8).take(8).forEach{f->
             CardBlock{
                 Label(f.label,14f,700);Hint(f.detail)
-                SelectionContainer{Hint(f.value.ifBlank{"준비값 없음 — 공식 화면에서 직접 확인"})}
+                if(f.copyable)SelectionContainer{Hint(f.value.ifBlank{"준비값 없음 — 공식 화면에서 직접 확인"})}
                 val status=current.checks[f.id]
                 Hint(status?:"미대조")
-                if(f.value.isNotBlank())Secondary("이 값만 복사",enabled){copy=f}
-                BizPortalTransfer.checks.forEach{s->Pill(s,status==s){
+                if(f.copyable&&f.value.isNotBlank())Secondary("이 값만 복사",enabled){copy=f}
+                BizPortalTransfer.allowed(f).forEach{s->Pill(s,status==s){
                     if(enabled&&(s!="대조 확인"||f.value.isNotBlank()))runCatching{
                         check(save(BizPortalTransfer.remember(r,BizPortalTransfer.mark(r,current,group,prepared,fields,f.id,s))))
                     }.onFailure{notice=it.message?:"대조 기록 저장 실패"}
@@ -78,12 +82,12 @@ import com.hitel.ssai.*
         }
     }
     Section("전체 제출 직전 확인")
-    Hint("실제 공식 화면에 필요한 항목 그룹만 선택합니다. 대안 서식 등 미적용 그룹은 선택하지 않습니다. 그룹별 대조 완료 후 최종 확인을 기록하십시오.")
+    Hint("사업장 기본정보, 필수 제출 직전 점검, 현재 업무 첨부는 필수 대조합니다. 대안 서식은 실제 적용되는 것만 선택하십시오. 첨부 확인은 사용자 기록이며 실제 전송 여부를 검증하지 않습니다.")
     available.keys.forEach{id->
-        val label=when(id){"general"->"업무 입력 후보";"legal"->"내부 준비서류";"business"->"사업자 기본정보";else->refs?.sources?.get(id)?.title?:id}
-        Pill(label,id in selectedGroups){if(enabled)selectedGroups=if(id in selectedGroups)selectedGroups-id else selectedGroups+id}
+        val label=when(id){"general"->"업무 입력 후보";"legal"->"내부 준비서류";"business"->"사업자 기본정보";BizPortalTransfer.submissionGroup->"필수 제출 직전 점검";BizPortalTransfer.attachmentGroup->"현재 업무 첨부 확인";else->refs?.sources?.get(id)?.title?:id}
+        Pill(label+if(id in mandatory)" (필수)" else "",id in selectedGroups||id in mandatory){if(enabled&&id !in mandatory)selectedGroups=if(id in selectedGroups)selectedGroups-id else selectedGroups+id}
     }
-    val validSelection=selectedGroups.intersect(available.keys)
+    val validSelection=(selectedGroups+mandatory).intersect(available.keys)
     val ready=BizPortalTransfer.allReviewed(r,prepared,available,validSelection)
     Hint("선택 "+validSelection.size+"개 그룹 / "+if(ready)"모두 현재 대조 완료" else "미대조 그룹 있음")
     if(BizPortalTransfer.planCurrent(r,prepared,available)&&validSelection==r.portalReviewPlan?.groups.orEmpty().toSet())Hint("현재 선택 서식 전체의 사용자 최종 대조 기록 완료. 제출·접수·납부는 수행하지 않았습니다.")
