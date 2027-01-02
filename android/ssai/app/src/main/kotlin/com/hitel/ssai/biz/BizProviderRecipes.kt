@@ -43,6 +43,14 @@ internal object BizProviderRecipes{
             "https://www.iros.go.kr/index.jsp","",listOf("법인명","법인등록번호","본점 주소","대표자","등기 목적","발급일"),"corp-registry","B057"),
         BizProviderRecipe("gov-building","정부24","건축물대장 등본·초본","행정","민원 안내에서 일반·집합 및 대장 유형 선택 → 소재지 확인 → 발급·열람 → MyGOV 신청내역에서 수령물 확인. 도면·현황도는 세움터 경로를 별도 확인하고 시설 인허가는 용도·층·면적을 대조하십시오.",
             "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098&HighCtgCD=A09002","",listOf("건축물 주소","용도","대장구분","층","면적","발급일"),"building-register","B077"),
+        BizProviderRecipe("four-insurance-list","4대사회보험","사업장 가입자 명부","노무","사업장 회원으로 로그인 → 증명서 발급 → 증명서 신청/발급 → 사업장 가입자 명부 선택 → 발급 결과를 확인. 개인 식별번호 등 불필요한 항목은 비표시로 발급하고 내부 직원 ID로 대조하십시오.",
+            "https://www.4insure.or.kr/","",listOf("사업장관리번호","증명 발급일","가입 보험 종류","확인된 자격취득일"),documentTask="B036"),
+        BizProviderRecipe("rnd-cert","기업부설연구소","연구소·전담부서 인정서","행정","직접 기업 인증 로그인 → 마이페이지 → 보유연구소 조회 → 해당 연구소 또는 전담부서 인정서 출력. 기업명·소재지 등이 변경되면 공식 변경신고 필요 여부도 확인하십시오.",
+            "https://www.rnd.or.kr/user/management/reissuance.do","https://www.rnd.or.kr/user/customer/view.do",listOf("기업명","연구소명","인정번호","소재지","인정일","출력일"),documentTask="B083"),
+        BizProviderRecipe("venture-cert","벤처확인시스템","벤처기업확인서","행정","기업 회원 로그인 → 마이페이지 → MY벤처현황 → 해당 확인서 및 심의 결과 조회 → 출력 가능하면 확인서 원문 보관. 유효기간은 확인서에서 직접 대조하십시오.",
+            "https://www.smes.go.kr/venturein/auth/login","",listOf("기업명","확인번호","확인 유형","유효기간","발급일"),documentTask="B082"),
+        BizProviderRecipe("kosha-risk","산업안전포털","사업장 위험성평가 실시 내역","안전·보건관리","공식 로그인 및 사업장 소속 권한신청 → 위험성평가 실시 → 연도·사업장 선택 → 평가명·구분·방법·진행상태 확인. 실제 평가의 근로자 참여 및 감소대책 자료를 별도 대조하십시오.",
+            "https://portal.kosha.or.kr/kras/implement/","https://portal.kosha.or.kr/business-apply-search/biz-support/risk-approve/",listOf("등록일","사업장명","위험성평가명","평가구분","평가방법","진행상태"),documentTask="B150"),
         BizProviderRecipe("food-info","식품안전나라","업체 인허가 및 영업상태 검색","행정","업체검색 → 업소명 또는 인허가번호·소재지로 대상 선택 → 인허가기관·업종·영업상태 직접 대조. 공개 검색은 본인 업체 소유권 인증이 아닙니다.",
             "https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoCompany.do?menu_grp=MENU_NEW04","",listOf("인허가번호","업체명","업종","소재지","인허가기관","영업상태"),documentTask="B092")
     )
