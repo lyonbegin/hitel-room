@@ -166,7 +166,7 @@ import java.time.ZoneId
             }
 
             if(e.preparationDays>0)Hint("준비 시작 권장일: "+o.date.minusDays(e.preparationDays.toLong()))
-            if(BizOfficialCalendar.isOfficial(e.sourceUrl))Secondary("국세청 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
+            if(BizOfficialCalendar.isOfficial(e.sourceUrl)||BizObligationCalendar.officialSource(e.sourceUrl))Secondary("공식 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
             val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId
             val case=records.firstOrNull{it.id==linkedId&&it.businessRef==profile.id}
             if(case!=null)Secondary("연결 업무 열기"){openCase(case.id)}
@@ -195,6 +195,7 @@ import java.time.ZoneId
         }
         if(lastPage>0)Row{Secondary("이전",page>0){candidatePage=page-1};Hint((page+1).toString()+" / "+(lastPage+1));Secondary("다음",page<lastPage){candidatePage=page+1}}
     }
+    BizObligationCalendarPanel(profile,month,catalog,::put)
     Section("공식 일정 등록")
     Hint("국세청 공개 월별 세무일정을 조회할 수 있습니다. 실제 사업장에 해당하는 신고인지, 기한·대상기간이 맞는지 확인한 다음 선택해 등록하십시오. 로그인 및 신고는 직접 수행합니다.")
     Secondary("선택 월 공식 세무일정 열기"){runCatching{uri.openUri(BizOfficialCalendar.url(month))}}
