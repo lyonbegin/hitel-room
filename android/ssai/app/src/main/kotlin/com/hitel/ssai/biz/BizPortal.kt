@@ -120,7 +120,7 @@ internal object BizPortals {
         id in listOf("B078","B079","B080","B081")->BizPortalRoute("정부24","https://www.gov.kr/","실제 인허가 기관 및 기존 접수번호를 확인하십시오. 기관별 세부 메뉴는 다릅니다.")
         id=="B082"->BizPortalRoute("벤처확인시스템","https://www.smes.go.kr/venturein/auth/login","회원 로그인 후 해당 확인 유형과 신청내역을 확인하십시오.")
         id=="B083"->BizPortalRoute("기업부설연구소 신고관리시스템","https://www.rnd.or.kr/","기업 인증 후 신고내역 또는 신규·변경신고를 선택하십시오.")
-        id in listOf("B086","B087","B088","B089","B090")->BizPortalRoute("하이코리아","https://www.hikorea.go.kr/","본인 또는 적격 권한으로 전자민원·방문예약 가능 유형을 확인하십시오.")
+        id in BizForeignPortal.ids->BizForeignPortal.route(id)
         id=="B092"->BizPortalRoute("정부24 식품관련 영업신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14600000021&tp_seq=09","업종 및 관할 기관의 인터넷 신청 가능 여부를 확인하십시오.")
         id in listOf("B113","B120")->BizPortalRoute("네이버 스마트플레이스","https://new.smartplace.naver.com/","업체 관리권한을 확인하고 내 업체의 정보 수정 화면으로 이동하십시오.")
         id in BizAdPortal.ids->BizAdPortal.route(id)

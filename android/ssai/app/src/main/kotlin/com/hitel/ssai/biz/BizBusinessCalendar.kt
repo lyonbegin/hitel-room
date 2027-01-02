@@ -189,7 +189,7 @@ import java.time.ZoneId
         }
     }
     Section("등록 자료에서 일정 찾기")
-    Hint("저장된 세금 고지·급여 예정·보험료·직원별 계약/연차/퇴직/검진/교육·세무 불복/노동분쟁·계약·인허가·채용·광고·지원사업·안전 표에서 명시된 날짜를 읽습니다. 지원되는 엑셀 날짜 서식은 가져올 때 변환됩니다. 후보는 직접 확인 후 추가하며 자동 등록하지 않습니다.")
+    Hint("저장된 세금 고지·급여 예정·보험료·직원별 계약/연차/퇴직/검진/교육·세무 불복/노동분쟁·계약·인허가·외국인 체류·방문·채용·광고·지원사업·안전 표에서 명시된 날짜를 읽습니다. 지원되는 엑셀 날짜 서식은 가져올 때 변환됩니다. 후보는 직접 확인 후 추가하며 자동 등록하지 않습니다.")
     val eligible=ops.datasets.filter{it.category in BizCalendarIntake.eligibleCategories}
     if(eligible.isEmpty())Hint("사업장 자료 관리에서 해당 분야의 엑셀·CSV를 먼저 등록하십시오.")
     eligible.forEach{d->Pill(d.name,candidateDataset==d.id){candidateDataset=d.id;candidatePage=0}}

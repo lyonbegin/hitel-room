@@ -44,7 +44,7 @@ internal object BizPortalTransfer {
             item("required-evidence","공식 필수·조건부 첨부 목록","공식 화면에서 요구하는 모든 자료의 첨부 여부 및 해당 없는 조건을 대조합니다."),
             item("fee","수수료·납부 조건","공식 화면에 표시된 금액 및 납부 조건을 직접 확인합니다. 없으면 미적용을 확인합니다.",true),
             item("review","최종 제출 직전 화면","제출·전자서명·결제 버튼을 누르기 전 전체 내용을 확인합니다. 완료는 사용자 확인 기록일 뿐입니다.")
-        )
+        )+BizForeignPortal.extraChecks(taskId)
     }
     fun attachments(r:BizRecord,c:BizContext):List<BizTransferField>{
         if(r.businessRef==null||c.profile?.id!=r.businessRef)return emptyList()
@@ -55,7 +55,7 @@ internal object BizPortalTransfer {
     }
     private fun secret(label:String):Boolean{
         val norm=label.lowercase(java.util.Locale.ROOT).filter{it.isLetterOrDigit()}
-        return listOf("비밀번호","이체암호","인증번호","인증서암호","보안카드","otp","password","pin번호","비밀키","액세스라이선스","엑세스라이선스","accesslicense","secretkey","apikey","api키","accesstoken","refreshtoken","액세스토큰","인증토큰").any{it in norm}
+        return listOf("비밀번호","이체암호","인증번호","인증서암호","보안카드","otp","password","pin번호","비밀키","액세스라이선스","엑세스라이선스","accesslicense","secretkey","apikey","api키","accesstoken","refreshtoken","액세스토큰","인증토큰","주민등록번호","외국인등록번호","여권번호","passportnumber").any{it in norm}
     }
     fun general(t:BizTask,r:BizRecord):List<BizTransferField> = t.inputs.distinct().mapIndexedNotNull{i,label->
         if(secret(label))null else BizTransferField("general-"+i,label,r.values[label].orEmpty(),"조사 업무 입력 후보")

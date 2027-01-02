@@ -41,6 +41,17 @@ class BizCalendarIntakeTest {
         assertFalse(BizCalendarIntake.sourceCurrent(e,listOf(d.copy(rows=listOf(d.rows.first().toMutableList().apply{set(2,"2027-01-11")}))),tasks))
         assertTrue(BizCalendarIntake.sourceCurrent(e.copy(source="사용자 수정 일정"),emptyList(),tasks))
     }
+    @Test fun immigrationDatesMustBeExplicitAndNeverExposeWorkerAlias(){
+        val day=LocalDate.parse("2027-01-02")
+        val d=BizDataset(id="immigration",name="체류 일정",category="행정",
+            columns=listOf("직원 별칭","확인된 체류만료일","체류연장준비일","방문예약확인일","근무처변경준비일","확인 근거"),
+            rows=listOf(listOf("비공개 직원","2027-01-31","2027-01-15","2027-01-18","미정","공식 원문 대조")),origin="직접 입력")
+        val e=BizCalendarIntake.candidates(d,setOf("B087","B090","B089"),day,day.plusDays(30))
+        assertEquals(listOf("B087","B090","B087"),e.map{it.taskId})
+        assertTrue(e.none{it.title.contains("비공개 직원")||it.source.contains("비공개 직원")})
+        assertTrue(e.all{BizCalendarIntake.sourceCurrent(it,listOf(d),setOf("B087","B090","B089"))})
+        assertTrue(BizCalendarIntake.candidates(d,emptySet(),day,day.plusDays(30)).isEmpty())
+    }
     @Test fun queueSeparatesCompletedAndPreparation(){
         val day=LocalDate.parse("2027-01-10")
         fun occurrence(offset:Long,done:Boolean=false):BizOccurrence{

@@ -71,6 +71,8 @@ internal object BizProviderRecipes{
             "https://ekt.scourt.go.kr/","https://ekt.scourt.go.kr/pjg/downDoc/help.pdf",listOf("사건번호","법원","공탁종류","공탁액","제출일","처리상태"),documentTask="B069"),
         BizProviderRecipe("immigration-status","하이코리아","전자민원 신청현황 및 허가서","행정","직접 로그인 → 마이페이지 → 전자민원 신청현황 → 해당 신청 선택 → 처리 결과 및 제공되는 허가서·접수증 확인. 신청인 권한과 원문을 대조하십시오.",
             "https://www.hikorea.go.kr/","",listOf("신청번호","민원명","신청일","처리기관","처리상태","확인된 체류만료일"),documentTask="B087"),
+        BizProviderRecipe("immigration-calendar","하이코리아","체류·방문·근무처 변경 확인 일정","행정","공식 사이트에서 본인 또는 적격 권한으로 신청내역, 허가서, 방문예약 확인서를 열어 확인된 날짜만 기록하십시오. 체류만료일은 원문의 날짜이며 신청마감일 계산이 아닙니다. 직원은 별칭만 사용하고 여권번호·등록번호는 가져오지 마십시오.",
+            "https://www.hikorea.go.kr/","https://foreigner.gov.kr/contents/foreignerContents/?htmlNo=m010102",listOf("직원 별칭","확인된 체류만료일","체류연장준비일","방문예약확인일","근무처변경준비일","확인 근거","비고"),"immigration-calendar","B087"),
         BizProviderRecipe("kosha-msds-ref","안전보건공단 MSDS","물질안전보건자료 참고 검색","안전·보건관리","화학물질정보검색 → MSDS검색 또는 제품MSDS검색 → 물질명·CAS번호 또는 제품명 검색. 공단 자료는 참고용이며 법적 사업장 비치자료는 실제 제품 공급자에게 받은 최신 MSDS를 별도 첨부하십시오.",
             "https://msds.kosha.or.kr/MSDSInfo/kcic/msdssearchMsds.do","https://msds.kosha.or.kr/MSDSInfo/kcic/hub/msdssearch.do",listOf("물질명 또는 제품명","CAS번호","공급자","개정일","실제 공급자 MSDS 확인 상태"),documentTask="B160"),
         BizProviderRecipe("comwel-insured","고용·산재보험 토탈서비스","사업장 취득자 명부","노무","사업장 인증 로그인 → 증명원 신청/발급 → 고용산재보험 사업장취득자명부 → 보험구분·관리번호·조회기간·발급용도 선택. 현재 메뉴 명칭은 공식 화면에서 대조하십시오.",
