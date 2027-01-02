@@ -37,6 +37,7 @@ import java.time.ZoneId
     var page by remember(profile.id){mutableStateOf(0)}
     var confirm by remember(profile.id){mutableStateOf(false)}
     var notice by remember(profile.id){mutableStateOf("")}
+    var showReservations by remember(profile.id){mutableStateOf(false)}
     Hint("원본 ${catalog.index.count}개 · 선택 가능 ${catalog.entries.count{it.selectable}}개 · 최대 20개. 조사 플랫폼 분류이며 표준산업분류·법정 등록 업종이 아닙니다. 실제 영업 내용을 복수 선택하십시오.")
     Hint("사업장 설정 업종: "+profile.industry+" / 선택 ${selected.size}개")
     val registered=BizProfileSources.registrationFields.filter{BizProfileSources.field(ops.identity,it).isNotBlank()}
@@ -59,6 +60,15 @@ import java.time.ZoneId
                 if(e.id in selected)selected=selected-e.id else if(selected.size+BizIndustrySupplement.selected(ops)<20)selected=selected+e.id else notice="최대 20개까지 선택 가능합니다."
             }
             if(BizReferences.safeUrl(e.source))Secondary("원본 분류 출처"){runCatching{uri.openUri(e.source)}.onFailure{notice="출처 열기 실패"}}
+        }
+    }
+    Secondary(if(showReservations)"예약 분류 8종 접기" else "영업 분류가 아닌 예약 방식 8종 보기"){showReservations=!showReservations}
+    if(showReservations)catalog.entries.filter{!it.selectable}.forEach{e->
+        val review=BizIndustryPermitMapping.review(e)
+        CardBlock{
+            Label(e.name+" · 예약 형식",15f,700)
+            Hint(review.scopeNote.orEmpty())
+            review.scopeSource?.let{source->Secondary("공식 예약 방식 안내"){runCatching{uri.openUri(source)}.onFailure{notice="예약 안내 열기 실패"}}}
         }
     }
     Primary("사업장 업종 선택 저장",selected!=ops.industrySourceIds.orEmpty().toSet()){confirm=true}

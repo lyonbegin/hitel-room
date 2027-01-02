@@ -3,7 +3,7 @@ package com.hitel.ssai.biz
 /** Explicit source-entry mappings, not keyword matches or legal decisions. Each linked route
  * is a candidate conditioned on the business actually conducting the regulated activity. */
 internal data class BizPermitCandidate(val ruleId:String,val condition:String,val source:String)
-internal data class BizPermitIndustryReview(val entry:BizIndustryEntry,val candidates:List<BizPermitCandidate>,val scopeNote:String?=null,val scopeSource:String?=null,val scopeKind:String?=null){
+internal data class BizPermitIndustryReview(val entry:BizIndustryEntry,val candidates:List<BizPermitCandidate>,val scopeNote:String?=null,val scopeSource:String?=null,val scopeKind:String?=null,val scopeCommonSource:String?=null){
     val status get()=when{
         !entry.selectable -> "영업 분류 아님"
         scopeKind=="worker" -> "종사자 역할 분류 · 운영 여부 별도 확인"
@@ -57,7 +57,6 @@ internal object BizIndustryPermitMapping{
     private fun performance()=c("performance","공연장이라는 시설을 설치해 운영하는 경우. 출연자·공연 기획·일회 행사와 구별.","https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1031349007")
     private fun demolition()=listOf(build("구조물 해체공사"),c("demolition-permit","건축물 관리자에게 적용되는 해체 행위별 허가대상인지 확인. 시공업 등록과 별도.",official("16130000108")),c("demolition-report","건축물 관리자에게 적용되는 신고대상 및 허가 전환 조건 확인.",official("16130000109")))
     private const val sportsLaw="https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1034179955"
-    private const val employmentLaw="https://www.law.go.kr/lsLinkProc.do?jono=002700&lsNm=%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95&mode=10"
     private const val beautyLaw="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1027861655"
     private fun training(subject:String)=listOf(c("academy",subject+" 시험 준비·교육을 실제 운영하는 학원으로서 학원법상 인원·기간·시설 등의 요건에 해당하는 경우. 해당 시험의 자격사 영업을 의미하지 않으며 단순 학습자료 판매와 구별.",tutorLaw))
     private fun sportLesson(subject:String)=tutor(subject)+listOf(c("sports",subject+" 교육과 함께 실제 신고체육시설업 또는 법정 체육교습업을 운영하는 경우. 종목·대상·시설 유형을 확인하고 단순 강사 활동과 구별.",sportsLaw))
@@ -641,48 +640,20 @@ internal object BizIndustryPermitMapping{
         "SMG-0115" to listOf(hygiene("세탁 영업을 직접 운영하는 경우. 세탁기 수리·청소와 구별.")),
         "SMG-0555" to listOf(hygiene("세탁 영업을 직접 운영하는 경우. 세탁기 수리·청소와 구별."))
     )
-    private val workerRoles=setOf(
-        "SMG-0694",
-        "SMG-0695",
-        "SMG-0696",
-        "SMG-0697",
-        "SMG-0698",
-        "SMG-0699",
-        "SMG-0700",
-        "SMG-0701",
-        "SMG-0702",
-        "SMG-0703",
-        "SMG-0704",
-        "SMG-0705",
-        "SMG-0706",
-        "SMG-0707",
-        "SMG-0708",
-        "SMG-0709",
-        "SMG-0710",
-        "SMG-0711",
-        "SMG-0712",
-        "SMG-0713",
-        "SMG-0714",
-        "SMG-0715",
-        "SMG-0716",
-        "SMG-0717",
-        "SMG-0718",
-        "SMG-0719",
-        "SMG-0720",
-        "SMG-0721",
-        "SMG-0722",
-        "SMG-0723",
-        "SMG-0724",
-        "SMG-0725",
-        "SMG-0726"
-    )
     fun candidate(industryId:String,ruleId:String)=rows[industryId].orEmpty().firstOrNull{it.ruleId==ruleId}
     fun review(entry:BizIndustryEntry):BizPermitIndustryReview {
-        val worker=entry.id in workerRoles
+        val worker=BizNonBusinessRoleMapping.worker(entry.id)
+        val reservation=BizNonBusinessRoleMapping.reservation(entry.id)
         val scope=BizIndustryScopeMapping.scope(entry)
         return BizPermitIndustryReview(entry,if(entry.selectable)rows[entry.id].orEmpty() else emptyList(),
-            if(worker) entry.name+"은 임금을 목적으로 근로하는 종사자 역할 분류입니다. 해당 사업을 소유·운영하거나 인력을 소개·공급하는 경우 별도 업종 인허가를 검토하십시오. 종사자 개인의 자격·교육 의무는 별도 확인." else scope?.let{entry.name+" — "+it.note},
-            if(worker)employmentLaw else scope?.source,if(worker)"worker" else scope?.kind)
+            when{
+                worker!=null -> entry.name+" — "+worker.question+" 임금을 목적으로 근로하는 종사자 분류이며 사업 소유·운영 또는 인력소개·공급은 별도 업종 검토."
+                reservation!=null -> entry.name+" — "+reservation.question
+                else -> scope?.let{entry.name+" — "+it.note}
+            },
+            worker?.evidence?:reservation?.evidence?:scope?.source,
+            if(worker!=null)"worker" else if(reservation!=null)"reservation" else scope?.kind,
+            if(worker!=null)BizNonBusinessRoleMapping.labor else BizIndustryScopeMapping.baseSource(entry.id))
     }
     fun reviews(catalog:BizIndustryCatalog)=catalog.entries.map(::review)
 }

@@ -32,8 +32,8 @@ class BizIndustryCatalogTest{
         assertEquals(301,rs.count{it.scopeKind in setOf("scope","customer","unresolved")})
         assertTrue(rs.filter{it.scopeKind!=null}.all{it.scopeNote!=null&&it.scopeSource?.let({url->BizReferences.safeUrl(url)})==true})
         assertTrue(BizIndustryScopeMapping.ids().none{candidateId->rs.single{it.entry.id==candidateId}.candidates.isNotEmpty()})
-        assertEquals(61,BizScopeDetailMapping.ids().size)
-        assertTrue(BizScopeDetailMapping.ids().all{it in BizIndustryScopeMapping.ids()})
+        assertEquals(301,BizScopeDetailMapping.ids().size)
+        assertEquals(BizIndustryScopeMapping.ids(),BizScopeDetailMapping.ids())
         BizScopeDetailMapping.ids().forEach{id->
             val detail=BizScopeDetailMapping.detail(id)!!
             val review=rs.single{it.entry.id==id}
@@ -42,6 +42,10 @@ class BizIndustryCatalogTest{
             assertTrue(BizReferences.safeUrl(detail.evidence))
         }
         assertEquals(8,rs.count{it.status=="영업 분류 아님"})
+        assertEquals(rs.filter{it.scopeKind=="worker"}.map{it.entry.id}.toSet(),BizNonBusinessRoleMapping.workerIds())
+        assertEquals(c.entries.filter{!it.selectable}.map{it.id}.toSet(),BizNonBusinessRoleMapping.reservationIds())
+        assertTrue(rs.filter{it.scopeKind=="worker"||it.scopeKind=="reservation"}.all{it.candidates.isEmpty()&&it.scopeNote!!.isNotBlank()})
+        assertTrue(rs.filter{it.scopeCommonSource!=null}.all{BizReferences.safeUrl(it.scopeCommonSource!!)})
         rs.flatMap{it.candidates}.forEach{assertNotNull(BizIndustryPermit.rule(it.ruleId));assertTrue(BizReferences.safeUrl(it.source));assertTrue(it.condition.isNotBlank())}
         fun candidate(id:String)=rs.single{it.entry.id==id}.candidates.map{it.ruleId}
         assertEquals(listOf("hospital"),candidate("NVR-0248"))

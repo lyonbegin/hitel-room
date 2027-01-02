@@ -41,6 +41,7 @@ import java.time.ZoneId
                 if(item.scopeNote!=null){
                     Hint(item.scopeNote)
                     item.scopeSource?.let{source->Secondary("업무 범위 근거 열기"){runCatching{uri.openUri(source)}.onFailure{notice="근거 열기 실패"}}}
+                    item.scopeCommonSource?.takeIf{it!=item.scopeSource}?.let{source->Secondary("공통 업무 범위 근거 열기"){runCatching{uri.openUri(source)}.onFailure{notice="공통 근거 열기 실패"}}}
                     if(item.scopeKind!="worker"){
                         Secondary("국세청 사업자등록·인허가 서류 안내"){runCatching{uri.openUri("https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7778&mi=2444")}.onFailure{notice="국세청 안내 열기 실패"}}
                     }

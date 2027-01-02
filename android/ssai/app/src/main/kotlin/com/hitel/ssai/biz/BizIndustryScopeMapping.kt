@@ -53,7 +53,8 @@ internal object BizIndustryScopeMapping{
         if(!entry.selectable)return null
         val base=records[entry.id]?:return null
         val detail=BizScopeDetailMapping.detail(entry.id)?:return base
-        return base.copy(note=detail.question+" / 공통 검토: "+base.note+" / 공통 근거: "+base.source,source=detail.evidence)
+        return base.copy(note=detail.question+" / 공통 검토: "+base.note,source=detail.evidence)
     }
+    fun baseSource(id:String)=records[id]?.source
     fun ids()=records.keys
 }
