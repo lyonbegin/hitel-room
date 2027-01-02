@@ -48,6 +48,10 @@ jobs:
           fi
           gradle --no-daemon :app:testDebugUnitTest
           test -z "$(find app/build/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print 2>/dev/null || true)"
+      - name: Report actual business outcomes by task
+        if: always()
+        working-directory: android/ssai
+        run: python3 report_biz_outcomes.py
       - name: Upload unit test reports only
         if: always()
         uses: actions/upload-artifact@v4
