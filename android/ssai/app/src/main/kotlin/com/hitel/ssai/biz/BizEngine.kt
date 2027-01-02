@@ -261,6 +261,15 @@ internal object BizTools {
         appendLine(task.name);appendLine("처리 유형: "+task.variant)
         appendLine("사용자 기록:")
         task.inputs.forEach{appendLine("- "+it+": "+record.values[it].orEmpty().ifBlank{"미확인"})}
+        record.wageReview?.takeIf{task.id in BizWageReview.tasks}?.let{ appendLine(BizWageReview.render(it)) }
+        record.retirementReview?.takeIf{task.id==BizRetirementReview.task}?.let{
+            val calculation=BizRetirementReview.compute(it)
+            appendLine("[퇴직금 내부 참고 산정 — 지급 또는 법적 확인 아님]")
+            appendLine("계속근로일수: "+it.serviceDays+" / 산정기간 총일수: "+it.averagePeriodDays)
+            appendLine("산입 임금 합계: "+it.averagePeriodPay+"원 / 1일 통상임금: "+it.dailyOrdinaryPay+"원")
+            appendLine("1일 평균임금: "+calculation.averageDaily+"원 / 산정 기준: "+calculation.basisDaily+"원")
+            appendLine("세전 참고액: "+calculation.estimateWon+"원 (원 미만 올림)")
+        }
         appendLine("업무 절차(조사 자료): "+task.workflow)
         appendLine("예정 산출물: "+task.output)
         appendLine("종결에 필요한 증빙: "+task.closure_evidence)
