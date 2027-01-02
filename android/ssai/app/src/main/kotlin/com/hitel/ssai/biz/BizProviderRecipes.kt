@@ -37,6 +37,12 @@ internal object BizProviderRecipes{
             "https://www.sbiz24.kr/?menu_id=220400","https://www.sbiz24.kr/",listOf("지원사업명","기관","신청마감일","보완마감일","정산마감일","공고주소"),"support-calendar"),
         BizProviderRecipe("startup-grant","K-Startup","창업지원 공고 및 사업신청관리","행정","사업공고 → 모집중 → 해당 공고·첨부파일 확인 → 공식 로그인 → 사업신청관리. 공고별 자격 및 신청서·증빙은 원문 기준으로 직접 확인.",
             "https://www.k-startup.go.kr/web","",listOf("지원사업명","기관","신청마감일","보완마감일","정산마감일","공고주소"),"support-calendar"),
+        BizProviderRecipe("wetax-payment","위택스","지방세 납부확인서","세무","발급 → 발급문서 안내 → 지방세 납부확인서 → 신청자·납세자 확인 → 납부내역 조회 → 세목·과세대상·금액·관할 대조. 번호 뒷자리 비표출 등 필요한 범위만 발급하십시오.",
+            "https://www.wetax.go.kr/","https://cdn.wetax.go.kr/static/guide/06%20%EB%B0%9C%EA%B8%89/01_%EC%82%AC%EC%9A%A9%EC%9E%90%EB%A7%A4%EB%89%B4%EC%96%BC_%EB%B0%9C%EA%B8%89.pdf",listOf("세목","납부금액","납부일","관할자치단체"),documentTask="B029"),
+        BizProviderRecipe("registry-corp","인터넷등기소","법인 등기사항증명서","법무","법인 열람·발급 선택 → 해당 법인을 정확히 검색 → 증명서 유형 및 수수료 확인 → 발급 또는 열람 → 상호·법인등록번호·본점·대표자·임원 기록 대조. 공시 문서의 임원 선임일과 실제 임기만료일은 구별하십시오.",
+            "https://www.iros.go.kr/index.jsp","",listOf("법인명","법인등록번호","본점 주소","대표자","등기 목적","발급일"),"corp-registry","B057"),
+        BizProviderRecipe("gov-building","정부24","건축물대장 등본·초본","행정","민원 안내에서 일반·집합 및 대장 유형 선택 → 소재지 확인 → 발급·열람 → MyGOV 신청내역에서 수령물 확인. 도면·현황도는 세움터 경로를 별도 확인하고 시설 인허가는 용도·층·면적을 대조하십시오.",
+            "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098&HighCtgCD=A09002","",listOf("건축물 주소","용도","대장구분","층","면적","발급일"),"building-register","B077"),
         BizProviderRecipe("food-info","식품안전나라","업체 인허가 및 영업상태 검색","행정","업체검색 → 업소명 또는 인허가번호·소재지로 대상 선택 → 인허가기관·업종·영업상태 직접 대조. 공개 검색은 본인 업체 소유권 인증이 아닙니다.",
             "https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoCompany.do?menu_grp=MENU_NEW04","",listOf("인허가번호","업체명","업종","소재지","인허가기관","영업상태"),documentTask="B092")
     )

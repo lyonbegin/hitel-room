@@ -26,6 +26,8 @@ internal object BizDatasetMapping{
         BizDatasetTemplate("support-calendar","지원사업 신청·정산 일정표","행정",listOf(f("지원사업명",true,"공고명","사업명"),f("기관",false,"주관기관"),f("신청마감일",true,"접수마감일"),f("보완마감일",false,"보완제출기한"),f("정산마감일",false,"정산기한"),f("공고주소",false,"공고URL"),f("비고")),emptyList()),
         BizDatasetTemplate("ad-calendar","광고 운영 일정표","광고",listOf(f("캠페인",true,"캠페인명"),f("광고종료예정일",true,"캠페인종료일"),f("성과검토예정일",false,"보고예정일"),f("비고")),emptyList()),
         BizDatasetTemplate("safety-calendar","안전 개선·교육 일정표","안전·보건관리",listOf(f("시설·공정",true,"시설명","공정명"),f("개선조치기한",true,"개선완료예정일","조치기한"),f("교육예정일",false,"교육일정"),f("비고")),listOf("B131","B135")),
+        BizDatasetTemplate("corp-registry","법인 등기사항 확인표","법무",listOf(f("법인명",true,"상호"),f("법인등록번호",true,"법인번호"),f("본점 주소",false,"본점"),f("대표자",false,"대표자명"),f("등기 목적",false,"목적"),f("임원임기만료일",false,"임기만료일"),f("발급일",false,"발급일자")),listOf("B057","B058","B059")),
+        BizDatasetTemplate("building-register","건축물대장·인허가 대조표","행정",listOf(f("건축물 주소",true,"소재지","대지위치"),f("용도",true,"주용도","건축물용도"),f("대장구분",false,"건축물대장구분"),f("층",false,"해당층"),f("면적",false,"전유면적","연면적"),f("발급일",false,"발급일자")),listOf("B077","B078","B092")),
         BizDatasetTemplate("identity","사업자 기본정보표","공통",listOf(f("사업자등록번호",true,"사업자번호"),f("법인등록번호",false,"법인번호"),f("대표자",false,"대표자명"),f("사업장 주소",false,"사업장소재지","소재지"),f("개업일",false,"개업연월일"),f("과세유형",false,"과세구분"),f("보험 사업장관리번호",false,"사업장관리번호")),listOf("B022","B039"))
     )
     private fun normalize(s:String)=s.trim().lowercase(java.util.Locale.ROOT).filter{it.isLetterOrDigit()}
