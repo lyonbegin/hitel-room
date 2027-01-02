@@ -3,7 +3,7 @@ package com.hitel.ssai.biz
 /** Deterministic navigation over saved preparation evidence. This is not an agency execution engine. */
 internal object BizPreparationFlow {
     enum class Step(val label:String) {
-        BUSINESS("사업장 연결"), INPUT("업무 입력"), COLLECTION("준비자료 확인"), DRAFT("내부 초안 작성"),
+        BUSINESS("사업장 연결"), INPUT("업무 입력"), COLLECTION("준비자료 확인"), SPECIALIZED("광고 세부 설정"), DRAFT("내부 초안 작성"),
         REVIEW("사용자 내부 검토"), PORTAL("공식 화면 직접 대조"), MARK("내부 준비 확인"),
         ROUTE_MISSING("공식 경로 별도 확인"), READY("현재 준비 범위 확인"), INVALID("업무 데이터 확인")
     }
@@ -34,6 +34,7 @@ internal object BizPreparationFlow {
             missing.map{"미기재: "+it}+stale.map{"연결 원본 변경: "+it})
         if(items.isEmpty())return result(Step.COLLECTION,listOf("준비자료 목록을 불러오지 못했습니다. 다시 확인하십시오."))
         if(sources.isNotEmpty())return result(Step.COLLECTION,sources.map{"미확인 또는 변경: "+it.name})
+        if(!BizAdOperationalPlan.ready(t,r.adData))return result(Step.SPECIALIZED,listOf("업무별 세부 광고 설정과 계산 검토를 먼저 기록하십시오."))
         if(r.draft.isBlank())return result(Step.DRAFT,listOf("현재 입력값을 바탕으로 내부 검토 초안을 작성하십시오."))
         if(forms==null)return result(Step.INVALID,listOf("서식 자료를 불러오지 못했습니다. 준비 상태를 확인할 수 없습니다."))
         // A durable mark may survive review expiry, but it cannot bypass a missing route review.

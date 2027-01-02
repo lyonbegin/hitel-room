@@ -156,7 +156,8 @@ class BizEngineTest{
     @Test fun adMetricsAndNoExternalExecution(){
         val c=catalog();val t=c.task("B125")
         val data=BizAdData(channel="test",period="2027-01",source="내부 집계",impressions="1000",clicks="50",conversions="10",spend="20000",revenue="100000",
-            goal="테스트",change="신규",targeting="지역",creative="확인 문구",start="2027-01-01",end="2027-01-31",budget="20000")
+            goal="테스트",change="신규",targeting="지역",creative="확인 문구",start="2027-01-01",end="2027-01-31",budget="20000",
+            operationalPlan=BizAdPlanData("fixture-group","A\t1000\t50\t10\t20000",targetCpa="2000",source="fixture",confirmed=true))
         val m=BizAds.metrics(data)
         assertEquals("5.00",m["ctr_percent"]);assertEquals("400.00",m["cpc_krw"]);assertEquals("500.00",m["roas_percent"])
         assertTrue(runCatching{BizAds.metrics(data.copy(clicks="1001"))}.isFailure)

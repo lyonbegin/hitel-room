@@ -15,6 +15,8 @@ def category(scenario):
         return "input"
     if scenario == "local-handoff":
         return "handoff"
+    if scenario in {"human-event-record", "receipt-integrity"}:
+        return "record_integrity"
     if scenario in PREPARATION:
         return "preparation"
     return "outcome"
@@ -76,7 +78,7 @@ def main():
                "skipped": sum(result == "SKIPPED" for _, _, result in evidence),
                "local_preparation_sequence": sequences.get(tid, "NOT_RUN"),
                "workflow_end_to_end": "NOT_RUN", "agency_submission": "NOT_RUN"}
-        for group in ("outcome", "preparation", "handoff"):
+        for group in ("outcome", "preparation", "handoff", "record_integrity"):
             row[group + "_passed"] = sum(category(s) == group and result == "PASSED" for _, s, result in evidence)
         rows.append(row)
     summary = {"tasks": len(rows), "matrix_cases_observed": len(cases),
@@ -87,6 +89,8 @@ def main():
                "local_outcome_tasks_passed": sum(r["outcome_passed"] > 0 for r in rows),
                "preparation_tasks_passed": sum(r["preparation_passed"] > 0 for r in rows),
                "handoff_tasks_passed": sum(r["handoff_passed"] > 0 for r in rows),
+               "record_integrity_tasks_passed": sum(r["record_integrity_passed"] > 0 for r in rows),
+               "specialized_ad_plans_passed": sum(v == "PASSED" and s == "ad-specialized-plan" for (_,_,s),v in cases.items()),
                "no_local_outcome_tasks": sum(r["outcome_passed"] == 0 for r in rows),
                "local_preparation_sequences_passed": sum(s == "PASSED" for s in sequences.values()),
                "local_preparation_sequences_failed": sum(s == "FAILED" for s in sequences.values()),
@@ -101,6 +105,8 @@ def main():
         errors.append("Not every task passed its input-contract scenario")
     if summary["local_preparation_sequences_passed"] != len(rows):
         errors.append("Not every task passed its simulated local preparation sequence")
+    if summary["specialized_ad_plans_passed"] != 6:
+        errors.append("Not every specialized advertising planning scenario passed")
     if not summary["local_outcome_tasks_passed"]:
         errors.append("No local outcomes passed")
     if summary["failed"] or summary["skipped"]:

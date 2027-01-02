@@ -277,6 +277,11 @@ internal object BizTools {
         }
         record.leaveReview?.takeIf{task.id==BizLeaveReview.task}?.let{appendLine(BizLeaveReview.render(it))}
         record.insuranceReview?.takeIf{task.id==BizInsuranceReview.task}?.let{appendLine(BizInsuranceReview.render(it))}
+        if(task.id in BizAdOperationalPlan.tasks){
+            val d=record.adData
+            if(d!=null&&BizAdOperationalPlan.ready(task,d))appendLine(BizAdOperationalPlan.render(task,d))
+            else appendLine("[광고 업무별 세부 설정 미확인 — 준비 마침 기록 불가]")
+        }
         appendLine("업무 절차(조사 자료): "+task.workflow)
         appendLine("예정 산출물: "+task.output)
         appendLine("종결에 필요한 증빙: "+task.closure_evidence)

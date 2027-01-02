@@ -44,12 +44,14 @@ internal object BizActionPreparation{
         val items=c.collectionItems.filter{it.taskId==t.id}
         val missingCollection=BizCollection.missing(items,r,c.profile,c.evidence,c.relatedRecords)
         val collectionReady=items.isNotEmpty()&&missingCollection.isEmpty()
+        val specializedReady=BizAdOperationalPlan.ready(t,r.adData)
         return mapOf("portal_id" to t.id,"portal_name" to route.name,"portal_mode" to route.mode,"business_selected" to business,
             "missing_candidate_fields" to missing,"draft_saved" to r.draft.isNotBlank(),"review_state" to review,
             "attachment_count" to c.evidence.count{it.caseId==r.id},
             "collection_candidates" to items.size,"collection_user_confirmed" to (items.size-missingCollection.size),
             "collection_unconfirmed" to missingCollection.map{it.name},"collection_mapping_loaded" to items.isNotEmpty(),
-            "manual_preparation_ready" to (business&&r.draft.isNotBlank()&&review=="local_reviewed"&&missing.isEmpty()&&collectionReady),
+            "specialized_preparation_ready" to specializedReady,
+            "manual_preparation_ready" to (business&&r.draft.isNotBlank()&&review=="local_reviewed"&&missing.isEmpty()&&collectionReady&&specializedReady),
             "official_screen_review_required" to true,"official_screen_review_verified" to false,
             "official_payload_generated" to false,"authentication_verified" to false,"submitted" to false)
     }

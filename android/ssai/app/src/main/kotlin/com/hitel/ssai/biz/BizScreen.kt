@@ -202,6 +202,7 @@ import kotlinx.coroutines.launch
     val businessRequester=remember{BringIntoViewRequester()}
     val inputRequester=remember{BringIntoViewRequester()}
     val collectionRequester=remember{BringIntoViewRequester()}
+    val specializedRequester=remember{BringIntoViewRequester()}
     val draftRequester=remember{BringIntoViewRequester()}
     val reviewRequester=remember{BringIntoViewRequester()}
     val markRequester=remember{BringIntoViewRequester()}
@@ -241,6 +242,7 @@ import kotlinx.coroutines.launch
             BizPreparationFlow.Step.BUSINESS->businessRequester
             BizPreparationFlow.Step.INPUT->inputRequester
             BizPreparationFlow.Step.COLLECTION->collectionRequester
+            BizPreparationFlow.Step.SPECIALIZED->specializedRequester
             BizPreparationFlow.Step.DRAFT->draftRequester
             BizPreparationFlow.Step.REVIEW->reviewRequester
             BizPreparationFlow.Step.PORTAL->portalRequester
@@ -312,7 +314,7 @@ import kotlinx.coroutines.launch
     if(BizSafetyRecords.enabled(task))BizSafetyRecordsPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),safetyRecords,busy,{safetyRecords=it},{save(snapshot())})
     if(BizSafety.enabled(task))BizSafetyPanel(task,record.id,safetyData,evidence,!busy,{safetyData=it},{save(snapshot())})
     if(BizStoreAudit.enabled(task))BizStoreAuditPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),storeData,busy,{storeData=it},{save(snapshot())})
-    if(BizAds.enabled(task))BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})
+    if(BizAds.enabled(task))Column(Modifier.bringIntoViewRequester(specializedRequester)){BizAdsPanel(task,adData,!busy,{adData=it},{save(snapshot())})}
     if(task.domain=="광고"){
         if("ad_access_prepare" in task.allowed_tools){
             Hint("사업장을 연결하고 공식 API 읽기 조회에 성공하면 10분간 조회 성공 상태를 확인할 수 있습니다. 인증값은 저장하지 않습니다.")

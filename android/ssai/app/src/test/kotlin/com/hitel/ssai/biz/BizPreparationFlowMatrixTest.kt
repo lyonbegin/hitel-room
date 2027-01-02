@@ -46,6 +46,10 @@ class BizPreparationFlowMatrixTest(private val taskId:String) {
         assertEquals(items.size,next(r).missingSources.size)
         r=r.copy(collection=items.mapIndexed{index,item->item.inputId to BizCollection.mark(
             item,r,profile,c.evidence,emptyList(),if(index==0)"증빙파일" else "직접 확인",if(index==0)e.id else "","fixture 사용자 대조")}.toMap())
+        if(taskId in BizAdOperationalPlan.tasks){
+            stage(r,s.getValue("SPECIALIZED"))
+            r=r.copy(adData=requireNotNull(bizAdCampaignFixture(taskId)))
+        }
         stage(r,s.getValue("DRAFT"))
         r=r.copy(draft=BizTools.draft(task,r))
         stage(r,s.getValue("REVIEW"))
@@ -85,6 +89,11 @@ class BizPreparationFlowMatrixTest(private val taskId:String) {
         val expected=if(routes.isEmpty()&&"portal_prepare" in task.allowed_tools)s.getValue("ROUTE_MISSING") else s.getValue("READY")
         stage(r,expected)
         assertTrue(next(r).internalPrepared)
+        if(taskId in BizAdOperationalPlan.tasks){
+            val changedPlan=r.copy(adData=r.adData?.copy(operationalPlan=null))
+            stage(changedPlan,s.getValue("SPECIALIZED"))
+            assertFalse(next(changedPlan).internalPrepared)
+        }
         // Durable manual preparation does not become an external result, even after review expiry.
         stage(r,expected,at=now+BizReview.lifetime)
         assertEquals(0,next(r).currentReceiptCount)

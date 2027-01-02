@@ -8,7 +8,7 @@ internal data class BizAdData(
     val channel:String="",val product:String="",val offer:String="",val landing:String="",
     val format:String="",val rights:String="",val creative:String="",val goal:String="",
     val change:String="",val targeting:String="",val start:String="",val end:String="",val budget:String="",
-    val period:String="",val impressions:String="",val clicks:String="",val conversions:String="",val spend:String="",val revenue:String="",val source:String=""
+    val period:String="",val impressions:String="",val clicks:String="",val conversions:String="",val spend:String="",val revenue:String="",val source:String="",val operationalPlan:BizAdPlanData?=null
 )
 
 /** Draft and arithmetic on user-provided facts, not a live advertising platform adapter. */
@@ -46,6 +46,8 @@ internal object BizAds {
         return mapOf("channel" to d.channel,"goal" to d.goal,"change" to d.change,"targeting" to d.targeting,
             "start" to d.start,"end" to d.end,"budget_cap_krw" to amount(d.budget),"creative" to d.creative)
     }
+    fun campaign(t:BizTask,d:BizAdData):Map<String,Any> = campaign(d)+
+        (if(t.id in BizAdOperationalPlan.tasks) mapOf("specialized_plan" to BizAdOperationalPlan.evaluate(t.id,d)) else emptyMap())
     fun invoke(t:BizTask,r:BizRecord,n:String,a:JsonObject):Triple<String,String,Any?>{
         fun block(s:String)=Triple<String,String,Any?>("blocked",s,null)
         fun need(s:String)=Triple<String,String,Any?>("needs_input",s,null)
@@ -61,7 +63,7 @@ internal object BizAds {
                 else out("입력 누락 확인이며 광고 적법성·매체 심사 검증은 아닙니다.",mapOf("missing" to (draftMissing(d)+if(d.creative.isBlank())listOf("소재 문구")else emptyList())))
             "campaign_prepare"->if(arg("config_ref")!=r.id||arg("channel_id")!=d.channel||arg("change_kind")!=d.change||arg("currency")!="KRW"||
                 a.get("budget_cap").asBigDecimal.compareTo(amount(d.budget))!=0)block("사용자 확인 캠페인 설정·예산과 불일치")
-                else out("집행 전 내부 설정안입니다. 광고 등록·비용 결제·변경은 실행하지 않았습니다.",campaign(d))
+                else out("집행 전 내부 설정안입니다. 광고 등록·비용 결제·변경은 실행하지 않았습니다.",campaign(t,d))
             "campaign_status"->if(arg("campaign_ref")!=r.id||arg("period")!=d.period)block("현재 업무·집계 기간만 허용")
                 else out("사용자가 수동 기록한 성과이며 실시간 플랫폼 상태는 조회하지 않았습니다.",metrics(d))
             "conversion_check"->if(arg("channel_id")!=d.channel||!refs("event_refs"))block("현재 매체의 사용자 집계 자료만 허용")

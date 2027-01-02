@@ -10,6 +10,23 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
 
+internal fun bizAdPlanFixture(taskId:String):BizAdPlanData?{
+        val p=when(taskId){
+            "B116"->BizAdPlanData(rows="가상 A\t100\t6000\n가상 B\t200\t9000")
+            "B121"->BizAdPlanData(rows="kw1\t100\t150\nkw2\t200\t100")
+            "B122"->BizAdPlanData(rows="서울 강서구",allowedRows="서울 강서구\n서울 양천구")
+            "B123"->BizAdPlanData(rows="월\t09:00\t10:30\n화\t20:00\t24:00",allowedRows="월\t09:00\t18:00\n화\t18:00\t24:00")
+            "B125","B126"->BizAdPlanData(rows="A\t1000\t50\t10\t10000\nB\t500\t20\t2\t6000\nC\t200\t2\t0\t400",targetCpa="2000")
+            else->return null
+        }
+        return p.copy(targetRef="fixture-group",source="fixture",confirmed=true)
+    }
+
+internal fun bizAdCampaignFixture(taskId:String):BizAdData? = bizAdPlanFixture(taskId)?.let{
+    BizAdData(channel="fixture",goal="검토",change="변경",targeting="fixture",creative="fixture",
+        start="2027-01-01",end="2027-01-31",budget="20000",operationalPlan=it)
+}
+
 /**
  * Local outcome regression tests. A passing result certifies only the named local operation.
  * No real customer data, agency login, payment, submission, SMS or ad execution is performed.
@@ -46,6 +63,9 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
                     if(n in hiring && BizHiring.supports(t,n)) add(arrayOf(t.id,n,"hiring-record"))
                     if(BizApplicant.supports(t,n)) add(arrayOf(t.id,n,"applicant-draft"))
                     if(n in advertising && BizAds.supports(t,n)) add(arrayOf(t.id,n,"ad-preparation"))
+                    if(n=="campaign_prepare" && t.id in BizAdOperationalPlan.tasks) add(arrayOf(t.id,n,"ad-specialized-plan"))
+                    if(BizHumanEvents.supports(t,n)) add(arrayOf(t.id,n,"human-event-record"))
+                    if(n in BizReceiptTools.handlers) add(arrayOf(t.id,n,"receipt-integrity"))
                     if(n in safety && BizSafety.supports(t,n)) add(arrayOf(t.id,n,"safety-record"))
                     if(n in preparation && BizActionPreparation.supports(t,n)) add(arrayOf(t.id,n,"action-plan"))
                     if(BizLegalPreparation.supports(t,n)) add(arrayOf(t.id,n,"legal-draft"))
@@ -125,6 +145,9 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
             "national-estimate" -> national()
             "hiring-record","applicant-draft" -> hiring()
             "ad-preparation" -> ads()
+            "ad-specialized-plan" -> adSpecialized()
+            "human-event-record" -> humanEvent()
+            "receipt-integrity" -> receiptIntegrity()
             "safety-record" -> safety()
             "action-plan" -> actionPlan()
             "legal-draft" -> legal()
@@ -271,7 +294,7 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
     private fun ads() {
         val d=BizAdData(channel="fixture",product="가상 상품",offer="10000원",landing="https://example.invalid/product",format="텍스트",rights="직접 제작",
             creative="가상 상품 안내",goal="조회",change="신규",targeting="서울",start="2027-01-01",end="2027-01-31",budget="20000",
-            period=period,impressions="1000",clicks="50",conversions="10",spend="20000",revenue="100000",source="fixture")
+            period=period,impressions="1000",clicks="50",conversions="10",spend="20000",revenue="100000",source="fixture",operationalPlan=bizAdPlanFixture(taskId))
         val r=record.copy(adData=d)
         val a=when(tool) {
             "creative_make" -> args("product_refs" to refs,"brief_ref" to id,"formats" to listOf(d.format))
@@ -291,6 +314,65 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
             else -> expect(tool,r,a,mapOf("ctr_percent" to "5.00","cpc_krw" to "400.00","cpa_krw" to "2000.00","roas_percent" to "500.00"))
         }
         reject(record,a)
+    }
+
+    private fun adSpecialized(){
+        val p=requireNotNull(bizAdPlanFixture(taskId))
+        val d=BizAdData(channel="fixture",goal="검토",change="변경",targeting="fixture",creative="fixture",
+            start="2027-01-01",end="2027-01-31",budget="20000",operationalPlan=p)
+        val a=args("channel_id" to d.channel,"change_kind" to d.change,"config_ref" to id,"budget_cap" to 20000,"currency" to "KRW")
+        val r=record.copy(adData=d)
+        val result=expect(tool,r,a,mapOf("budget_cap_krw" to 20000)).getAsJsonObject("specialized_plan")
+        assertFalse(result.get("provider_validated").asBoolean);assertFalse(result.get("executed").asBoolean)
+        assertEquals(taskId,result.get("task_id").asString)
+        fun check(key:String,value:Any){assertEquals(key,gson.toJsonTree(value),result.get(key))}
+        val invalid=when(taskId){
+            "B116"->{check("keyword_count",2);check("allocated_krw",15000);check("unallocated_krw",5000);p.copy(rows="A\t100\t21000")}
+            "B121"->{check("changed_count",2)
+                val rows=result.getAsJsonArray("changes")
+                assertEquals(50,rows[0].asJsonObject.get("delta_krw").asInt)
+                assertEquals("-50.00",rows[1].asJsonObject.get("delta_percent").asString)
+                p.copy(rows="kw1\t100\t20100")}
+            "B122"->{check("selected_regions",listOf("서울 강서구"));check("excluded_regions",listOf("서울 양천구"));p.copy(rows="부산")}
+            "B123"->{check("slot_count",2);check("weekly_minutes",330);p.copy(rows="월\t08:00\t10:00")}
+            else->{check("history_spend_krw",16400);check("history_conversions",12);check("history_cpa_krw","1366.67")
+                check("at_or_below_target_count",1);check("insufficient_data_count",1);check("budget_divided_by_target_cpa",10)
+                check("forecast",false);check("automatic_optimization",false)
+                val compare=result.getAsJsonArray("comparisons")
+                assertEquals("at_or_below_target",compare[0].asJsonObject.get("comparison").asString)
+                assertEquals("above_target",compare[1].asJsonObject.get("comparison").asString)
+                assertEquals("insufficient_data",compare[2].asJsonObject.get("comparison").asString)
+                p.copy(rows="A\t10\t11\t1\t10")}
+        }
+        reject(r.copy(adData=d.copy(operationalPlan=invalid)),a)
+        reject(r.copy(adData=d.copy(operationalPlan=p.copy(confirmed=false))),a)
+        reject(r.copy(adData=d.copy(operationalPlan=null)),a)
+    }
+    private fun humanEvent(){
+        val date="2026-01-01"
+        val event=BizHumanEvent(businessRef=business.id,kind=BizHumanEvents.kinds(taskId).first(),date=date,
+            actor="fixture 담당",note="비공개 가상 기록",evidence=mapOf(e.id to e.sha256))
+        val r=record.copy(humanEvents=listOf(event))
+        val a=args("record_kind" to event.id,"actor_ref" to "user_recorded","observed_at" to date,"evidence_refs" to listOf(e.id))
+        val data=expect(tool,r,a,mapOf("record_ref" to event.id,"kind" to event.kind,"date" to date,"evidence_count" to 1,"user_recorded" to true,"externally_verified" to false))
+        assertFalse(data.toString().contains(event.note))
+        reject(r,a,c=context.copy(evidence=emptyList()))
+        reject(r,args("record_kind" to event.id,"actor_ref" to "user_recorded","observed_at" to "2026-01-02","evidence_refs" to listOf(e.id)),"blocked")
+    }
+    private fun receiptIntegrity(){
+        val r=record.copy(draft="fixture draft")
+        val a=if(tool=="portal_status")args("portal_id" to "local_receipts","external_action_ref" to id)
+            else args("payment_ref" to id)
+        val state=if(tool=="portal_status")"접수 확인" else "납부 영수증 확인"
+        reject(r,a)
+        val saved=BizReceipts.append(r,context,state,"fixture 기관","private-receipt-ref","2026-01-01",e.id)
+        val data=expect(tool,saved,a,mapOf("record_count" to 1,"matching_attachment_count" to 1,"matching_draft_count" to 1,
+            "agency_verified" to false,"payment_verified" to false,"external_status" to "unknown"))
+        assertEquals(1,data.getAsJsonObject("user_reported_counts").get(state).asInt)
+        assertFalse(data.toString().contains("private-receipt-ref"))
+        expect(tool,saved.copy(draft="changed"),a,mapOf("matching_draft_count" to 0))
+        expect(tool,saved,a,mapOf("matching_attachment_count" to 0,"missing_or_changed_attachment_count" to 1),context.copy(evidence=emptyList()))
+        reject(saved,a,"blocked",context.copy(profile=null))
     }
 
     private fun safety() {
@@ -370,7 +452,7 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
     private fun handoff() {
         val items=prep.filter { it.taskId==taskId }
         assertTrue(items.isNotEmpty())
-        val r=record.copy(values=t.inputs.associateWith { "fixture 확인" })
+        val r=record.copy(values=t.inputs.associateWith { "fixture 확인" },adData=bizAdCampaignFixture(taskId))
         val initial=r.copy(draft=BizTools.draft(t,r))
         val c=context.copy(collectionItems=items)
         val marked=initial.copy(collection=items.associate { item ->
@@ -380,6 +462,11 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
         val a=args("portal_id" to taskId,"document_refs" to refs,"action_kind" to "manual_submission")
         expect(tool,reviewed,a,mapOf("manual_preparation_ready" to true,"collection_user_confirmed" to items.size,"official_payload_generated" to false,"official_screen_review_verified" to false,"authentication_verified" to false,"submitted" to false),c)
         expect(tool,reviewed.copy(collection=null),a,mapOf("manual_preparation_ready" to false,"collection_user_confirmed" to 0,"submitted" to false),c)
+        if(taskId in BizAdOperationalPlan.tasks){
+            val unset=reviewed.copy(adData=null)
+            val reReviewed=unset.copy(draftReview=BizReview.acknowledge(t,unset,c))
+            expect(tool,reReviewed,a,mapOf("manual_preparation_ready" to false,"specialized_preparation_ready" to false),c)
+        }
     }
 
     private fun payrollReview() {

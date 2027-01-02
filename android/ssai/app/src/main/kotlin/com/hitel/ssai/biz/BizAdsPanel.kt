@@ -9,7 +9,13 @@ import com.hitel.ssai.*
     if(!BizAds.enabled(task))return
     var notice by remember{mutableStateOf("")}
     var report by remember(data){mutableStateOf("")}
-    fun edit(d:BizAdData){if(enabled)update(d)}
+    fun edit(d:BizAdData){
+        if(enabled){
+            val updated=if(d.budget!=data.budget||d.channel!=data.channel||d.start!=data.start||d.end!=data.end||d.targeting!=data.targeting||d.change!=data.change||d.goal!=data.goal||d.creative!=data.creative||d.product!=data.product||d.landing!=data.landing)
+                d.copy(operationalPlan=d.operationalPlan?.copy(confirmed=false)) else d
+            update(updated)
+        }
+    }
     Section("광고 소재와 캠페인")
     Hint("확인된 상품 정보와 매체 설정을 기록합니다. 실제 광고를 게시하거나 비용을 결제하지 않습니다.")
     Input("광고 매체",data.channel,{edit(data.copy(channel=it.take(100)))})
@@ -29,8 +35,25 @@ import com.hitel.ssai.*
         Input("시작일",data.start,{edit(data.copy(start=it.take(10)))},placeholder="YYYY-MM-DD")
         Input("종료일",data.end,{edit(data.copy(end=it.take(10)))},placeholder="YYYY-MM-DD")
         Input("사용자가 확인한 총 예산 상한(원)",data.budget,{edit(data.copy(budget=it.take(12)))})
+        BizAdOperationalPlan.spec(task.id)?.let{spec->
+            val p=data.operationalPlan?:BizAdPlanData()
+            fun plan(next:BizAdPlanData){edit(data.copy(operationalPlan=next.copy(confirmed=false)))}
+            Section("업무별 세부 설정")
+            Input("광고 캠페인·그룹 식별자 (인증정보 제외)",p.targetRef,{plan(p.copy(targetRef=it.take(160)))})
+            Input(spec.rowsLabel,p.rows,{plan(p.copy(rows=it.take(30000)))},multi=true,placeholder=spec.rowsHint)
+            if(spec.allowedLabel.isNotBlank())Input(spec.allowedLabel,p.allowedRows,{plan(p.copy(allowedRows=it.take(30000)))},multi=true,placeholder=spec.allowedHint)
+            if(spec.cpa)Input("비교 목표 CPA(원)",p.targetCpa,{plan(p.copy(targetCpa=it.take(12)))})
+            Input("입력 자료 출처·기간",p.source,{plan(p.copy(source=it.take(300)))})
+            var confirmPlan by remember(data){mutableStateOf(false)}
+            Primary(if(p.confirmed)"세부 입력 확인됨 · 다시 확인" else "세부 입력 직접 확인",enabled){confirmPlan=true}
+            if(confirmPlan)Confirm("세부 광고 자료 확인","대상과 수치, 기간, 서비스 범위 및 설정을 직접 확인하셨습니까? 플랫폼의 허용 규격이나 집행 결과를 인증하지 않습니다.",{confirmPlan=false}){
+                val checked=data.copy(operationalPlan=p.copy(confirmed=true))
+                runCatching{BizAdOperationalPlan.evaluate(task.id,checked)}.onSuccess{edit(checked);notice="내부 설정 입력을 확인했습니다. 저장 버튼으로 보관하십시오."}.onFailure{notice=it.message.orEmpty()}
+            }
+            if(spec.cpa)Hint("목표 CPA와 과거 실적의 비교입니다. 예산÷목표 CPA는 단순 산술값으로 예상 전환 수가 아닙니다.")
+        }
         Secondary("캠페인 설정안 검토",enabled){
-            runCatching{BizAds.campaign(data)}.onSuccess{report=it.entries.joinToString("\n"){(k,v)->"$k: $v"};notice="집행되지 않은 내부 설정안입니다.";save()}.onFailure{notice=it.message.orEmpty()}
+            runCatching{BizAds.campaign(task,data)}.onSuccess{report=if(task.id in BizAdOperationalPlan.tasks)BizAdOperationalPlan.render(task,data) else it.entries.joinToString("\n"){(k,v)->"$k: $v"};notice="집행되지 않은 내부 설정안입니다.";save()}.onFailure{notice=it.message.orEmpty()}
         }
     }
     if(task.allowed_tools.any{it in setOf("campaign_status","conversion_check")}){
