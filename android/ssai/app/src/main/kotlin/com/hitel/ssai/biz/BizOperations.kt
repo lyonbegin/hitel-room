@@ -29,7 +29,8 @@ internal data class BizBusinessOps(
     val providerAccess:Map<String,BizProviderAccessCheck>?=null,
     val grantProjects:List<BizGrantProject>?=null,
     val dutyFacts:BizDutyFacts?=null,val permitChecks:Map<String,BizIndustryPermitCheck>?=null,
-    val industrySourceIds:List<String>?=null,val sectorReviews:Map<String,BizSectorReview>?=null
+    val industrySourceIds:List<String>?=null,val sectorReviews:Map<String,BizSectorReview>?=null,
+    val industrySupplements:List<BizSupplementIndustry>?=null
 )
 internal data class BizOccurrence(val event:BizScheduleEvent,val date:LocalDate,val caseDeadline:Boolean=false){
     val completed get()=date.toString() in event.completedDates
@@ -75,6 +76,8 @@ internal object BizOperations {
         validateIdentity(ops.identity)
         ops.dutyFacts?.let(BizDuty::validate)
         BizIndustryRules.validate(ops.industrySourceIds.orEmpty())
+        BizIndustrySupplement.validate(ops.industrySupplements.orEmpty())
+        require(ops.industrySourceIds.orEmpty().size+BizIndustrySupplement.selected(ops)<=BizIndustrySupplement.maxSelected)
         require(ops.sectorReviews.orEmpty().size<=122)
         ops.sectorReviews.orEmpty().forEach{(id,c)->BizSectorDutyReview.validate(id,c)}
         require(ops.permitChecks.orEmpty().size<=BizIndustryPermit.rules.size)

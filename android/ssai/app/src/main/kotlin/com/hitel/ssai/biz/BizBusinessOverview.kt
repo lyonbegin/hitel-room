@@ -38,7 +38,7 @@ internal object BizBusinessOverview {
     val context=LocalContext.current
     val industries=remember{runCatching{BizIndustryCatalog.read(context)}.getOrNull()}
     val sector=remember{runCatching{BizSectorDutyCatalog.read(context)}.getOrNull()}
-    val chosen=industries?.selected(ops.industrySourceIds.orEmpty()).orEmpty()
+    val chosen=industries?.let{BizIndustryRules.actual(it,ops)}.orEmpty()
     val suggested=BizIndustryRules.suggested(chosen)
     val basic=BizProfileSources.fields.count{BizProfileSources.field(ops.identity,it).isNotBlank()}
     val linked=BizProfileSources.fields.count{BizProfileSources.valid(ops,it)}

@@ -33,6 +33,7 @@ internal object BizDatasetMapping{
         BizDatasetTemplate("land-use","소재지 토지이용 규제 확인표","행정",listOf(f("소재지",true,"주소","지번"),f("용도지역·지구",false,"지역지구"),f("행위제한 확인",false,"행위제한"),f("확인일",true,"조회일"),f("비고")),listOf("B077","B084"),"https://www.eum.go.kr/web/am/visit.jsp"),
         BizDatasetTemplate("labor-dispute-calendar","노동분쟁 회신·심문 일정표","노무",listOf(f("사건 별칭",true,"사건관리명"),f("관할기관"),f("회신예정일"),f("심문예정일"),f("비고")),listOf("B046","B047","B048","B049","B050")),
         BizDatasetTemplate("tax-dispute-calendar","세무 불복 제출·보완 일정표","세무",listOf(f("사건 별칭",true,"사건관리명"),f("관할기관"),f("불복제출예정일",false,"제출예정일"),f("보완예정일"),f("비고")),listOf("B015")),
+        BizDatasetTemplate("industry-supplement","추가 업종 분류표","공통",listOf(f("업종명",true,"서비스명"),f("분류그룹",false,"통합분류"),f("세부 영업",false,"세부업무"),f("출처 메모",false,"출처")),emptyList()),
         BizDatasetTemplate("registration-identity","사업자등록 내용 대조표","공통",listOf(f("사업자등록번호",true,"사업자번호"),f("등록상호",false,"상호","상호명","상호(법인명)"),f("등록업태",false,"업태"),f("등록종목",false,"종목"),f("등록업종코드",false,"업종코드"),f("확인일",false,"발급일","조회일")),listOf("B022"),"https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7779&mi=2443"),
         BizDatasetTemplate("identity","사업자 기본정보표","공통",listOf(f("사업자등록번호",true,"사업자번호"),f("법인등록번호",false,"법인번호"),f("대표자",false,"대표자명"),f("사업장 주소",false,"사업장소재지","소재지"),f("개업일",false,"개업연월일"),f("과세유형",false,"과세구분"),f("보험 사업장관리번호",false,"사업장관리번호")),listOf("B022","B039"))
     )

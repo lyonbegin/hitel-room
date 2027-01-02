@@ -30,9 +30,11 @@ internal object BizIndustryRules{
     fun validId(id:String)=id.matches(Regex("[A-Z][A-Z0-9]{1,9}-[0-9]{4,6}"))
     fun validate(ids:List<String>){require(ids.size<=20&&ids.distinct().size==ids.size&&ids.all(::validId))}
     fun select(catalog:BizIndustryCatalog,ops:BizBusinessOps,ids:List<String>,confirmed:Boolean):BizBusinessOps{
-        require(confirmed);validate(ids);require(catalog.selected(ids).size==ids.size){"자료에 존재하는 실제 업종·서비스만 선택하십시오."}
+        require(confirmed);validate(ids);require(ids.size+BizIndustrySupplement.selected(ops)<=BizIndustrySupplement.maxSelected){"원본 및 추가 업종 합계 20개까지 선택할 수 있습니다."};require(catalog.selected(ids).size==ids.size){"자료에 존재하는 실제 업종·서비스만 선택하십시오."}
         return ops.copy(industrySourceIds=ids)
     }
+    fun actual(catalog:BizIndustryCatalog,ops:BizBusinessOps)=catalog.selected(ops.industrySourceIds.orEmpty())+BizIndustrySupplement.active(ops).map(BizIndustrySupplement::asEntry)
+    val groups get()=byGroup.keys.toList()+"기타·미분류"
     private val common=setOf("고용","세무","개인정보","산업안전","소방","보험","전기")
     // Broad review suggestions, not rule applicability. Category aliases are not KSIC codes.
     private val byGroup=mapOf(
@@ -90,7 +92,11 @@ internal object BizSectorDutyReview{
         require(validId(id)&&c.state in states&&BizCommon.validDate(c.checkedOn)&&c.note.isNotBlank()&&c.note.length<=500)
         require(c.sourceHash.matches(Regex("[0-9a-f]{64}"))&&c.profileHash.matches(Regex("[0-9a-f]{64}")))
     }
-    fun profileHash(p:BizBusiness)=BizCollection.hash(listOf(p.id,p.fields(),(p.ops?:BizBusinessOps()).identity,p.ops?.dutyFacts,p.ops?.industrySourceIds.orEmpty().sorted()))
+    fun profileHash(p:BizBusiness):String{
+        val base=listOf(p.id,p.fields(),(p.ops?:BizBusinessOps()).identity,p.ops?.dutyFacts,p.ops?.industrySourceIds.orEmpty().sorted())
+        val extra=p.ops?.let{ops->ops.industrySupplements.orEmpty().filter{it.selected}.sortedBy{it.id}.map{it to BizIndustrySupplement.current(it,ops)}}.orEmpty()
+        return BizCollection.hash(if(extra.isEmpty())base else base+listOf(extra))
+    }
     fun status(p:BizBusiness,e:BizSectorDutyEntry):String{
         val c=p.ops?.sectorReviews.orEmpty()[e.id]?:return "미검토"
         return if(c.sourceHash!=BizCollection.hash(e)||c.profileHash!=profileHash(p))"자료·조건 재확인 필요" else c.state

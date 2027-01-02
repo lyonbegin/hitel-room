@@ -43,6 +43,7 @@ import java.time.ZoneId
     if(registered.isNotEmpty())registered.forEach{f->Hint(f+": "+BizProfileSources.field(ops.identity,f)+" · "+if(BizProfileSources.valid(ops,f))"등록 자료 사용자 대조" else "직접 입력 또는 재확인 필요")}
     else Hint("등록업태·종목은 자료 관리 또는 기관 연결에서 따로 확인하십시오.")
     Secondary("사업자등록 정정 공식 안내"){runCatching{uri.openUri("https://www.nts.go.kr/taxpayer_advocate/na/ntt/selectNttInfo.do?nttSn=1302766")}.onFailure{notice="공식 안내 열기 실패"}}
+    BizIndustrySupplementPanel(profile,onSave,selected.size)
     catalog.selected(selected.toList()).forEach{e->Secondary(e.name+" · "+e.platform+" 선택 해제"){selected=selected-e.id;page=0}}
     Input("업종·서비스 검색",search,{search=it.take(80);page=0})
     IndustryFilters(listOf("전체","크몽","숨고","네이버 플레이스","당근"),platform){platform=it;page=0}
@@ -55,7 +56,7 @@ import java.time.ZoneId
             Label(e.name,15f,700);Hint(listOf(e.platform,e.major,e.middle).filter{it.isNotBlank()}.joinToString(" · "))
             Hint("조사 분류: "+e.group+" · "+e.verification+" ("+e.checked+")")
             Pill(if(e.id in selected)"선택됨 · 해제" else "내 영업에 해당",e.id in selected){
-                if(e.id in selected)selected=selected-e.id else if(selected.size<20)selected=selected+e.id else notice="최대 20개까지 선택 가능합니다."
+                if(e.id in selected)selected=selected-e.id else if(selected.size+BizIndustrySupplement.selected(ops)<20)selected=selected+e.id else notice="최대 20개까지 선택 가능합니다."
             }
             if(BizReferences.safeUrl(e.source))Secondary("원본 분류 출처"){runCatching{uri.openUri(e.source)}.onFailure{notice="출처 열기 실패"}}
         }
@@ -75,7 +76,7 @@ import java.time.ZoneId
     Section("업종·시설별 의무 검토")
     if(catalog==null||industries==null){Hint("업종 의무 조사 자료를 열지 못했습니다.");return}
     val ops=profile.ops?:BizBusinessOps()
-    val chosen=industries.selected(ops.industrySourceIds.orEmpty())
+    val chosen=BizIndustryRules.actual(industries,ops)
     val suggested=BizIndustryRules.suggested(chosen)
     var mode by remember(profile.id){mutableStateOf(if(suggested.isEmpty())"전체" else "추천 후보")}
     var group by remember(profile.id){mutableStateOf("전체 분야")}
