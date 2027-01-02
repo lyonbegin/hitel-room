@@ -103,7 +103,17 @@ import kotlinx.coroutines.launch
                 "캘린더"->if(profile==null)Hint("사업장을 등록하고 선택해 주세요.") else key(profile.id){
                     BizBusinessCalendar(profile,records,catalog,::saveOps,{selected=it},{event,occurrenceDate->
                         val task=catalog.tasks.firstOrNull{it.id==event.taskId}
-                        if(task!=null)runCatching{database.create(task,profile.id)}.onSuccess{created->
+                        if(task!=null)runCatching{
+                            val prepared=event.permitScopeKey?.let{k->
+                                require(BizScopedPermit.eventCurrent(profile,event))
+                                val c=requireNotNull(profile.ops?.scopedPermitChecks.orEmpty()[k])
+                                val entry=BizIndustryCatalog.read(context).entries.single{it.id==c.industryId}
+                                val rule=requireNotNull(BizIndustryPermit.rule(c.ruleId))
+                                BizScopedPermit.draft(profile,entry,rule,c)
+                            }
+                            val created=database.create(task,profile.id)
+                            if(prepared==null)created else try{database.save(created.copy(draft=prepared))}catch(e:Exception){runCatching{database.remove(created.id)};throw e}
+                        }.onSuccess{created->
                             records=listOf(created)+records
                             val ops=profile.ops?:BizBusinessOps()
                             if(saveOps(ops.copy(events=ops.events.map{if(it.id==event.id)it.copy(occurrenceCases=it.occurrenceCases+(occurrenceDate.toString() to created.id)) else it})))selected=created.id
@@ -118,7 +128,7 @@ import kotlinx.coroutines.launch
             if(profile!=null){
                 BizBusinessOverviewPanel(profile,catalog,records,{section="자료 관리"},{section="기관 연결"},{domain->category=domain;query=""},{section="업종 인허가"},{section="업종 의무"})
                 val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"))
-                val upcoming=BizOperations.calendar(profile,records,catalog,today,today.plusDays(7)).filterNot{it.completed}
+                val upcoming=BizOperations.calendar(profile,records,catalog,today,today.plusDays(7)).filterNot{it.completed||!BizScopedPermit.eventCurrent(profile,it.event)}
                 Section("다가오는 사업장 업무")
                 Hint("앞으로 7일: "+upcoming.size+"건")
                 upcoming.take(3).forEach{o->RowItem(o.event.title,o.date.toString()+" · "+o.event.category){section="캘린더"}}
@@ -378,4 +388,3 @@ import kotlinx.coroutines.launch
     Secondary("업무 기록 삭제",!busy){confirmRemove=true}
     if(confirmRemove)Confirm("업무 기록 삭제","이 기기의 업무 기록, 첨부파일과 초안을 삭제합니다.",{confirmRemove=false},remove)
 }
-

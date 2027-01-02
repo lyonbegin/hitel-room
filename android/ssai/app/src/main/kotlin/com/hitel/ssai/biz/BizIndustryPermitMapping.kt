@@ -665,6 +665,7 @@ internal object BizIndustryPermitMapping{
         "SMG-0725",
         "SMG-0726"
     )
+    fun candidate(industryId:String,ruleId:String)=rows[industryId].orEmpty().firstOrNull{it.ruleId==ruleId}
     fun review(entry:BizIndustryEntry):BizPermitIndustryReview {
         val worker=entry.id in workerRoles
         val scope=BizIndustryScopeMapping.scope(entry)

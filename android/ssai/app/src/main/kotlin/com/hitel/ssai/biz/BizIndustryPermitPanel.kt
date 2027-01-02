@@ -12,11 +12,17 @@ import java.time.ZoneId
     val uri=LocalUriHandler.current
     var filter by remember(profile.id){mutableStateOf("")}
     var selected by remember(profile.id){mutableStateOf<BizIndustryPermitRule?>(null)}
-    var check by remember(profile.id,selected,ops.permitChecks){mutableStateOf(selected?.let{ops.permitChecks.orEmpty()[it.id]}?:BizIndustryPermitCheck())}
-    var date by remember(profile.id,selected){mutableStateOf("")}
-    var dateNote by remember(profile.id,selected){mutableStateOf("")}
-    var confirm by remember(profile.id){mutableStateOf(false)}
-    var calendarConfirm by remember(profile.id){mutableStateOf(false)}
+    var selectedEntry by remember(profile.id){mutableStateOf<BizIndustryEntry?>(null)}
+    val scopedRecord=selectedEntry?.let{entry->selected?.let{BizScopedPermit.saved(profile,entry.id,it.id)}}
+    val scopedCurrent=scopedRecord?.let{BizScopedPermit.current(profile,it)}==true
+    var check by remember(profile.id,selected,selectedEntry,ops.permitChecks,scopedRecord,scopedCurrent){
+        mutableStateOf(if(selectedEntry==null)selected?.let{ops.permitChecks.orEmpty()[it.id]}?:BizIndustryPermitCheck()
+            else scopedRecord?.takeIf{scopedCurrent}?.check?:BizIndustryPermitCheck())
+    }
+    var date by remember(profile.id,selected,selectedEntry){mutableStateOf("")}
+    var dateNote by remember(profile.id,selected,selectedEntry){mutableStateOf("")}
+    var confirm by remember(profile.id,selected,selectedEntry){mutableStateOf(false)}
+    var calendarConfirm by remember(profile.id,selected,selectedEntry){mutableStateOf(false)}
     var notice by remember(profile.id){mutableStateOf("")}
     Section("실제 영업별 인허가 검토")
     Hint("등록 업종: "+profile.industry+". 영업 방식에 따라 복수 인허가가 필요할 수 있으며, 현재 "+BizIndustryPermit.rules.size+"개 조사 유형만 제공합니다. 이름만으로 법적 의무를 확정하지 않습니다.")
@@ -45,25 +51,36 @@ import java.time.ZoneId
                     if(rule!=null){
                         Label(rule.title,14f,600);Hint(candidate.condition)
                         Secondary("공식 조사 근거"){runCatching{uri.openUri(candidate.source)}.onFailure{notice="공식 근거 열기 실패"}}
-                        Secondary("해당 민원 자료 준비"){selected=rule}
+                        val prior=BizScopedPermit.saved(profile,item.entry.id,rule.id)
+                        Hint(if(prior!=null&&!BizScopedPermit.current(profile,prior))"사업장 또는 조사 근거 변경 — 재확인 필요" else BizIndustryPermit.status(rule,prior?.check))
+                        Secondary("해당 업종 민원 자료 준비"){selectedEntry=item.entry;selected=rule}
                     }
                 }
             }
         }
     }else Hint("개별 업종 자료를 불러오지 못했습니다.")
     Section("공통 인허가 민원 전체 목록")
+    Hint("공통 검토는 개별 업종 기록을 대신하지 않습니다. 기존 공통 기록도 자동 복사되지 않습니다.")
     Input("영업 유형·민원명 검색",filter,{filter=it.take(80)})
     BizIndustryPermit.rules.filter{filter.isBlank()||(it.title+" "+it.activity).contains(filter,true)}.forEach{r->
         val saved=ops.permitChecks.orEmpty()[r.id]
         CardBlock{
             Label(r.title,15f,700)
             Hint(r.activity+" · "+BizIndustryPermit.status(r,saved))
-            Secondary("자료 확인·준비"){selected=r}
+            Secondary("공통 자료 확인·준비"){selectedEntry=null;selected=r}
         }
     }
     selected?.let{r->
         CardBlock{
+            val entry=selectedEntry
             Label(r.title,18f,700);Hint("관할 후보: "+r.authority);Hint(r.route)
+            Hint(entry?.let{"개별 업종: "+it.name+" ("+it.id+")"}?:"공통 민원 검토")
+            entry?.let{BizIndustryPermitMapping.candidate(it.id,r.id)}?.let{candidate->
+                Hint("적용 조건·예외: "+candidate.condition)
+                Secondary("조건 조사 근거"){runCatching{uri.openUri(candidate.source)}.onFailure{notice="근거 열기 실패"}}
+            }
+            if(scopedRecord!=null&&!scopedCurrent)Hint("기존 개별 기록은 사업장 또는 조사 근거가 변경되어 재확인이 필요합니다.")
+            Hint("공식 기관에서 지원하는 간편인증·공동인증서 등으로 사용자가 직접 로그인합니다. 실제 신청 가능 여부와 제출 직전 화면은 기관에서 확인하십시오. 앱은 인증정보를 받거나 접수하지 않습니다.")
             Secondary(if(r.officialUrl==null)"공식 민원 안내 열기" else "공식 기관 안내·서식 열기"){runCatching{uri.openUri(r.url)}.onFailure{notice="공식 안내 열기 실패"}}
             Hint("사업자의 실제 활동");BizIndustryPermit.activityStates.forEach{s->Pill(s,check.activity==s){check=check.copy(activity=s,checks=if(s=="실제 영업 해당")check.checks else emptyMap())}}
             if(check.activity=="실제 영업 해당")r.fields.forEach{f->
@@ -74,22 +91,22 @@ import java.time.ZoneId
             Primary("확인한 자료 저장"){confirm=true}
             if(confirm)Confirm("영업 및 자료 확인","공식 안내와 실제 사업 활동을 대조한 기록을 저장합니다. 법적 판정 또는 접수가 아닙니다.",{confirm=false}){
                 confirm=false
-                runCatching{val c=check.copy(checkedOn=LocalDate.now(ZoneId.of("Asia/Seoul")).toString());kotlin.check(BizIndustryPermit.update(ops,r.id,c,true).let(onSave))}
+                runCatching{val c=check.copy(checkedOn=LocalDate.now(ZoneId.of("Asia/Seoul")).toString());kotlin.check((if(entry==null)BizIndustryPermit.update(ops,r.id,c,true) else BizScopedPermit.update(profile,entry.id,r.id,c,true)).let(onSave))}
                     .onSuccess{notice="사업장에 검토 기록을 저장했습니다."}.onFailure{notice=it.message?:"저장 실패"}
             }
-            val saved=ops.permitChecks.orEmpty()[r.id]
+            val saved=if(entry==null)ops.permitChecks.orEmpty()[r.id] else scopedRecord?.takeIf{scopedCurrent}?.check
             if(saved!=null&&saved.activity=="실제 영업 해당"){
-                Secondary("저장 기록으로 인허가 준비 업무 생성"){openTask(r,BizIndustryPermit.draft(r,saved))}
+                Secondary("저장 기록으로 인허가 준비 업무 생성"){openTask(r,if(entry==null)BizIndustryPermit.draft(r,saved) else BizScopedPermit.draft(profile,entry,r,requireNotNull(scopedRecord)))}
                 Input("확인한 준비 날짜",date,{date=it.take(10)},placeholder="YYYY-MM-DD")
                 Input("일정 확인 근거",dateNote,{dateNote=it.take(140)})
                 Secondary("준비 일정 등록",BizCommon.validDate(date)&&dateNote.isNotBlank()){calendarConfirm=true}
                 if(calendarConfirm)Confirm("일정 등록","직접 확인한 준비 날짜만 등록하며 법정 접수기한으로 확정하지 않습니다.",{calendarConfirm=false}){
                     calendarConfirm=false
-                    runCatching{val e=BizIndustryPermit.event(r,date,dateNote,true);require(ops.events.none{it.id==e.id}){"동일 일정이 있습니다."};kotlin.check(onSave(ops.copy(events=ops.events+e)))}
+                    runCatching{val e=if(entry==null)BizIndustryPermit.event(r,date,dateNote,true) else BizScopedPermit.event(profile,entry,r,requireNotNull(scopedRecord),date,dateNote,true);val old=ops.events.firstOrNull{it.id==e.id};require(old==null||(entry!=null&&!BizScopedPermit.eventCurrent(profile,old)&&old.source!="사용자 수정 일정")){"동일 일정이 있습니다."};kotlin.check(onSave(ops.copy(events=ops.events.filterNot{it.id==e.id}+e)))}
                         .onSuccess{notice="준비 일정 등록 완료"}.onFailure{notice=it.message?:"일정 등록 실패"}
                 }
             }
-            Secondary("상세 닫기"){selected=null}
+            Secondary("상세 닫기"){selected=null;selectedEntry=null}
         }
     }
     if(notice.isNotBlank())Hint(notice)

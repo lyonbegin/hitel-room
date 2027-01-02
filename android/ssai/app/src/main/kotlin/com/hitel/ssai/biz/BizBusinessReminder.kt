@@ -35,7 +35,7 @@ internal object BizBusinessReminder {
             if(action==ACTION&&active.isNotEmpty()){
                 val today=LocalDate.now(ZoneId.of("Asia/Seoul"))
                 val records=db.all()
-                val count=active.sumOf{p->BizOperations.calendar(p,records,null,today.minusDays(7),today.plusDays(30)).count{BizOperations.dueForReminder(it,today)}}
+                val count=active.sumOf{p->BizOperations.calendar(p,records,null,today.minusDays(7),today.plusDays(30)).count{BizScopedPermit.eventCurrent(p,it.event)&&BizOperations.dueForReminder(it,today)}}
                 if(count>0&&(Build.VERSION.SDK_INT<33||context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)){
                     val nm=context.getSystemService(NotificationManager::class.java)
                     nm.createNotificationChannel(NotificationChannel(CHANNEL,"비즈 업무 일정",NotificationManager.IMPORTANCE_DEFAULT))

@@ -48,7 +48,7 @@ import java.time.ZoneId
     var candidatePage by remember(profile.id){mutableStateOf(0)}
     val knownTasks=remember(catalog.tasks){catalog.tasks.map{it.id}.toSet()}
     val sector=remember{runCatching{BizSectorDutyCatalog.read(context)}.getOrNull()}
-    val staleIds=remember(profile,knownTasks,sector){BizCalendarIntake.staleIds(ops.events,ops.datasets,knownTasks)+ops.events.filter{!BizSectorDutyReview.eventCurrent(profile,it,sector)}.map{it.id}}
+    val staleIds=remember(profile,knownTasks,sector){BizCalendarIntake.staleIds(ops.events,ops.datasets,knownTasks)+ops.events.filter{!BizSectorDutyReview.eventCurrent(profile,it,sector)||!BizScopedPermit.eventCurrent(profile,it)}.map{it.id}}
     val exportable=ops.events.filter{it.id !in staleIds}
     val scope=rememberCoroutineScope()
     val scheduleFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->
@@ -81,7 +81,7 @@ import java.time.ZoneId
     val weekStart=selected.minusDays((selected.dayOfWeek.value%7).toLong())
     val monthStart=month.atDay(1).minusDays((month.atDay(1).dayOfWeek.value%7).toLong())
     val gridOccurrences=when(view){"주간"->filtered(weekStart,weekStart.plusDays(6));"월간"->filtered(monthStart,monthStart.plusDays(41));else->visible}
-    val queue=BizCalendarIntake.queue(filtered(today.minusDays(90),today.plusDays(90)),today)
+    val queue=BizCalendarIntake.queue(filtered(today.minusDays(90),today.plusDays(90)).filter{it.event.id !in staleIds},today)
     Section("사업자 캘린더")
     Hint("사업장별 사용자 일정과 연결된 업무 기한을 함께 표시합니다. 완료 표시는 내부 업무 확인이며 기관 접수·납부 확인이 아닙니다.")
     Hint(listOf("기한 경과","오늘","준비 시작","예정").joinToString(" · "){it+" "+queue[it].orEmpty().size+"건"})
@@ -182,7 +182,7 @@ import java.time.ZoneId
             if(!o.caseDeadline){
                 Secondary(if(o.completed)"내부 완료 취소" else "내부 업무 완료 표시"){put(BizOperations.complete(e,o.date,!o.completed))}
                 if(e.id.startsWith("grant-"))Hint("지원사업 메뉴에서 공고 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith("provider-review-"))Hint("기관 연결 메뉴에서 재확인 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith(BizDutyPlan.prefix))Hint("법정 의무 메뉴에서 자동 준비 알림을 갱신하십시오. 실제 신고기한과는 별도입니다.") else {
-                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank()||BizCalendarIntake.isDatasetEvent(e))e.copy(source="사용자 수정 일정",sourceUrl="",datasetFingerprint=null,sectorFingerprint=null) else e}
+                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank()||BizCalendarIntake.isDatasetEvent(e))e.copy(source="사용자 수정 일정",sourceUrl="",datasetFingerprint=null,sectorFingerprint=null,permitScopeKey=null,permitScopeFingerprint=null) else e}
                     Secondary("일정 삭제"){remove=e}
                 }
             }else Hint("업무 화면에서 기존 기한을 관리하십시오.")

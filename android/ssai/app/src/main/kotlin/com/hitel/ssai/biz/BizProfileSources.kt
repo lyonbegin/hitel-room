@@ -51,7 +51,7 @@ internal object BizProfileSources {
     fun manual(ops:BizBusinessOps,identity:BizIdentity,hasCases:Boolean=false):BizBusinessOps{
         BizOperations.validateIdentity(identity)
         if(ops.identity.businessNumber.isNotBlank()&&ops.identity.businessNumber!=identity.businessNumber){
-            require(!hasCases&&ops.datasets.isEmpty()&&ops.events.isEmpty()&&ops.identitySources.orEmpty().isEmpty()&&ops.providerAccess.orEmpty().isEmpty()&&ops.permitChecks.orEmpty().isEmpty()&&ops.sectorReviews.orEmpty().isEmpty()&&ops.grantProjects.orEmpty().isEmpty()&&ops.industrySupplements.orEmpty().isEmpty()){"기존 자료 또는 업무가 있는 사업장의 번호를 바꿀 수 없습니다. 다른 사업장을 새로 등록하십시오."}
+            require(!hasCases&&ops.datasets.isEmpty()&&ops.events.isEmpty()&&ops.identitySources.orEmpty().isEmpty()&&ops.providerAccess.orEmpty().isEmpty()&&ops.permitChecks.orEmpty().isEmpty()&&ops.scopedPermitChecks.orEmpty().isEmpty()&&ops.sectorReviews.orEmpty().isEmpty()&&ops.grantProjects.orEmpty().isEmpty()&&ops.industrySupplements.orEmpty().isEmpty()){"기존 자료 또는 업무가 있는 사업장의 번호를 바꿀 수 없습니다. 다른 사업장을 새로 등록하십시오."}
         }
         val changed=fields.filter{field(ops.identity,it)!=field(identity,it)}.toSet()
         return ops.copy(identity=identity,identitySources=ops.identitySources?.filterKeys{it !in changed})
