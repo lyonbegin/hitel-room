@@ -235,8 +235,9 @@ internal object BizCipher {
 /** Fail-closed planning tools. No external write, real submission, payment or approval can be triggered here. */
 internal object BizTools {
     val implemented=setOf("case_open","missing_fields","rule_resolve","document_render","document_validate","authority_gate","review_gate","task_handoff","case_close","hire_plan","hire_post_prepare","approval_request")+BizNumbers.handlers+BizCommon.handlers+BizSafety.handlers+BizAds.handlers+BizHiring.handlers+BizReceiptTools.handlers+BizVat.handlers+BizReconciliation.handlers+BizEvidenceBundle.handlers+BizTimeline.handlers+BizActionPreparation.handlers+BizSafetyRecords.handlers+BizFormOperations.handlers+BizSettlement.handlers+BizStoreAudit.handlers+BizMsdsTools.handlers+BizDossier.handlers+BizCalendarSlots.handlers+BizAdAccess.handlers+BizSafetyLabel.handlers+BizHireStatus.handlers+BizOccupationalRecords.handlers+BizSafetyTranslate.handlers+BizMediaReview.handlers+BizSms.handlers+BizCalendarCommit.handlers+BizExecutionRoute.handlers+BizOfficialExecution.handlers
+    fun supports(task:BizTask,name:String):Boolean = name in task.allowed_tools && name in implemented && (name !in BizFormOperations.handlers || BizFormOperations.supports(task,name) || BizWorkerRecords.supports(task,name) || BizLegalPreparation.supports(task,name)) && (name !in BizActionPreparation.handlers || BizActionPreparation.supports(task,name)) && (name !in BizVat.handlers || BizVat.supports(task) || BizTaxForm.supports(task,name) || BizNationalTax.supports(task,name) || BizDeductionReview.supports(task,name) || BizLegalPreparation.supports(task,name)) && (name !in BizNumbers.handlers || BizNumbers.supports(task,name) || BizWorkerRecords.supports(task,name)) && (name !in BizSafety.handlers || BizSafety.supports(task,name) || BizHumanEvents.supports(task,name)) && (name !in BizAds.handlers || BizAds.supports(task,name)) && (name !in BizHiring.handlers || BizHiring.supports(task,name) || BizApplicant.supports(task,name))
     fun available(task:BizTask,catalog:BizCatalog):JsonArray=JsonArray().apply{
-        task.allowed_tools.filter{it in implemented && (it !in BizFormOperations.handlers || BizFormOperations.supports(task,it) || BizWorkerRecords.supports(task,it) || BizLegalPreparation.supports(task,it)) && (it !in BizActionPreparation.handlers || BizActionPreparation.supports(task,it)) && (it !in BizVat.handlers || BizVat.supports(task) || BizTaxForm.supports(task,it) || BizNationalTax.supports(task,it) || BizDeductionReview.supports(task,it) || BizLegalPreparation.supports(task,it)) && (it !in BizNumbers.handlers || BizNumbers.supports(task,it) || BizWorkerRecords.supports(task,it)) && (it !in BizSafety.handlers || BizSafety.supports(task,it) || BizHumanEvents.supports(task,it)) && (it !in BizAds.handlers || BizAds.supports(task,it)) && (it !in BizHiring.handlers || BizHiring.supports(task,it) || BizApplicant.supports(task,it))}.forEach{add(catalog.tools.getValue(it))}
+        task.allowed_tools.filter{supports(task,it)}.forEach{add(catalog.tools.getValue(it))}
     }
     const val researchRuleRef = "local_research_20261231"
     fun missing(task:BizTask,record:BizRecord)=task.inputs.filter{record.values[it].isNullOrBlank()}
@@ -255,7 +256,7 @@ internal object BizTools {
             "status" to status,"case_ref" to record.id,"message" to message,"data" to data,
             "external_status" to "not_applicable","live_execution" to false)).asJsonObject
         if(task.id!=record.taskId)return result("blocked","선택된 업무 유형과 저장 기록이 불일치합니다.")
-        if(name !in task.allowed_tools || name !in implemented)return result("blocked","등록 또는 허용되지 않은 실행")
+        if(!supports(task,name))return result("blocked","등록 또는 허용되지 않은 실행")
         val schema=catalog.tools.getValue(name).getAsJsonObject("parameters")
         val props=schema.getAsJsonObject("properties")
         if(args.keySet()!=props.keySet())return result("blocked","인자 필드 불일치")
