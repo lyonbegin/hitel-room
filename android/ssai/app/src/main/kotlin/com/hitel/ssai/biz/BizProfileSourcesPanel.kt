@@ -37,6 +37,7 @@ import java.time.ZoneId
         }
         var recipeCategory by remember(provider){mutableStateOf("세무")}
         BizProviderRecipePanel(provider,{category->recipeCategory=category;open=true},openTask)
+        BizProfilePdfPanel(profile,provider,onSave)
         Secondary(if(open)"기관 자료 가져오기 닫기" else "이 기관의 엑셀·CSV·직접 자료 가져오기"){open=!open}
         if(open)BizBusinessDataPanel(profile,onSave,BizProfileSources.origin(provider),recipeCategory)
         val data=ops.datasets.filter{it.origin==BizProfileSources.origin(provider)}

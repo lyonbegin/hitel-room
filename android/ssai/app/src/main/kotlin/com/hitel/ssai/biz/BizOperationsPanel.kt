@@ -92,6 +92,7 @@ import kotlinx.coroutines.withContext
         CardBlock{
             RowItem(d.name,d.rows.size.toString()+"행 · "+d.columns.size+"열 · "+d.origin){viewed=if(viewed==d.id)"" else d.id}
             if(viewed==d.id){
+                d.documentOrigin?.let{Hint("PDF 출처: "+it.label+" / SHA-256 "+it.sha256)}
                 val row=d.rows.getOrNull(index)
                 if(row!=null){Label((index+1).toString()+" / "+d.rows.size+"행",13f,600);d.columns.forEachIndexed{i,c->Hint(c+": "+row[i])}}
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Secondary("이전 행",index>0){index--};Secondary("다음 행",index+1<d.rows.size){index++}}

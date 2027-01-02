@@ -22,7 +22,7 @@ internal object BizSafetyPdf {
         val added=y.flatMap{(line,n)->List((n-(x[line]?:0)).coerceAtLeast(0)){line}}
         return BizPdfTextDiff(removed,added,a.size,b.size,a!=b&&removed.isEmpty()&&added.isEmpty())
     }
-    private fun extract(context:Context,bytes:ByteArray):String{
+    internal fun extract(context:Context,bytes:ByteArray):String{
         require(bytes.size in 5..8*1024*1024&&String(bytes.copyOfRange(0,5),Charsets.US_ASCII)=="%PDF-"){"PDF 원문 파일만 지원합니다."}
         PDFBoxResourceLoader.init(context.applicationContext)
         return PDDocument.load(bytes).use{doc->
@@ -44,3 +44,4 @@ internal object BizSafetyPdf {
         compare(extract(context,database.readEvidence(caseId,oldId)),extract(context,database.readEvidence(caseId,newId)))
     }
 }
+

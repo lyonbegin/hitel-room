@@ -51,7 +51,7 @@ internal object BizDatasetMapping{
         val proof=BizDatasetMappingProof(source.id,BizCollection.hash(source),template.id,columns.toSortedMap())
         val id="mapped-"+UUID.nameUUIDFromBytes(BizCollection.hash(proof).toByteArray(Charsets.UTF_8))
         return BizDataset(id=id,name=(template.name+" / "+source.name).take(160),category=source.category,columns=template.fields.map{it.name},
-            rows=rows,origin=source.origin,mapping=proof).also(BizOperations::validateDataset)
+            rows=rows,origin=source.origin,mapping=proof,documentOrigin=source.documentOrigin).also(BizOperations::validateDataset)
     }
     fun valid(mapped:BizDataset,all:List<BizDataset>):Boolean{
         val p=mapped.mapping?:return true
@@ -59,7 +59,7 @@ internal object BizDatasetMapping{
         val t=templates.singleOrNull{it.id==p.templateId}?:return false
         return runCatching{
             p.sourceHash==BizCollection.hash(s)&&mapped.columns==t.fields.map{it.name}&&mapped.category==s.category&&mapped.origin==s.origin&&
-                mapped.rows==mappedRows(s,t,p.columns)&&mapped.id=="mapped-"+UUID.nameUUIDFromBytes(BizCollection.hash(p).toByteArray(Charsets.UTF_8))
+                mapped.documentOrigin==s.documentOrigin&&mapped.rows==mappedRows(s,t,p.columns)&&mapped.id=="mapped-"+UUID.nameUUIDFromBytes(BizCollection.hash(p).toByteArray(Charsets.UTF_8))
         }.getOrDefault(false)
     }
 }

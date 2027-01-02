@@ -13,7 +13,7 @@ internal data class BizIdentity(
 internal data class BizDataset(
     val id:String=UUID.randomUUID().toString(),val name:String,val category:String,
     val columns:List<String>,val rows:List<List<String>>,val origin:String,
-    val importedAt:Long=System.currentTimeMillis(),val mapping:BizDatasetMappingProof?=null
+    val importedAt:Long=System.currentTimeMillis(),val mapping:BizDatasetMappingProof?=null,val documentOrigin:BizDocumentOrigin?=null
 )
 internal data class BizScheduleEvent(
     val id:String=UUID.randomUUID().toString(),val title:String,val category:String,
@@ -50,6 +50,7 @@ internal object BizOperations {
     }
     fun validateDataset(x:BizDataset){
         require(x.name.isNotBlank()&&x.name.length<=160&&x.category in categories)
+        x.documentOrigin?.let{require(it.label.isNotBlank()&&it.label.length<=160&&it.sha256.matches(Regex("[0-9a-f]{64}"))){"문서 출처 해시 확인 필요"}}
         require(x.columns.size in 1..40&&x.columns.all{it.isNotBlank()&&it.length<=120})
         require(x.columns.distinct().size==x.columns.size){"중복 열 이름을 수정하십시오."}
         require(x.rows.size in 1..500&&x.rows.all{r->r.size==x.columns.size&&r.all{it.length<=2000}})
