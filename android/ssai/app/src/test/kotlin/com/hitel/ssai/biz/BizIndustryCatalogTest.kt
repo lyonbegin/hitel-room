@@ -26,8 +26,8 @@ class BizIndustryCatalogTest{
     @Test fun specificPermitCoverageDistinguishesUnreviewed(){
         val c=industries();val rs=BizIndustryPermitMapping.reviews(c)
         assertEquals(899,rs.size)
-        assertEquals(410,rs.count{it.candidates.isNotEmpty()})
-        assertEquals(448,rs.count{it.status=="개별 인허가 조사 필요"})
+        assertEquals(516,rs.count{it.candidates.isNotEmpty()})
+        assertEquals(342,rs.count{it.status=="개별 인허가 조사 필요"})
         assertEquals(33,rs.count{it.scopeNote!=null})
         assertEquals(8,rs.count{it.status=="영업 분류 아님"})
         rs.flatMap{it.candidates}.forEach{assertNotNull(BizIndustryPermit.rule(it.ruleId));assertTrue(BizReferences.safeUrl(it.source));assertTrue(it.condition.isNotBlank())}
@@ -49,6 +49,10 @@ class BizIndustryCatalogTest{
         assertEquals(listOf("academy"),candidate("SMG-0659")) // exam prep is not real estate agency
         assertEquals(listOf("lawyer"),candidate("KMG-0540"))
         assertEquals(listOf("insurance-sales"),candidate("SMG-0836"))
+        assertEquals(listOf("game","value-telecom"),candidate("SMG-0793"))
+        assertEquals(listOf("drone"),candidate("KMG-0418"))
+        assertEquals(listOf("publisher","ecommerce"),candidate("KMG-0480"))
+        assertEquals(listOf("sewage"),candidate("SMG-0759"))
     }
     @Test fun sourceReviewAndCalendarFingerprint(){
         val c=duties();assertEquals(122,c.entries.size)
