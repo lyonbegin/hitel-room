@@ -92,6 +92,13 @@ internal class BizDatabase(context:Context):SQLiteOpenHelper(context.application
         }
         val db=writableDatabase;db.beginTransaction()
         try {
+            val previous=db.query("cases",arrayOf("encrypted_record"),"id=?",arrayOf(saved.id),null,null,null).use{c->
+                if(c.moveToFirst())gson.fromJson(BizCipher.decrypt(c.getString(0),saved.id),BizRecord::class.java) else null
+            }
+            BizCaseScope.validate(previous,saved)
+            saved.businessRef?.let{id->
+                require(db.query("businesses",arrayOf("id"),"id=?",arrayOf(id),null,null,null).use{it.moveToFirst()}){"등록된 사업장을 선택하십시오."}
+            }
             val actions=externalActions(saved.id)
             require(actions.none{it.status in listOf("pending","uncertain")&&it.businessRef!=saved.businessRef}){"미확인 외부 작업의 사업장을 변경할 수 없습니다."}
             require(!hasLiveDelivery(actions.filter{it.businessRef!=saved.businessRef})){"광고가 ON으로 확인된 업무는 OFF 확인 전 사업장을 변경할 수 없습니다."}

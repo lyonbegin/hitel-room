@@ -181,8 +181,17 @@ import kotlinx.coroutines.launch
     Badge("업무 준비·사용자 확인 실행")
     Hint("공식 기관 신고 및 은행 납부 API는 아직 연결되지 않았습니다. 문자·캘린더 및 지원되는 채용·광고는 기기 확인 후 실제 실행 화면에서 처리합니다. 조사 자료의 현행 요건은 별도로 확인하십시오.")
     Section("연결 사업장")
-    Pill("미지정",businessRef.isBlank()){if(!busy){businessRef="";save(snapshot())}}
-    profiles.forEach{p->Pill(p.name,p.id==businessRef){if(!busy){businessRef=p.id;save(snapshot())}}}
+    var assignTarget by remember(record.id){mutableStateOf<BizBusiness?>(null)}
+    if(businessRef.isBlank()){
+        Hint("미지정 · 등록 사업장을 연결하면 이후 다른 사업장으로 변경할 수 없습니다.")
+        profiles.forEach{p->Pill(p.name,false){if(!busy)assignTarget=p}}
+        assignTarget?.let{p->Confirm("사업장 연결","현재 업무와 이미 입력한 자료를 "+p.name+" 사업장에 연결하시겠습니까? 이후 다른 사업장 업무는 새로 생성해야 합니다.",{assignTarget=null}){
+            if(save(snapshot().copy(businessRef=p.id))){businessRef=p.id}else notice="사업장 연결 저장 실패"
+        }}
+    }else{
+        Hint((profiles.firstOrNull{it.id==businessRef}?.name?:"연결된 사업장 확인 필요")+" · 사업장 고정")
+        Hint("다른 사업장에 대한 업무는 업무 목록에서 새로 만드십시오.")
+    }
     BizCaseDataPanel(profiles.firstOrNull{it.id==businessRef},task,!busy){field,value->values=values+(field to value);save(snapshot())}
     BizPreparationSourcePanel(task)
     Section("준비할 자료")
