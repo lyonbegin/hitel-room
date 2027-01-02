@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** The raw tables remain in the encrypted case record. Only aggregate tool results go to AI. */
-internal data class BizLocalData(val period:String="",val rows:String="",val matches:String="")
+internal data class BizLocalData(val period:String="",val rows:String="",val matches:String="",val importProof:BizLocalImportProof?=null)
 internal object BizNumbers {
     val handlers=setOf("tax_import","tax_classify","tax_reconcile","tax_ledger",
         "worker_record","payroll_compute","payroll_reconcile","payroll_docs","insurance_reconcile")
@@ -147,7 +147,7 @@ internal object BizNumbers {
         else compare(expected,data).let{appendLine("대조: 일치 ${it.matched}, 누락 ${it.missing}, 추가 ${it.extra}, 금액불일치 ${it.different}")}
         appendLine("사용자 입력 금액의 산술 합계·ID 대조만 수행. 원천증빙·과세유형·공제·보험·근로조건·법정서식은 미검증. 실제 지급 또는 제출 없음.")
     }
-    fun invoke(task:BizTask,record:BizRecord,name:String,args:JsonObject):Triple<String,String,Any?> {
+    fun invoke(task:BizTask,record:BizRecord,name:String,args:JsonObject,context:BizContext=BizContext()):Triple<String,String,Any?> {
         val d=record.localData?:BizLocalData()
         fun blocked(message:String)=Triple<String,String,Any?>("blocked",message,null)
         fun needs(message:String)=Triple<String,String,Any?>("needs_input",message,null)
@@ -171,6 +171,7 @@ internal object BizNumbers {
             else->false
         }
         if(!referenceOk)return blocked("현재 업무의 저장 자료·기간·처리 유형만 허용됩니다.")
+        if(d.importProof!=null&&(record.businessRef!=context.profile?.id||!BizNumbersIntake.valid(task,context.profile,d)))return needs("연결된 사업장 자료가 변경되었습니다. 다시 가져오거나 수동 자료로 직접 확인하십시오.")
         if(d.rows.isBlank()||d.period.isBlank())return needs("기기 안에 표와 기간을 먼저 입력해 주세요.")
         return try{
             val message="입력된 표의 산술 처리만 완료. 실제 원천증빙·법정 세액·급여 적정성·접수·납부는 미검증."

@@ -194,7 +194,13 @@ import kotlinx.coroutines.launch
     if(BizReconciliation.enabled(task))BizReconcilePanel(task,reconcileData,busy,{reconcileData=it},{save(snapshot())})
     if(BizNationalTax.supports(task,"tax_compute"))BizNationalTaxPanel(task,nationalTaxData,businessRef,!busy,{nationalTaxData=it},{save(snapshot())})
     if(BizVat.supports(task))BizVatPanel(vatData,!busy,{vatData=it},{save(snapshot())})
-    if(BizNumbers.mode(task)!=null)BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())})
+    if(BizNumbers.mode(task)!=null){
+        val currentProfile=profiles.firstOrNull{it.id==businessRef}
+        BizNumbersIntakePanel(task,currentProfile,localData,busy){next->
+            if(save(snapshot().copy(localData=next))){localData=next;true}else false
+        }
+        BizNumbersPanel(task,localData,busy,{localData=it},{save(snapshot())},currentProfile)
+    }
     if(task.id=="B110")BizApplicantPanel(applicantData,!busy,{applicantData=it},{save(snapshot())},{draft=it;save(snapshot())})
     if(BizWorkerRecords.columns(task.id).isNotEmpty())BizWorkerRecordsPanel(task,profiles.firstOrNull{it.id==businessRef},record.workerTable,!busy){table->save(snapshot().copy(workerTable=table))}
     BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
