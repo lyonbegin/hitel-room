@@ -126,6 +126,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.09.00"))

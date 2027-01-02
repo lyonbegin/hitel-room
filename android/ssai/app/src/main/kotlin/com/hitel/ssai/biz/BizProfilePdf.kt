@@ -3,8 +3,8 @@ package com.hitel.ssai.biz
 import java.security.MessageDigest
 import java.time.LocalDate
 
-/** Candidate extraction from explicit labels only; no OCR or authority verification. */
-internal data class BizDocumentOrigin(val label:String,val sha256:String)
+/** Candidate extraction from explicit labels only, from extracted text or OCR; no authority verification. */
+internal data class BizDocumentOrigin(val label:String,val sha256:String,val method:String?=null)
 internal data class BizProfilePdfCandidate(val field:String,val value:String,val line:Int)
 internal object BizProfilePdf{
     private val labels=linkedMapOf(
@@ -57,7 +57,7 @@ internal object BizProfilePdf{
         require(confirmed&&selected.isNotEmpty()&&provider in BizProviderAuth.guides.map{it.name})
         require(selected.all{(k,v)->k in BizProfileSources.fields&&found.any{it.field==k&&it.value==v}}){"추출 후보에서 확인한 값만 연결할 수 있습니다."}
         val cols=BizProfileSources.fields.filter{it in selected}
-        val d=BizDataset(name=("PDF 확인: "+origin.label).take(160),category="공통",columns=cols,rows=listOf(cols.map{selected.getValue(it)}),
+        val d=BizDataset(name=("문서 확인: "+origin.label).take(160),category="공통",columns=cols,rows=listOf(cols.map{selected.getValue(it)}),
             origin=BizProfileSources.origin(provider),documentOrigin=origin)
         BizOperations.validateDataset(d)
         var next=ops.copy(datasets=ops.datasets+d)

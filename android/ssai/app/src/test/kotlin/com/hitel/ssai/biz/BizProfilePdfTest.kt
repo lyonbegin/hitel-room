@@ -12,7 +12,7 @@ class BizProfilePdfTest{
     }
     @Test fun selectedValuesHaveDocumentHashAndLocalSource(){
         val found=BizProfilePdf.candidates("사업자등록번호: 123-45-67890")
-        val origin=BizDocumentOrigin("사업자등록증명.pdf","a".repeat(64))
+        val origin=BizDocumentOrigin("사업자등록증명.jpg","a".repeat(64),"image-ocr")
         val p=BizProfilePdf.save(BizBusinessOps(),"정부24",origin,found,mapOf("사업자등록번호" to "1234567890"),"2027-01-02",true)
         assertEquals("1234567890",p.identity.businessNumber)
         assertEquals(origin,p.datasets.single().documentOrigin)
