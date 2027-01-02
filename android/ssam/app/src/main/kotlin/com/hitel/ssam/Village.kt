@@ -167,7 +167,7 @@ object Village {
     fun give(){
         if(!ready||world.isNotEmpty())return
         val l=Raw.queue.take(20);if(l.isEmpty())return
-        run("G9.raw("+json.toJson(l)+")"){raw->runCatching{com.google.gson.JsonParser.parseString(json.fromJson(raw,String::class.java)).asJsonArray.forEach{val o=it.asJsonObject;fun t(k:String)=o[k]?.takeIf{v->v.isJsonPrimitive}?.asString.orEmpty();Raw.landed(t("id"),t("good"),t("name"),t("left").toIntOrNull()?:0)}}.onFailure{android.util.Log.w("SSAM","village raw",it)}}
+        run("G9.raw("+json.toJson(l)+")"){raw->runCatching{com.google.gson.JsonParser.parseString(json.fromJson(raw,String::class.java)).asJsonArray.forEach{val o=it.asJsonObject;val t={k:String->if(o.has(k))o[k].asString else ""};Raw.landed(t("id"),t("good"),t("name"),t("left").toIntOrNull()?:0)}}.onFailure{android.util.Log.w("SSAM","village raw",it)}}
     }
     private fun spots(){if(world.isEmpty())run("G9.places()"){raw->runCatching{com.google.gson.JsonParser.parseString(json.fromJson(raw,String::class.java)).asJsonObject.entrySet().associate{it.key to it.value.asInt}}.getOrNull()?.let(Weather::places)}}
     private fun news(){for(v in Town.book.villages.filter{it.share==world})run("JSON.stringify(G9.news(${json.toJson(v.share.ifEmpty{v.id})}))"){raw->
