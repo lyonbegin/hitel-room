@@ -204,13 +204,14 @@ private val now9=Color(0xFF3F55B5)
         Mo(when{vm.flying!=null->"마을로 가는 중!";o==null->"$came${josa(came)} 마을에 왔어!";right->"맞았어!\n누구를 데려갈까?";else->"풀어 본 상이야.\n누구를 데려갈까?"},23,moText,Modifier.weight(1f).semantics{liveRegion=LiveRegionMode.Polite},bold=true)
     }
     if(o!=null&&vm.flying==null){
+        val gone=Town.book.missing(o.village)
         Row(Modifier.widthIn(max=520.dp).fillMaxWidth().padding(top=6.dp).testTag("pick-row"),horizontalArrangement=Arrangement.spacedBy(6.dp)){o.picks.forEachIndexed{i,p->
             val pop=remember(o.key){Animatable(0f)};LaunchedEffect(o.key){delay(120L*i);pop.animateTo(1f,spring(dampingRatio=.55f,stiffness=320f))}
             Column(Modifier.weight(1f).scale(pop.value).clip(nest).clickable{vm.flying=Flight(o.key,i,p.kind)}.testTag("mon-pick$i").padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.BottomCenter){Stand9(Modifier.fillMaxWidth(.9f).height(54.dp));MonPic(p.kind,Modifier.padding(bottom=30.dp).size(104.dp).onGloballyPositioned{at.cards[i]=it.positionInRoot()+Offset(it.size.width/2f,it.size.height/2f)})}
-                Mo(traits[p.trait],20,moText,bold=true);Mo(traitSay[p.trait],14,moText,Modifier.padding(horizontal=2.dp),align=TextAlign.Center)
+                PickFace(p.kind,kinOf(p.kind).tribe in gone)
             }}}
-        Mo("이 마을에는 ${traits[Town.book.need(o.village)]}${eul(traits[Town.book.need(o.village)])} 잘하는 몬이 적어요",15,moText,Modifier.padding(top=8.dp),align=TextAlign.Center)
+        if(gone.isNotEmpty())Mo("이 마을에 아직 없는 종족: "+gone.joinToString(", "){tribes[it].name},15,moText,Modifier.padding(top=8.dp),align=TextAlign.Center)
         MoLink("나중에 고르기",Modifier.testTag("pick-later"),moText,16){vm.later=o.key}
     }
 }

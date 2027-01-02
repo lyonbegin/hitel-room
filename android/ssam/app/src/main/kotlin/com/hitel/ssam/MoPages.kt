@@ -192,8 +192,8 @@ internal fun TutorModel.askSsam(t:String){if(t.isBlank())return;val r=roadOf(t);
     if(b.mons.isEmpty())Mo("문제를 맞히면 몬을 데려와요.",17)
     b.villages.forEach{v->val mine=b.of(v.id);if(mine.isNotEmpty()){
         Row(Modifier.fillMaxWidth().clickable{vm.mo="";vm.see(v.id)}.padding(top=24.dp,bottom=8.dp)){Mo(vm.nameOf(v.id),18,modifier=Modifier.weight(1f),bold=true);Mo("${mine.size}마리, 마을 보기",15)}
-        FlowRow(Modifier.fillMaxWidth(),maxItemsInEachRow=4){mine.forEach{m->Column(Modifier.fillMaxWidth(.25f).clickable{on=if(on==m)null else m}.testTag("mon").padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally){MonPic(m.kind,Modifier.size(66.dp));Mo(traits[traitOf(m.trait,m.id)],14,if(on==m)moGold else moCream)}}}
-        on?.takeIf{it.village==v.id}?.let{m->Column(Modifier.fillMaxWidth().background(Color(0x1FFFFAF0)).padding(16.dp)){Mo(monName(m.kind),18,bold=true);Mo(traitSay[traitOf(m.trait,m.id)],15);Mo(if(m.quote.isNotEmpty())"만난 문제: "+m.quote.take(90) else m.how.ifEmpty{"첫 몬"},15,modifier=Modifier.padding(top=4.dp));if(m.page>=0&&m.book.isNotEmpty())MoLink("그 문제 다시 보기",size=15){vm.mo="";vm.meetAgain(m)}}}
+        FlowRow(Modifier.fillMaxWidth(),maxItemsInEachRow=4){mine.forEach{m->Column(Modifier.fillMaxWidth(.25f).clickable{on=if(on==m)null else m}.testTag("mon").padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally){MonPic(m.kind,Modifier.size(66.dp));Mo(monName(m.kind),14,if(on==m)moGold else moCream,align=TextAlign.Center);TribeTag(m.kind,12)}}}
+        on?.takeIf{it.village==v.id}?.let{m->Column(Modifier.fillMaxWidth().background(Color(0x1FFFFAF0)).padding(16.dp)){Mo(monName(m.kind),22,bold=true);Spacer(Modifier.height(6.dp));TribeTag(m.kind,15);MonAbility(m.kind,moCream,Modifier.padding(top=10.dp));Spacer(Modifier.height(10.dp));Mo(if(m.quote.isNotEmpty())"만난 문제: "+m.quote.take(90) else m.how.ifEmpty{"첫 몬"},15,modifier=Modifier.padding(top=4.dp));if(m.page>=0&&m.book.isNotEmpty())MoLink("그 문제 다시 보기",size=15){vm.mo="";vm.meetAgain(m)}}}
     }}
 }
 

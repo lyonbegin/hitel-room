@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 internal val heartRed=Color(0xFFE8524F)
 @Composable internal fun MonPic(kind:Int,modifier:Modifier=Modifier){
     val c=LocalContext.current
-    val pic=remember(kind){runCatching{c.assets.open("mons/${kind%5}.webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
+    val pic=remember(kind){runCatching{c.assets.open("mons/${kind%12}.webp").use{BitmapFactory.decodeStream(it).asImageBitmap()}}.getOrNull()}
     if(pic!=null)Image(pic,monName(kind),modifier,contentScale=ContentScale.Fit) else Spacer(modifier)
 }
 private val amber=Color(0xFFE59B1A)
@@ -159,15 +159,14 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
             Column(Modifier.weight(1f)){Text("${b.charge}%",fontSize=28.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold,color=ink);Text("여분 팩 ${b.hearts}개",Modifier.testTag("heart-count"),fontSize=15.sp,lineHeight=21.sp,color=gray)}
         }
         Muted13("쌤이 질문에 답하거나 답을 채점할 때마다 줄어요. 다 쓰면 여분 팩이 저절로 들어와요.",Modifier.padding(top=8.dp))
-        var now by remember{mutableLongStateOf(System.currentTimeMillis())};LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(20_000);now=System.currentTimeMillis()}}
-        val sum=b.waiting(now)+(if(Village.world.isNotEmpty()&&!Team.run)0 else Village.purse)
+        val sum=if(Village.world.isNotEmpty()&&!Team.run)0 else Village.purse
         Row(Modifier.padding(top=18.dp).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("몬들이 모아 둔 세금",fontSize=14.sp,lineHeight=20.sp,color=gray);Text("$sum",Modifier.testTag("tax-now"),fontSize=26.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,color=ink)}
-            Button({now=System.currentTimeMillis();if(Village.world.isEmpty()||Team.run)Village.collect() else Town.change{it.gather()}},Modifier.testTag("collect"),enabled=sum>0,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=green)){Text("걷기",fontSize=16.sp,fontWeight=FontWeight.Bold)}}
+            Button({Village.collect()},Modifier.testTag("collect"),enabled=sum>0,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=green)){Text("걷기",fontSize=16.sp,fontWeight=FontWeight.Bold)}}
         Row(Modifier.padding(top=12.dp).fillMaxWidth().background(Color(0xFFFFF8E6),RoundedCornerShape(16.dp)).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Text("걷은 세금",fontSize=14.sp,lineHeight=20.sp,color=gray);Text("${b.coins}",Modifier.testTag("coins"),fontSize=26.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,color=ink);Text("세금 ${TownBook.PACK} → 팩 1개",fontSize=14.sp,lineHeight=20.sp,color=gray)}
             Button({Town.change{it.swap()}},Modifier.testTag("swap"),enabled=b.coins>=TownBook.PACK,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=green)){Text("바꾸기",fontSize=16.sp,fontWeight=FontWeight.Bold)}
         }
-        Muted13(if(b.coins>=TownBook.PACK)"지금 바꿀 수 있어요." else "${TownBook.PACK-b.coins}만 더 모으면 팩 하나로 바꿀 수 있어요. 지금은 한 시간에 ${6+2*b.mons.size}쯤 모이고, 몬이 많을수록 빨라요. 하루치까지 쌓여요.",Modifier.padding(top=8.dp))
+        Muted13(if(b.coins>=TownBook.PACK)"지금 바꿀 수 있어요." else "${TownBook.PACK-b.coins}만 더 모으면 팩 하나로 바꿀 수 있어요. 몬들은 마을 시계로 한 시간마다 번 돈의 절반을 세금으로 내요. 마을을 보고 있을 때 모여요.",Modifier.padding(top=8.dp))
         Row(Modifier.padding(top=16.dp).fillMaxWidth().border(1.dp,webRule,RoundedCornerShape(16.dp)).padding(16.dp).testTag("plus"),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Para("구독",16,23,700);Muted13("매일 배터리 팩이 가득 차요. 부모님이 신청해요.")};Word("준비 중",14,20,600,webMuted)}
         val rows=(b.rows.map{it to "팩"}+b.taxes.map{it to "세금"}).sortedByDescending{it.first.time}.take(40)
         if(rows.isNotEmpty())Para("오간 기록",16,24,700,modifier=Modifier.padding(top=20.dp,bottom=4.dp))
@@ -199,7 +198,7 @@ internal fun sendText(c:android.content.Context,text:String){runCatching{c.start
     val mons=Town.book.from(vm.finished)
     fun close(){vm.finished=""}
     Sheet("오늘 수업을 마쳤어요",::close){
-        if(mons.isNotEmpty())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){mons.takeLast(4).forEach{Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){MonPic(it.kind,Modifier.size(76.dp));Text(monName(it.kind),fontSize=15.sp,fontWeight=FontWeight.Bold,color=ink);Small(traits[traitOf(it.trait,it.id)])}}}
+        if(mons.isNotEmpty())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){mons.takeLast(4).forEach{Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){MonPic(it.kind,Modifier.size(76.dp));Text(monName(it.kind),fontSize=15.sp,fontWeight=FontWeight.Bold,color=ink);TribeTag(it.kind,13)}}}
         Spacer(Modifier.height(12.dp))
         Detail("새로 온 몬",if(mons.isEmpty())"없음" else "${mons.size}마리");Detail("마을 땅","넓어졌어요");Detail("배터리","${Town.book.charge}% + 여분 ${Town.book.hearts}개")
         Spacer(Modifier.height(14.dp))

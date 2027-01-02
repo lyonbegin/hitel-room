@@ -155,7 +155,7 @@ fun TutorModel.takeMon(key:String,n:Int,village:String){
     pickOpen=pickOpen&&Town.book.offers.isNotEmpty()
     if(m==null){notice="이 몬은 자리가 없어 데려오지 못했어요. 다른 몬을 골라 주세요.";return}
     val d=lessonNow()?.second
-    if(screen==Screen.Tutor&&d!=null)jot(Turn("assistant",asUi("${monName(m.kind)}${josa(monName(m.kind))} 마을에 도착했어. ${traits[m.trait]}${eul(traits[m.trait])} 잘해!"+if(d.report.progress>=d.quantity)" 오늘 할 ${d.quantity}문제를 다 풀었어." else "")))
+    if(screen==Screen.Tutor&&d!=null)jot(Turn("assistant",asUi("${monName(m.kind)}${josa(monName(m.kind))} 마을에 도착했어. ${tribeOf(m.kind).name}이야. ${kinOf(m.kind).say}!"+if(d.report.progress>=d.quantity)" 오늘 할 ${d.quantity}문제를 다 풀었어." else "")))
     // 문답과 정리가 끝난 문제면 순서대로 다음 문제를 낸다
     if(d!=null&&reader.solving==null&&d.report.progress<d.quantity&&lessonBook!=null)viewModelScope.launch{delay(1200);if(lessonKey==d.thread&&reader.solving==null&&picking==null)nextProblem()}
 }

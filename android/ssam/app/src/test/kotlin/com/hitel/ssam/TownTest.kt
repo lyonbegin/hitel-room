@@ -12,26 +12,30 @@ class TownTest {
         assertEquals(3,more.villages.size);assertEquals(TownBook.GIFT,more.hearts);assertEquals("수학 심화",more.villages.first{it.id=="a"}.name)
     }
     @Test fun aSolvedProblemLetsMeChooseOneOfThree(){
-        val p=TownBook.picks("책|0|3");assertEquals(p,TownBook.picks("책|0|3"));assertEquals(3,p.map{it.kind}.distinct().size);assertEquals(3,p.map{it.trait}.distinct().size)
+        val p=TownBook.picks("책|0|3");assertEquals(p,TownBook.picks("책|0|3"));assertEquals(3,p.map{it.kind}.distinct().size);assertEquals(3,p.map{kinOf(it.kind).tribe}.distinct().size);assertEquals(3,p.map{it.kind%12}.distinct().size)
+        val many=(0 until 800).map{TownBook.picks("k$it")};assertTrue(many.all{q->q.map{kinOf(it.kind).tribe}.distinct().size==3&&q.map{it.kind%12}.distinct().size==3});assertTrue(many.count{q->q.any{kinOf(it.kind).tribe==TownBook.ALL}} in 140..260);assertEquals((0 until 24).toSet(),many.flatten().map{it.kind}.toSet())
         val won=base.win(MonOffer(key="책|0|3",village="a",lesson="t"));assertEquals(p,won.offers[0].picks);assertSame(won,won.win(MonOffer(key="책|0|3",village="a")))
         val c=won.take("책|0|3",2,"b");assertEquals(p[2].trait,c.mons.last().trait);assertEquals(p[2].kind,c.mons.last().kind%24);assertEquals("b",c.mons.last().village);assertTrue(c.offers.isEmpty())
         assertSame(c,c.win(MonOffer(key="책|0|3",village="a")));assertSame(c,c.take("책|0|3",0));assertEquals(c,json.fromJson(json.toJson(c),TownBook::class.java))
     }
     @Test fun theSameKindCanComeAgain(){
-        var b=base;for(i in 0 until 1200)b=b.meet(Mon(village="a",key="k$i",kind=i%24,trait=i%4))
+        var b=base;for(i in 0 until 1200)b=b.meet(Mon(village="a",key="k$i",kind=i%24))
         assertEquals(b.mons.size,b.mons.map{it.kind}.distinct().size);assertTrue(b.mons.size>900);assertTrue(b.mons.count{it.kind%24==0}>=39)
-        assertEquals("토리봉",monName(0));assertEquals("퐁이 3",monName(49));assertEquals(traitOf(-1,"x"),traitOf(-1,"x"))
+        assertEquals("토리봉",monName(0));assertEquals("퐁이 3",monName(49))
+        assertEquals(monNames,kins.map{it.name});assertTrue(kins.all{it.score.sum()==9&&it.score.all{s->s in 1..5}})
     }
     @Test fun everyQuestionUsesTheBattery(){
         assertEquals(100,base.charge);var b=base;repeat(TownBook.FREE){b=b.use()};assertEquals(0,b.charge);assertEquals(TownBook.GIFT,b.hearts);assertTrue(b.canAsk())
         b=b.use();assertEquals(TownBook.GIFT-1,b.hearts);assertEquals(TownBook.FREE-1,b.free);while(b.canAsk())b=b.use();assertSame(b,b.use())
     }
     @Test fun taxBecomesABatteryPack(){
-        val a=base.coin(150,"세금","tax|1");assertSame(a,a.coin(150,"세금","tax|1"));assertSame(a,a.swap());assertSame(a,a.coin(-999,"빚"))
+        val a=base.coin(TownBook.PACK-50,"세금","tax|1");assertSame(a,a.coin(TownBook.PACK-50,"세금","tax|1"));assertSame(a,a.swap());assertSame(a,a.coin(-TownBook.PACK,"빚"))
         val full=a.coin(60,"세금","tax|2").swap("s");assertEquals(10,full.coins);assertEquals(TownBook.GIFT+1,full.hearts)
-        // 몬이 많을수록 빨리 모이고, 하루치까지만 쌓인다. 몬이 하나여도 하루면 팩 하나에 가깝다
-        val now=base.since+3_600_000;assertEquals(6+2*2,base.waiting(now));assertEquals(10*24,base.waiting(base.since+10*86_400_000L));assertEquals(0,TownBook().waiting())
-        val got=base.gather(now);assertEquals(10,got.coins);assertEquals(0,got.waiting(now));assertSame(got,got.gather(now))
+    }
+    @Test fun everyVillageHasSomeoneWhoDoesAll(){
+        assertTrue(base.mons.all{kinOf(it.kind).tribe==TownBook.ALL});assertEquals(listOf(0,1,2,3),base.missing("a"))
+        val old=TownBook(villages=listOf(TownHouse("v","옛 마을")),mons=listOf(Mon(village="v",kind=1)));val now=old.settle(emptyList())
+        assertEquals(2,now.mons.size);assertEquals(TownBook.ALL,kinOf(now.mons.last().kind).tribe);assertSame(now,now.settle(emptyList()));assertEquals(listOf(0,1,3),now.missing("v"))
     }
     @Test fun gradesAreReadStrictly(){
         assertEquals(Verdict(true,"좋아요"),Grader.read("생각 중\n{\"ok\":true,\"why\":\"좋아요\"}"))
@@ -44,7 +48,7 @@ class TownTest {
         assertEquals(emptyList<String>(),kinds(base,base.win(MonOffer(key="x",village="a"))))
         assertEquals(listOf("free"),kinds(base,base.use()))
         val low=base.copy(free=0);assertEquals(listOf("free"),kinds(low,low.use()))
-        val rich=base.coin(500,"세금","tax|a");assertEquals(emptyList<String>(),kinds(base,rich));assertEquals(listOf("swap"),kinds(rich,rich.swap()));assertEquals(listOf("drip"),kinds(base,base.gather(base.since+3_600_000)))
+        val rich=base.coin(TownBook.PACK,"세금","tax|a");assertEquals(emptyList<String>(),kinds(base,rich));val sent=TownCloud.events(rich,rich.swap());assertEquals("swap",sent.last()["t"]);assertEquals(TownBook.PACK-TownBook.SERVER_PACK,sent.dropLast(1).sumOf{it["n"] as Int});assertTrue(sent.dropLast(1).all{(it["n"] as Int)<=1000})
         val won=base.pass("k").meet(Mon(village="a",key="k",lesson="t")).land("t","a");assertEquals(listOf("mon","land","pass"),kinds(base,won))
         assertEquals(listOf("fail"),kinds(base,base.fail(Missed("k","a"))));assertEquals(listOf("spend"),kinds(rich,rich.coin(-100,"빌려주기","spend|1")))
         assertEquals("ABCD-2345",shown("ABCD2345"))

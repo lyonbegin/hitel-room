@@ -53,9 +53,11 @@ object TownCloud {
     fun events(a:TownBook,b:TownBook):List<Map<String,Any?>>{
         val o=mutableListOf<Map<String,Any?>>()
         fun e(t:String,vararg x:Pair<String,Any?>){o+=mapOf("t" to t,"eid" to uid())+x}
+        // 서버는 한 번에 1000까지만 받는다. 더 크면 나눠 적는다
+        fun pay(id:String,n:Int,why:String){var left=n;var i=0;while(left>0){e("spend","id" to if(i==0)id else "$id-$i","n" to minOf(left,1000),"name" to why);left-=1000;i++}}
         val had=a.villages.associateBy{it.id};for(v in b.villages)if(had[v.id]?.name!=v.name)e("village","id" to v.id,"name" to v.name)
         val paid=a.taxes.map{it.id}.toSet()
-        for(r in b.taxes.asReversed())if(r.id !in paid)when(r.id.substringBefore('|')){"drip"->e("drip","id" to r.id.drop(5),"n" to r.n);"swap"->e("swap","id" to r.id.drop(5));"spend"->e("spend","id" to r.id.drop(6),"n" to -r.n,"name" to r.why)}
+        for(r in b.taxes.asReversed())if(r.id !in paid)when(r.id.substringBefore('|')){"drip"->e("drip","id" to r.id.drop(5),"n" to r.n);"swap"->{pay("swap-"+r.id.drop(5),-r.n-TownBook.SERVER_PACK,r.why);e("swap","id" to r.id.drop(5))};"spend"->pay(r.id.drop(6),-r.n,r.why)}
         if(a.free!=b.free)e("free")
         val mons=a.mons.map{it.id}.toSet()
         for(m in b.mons)if(m.id !in mons)e("mon","id" to m.id,"kind" to m.kind,"trait" to m.trait,"village" to m.village,"key" to m.key.ifEmpty{m.id},"how" to m.how,"lesson" to m.lesson,"book" to m.book,"page" to m.page,"at" to m.at,"quote" to m.quote)

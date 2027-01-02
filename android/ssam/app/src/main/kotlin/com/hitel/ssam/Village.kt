@@ -95,9 +95,9 @@ object Village {
         val b=Town.book
         val s=TownCloud.shares.find{it.id==world}
         if(world.isNotEmpty()&&s==null)return
-        val d=if(s!=null)mapOf("hearts" to b.coins,"villages" to listOf(mapOf("id" to s.id,"name" to s.name)),"mons" to s.mons.map{mapOf("id" to it.id,"kind" to it.kind,"trait" to traitOf(it.trait,it.id),"village" to s.id,"key" to if(it.open)it.id else "")},"lands" to s.lands.map{mapOf("id" to it,"village" to s.id)})
+        val d=if(s!=null)mapOf("hearts" to b.coins,"villages" to listOf(mapOf("id" to s.id,"name" to s.name)),"mons" to s.mons.map{mapOf("id" to it.id,"kind" to it.kind,"village" to s.id,"key" to if(it.open)it.id else "")},"lands" to s.lands.map{mapOf("id" to it,"village" to s.id)})
             else{val own=b.villages.filter{it.share.isEmpty()};val ids=own.map{it.id}.toSet();mapOf("hearts" to b.coins,"villages" to own.map{mapOf("id" to it.id,"name" to it.name)},
-                "mons" to b.mons.filter{it.village in ids}.map{mapOf("id" to it.id,"kind" to it.kind,"trait" to traitOf(it.trait,it.id),"village" to it.village,"key" to if(it.page>=0&&it.book.isNotEmpty())it.id else "")},"lands" to b.lands.filter{it.village in ids})}
+                "mons" to b.mons.filter{it.village in ids}.map{mapOf("id" to it.id,"kind" to it.kind,"village" to it.village,"key" to if(it.page>=0&&it.book.isNotEmpty())it.id else "")},"lands" to b.lands.filter{it.village in ids})}
         run("G9.sync("+json.toJson(d)+")")
     }
     /** 화면의 모습: all 내 세계, full 마을 하나, mini 수업 중의 작은 마을. top은 위쪽 알림 줄의 높이 */
@@ -161,8 +161,8 @@ object Village {
     var purse by mutableIntStateOf(0)
         private set
     private fun count()=run("G9.purse()"){purse=it.toDoubleOrNull()?.toInt()?:0}
-    /** 기다리던 세금과 마을 은행의 세금을 모두 걷는다 */
-    fun collect(){Town.change{it.gather()};if(ready)run("G9.collect()"){count()}}
+    /** 마을 은행의 세금을 모두 걷는다 */
+    fun collect(){if(ready)run("G9.collect()"){count()}}
     /** 개발할 때 보던 표와 기록 단추 */
     var dev by mutableStateOf(false)
         private set
