@@ -49,6 +49,11 @@ internal object BizIndustryScopeMapping{
         add("KMG-0516",
             BizPermitScope("unresolved","크몽 운세의 기타 항목은 개별 서비스가 지정되지 않음. 운세 정보·상담, 온라인 유료서비스, 상품 판매, 의료·투자·법률 등 규제 전문업무 결합 여부를 구체적으로 확인한 뒤 업종을 추가 선택. 플랫폼 분류 근거이며 면제 근거가 아님.","https://kmong.com/category/9"))
     }
-    fun scope(entry:BizIndustryEntry):BizPermitScope?=if(entry.selectable)records[entry.id] else null
+    fun scope(entry:BizIndustryEntry):BizPermitScope? {
+        if(!entry.selectable)return null
+        val base=records[entry.id]?:return null
+        val detail=BizScopeDetailMapping.detail(entry.id)?:return base
+        return base.copy(note=detail.question+" / 공통 검토: "+base.note+" / 공통 근거: "+base.source,source=detail.evidence)
+    }
     fun ids()=records.keys
 }

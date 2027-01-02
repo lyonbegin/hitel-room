@@ -32,6 +32,15 @@ class BizIndustryCatalogTest{
         assertEquals(301,rs.count{it.scopeKind in setOf("scope","customer","unresolved")})
         assertTrue(rs.filter{it.scopeKind!=null}.all{it.scopeNote!=null&&it.scopeSource?.let({url->BizReferences.safeUrl(url)})==true})
         assertTrue(BizIndustryScopeMapping.ids().none{candidateId->rs.single{it.entry.id==candidateId}.candidates.isNotEmpty()})
+        assertEquals(61,BizScopeDetailMapping.ids().size)
+        assertTrue(BizScopeDetailMapping.ids().all{it in BizIndustryScopeMapping.ids()})
+        BizScopeDetailMapping.ids().forEach{id->
+            val detail=BizScopeDetailMapping.detail(id)!!
+            val review=rs.single{it.entry.id==id}
+            assertTrue(review.scopeNote!!.contains(detail.question))
+            assertEquals(detail.evidence,review.scopeSource)
+            assertTrue(BizReferences.safeUrl(detail.evidence))
+        }
         assertEquals(8,rs.count{it.status=="영업 분류 아님"})
         rs.flatMap{it.candidates}.forEach{assertNotNull(BizIndustryPermit.rule(it.ruleId));assertTrue(BizReferences.safeUrl(it.source));assertTrue(it.condition.isNotBlank())}
         fun candidate(id:String)=rs.single{it.entry.id==id}.candidates.map{it.ruleId}
