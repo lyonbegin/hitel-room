@@ -3,8 +3,8 @@ import org.junit.Assert.*
 import org.junit.Test
 class BizIndustryPermitTest{
     @Test fun distinctRulesAndScopedChecks(){
-        assertEquals(13,BizIndustryPermit.rules.size)
-        assertEquals(13,BizIndustryPermit.rules.map{it.id}.distinct().size)
+        assertEquals(23,BizIndustryPermit.rules.size)
+        assertEquals(23,BizIndustryPermit.rules.map{it.id}.distinct().size)
         BizIndustryPermit.rules.forEach{assertTrue(BizReferences.safeUrl(it.url));assertTrue(it.fields.isNotEmpty())}
         val r=BizIndustryPermit.rule("academy")!!
         val c=BizIndustryPermitCheck("실제 영업 해당",mapOf(r.fields.first() to "자료 확인"),"2027-01-02","시설 대조 필요")
