@@ -22,7 +22,11 @@ class BizNationalTaxTest {
         val r=BizNationalTax.compute(task("B008"),d)
         assertEquals(2550000L,r["national_balance_estimate"]);assertEquals(2650000L,r["combined_estimate"])
         assertEquals(false,r["final_tax_calculated"])
-        assertTrue(runCatching{BizNationalTax.compute(task("B008"),d.copy(period="2027"))}.isFailure)
+        val next=BizNationalTax.compute(task("B008"),d.copy(period="2027"))
+        assertEquals(324000L,next["local_standard_basic_reference"])
+        assertEquals(2650000L,next["combined_estimate"])
+        assertEquals(BizNationalTax.rule2027,next["rule"])
+        assertTrue(runCatching{BizNationalTax.compute(task("B008"),d.copy(period="2028"))}.isFailure)
         assertTrue(runCatching{BizNationalTax.compute(task("B009"),d)}.isFailure)
         assertTrue(runCatching{BizNationalTax.compute(task("B008"),d.copy(confirmed=false))}.isFailure)
     }
