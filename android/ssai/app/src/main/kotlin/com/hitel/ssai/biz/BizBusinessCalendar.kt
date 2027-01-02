@@ -166,7 +166,7 @@ import java.time.ZoneId
             }
 
             if(e.preparationDays>0)Hint("준비 시작 권장일: "+o.date.minusDays(e.preparationDays.toLong()))
-            if(BizOfficialCalendar.isOfficial(e.sourceUrl)||BizObligationCalendar.officialSource(e.sourceUrl)||BizDuty.source(e.sourceUrl))Secondary("공식 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
+            if(BizOfficialCalendar.isOfficial(e.sourceUrl)||BizObligationCalendar.officialSource(e.sourceUrl)||BizDuty.source(e.sourceUrl)||BizIndustryPermit.source(e.sourceUrl))Secondary("공식 근거 열기"){runCatching{uri.openUri(e.sourceUrl)}}
             val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId
             val case=records.firstOrNull{it.id==linkedId&&it.businessRef==profile.id}
             if(case!=null)Secondary("연결 업무 열기"){openCase(case.id)}
