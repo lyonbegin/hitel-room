@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안드로이드 11까지 쓰는 같은 규칙. 마을만 백업한다 -->
+<full-backup-content>
+    <include domain="file" path="village/"/>
+    <include domain="sharedpref" path="ssam_village.xml"/>
+</full-backup-content>

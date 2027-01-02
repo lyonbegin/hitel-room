@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 마을만 백업한다. 로그인 정보, 책, Gemma 모델은 넣지 않는다 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="village/"/>
+        <include domain="sharedpref" path="ssam_village.xml"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="village/"/>
+        <include domain="sharedpref" path="ssam_village.xml"/>
+    </device-transfer>
+</data-extraction-rules>

@@ -64,6 +64,8 @@ private val amber=Color(0xFFE59B1A)
         Column(Modifier.fillMaxSize().safeDrawingPadding()){
             if(one.isEmpty())TopRow(vm)
             else Row(Modifier.fillMaxWidth()){Box(Modifier.size(56.dp).clickable{vm.visit=""}.testTag("to-world").semantics{contentDescription="내 세계로"},contentAlignment=Alignment.Center){Canvas(Modifier.size(22.dp)){val w=2.dp.toPx();drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.1f),androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),w);drawLine(moInk,androidx.compose.ui.geometry.Offset(size.width*.25f,size.height*.5f),androidx.compose.ui.geometry.Offset(size.width*.7f,size.height*.9f),w)}}}
+            // 마을 안에서는 마을 이름과 몬 얼굴 아래에 놓는다
+            if(one.isNotEmpty())Spacer(Modifier.height(112.dp))
             WorldNote(vm)
             Spacer(Modifier.weight(1f))
             if(one.isEmpty()){
@@ -86,9 +88,10 @@ private val amber=Color(0xFFE59B1A)
             val load=Gemma.progress.values.firstOrNull()
             Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).clickable{vm.gemmaSheet=true}.testTag("get-gemma").padding(horizontal=22.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Mo(load?.let{"Gemma 4 받는 중 ${(it*100).toInt()}%"}?:"Gemma 4 고르기",18,moText,bold=true)
-                Mo(if(load==null)"고르면 몬이 움직이기 시작해요" else "다 받으면 몬이 움직여요",14,moText)}
+                Mo(if(load==null)"고르면 몬들이 마을을 키우기 시작해요" else "다 받으면 몬들이 마을을 키워요",14,moText)}
         }else Mo(Village.rest,15,Color.White,Modifier.padding(horizontal=20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x99102A30)).padding(horizontal=14.dp,vertical=7.dp),align=TextAlign.Center)
     }
+    else if(GemmaEngine.opening&&Town.book.mons.isNotEmpty())Box(Modifier.fillMaxWidth().testTag("opening"),contentAlignment=Alignment.Center){Mo("Gemma 4를 여는 중이에요. 곧 몬들이 움직여요",15,Color.White,Modifier.padding(horizontal=20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x99102A30)).padding(horizontal=14.dp,vertical=7.dp),align=TextAlign.Center)}
 }
 
 internal fun sendText(c:android.content.Context,text:String){runCatching{c.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,text),"초대 코드 보내기").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}}

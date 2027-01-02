@@ -174,7 +174,8 @@ object Village {
         if(team&&!Team.run){rest=Team.note;return}
         val why=VillageMind.able(app)
         if(why!=rest||why.isEmpty())rest=why
-        run("G9.brain(${if(why.isEmpty())1 else 0},'')")
+        // Gemma를 아직 받지 않았으면 몬들이 거닐기만 한다. 열이나 배터리 때문에 쉴 때는 가만히 있는다
+        run("G9.brain(${if(why.isEmpty())1 else 0},'',${if(Gemma.now()==null)1 else 0})")
     }
     /** 뒤로 가기: 마을 안에서 연 창부터 닫는다 */
     fun back(done:(Boolean)->Unit){if(web==null||!ready){done(false);return};run("G9.shutAll()"){done(it=="1")}}
@@ -221,7 +222,7 @@ object VillageMind {
     fun able(c:Context):String=when{
         GemmaEngine.stand!=null->""
         !Gemma.fits->"이 폰은 Gemma를 돌릴 수 없어서 마을을 보기만 할 수 있어요."
-        Gemma.now()==null->"몬이 움직이려면 Gemma 4가 이 폰에 있어야 해요."
+        Gemma.now()==null->"몬들이 마을을 키우려면 Gemma 4가 이 폰에 있어야 해요."
         Remake.running->"새 책을 만드는 동안 몬들이 쉬어요."
         else->Remake.tired(c,false)?.let{when{"배터리" in it->"배터리가 적어서 몬들이 쉬어요. 충전하면 다시 움직여요.";else->"폰이 뜨거워서 몬들이 쉬어요. 식으면 다시 움직여요."}}.orEmpty()
     }

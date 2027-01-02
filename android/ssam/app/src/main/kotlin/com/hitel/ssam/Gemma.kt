@@ -52,7 +52,7 @@ object Gemma {
     }
     fun now()=offers.find{it.id==chosen&&ready[it.id]==true}
     fun choose(c:Context,id:String){if(ready[id]!=true)return;chosen=id;prefs(c).edit().putString("chosen",id).apply()}
-    fun useCpu(c:Context,on:Boolean){cpuOnly=on;prefs(c).edit().putBoolean("cpu",on).putBoolean("gpuFailed",false).putBoolean("gpuGood",false).apply();GemmaEngine.close()}
+    fun useCpu(c:Context,on:Boolean){cpuOnly=on;prefs(c).edit().putBoolean("cpu",on).putBoolean("gpuFailed",false).putBoolean("gpuGood",false).putInt("fell",0).apply();GemmaEngine.close()}
     fun held(c:Context,o:GemmaOffer)=part(c,o).length()/o.bytes.toFloat()
     /** 폰에 표시된 메모리(GB). 시스템은 조금 적게 알려 준다 */
     fun memory(c:Context)=ActivityManager.MemoryInfo().let{c.getSystemService(ActivityManager::class.java).getMemoryInfo(it);ceil(it.totalMem/1073741824.0).toInt()}
@@ -127,17 +127,19 @@ object Gemma {
         RemakeService.start(c)
     }
 
-    // 그래픽 칩에서 앱이 꺼진 적이 있으면 다음부터는 CPU로 돈다
+    // 그래픽 칩에서 앱이 꺼진 적이 있으면 다음부터는 CPU로 돈다. 답을 낸 적이 있는 폰이면 사람이 앱을 닫은 것일 수 있어서, 답 없이 세 번 잇달아 꺼져야 바꾼다
     internal fun gpuAllowed(c:Context):Boolean{
-        val p=prefs(c)
-        if(p.getBoolean("trying",false))p.edit().putBoolean("trying",false).putBoolean("gpuFailed",true).commit()
+        val p=prefs(c);val good=p.getBoolean("gpuGood",false)
+        if(p.getBoolean("trying",false)){val fell=p.getInt("fell",0)+1;p.edit().putBoolean("trying",false).putInt("fell",fell).putBoolean("gpuFailed",!good||fell>=3).commit()}
+        // 예전 판이 잘 되던 폰을 CPU로 잘못 바꿔 둔 것은 한 번 되돌린다
+        else if(good&&p.getBoolean("gpuFailed",false)&&p.getInt("fell",0)==0)p.edit().putBoolean("gpuFailed",false).putInt("fell",2).commit()
         return !cpuOnly&&!p.getBoolean("gpuFailed",false)
     }
     internal fun trying(c:Context,on:Boolean){prefs(c).edit().putBoolean("trying",on).commit()}
     /** 이 폰의 그래픽 칩이 답을 끝까지 낸 적이 있는지 */
     internal fun gpuGood(c:Context)=prefs(c).getBoolean("gpuGood",false)
-    internal fun gpuWorked(c:Context){if(!gpuGood(c))prefs(c).edit().putBoolean("gpuGood",true).putBoolean("trying",false).commit()}
-    internal fun gpuFailed(c:Context){prefs(c).edit().putBoolean("gpuFailed",true).putBoolean("trying",false).commit()}
+    internal fun gpuWorked(c:Context){val p=prefs(c);if(!gpuGood(c)||p.getBoolean("trying",false))p.edit().putBoolean("gpuGood",true).putBoolean("trying",false).putInt("fell",0).commit()}
+    internal fun gpuFailed(c:Context){prefs(c).edit().putBoolean("gpuFailed",true).putBoolean("trying",false).putInt("fell",3).commit()}
 }
 
 data class GemmaAsk(val system:String,val text:String,val image:ByteArray?=null,val think:Int=0,val limit:Int=1800,val heat:Double=.6,val seed:Int=1)
@@ -147,6 +149,11 @@ object GemmaEngine {
     private var engine:Engine?=null
     private var loaded=""
     private var sees=false
+    /** 사진을 읽는 부분을 열지 못하는 폰 */
+    private var blind=""
+    /** 모델을 여는 중. 10초 넘게 걸려서 화면에 알린다 */
+    var opening by mutableStateOf(false)
+        private set
     @Volatile var gpu=false
         private set
     private val gate=Any()
@@ -170,17 +177,19 @@ object GemmaEngine {
     fun close(){worker.execute(::drop)}
     private fun log(what:String,from:Long,more:String=""){android.util.Log.i("SSAM","gemma $what ${(System.nanoTime()-from)/1_000_000}ms ${if(gpu)"gpu" else "cpu"} $more")}
     private fun drop(){if(engine==null)return;val t=System.nanoTime();runCatching{engine?.close()};engine=null;loaded="";log("close",t)}
-    private fun open(c:Context,o:GemmaOffer,onGpu:Boolean){
+    private fun open(c:Context,o:GemmaOffer,onGpu:Boolean,look:Boolean){
         val cache=File(c.cacheDir,"gemma").apply{mkdirs()}
         Engine.setNativeMinLogSeverity(LogSeverity.ERROR)
         fun make(eyes:Boolean)=Engine(EngineConfig(Gemma.file(c,o).absolutePath,if(onGpu)Backend.GPU() else Backend.CPU(),
             visionBackend=if(!eyes)null else if(onGpu)Backend.GPU() else Backend.CPU(),maxNumTokens=8192,cacheDir=cache.absolutePath))
         val t=System.nanoTime()
-        var e=make(true)
-        try{e.initialize();sees=true}catch(first:Exception){
+        // 마을은 글만 쓰므로 사진을 읽는 부분은 사진이 올 때 연다
+        var e=make(look)
+        try{e.initialize();sees=look}catch(first:Exception){
             // 사진을 읽는 부분만 안 되는 폰에서는 글자만으로 한다
-            runCatching{e.close()};e=make(false)
-            try{e.initialize();sees=false}catch(x:Exception){runCatching{e.close()};throw x}
+            runCatching{e.close()};if(!look)throw first
+            e=make(false)
+            try{e.initialize();sees=false;blind=o.id}catch(x:Exception){runCatching{e.close()};throw x}
         }
         engine=e;loaded=o.id;gpu=onGpu;log("open",t,"eyes=$sees")
     }
@@ -195,14 +204,15 @@ object GemmaEngine {
         once(c,o,q,on)
     }
     private fun once(c:Context,o:GemmaOffer,q:GemmaAsk,on:()->Boolean):String{
-        if(loaded!=o.id){
-            drop()
+        val look=q.image!=null&&blind!=o.id
+        if(loaded!=o.id||look&&!sees)try{
+            opening=true;drop()
             if(Gemma.gpuAllowed(c)){
                 Gemma.trying(c,true)
-                try{open(c,o,true)}catch(e:Exception){android.util.Log.w("SSAM","gemma gpu",e);Gemma.gpuFailed(c)}
+                try{open(c,o,true,look)}catch(e:Exception){android.util.Log.w("SSAM","gemma gpu",e);Gemma.gpuFailed(c)}
             }
-            if(engine==null)try{open(c,o,false)}catch(e:Exception){android.util.Log.w("SSAM","gemma cpu",e);throw GemmaDown("이 폰에서 ${o.title}를 열지 못했어요. 메모리가 부족하면 다른 앱을 닫거나 E2B를 골라 주세요.")}
-        }
+            if(engine==null)try{open(c,o,false,look)}catch(e:Exception){android.util.Log.w("SSAM","gemma cpu",e);throw GemmaDown("이 폰에서 ${o.title}를 열지 못했어요. 메모리가 부족하면 다른 앱을 닫거나 E2B를 골라 주세요.")}
+        }finally{opening=false}
         if(!on())return ""
         val talk=engine!!.createConversation(ConversationConfig(systemInstruction=Contents.of(q.system),
             samplerConfig=SamplerConfig(topK=40,topP=.92,temperature=q.heat,seed=q.seed),maxOutputToken=q.limit,thinkingConfig=ThinkingConfig(q.think>0,q.think)))
