@@ -39,11 +39,21 @@ internal object BizCalendarIntake {
     }
 
     fun isDatasetEvent(e:BizScheduleEvent)=e.id.startsWith("dataset-")&&e.source.startsWith("사용자 자료:")
-    fun sourceCurrent(e:BizScheduleEvent,datasets:List<BizDataset>,knownTasks:Set<String>):Boolean{
-        if(!isDatasetEvent(e))return true
-        if(e.datasetFingerprint==null)return false
-        val day=runCatching{LocalDate.parse(e.date)}.getOrNull()?:return false
-        return datasets.any{d->runCatching{candidates(d,knownTasks,day,day).any{it.id==e.id&&it.date==e.date&&it.taskId==e.taskId&&it.source==e.source&&it.datasetFingerprint==e.datasetFingerprint}}.getOrDefault(false)}
+    fun sourceCurrent(e:BizScheduleEvent,datasets:List<BizDataset>,knownTasks:Set<String>):Boolean=
+        e.id !in staleIds(listOf(e),datasets,knownTasks)
+
+    /** Generate candidates once per dataset even when hundreds of events are visible. */
+    fun staleIds(events:List<BizScheduleEvent>,datasets:List<BizDataset>,knownTasks:Set<String>):Set<String>{
+        val tracked=events.filter(::isDatasetEvent)
+        if(tracked.isEmpty())return emptySet()
+        val dates=tracked.mapNotNull{runCatching{LocalDate.parse(it.date)}.getOrNull()}
+        if(dates.isEmpty())return tracked.map{it.id}.toSet()
+        val from=dates.minOrNull()!!;val to=dates.maxOrNull()!!
+        val index=datasets.flatMap{d->runCatching{candidates(d,knownTasks,from,to)}.getOrDefault(emptyList())}.associateBy{it.id}
+        return tracked.filter{e->
+            val c=index[e.id]
+            e.datasetFingerprint==null||c==null||c.date!=e.date||c.taskId!=e.taskId||c.source!=e.source||c.datasetFingerprint!=e.datasetFingerprint
+        }.map{it.id}.toSet()
     }
 
     fun queue(items:List<BizOccurrence>,today:LocalDate):Map<String,List<BizOccurrence>> =

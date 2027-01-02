@@ -46,6 +46,9 @@ import java.time.ZoneId
     var showQueue by remember(profile.id){mutableStateOf(false)}
     var candidateDataset by remember(profile.id){mutableStateOf("")}
     var candidatePage by remember(profile.id){mutableStateOf(0)}
+    val knownTasks=remember(catalog.tasks){catalog.tasks.map{it.id}.toSet()}
+    val staleIds=remember(ops.events,ops.datasets,knownTasks){BizCalendarIntake.staleIds(ops.events,ops.datasets,knownTasks)}
+    val exportable=ops.events.filter{it.id !in staleIds}
     val scope=rememberCoroutineScope()
     val scheduleFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->
         if(file!=null)scope.launch{
@@ -60,7 +63,7 @@ import java.time.ZoneId
         if(file!=null)runCatching{context.contentResolver.openOutputStream(file)?.use{it.write(BizSpreadsheet.csv(BizCalendarFiles.columns))}?:error("저장 실패")}.onSuccess{notice="일정 양식을 저장했습니다."}.onFailure{notice="양식 저장 실패"}
     }
     val ics=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")){file->
-        if(file!=null)runCatching{context.contentResolver.openOutputStream(file)?.use{it.write(BizCalendarFiles.ics(ops.events))}?:error("저장 실패")}.onSuccess{notice="사업장 수동 등록 일정을 ICS 파일로 저장했습니다."}.onFailure{notice="일정 파일 저장 실패"}
+        if(file!=null)runCatching{context.contentResolver.openOutputStream(file)?.use{it.write(BizCalendarFiles.ics(exportable))}?:error("저장 실패")}.onSuccess{notice="확인 가능한 사업장 등록 일정을 ICS 파일로 저장했습니다."}.onFailure{notice="일정 파일 저장 실패"}
     }
 
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -131,8 +134,9 @@ import java.time.ZoneId
     }
     Secondary("일정 CSV 양식"){template.launch("사업장_일정.csv")}
     Secondary("엑셀·CSV 일정 가져오기"){scheduleFile.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/*","application/octet-stream"))}
-    Secondary("ICS 내보내기",ops.events.isNotEmpty()){exportConfirm=true}
-    if(exportConfirm)Confirm("외부 캘린더 파일 저장","사업장 수동 일정 제목과 날짜를 ICS 파일로 저장합니다. 이후 외부 캘린더에 직접 가져올 수 있습니다. 29~31일 월간 반복은 12회, 윤일 연간 반복은 5회까지 명시적 날짜로 출력합니다.",{exportConfirm=false}){exportConfirm=false;ics.launch("사업장_일정.ics")}
+    if(staleIds.isNotEmpty())Hint("원본 재확인이 필요한 일정 "+staleIds.size+"건은 ICS 내보내기에서 제외합니다.")
+    Secondary("ICS 내보내기",exportable.isNotEmpty()){exportConfirm=true}
+    if(exportConfirm)Confirm("외부 캘린더 파일 저장","원본 재확인 대상은 제외하고 사업장 등록 일정 제목과 날짜를 ICS 파일로 저장합니다. 이후 외부 캘린더에 직접 가져올 수 있습니다. 29~31일 월간 반복은 12회, 윤일 연간 반복은 5회까지 명시적 날짜로 출력합니다.",{exportConfirm=false}){exportConfirm=false;ics.launch("사업장_일정.ics")}
     imported?.let{items->
         val fresh=items.filter{e->ops.events.none{it.title==e.title&&it.date==e.date&&it.category==e.category&&it.recurrence==e.recurrence&&it.taskId==e.taskId}}
         CardBlock{
@@ -153,7 +157,7 @@ import java.time.ZoneId
         CardBlock{
             Label(e.title,16f,700);Hint(o.date.toString()+" · "+e.category+" · "+if(o.completed)"내부 완료" else if(o.date.isBefore(today))"기한 경과" else "준비 중")
             Hint("출처: "+e.source)
-            val sourceCurrent=BizCalendarIntake.sourceCurrent(e,ops.datasets,catalog.tasks.map{it.id}.toSet())
+            val sourceCurrent=e.id !in staleIds
             if(!sourceCurrent)Hint("원본 일정 자료가 변경되었거나 삭제되었습니다. 날짜를 다시 대조한 뒤 수정·재등록하십시오.")
             Secondary("기기 캘린더로 전달",sourceCurrent){
                 runCatching{
