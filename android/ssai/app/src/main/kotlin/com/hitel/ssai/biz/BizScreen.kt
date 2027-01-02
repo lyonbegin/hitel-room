@@ -66,7 +66,14 @@ import kotlinx.coroutines.launch
             when(section){
                 "기관 연결"->{
                     if(profile==null)Hint("기관 자료 연결은 사업장을 먼저 선택하십시오.")
-                    else key(profile.id){BizProfileSourcesPanel(profile,::saveOps)}
+                    else key(profile.id){BizProfileSourcesPanel(profile,::saveOps){id->
+                        val existing=records.firstOrNull{it.businessRef==profile.id&&it.taskId==id}
+                        if(existing!=null)selected=existing.id
+                        else catalog.tasks.firstOrNull{it.id==id}?.let{task->
+                            runCatching{database.create(task,profile.id)}.onSuccess{created->records=listOf(created)+records;selected=created.id}
+                                .onFailure{error="연결 업무를 생성하지 못했습니다."}
+                        }
+                    }}
                     BizProviderPanel()
                 }
                 "자료 관리"->if(profile==null)Hint("사업장을 등록하고 선택해 주세요.") else key(profile.id){

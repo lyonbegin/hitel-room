@@ -1,0 +1,19 @@
+package com.hitel.ssai.biz
+import org.junit.Assert.*
+import org.junit.Test
+
+class BizProviderRecipesTest{
+    @Test fun recipesLinkKnownProvidersAndMatchingTemplates(){
+        val providers=BizProviderAuth.guides.map{it.name}.toSet()
+        assertEquals(11,BizProviderRecipes.all.size)
+        assertEquals(11,BizProviderRecipes.all.map{it.id}.distinct().size)
+        for(r in BizProviderRecipes.all){
+            assertTrue(r.provider in providers)
+            assertTrue(BizReferences.safeUrl(r.entryUrl))
+            assertTrue(r.guideUrl.isEmpty()||BizReferences.safeUrl(r.guideUrl))
+            assertTrue(r.fields.isNotEmpty())
+            if(r.templateId.isNotBlank())assertTrue(BizDatasetMapping.templates.any{it.id==r.templateId&&it.category==r.category})
+        }
+        assertTrue(BizProviderRecipes.forProvider("정부24").any{it.entryUrl.contains("12100000016")})
+    }
+}

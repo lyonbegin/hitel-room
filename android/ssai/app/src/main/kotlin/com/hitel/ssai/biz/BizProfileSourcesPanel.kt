@@ -6,7 +6,7 @@ import com.hitel.ssai.*
 import java.time.LocalDate
 import java.time.ZoneId
 
-@Composable internal fun BizProfileSourcesPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean){
+@Composable internal fun BizProfileSourcesPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,openTask:(String)->Unit){
     val ops=profile.ops?:BizBusinessOps()
     val uri=LocalUriHandler.current
     var chosen by remember(profile.id){mutableStateOf("")}
@@ -35,8 +35,10 @@ import java.time.ZoneId
         if(openSite)Confirm("공식 사이트 이동","인증은 공식 사이트에서 직접 수행하십시오. 인증서 및 비밀번호는 비즈에 저장하지 않습니다.",{openSite=false}){
             runCatching{uri.openUri(guide.url)}.onFailure{notice="공식 사이트를 열 수 없습니다."}
         }
+        var recipeCategory by remember(provider){mutableStateOf("세무")}
+        BizProviderRecipePanel(provider,{category->recipeCategory=category;open=true},openTask)
         Secondary(if(open)"기관 자료 가져오기 닫기" else "이 기관의 엑셀·CSV·직접 자료 가져오기"){open=!open}
-        if(open)BizBusinessDataPanel(profile,onSave,BizProfileSources.origin(provider))
+        if(open)BizBusinessDataPanel(profile,onSave,BizProfileSources.origin(provider),recipeCategory)
         val data=ops.datasets.filter{it.origin==BizProfileSources.origin(provider)}
         if(data.isEmpty()){Hint("아직 이 기관으로 지정된 자료가 없습니다.");return@key}
         var selected by remember{mutableStateOf("")}

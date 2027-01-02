@@ -32,10 +32,10 @@ import kotlinx.coroutines.withContext
     if(notice.isNotBlank())Hint(notice)
 }
 
-@Composable internal fun BizBusinessDataPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,source:String?=null){
+@Composable internal fun BizBusinessDataPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,source:String?=null,initialCategory:String="세무"){
     val ops=profile.ops?:BizBusinessOps()
     val context=LocalContext.current;val scope=rememberCoroutineScope()
-    var cat by remember(profile.id){mutableStateOf("세무")}
+    var cat by remember(profile.id,source,initialCategory){mutableStateOf(initialCategory.takeIf{it in BizOperations.categories}?:"세무")}
     var notice by remember(profile.id){mutableStateOf("")}
     var busy by remember(profile.id){mutableStateOf(false)}
     var pending by remember(profile.id){mutableStateOf<BizDataset?>(null)}

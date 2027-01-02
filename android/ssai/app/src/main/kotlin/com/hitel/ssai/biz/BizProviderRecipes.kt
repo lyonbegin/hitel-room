@@ -1,0 +1,64 @@
+package com.hitel.ssai.biz
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalUriHandler
+import com.hitel.ssai.*
+
+/** Publicly documented routes. Authentication, available export formats and actual data remain user-controlled. */
+internal data class BizProviderRecipe(val id:String,val provider:String,val title:String,val category:String,val menu:String,
+    val entryUrl:String,val guideUrl:String,val fields:List<String>,val templateId:String="",val documentTask:String="")
+internal object BizProviderRecipes{
+    private const val ntsReport="https://www.nts.go.kr/nts/na/ntt/selectNttList.do?bbsId=50701&mi=40324"
+    private const val ntsInvoice="https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7788&mi=2356"
+    private const val govMenu="해당 민원 발급 화면에서 인증·신청 내용 확인 → 발급 후 MyGOV 신청내역에서 수령물 확인"
+    private const val workGuide="https://www.work24.go.kr/cm/c/g/0100/customerSearch.do?keyword=%EA%B3%A0%EC%9A%A9"
+    val all=listOf(
+        BizProviderRecipe("nts-invoice","홈택스","전자(세금)계산서 목록·합계표","세무","사업장 로그인 → 전자(세금)계산서 조회 → 매출·매입과 기간 선택 → 목록·합계표 확인. 화면에서 제공되는 다운로드 또는 직접 기록 사용.",
+            "https://www.hometax.go.kr/",ntsInvoice,listOf("거래일","구분","공급가액","세액","합계"),"tax-ledger"),
+        BizProviderRecipe("nts-report","홈택스","세금 신고내역·접수증·납부서","세무","세금신고 → 해당 세목 신고내역 조회 또는 신고서 조회·삭제·부속서류 메뉴 → 접수번호·신고서·납부서 확인.",
+            "https://www.hometax.go.kr/",ntsReport,listOf("세목","귀속기간","납부기한","고지금액","접수번호"),"tax-payment","B029"),
+        BizProviderRecipe("gov-business","정부24","사업자등록증명","공통",govMenu,
+            "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000016&tp_seq=01","",listOf("사업자등록번호","상호","대표자","사업장 소재지","개업일"),"identity","B022"),
+        BizProviderRecipe("gov-national","정부24","국세 납세증명","세무",govMenu,
+            "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000011","",listOf("사업자 또는 납세자 표시","증명 발급일","증명 유효기간","증명에 표시된 예외"),documentTask="B012"),
+        BizProviderRecipe("gov-local","정부24","지방세 납세증명","세무",govMenu,
+            "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13100000056&tp_seq=01","",listOf("납세자 표시","발급일","증명 유효기간","증명에 표시된 예외"),documentTask="B012"),
+        BizProviderRecipe("gov-income","정부24","소득금액증명","세무",govMenu,
+            "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000021&tp_seq=01","",listOf("귀속연도","소득 구분","증명된 소득금액","발급일"),documentTask="B008"),
+        BizProviderRecipe("edi-health","건강보험 EDI","개인별 건강보험 고지·산출내역","노무","사업장 로그인 → 받은문서 → 4대보험료 → 보험료 고지(산출) 내역서 → 개인별 내역 → 파일변환. 구형 XLS 등은 XLSX 또는 CSV로 변환한 뒤 가져오기.",
+            "https://edi.nhis.or.kr/","https://edi.nhis.or.kr/webedi/help/html/receive/re_04.html",listOf("고지년월","보수월액","고지보험료","요양고지보험료","정산보험료","가입자 총 납부할보험료"),"health-bill","B038"),
+        BizProviderRecipe("edi-total","건강보험 EDI","4대보험 사업장 고지내역","노무","받은문서 → 4대보험료 → 4대보험 고지(산출)내역서. 개인별 내역은 통합징수포털에서 확인 가능한 화면으로 이동.",
+            "https://edi.nhis.or.kr/","https://edi.nhis.or.kr/webedi/help/html/receive/re_07.html",listOf("고지년월","보험 종류","사업장 고지액","근로자·사업주 부담액 확인 상태"),documentTask="B038"),
+        BizProviderRecipe("si4n-proof","사회보험통합징수포털","보험료 납부확인·완납증명","노무","사업장 인증 → 제증명 발급 → 보험 종류 선택 → 납부확인서 또는 완납증명서와 발급용도 확인. 발급사실 확인은 별도 메뉴.",
+            "https://si4n.nhis.or.kr/jpca/JpCab00105.do","",listOf("사업장관리번호","보험 종류","확인 기간","납부 또는 완납 증명","발급일"),documentTask="B039"),
+        BizProviderRecipe("work-hire","고용24","구인공고 및 구인관리 상태","구인","기업 인증서 로그인 → 채용지원의 구인신청/구인관리 → 해당 공고 선택. 기업 마이페이지에서도 구인관리 확인. 다운로드가 없으면 필요한 공고 정보를 직접 기록.",
+            "https://www.work24.go.kr/cm/c/f/1100/selecSystInfo.do?systClId=SC00000109&systId=SI00000585",workGuide,listOf("공고명","직무","모집인원","접수마감","공고 진행 상태"),"hire","B094"),
+        BizProviderRecipe("food-info","식품안전나라","업체 인허가 및 영업상태 검색","행정","업체검색 → 업소명 또는 인허가번호·소재지로 대상 선택 → 인허가기관·업종·영업상태 직접 대조. 공개 검색은 본인 업체 소유권 인증이 아닙니다.",
+            "https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoCompany.do?menu_grp=MENU_NEW04","",listOf("인허가번호","업체명","업종","소재지","인허가기관","영업상태"),documentTask="B092")
+    )
+    fun forProvider(provider:String)=all.filter{it.provider==provider}
+}
+
+@Composable internal fun BizProviderRecipePanel(provider:String,openData:(String)->Unit,openTask:(String)->Unit){
+    val uri=LocalUriHandler.current
+    val recipes=BizProviderRecipes.forProvider(provider)
+    if(recipes.isEmpty())return
+    var open by remember(provider){mutableStateOf(false)}
+    var notice by remember(provider){mutableStateOf("")}
+    Section("자료별 확인 경로")
+    Secondary(if(open)"자료 확인 경로 닫기" else "자료별 메뉴 보기 ("+recipes.size+"건)"){open=!open}
+    if(!open)return
+    recipes.forEach{r->CardBlock{
+        Label(r.title,15f,700)
+        Hint(r.menu)
+        Hint("가져올 값: "+r.fields.joinToString(" · "))
+        Secondary("공식 서비스 열기"){runCatching{uri.openUri(r.entryUrl)}.onFailure{notice="서비스 열기 실패"}}
+        if(r.guideUrl.isNotBlank())Secondary("기관의 절차 안내"){runCatching{uri.openUri(r.guideUrl)}.onFailure{notice="안내 열기 실패"}}
+        if(r.templateId.isNotBlank()){
+            Hint("업무용 표준 자료: "+BizDatasetMapping.templates.first{it.id==r.templateId}.name)
+            Secondary("이 분야 자료 가져오기·입력"){openData(r.category)}
+        }else Hint("원문 증명은 업무에 첨부하고 필요한 값만 직접 기록하십시오.")
+        if(r.documentTask.isNotBlank())Secondary("관련 업무에서 원문 보관·대조"){openTask(r.documentTask)}
+    }}
+    if(notice.isNotBlank())Hint(notice)
+}
