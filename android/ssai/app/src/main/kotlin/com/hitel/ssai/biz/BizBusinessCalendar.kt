@@ -43,6 +43,9 @@ import java.time.ZoneId
     var exportConfirm by remember(profile.id){mutableStateOf(false)}
     var officialCandidates by remember(profile.id){mutableStateOf(emptyList<BizScheduleEvent>())}
     var fetching by remember(profile.id){mutableStateOf(false)}
+    var showQueue by remember(profile.id){mutableStateOf(false)}
+    var candidateDataset by remember(profile.id){mutableStateOf("")}
+    var candidatePage by remember(profile.id){mutableStateOf(0)}
     val scope=rememberCoroutineScope()
     val scheduleFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->
         if(file!=null)scope.launch{
@@ -69,9 +72,27 @@ import java.time.ZoneId
         return runCatching{BizOperations.validateEvent(e);require(e.taskId.isBlank()||catalog.tasks.any{it.id==e.taskId}){"알 수 없는 업무 ID입니다."}
             check(onSave(ops.copy(events=ops.events.filter{it.id!=e.id}+e)));true}.getOrElse{notice=it.message?:"저장 실패";false}
     }
-    val visible=BizOperations.calendar(profile,records,catalog,month.atDay(1),month.atEndOfMonth()).filter{category=="전체"||it.event.category==category}
+    fun filtered(from:LocalDate,to:LocalDate)=BizOperations.calendar(profile,records,catalog,from,to).filter{category=="전체"||it.event.category==category}
+    val visible=filtered(month.atDay(1),month.atEndOfMonth())
+    val weekStart=selected.minusDays((selected.dayOfWeek.value%7).toLong())
+    val monthStart=month.atDay(1).minusDays((month.atDay(1).dayOfWeek.value%7).toLong())
+    val gridOccurrences=when(view){"주간"->filtered(weekStart,weekStart.plusDays(6));"월간"->filtered(monthStart,monthStart.plusDays(41));else->visible}
+    val queue=BizCalendarIntake.queue(filtered(today.minusDays(90),today.plusDays(90)),today)
     Section("사업자 캘린더")
     Hint("사업장별 사용자 일정과 연결된 업무 기한을 함께 표시합니다. 완료 표시는 내부 업무 확인이며 기관 접수·납부 확인이 아닙니다.")
+    Hint(listOf("기한 경과","오늘","준비 시작","예정").joinToString(" · "){it+" "+queue[it].orEmpty().size+"건"})
+    Secondary(if(showQueue)"업무 준비 목록 닫기" else "업무 준비 목록 열기"){showQueue=!showQueue}
+    if(showQueue){
+        Hint("오늘 기준 앞뒤 90일의 미완료 일정입니다. 등록된 날짜와 준비 전 일수 기준이며 법정기한 판단이 아닙니다.")
+        listOf("기한 경과","오늘","준비 시작","예정").forEach{group->
+            val items=queue[group].orEmpty()
+            if(items.isNotEmpty()){
+                Label(group+" · "+items.size+"건",14f,700)
+                items.take(10).forEach{o->Secondary(o.date.toString()+" "+o.event.title.take(70)){selected=o.date;month=YearMonth.from(o.date);view="월간";category=o.event.category;showQueue=false}}
+                if(items.size>10)Hint("그 외 "+(items.size-10)+"건은 해당 월 목록에서 확인하십시오.")
+            }
+        }
+    }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Secondary("이전 달"){changeMonth(-1)};Label(month.toString(),18f,700);Secondary("다음 달"){changeMonth(1)}}
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         listOf("월간","주간","목록").forEach{v->Pill(v,view==v){view=v}}
@@ -89,7 +110,7 @@ import java.time.ZoneId
         dates.chunked(7).forEach{week->
             Row(Modifier.fillMaxWidth()){
                 week.forEach{d->
-                    val count=visible.count{it.date==d}
+                    val count=gridOccurrences.count{it.date==d}
                     Box(Modifier.weight(1f)){
                         TextButton(onClick={selected=d;month=YearMonth.from(d)},contentPadding=PaddingValues(0.dp)){
                             Column{Text((if(d==selected)"●" else "")+d.dayOfMonth);if(count>0)Text(count.toString()+"건")}
@@ -103,7 +124,7 @@ import java.time.ZoneId
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         Primary("일정 추가"){editing=BizScheduleEvent(title="",category=category.takeIf{it in BizOperations.categories}?:"공통",date=selected.toString())}
         Secondary(if(ops.remindersEnabled)"알림 끄기" else "일일 알림 켜기"){
-            if(ops.remindersEnabled){onSave(ops.copy(remindersEnabled=false));notice="일일 알림을 껐습니다."}
+            if(ops.remindersEnabled){if(onSave(ops.copy(remindersEnabled=false)))notice="일일 알림을 껐습니다."}
             else if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             else if(onSave(ops.copy(remindersEnabled=true)))notice="일일 업무 알림을 설정했습니다."
         }
@@ -124,7 +145,7 @@ import java.time.ZoneId
         }
     }
     Hint("알림: 마감 30·14·7·3·1일 전, 당일 및 기한 초과 7일 이내의 미완료 일정을 오전 9시 전후로 확인합니다. 기기의 배터리 정책에 따라 지연될 수 있습니다.")
-    val shown=when(view){"목록"->visible;"주간"->{val start=selected.minusDays((selected.dayOfWeek.value%7).toLong());BizOperations.calendar(profile,records,catalog,start,start.plusDays(6)).filter{category=="전체"||it.event.category==category}};else->visible.filter{it.date==selected}}
+    val shown=when(view){"목록"->visible;"주간"->gridOccurrences;else->gridOccurrences.filter{it.date==selected}}
     Label(if(view=="목록")"이번 달 일정" else if(view=="주간")"이번 주 일정" else selected.toString()+" 일정",16f,700)
     if(shown.isEmpty())Hint("선택한 기간에 등록된 일정이 없습니다.")
     shown.forEach{o->
@@ -157,6 +178,23 @@ import java.time.ZoneId
             }else Hint("업무 화면에서 기존 기한을 관리하십시오.")
         }
     }
+    Section("등록 자료에서 일정 찾기")
+    Hint("저장된 계약·인허가·채용·점검 표에서 YYYY-MM-DD 형식의 날짜만 읽습니다. 후보는 직접 확인 후 추가하며 자동 등록하지 않습니다.")
+    val eligible=ops.datasets.filter{it.category in setOf("법무","행정","구인","안전·보건관리")}
+    if(eligible.isEmpty())Hint("사업장 자료 관리에서 해당 분야의 엑셀·CSV를 먼저 등록하십시오.")
+    eligible.forEach{d->Pill(d.name,candidateDataset==d.id){candidateDataset=d.id;candidatePage=0}}
+    val candidates=eligible.firstOrNull{it.id==candidateDataset}?.let{d->
+        runCatching{BizCalendarIntake.candidates(d,catalog.tasks.map{it.id}.toSet(),month.atDay(1),month.atEndOfMonth())}.getOrDefault(emptyList())
+    }.orEmpty().filter{d->ops.events.none{it.id==d.id}}
+    if(candidateDataset.isNotBlank()){
+        Hint("선택 월 미등록 후보 "+candidates.size+"건")
+        val lastPage=(candidates.size-1).coerceAtLeast(0)/10
+        val page=candidatePage.coerceIn(0,lastPage)
+        candidates.drop(page*10).take(10).forEach{e->
+            CardBlock{Hint(e.date+" · "+e.title);Hint(e.source);Secondary("자료 확인 후 일정 추가"){seed=e}}
+        }
+        if(lastPage>0)Row{Secondary("이전",page>0){candidatePage=page-1};Hint((page+1).toString()+" / "+(lastPage+1));Secondary("다음",page<lastPage){candidatePage=page+1}}
+    }
     Section("공식 일정 등록")
     Hint("국세청 공개 월별 세무일정을 조회할 수 있습니다. 실제 사업장에 해당하는 신고인지, 기한·대상기간이 맞는지 확인한 다음 선택해 등록하십시오. 로그인 및 신고는 직접 수행합니다.")
     Secondary("선택 월 공식 세무일정 열기"){runCatching{uri.openUri(BizOfficialCalendar.url(month))}}
@@ -169,11 +207,11 @@ import java.time.ZoneId
             finally{fetching=false}
         }
     }
-    officialCandidates.filter{s->ops.events.none{it.id==s.id||(it.date==s.date&&it.title==s.title&&it.category==s.category)}}.forEach{s->
+    officialCandidates.filter{s->s.date.startsWith(month.toString())}.filter{s->ops.events.none{it.id==s.id||(it.date==s.date&&it.title==s.title&&it.category==s.category)}}.forEach{s->
         CardBlock{Label(s.date+" · "+s.title,14f,600);Hint(s.source);Secondary("적용 대상 확인 후 추가"){seed=s}}
     }
     BizOperations.officialJanuary2027().filter{month==YearMonth.of(2027,1)}.filter{s->ops.events.none{it.id==s.id}}.forEach{s->Secondary(s.date+" "+s.title+" 추가"){seed=s}}
-    seed?.let{s->Confirm("적용 대상 확인","사업장이 해당 신고 대상이고 공식 기한이 적용됨을 확인하셨습니까?",{seed=null}){if(put(s))seed=null}}
+    seed?.let{s->Confirm("일정 확인",if(s.id.startsWith("dataset-"))"사업장 자료의 해당 날짜를 확인하셨습니까? 법정기한 또는 실제 이행을 인증하지 않습니다." else "사업장이 해당 신고 대상이고 공식 기한이 적용됨을 확인하셨습니까?",{seed=null}){if(put(s))seed=null}}
     editing?.let{e->
         Section("일정 작성")
         Input("업무명",e.title,{editing=e.copy(title=it.take(120))})
