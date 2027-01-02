@@ -10,8 +10,8 @@ internal data class BizGrantProject(
     val checks:Map<String,String> = emptyMap(),val documents:List<String> = emptyList(),val prepared:List<String> = emptyList()
 )
 internal object BizGrant {
-    val portals=mapOf("소상공인24" to "https://www.sbiz24.kr/?menu_id=220400","K-Startup" to "https://www.k-startup.go.kr/web")
-    private val hosts=mapOf("소상공인24" to setOf("www.sbiz24.kr","sbiz24.kr"),"K-Startup" to setOf("www.k-startup.go.kr","k-startup.go.kr"))
+    val portals=mapOf("기업마당" to "https://www.bizinfo.go.kr/web/lay1/bbs/S1T122C128/AS/74/list.do","소상공인24" to "https://www.sbiz24.kr/?menu_id=220400","K-Startup" to "https://www.k-startup.go.kr/web")
+    private val hosts=mapOf("기업마당" to setOf("www.bizinfo.go.kr","bizinfo.go.kr"),"소상공인24" to setOf("www.sbiz24.kr","sbiz24.kr"),"K-Startup" to setOf("www.k-startup.go.kr","k-startup.go.kr"))
     val checklist=listOf("신청대상·업종","지역·사업장 소재지","업력·기업 규모","제외·중복지원 조건","필요 증빙·제출 방식")
     val values=listOf("미확인","공고와 대조 완료","조건 불충족·추가 확인")
     fun safeUrl(provider:String,url:String):Boolean=runCatching{

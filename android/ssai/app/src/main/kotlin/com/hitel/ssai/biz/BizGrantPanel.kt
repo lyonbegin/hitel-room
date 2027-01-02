@@ -14,6 +14,7 @@ import com.hitel.ssai.*
     Section("지원사업 공고·신청 준비")
     Hint("공식 공고를 조회하고 사업장에 해당하는 조건과 서류를 직접 대조합니다. 접수·선정 여부는 기관에서 확인합니다.")
     BizGrant.portals.forEach{(name,url)->Secondary(name+" 공고 열기"){runCatching{uri.openUri(url)}.onFailure{notice="사이트를 열 수 없습니다."}}}
+    BizGrantDiscoveryPanel(profile){draft->edit=ops.grantProjects.orEmpty().firstOrNull{it.id==draft.id}?:draft}
     Primary("관심 지원사업 추가"){edit=BizGrantProject()}
     ops.grantProjects.orEmpty().forEach{p->
         CardBlock{
