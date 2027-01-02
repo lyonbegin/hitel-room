@@ -73,7 +73,7 @@ internal object BizPermitRoutes {
         gov("architect","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000082","인터넷, 방문, 우편","본인 또는 대리인","총 5일","건축사사무소 개설신고서 (건축사법 시행규칙: 별지 서식 34호)"),
         gov("admin-agent","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=13110000052&HighCtgCD=A01009&tp_seq=","방문","본인 또는 대리인; 온라인 대리 신청 불가","총 10일","행정사 업무 신고서 (행정사법 시행규칙: 별지 서식 8호)"),
         gov("machine-rental","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000375&tp_seq=01","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 10일","건설기계대여업 등록 신청서 (건설기계관리법 시행규칙: 별지 서식 28호)"),
-        gov("bus","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000298&HighCtgCD=A03007&tp_seq=01","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 20일","여객자동차운송사업 등록 신청서 (여객자동차 운수사업법 시행규칙: 별지 서식 9호)"),
+        gov("bus","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000298&HighCtgCD=A03007&tp_seq=01","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 20일","여객자동차운송사업 등록 신청서 (여객자동차 운수사업법 시행규칙: 별지 서식 9호)",extra="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1026181331"),
         gov("sewage","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14800000135&HighCtgCD=A02002&tp_seq=02","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 10일","개인하수처리시설설계·시공업 등록신청서(변경신고서) (하수도법 시행규칙: 별지 서식 29호)"),
         gov("measurement","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14800000006&tp_seq=01","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 10일","측정대행업 등록신청서 (환경분야 시험ㆍ검사 등에 관한 법률 시행규칙: 별지 서식 16호)"),
         gov("pet-care","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15430000204","인터넷, 방문, 우편","본인 또는 대리인","총 15일","영업등록신청서 (동물보호법 시행규칙: 별지 서식 24호)"),
@@ -83,7 +83,7 @@ internal object BizPermitRoutes {
         gov("building-use","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000076&HighCtgCD=A09005","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","유형에 따라 다름( 하단 참조 )","건축.대수선.용도변경 허가(신고) 신청서 (건축법 시행규칙: 별지 서식 6호)","https://www.eais.go.kr/","세움터에서 건축·대수선·용도변경의 허가 또는 신고를 선택하고 관할을 확인.","https://www.eais.go.kr/"),
         gov("water-purifier","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14800000176&HighCtgCD=A03001&tp_seq=","방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 7일","정수기 제조업, 수입판매업, 신고서, 변경신고서 (먹는물관리법 시행규칙: 별지 서식 10호)"),
         gov("loan","https://m.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11900000051&HighCtgCD=A09004","방문, 우편","본인 또는 대리인","총 14일","대부업·대부중개업 등록 신청서"),
-        gov("wildlife-capture","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14800000046&tp_seq=01","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 3일","유해야생동물 포획허가신청서 (야생생물 보호 및 관리에 관한 법률 시행규칙: 별지 서식 32호)"),
+        gov("wildlife-capture","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14800000046&tp_seq=01","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 3일","유해야생동물 포획허가신청서 (야생생물 보호 및 관리에 관한 법률 시행규칙: 별지 서식 32호)",path="정부24와 2026-12-10 개정 제30조의 첨부자료 안내가 다름. 시행일·최신 서식·관할을 확인한 후 사용자 직접 신청.",extra="https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EC%95%BC%EC%83%9D%EC%83%9D%EB%AC%BC%EB%B3%B4%ED%98%B8%EB%B0%8F%EA%B4%80%EB%A6%AC%EC%97%90%EA%B4%80%ED%95%9C%EB%B2%95%EB%A5%A0%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99"),
         gov("waste","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14800000196","인터넷, 방문, 우편","공개 안내상 신청 가능 — 실제 법정 자격은 별도 확인","총 10일","폐기물처리업 허가(변경허가) 신청서 (폐기물관리법 시행규칙: 별지 서식 18호)")
     )
     private fun option(label:String,channels:String,applicant:String,processing:String,form:String,source:String,level:String,

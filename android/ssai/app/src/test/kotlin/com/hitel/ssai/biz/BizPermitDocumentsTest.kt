@@ -5,7 +5,7 @@ import org.junit.Test
 
 class BizPermitDocumentsTest{
     @Test fun officialDocumentsHaveExplicitConditionsAndStates(){
-        assertEquals(52,BizPermitDocuments.ids().size)
+        assertEquals(69,BizPermitDocuments.ids().size)
         BizPermitDocuments.ids().forEach{id->
             assertNotNull(BizIndustryPermit.rule(id))
             val g=BizPermitDocuments.guide(id)!!
