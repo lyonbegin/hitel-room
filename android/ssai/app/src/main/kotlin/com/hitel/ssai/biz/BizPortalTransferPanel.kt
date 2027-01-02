@@ -34,9 +34,10 @@ import com.hitel.ssai.*
     val current=BizPortalTransfer.groups(r)[group]?.takeIf{BizPortalTransfer.current(r,it,group,prepared,fields)}
     Section(route.name+" · 공식 화면 입력 대조")
     Hint("공식 사이트에서 직접 인증하고 실제 화면과 준비 항목을 비교하십시오. 화면을 자동 제어하거나 접수하지 않습니다. 비밀번호·인증번호는 입력 대상에서 제외합니다. 서식별 기록을 개별 보관합니다. 사업자 기본정보는 공식 화면 대조용이며 AI 입력에 자동 전송되지 않습니다.")
+    if(BizFormDraft.exampleOnly(t.id))Hint("조사 서식 그룹은 예시입니다. 실제 민원에 해당하는 경우에만 선택하고 대조하십시오. 다른 민원은 일반 업무 입력과 실제 공식 양식을 직접 확인하십시오.")
     available.keys.forEach{id->
         val verified=BizPortalTransfer.groups(r)[id]?.let{it.preSubmitReviewed&&BizPortalTransfer.current(r,it,id,prepared,available.getValue(id))}==true
-        val label=when(id){"general"->"업무 입력 후보";"legal"->"확인된 내부 서류";"business"->"사업자 기본정보 (기기 확인)";BizPortalTransfer.submissionGroup->"필수 "+route.reviewLabel;BizPortalTransfer.attachmentGroup->"현재 업무 첨부 확인";else->refs?.sources?.get(id)?.title?:id}
+        val label=when(id){"general"->"업무 입력 후보";"legal"->"확인된 내부 서류";"business"->"사업자 기본정보 (기기 확인)";BizPortalTransfer.submissionGroup->"필수 "+route.reviewLabel;BizPortalTransfer.attachmentGroup->"현재 업무 첨부 확인";else->(if(BizFormDraft.exampleOnly(t.id))"조사 예시 · " else "")+(refs?.sources?.get(id)?.title?:id)}
         Pill(label+(if(verified)" · 대조 완료" else ""),group==id){if(enabled){group=id;page=0}}
     }
     Secondary("공식 처리 사이트 다시 열기",enabled){runCatching{uri.openUri(route.url)}.onFailure{notice="공식 사이트 열기 실패"}}
@@ -76,7 +77,7 @@ import com.hitel.ssai.*
     Section("전체 "+route.reviewLabel)
     Hint("사업장 기본정보, 필수 제출 직전 점검, 현재 업무 첨부는 필수 대조합니다. 대안 서식은 실제 적용되는 것만 선택하십시오. 첨부 확인은 사용자 기록이며 실제 전송 여부를 검증하지 않습니다.")
     available.keys.forEach{id->
-        val label=when(id){"general"->"업무 입력 후보";"legal"->"내부 준비서류";"business"->"사업자 기본정보";BizPortalTransfer.submissionGroup->"필수 "+route.reviewLabel;BizPortalTransfer.attachmentGroup->"현재 업무 첨부 확인";else->refs?.sources?.get(id)?.title?:id}
+        val label=when(id){"general"->"업무 입력 후보";"legal"->"내부 준비서류";"business"->"사업자 기본정보";BizPortalTransfer.submissionGroup->"필수 "+route.reviewLabel;BizPortalTransfer.attachmentGroup->"현재 업무 첨부 확인";else->(if(BizFormDraft.exampleOnly(t.id))"조사 예시 · " else "")+(refs?.sources?.get(id)?.title?:id)}
         Pill(label+if(id in mandatory)" (필수)" else "",id in selectedGroups||id in mandatory){if(enabled&&id !in mandatory)selectedGroups=if(id in selectedGroups)selectedGroups-id else selectedGroups+id}
     }
     val validSelection=(selectedGroups+mandatory).intersect(available.keys)

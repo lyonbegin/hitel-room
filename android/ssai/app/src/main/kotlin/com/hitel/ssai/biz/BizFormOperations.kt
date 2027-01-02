@@ -40,6 +40,7 @@ internal object BizFormOperations {
             "source_id" to spec.source.id,"source_title" to spec.source.title,"source_url" to spec.source.url,
             "source_sha256" to spec.source.sha256,"source_correction" to spec.source.correction,
             "official_submission_format" to false,"official_requiredness_verified" to false,
+            "research_example_only" to BizFormDraft.exampleOnly(t.id),
             "fields" to fields.map{f->mapOf("field_id" to f.id,"source_page" to f.page,"group" to f.group,
                 "label" to f.label,"kind" to f.kind,"condition" to f.condition,"basis" to f.basis,
                 "value" to values[f.id].orEmpty(),"populated" to !values[f.id].isNullOrBlank())})
@@ -73,6 +74,7 @@ internal object BizFormOperations {
             val summary=forms.map{fieldSummary(it,values)}
             Triple<String,String,Any?>("needs_review","조사 원문과 연결된 서식 입력 자료의 작성 상태입니다. 실제 기관 신고양식·법정 요건 또는 접수 검증이 아닙니다.",
                 mapOf("task_id" to t.id,"missing_task_input_candidates" to missing,"related_forms" to summary,
+                    "related_forms_are_examples_only" to BizFormDraft.exampleOnly(t.id),
                     "official_payload_generated" to false,"agency_verified" to false))
         }.getOrElse{blocked("서식 필드 기록을 확인하지 못했습니다.")}
     }
