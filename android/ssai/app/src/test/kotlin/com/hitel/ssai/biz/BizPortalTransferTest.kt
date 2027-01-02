@@ -19,4 +19,18 @@ class BizPortalTransferTest{
         assertFalse(BizPortalTransfer.current(r,all,"general","변경",f))
         assertFalse(BizPortalTransfer.current(r,all,"general","준비표",f.map{it.copy(value="다른값")}))
     }
+    @Test fun businessIdentityIsLocalAndGroupsSurviveSwitch(){
+        val profile=BizBusiness(id="biz",name="업체",ops=BizBusinessOps(identity=BizIdentity(businessNumber="1234567890")))
+        val fields=BizPortalTransfer.business(r,profile)
+        assertTrue(fields.any{it.value=="1234567890"})
+        assertTrue(BizPortalTransfer.business(r,profile.copy(id="other")).isEmpty())
+        assertFalse(BizPortalTransfer.general(t,r).any{it.value=="1234567890"})
+        val initial=BizPortalTransfer.start(r,"general","준비표",f,true)
+        val a=BizPortalTransfer.remember(r,initial)
+        val b=BizPortalTransfer.remember(a,BizPortalTransfer.start(a,"business","준비표",fields,true))
+        assertEquals(setOf("general","business"),BizPortalTransfer.groups(b).keys)
+        assertEquals(initial,BizPortalTransfer.groups(b)["general"])
+        assertFalse(BizPortalTransfer.current(b,BizPortalTransfer.groups(b).getValue("business"),"business","준비표",
+            BizPortalTransfer.business(b,profile.copy(name="변경"))))
+    }
 }

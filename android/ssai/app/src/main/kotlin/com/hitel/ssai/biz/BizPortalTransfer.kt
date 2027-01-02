@@ -22,6 +22,27 @@ internal object BizPortalTransfer {
             BizLegalPreparation.spec(t.id)!!.fields.mapIndexedNotNull{i,f->if(secret(f))null else BizTransferField("legal-"+i,f,d.fields.getValue(f),"사용자 확인 내부 준비값")}
         }.getOrDefault(emptyList())
     }
+    /** The selected profile's local identity values never enter general AI inputs. */
+    fun business(r:BizRecord,profile:BizBusiness?):List<BizTransferField>{
+        if(profile==null||profile.id!=r.businessRef)return emptyList()
+        val ops=profile.ops?:BizBusinessOps()
+        return listOf(BizTransferField("biz-name","상호·사업장명",profile.name,"사용자 등록 사업장"))+
+            BizProfileSources.fields.mapIndexed{i,f->
+                val link=ops.identitySources.orEmpty()[f]
+                val detail=when{
+                    BizProfileSources.valid(ops,f)->"사용자 대조: "+link?.provider+" / "+link?.confirmedDate
+                    link!=null->"원본 자료 변경 또는 삭제: 다시 확인 필요"
+                    else->"직접 입력 또는 미입력"
+                }
+                BizTransferField("biz-"+i,f,BizProfileSources.field(ops.identity,f),detail)
+            }
+    }
+    fun groups(r:BizRecord):Map<String,BizPortalTransferData> =
+        r.portalTransfers.orEmpty()+listOfNotNull(r.portalTransfer).filter{it.groupId !in r.portalTransfers.orEmpty()}.associateBy{it.groupId}
+    fun remember(r:BizRecord,d:BizPortalTransferData):BizRecord{
+        require(d.businessRef==r.businessRef)
+        return r.copy(portalTransfer=null,portalTransfers=groups(r)+(d.groupId to d))
+    }
     fun digest(r:BizRecord,groupId:String,prepared:String,fields:List<BizTransferField>):String =
         BizCollection.hash(listOf(r.id,r.taskId,r.businessRef,groupId,prepared,fields))
     fun start(r:BizRecord,groupId:String,prepared:String,fields:List<BizTransferField>,userConfirmed:Boolean):BizPortalTransferData{
