@@ -23,32 +23,40 @@ import kotlinx.coroutines.withContext
     var busy by remember(profile.id,provider){mutableStateOf(false)}
     var confirm by remember(profile.id,provider){mutableStateOf(false)}
     var notice by remember(profile.id,provider){mutableStateOf("")}
-    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->
+    fun readDocument(file:android.net.Uri?,scanPdf:Boolean){
         if(file!=null){
             busy=true;origin=null;found=emptyList();selected=emptyMap()
             scope.launch{
                 try{
                     val result=withContext(Dispatchers.IO){
                         val name=context.contentResolver.query(file,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0) else null}.orEmpty().replace(Regex("[\\p{Cntrl}]")," ").take(160).ifBlank{"기관 자료.pdf"}
-                        val bytes=context.contentResolver.openInputStream(file)?.use(BizSpreadsheet::read)?:error("파일 열기 실패")
-                        val pdf=bytes.size>=5&&String(bytes.copyOfRange(0,5),Charsets.US_ASCII)=="%PDF-"
-                        val text=if(pdf)BizSafetyPdf.extract(context,bytes) else BizProfileOcr.recognize(bytes)
-                        BizDocumentOrigin(name,BizProfilePdf.fingerprint(bytes),if(pdf)"pdf-text" else "image-ocr") to BizProfilePdf.candidates(text)
+                        if(scanPdf){
+                            val (bytes,text)=BizProfileOcr.recognizePdf(context,file)
+                            BizDocumentOrigin(name,BizProfilePdf.fingerprint(bytes),"pdf-ocr") to BizProfilePdf.candidates(text)
+                        }else{
+                            val bytes=context.contentResolver.openInputStream(file)?.use(BizSpreadsheet::read)?:error("파일 열기 실패")
+                            val pdf=bytes.size>=5&&String(bytes.copyOfRange(0,5),Charsets.US_ASCII)=="%PDF-"
+                            val text=if(pdf)BizSafetyPdf.extract(context,bytes) else BizProfileOcr.recognize(bytes)
+                            BizDocumentOrigin(name,BizProfilePdf.fingerprint(bytes),if(pdf)"pdf-text" else "image-ocr") to BizProfilePdf.candidates(text)
+                        }
                     }
                     origin=result.first;found=result.second
                     notice=if(found.isEmpty())"명확한 기재항목을 찾지 못했습니다. 직접 입력하거나 선명한 사진·텍스트 PDF를 사용하십시오." else "원본과 후보값을 직접 대조하십시오."
                 }catch(e:kotlinx.coroutines.CancellationException){throw e}
-                catch(e:Exception){notice="문서 인식 실패. PDF는 텍스트 레이어가 필요합니다. 사진은 크기·선명도 및 Google Play OCR 모델 다운로드 상태를 확인하십시오."}
+                catch(e:Exception){notice="문서 인식 실패. 암호화·크기·페이지 수·선명도 또는 Google Play OCR 모델 다운로드 상태를 확인하십시오. 스캔 PDF는 로컬 파일을 선택하십시오."}
                 finally{busy=false}
             }
         }
     }
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->readDocument(file,false)}
+    val scanPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){file->readDocument(file,true)}
     Section("기관 PDF·사진에서 기본정보 확인")
-    Hint("텍스트 PDF 또는 JPEG·PNG 사진에서 명확한 항목명과 같은 줄의 값을 기기 내부에서 읽습니다. 사진 OCR은 Google Play 서비스의 한국어 모델 다운로드가 필요할 수 있습니다. 스캔 PDF는 아직 사진으로 변환 후 선택하거나 직접 입력하십시오. 원본 진위 확인은 하지 않으며 선택한 값과 해시만 저장합니다.")
+    Hint("텍스트 PDF 또는 JPEG·PNG 사진에서 명확한 항목명과 같은 줄의 값을 기기 내부에서 읽습니다. 사진 OCR은 Google Play 서비스의 한국어 모델 다운로드가 필요할 수 있습니다. 스캔 PDF는 5쪽·8MiB 이하에서 별도 OCR 선택으로 처리합니다. 원본 진위 확인은 하지 않으며 선택한 값과 해시만 저장합니다.")
     Secondary(if(busy)"문서 읽는 중…" else "기관 PDF 선택",!busy){picker.launch(arrayOf("application/pdf"))}
+    Secondary("스캔 PDF OCR 선택",!busy){scanPicker.launch(arrayOf("application/pdf"))}
     Secondary("사업자등록증 등 사진 선택",!busy){picker.launch(arrayOf("image/jpeg","image/png"))}
     origin?.let{doc->
-        Hint(doc.label+" / "+(if(doc.method=="image-ocr")"사진 OCR 후보" else "PDF 텍스트 후보")+" / SHA-256 "+doc.sha256)
+        Hint(doc.label+" / "+(when(doc.method){"image-ocr"->"사진 OCR 후보";"pdf-ocr"->"스캔 PDF OCR 후보";else->"PDF 텍스트 후보"})+" / SHA-256 "+doc.sha256)
         found.groupBy{it.field}.forEach{(f,candidates)->
             Label(f,14f,700)
             Hint("기존 값: "+BizProfileSources.field(ops.identity,f).ifBlank{"미입력"})
