@@ -193,6 +193,7 @@ import kotlinx.coroutines.launch
     if(BizWorkerRecords.columns(task.id).isNotEmpty())BizWorkerRecordsPanel(task,profiles.firstOrNull{it.id==businessRef},record.workerTable,!busy){table->save(snapshot().copy(workerTable=table))}
     BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
     BizEvidencePanel(database,record.id,!busy){evidence=it}
+    if(BizHumanEvents.supports(task,"field_record"))BizHumanEventsPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     if(BizLegalPreparation.spec(task.id)!=null)BizLegalPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save,{draft=it;save(snapshot())})
     if(BizDeductionReview.supports(task,"tax_deduction"))BizDeductionReviewPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     BizCollectionPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
