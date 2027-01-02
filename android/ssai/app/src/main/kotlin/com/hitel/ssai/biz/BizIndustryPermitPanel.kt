@@ -7,7 +7,7 @@ import com.hitel.ssai.*
 import java.time.LocalDate
 import java.time.ZoneId
 
-@Composable internal fun BizIndustryPermitPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,openTask:(BizIndustryPermitRule,String)->Unit){
+@Composable internal fun BizIndustryPermitPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,openTask:(BizIndustryPermitRule,String,BizPermitCaseLink?)->Unit){
     val ops=profile.ops?:BizBusinessOps()
     val uri=LocalUriHandler.current
     var filter by remember(profile.id){mutableStateOf("")}
@@ -137,7 +137,7 @@ import java.time.ZoneId
             }
             val saved=if(entry==null)ops.permitChecks.orEmpty()[r.id] else scopedRecord?.takeIf{scopedCurrent}?.check
             if(saved!=null&&saved.activity=="실제 영업 해당"){
-                Secondary("저장 기록으로 인허가 준비 업무 생성"){openTask(r,if(entry==null)BizIndustryPermit.draft(r,saved) else BizScopedPermit.draft(profile,entry,r,requireNotNull(scopedRecord)))}
+                Secondary("저장 기록으로 인허가 준비 업무 생성"){openTask(r,if(entry==null)BizIndustryPermit.draft(r,saved) else BizScopedPermit.draft(profile,entry,r,requireNotNull(scopedRecord)),if(entry==null)null else BizPermitCase.bind(profile,requireNotNull(scopedRecord),r.taskId))}
                 Input("확인한 준비 날짜",date,{date=it.take(10)},placeholder="YYYY-MM-DD")
                 Input("일정 확인 근거",dateNote,{dateNote=it.take(140)})
                 Secondary("준비 일정 등록",BizCommon.validDate(date)&&dateNote.isNotBlank()){calendarConfirm=true}

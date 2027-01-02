@@ -73,11 +73,10 @@ import kotlinx.coroutines.launch
                 "업종 의무"->if(profile==null)Hint("사업장을 먼저 선택하십시오.") else key(profile.id){BizSectorDutyPanel(profile,::saveOps)}
                 "업종 인허가"->if(profile==null)Hint("사업장을 먼저 선택하십시오.") else key(profile.id){
                     BizIndustryProfilePanel(profile,::saveOps)
-                    BizIndustryPermitPanel(profile,::saveOps){r,prepared->
+                    BizIndustryPermitPanel(profile,::saveOps){r,prepared,link->
                         catalog.tasks.firstOrNull{it.id==r.taskId}?.let{task->
                             runCatching{
-                                val created=database.create(task,profile.id)
-                                try{database.save(created.copy(draft=prepared))}catch(e:Exception){runCatching{database.remove(created.id)};throw e}
+                                database.create(task,profile.id,prepared,link)
                             }.onSuccess{created->records=listOf(created)+records;selected=created.id}
                                 .onFailure{error="인허가 준비 업무 저장 실패"}
                         }
@@ -109,10 +108,9 @@ import kotlinx.coroutines.launch
                                 val c=requireNotNull(profile.ops?.scopedPermitChecks.orEmpty()[k])
                                 val entry=BizIndustryCatalog.read(context).entries.single{it.id==c.industryId}
                                 val rule=requireNotNull(BizIndustryPermit.rule(c.ruleId))
-                                BizScopedPermit.draft(profile,entry,rule,c)
+                                BizScopedPermit.draft(profile,entry,rule,c) to BizPermitCase.bind(profile,c,task.id)
                             }
-                            val created=database.create(task,profile.id)
-                            if(prepared==null)created else try{database.save(created.copy(draft=prepared))}catch(e:Exception){runCatching{database.remove(created.id)};throw e}
+                            database.create(task,profile.id,prepared?.first.orEmpty(),prepared?.second)
                         }.onSuccess{created->
                             records=listOf(created)+records
                             val ops=profile.ops?:BizBusinessOps()
@@ -246,6 +244,7 @@ import kotlinx.coroutines.launch
             BizPreparationFlow.Step.DRAFT->draftRequester
             BizPreparationFlow.Step.REVIEW->reviewRequester
             BizPreparationFlow.Step.PORTAL->portalRequester
+            BizPreparationFlow.Step.PERMIT->portalRequester
             BizPreparationFlow.Step.MARK->markRequester
             else->null
         }
@@ -403,8 +402,11 @@ import kotlinx.coroutines.launch
         if("payment_execute" in task.allowed_tools)BizPaymentReconcilePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),paymentReconcileData,busy,{paymentReconcileData=it},{save(snapshot())})
     }
     Column(Modifier.bringIntoViewRequester(portalRequester)){
-        BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
-        BizPortalPanel(task,!busy,profiles.firstOrNull{it.id==businessRef})
+        if(record.permitCaseLink!=null)BizPermitCasePanel(task,snapshot(),flowContext,!busy,save)
+        else{
+            BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
+            BizPortalPanel(task,!busy,profiles.firstOrNull{it.id==businessRef})
+        }
     }
     Column(Modifier.bringIntoViewRequester(markRequester)){BizLocalPreparationPanel(task,snapshot(),flowContext,!busy,save)}
     Column(Modifier.bringIntoViewRequester(receiptRequester)){BizReceiptPanel(snapshot(),flowContext,!busy,save)}

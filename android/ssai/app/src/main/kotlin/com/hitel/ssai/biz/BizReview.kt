@@ -12,7 +12,7 @@ internal object BizReview {
     fun digest(record:BizRecord,context:BizContext):String {
         // Include all material case fields and sorted evidence metadata; exclude transcript,
         // save timestamp and the acknowledgement itself. No content is sent to a server.
-        val material=record.copy(values=record.values.toSortedMap(), updated=0, history=null, draftReview=null, receipts=null, portalTransfer=null, portalTransfers=null, portalReviewPlan=null, portalVariants=null, localPreparation=null, formInputs=record.formInputs?.toSortedMap())
+        val material=record.copy(values=record.values.toSortedMap(), updated=0, history=null, draftReview=null, receipts=null, portalTransfer=null, portalTransfers=null, portalReviewPlan=null, portalVariants=null, localPreparation=null, permitCaseRouteReview=null, formInputs=record.formInputs?.toSortedMap())
         val profile=context.profile?.takeIf{it.id==record.businessRef}
         val evidence=context.evidence.filter{it.caseId==record.id}.sortedBy{it.id}
         val json=Gson().toJson(listOf(material,profile,evidence))

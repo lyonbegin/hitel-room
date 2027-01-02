@@ -13,6 +13,7 @@ internal object BizLocalPreparation {
         val items=c.collectionItems.filter{it.taskId==t.id}
         return buildList{
             if(t.id!=r.taskId||r.businessRef==null||r.businessRef!=c.profile?.id)add("현재 사업장 연결")
+            addAll(BizPermitCase.missing(r,c.profile))
             if(r.draft.isBlank())add("내부 문서 저장")
             if(BizTools.missing(t,r).isNotEmpty())add("업무 입력 후보 확인")
             if(!BizAdOperationalPlan.ready(t,r.adData))add("광고 업무별 세부 설정 및 계산 확인")
@@ -21,7 +22,9 @@ internal object BizLocalPreparation {
             else if(BizCollection.missing(items,r,c.profile,c.evidence,c.relatedRecords).isNotEmpty())add("준비자료 수집·미적용 근거 재확인")
         }
     }
-    fun routeDigest(t:BizTask,r:BizRecord,c:BizContext,key:String,forms:BizLocalPreparationForms):String?=runCatching{
+    fun routeDigest(t:BizTask,r:BizRecord,c:BizContext,key:String,forms:BizLocalPreparationForms):String?{
+        if(r.permitCaseLink!=null)return BizPermitCase.routeDigest(r,c,key)
+        return runCatching{
         val route=BizPortalVariants.select(t.id,key)
         val viewed=BizPortalVariants.view(r,key)
         val items=c.collectionItems.filter{it.taskId==t.id}
@@ -30,9 +33,10 @@ internal object BizLocalPreparation {
         require(BizPortalTransfer.planCurrent(viewed,prepared,fields))
         requireNotNull(viewed.portalReviewPlan).digest
     }.getOrNull()
+    }
     private fun fingerprint(t:BizTask,r:BizRecord,c:BizContext,key:String,note:String,forms:BizLocalPreparationForms):String?{
         if(baseMissing(t,r,c).isNotEmpty())return null
-        if(key==internalOnly&&BizPortalVariants.choices(t.id).isNotEmpty()&&note.isBlank())return null
+        if(key==internalOnly&&BizPermitCase.routeLabels(t,r).isNotEmpty()&&note.isBlank())return null
         val route=if(key==internalOnly)"internal" else routeDigest(t,r,c,key,forms)?:return null
         return BizCollection.hash(listOf(t.id,r.id,r.businessRef,BizReview.digest(r,c),key,route,note))
     }

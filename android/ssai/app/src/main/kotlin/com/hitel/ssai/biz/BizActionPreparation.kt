@@ -44,8 +44,11 @@ internal object BizActionPreparation{
         val items=c.collectionItems.filter{it.taskId==t.id}
         val missingCollection=BizCollection.missing(items,r,c.profile,c.evidence,c.relatedRecords)
         val collectionReady=items.isNotEmpty()&&missingCollection.isEmpty()
-        val specializedReady=BizAdOperationalPlan.ready(t,r.adData)
-        return mapOf("portal_id" to t.id,"portal_name" to route.name,"portal_mode" to route.mode,"business_selected" to business,
+        val specializedReady=BizAdOperationalPlan.ready(t,r.adData)&&BizPermitCase.missing(r,c.profile).isEmpty()
+        val scoped=r.permitCaseLink
+        val scopedRoutes=BizPermitCase.routes(r)
+        return mapOf("portal_id" to t.id,"portal_name" to (scoped?.let{BizIndustryPermit.rule(it.ruleId)?.title}?:route.name),"portal_mode" to (if(scoped!=null)"scoped_user_review" else route.mode),
+            "scoped_permit" to (scoped!=null),"scoped_route_count" to scopedRoutes.size,"scoped_route_review_current" to scopedRoutes.keys.any{BizPermitCase.routeDigest(r,c,it)!=null},"business_selected" to business,
             "missing_candidate_fields" to missing,"draft_saved" to r.draft.isNotBlank(),"review_state" to review,
             "attachment_count" to c.evidence.count{it.caseId==r.id},
             "collection_candidates" to items.size,"collection_user_confirmed" to (items.size-missingCollection.size),

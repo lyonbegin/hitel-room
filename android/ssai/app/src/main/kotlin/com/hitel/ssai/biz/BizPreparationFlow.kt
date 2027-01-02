@@ -3,7 +3,7 @@ package com.hitel.ssai.biz
 /** Deterministic navigation over saved preparation evidence. This is not an agency execution engine. */
 internal object BizPreparationFlow {
     enum class Step(val label:String) {
-        BUSINESS("사업장 연결"), INPUT("업무 입력"), COLLECTION("준비자료 확인"), SPECIALIZED("광고 세부 설정"), DRAFT("내부 초안 작성"),
+        BUSINESS("사업장 연결"), INPUT("업무 입력"), COLLECTION("준비자료 확인"), SPECIALIZED("광고 세부 설정"), PERMIT("개별 인허가 자료 확인"), DRAFT("내부 초안 작성"),
         REVIEW("사용자 내부 검토"), PORTAL("공식 화면 직접 대조"), MARK("내부 준비 확인"),
         ROUTE_MISSING("공식 경로 별도 확인"), READY("현재 준비 범위 확인"), INVALID("업무 데이터 확인")
     }
@@ -25,11 +25,13 @@ internal object BizPreparationFlow {
         val stale=BizCaseInputLinks.stale(r,t,c.profile)
         val items=c.collectionItems.filter{it.taskId==t.id}
         val sources=BizCollection.missing(items,r,c.profile,c.evidence,c.relatedRecords)
-        val routes=BizPortalVariants.choices(t.id)
+        val routes=BizPermitCase.routeLabels(t,r)
         val local=forms!=null&&BizLocalPreparation.current(t,r,c,forms)
         val routeKeys=if(forms!=null&&BizLocalPreparation.baseMissing(t,r,c).isEmpty())
             routes.keys.filter{BizLocalPreparation.routeDigest(t,r,c,it,forms)!=null} else emptyList()
         fun result(step:Step,detail:List<String>)=State(step,detail,missing,sources.map{it.name},local,routeKeys,currentReceipts,receipts.size-currentReceipts)
+        val permitMissing=BizPermitCase.missing(r,c.profile)
+        if(permitMissing.isNotEmpty())return result(Step.PERMIT,permitMissing)
         if(missing.isNotEmpty()||stale.isNotEmpty())return result(Step.INPUT,
             missing.map{"미기재: "+it}+stale.map{"연결 원본 변경: "+it})
         if(items.isEmpty())return result(Step.COLLECTION,listOf("준비자료 목록을 불러오지 못했습니다. 다시 확인하십시오."))
