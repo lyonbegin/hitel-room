@@ -100,6 +100,7 @@ def main():
                "preparation_tasks_passed": sum(r["preparation_passed"] > 0 for r in rows),
                "handoff_tasks_passed": sum(r["handoff_passed"] > 0 for r in rows),
                "record_integrity_tasks_passed": sum(r["record_integrity_passed"] > 0 for r in rows),
+               "procedure_reconciliations_passed": sum(v == "PASSED" and s == "procedure-reconciliation" for (_,_,s),v in cases.items()),
                "registry_reconciliations_passed": sum(v == "PASSED" and s == "registry-reconciliation" for (_,_,s),v in cases.items()),
                "industry_case_tests_passed": sum(s == "PASSED" for s in industries.values()),
                "industry_case_tests_failed": sum(s == "FAILED" for s in industries.values()),
@@ -120,6 +121,8 @@ def main():
         errors.append("Not every task passed its simulated local preparation sequence")
     if summary["specialized_ad_plans_passed"] != 10:
         errors.append("Not every specialized advertising planning scenario passed")
+    if summary["procedure_reconciliations_passed"] != 5:
+        errors.append("Not every procedure reconciliation passed")
     if summary["registry_reconciliations_passed"] != 7:
         errors.append("Not every registry reconciliation passed")
     if summary["industry_case_tests_passed"] != 899:

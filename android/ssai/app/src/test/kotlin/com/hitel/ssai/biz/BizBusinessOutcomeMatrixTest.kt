@@ -47,6 +47,18 @@ internal fun bizRegistryFixture(t:BizTask,r:BizRecord,e:BizEvidence):BizDossierD
     return d.copy(confirmedDigest=BizDossier.digest(d))
 }
 
+internal fun bizProcedureFixture(t:BizTask,r:BizRecord,e:BizEvidence):BizProcedureData?{
+    val d=when(t.id){
+        "B027"->BizProcedureData("가상 신고 2027-01",rows="A|1000|1000\nB|-200|-200")
+        "B028"->BizProcedureData("가상 신고",rows="최종신고서|"+e.label)
+        "B030"->BizProcedureData("가상 접수","2027-01-10","2027-01-02",rows="소명자료|"+e.label)
+        "B031"->BizProcedureData("가상 사업장","2027-01-01","2027-01-02",rows="A|2027-01-01|미완료\nB|2027-01-10|미완료\nC|2027-01-01|완료")
+        "B041"->BizProcedureData("가상 규칙",rows="A|기존\nB|삭제",comparison="A|변경\nC|추가")
+        else->return null
+    }.copy(evidence=mapOf(e.id to e.sha256))
+    return d.copy(digest=BizProcedureOps.digest(t,r,d))
+}
+
 /**
  * Local outcome regression tests. A passing result certifies only the named local operation.
  * No real customer data, agency login, payment, submission, SMS or ad execution is performed.
@@ -75,6 +87,7 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
             for(t in catalog.tasks) {
                 add(arrayOf(t.id,"common","input-contract"))
                 for(n in t.allowed_tools) {
+                    if(BizProcedureOps.supports(t,n))add(arrayOf(t.id,n,"procedure-reconciliation"))
                     if(n in arithmetic && BizNumbers.supports(t,n) && !BizWorkerRecords.supports(t,n))
                         add(arrayOf(t.id,n,"local-arithmetic"))
                     if(n in comparisons) add(arrayOf(t.id,n,"local-comparison"))
@@ -96,7 +109,7 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
                     if(n == "severance_compute" && t.id=="B045") add(arrayOf(t.id,n,"severance-estimate"))
                     if(n == "hire_plan" && t.id=="B093") add(arrayOf(t.id,n,"hire-plan"))
                     if(n == "hire_post_prepare" && t.id=="B094") add(arrayOf(t.id,n,"hire-post"))
-                    if((BizFormOperations.supports(t,n) && !BizLegalPreparation.supports(t,n) && !BizWorkerRecords.supports(t,n)) || BizTaxForm.supports(t,n))
+                    if(!BizProcedureOps.supports(t,n)&&((BizFormOperations.supports(t,n) && !BizLegalPreparation.supports(t,n) && !BizWorkerRecords.supports(t,n)) || BizTaxForm.supports(t,n)))
                         
                         add(arrayOf(t.id,n,"survey-form"))
                     if(BizWorkerRecords.supports(t,n)) add(arrayOf(t.id,n,"worker-record"))
@@ -173,6 +186,7 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
             "legal-draft" -> legal()
             "dossier" -> dossier()
             "registry-reconciliation" -> registry()
+            "procedure-reconciliation" -> procedure()
             "local-handoff" -> handoff()
             "leave-estimate","insurance-estimate","severance-estimate" -> payrollReview()
             "hire-plan","hire-post" -> hireDraft()
@@ -505,11 +519,42 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
         }
     }
 
+    private fun procedure(){
+        val d=requireNotNull(bizProcedureFixture(t,record,e))
+        val r=record.copy(procedureData=d,values=t.inputs.associateWith{"fixture 확인"},draft="fixture 내부 문서")
+        val a=when(tool){
+            "tax_return_data"->args("tax_kind" to taskId,"calculation_ref" to "none","record_refs" to refs)
+            "document_validate"->args("document_ref" to id,"rule_set_ref" to BizTools.researchRuleRef)
+            "employment_docs"->args("worker_data_ref" to id,"document_kind" to taskId,"rule_set_ref" to BizTools.researchRuleRef)
+            else->error(tool)
+        }
+        val expected:Map<String,Any> = when(taskId){
+            "B027"->mapOf("line_count" to 2,"mismatch_count" to 0,"amounts_match" to true)
+            "B028"->mapOf("expected_count" to 1,"matched_count" to 1,"missing_count" to 0,"packet_matches" to true)
+            "B030"->mapOf("matched_count" to 1,"days_until_user_deadline" to 8L,"statutory_deadline_verified" to false)
+            "B031"->mapOf("followup_count" to 3,"open_count" to 2,"overdue_count" to 1,"closure_verified" to false)
+            "B041"->mapOf("added_count" to 1,"removed_count" to 1,"changed_count" to 1,"worker_consent_verified" to false)
+            else->error(taskId)
+        }
+        expect(tool,r,a,expected+mapOf("submitted" to false,"official_verified" to false))
+        assertTrue(BizProcedureOps.current(t,r,context))
+        assertTrue(BizProcedureOps.render(t,r,context).contains(BizProcedureOps.spec(taskId).title))
+        reject(r.copy(procedureData=d.copy(rows="changed")),a)
+        reject(r,a,c=context.copy(evidence=emptyList()))
+        reject(record,a)
+        if(taskId in setOf("B027","B028","B030")){
+            val different=d.copy(rows=when(taskId){"B027"->"A|1000|2000";"B028"->"최종신고서|없는 파일";else->"소명자료|없는 파일"})
+            val changed=r.copy(procedureData=different.copy(digest=BizProcedureOps.digest(t,r,different)))
+            expect(tool,changed,a,if(taskId=="B027")mapOf("mismatch_count" to 1,"amounts_match" to false)else mapOf("missing_count" to 1,"packet_matches" to false))
+            assertFalse(BizProcedureOps.current(t,changed,context))
+        }
+    }
+
     /** Local acknowledgement only, with a separate check for missing collection evidence. */
     private fun handoff() {
         val items=prep.filter { it.taskId==taskId }
         assertTrue(items.isNotEmpty())
-        val r=record.copy(values=t.inputs.associateWith { "fixture 확인" },adData=bizAdCampaignFixture(taskId),dossierData=bizRegistryFixture(t,record,e))
+        val r=record.copy(values=t.inputs.associateWith { "fixture 확인" },adData=bizAdCampaignFixture(taskId),dossierData=bizRegistryFixture(t,record,e),procedureData=bizProcedureFixture(t,record,e))
         val initial=r.copy(draft=BizTools.draft(t,r))
         val c=context.copy(collectionItems=items)
         val marked=initial.copy(collection=items.associate { item ->

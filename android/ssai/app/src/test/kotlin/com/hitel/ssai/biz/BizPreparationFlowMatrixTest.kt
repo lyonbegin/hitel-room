@@ -54,6 +54,10 @@ class BizPreparationFlowMatrixTest(private val taskId:String) {
             stage(r,s.getValue("REGISTRY"))
             r=r.copy(dossierData=requireNotNull(bizRegistryFixture(task,r,e)))
         }
+        if(taskId in BizProcedureOps.tasks){
+            stage(r,s.getValue("PROCEDURE"))
+            r=r.copy(procedureData=requireNotNull(bizProcedureFixture(task,r,e)))
+        }
         stage(r,s.getValue("DRAFT"))
         r=r.copy(draft=BizTools.draft(task,r))
         stage(r,s.getValue("REVIEW"))
