@@ -33,13 +33,17 @@ internal object BizProviderRecipes{
             "https://si4n.nhis.or.kr/jpca/JpCab00105.do","",listOf("사업장관리번호","보험 종류","확인 기간","납부 또는 완납 증명","발급일"),documentTask="B039"),
         BizProviderRecipe("work-hire","고용24","구인공고 및 구인관리 상태","구인","기업 인증서 로그인 → 채용지원의 구인신청/구인관리 → 해당 공고 선택. 기업 마이페이지에서도 구인관리 확인. 다운로드가 없으면 필요한 공고 정보를 직접 기록.",
             "https://www.work24.go.kr/cm/c/f/1100/selecSystInfo.do?systClId=SC00000109&systId=SI00000585",workGuide,listOf("공고명","직무","모집인원","접수마감","공고 진행 상태"),"hire","B094"),
+        BizProviderRecipe("sbiz-grant","소상공인24","지원사업 공고 및 신청 진행현황","행정","지원사업 조회 및 신청에서 공고 선택 → 대상 및 기간·필수서류 확인 → 직접 로그인 → 회사·기관 정보와 신청사업 진행현황 확인. 접수 전까지 직접 확인.",
+            "https://www.sbiz24.kr/?menu_id=220400","https://www.sbiz24.kr/",listOf("지원사업명","기관","신청마감일","보완마감일","정산마감일","공고주소"),"support-calendar"),
+        BizProviderRecipe("startup-grant","K-Startup","창업지원 공고 및 사업신청관리","행정","사업공고 → 모집중 → 해당 공고·첨부파일 확인 → 공식 로그인 → 사업신청관리. 공고별 자격 및 신청서·증빙은 원문 기준으로 직접 확인.",
+            "https://www.k-startup.go.kr/web","",listOf("지원사업명","기관","신청마감일","보완마감일","정산마감일","공고주소"),"support-calendar"),
         BizProviderRecipe("food-info","식품안전나라","업체 인허가 및 영업상태 검색","행정","업체검색 → 업소명 또는 인허가번호·소재지로 대상 선택 → 인허가기관·업종·영업상태 직접 대조. 공개 검색은 본인 업체 소유권 인증이 아닙니다.",
             "https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoCompany.do?menu_grp=MENU_NEW04","",listOf("인허가번호","업체명","업종","소재지","인허가기관","영업상태"),documentTask="B092")
     )
     fun forProvider(provider:String)=all.filter{it.provider==provider}
 }
 
-@Composable internal fun BizProviderRecipePanel(provider:String,openData:(String)->Unit,openTask:(String)->Unit){
+@Composable internal fun BizProviderRecipePanel(provider:String,openData:(String,String)->Unit,openTask:(String)->Unit){
     val uri=LocalUriHandler.current
     val recipes=BizProviderRecipes.forProvider(provider)
     if(recipes.isEmpty())return
@@ -56,7 +60,7 @@ internal object BizProviderRecipes{
         if(r.guideUrl.isNotBlank())Secondary("기관의 절차 안내"){runCatching{uri.openUri(r.guideUrl)}.onFailure{notice="안내 열기 실패"}}
         if(r.templateId.isNotBlank()){
             Hint("업무용 표준 자료: "+BizDatasetMapping.templates.first{it.id==r.templateId}.name)
-            Secondary("이 분야 자료 가져오기·입력"){openData(r.category)}
+            Secondary("이 분야 자료 가져오기·입력"){openData(r.category,r.templateId)}
         }else Hint("원문 증명은 업무에 첨부하고 필요한 값만 직접 기록하십시오.")
         if(r.documentTask.isNotBlank())Secondary("관련 업무에서 원문 보관·대조"){openTask(r.documentTask)}
     }}

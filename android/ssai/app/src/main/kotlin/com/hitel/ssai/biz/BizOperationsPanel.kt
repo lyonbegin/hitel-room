@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
     if(notice.isNotBlank())Hint(notice)
 }
 
-@Composable internal fun BizBusinessDataPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,source:String?=null,initialCategory:String="세무"){
+@Composable internal fun BizBusinessDataPanel(profile:BizBusiness,onSave:(BizBusinessOps)->Boolean,source:String?=null,initialCategory:String="세무",initialTemplate:String=""){
     val ops=profile.ops?:BizBusinessOps()
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var cat by remember(profile.id,source,initialCategory){mutableStateOf(initialCategory.takeIf{it in BizOperations.categories}?:"세무")}
@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
     var pending by remember(profile.id){mutableStateOf<BizDataset?>(null)}
     var viewed by remember(profile.id){mutableStateOf("")}
     var index by remember(profile.id,viewed){mutableIntStateOf(0)}
-    var templateId by remember(profile.id,cat){mutableStateOf("")}
+    var templateId by remember(profile.id,cat,initialTemplate){mutableStateOf(initialTemplate.takeIf{id->BizDatasetMapping.templates.any{it.id==id&&it.category==cat}}.orEmpty())}
     val template=BizDatasetMapping.templates.firstOrNull{it.id==templateId&&it.category==cat}
     val inputColumns=template?.fields?.map{it.name}?:BizOperations.columns.getValue(cat)
     var manual by remember(profile.id,cat,templateId){mutableStateOf(false)}

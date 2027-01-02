@@ -38,10 +38,11 @@ import java.time.ZoneId
         }
         BizProviderAccessPanel(profile,provider,onSave)
         var recipeCategory by remember(provider){mutableStateOf("세무")}
-        BizProviderRecipePanel(provider,{category->recipeCategory=category;open=true},openTask)
+        var recipeTemplate by remember(provider){mutableStateOf("")}
+        BizProviderRecipePanel(provider,{category,template->recipeCategory=category;recipeTemplate=template;open=true},openTask)
         BizProfilePdfPanel(profile,provider,onSave)
         Secondary(if(open)"기관 자료 가져오기 닫기" else "이 기관의 엑셀·CSV·직접 자료 가져오기"){open=!open}
-        if(open)BizBusinessDataPanel(profile,onSave,BizProfileSources.origin(provider),recipeCategory)
+        if(open)BizBusinessDataPanel(profile,onSave,BizProfileSources.origin(provider),recipeCategory,recipeTemplate)
         val data=ops.datasets.filter{it.origin==BizProfileSources.origin(provider)}
         if(data.isEmpty()){Hint("아직 이 기관으로 지정된 자료가 없습니다.");return@key}
         var selected by remember{mutableStateOf("")}

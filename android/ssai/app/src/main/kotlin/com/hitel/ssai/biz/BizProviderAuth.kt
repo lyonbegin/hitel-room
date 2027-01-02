@@ -32,6 +32,8 @@ internal object BizProviderAuth {
         BizProviderGuide("안전보건공단 MSDS","https://msds.kosha.or.kr/MSDSInfo/kcic/msdssearchMsds.do","공개 참고정보 조회","실제 제품 MSDS는 공급자에게 요청","화학물질정보검색 → MSDS검색"),
         BizProviderGuide("Google Ads","https://ads.google.com/","Google 광고계정 및 추가인증","공식 계정 로그인 및 광고계정 권한 확인","캠페인·실적 보고서"),
         BizProviderGuide("Meta 광고 관리자","https://adsmanager.facebook.com/","Meta 계정 및 사업자 권한","공식 광고관리자 로그인","캠페인·광고세트·광고성과"),
+        BizProviderGuide("소상공인24","https://www.sbiz24.kr/?menu_id=220400","공식 계정 및 서비스별 사용자 인증","회원가입·회원정보관리에서 기관/업체정보 등록 및 해당 서비스 인증 확인","지원사업 조회 및 신청 → 신청사업 진행현황"),
+        BizProviderGuide("K-Startup","https://www.k-startup.go.kr/web","창업지원포털 로그인·통합회원 로그인","공식 회원가입·통합회원 로그인 후 사업신청관리의 개인·기업 권한 확인","사업공고 → 모집중 / 사업신청관리"),
         BizProviderGuide("카카오모먼트","https://moment.kakao.com/","카카오 계정·광고계정 권한","공식 가입/로그인 및 광고계정 확인","광고관리·보고서")
     )
 }
