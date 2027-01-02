@@ -4,6 +4,7 @@ package com.hitel.ssai.biz
 internal data class BizTransferField(val id:String,val label:String,val value:String,val detail:String="")
 internal data class BizPortalTransferData(val businessRef:String,val groupId:String,val digest:String,
     val checks:Map<String,String> = emptyMap(),val preSubmitReviewed:Boolean=false)
+internal data class BizPortalReviewPlan(val businessRef:String,val groups:List<String>,val digest:String)
 internal object BizPortalTransfer {
     val checks=setOf("대조 확인","현장 직접 입력 확인","미적용 확인")
     private fun secret(label:String):Boolean{
@@ -41,7 +42,25 @@ internal object BizPortalTransfer {
         r.portalTransfers.orEmpty()+listOfNotNull(r.portalTransfer).filter{it.groupId !in r.portalTransfers.orEmpty()}.associateBy{it.groupId}
     fun remember(r:BizRecord,d:BizPortalTransferData):BizRecord{
         require(d.businessRef==r.businessRef)
-        return r.copy(portalTransfer=null,portalTransfers=groups(r)+(d.groupId to d))
+        return r.copy(portalTransfer=null,portalTransfers=groups(r)+(d.groupId to d),portalReviewPlan=if(d.groupId in r.portalReviewPlan?.groups.orEmpty())null else r.portalReviewPlan)
+    }
+    fun planDigest(r:BizRecord,prepared:String,fields:Map<String,List<BizTransferField>>,selected:Set<String>):String{
+        require(r.businessRef!=null&&selected.isNotEmpty()&&selected.all{it in fields})
+        return BizCollection.hash(listOf(r.id,r.businessRef,prepared,selected.sorted().map{id->id to digest(r,id,prepared,fields.getValue(id))}))
+    }
+    fun allReviewed(r:BizRecord,prepared:String,fields:Map<String,List<BizTransferField>>,selected:Set<String>):Boolean=
+        selected.isNotEmpty()&&selected.all{id->
+            val group=fields[id]?:return@all false
+            val done=groups(r)[id]?:return@all false
+            done.preSubmitReviewed&&current(r,done,id,prepared,group)&&done.checks.keys==group.map{it.id}.toSet()
+        }
+    fun finishPlan(r:BizRecord,prepared:String,fields:Map<String,List<BizTransferField>>,selected:Set<String>,confirmed:Boolean):BizPortalReviewPlan{
+        require(confirmed&&allReviewed(r,prepared,fields,selected)){"선택한 모든 서식을 확인하십시오."}
+        return BizPortalReviewPlan(requireNotNull(r.businessRef),selected.sorted(),planDigest(r,prepared,fields,selected))
+    }
+    fun planCurrent(r:BizRecord,prepared:String,fields:Map<String,List<BizTransferField>>):Boolean{
+        val p=r.portalReviewPlan?:return false
+        return runCatching{p.businessRef==r.businessRef&&allReviewed(r,prepared,fields,p.groups.toSet())&&p.digest==planDigest(r,prepared,fields,p.groups.toSet())}.getOrDefault(false)
     }
     fun digest(r:BizRecord,groupId:String,prepared:String,fields:List<BizTransferField>):String =
         BizCollection.hash(listOf(r.id,r.taskId,r.businessRef,groupId,prepared,fields))

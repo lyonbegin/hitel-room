@@ -33,4 +33,20 @@ class BizPortalTransferTest{
         assertFalse(BizPortalTransfer.current(b,BizPortalTransfer.groups(b).getValue("business"),"business","준비표",
             BizPortalTransfer.business(b,profile.copy(name="변경"))))
     }
+    @Test fun finalPlanRequiresAllSelectedGroupsAndInvalidatesWhenSourcesChange(){
+        val profile=BizBusiness(id="biz",name="업체")
+        val fields=mapOf("general" to f,"business" to BizPortalTransfer.business(r,profile))
+        var curr=r
+        fields.forEach{(id,list)->
+            var x=BizPortalTransfer.start(curr,id,"준비표",list,true)
+            list.forEach{field->x=BizPortalTransfer.mark(curr,x,id,"준비표",list,field.id,if(field.value.isBlank())"미적용 확인" else "대조 확인")}
+            curr=BizPortalTransfer.remember(curr,BizPortalTransfer.finish(curr,x,id,"준비표",list,true))
+        }
+        val plan=BizPortalTransfer.finishPlan(curr,"준비표",fields,fields.keys,true)
+        val final=curr.copy(portalReviewPlan=plan)
+        assertTrue(BizPortalTransfer.planCurrent(final,"준비표",fields))
+        assertEquals(BizReview.digest(r,BizContext(profile)),BizReview.digest(final,BizContext(profile)))
+        assertFalse(BizPortalTransfer.planCurrent(final,"변경",fields))
+        assertFalse(BizPortalTransfer.planCurrent(final,"준비표",fields+("business" to BizPortalTransfer.business(final,profile.copy(name="변경")))))
+    }
 }

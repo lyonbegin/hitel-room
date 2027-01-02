@@ -33,6 +33,8 @@ import com.hitel.ssai.*
     var finish by remember(r.id,group){mutableStateOf(false)}
     var copy by remember(r.id,group){mutableStateOf<BizTransferField?>(null)}
     var notice by remember(r.id){mutableStateOf("")}
+    var selectedGroups by remember(r.id){mutableStateOf(r.portalReviewPlan?.groups.orEmpty().toSet())}
+    var planConfirm by remember(r.id){mutableStateOf(false)}
     val current=BizPortalTransfer.groups(r)[group]?.takeIf{BizPortalTransfer.current(r,it,group,prepared,fields)}
     Section("공식 화면 입력 대조")
     Hint("공식 사이트에서 직접 인증하고 실제 화면과 준비 항목을 비교하십시오. 화면을 자동 제어하거나 접수하지 않습니다. 비밀번호·인증번호는 입력 대상에서 제외합니다. 서식별 기록을 개별 보관합니다. 사업자 기본정보는 공식 화면 대조용이며 AI 입력에 자동 전송되지 않습니다.")
@@ -74,6 +76,22 @@ import com.hitel.ssai.*
             runCatching{check(save(BizPortalTransfer.remember(r,BizPortalTransfer.finish(r,current,group,prepared,fields,true))))}
                 .onFailure{notice=it.message?:"최종 확인 기록 저장 실패"}
         }
+    }
+    Section("전체 제출 직전 확인")
+    Hint("실제 공식 화면에 필요한 항목 그룹만 선택합니다. 대안 서식 등 미적용 그룹은 선택하지 않습니다. 그룹별 대조 완료 후 최종 확인을 기록하십시오.")
+    available.keys.forEach{id->
+        val label=when(id){"general"->"업무 입력 후보";"legal"->"내부 준비서류";"business"->"사업자 기본정보";else->refs?.sources?.get(id)?.title?:id}
+        Pill(label,id in selectedGroups){if(enabled)selectedGroups=if(id in selectedGroups)selectedGroups-id else selectedGroups+id}
+    }
+    val validSelection=selectedGroups.intersect(available.keys)
+    val ready=BizPortalTransfer.allReviewed(r,prepared,available,validSelection)
+    Hint("선택 "+validSelection.size+"개 그룹 / "+if(ready)"모두 현재 대조 완료" else "미대조 그룹 있음")
+    if(BizPortalTransfer.planCurrent(r,prepared,available)&&validSelection==r.portalReviewPlan?.groups.orEmpty().toSet())Hint("현재 선택 서식 전체의 사용자 최종 대조 기록 완료. 제출·접수·납부는 수행하지 않았습니다.")
+    else Primary("선택 서식 전체 최종 대조 기록",enabled&&ready){planConfirm=true}
+    if(planConfirm)Confirm("전체 제출 직전 확인","실제 필요한 서식, 신청인 권한, 사업장·기간·첨부파일을 확인하셨습니까? 최종 제출은 공식 사이트에서만 직접 하십시오.",{planConfirm=false}){
+        planConfirm=false
+        runCatching{check(save(r.copy(portalReviewPlan=BizPortalTransfer.finishPlan(r,prepared,available,validSelection,true))))}
+            .onSuccess{notice="선택 서식 전체의 대조 기록을 저장했습니다."}.onFailure{notice=it.message?:"최종 대조 기록 실패"}
     }
     copy?.let{f->Confirm("클립보드 복사","이 값 하나를 기기 클립보드에 복사합니다. 다른 앱에 노출될 수 있으므로 공식 사이트에서만 사용하고 필요 후 지우십시오.",{copy=null}){
         runCatching{
