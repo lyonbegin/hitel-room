@@ -199,6 +199,16 @@ import kotlinx.coroutines.launch
     val adRequester=remember{BringIntoViewRequester()}
     val actionRequester=remember{BringIntoViewRequester()}
     val portalRequester=remember{BringIntoViewRequester()}
+    val businessRequester=remember{BringIntoViewRequester()}
+    val inputRequester=remember{BringIntoViewRequester()}
+    val collectionRequester=remember{BringIntoViewRequester()}
+    val draftRequester=remember{BringIntoViewRequester()}
+    val reviewRequester=remember{BringIntoViewRequester()}
+    val markRequester=remember{BringIntoViewRequester()}
+    val receiptRequester=remember{BringIntoViewRequester()}
+    val flowForms=remember(task.id){runCatching{BizLocalPreparation.readForms(context,task)}.getOrNull()}
+    var flowNow by remember(record.id){mutableLongStateOf(System.currentTimeMillis())}
+    LaunchedEffect(record.draftReview){while(true){flowNow=System.currentTimeMillis();kotlinx.coroutines.delay(5000)}}
     var requestedRoutes by remember(record.id){mutableStateOf(setOf<String>())}
     var question by rememberSaveable(record.id){mutableStateOf("")}
     var history by remember(record.id){mutableStateOf(record.history.orEmpty())}
@@ -217,7 +227,30 @@ import kotlinx.coroutines.launch
     Label(task.name,23f,800)
     Badge("업무 준비·사용자 확인 실행")
     Hint("공식 기관 신고 및 은행 납부 API는 아직 연결되지 않았습니다. 문자·캘린더 및 지원되는 채용·광고는 기기 확인 후 실제 실행 화면에서 처리합니다. 조사 자료의 현행 요건은 별도로 확인하십시오.")
-    Section("연결 사업장")
+    val flowContext=BizContext(profiles.firstOrNull{it.id==businessRef},evidence,collectionItems=prepItems,relatedRecords=records)
+    val currentSnapshot=snapshot()
+    val flow=remember(currentSnapshot,flowContext,flowForms,flowNow){BizPreparationFlow.state(task,currentSnapshot,flowContext,flowForms,flowNow)}
+    CardBlock{
+        Label("다음 업무 단계: "+flow.next.label,17f,700)
+        flow.details.take(3).forEach{Hint(it)}
+        if(flow.details.size>3)Hint("외 "+(flow.details.size-3)+"건")
+        Hint("미기재 입력 "+flow.missingInputs.size+"개 · 미확인 자료 "+flow.missingSources.size+"개")
+        if(flow.internalPrepared)Hint("현재 내부 준비 기록 유효 · 실제 업무 처리와 별개")
+        if(flow.currentReceiptCount>0||flow.historicalReceiptCount>0)Hint("현재 초안·증빙 일치 사용자 처리 기록 "+flow.currentReceiptCount+"건 / 과거 또는 재확인 기록 "+flow.historicalReceiptCount+"건")
+        val requester=when(flow.next){
+            BizPreparationFlow.Step.BUSINESS->businessRequester
+            BizPreparationFlow.Step.INPUT->inputRequester
+            BizPreparationFlow.Step.COLLECTION->collectionRequester
+            BizPreparationFlow.Step.DRAFT->draftRequester
+            BizPreparationFlow.Step.REVIEW->reviewRequester
+            BizPreparationFlow.Step.PORTAL->portalRequester
+            BizPreparationFlow.Step.MARK->markRequester
+            else->null
+        }
+        if(requester!=null)Primary("다음 단계 열기",!busy){scope.launch{requester.bringIntoView()}}
+        if(flow.next==BizPreparationFlow.Step.READY)Secondary("사용자 처리 결과 기록",!busy){scope.launch{receiptRequester.bringIntoView()}}
+    }
+    Column(Modifier.bringIntoViewRequester(businessRequester)){Section("연결 사업장")}
     var assignTarget by remember(record.id){mutableStateOf<BizBusiness?>(null)}
     if(businessRef.isBlank()){
         Hint("미지정 · 등록 사업장을 연결하면 이후 다른 사업장으로 변경할 수 없습니다.")
@@ -233,7 +266,7 @@ import kotlinx.coroutines.launch
         if(save(next)){values=next.values;true}else false
     }
     BizPreparationSourcePanel(task)
-    Section("준비할 자료")
+    Column(Modifier.bringIntoViewRequester(inputRequester)){Section("준비할 자료")}
     task.inputs.forEach{field->
         Input(field,values[field].orEmpty(),{if(!busy)values=values+(field to it.take(4000))},multi=true,placeholder="확인된 내용 또는 미확인 사유")
     }
@@ -260,7 +293,7 @@ import kotlinx.coroutines.launch
     if(BizHumanEvents.supports(task,"field_record"))BizHumanEventsPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     if(BizLegalPreparation.spec(task.id)!=null)BizLegalPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save,{draft=it;save(snapshot())})
     if(BizDeductionReview.supports(task,"tax_deduction"))BizDeductionReviewPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
-    BizCollectionPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
+    Column(Modifier.bringIntoViewRequester(collectionRequester)){BizCollectionPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)}
     if("media_review" in task.allowed_tools)BizMediaReviewPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),mediaReviewData,model,database,busy,{mediaReviewData=it},{save(snapshot())})
     if("safety_translate" in task.allowed_tools)BizSafetyTranslatePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),translationData,model,busy,{translationData=it},{save(snapshot())})
     if(BizOccupationalRecords.enabled(task))BizOccupationalPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),occupationalData,busy,{occupationalData=it},{save(snapshot())})
@@ -332,7 +365,7 @@ import kotlinx.coroutines.launch
     }
     val lastAnswer=history.lastOrNull{it.role=="assistant"}?.text.orEmpty()
     if(lastAnswer.isNotBlank())Secondary("최근 AI 응답을 초안으로 사용",!busy){draft="[AI 생성 검토용 초안 — 공식 서류/접수증 아님]\n"+lastAnswer;save(snapshot())}
-    Section("검토용 문서")
+    Column(Modifier.bringIntoViewRequester(draftRequester)){Section("검토용 문서")}
     Secondary("입력 자료로 준비 문서 만들기",!busy){draft=BizTools.draft(task,snapshot());save(snapshot())}
     if(draft.isNotBlank()){
         Input("문서 초안",draft,{if(!busy)draft=it.take(150000)},multi=true)
@@ -340,7 +373,7 @@ import kotlinx.coroutines.launch
         Secondary("텍스트 파일 내보내기",!busy){save(snapshot());export.launch(task.id+"_검토용.txt")}
     }
     if(draft.isNotBlank()){
-        Section("제출 전 내부 검토")
+        Column(Modifier.bringIntoViewRequester(reviewRequester)){Section("제출 전 내부 검토")}
         val reviewContext=BizContext(profiles.firstOrNull{it.id==businessRef},evidence)
         var reviewNow by remember{mutableLongStateOf(System.currentTimeMillis())}
         LaunchedEffect(record.draftReview){while(true){reviewNow=System.currentTimeMillis();kotlinx.coroutines.delay(1000)}}
@@ -371,8 +404,8 @@ import kotlinx.coroutines.launch
         BizPortalHandoffPanel(task,snapshot(),profiles.firstOrNull{it.id==businessRef},evidence,records,!busy,save)
         BizPortalPanel(task,!busy,profiles.firstOrNull{it.id==businessRef})
     }
-    BizLocalPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence,collectionItems=prepItems,relatedRecords=records),!busy,save)
-    BizReceiptPanel(snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
+    Column(Modifier.bringIntoViewRequester(markRequester)){BizLocalPreparationPanel(task,snapshot(),flowContext,!busy,save)}
+    Column(Modifier.bringIntoViewRequester(receiptRequester)){BizReceiptPanel(snapshot(),flowContext,!busy,save)}
     Section("확인해야 할 조건")
     Hint(task.guard)
     Hint("종결 증빙: "+task.closure_evidence)

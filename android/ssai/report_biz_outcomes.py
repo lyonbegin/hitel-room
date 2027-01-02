@@ -27,7 +27,7 @@ def main():
     args = parser.parse_args()
     tasks = json.loads(args.catalog.read_text(encoding="utf-8"))
     by_id = {t["id"]: t for t in tasks}
-    errors, cases = [], {}
+    errors, cases, sequences = [], {}, {}
     for path in sorted(args.results.rglob("TEST-*.xml")):
         try:
             root = ET.parse(path).getroot()
@@ -36,6 +36,17 @@ def main():
             continue
         for case in root.iter("testcase"):
             name, cls = case.get("name", ""), case.get("classname", "")
+            if "BizPreparationFlowMatrixTest" in cls:
+                match = re.search(r"\[(B\d{3})\]", name) or re.search(r"\[(B\d{3})\]", cls)
+                if not match or match.group(1) not in by_id:
+                    errors.append(f"Unrecognized local preparation sequence: {cls} {name}")
+                    continue
+                tid = match.group(1)
+                if tid in sequences:
+                    errors.append(f"Duplicate local preparation sequence: {tid}")
+                sequences[tid] = "FAILED" if case.find("failure") is not None or case.find("error") is not None else (
+                    "SKIPPED" if case.find("skipped") is not None else "PASSED")
+                continue
             if CLASS not in cls:
                 continue
             match = CASE.search(name) or CASE.search(cls)
@@ -63,6 +74,7 @@ def main():
                "distinct_tools_passed": len({tool for tool, scenario, result in evidence if tool != "common" and result == "PASSED"}),
                "failed": sum(result == "FAILED" for _, _, result in evidence),
                "skipped": sum(result == "SKIPPED" for _, _, result in evidence),
+               "local_preparation_sequence": sequences.get(tid, "NOT_RUN"),
                "workflow_end_to_end": "NOT_RUN", "agency_submission": "NOT_RUN"}
         for group in ("outcome", "preparation", "handoff"):
             row[group + "_passed"] = sum(category(s) == group and result == "PASSED" for _, s, result in evidence)
@@ -76,6 +88,10 @@ def main():
                "preparation_tasks_passed": sum(r["preparation_passed"] > 0 for r in rows),
                "handoff_tasks_passed": sum(r["handoff_passed"] > 0 for r in rows),
                "no_local_outcome_tasks": sum(r["outcome_passed"] == 0 for r in rows),
+               "local_preparation_sequences_passed": sum(s == "PASSED" for s in sequences.values()),
+               "local_preparation_sequences_failed": sum(s == "FAILED" for s in sequences.values()),
+               "local_preparation_sequences_skipped": sum(s == "SKIPPED" for s in sequences.values()),
+               "local_preparation_sequences_not_run": len(rows) - len(sequences),
                "workflow_end_to_end_verified": 0, "agency_submission_verified": 0,
                "declared_task_tool_pairs": sum(r["declared_tools"] for r in rows),
                "observed_passed_task_tool_pairs": sum(r["distinct_tools_passed"] for r in rows)}
@@ -83,6 +99,8 @@ def main():
         errors.append("Duplicate catalog task IDs")
     if summary["input_tasks_passed"] != len(rows):
         errors.append("Not every task passed its input-contract scenario")
+    if summary["local_preparation_sequences_passed"] != len(rows):
+        errors.append("Not every task passed its simulated local preparation sequence")
     if not summary["local_outcome_tasks_passed"]:
         errors.append("No local outcomes passed")
     if summary["failed"] or summary["skipped"]:
@@ -95,7 +113,7 @@ def main():
     (args.out / "results.json").write_text(json.dumps({"summary": summary, "errors": errors, "tasks": rows,
         "cases": [{"task_id": t, "tool": n, "scenario": s, "status": v} for (t,n,s),v in sorted(cases.items())]},
         ensure_ascii=False, indent=2), encoding="utf-8")
-    md = ["# SSAI Biz outcome verification", "", "Local test evidence only. All agency submissions and full workflows are NOT_RUN.", "",
+    md = ["# SSAI Biz outcome verification", "", "Local test evidence only. Preparation sequences simulate user confirmations; Android UI, live agency screens, all agency submissions and full domain workflows are NOT_RUN.", "",
           "| Metric | Count |", "|---|---:|"] + [f"| {k} | {v} |" for k,v in summary.items()]
     md += ["", "## Tasks without verified local outcomes", "", ", ".join(r["task_id"] for r in rows if not r["outcome_passed"]) or "None",
            "", "## Verification errors", ""] + (errors or ["None"])
