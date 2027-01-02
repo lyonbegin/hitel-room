@@ -8,7 +8,10 @@ internal object BizCalendarIntake {
     private data class Column(val name:String,val title:String,val task:String,val prep:Int)
     private val definitions=mapOf(
         "세무" to listOf(Column("납부기한","고지서 납부기한 확인","B019",7)),
-        "노무" to listOf(Column("급여예정일","급여 지급 준비","B033",7),Column("보험납부기한","보험료 고지·납부 확인","B038",7)),
+        "노무" to listOf(Column("급여예정일","급여 지급 준비","B033",7),Column("보험납부기한","보험료 고지·납부 확인","B038",7),
+            Column("계약종료예정일","직원 계약 종료·갱신 확인","B040",30),Column("연차정산예정일","직원 연차 정산 확인","B035",14),
+            Column("퇴직정산예정일","직원 퇴직 정산 확인","B045",7),Column("일반검진예정일","직원 일반건강진단 준비","B142",14),
+            Column("특수검진예정일","직원 특수건강진단 준비","B143",14),Column("안전교육예정일","직원 안전교육 준비","B135",7)),
         "광고" to listOf(Column("광고종료예정일","광고 종료 여부 확인","",3),Column("성과검토예정일","광고 성과 검토","",3)),
         "법무" to listOf(Column("만료일","계약 만료 자료 확인","B075",30),Column("임원임기만료일","임원 임기 만료 및 등기 확인","B058",30)),
         "행정" to listOf(Column("유효기간","인허가 유효기간 확인","B081",30),Column("신청마감일","지원사업 신청마감 확인","",14),Column("보완마감일","지원사업 보완마감 확인","",7),Column("정산마감일","지원사업 정산마감 확인","",14)),
@@ -30,9 +33,17 @@ internal object BizCalendarIntake {
                 if(date.isBefore(from)||date.isAfter(to))return@mapIndexedNotNull null
                 val id=UUID.nameUUIDFromBytes((dataset.id+"|"+rowIndex+"|"+def.name+"|"+value).toByteArray(Charsets.UTF_8))
                 BizScheduleEvent(id="dataset-"+id,title=def.title+" (행 "+(rowIndex+1)+")",category=dataset.category,
-                    date=value,taskId=def.task,source="사용자 자료: "+dataset.name.take(140)+" / "+def.name+" / "+(rowIndex+1)+"행 / 기한 적용 미검증",preparationDays=def.prep)
+                    date=value,taskId=def.task,source="사용자 자료: "+dataset.name.take(140)+" / "+def.name+" / "+(rowIndex+1)+"행 / 기한 적용 미검증",preparationDays=def.prep,datasetFingerprint=BizCollection.hash(listOf(dataset.id,dataset.columns,row)))
             }
         }.sortedWith(compareBy<BizScheduleEvent>{it.date}.thenBy{it.title})
+    }
+
+    fun isDatasetEvent(e:BizScheduleEvent)=e.id.startsWith("dataset-")&&e.source.startsWith("사용자 자료:")
+    fun sourceCurrent(e:BizScheduleEvent,datasets:List<BizDataset>,knownTasks:Set<String>):Boolean{
+        if(!isDatasetEvent(e))return true
+        if(e.datasetFingerprint==null)return false
+        val day=runCatching{LocalDate.parse(e.date)}.getOrNull()?:return false
+        return datasets.any{d->runCatching{candidates(d,knownTasks,day,day).any{it.id==e.id&&it.date==e.date&&it.taskId==e.taskId&&it.source==e.source&&it.datasetFingerprint==e.datasetFingerprint}}.getOrDefault(false)}
     }
 
     fun queue(items:List<BizOccurrence>,today:LocalDate):Map<String,List<BizOccurrence>> =

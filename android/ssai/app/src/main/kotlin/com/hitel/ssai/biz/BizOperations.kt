@@ -19,7 +19,7 @@ internal data class BizScheduleEvent(
     val id:String=UUID.randomUUID().toString(),val title:String,val category:String,
     val date:String,val recurrence:String="none",val taskId:String="",val caseId:String="",
     val source:String="사용자 확인",val sourceUrl:String="",val completedDates:List<String> = emptyList(),
-    val preparationDays:Int=7,val occurrenceCases:Map<String,String> = emptyMap()
+    val preparationDays:Int=7,val occurrenceCases:Map<String,String> = emptyMap(),val datasetFingerprint:String?=null
 )
 internal data class BizBusinessOps(
     val identity:BizIdentity=BizIdentity(),val datasets:List<BizDataset> = emptyList(),
@@ -64,6 +64,7 @@ internal object BizOperations {
         require(BizCommon.validDate(x.date)&&x.recurrence in listOf("none","weekly","monthly","annual"))
         require(x.taskId.isBlank()||x.taskId.matches(Regex("B[0-9]{3}")))
         require(x.source.length<=300&&x.preparationDays in 0..90&&x.completedDates.size<=2000)
+        require(x.datasetFingerprint==null||x.datasetFingerprint.matches(Regex("[0-9a-f]{64}")))
         require(x.completedDates.all{BizCommon.validDate(it)})
         require(x.occurrenceCases.size<=500&&x.occurrenceCases.keys.all{BizCommon.validDate(it)})
     }

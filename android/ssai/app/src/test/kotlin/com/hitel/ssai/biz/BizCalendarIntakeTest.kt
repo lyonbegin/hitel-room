@@ -25,6 +25,22 @@ class BizCalendarIntakeTest {
         assertTrue(dates("노무",listOf("지급일"),listOf("2027-01-10"),setOf("B033")).isEmpty())
         assertEquals("B131",dates("안전·보건관리",listOf("개선조치기한"),listOf("2027-01-20"),setOf("B131")).single().taskId)
     }
+    @Test fun employeeScheduleOnlyExplicitDatesAndStaleSource(){
+        val day=LocalDate.parse("2027-01-02")
+        val d=BizDataset(id="staff-table",name="직원 일정",category="노무",columns=listOf("직원 ID","입사일","계약종료예정일","연차정산예정일","특수검진예정일"),
+            rows=listOf(listOf("A001","2027-01-02","2027-01-10","2027-01-12","미확인")),origin="CSV")
+        val tasks=setOf("B040","B035","B143")
+        val result=BizCalendarIntake.candidates(d,tasks,day,day.plusDays(30))
+        assertEquals(listOf("B040","B035"),result.map{it.taskId})
+        assertTrue(result.none{it.title.contains("A001")})
+        val e=result.first()
+        assertTrue(BizCalendarIntake.sourceCurrent(e,listOf(d),tasks))
+        assertFalse(BizCalendarIntake.sourceCurrent(e,emptyList(),tasks))
+        assertFalse(BizCalendarIntake.sourceCurrent(e.copy(datasetFingerprint=null),listOf(d),tasks))
+        assertFalse(BizCalendarIntake.sourceCurrent(e,listOf(d.copy(rows=listOf(d.rows.first().toMutableList().apply{set(0,"A002")}))),tasks))
+        assertFalse(BizCalendarIntake.sourceCurrent(e,listOf(d.copy(rows=listOf(d.rows.first().toMutableList().apply{set(2,"2027-01-11")}))),tasks))
+        assertTrue(BizCalendarIntake.sourceCurrent(e.copy(source="사용자 수정 일정"),emptyList(),tasks))
+    }
     @Test fun queueSeparatesCompletedAndPreparation(){
         val day=LocalDate.parse("2027-01-10")
         fun occurrence(offset:Long,done:Boolean=false):BizOccurrence{

@@ -23,6 +23,7 @@ internal object BizDatasetMapping{
         BizDatasetTemplate("safety","현장 점검·조치표","안전·보건관리",listOf(f("시설·공정",true,"시설명","공정명","작업장"),f("점검일",true,"점검일자","예정점검일"),f("위험요인",false,"유해위험요인","지적사항"),f("조치",false,"개선조치","조치내용"),f("담당자",false,"조치담당자")),listOf("B128","B129","B131","B153")),
         BizDatasetTemplate("shop","매장 운영 수입·지출표","매장 운영",listOf(f("항목",true,"거래항목","내역"),f("거래일",true,"일자","거래일자"),f("금액",true,"거래금액"),f("내용",false,"비고")),emptyList()),
         BizDatasetTemplate("payroll-calendar","급여 예정 일정표","노무",listOf(f("급여구분",true,"급여명"),f("급여예정일",true,"급여지급예정일"),f("보험납부기한",false,"보험료납부기한"),f("비고")),listOf("B033","B038")),
+        BizDatasetTemplate("employee-calendar","직원별 확인 일정표","노무",listOf(f("직원 ID",true,"사번","직원번호"),f("계약종료예정일",false,"근로계약종료일"),f("연차정산예정일",false,"연차정산일"),f("퇴직정산예정일",false,"퇴직정산일"),f("일반검진예정일",false,"일반건강진단예정일"),f("특수검진예정일",false,"특수건강진단예정일"),f("안전교육예정일",false,"안전보건교육예정일")),listOf("B040","B035","B045","B142","B143","B135")),
         BizDatasetTemplate("support-calendar","지원사업 신청·정산 일정표","행정",listOf(f("지원사업명",true,"공고명","사업명"),f("기관",false,"주관기관"),f("신청마감일",true,"접수마감일"),f("보완마감일",false,"보완제출기한"),f("정산마감일",false,"정산기한"),f("공고주소",false,"공고URL"),f("비고")),emptyList()),
         BizDatasetTemplate("ad-calendar","광고 운영 일정표","광고",listOf(f("캠페인",true,"캠페인명"),f("광고종료예정일",true,"캠페인종료일"),f("성과검토예정일",false,"보고예정일"),f("비고")),emptyList()),
         BizDatasetTemplate("safety-calendar","안전 개선·교육 일정표","안전·보건관리",listOf(f("시설·공정",true,"시설명","공정명"),f("개선조치기한",true,"개선완료예정일","조치기한"),f("교육예정일",false,"교육일정"),f("비고")),listOf("B131","B135")),

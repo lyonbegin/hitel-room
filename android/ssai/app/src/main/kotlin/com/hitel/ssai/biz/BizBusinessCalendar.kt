@@ -153,7 +153,9 @@ import java.time.ZoneId
         CardBlock{
             Label(e.title,16f,700);Hint(o.date.toString()+" · "+e.category+" · "+if(o.completed)"내부 완료" else if(o.date.isBefore(today))"기한 경과" else "준비 중")
             Hint("출처: "+e.source)
-            Secondary("기기 캘린더로 전달"){
+            val sourceCurrent=BizCalendarIntake.sourceCurrent(e,ops.datasets,catalog.tasks.map{it.id}.toSet())
+            if(!sourceCurrent)Hint("원본 일정 자료가 변경되었거나 삭제되었습니다. 날짜를 다시 대조한 뒤 수정·재등록하십시오.")
+            Secondary("기기 캘린더로 전달",sourceCurrent){
                 runCatching{
                     val begin=o.date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                     val end=o.date.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -170,18 +172,18 @@ import java.time.ZoneId
             val linkedId=e.occurrenceCases[o.date.toString()]?:e.caseId
             val case=records.firstOrNull{it.id==linkedId&&it.businessRef==profile.id}
             if(case!=null)Secondary("연결 업무 열기"){openCase(case.id)}
-            else if(!o.caseDeadline&&e.taskId.isNotBlank())Secondary("연결 업무 시작"){createCase(e,o.date)}
+            else if(!o.caseDeadline&&e.taskId.isNotBlank())Secondary("연결 업무 시작",sourceCurrent){createCase(e,o.date)}
             if(!o.caseDeadline){
                 Secondary(if(o.completed)"내부 완료 취소" else "내부 업무 완료 표시"){put(BizOperations.complete(e,o.date,!o.completed))}
                 if(e.id.startsWith("grant-"))Hint("지원사업 메뉴에서 공고 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith("provider-review-"))Hint("기관 연결 메뉴에서 재확인 일정 수정·삭제를 관리하십시오.") else if(e.id.startsWith(BizDutyPlan.prefix))Hint("법정 의무 메뉴에서 자동 준비 알림을 갱신하십시오. 실제 신고기한과는 별도입니다.") else {
-                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank())e.copy(source="사용자 수정 일정",sourceUrl="") else e}
+                    Secondary("일정 수정"){editing=if(e.sourceUrl.isNotBlank()||BizCalendarIntake.isDatasetEvent(e))e.copy(source="사용자 수정 일정",sourceUrl="",datasetFingerprint=null) else e}
                     Secondary("일정 삭제"){remove=e}
                 }
             }else Hint("업무 화면에서 기존 기한을 관리하십시오.")
         }
     }
     Section("등록 자료에서 일정 찾기")
-    Hint("저장된 세금 고지·급여 예정·보험료·계약·인허가·채용·광고·지원사업·안전 표에서 명시된 날짜를 읽습니다. 지원되는 엑셀 날짜 서식은 가져올 때 변환됩니다. 후보는 직접 확인 후 추가하며 자동 등록하지 않습니다.")
+    Hint("저장된 세금 고지·급여 예정·보험료·직원별 계약/연차/퇴직/검진/교육·계약·인허가·채용·광고·지원사업·안전 표에서 명시된 날짜를 읽습니다. 지원되는 엑셀 날짜 서식은 가져올 때 변환됩니다. 후보는 직접 확인 후 추가하며 자동 등록하지 않습니다.")
     val eligible=ops.datasets.filter{it.category in BizCalendarIntake.eligibleCategories}
     if(eligible.isEmpty())Hint("사업장 자료 관리에서 해당 분야의 엑셀·CSV를 먼저 등록하십시오.")
     eligible.forEach{d->Pill(d.name,candidateDataset==d.id){candidateDataset=d.id;candidatePage=0}}
