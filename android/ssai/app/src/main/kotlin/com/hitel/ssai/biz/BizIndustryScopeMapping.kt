@@ -44,12 +44,12 @@ internal object BizIndustryScopeMapping{
             BizPermitScope("customer","상품 구매를 원하는 고객의 활동인지 구입 대행·직접 판매를 영업하는 사업자인지 확인. 고객 요청만으로 판매업 신고를 부여하지 않고 사업자 역할과 품목에 따른 규제 여부를 별도 확인.","https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7778&mi=2444"))
         add("SMG-0148 SMG-0149",
             BizPermitScope("scope","이륜자동차 정비·튜닝의 실제 작업과 해당 차량 분류를 확인. 자동차관리법상 자동차정비업과 이륜자동차 튜닝 승인 관련 요건의 적용 범위를 관할에 추가 확인해야 하며, 자동차정비 등록을 일괄 적용하지 않음.","https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20261002&lsiSeq=290737&urlMode=lsInfoP"))
-        add("SMG-0133",
-            BizPermitScope("unresolved","조류 차단·시설 설치인지 실제 포획·방제 영업인지 확인. 야생동물 관련 법정 허가와 건축·설치 조건은 대상 종과 방법에 따라 별도 조사. 단순 소독업으로 판정하지 않음.","https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=5&cciNo=1&cnpClsNo=1&csmSeq=736"))
         add("SMG-0743 SMG-0804 SMG-0805 SMG-0806 SMG-0807 SMG-0808 SMG-0809 SMG-0810",
             BizPermitScope("scope","일반 자문·상담인지 실제 인허가 대상 직역 업무, 투자중개·유료직업소개·가맹본부 운영·통신사업 등을 영위하는지 확인. 실제 대상 사업의 자격·등록 요건을 추가 조사.","https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=5&cciNo=1&cnpClsNo=1&csmSeq=736"))
-        add("KMG-0225 KMG-0516",
-            BizPermitScope("unresolved","항목의 명칭만으로 실제 영업을 알 수 없음. 제공하는 구체적 서비스·상품·시설 및 법정 업종을 직접 확인한 뒤 인허가 조사. 인허가 불필요로 처리하지 않음.","https://m.easylaw.go.kr/MOB/CsmInfoRetrieve.laf?ccfNo=5&cciNo=1&cnpClsNo=1&csmSeq=736"))
+        add("KMG-0225",
+            BizPermitScope("unresolved","크몽 생활서비스의 웨딩 기타 항목은 특정 영업이 아님. 본인이 진행·촬영·행사대행만 하는지, 예식장 등 시설 운영·식품 제공·미용·여행업 등을 직접 수행하는지 구체적으로 확인한 뒤 해당 업종을 추가 선택. 플랫폼 분류 근거이며 인허가 면제 근거가 아님.","https://kmong.com/category/16"))
+        add("KMG-0516",
+            BizPermitScope("unresolved","크몽 운세의 기타 항목은 개별 서비스가 지정되지 않음. 운세 정보·상담, 온라인 유료서비스, 상품 판매, 의료·투자·법률 등 규제 전문업무 결합 여부를 구체적으로 확인한 뒤 업종을 추가 선택. 플랫폼 분류 근거이며 면제 근거가 아님.","https://kmong.com/category/9"))
     }
     fun scope(entry:BizIndustryEntry):BizPermitScope?=if(entry.selectable)records[entry.id] else null
     fun ids()=records.keys

@@ -26,10 +26,10 @@ class BizIndustryCatalogTest{
     @Test fun specificPermitCoverageDistinguishesUnreviewed(){
         val c=industries();val rs=BizIndustryPermitMapping.reviews(c)
         assertEquals(899,rs.size)
-        assertEquals(546,rs.count{it.candidates.isNotEmpty()})
+        assertEquals(547,rs.count{it.candidates.isNotEmpty()})
         assertEquals(0,rs.count{it.status=="개별 인허가 조사 필요"})
         assertEquals(33,rs.count{it.scopeKind=="worker"})
-        assertEquals(312,rs.count{it.scopeKind in setOf("scope","customer","unresolved")})
+        assertEquals(311,rs.count{it.scopeKind in setOf("scope","customer","unresolved")})
         assertTrue(rs.filter{it.scopeKind!=null}.all{it.scopeNote!=null&&it.scopeSource?.let({url->BizReferences.safeUrl(url)})==true})
         assertTrue(BizIndustryScopeMapping.ids().none{candidateId->rs.single{it.entry.id==candidateId}.candidates.isNotEmpty()})
         assertEquals(8,rs.count{it.status=="영업 분류 아님"})
@@ -58,6 +58,8 @@ class BizIndustryCatalogTest{
         assertEquals(listOf("publisher","ecommerce"),candidate("KMG-0480"))
         assertEquals(listOf("sewage"),candidate("SMG-0759"))
         assertEquals(listOf("warehouse"),candidate("DGN-0003"))
+        assertEquals(listOf("wildlife-capture"),candidate("SMG-0133"))
+        assertEquals(2,rs.count{it.scopeKind=="unresolved"})
         assertEquals(listOf("water-discharge"),candidate("SMG-0151"))
         assertEquals(listOf("card-recruit"),candidate("SMG-0843"))
     }

@@ -83,6 +83,7 @@ internal object BizIndustryPermitMapping{
     private fun warehouse()=c("warehouse","실제 유상 물류창고업을 운영하고 법정 창고·보관장소 규모 및 등록대상에 해당하는 경우. 소형 개인 짐 보관, 등록제외 시설 등은 별도 확인.",official("16110000050"))
     private fun wash()=c("water-discharge","세차 작업의 실제 폐수 발생량·시설 유형이 법정 폐수배출시설에 해당하는지 확인. 출장·무수세차라는 명칭만으로 면제 확정하지 않음.",official("14800000112"))
     private val rows=mapOf(
+        "SMG-0133" to listOf(c("wildlife-capture","집비둘기는 서식밀도가 높아 법정 재산·생활 피해를 일으키는 지역 등 시행규칙 별표 3의 조건을 충족해야 유해야생동물에 해당. 실제 포획이면 관할 허가 확인. 단순 유입 차단·청소는 포획과 구별하고 다른 대상 종은 별도 확인.","https://www.law.go.kr/flDownload.do?flSeq=159046789")),
         "DGN-0003" to listOf(warehouse()),
         "KMG-0215" to listOf(buildingCleaning(),disinfect(),build("등록대상 수리·설치 공사")),
         "KMG-0216" to listOf(build("실제 실내건축·시설물 설치 또는 전문공사")),
