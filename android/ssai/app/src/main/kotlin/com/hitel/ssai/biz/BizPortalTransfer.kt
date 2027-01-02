@@ -53,7 +53,7 @@ internal object BizPortalTransfer {
                 setOf("첨부 확인","미적용 확인"),false)
         }
     }
-    private fun secret(label:String):Boolean{
+    fun secret(label:String):Boolean{
         val norm=label.lowercase(java.util.Locale.ROOT).filter{it.isLetterOrDigit()}
         return listOf("비밀번호","이체암호","인증번호","인증서암호","보안카드","otp","password","pin번호","비밀키","액세스라이선스","엑세스라이선스","accesslicense","secretkey","apikey","api키","accesstoken","refreshtoken","액세스토큰","인증토큰","주민등록번호","외국인등록번호","여권번호","passportnumber").any{it in norm}
     }

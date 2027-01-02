@@ -67,15 +67,19 @@ import com.hitel.ssai.*
 
 @Composable internal fun BizPortalHandoffPanel(task:BizTask,record:BizRecord,profile:BizBusiness?,evidence:List<BizEvidence>,records:List<BizRecord>,enabled:Boolean,save:(BizRecord)->Boolean){
     val context=LocalContext.current
-    val route=BizPortals.route(task.id)?:return
+    val choices=remember(task.id){BizPortalVariants.choices(task.id)}
+    if(choices.isEmpty())return
+    var selectedRoute by remember(record.id){mutableStateOf(BizPortalVariants.primary)}
+    val routeKey=selectedRoute.takeIf{it in choices}?:BizPortalVariants.primary
+    val route=choices.getValue(routeKey)
     val items=remember(task.id){runCatching{BizPrepSources.read(context).filter{it.taskId==task.id}}.getOrDefault(emptyList())}
     val labels=remember(task.id){runCatching{BizFormDraft.read(context).values.flatten().associate{it.id to it.label}}.getOrDefault(emptyMap())}
-    val prepared=runCatching{BizCollection.prepare(task,record,profile,items,evidence,records,labels)}.getOrNull()
+    val prepared=runCatching{BizCollection.prepare(task,record,profile,items,evidence,records,labels,routeKey)}.getOrNull()
     val current=prepared?.let{BizReceipts.draftHash(it)}
-    var approved by remember(record.id){mutableStateOf<String?>(null)}
+    var approved by remember(record.id,routeKey){mutableStateOf<String?>(null)}
     var preview by remember(record.id,current){mutableStateOf(false)}
     var pending by remember(record.id){mutableStateOf<Pair<String,String>?>(null)}
-    var confirm by remember(record.id){mutableStateOf(false)}
+    var confirm by remember(record.id,routeKey,current){mutableStateOf(false)}
     var notice by remember(record.id){mutableStateOf("")}
     val latest by rememberUpdatedState(current)
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
@@ -87,7 +91,12 @@ import com.hitel.ssai.*
         }
     }
     Section(route.actionLabel+" 인계 준비")
-    Hint("공식 사이트는 별도로 직접 열어 로그인하십시오. 입력 준비표는 복사·대조용이며 사이트 필드 자동입력 및 제출은 하지 않습니다.")
+    if(choices.size>1){
+        Hint("필요한 처리 경로를 선택하십시오. 각 경로의 확인 기록은 독립적으로 유지됩니다.")
+        choices.forEach{(key,option)->Pill(option.name,key==routeKey){if(enabled)selectedRoute=key}}
+    }
+    Hint(if(BizPortals.provider(route)?.publicLookup==true)"공개 자료 확인용입니다. 사업자 인증·자동 조회·제출은 수행하지 않습니다." else "공식 사이트는 별도로 직접 열어 로그인하십시오. 입력 준비표는 복사·대조용이며 사이트 필드 자동입력 및 제출은 하지 않습니다.")
+    Hint("현재 선택: "+route.name+" · "+route.instruction)
     if(prepared==null){Hint("사업장 선택, 준비자료 전건 확인·미적용 사유 기록, 업무 입력 또는 초안 작성 후 준비표를 만들 수 있습니다.");return}
     Secondary(if(preview)"준비표 미리보기 닫기" else "현재 접수 준비표 미리보기",enabled){preview=!preview}
     if(preview){
@@ -101,10 +110,15 @@ import com.hitel.ssai.*
         Hint("현재 준비표를 사용자 확인하였습니다. 실제 접수 상태는 아닙니다.")
         if(!preview)SelectionContainer{Hint(prepared)}
         Secondary("접수 준비표 파일 저장",enabled&&pending==null){
-            pending=current!! to prepared;export.launch(task.id+"_접수준비표.txt")
+            pending=current!! to prepared;export.launch(task.id+(if(routeKey==BizPortalVariants.primary)"" else "_별도_"+routeKey.take(8))+"_접수준비표.txt")
         }
         Hint("내보낸 파일은 암호화 보관 영역 밖에 저장됩니다. 개인·사업정보 노출에 유의하십시오.")
-        BizPortalTransferPanel(task,record,BizContext(profile,evidence),prepared,enabled,save)
+        key(routeKey){
+            val projected=BizPortalVariants.view(record,routeKey)
+            BizPortalTransferPanel(task,projected,BizContext(profile,evidence),prepared,route,enabled){updated->
+                save(BizPortalVariants.store(record,routeKey,updated))
+            }
+        }
     }else if(approved!=null)Hint("자료가 변경되어 다시 확인해야 합니다.")
     if(notice.isNotBlank())Hint(notice)
 }

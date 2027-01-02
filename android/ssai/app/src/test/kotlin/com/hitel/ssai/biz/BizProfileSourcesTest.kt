@@ -31,6 +31,21 @@ class BizProfileSourcesTest {
         assertTrue(runCatching{BizProfileSources.manual(saved,saved.identity.copy(businessNumber="9999999999"))}.isFailure)
         assertTrue(runCatching{BizProfileSources.manual(BizBusinessOps(identity=saved.identity),saved.identity.copy(businessNumber="9999999999"),true)}.isFailure)
     }
+    @Test fun identitySourcesMustMatchTheInformationAndMappedSourceMustBeCurrent(){
+        assertFalse(BizProfileSources.allows("네이버 스마트플레이스","대표자"))
+        assertFalse(BizProfileSources.allows("홈택스","보험 사업장관리번호"))
+        assertTrue(BizProfileSources.allows("건강보험 EDI","보험 사업장관리번호"))
+        assertTrue(BizProfileSources.allows("인터넷등기소","법인등록번호"))
+        val raw=BizDataset(id="raw",name="등록 자료",category="공통",columns=listOf("사업자번호","상호"),rows=listOf(listOf("1234567890","사업자")),origin=BizProfileSources.origin("홈택스"))
+        val template=BizDatasetMapping.templates.single{it.id=="registration-identity"}
+        val mapped=BizDatasetMapping.create(raw,template,BizDatasetMapping.suggest(raw,template),true)
+        val ops=BizBusinessOps(datasets=listOf(raw,mapped))
+        val linked=BizProfileSources.link(ops,"홈택스",mapped.id,0,"등록상호","등록상호","2027-01-02")
+        assertTrue(BizProfileSources.valid(linked,"등록상호"))
+        val stale=linked.copy(datasets=listOf(raw.copy(rows=listOf(listOf("1234567890","변경"))),mapped))
+        assertFalse(BizProfileSources.valid(stale,"등록상호"))
+        assertTrue(runCatching{BizProfileSources.link(stale,"홈택스",mapped.id,0,"등록상호","등록상호","2027-01-02")}.isFailure)
+    }
     @Test fun oldIdentityJsonRemainsReadable(){
         val old=com.google.gson.Gson().fromJson("""{"businessNumber":"1234567890","representative":"시험"}""",BizIdentity::class.java)
         assertEquals("1234567890",old.businessNumber)

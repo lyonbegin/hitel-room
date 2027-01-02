@@ -18,7 +18,7 @@ internal object BizCollection {
         val source=when(kind){
             "직접 확인","해당 없음"->if(ref.isEmpty())hash(listOf(profile.id,item.inputId,kind)) else null
             "증빙파일"->evidence.singleOrNull{it.id==ref&&it.caseId==record.id}?.sha256
-            "사업장 자료표"->profile.ops?.datasets.orEmpty().singleOrNull{it.id==ref}?.let{hash(it)}
+            "사업장 자료표"->profile.ops?.datasets.orEmpty().let{all->all.singleOrNull{it.id==ref}?.takeIf{BizDatasetMapping.valid(it,all)}?.let{hash(it)}}
             "관련 업무"->records.singleOrNull{it.id==ref&&related(item,record,it)}?.let{hash(it)}
             else->null
         }?:return null
@@ -36,17 +36,18 @@ internal object BizCollection {
     }
     fun missing(items:List<BizPrepSource>,record:BizRecord,profile:BizBusiness?,evidence:List<BizEvidence>,records:List<BizRecord>)=
         items.filterNot{valid(it,record,profile,evidence,records)}
-    fun prepare(task:BizTask,record:BizRecord,profile:BizBusiness?,items:List<BizPrepSource>,evidence:List<BizEvidence>,records:List<BizRecord>,formLabels:Map<String,String>):String{
+    fun prepare(task:BizTask,record:BizRecord,profile:BizBusiness?,items:List<BizPrepSource>,evidence:List<BizEvidence>,records:List<BizRecord>,formLabels:Map<String,String>,routeKey:String=BizPortalVariants.primary):String{
         require(profile!=null&&profile.id==record.businessRef&&task.id==record.taskId&&items.isNotEmpty())
         require(missing(items,record,profile,evidence,records).isEmpty()){"미확인 또는 변경된 준비자료가 있습니다."}
         require(record.draft.isNotBlank()||record.values.values.any{it.isNotBlank()}||record.formInputs.orEmpty().values.any{it.isNotBlank()}){"입력자료 또는 초안을 먼저 작성하십시오."}
-        val route=BizPortals.route(task.id)?:error("공식 처리 경로를 확인하지 못했습니다.")
+        val route=BizPortalVariants.select(task.id,routeKey)
+        require(BizReferences.safeUrl(route.url)&&BizPortals.provider(route)!=null)
         return buildString{
             appendLine("[내부 접수 준비표 — 공식 서식·접수증 아님]")
             appendLine(task.name+" / "+profile.name+" / "+route.actionLabel)
             appendLine("공식 처리 경로 후보: "+route.name+" "+route.url)
             appendLine(route.instruction)
-            appendLine("사용자 본인이 공식 사이트 인증·조회 조건 및 양식·첨부를 확인하고 필요한 공식 처리를 직접 결정합니다.")
+            appendLine(if(BizPortals.provider(route)?.publicLookup==true)"공개 조회 조건·자료를 사용자 본인이 직접 확인합니다. 사업자 인증 내역이 아닙니다." else "사용자 본인이 공식 사이트 인증·조회 조건 및 양식·첨부를 확인하고 필요한 공식 처리를 직접 결정합니다.")
             appendLine("준비자료 확인은 사용자 기록이며 법적 충족·자료 진위·인증 성공을 보장하지 않습니다.")
             appendLine("\n[자료 확인 기록]")
             items.forEach{i->val m=record.collection!!.getValue(i.inputId)
@@ -55,10 +56,10 @@ internal object BizCollection {
                 appendLine("기록 참조: "+m.fingerprint+" / "+m.reviewedAt)
             }
             appendLine("\n[업무 입력값]")
-            task.inputs.forEach{f->appendLine(f+": "+record.values[f].orEmpty().ifBlank{"미입력"})}
+            task.inputs.filterNot(BizPortalTransfer::secret).forEach{f->appendLine(f+": "+record.values[f].orEmpty().ifBlank{"미입력"})}
             if(record.formInputs.orEmpty().isNotEmpty()){
                 appendLine("\n[조사 서식 입력값 — 공식 화면과 대조 필요]")
-                record.formInputs.orEmpty().toSortedMap().forEach{(id,value)->appendLine((formLabels[id]?:id)+" ("+id+"): "+value)}
+                record.formInputs.orEmpty().toSortedMap().forEach{(id,value)->formLabels[id]?.takeUnless(BizPortalTransfer::secret)?.let{label->appendLine(label+" ("+id+"): "+value)}}
             }
             if(record.draft.isNotBlank()){appendLine("\n[검토용 초안]");appendLine(record.draft)}
             appendLine("\n[첨부 목록 — 파일 자체는 포함되지 않음]")

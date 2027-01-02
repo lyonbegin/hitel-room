@@ -48,6 +48,25 @@ class BizCollectionTest {
         assertEquals(false,unmapped["manual_preparation_ready"])
         assertEquals(false,unmapped["collection_mapping_loaded"])
     }
+    @Test fun exportSkipsExplicitCredentialFieldsAndUnknownFormFields(){
+        val task=BizTask("B003","업무","세무","",emptyList(),emptyList(),"","",emptyList(),"",listOf("금액","인증번호"),"","","","")
+        val row=marked("직접 확인","").copy(values=mapOf("금액" to "1000","인증번호" to "NEVER_COPY_FIXTURE"),formInputs=mapOf("F01" to "500","F02" to "SECRET_FIXTURE","unknown" to "UNKNOWN_FIXTURE"))
+        val text=BizCollection.prepare(task,row,p,listOf(item),listOf(e),emptyList(),mapOf("F01" to "신고세액","F02" to "비밀번호"))
+        assertTrue(text.contains("신고세액 (F01): 500"))
+        assertFalse(text.contains("NEVER_COPY_FIXTURE"))
+        assertFalse(text.contains("SECRET_FIXTURE"))
+        assertFalse(text.contains("UNKNOWN_FIXTURE"))
+    }
+    @Test fun secondaryHandoffUsesSelectedRegisteredRoute(){
+        val task=BizTask("B142","업무","노무","",emptyList(),emptyList(),"","",emptyList(),"",listOf("자료"),"","","","")
+        val source=item.copy(taskId=task.id,inputId="B142-I01")
+        val case=r.copy(taskId=task.id)
+        val row=case.copy(collection=mapOf(source.inputId to BizCollection.mark(source,case,p,listOf(e),emptyList(),"직접 확인","","검진 자료 확인")))
+        val key=BizPortalVariants.choices(task.id).keys.single{it!=BizPortalVariants.primary}
+        val guide=BizCollection.prepare(task,row,p,listOf(source),listOf(e),emptyList(),emptyMap(),key)
+        assertTrue(guide.contains("건강검진 대상자 변경 준비"))
+        assertTrue(runCatching{BizCollection.prepare(task,row,p,listOf(source),listOf(e),emptyList(),emptyMap(),"unknown")}.isFailure)
+    }
     @Test fun handoffBlocksMissingAndIncludesActualFormValues(){
         val task=BizTask("B003","업무","세무","",emptyList(),emptyList(),"","",emptyList(),"",listOf("금액"),"","","","")
         val items=listOf(item)

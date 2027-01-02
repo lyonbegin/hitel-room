@@ -7,8 +7,17 @@ internal object BizProfileSources {
     val registrationFields=listOf("등록상호","등록업태","등록종목","등록업종코드")
     val fields=listOf("사업자등록번호","법인등록번호","대표자","사업장 주소","개업일","과세유형","보험 사업장관리번호")+registrationFields
     // New fields refer to business-registration records, not platform profile names.
-    fun allows(provider:String,f:String)=f in fields&&provider in BizProviderAuth.guides.map{it.name}&&!BizProviderAccess.publicOnly(provider)&&
-        (f !in registrationFields||provider in setOf("홈택스","정부24"))
+    private val registrationProviders=setOf("홈택스","정부24")
+    private val insuranceProviders=setOf("4대사회보험","건강보험 EDI","사회보험통합징수포털","고용·산재보험 토탈서비스")
+    private val registryProviders=registrationProviders+setOf("인터넷등기소")
+    fun allows(provider:String,f:String)=provider in BizProviderAuth.guides.map{it.name}&&!BizProviderAccess.publicOnly(provider)&&when(f){
+        fields[0]->provider in registrationProviders+insuranceProviders
+        fields[1],fields[2],fields[3]->provider in registryProviders
+        fields[4],fields[5]->provider in registrationProviders
+        fields[6]->provider in insuranceProviders
+        in registrationFields->provider in registrationProviders
+        else->false
+    }
     fun origin(provider:String)="기관 자료(사용자 지정): "+provider
     fun field(x:BizIdentity,f:String)=when(f){
         fields[0]->x.businessNumber;fields[1]->x.corporateNumber;fields[2]->x.representative;fields[3]->x.address
@@ -30,6 +39,7 @@ internal object BizProfileSources {
         require(provider in BizProviderAuth.guides.map{it.name}&&f in fields&&BizCommon.validDate(date))
         require(allows(provider,f)){"해당 기관의 자료는 이 사업자등록 항목에 연결할 수 없습니다."}
         val d=ops.datasets.singleOrNull{it.id==datasetId&&it.origin==origin(provider)}?:error("해당 기관 자료를 먼저 가져오십시오.")
+        require(BizDatasetMapping.valid(d,ops.datasets)){"원본 자료가 변경되었습니다. 표준 매핑을 다시 확인하십시오."}
         val currentNumber=ops.identity.businessNumber
         val rowNumbers=d.columns.filter{it.trim() in setOf("사업자등록번호","사업자번호")}.map{normalize(fields[0],cell(d,row,it))}.filter{it.isNotBlank()}
         require(currentNumber.isBlank()||rowNumbers.all{it==currentNumber}){"선택한 행의 사업자등록번호가 현재 사업장과 다릅니다."}
@@ -50,7 +60,7 @@ internal object BizProfileSources {
         val l=ops.identitySources.orEmpty()[f]?:return false
         if(!allows(l.provider,f))return false
         val d=ops.datasets.singleOrNull{it.id==l.datasetId&&it.origin==origin(l.provider)}?:return false
-        return l.datasetHash==BizCollection.hash(d)&&l.valueHash==BizCollection.hash(field(ops.identity,f))&&
+        return BizDatasetMapping.valid(d,ops.datasets)&&l.datasetHash==BizCollection.hash(d)&&l.valueHash==BizCollection.hash(field(ops.identity,f))&&
             normalize(f,cell(d,l.row,l.column))==field(ops.identity,f)
     }
 }

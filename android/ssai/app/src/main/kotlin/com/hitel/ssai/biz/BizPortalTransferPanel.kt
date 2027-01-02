@@ -10,10 +10,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import com.hitel.ssai.*
 
-@Composable internal fun BizPortalTransferPanel(t:BizTask,r:BizRecord,c:BizContext,prepared:String,enabled:Boolean,save:(BizRecord)->Boolean){
+@Composable internal fun BizPortalTransferPanel(t:BizTask,r:BizRecord,c:BizContext,prepared:String,route:BizPortalRoute,enabled:Boolean,save:(BizRecord)->Boolean){
     val context=LocalContext.current
     val uri=LocalUriHandler.current
-    val route=BizPortals.route(t.id)?:return
+    if(route !in BizPortalVariants.choices(t.id).values)return
     val publicLookup=BizPortals.provider(route)?.publicLookup==true
     val refs=remember{runCatching{BizReferences.read(context)}.getOrNull()}
     val forms=remember{runCatching{BizFormDraft.read(context)}.getOrDefault(emptyMap())}
@@ -41,7 +41,7 @@ import com.hitel.ssai.*
     var selectedGroups by remember(r.id){mutableStateOf(r.portalReviewPlan?.groups.orEmpty().toSet()+mandatory)}
     var planConfirm by remember(r.id){mutableStateOf(false)}
     val current=BizPortalTransfer.groups(r)[group]?.takeIf{BizPortalTransfer.current(r,it,group,prepared,fields)}
-    Section("공식 화면 입력 대조")
+    Section(route.name+" · 공식 화면 입력 대조")
     Hint("공식 사이트에서 직접 인증하고 실제 화면과 준비 항목을 비교하십시오. 화면을 자동 제어하거나 접수하지 않습니다. 비밀번호·인증번호는 입력 대상에서 제외합니다. 서식별 기록을 개별 보관합니다. 사업자 기본정보는 공식 화면 대조용이며 AI 입력에 자동 전송되지 않습니다.")
     available.keys.forEach{id->
         val verified=BizPortalTransfer.groups(r)[id]?.let{it.preSubmitReviewed&&BizPortalTransfer.current(r,it,id,prepared,available.getValue(id))}==true
