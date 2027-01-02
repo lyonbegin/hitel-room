@@ -25,14 +25,17 @@ import java.time.ZoneId
     if(catalog!=null){
         val reviews=remember(catalog){BizIndustryPermitMapping.reviews(catalog)}
         val mapped=reviews.count{it.candidates.isNotEmpty()}
-        Hint("개별 조사 현황: 공식 민원 후보 연결 "+mapped+"개 / 선택 가능 "+reviews.count{it.entry.selectable}+"개. 아직 조사 중이며 인허가 전수 완료가 아닙니다.")
+        Hint("개별 조사 현황: 공식 민원·등록 안내 후보 연결 "+mapped+"개 · 종사자 역할 분류 "+reviews.count{it.scopeNote!=null}+"개 / 선택 가능 "+reviews.count{it.entry.selectable}+"개. 아직 조사 중이며 인허가 전수 완료가 아닙니다.")
         val actual=BizIndustryRules.actual(catalog,ops)
         if(actual.isEmpty())Hint("사업장 실제 업종을 먼저 선택하면 업종별 후보를 표시합니다.")
         actual.map(BizIndustryPermitMapping::review).forEach{item->
             CardBlock{
                 Label(item.entry.name+" · "+item.entry.platform,15f,700)
                 Hint(item.status)
-                if(item.candidates.isEmpty())Hint("공식 민원 연결 미확인. 인허가 불필요라는 의미가 아닙니다.")
+                if(item.scopeNote!=null){
+                    Hint(item.scopeNote)
+                    item.scopeSource?.let{source->Secondary("역할 분류 근거 열기"){runCatching{uri.openUri(source)}.onFailure{notice="근거 열기 실패"}}}
+                }else if(item.candidates.isEmpty())Hint("공식 민원 연결 미확인. 인허가 불필요라는 의미가 아닙니다.")
                 item.candidates.forEach{candidate->
                     val rule=BizIndustryPermit.rule(candidate.ruleId)
                     if(rule!=null){
@@ -57,7 +60,7 @@ import java.time.ZoneId
     selected?.let{r->
         CardBlock{
             Label(r.title,18f,700);Hint("관할 후보: "+r.authority);Hint(r.route)
-            Secondary("공식 민원 안내 열기"){runCatching{uri.openUri(r.url)}.onFailure{notice="공식 안내 열기 실패"}}
+            Secondary(if(r.officialUrl==null)"공식 민원 안내 열기" else "공식 기관 안내·서식 열기"){runCatching{uri.openUri(r.url)}.onFailure{notice="공식 안내 열기 실패"}}
             Hint("사업자의 실제 활동");BizIndustryPermit.activityStates.forEach{s->Pill(s,check.activity==s){check=check.copy(activity=s,checks=if(s=="실제 영업 해당")check.checks else emptyMap())}}
             if(check.activity=="실제 영업 해당")r.fields.forEach{f->
                 Label(f,14f,600)

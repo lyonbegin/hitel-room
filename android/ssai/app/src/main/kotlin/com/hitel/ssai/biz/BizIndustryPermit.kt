@@ -4,8 +4,8 @@ import java.util.UUID
 
 /** Publicly documented permit-preparation routes; actual activity and authority decide applicability. */
 internal data class BizIndustryPermitRule(val id:String,val title:String,val activity:String,val authority:String,val serviceCode:String,
-    val taskId:String,val fields:List<String>,val route:String){
-    val url get()="https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD="+serviceCode
+    val taskId:String,val fields:List<String>,val route:String,val officialUrl:String?=null){
+    val url get()=officialUrl?:"https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD="+serviceCode
 }
 internal data class BizIndustryPermitCheck(val activity:String="미확인",val checks:Map<String,String> = emptyMap(),
     val checkedOn:String="",val notes:String="")
@@ -79,6 +79,28 @@ internal object BizIndustryPermit{
             listOf("건축물 관리자 및 해체 범위","해체계획서와 검토·감리 대상","건축물 규모·입지 및 신고 가능 여부","착공 전 선행 조건"),"건축물 소유·관리자 기준의 행위별 민원. 세움터 또는 공식 관할 경로 확인 → 실제 허가 전 해체 금지."),
         BizIndustryPermitRule("demolition-report","건축물 해체 신고","건축물관리법상 해체 신고대상 행위","관할 건축 허가권자","16130000109","B078",
             listOf("건축물 관리자 및 해체 규모·범위","신고대상 및 허가 전환 조건","해체계획서 등 법정 자료","관할 및 수리 여부 확인"),"건축물 소유·관리자 기준의 행위별 민원. 신고와 허가를 구별하고 관할 경로 확인."),
+        BizIndustryPermitRule("lawyer","변호사 자격등록·개업신고","변호사법상 변호사 직무를 개업하여 수행","지방변호사회·대한변호사협회","","B078",
+            listOf("변호사 자격 및 등록 상태","지방변호사회 가입·등록신청","법률사무소 소재지와 개업신고","변호사법상 결격·업무 제한 확인"),"대한변협 등록·개업 서식 안내에서 해당 절차 선택 → 신청자 본인 자료 준비. 온라인 인증·실제 접수 가능 여부는 직접 확인.","https://www.koreanbar.or.kr/pages/board/document1.asp"),
+        BizIndustryPermitRule("tax-agent","세무사 등록·세무대리 직무","세무사법상 세무대리業 종사","재정경제부 및 위임 등록기관","","B078",
+            listOf("세무대리 자격·실무교육 대상","세무사 등록부 기재사항","사무소 명칭·소재지","직역별 법정 등록 및 업무 범위"),"세무사법 제6조·시행령 제12조 및 관할 등록기관에서 최신 등록서식 확인. 직접 접수 페이지 및 로그인 미확인.","https://www.law.go.kr/lsInfoP.do?lsId=003940"),
+        BizIndustryPermitRule("labor-agent","공인노무사 직무개시 등록","공인노무사법상 직무개시","한국공인노무사회","","B078",
+            listOf("공인노무사 자격 및 연수","직무개시 등록 신청서","사무소 등 등록사항","회원 등록 및 첨부자료 확인"),"공인노무사회 직무개시 등록 안내 → 자격·연수 및 회원정보 확인 → 신청 준비.","https://www.kcplaa.or.kr/labor/apply"),
+        BizIndustryPermitRule("patent-agent","변리사 등록","변리사법상 변리사 직무 수행","공식 민원 관할기관","14300000038","B078",
+            listOf("변리사 자격·실무수습","신청서 및 해당 첨부증빙","사무소 소재 및 등록 구분","개업 및 갱신 관련 요건 확인"),"정부24 변리사 등록 안내에서 관할과 신청 방법 확인 → 등록서류 준비."),
+        BizIndustryPermitRule("customs-agent","관세사 개업신고","관세사법상 관세사 통관업 개업","관할세관 및 한국관세사회","12200000032","B078",
+            listOf("관세사 자격 및 등록 선행 여부","개업신고서·사무소 정보","관할세관과 신고 조건","해당 첨부증빙 확인"),"관세사 등록과 개업신고를 구별 → 정부24 관할세관 및 관세사회 공식 신고 경로 확인."),
+        BizIndustryPermitRule("appraiser","감정평가사 등록 및 사무소 개설","감정평가법상 감정평가업 수행","국토교통부 및 한국감정평가사협회","","B078",
+            listOf("감정평가사 자격 및 실무수습","등록 신청·갱신 상태","사무소 개설 및 업무범위","협회 등록서식·증빙 확인"),"한국감정평가사협회 등록 안내에서 신청 유형 선택 → 공식 자료 준비.","https://www.kapanet.or.kr/member-registration?tab=certificate"),
+        BizIndustryPermitRule("insurance-sales","보험설계사 모집인 등록","보험업법상 보험모집인 소속 등록","소속 보험회사 등 및 위탁 협회","","B078",
+            listOf("실제 모집·계약 중개 여부","보험 종목 및 소속 보험회사 등","시험·교육·결격 여부","소속기관을 통한 등록 및 확인"),"보험업법 제84조에 따라 소속 보험회사 등이 등록 주체. 손해보험협회 자격·등록 안내 참고, 생명·제3보험은 해당 협회 및 소속기관 확인. 개인 자동 접수 없음.","https://misi.knia.or.kr/task02/work02.knia"),
+        BizIndustryPermitRule("massage","안마시술소·안마원 개설신고","의료법상 안마업무를 하는 시설 개설","관할 시·군·구 보건소","","B078",
+            listOf("안마사 자격과 개설자 적격 확인","시설 기준 및 평면도","건물 사용권 및 관할","의료법상 업무한계와 실제 신고 방식"),"관할 보건소 신고 안내에서 서식 준비. 연결된 강북구 페이지는 구비자료 참고 예시이며 실제 사업장 관할구청을 확인.","https://child.gangbuk.seoul.kr/health/main/contents.do?menuNo=400025"),
+        BizIndustryPermitRule("driving-school","자동차운전학원 등록","도로교통법상 등록 대상 운전교육 영업","관할 시·도경찰청","","B078",
+            listOf("유상 운전교육의 실제 형태","학원 시설·차량·인력 기준","등록 자격 및 결격","법정 등록서식 및 관할 확인"),"국가법령정보센터 공식 등록 서식 확인 → 관할 경찰청 접수 경로 확인. 직접 온라인 접수 페이지 미확인.","https://www.law.go.kr/LSW/flDownload.do?flSeq=172205813#page=1"),
+        BizIndustryPermitRule("job-agency","국내·국외 유료직업소개사업 등록","직업안정법상 유료직업소개사업","국내 관할 시·군·구·국외 관할 고용노동관서","14900000005","B078",
+            listOf("직업소개·취업 컨설팅·채용대행 구분","국내·국외 및 유료 여부","사업자 자격·시설·보증 관련 자료","신청서 및 관할 요건 확인"),"유료 소개사업에 해당하는 경우만 공식 민원 안내 확인 → 신청자료 준비."),
+        BizIndustryPermitRule("job-info","직업정보제공사업 신고","직업안정법상 직업정보제공사업","관할 고용노동관서","14900000009","B078",
+            listOf("직업정보제공 서비스 실제 운영 방식","사업자 및 사업장 자료","제공 방식과 사업계획","신고 제외 여부 및 관할 확인"),"구인·구직 정보제공사업을 운영하는지 확인 → 정부24 공식 신고 안내 → 관할 접수 방식 대조."),
         BizIndustryPermitRule("waste","폐기물처리업 허가","폐기물 수집·운반·처분·재활용업 허가 대상","시·도 또는 환경청","14800000196","B078",
             listOf("처리업 세부 유형 및 변경 여부","시설·장비·처리 또는 운반계획","기술능력 및 자격 자료","보관용량·공정도·환경 관련 조건","변경허가의 기존 허가 및 변경 자료"),"폐기물 유형·관할 확인 → 선행 사업계획 검토 → 정부24가 안내하는 공식 접수 경로 확인.")
     )
