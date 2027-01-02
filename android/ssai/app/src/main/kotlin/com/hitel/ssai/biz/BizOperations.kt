@@ -13,7 +13,7 @@ internal data class BizIdentity(
 internal data class BizDataset(
     val id:String=UUID.randomUUID().toString(),val name:String,val category:String,
     val columns:List<String>,val rows:List<List<String>>,val origin:String,
-    val importedAt:Long=System.currentTimeMillis()
+    val importedAt:Long=System.currentTimeMillis(),val mapping:BizDatasetMappingProof?=null
 )
 internal data class BizScheduleEvent(
     val id:String=UUID.randomUUID().toString(),val title:String,val category:String,
@@ -71,7 +71,9 @@ internal object BizOperations {
         })
         require(ops.datasets.size<=30&&ops.events.size<=500)
         require(ops.datasets.map{it.id}.distinct().size==ops.datasets.size&&ops.events.map{it.id}.distinct().size==ops.events.size)
-        ops.datasets.forEach(::validateDataset);ops.events.forEach(::validateEvent)
+        ops.datasets.forEach(::validateDataset)
+        require(ops.datasets.all{BizDatasetMapping.valid(it,ops.datasets)}){"표준 자료의 원본이 변경되거나 제거되었습니다. 표준 자료를 먼저 삭제하십시오."}
+        ops.events.forEach(::validateEvent)
     }
     fun occurrences(event:BizScheduleEvent,from:LocalDate,to:LocalDate):List<BizOccurrence>{
         validateEvent(event);require(!to.isBefore(from)&&ChronoUnit.DAYS.between(from,to)<=366)

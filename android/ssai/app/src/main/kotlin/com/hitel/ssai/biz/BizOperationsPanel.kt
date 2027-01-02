@@ -95,8 +95,11 @@ import kotlinx.coroutines.withContext
                 val row=d.rows.getOrNull(index)
                 if(row!=null){Label((index+1).toString()+" / "+d.rows.size+"행",13f,600);d.columns.forEachIndexed{i,c->Hint(c+": "+row[i])}}
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Secondary("이전 행",index>0){index--};Secondary("다음 행",index+1<d.rows.size){index++}}
+                key(d.id){BizDatasetMappingPanel(d,ops,onSave)}
             }
-            Secondary("자료 삭제"){delete=d}
+            val hasDerived=ops.datasets.any{it.mapping?.sourceId==d.id}
+            if(hasDerived)Hint("연결된 표준 자료를 먼저 삭제해야 원본을 제거할 수 있습니다.")
+            Secondary("자료 삭제",!hasDerived){delete=d}
         }
     }
     delete?.let{d->Confirm("사업장 자료 삭제","선택한 자료를 기기에서 삭제합니다.",{delete=null}){if(onSave(ops.copy(datasets=ops.datasets.filter{it.id!=d.id}))){delete=null;viewed="";notice="삭제했습니다."}}}
