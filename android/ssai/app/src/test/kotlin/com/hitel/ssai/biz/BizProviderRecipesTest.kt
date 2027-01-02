@@ -5,8 +5,9 @@ import org.junit.Test
 class BizProviderRecipesTest{
     @Test fun recipesLinkKnownProvidersAndMatchingTemplates(){
         val providers=BizProviderAuth.guides.map{it.name}.toSet()
-        assertEquals(20,BizProviderRecipes.all.size)
-        assertEquals(20,BizProviderRecipes.all.map{it.id}.distinct().size)
+        assertEquals(34,BizProviderRecipes.all.size)
+        assertEquals(34,BizProviderRecipes.all.map{it.id}.distinct().size)
+        assertEquals(providers,BizProviderRecipes.all.map{it.provider}.toSet())
         for(r in BizProviderRecipes.all){
             assertTrue(r.provider in providers)
             assertTrue(BizReferences.safeUrl(r.entryUrl))
