@@ -12,4 +12,23 @@ class BizTaxPortalTest{
         assertTrue(BizPortals.route("B022")!!.url.contains("12100000016"))
         assertTrue(BizPortals.route("B028")!!.instruction.contains("전송하지 않습니다"))
     }
+    @Test fun officialRoutesDistinguishLookupResponseRegistrationAndApplication(){
+        val types=mapOf("B015" to "submission","B027" to "lookup","B046" to "response","B047" to "response",
+            "B048" to "response","B049" to "response","B050" to "response","B077" to "lookup","B084" to "lookup",
+            "B150" to "registration","B029" to "lookup")
+        types.forEach{(id,mode)->
+            val route=BizPortals.route(id)!!
+            assertEquals(id,mode,route.mode)
+            assertTrue(BizReferences.safeUrl(route.url))
+            assertTrue(route.guideUrl.isBlank()||BizReferences.safeUrl(route.guideUrl))
+            val items=BizPortalTransfer.submission(mode)
+            assertTrue(items.all{!it.copyable})
+            assertTrue(items.any{it.id=="review"})
+        }
+        assertTrue(BizPortals.route("B046")!!.instruction.contains("근로자용 진정 신청 화면"))
+        assertTrue(BizPortals.route("B150")!!.instruction.contains("인정 신청"))
+        assertFalse(BizPortalTransfer.submission("lookup").any{it.id=="required-evidence"})
+        assertTrue(BizPortalTransfer.submission("response").any{it.detail.contains("통지")})
+        assertNull(BizPortals.route("B001"))
+    }
 }

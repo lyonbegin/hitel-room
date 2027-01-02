@@ -67,7 +67,7 @@ import com.hitel.ssai.*
 
 @Composable internal fun BizPortalHandoffPanel(task:BizTask,record:BizRecord,profile:BizBusiness?,evidence:List<BizEvidence>,records:List<BizRecord>,enabled:Boolean,save:(BizRecord)->Boolean){
     val context=LocalContext.current
-    if(BizPortals.route(task.id)==null)return
+    val route=BizPortals.route(task.id)?:return
     val items=remember(task.id){runCatching{BizPrepSources.read(context).filter{it.taskId==task.id}}.getOrDefault(emptyList())}
     val labels=remember(task.id){runCatching{BizFormDraft.read(context).values.flatten().associate{it.id to it.label}}.getOrDefault(emptyMap())}
     val prepared=runCatching{BizCollection.prepare(task,record,profile,items,evidence,records,labels)}.getOrNull()
@@ -86,7 +86,7 @@ import com.hitel.ssai.*
                 .onSuccess{notice="내부 접수 준비표를 저장했습니다."}.onFailure{notice="파일 저장 실패"}
         }
     }
-    Section("접수 직전 인계 준비")
+    Section(route.actionLabel+" 인계 준비")
     Hint("공식 사이트는 별도로 직접 열어 로그인하십시오. 입력 준비표는 복사·대조용이며 사이트 필드 자동입력 및 제출은 하지 않습니다.")
     if(prepared==null){Hint("사업장 선택, 준비자료 전건 확인·미적용 사유 기록, 업무 입력 또는 초안 작성 후 준비표를 만들 수 있습니다.");return}
     Secondary(if(preview)"준비표 미리보기 닫기" else "현재 접수 준비표 미리보기",enabled){preview=!preview}

@@ -4,7 +4,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalUriHandler
 import com.hitel.ssai.*
 
-internal data class BizPortalRoute(val name:String,val url:String,val instruction:String,val guideUrl:String="")
+internal data class BizPortalRoute(val name:String,val url:String,val instruction:String,val guideUrl:String="",val mode:String="submission"){
+    val actionLabel get()=when(mode){"lookup"->"공식 조회·발급";"response"->"기관 대응";"registration"->"공식 시스템 등록";else->"공식 신청"}
+    val reviewLabel get()=when(mode){"lookup"->"조회·발급 화면 확인";"response"->"회신·서류 제출 직전 확인";"registration"->"등록·수정 직전 확인";else->"제출 직전 확인"}
+}
 internal object BizPortals {
     private const val incomeGuide="https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=238910"
     private const val vatGuide="https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2163&nttSn=1352987"
@@ -20,6 +23,8 @@ internal object BizPortals {
         "B008","B017","B025"->tax("본인 인증 → 세금신고 → 종합소득세 신고 → 해당 신고서 및 정기·기한후 등 유형 선택 → 신고서 입력·검토. 세무대리 권한 확인 및 제출·지방소득세 신고는 별도입니다.",incomeGuide)
         "B009"->tax("법인 권한 인증 → 세금신고 → 법인세 → 해당 정기신고·중간예납 등 선택 → 작성·변환 및 부속서류 준비 → 최종 검토. 공개 안내 자료의 메뉴 명칭은 현재 화면과 다를 수 있습니다.",corpGuide)
         "B010"->tax("세금신고에서 대상 세목과 원 신고내역을 확인하십시오. 경정청구 가능 여부 및 기간을 검토한 뒤 해당 세목의 경정청구 메뉴가 지원되는지 확인합니다.")
+        "B015"->BizPortalRoute("국세청 불복청구 안내","https://d.nts.go.kr/taxpayer_advocate/cm/cntnts/cntntsView.do?cntntsId=8298&mi=11490","통지서와 처분을 확인 → 과세전적부심사·이의신청·심사청구 중 해당 절차 선택 → 공식 안내의 홈택스 로그인 연결 → 요청사항·이유·증빙과 권한 대조. 심판청구 등 별도 절차는 관할 확인 후 진행.","https://www.nts.go.kr/taxpayer_advocate/cm/cntnts/cntntsView.do?cntntsId=8349&mi=11813")
+        "B027"->tax("작성 중인 해당 세목 신고서를 공식 화면에서 열어 미리보기로 확인하십시오. 제출·전자서명은 하지 않습니다.",reportGuide)
         "B011"->tax("대상 세목의 신고내역과 환급 발생 여부를 확인하고 환급금·환급계좌 관련 메뉴를 검색하십시오. 환급 종류에 따라 별도 신청 여부가 다릅니다.")
         "B012"->tax("통지 원문에서 요청기관·세목·기한·문서번호를 확인하십시오. 해당 통지의 온라인 회신 경로가 안내된 경우 그 경로에서 자료를 대조하십시오.")
         "B019","B021"->tax("대상 세목 신고내역에서 접수증·납부서를 열어 과세기간·금액·납부기한·계좌를 대조하십시오. 납부·이체 및 계좌 확인은 공식 화면에서 사용자가 직접 수행합니다.",reportGuide)
@@ -36,8 +41,15 @@ internal object BizPortals {
     private val court=BizPortalRoute("대한민국 법원 전자소송포털","https://ecfs.scourt.go.kr/psp/index.on?m=PSPJ02M10","전자소송 안내에서 사건 및 제출 서류 종류를 확인하십시오.")
     private val work=BizPortalRoute("고용24 구인신청 안내","https://www.work24.go.kr/cm/c/f/1100/selecSystInfo.do?currentPageNo=1&recordCountPerPage=9&systClId=SC00000109&systId=SI00000336&upprSystClId=","기업회원 로그인 후 채용지원 → 구인신청 → 구인신청 등록 메뉴를 확인하십시오.")
     private val commerce=BizPortalRoute("정부24 통신판매업 신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000006&HighCtgCD=-","민원 신청 안내에서 신청 자격과 첨부서류를 확인하십시오.")
-    private val taxIds=setOf("B003","B004","B005","B007","B008","B009","B010","B011","B012","B016","B017","B019","B021","B022","B025","B026","B028","B029","B030","B031")
-    fun route(id:String):BizPortalRoute?=when{
+    private val taxIds=setOf("B003","B004","B005","B007","B008","B009","B010","B011","B012","B016","B017","B019","B021","B022","B025","B026","B028","B029","B030","B031","B015","B027")
+    private fun mode(id:String)=when(id){
+        "B019","B021","B027","B029","B038","B039","B077","B080","B084"->"lookup"
+        "B012","B046","B047","B048","B049","B050","B064","B065","B079"->"response"
+        "B113","B120","B150"->"registration"
+        else->"submission"
+    }
+    fun route(id:String):BizPortalRoute?=rawRoute(id)?.copy(mode=mode(id))
+    private fun rawRoute(id:String):BizPortalRoute?=when{
         id in taxIds->taxRoute(id)
         id in listOf("B036","B037","B039")->insurance
         id in listOf("B038","B043")->edi
@@ -46,6 +58,11 @@ internal object BizPortals {
         id in listOf("B094","B100","B101")->work
         id=="B041"->BizPortalRoute("노동포털 취업규칙 신고","https://labor.moel.go.kr/minwonApply/minwonFormat.do?searchVal=SN004","기업회원 인증 후 신고서 작성 및 최종 제출은 직접 확인하십시오.")
         id=="B044"->BizPortalRoute("고용·산재보험 토탈서비스","https://total.comwel.or.kr/","사업장 로그인 후 보수총액 신고 메뉴를 확인하십시오.")
+        id=="B046"->BizPortalRoute("고용노동부 노동포털","https://labor.moel.go.kr/portalGuide/portal_guide.do","사업주는 받은 출석·자료제출 요구 원문에서 관할과 회신 방법을 확인하십시오. 노동포털의 사업주 지원·감독 시정 관련 기능은 권한별로 확인합니다. 근로자용 진정 신청 화면을 사업주 회신으로 사용하지 마십시오.","https://labor.moel.go.kr/minwonSysInfo/wagesolway.do")
+        id in listOf("B047","B048","B049")->BizPortalRoute("노동위원회 온라인 사건신청·조회","https://nlrc.go.kr/nlrc/login/phoneLogin.do?page_kind=MY_EVENT_LOGIN&sear_gubn=","사용자 역할과 사건번호·관할 노동위원회·통지상의 회신 기한 확인 → 온라인 사건 조회 또는 통지에 명시된 제출 경로 확인 → 답변서·증거자료를 대조. 근로자의 구제신청과 사업주의 답변은 구별하십시오.","https://nlrc.go.kr/nlrc/gyeonggi/main.do")
+        id=="B050"->BizPortalRoute("고용노동부 노동포털","https://labor.moel.go.kr/minwonApply/minwonApply.do?searchGubun=2","받은 조사·출석 요청과 실제 당사자 역할을 확인 → 관할 지방고용노동관서가 지정한 회신 경로에서 사실자료를 대조. 파견 관련 민원 목록은 참고용이며 사업주 답변을 근로자 진정서로 제출하지 마십시오.","https://labor.moel.go.kr/portalGuide/portal_guide.do")
+        id in listOf("B077","B084")->BizPortalRoute("토지이음 토지이용·인허가 규제 조회","https://www.eum.go.kr/web/am/amMain.jsp","소재지 검색 → 토지이용계획 열람 → 용도지역·행위제한·규제안내서 확인. 건축물 용도 및 해당 업종의 관할 기관 요건은 별도 대조하십시오. 공개 조회는 허가 가능 여부 확정이 아닙니다.","https://www.eum.go.kr/web/am/visit.jsp")
+        id=="B150"->BizPortalRoute("산업안전포털 KRAS 위험성평가","https://portal.kosha.or.kr/kras/implement/","사업장 소속 권한 확인 → 위험성평가 실시 → 연도·사업장·평가구분·방법 확인 → 평가 등록 화면 확인. 현장 근로자 참여·개선조치·공유 자료를 대조하며 위험성평가 인정 신청과 구별합니다.","https://portal.kosha.or.kr/kras/evaluation/outline")
         id in listOf("B078","B079","B080","B081")->BizPortalRoute("정부24","https://www.gov.kr/","실제 인허가 기관 및 기존 접수번호를 확인하십시오. 기관별 세부 메뉴는 다릅니다.")
         id=="B082"->BizPortalRoute("벤처확인시스템","https://www.smes.go.kr/venturein/auth/login","회원 로그인 후 해당 확인 유형과 신청내역을 확인하십시오.")
         id=="B083"->BizPortalRoute("기업부설연구소 신고관리시스템","https://www.rnd.or.kr/","기업 인증 후 신고내역 또는 신규·변경신고를 선택하십시오.")

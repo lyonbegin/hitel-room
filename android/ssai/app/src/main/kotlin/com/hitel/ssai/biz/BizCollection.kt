@@ -43,10 +43,10 @@ internal object BizCollection {
         val route=BizPortals.route(task.id)?:error("공식 처리 경로를 확인하지 못했습니다.")
         return buildString{
             appendLine("[내부 접수 준비표 — 공식 서식·접수증 아님]")
-            appendLine(task.name+" / "+profile.name)
+            appendLine(task.name+" / "+profile.name+" / "+route.actionLabel)
             appendLine("공식 처리 경로 후보: "+route.name+" "+route.url)
             appendLine(route.instruction)
-            appendLine("사용자 본인이 공식 사이트 인증·양식 입력·첨부 확인 후 제출 여부를 결정합니다.")
+            appendLine("사용자 본인이 공식 사이트 인증·조회 조건 및 양식·첨부를 확인하고 필요한 공식 처리를 직접 결정합니다.")
             appendLine("준비자료 확인은 사용자 기록이며 법적 충족·자료 진위·인증 성공을 보장하지 않습니다.")
             appendLine("\n[자료 확인 기록]")
             items.forEach{i->val m=record.collection!!.getValue(i.inputId)
