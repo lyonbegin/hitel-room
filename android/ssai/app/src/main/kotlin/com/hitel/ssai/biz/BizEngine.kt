@@ -463,7 +463,8 @@ internal object BizTools {
                 "조사 자료에서 추출한 후보 항목입니다. 법정 필수 여부는 현행화가 필요합니다.",missing(task,record))
             "rule_resolve"->result("needs_review","최신 원문·판본 미검증; 자동 적용 금지",mapOf("rule_set_ref" to researchRuleRef,"source_refs" to task.source_refs,"guard" to task.guard,"current_law_verified" to false))
             "document_render"->if(args.get("form_ref").asString=="internal_draft" && args.get("data_ref").asString==record.id && args.getAsJsonArray("attachment_refs").size()==0)
-                result("ok","내부 준비문서만 생성; 저장은 사용자 버튼으로 수행",draft(task,record))
+                if(record.permitCaseLink==null)result("ok","내부 준비문서만 생성; 저장은 사용자 버튼으로 수행",draft(task,record))
+                else runCatching{result("ok","개별 인허가 내부 준비문서만 생성",BizPermitCase.draft(task,record,context.profile))}.getOrElse{result("needs_input","개별 인허가 원본 검토 재확인 필요")}
                 else result("blocked","공식 양식·외부 참조는 연결되지 않았습니다")
             "document_validate"->{
                 if(args.get("document_ref").asString!=record.id||args.get("rule_set_ref").asString!=researchRuleRef)
@@ -472,6 +473,7 @@ internal object BizTools {
                     if(record.draft.isBlank())add("저장된 내부 문서 없음")
                     if(record.businessRef==null||record.businessRef!=context.profile?.id)add("연결 사업장 확인 필요")
                     missing(task,record).forEach{add("준비 후보 미기재: "+it)}
+                    addAll(BizPermitCase.missing(record,context.profile))
                 }
                 val review=BizReview.status(record,context)
                 val evidence=context.evidence.filter{it.caseId==record.id}

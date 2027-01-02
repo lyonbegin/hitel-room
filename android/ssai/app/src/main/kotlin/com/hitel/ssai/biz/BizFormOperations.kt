@@ -66,6 +66,15 @@ internal object BizFormOperations {
             else->false
         }
         if(!valid)return blocked("현재 업무·조사자료 참조만 허용합니다.")
+        if(r.permitCaseLink!=null&&n in setOf("permit_check","permit_data")){
+            val scope=BizPermitCase.resolve(r,c.profile)?:return blocked("개별 업종 인허가 원본 검토를 재확인하십시오.")
+            val rule=requireNotNull(BizIndustryPermit.rule(scope.ruleId))
+            return Triple("needs_review","개별 업종 인허가의 공개 조사 자료입니다. 공식 양식 생성 또는 기관 확인은 아닙니다.",
+                mapOf("industry_id" to scope.industryId,"permit_rule_id" to rule.id,"permit_title" to rule.title,
+                    "authority_candidate" to rule.authority,"missing_permit_items" to BizPermitCase.missing(r,c.profile),
+                    "public_routes" to BizPermitCase.routes(r).values,"document_guide" to BizPermitDocuments.guide(rule.id),
+                    "official_payload_generated" to false,"agency_verified" to false))
+        }
         val forms=c.formSpecs
         if(forms.isEmpty())return Triple("needs_input","현재 업무의 검증 가능한 조사 서식 목록이 없습니다.",null)
         val missing=BizTools.missing(t,r)

@@ -37,6 +37,20 @@ internal object BizPermitCase {
             else guide.documents.filter{s.check.documentChecks.orEmpty()[it.id] !in it.states.drop(1)}.forEach{add("인허가 구비자료 미확인: "+it.title)}
         }
     }
+    fun draft(t:BizTask,r:BizRecord,p:BizBusiness?):String {
+        require(t.id==r.taskId)
+        val scope=requireNotNull(resolve(r,p)){"개별 인허가 검토를 다시 확인하십시오."}
+        val rule=requireNotNull(BizIndustryPermit.rule(scope.ruleId))
+        val candidate=requireNotNull(BizIndustryPermitMapping.candidate(scope.industryId,scope.ruleId))
+        return buildString{
+            appendLine("업종 ID: "+scope.industryId)
+            appendLine("적용 조건: "+candidate.condition)
+            appendLine("조사 근거: "+candidate.source)
+            appendLine(BizIndustryPermit.draft(rule,scope.check))
+            appendLine("추가 업무 참고 기록 (공식 입력 필드 아님):")
+            t.inputs.forEach{appendLine(it+": "+r.values[it].orEmpty().ifBlank{"미확인"})}
+        }
+    }
     fun routes(r:BizRecord):Map<String,BizPermitRouteOption> = r.permitCaseLink?.let{link->
         BizPermitRoutes.options(link.ruleId).associateBy{BizCollection.hash(listOf(link.ruleId,it))}
     }.orEmpty()

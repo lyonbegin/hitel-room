@@ -289,7 +289,8 @@ import kotlinx.coroutines.launch
     }
     if(task.id=="B110")BizApplicantPanel(applicantData,!busy,{applicantData=it},{save(snapshot())},{draft=it;save(snapshot())})
     if(BizWorkerRecords.columns(task.id).isNotEmpty())BizWorkerRecordsPanel(task,profiles.firstOrNull{it.id==businessRef},record.workerTable,!busy){table->save(snapshot().copy(workerTable=table))}
-    BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
+    if(record.permitCaseLink==null)BizFormPanel(task,formInputs,!busy,{formInputs=it},{save(snapshot())},{draft=it;save(snapshot())})
+    else Hint("개별 인허가의 공식 서식은 해당 인허가 경로에서 확인하십시오. 공통 업무 서식은 사용하지 않습니다.")
     BizEvidencePanel(database,record.id,!busy){evidence=it}
     if(BizHumanEvents.supports(task,"field_record"))BizHumanEventsPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save)
     if(BizLegalPreparation.spec(task.id)!=null)BizLegalPreparationPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),!busy,save,{draft=it;save(snapshot())})
@@ -367,7 +368,10 @@ import kotlinx.coroutines.launch
     val lastAnswer=history.lastOrNull{it.role=="assistant"}?.text.orEmpty()
     if(lastAnswer.isNotBlank())Secondary("최근 AI 응답을 초안으로 사용",!busy){draft="[AI 생성 검토용 초안 — 공식 서류/접수증 아님]\n"+lastAnswer;save(snapshot())}
     Column(Modifier.bringIntoViewRequester(draftRequester)){Section("검토용 문서")}
-    Secondary("입력 자료로 준비 문서 만들기",!busy){draft=BizTools.draft(task,snapshot());save(snapshot())}
+    Secondary("입력 자료로 준비 문서 만들기",!busy){
+        runCatching{if(record.permitCaseLink==null)BizTools.draft(task,snapshot()) else BizPermitCase.draft(task,snapshot(),flowContext.profile)}
+            .onSuccess{draft=it;save(snapshot())}.onFailure{notice=it.message?:"초안 생성 실패"}
+    }
     if(draft.isNotBlank()){
         Input("문서 초안",draft,{if(!busy)draft=it.take(150000)},multi=true)
         Primary("초안 저장",!busy){save(snapshot())}
