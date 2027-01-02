@@ -15,7 +15,12 @@ class BizSafetyPortalTest {
             assertEquals(id!="B142",provider.publicLookup)
             route
         }
-        assertEquals(4,routes.map{it.instruction}.distinct().size)
+        assertEquals(8,routes.map{it.instruction}.distinct().size)
+        BizSafetyPortal.msdsIds.forEach{id->
+            val r=BizPortals.route(id)!!
+            assertEquals("안전보건공단 MSDS",BizPortals.provider(r)!!.name)
+            assertTrue(r.instruction.contains("공급자로부터 받은 원문"))
+        }
         val alt=BizPortals.relatedLookup("B142").single()
         assertEquals("registration",alt.mode)
         assertEquals(BizSafetyPortal.changeGuide,alt.guideUrl)

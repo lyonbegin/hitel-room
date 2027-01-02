@@ -29,7 +29,7 @@ internal object BizPortalTransfer {
             item("edition","기관이 지정한 회신 경로","답변·보완·자료제출 등 실제 요구와 서식 유형을 확인합니다."),
             item("required-evidence","요구자료·증거목록","통지에 요구된 자료와 첨부 여부를 확인합니다."),
             item("review","회신 직전 대조","실제 제출 전 내용을 대조합니다. 회신을 실행하지 않습니다.")
-        )+BizAdministrativePortal.extraChecks(taskId)
+        )+BizAdministrativePortal.extraChecks(taskId)+BizTaxAuditPortal.extraChecks(taskId)
         if(mode=="registration")return listOf(
             item("authority","시스템 관리 권한","공식 시스템의 현재 사업장·관리 계정 권한을 확인합니다."),
             item("target","등록·수정 대상","실제 사업장과 변경할 기록 및 기간을 대조합니다."),

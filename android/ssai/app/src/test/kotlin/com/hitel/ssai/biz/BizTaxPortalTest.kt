@@ -13,7 +13,7 @@ class BizTaxPortalTest{
         assertTrue(BizPortals.route("B028")!!.instruction.contains("전송하지 않습니다"))
     }
     @Test fun officialRoutesDistinguishLookupResponseRegistrationAndApplication(){
-        val types=mapOf("B015" to "submission","B027" to "lookup","B046" to "response","B047" to "response",
+        val types=mapOf("B015" to "submission","B014" to "response","B027" to "lookup","B046" to "response","B047" to "response",
             "B048" to "response","B049" to "response","B050" to "response","B077" to "lookup","B084" to "lookup",
             "B150" to "registration","B029" to "lookup")
         types.forEach{(id,mode)->
@@ -34,7 +34,7 @@ class BizTaxPortalTest{
     @Test fun routeAuthenticationUsesKnownProvidersNotLookalikes(){
         val ids=(1..163).map{"B%03d".format(java.util.Locale.ROOT,it)}
         val routes=ids.mapNotNull(BizPortals::route)
-        assertEquals(91,routes.size)
+        assertEquals(96,routes.size)
         assertTrue(routes.all{BizPortals.provider(it)!=null})
         assertEquals("홈택스",BizPortals.provider(BizPortals.route("B015")!!)!!.name)
         assertEquals("노동위원회",BizPortals.provider(BizPortals.route("B047")!!)!!.name)

@@ -7,7 +7,7 @@ import java.util.UUID
 internal object BizCalendarIntake {
     private data class Column(val name:String,val title:String,val task:String,val prep:Int)
     private val definitions=mapOf(
-        "세무" to listOf(Column("납부기한","고지서 납부기한 확인","B019",7),Column("불복제출예정일","세무 불복 제출 예정 확인","B015",14),Column("보완예정일","세무 불복 보완 일정 확인","B015",7)),
+        "세무" to listOf(Column("납부기한","고지서 납부기한 확인","B019",7),Column("불복제출예정일","세무 불복 제출 예정 확인","B015",14),Column("보완예정일","세무 불복 보완 일정 확인","B015",7),Column("조사예정일","세무조사 통지 확인","B014",14),Column("소명자료제출예정일","세무조사 요구자료 준비","B014",7)),
         "노무" to listOf(Column("급여예정일","급여 지급 준비","B033",7),Column("보험납부기한","보험료 고지·납부 확인","B038",7),
             Column("계약종료예정일","직원 계약 종료·갱신 확인","B040",30),Column("연차정산예정일","직원 연차 정산 확인","B035",14),
             Column("퇴직정산예정일","직원 퇴직 정산 확인","B045",7),Column("일반검진예정일","직원 일반건강진단 준비","B142",14),
@@ -17,7 +17,7 @@ internal object BizCalendarIntake {
         "행정" to listOf(Column("유효기간","인허가 유효기간 확인","B081",30),Column("신청마감일","지원사업 신청마감 확인","",14),Column("보완마감일","지원사업 보완마감 확인","",7),Column("정산마감일","지원사업 정산마감 확인","",14),
             Column("민원보완확인기한","민원 보완 통지 확인","B079",7),Column("증서수령예정일","인허가 증서 수령 확인","B080",3),Column("확인된 체류만료일","체류기간 원문 재확인","B087",30),Column("체류연장준비일","체류기간 연장 준비","B087",14),Column("방문예약확인일","출입국 방문예약 확인","B090",3),Column("근무처변경준비일","근무처 변경 준비","B089",14)),
         "구인" to listOf(Column("접수마감","모집 접수마감 확인","B094",3),Column("면접일","면접 일정 확인","B095",3)),
-        "안전·보건관리" to listOf(Column("점검일","점검 일정 확인","B128",7),Column("개선조치기한","안전 개선조치 기한 확인","B131",7),Column("교육예정일","교육 일정 확인","B135",7))
+        "안전·보건관리" to listOf(Column("점검일","점검 일정 확인","B128",7),Column("개선조치기한","안전 개선조치 기한 확인","B131",7),Column("교육예정일","교육 일정 확인","B135",7),Column("MSDS재확인예정일","실제 공급자 MSDS 개정 여부 확인","B161",7))
     )
     val eligibleCategories get()=definitions.keys
     fun candidates(dataset:BizDataset,knownTasks:Set<String>,from:LocalDate,to:LocalDate):List<BizScheduleEvent>{

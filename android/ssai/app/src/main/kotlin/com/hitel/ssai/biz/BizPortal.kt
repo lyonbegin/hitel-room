@@ -71,7 +71,7 @@ internal object BizPortals {
         in BizSafetyPortal.ids->"lookup"
         in BizAdPortal.ids->"registration"
         "B019","B021","B027","B029","B038","B039","B077","B080","B084"->"lookup"
-        "B012","B046","B047","B048","B049","B050","B064","B065","B079"->"response"
+        "B012","B014","B046","B047","B048","B049","B050","B064","B065","B079"->"response"
         "B113","B120","B150"->"registration"
         else->"submission"
     }
@@ -81,7 +81,7 @@ internal object BizPortals {
         "4insure.or.kr" to "4대사회보험","edi.nhis.or.kr" to "건강보험 EDI",
         "iros.go.kr" to "인터넷등기소","ecfs.scourt.go.kr" to "전자소송","ekt.scourt.go.kr" to "전자공탁",
         "work24.go.kr" to "고용24","labor.moel.go.kr" to "노동포털","total.comwel.or.kr" to "고용·산재보험 토탈서비스",
-        "nlrc.go.kr" to "노동위원회","adrhome.reb.or.kr" to BizAdministrativePortal.mediationProvider,"eum.go.kr" to "토지이음","portal.kosha.or.kr" to "산업안전포털",
+        "nlrc.go.kr" to "노동위원회","msds.kosha.or.kr" to "안전보건공단 MSDS","adrhome.reb.or.kr" to BizAdministrativePortal.mediationProvider,"eum.go.kr" to "토지이음","portal.kosha.or.kr" to "산업안전포털",
         "smes.go.kr" to "벤처확인시스템","rnd.or.kr" to "기업부설연구소","hikorea.go.kr" to "하이코리아",
         "new.smartplace.naver.com" to "네이버 스마트플레이스","ads.naver.com" to "네이버 광고주센터","business.daangn.com" to "당근비즈니스"
     )
@@ -104,6 +104,7 @@ internal object BizPortals {
     fun route(id:String):BizPortalRoute?=rawRoute(id)?.copy(mode=mode(id))
     private fun rawRoute(id:String):BizPortalRoute?=when{
         id in taxIds->taxRoute(id)
+        id=="B014"->BizTaxAuditPortal.route()
         id=="B036"->edi("사업장 인증 → 전체서식 → 신고/신청 → 4대 공통 신고 → 직장가입자 자격취득 신고서 → 대상 공단·취득일·보수 및 해당 조건을 대조. 개인 식별정보는 공식 화면에서만 직접 입력하십시오.","https://edi.nhis.or.kr/webedi/help/html/appli/ap_02.html")
         id=="B037"->edi("사업장 인증 → 전체서식 → 신고/신청 → 4대 공통 신고 → 직장가입자 자격상실 신고서 → 대상 공단·상실일·사유 및 정산 자료 대조. 최종 전송은 직접 확인하십시오.","https://edi.nhis.or.kr/webedi/help/html/appli/ap_03.html")
         id=="B039"->BizPortalRoute("4대사회보험 정보연계센터","https://www.4insure.or.kr/","사업장 회원 인증 → 증명서 발급 → 가입내역 확인 또는 사업장 가입자 명부 유형 선택. 완납증명은 아래 사회보험통합징수포털의 별도 발급 경로를 사용하십시오.")

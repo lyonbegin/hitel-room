@@ -13,6 +13,7 @@ internal object BizProviderRecipes{
     private const val govMenu="해당 민원 발급 화면에서 인증·신청 내용 확인 → 발급 후 MyGOV 신청내역에서 수령물 확인"
     private const val workGuide="https://www.work24.go.kr/cm/c/g/0100/customerSearch.do?keyword=%EA%B3%A0%EC%9A%A9"
     val all=listOf(
+        BizProviderRecipe("nts-audit","홈택스","세무조사 통지·소명자료 제출 예정일","세무","실제 조사 통지 원문의 조사관서와 세목·기간·요구자료·기한·제출 방법을 확인해 날짜를 직접 기록하십시오. 홈택스 자료 조회와 관할 조사관서의 회신 경로는 구분합니다. 조사 일정이나 제출 상태를 자동 확인하지 않습니다.",BizTaxAuditPortal.entry,BizTaxAuditPortal.guide,listOf("조사 별칭","관할기관","대상 세목","대상 기간","조사예정일","소명자료제출예정일","확인일","비고"),"tax-audit-calendar","B014"),
         BizProviderRecipe("nts-invoice","홈택스","전자(세금)계산서 목록·합계표","세무","사업장 로그인 → 전자(세금)계산서 조회 → 매출·매입과 기간 선택 → 목록·합계표 확인. 화면에서 제공되는 다운로드 또는 직접 기록 사용.",
             "https://www.hometax.go.kr/",ntsInvoice,listOf("거래일","구분","공급가액","세액","합계"),"tax-ledger"),
         BizProviderRecipe("nts-report","홈택스","세금 신고내역·접수증·납부서","세무","세금신고 → 해당 세목 신고내역 조회 또는 신고서 조회·삭제·부속서류 메뉴 → 접수번호·신고서·납부서 확인.",
@@ -82,7 +83,7 @@ internal object BizProviderRecipes{
         BizProviderRecipe("safety-designated",BizSafetyPortal.provider,"측정·특수건강진단 지정 전문기관","안전·보건관리","공개 전문기관 현황에서 필요한 기관 종류·지역·업무범위를 확인한 후 제공된 엑셀·PDF 또는 필요한 기관 정보를 직접 기록하십시오. 실제 전문기관에 적용 범위를 확인하고 측정·검진 의뢰는 직접 수행합니다.",
             BizSafetyPortal.directory,BizSafetyPortal.directory,listOf("기관명","기관종류","업무가능범위","소재지","연락처","확인일","비고"),"safety-provider","B139"),
         BizProviderRecipe("kosha-msds-ref","안전보건공단 MSDS","물질안전보건자료 참고 검색","안전·보건관리","화학물질정보검색 → MSDS검색 또는 제품MSDS검색 → 물질명·CAS번호 또는 제품명 검색. 공단 자료는 참고용이며 법적 사업장 비치자료는 실제 제품 공급자에게 받은 최신 MSDS를 별도 첨부하십시오.",
-            "https://msds.kosha.or.kr/MSDSInfo/kcic/msdssearchMsds.do","https://msds.kosha.or.kr/MSDSInfo/kcic/hub/msdssearch.do",listOf("물질명 또는 제품명","CAS번호","공급자","개정일","실제 공급자 MSDS 확인 상태"),documentTask="B160"),
+            "https://msds.kosha.or.kr/MSDSInfo/kcic/msdssearchMsds.do","https://msds.kosha.or.kr/MSDSInfo/kcic/hub/msdssearch.do",listOf("제품명","공급자","CAS번호","개정일","공급자원문확인상태","공정","MSDS재확인예정일","비고"),"msds-supplier","B160"),
         BizProviderRecipe("comwel-insured","고용·산재보험 토탈서비스","사업장 취득자 명부","노무","사업장 인증 로그인 → 증명원 신청/발급 → 고용산재보험 사업장취득자명부 → 보험구분·관리번호·조회기간·발급용도 선택. 현재 메뉴 명칭은 공식 화면에서 대조하십시오.",
             "https://total.comwel.or.kr/","",listOf("보험구분","사업장관리번호","조회기간","자격취득일","발급일"),documentTask="B036"),
         BizProviderRecipe("kesco-inspection","전기안전여기로","전기설비 정기검사 대상 확인","안전·보건관리","공식 사이트에서 로그인 또는 제공되는 비회원 경로 → 정기검사 신청 → 고객번호로 대상 설비 확인. 정기검사 안내문과 희망 검사일을 대조하고 신청 직전까지 준비하십시오.",

@@ -28,11 +28,12 @@ import com.hitel.ssai.*
     var selected by remember(profile.id){mutableStateOf("")}
     val filtered=remember(rows,domain,state,search,routeFilter){BizTaskProgress.filter(rows,domain,state,search,routeFilter)}
     Hint("업무 ${rows.size}개 / 준비자료 조사 ${prep.size}개 / 공식 처리 경로 ${rows.count{it.officialRoute!=null}}개")
-    Hint("연결된 로컬 도구와 공식 사이트 안내를 구분합니다. 공식 경로가 없는 업무는 현장 작업 또는 내부 준비일 수 있으며, 처리 기록은 기관의 검증된 완료가 아닙니다.")
+    Hint("연결된 로컬 도구와 공식 사이트 안내를 구분합니다. 처리 기록은 기관의 검증된 완료가 아닙니다.")
+    BizTaskProgress.handlingKinds.forEach{k->Hint(k+" "+rows.count{it.handling==k}+"개")}
     BizTaskProgress.states.drop(1).forEach{s->Pill(s+" "+rows.count{it.state==s}+"개",state==s){state=if(state==s)"전체" else s;page=0;selected=""}}
     Input("업무 ID 또는 이름 검색",search,{search=it.take(80);page=0;selected=""})
     ProgressFilters(listOf("전체")+catalog.tasks.map{it.domain}.distinct(),domain){domain=it;page=0;selected=""}
-    ProgressFilters(listOf("전체","공식 경로 있음","공식 경로 별도 확인"),routeFilter){routeFilter=it;page=0;selected=""}
+    ProgressFilters(BizTaskProgress.routeFilters,routeFilter){routeFilter=it;page=0;selected=""}
     val detail=rows.firstOrNull{it.task.id==selected}
     if(detail==null){
         val last=(filtered.size-1).coerceAtLeast(0)/15
@@ -46,7 +47,7 @@ import com.hitel.ssai.*
             CardBlock{
                 Label(r.task.id+" · "+r.task.name,15f,700)
                 Hint(r.task.domain+" · "+r.state+" · 업무 기록 "+r.ownCases.size+"건")
-                Hint("준비자료 "+r.preparationItems+"개 · "+(r.officialRoute?.name?:"공식 경로 별도 확인"))
+                Hint("준비자료 "+r.preparationItems+"개 · "+(r.officialRoute?.name?:r.handling))
                 Secondary("준비 상태 상세"){selected=r.task.id}
             }
         }
@@ -55,7 +56,9 @@ import com.hitel.ssai.*
         CardBlock{
             Label(t.id+" · "+t.name,18f,700)
             Hint("내부 도구 경로 "+row.localToolRoutes+"/"+row.registeredTools+"개 · 실제 API 동작 수가 아닙니다.")
-            Hint("공식 경로: "+(row.officialRoute?.name?:"없음 — 내부 업무·현장 작업 또는 기관별 별도 확인"))
+            Hint("업무 처리 유형: "+row.handling)
+            Hint(BizTaskProgress.handlingDetail(row))
+            if(row.officialRoute!=null)Hint("공식 경로: "+row.officialRoute.name)
             if(row.officialRoute!=null)Hint(row.officialRoute.instruction)
             Label("업무 범위·종결 조건",14f,700)
             Hint(t.guard);Hint(t.closure_evidence)

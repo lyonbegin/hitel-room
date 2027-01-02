@@ -30,5 +30,15 @@ class BizTaskProgressTest{
         assertTrue(manual.any{it.task.id=="B126"})
         assertTrue(manual.any{it.task.id=="B087"})
         assertEquals(rows.size-manual.size,BizTaskProgress.filter(rows,"전체","전체","","공식 경로 별도 확인").size)
+        val byScope=rows.associateBy{it.task.id}
+        assertEquals("내부 자료·작성",byScope.getValue("B001").handling)
+        assertEquals("현장 관찰·기록",byScope.getValue("B128").handling)
+        assertEquals("사용자 확인·실행 준비",byScope.getValue("B054").handling)
+        assertEquals("본인·적격자 확인",byScope.getValue("B137").handling)
+        assertEquals("공식 공개 조회",byScope.getValue("B160").handling)
+        assertEquals("공식 인증·절차 준비",byScope.getValue("B014").handling)
+        assertEquals(163,BizTaskProgress.handlingKinds.sumOf{k->BizTaskProgress.filter(rows,"전체","전체","",k).size})
+        assertTrue(rows.none{it.handling=="별도 경로 조사 필요"})
+        assertEquals(96,manual.size)
     }
 }
