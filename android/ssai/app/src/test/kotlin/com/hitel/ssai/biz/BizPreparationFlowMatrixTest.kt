@@ -50,6 +50,10 @@ class BizPreparationFlowMatrixTest(private val taskId:String) {
             stage(r,s.getValue("SPECIALIZED"))
             r=r.copy(adData=requireNotNull(bizAdCampaignFixture(taskId)))
         }
+        if(taskId in BizRegistryReconcile.tasks){
+            stage(r,s.getValue("REGISTRY"))
+            r=r.copy(dossierData=requireNotNull(bizRegistryFixture(task,r,e)))
+        }
         stage(r,s.getValue("DRAFT"))
         r=r.copy(draft=BizTools.draft(task,r))
         stage(r,s.getValue("REVIEW"))

@@ -27,6 +27,22 @@ internal fun bizAdCampaignFixture(taskId:String):BizAdData? = bizAdPlanFixture(t
         start="2027-01-01",end="2027-01-31",budget="20000",operationalPlan=it)
 }
 
+internal fun bizRegistryFixture(t:BizTask,r:BizRecord,e:BizEvidence):BizDossierData? {
+    val (before,after)=when(t.id){
+        "B056"->"A|1000000\nB|2000000" to "A|1000000\nB|2000000"
+        "B057"->"본점|기존" to "본점|신규"
+        "B058"->"A|이사\nB|감사" to "A|대표\nC|감사"
+        "B059"->"상호|이전\n목적1|서비스" to "상호|신규\n목적1|서비스\n목적2|제조"
+        "B060"->"A|1000000\nB|2000000" to "A|2000000\nB|1500000"
+        "B061"->"A|서울\nB|부산" to "A|서울\nC|대전"
+        "B062"->"현금|5000000\n집기|1000000" to "부채|7000000"
+        else->return null
+    }
+    val d=BizDossierData(BizDossier.fields(t).associateWith{"fixture 검토"},mapOf(e.id to e.sha256),
+        registryPlan=BizRegistryPlan(r.id,r.businessRef.orEmpty(),before,after))
+    return d.copy(confirmedDigest=BizDossier.digest(d))
+}
+
 /**
  * Local outcome regression tests. A passing result certifies only the named local operation.
  * No real customer data, agency login, payment, submission, SMS or ad execution is performed.
@@ -69,7 +85,7 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
                     if(n in safety && BizSafety.supports(t,n)) add(arrayOf(t.id,n,"safety-record"))
                     if(n in preparation && BizActionPreparation.supports(t,n)) add(arrayOf(t.id,n,"action-plan"))
                     if(BizLegalPreparation.supports(t,n)) add(arrayOf(t.id,n,"legal-draft"))
-                    if(n in BizDossier.handlers && BizDossier.enabled(t)) add(arrayOf(t.id,n,"dossier"))
+                    if(n in BizDossier.handlers && BizDossier.enabled(t)) add(arrayOf(t.id,n,if(t.id in BizRegistryReconcile.tasks)"registry-reconciliation" else "dossier"))
                     if(n == "portal_prepare" && BizActionPreparation.supports(t,n)) add(arrayOf(t.id,n,"local-handoff"))
                     if(n == "leave_compute" && t.id=="B035") add(arrayOf(t.id,n,"leave-estimate"))
                     if(n == "insurance_data" && t.id=="B038") add(arrayOf(t.id,n,"insurance-estimate"))
@@ -152,6 +168,7 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
             "action-plan" -> actionPlan()
             "legal-draft" -> legal()
             "dossier" -> dossier()
+            "registry-reconciliation" -> registry()
             "local-handoff" -> handoff()
             "leave-estimate","insurance-estimate","severance-estimate" -> payrollReview()
             "hire-plan","hire-post" -> hireDraft()
@@ -448,11 +465,43 @@ class BizBusinessOutcomeMatrixTest(private val taskId:String, private val tool:S
         reject(r,a,c=context.copy(evidence=emptyList()))
     }
 
+    private fun registry(){
+        val d=requireNotNull(bizRegistryFixture(t,record,e))
+        val r=record.copy(dossierData=d)
+        val a=args("corporation_ref" to business.id,"change_kind" to taskId,"rule_set_ref" to BizTools.researchRuleRef,"evidence_refs" to listOf(e.id))
+        val expected:Map<String,Any> = when(taskId){
+            "B056"->mapOf("subscribed_won" to 3000000L,"paid_won" to 3000000L,"unpaid_won" to 0L,"amounts_match" to true)
+            "B057"->mapOf("changed_count" to 1,"added_count" to 0,"removed_count" to 0)
+            "B058"->mapOf("changed_count" to 1,"added_count" to 1,"removed_count" to 1)
+            "B059"->mapOf("changed_count" to 1,"added_count" to 1,"removed_count" to 0)
+            "B060"->mapOf("before_won" to 3000000L,"after_won" to 3500000L,"change_won" to 500000L,"decrease_won" to 500000L)
+            "B061"->mapOf("changed_count" to 0,"added_count" to 1,"removed_count" to 1)
+            "B062"->mapOf("assets_won" to 6000000L,"liabilities_won" to 7000000L,"net_won" to -1000000L,"shortfall_won" to 1000000L,"liquidation_completed" to false)
+            else->error(taskId)
+        }
+        expect(tool,r,a,expected+mapOf("submitted" to false,"legal_requirements_verified" to false,"registry_verified" to false))
+        assertTrue(BizRegistryReconcile.current(t,r,context))
+        assertTrue(BizRegistryReconcile.render(t,r,context,d).contains(t.name))
+        val exported=JsonParser.parseString(BizDossier.export(t,r,context,d)).asJsonObject
+        assertTrue(exported.get("registry_reconciliation").isJsonObject)
+        val plan=requireNotNull(d.registryPlan)
+        reject(r.copy(dossierData=d.copy(registryPlan=plan.copy(after="duplicate|1\nduplicate|2"))),a)
+        reject(r,a,c=context.copy(evidence=emptyList()))
+        reject(record,a)
+        assertFalse(BizRegistryReconcile.current(t,r.copy(dossierData=d.copy(registryPlan=plan.copy(caseRef="other"))),context))
+        if(taskId=="B056"){
+            val incomplete=d.copy(registryPlan=plan.copy(after="A|1000000"))
+            val mismatched=r.copy(dossierData=incomplete.copy(confirmedDigest=BizDossier.digest(incomplete)))
+            expect(tool,mismatched,a,mapOf("unpaid_won" to 2000000L,"amounts_match" to false))
+            assertFalse(BizRegistryReconcile.current(t,mismatched,context))
+        }
+    }
+
     /** Local acknowledgement only, with a separate check for missing collection evidence. */
     private fun handoff() {
         val items=prep.filter { it.taskId==taskId }
         assertTrue(items.isNotEmpty())
-        val r=record.copy(values=t.inputs.associateWith { "fixture 확인" },adData=bizAdCampaignFixture(taskId))
+        val r=record.copy(values=t.inputs.associateWith { "fixture 확인" },adData=bizAdCampaignFixture(taskId),dossierData=bizRegistryFixture(t,record,e))
         val initial=r.copy(draft=BizTools.draft(t,r))
         val c=context.copy(collectionItems=items)
         val marked=initial.copy(collection=items.associate { item ->

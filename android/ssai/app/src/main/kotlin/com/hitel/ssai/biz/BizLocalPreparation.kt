@@ -14,6 +14,7 @@ internal object BizLocalPreparation {
         return buildList{
             if(t.id!=r.taskId||r.businessRef==null||r.businessRef!=c.profile?.id)add("현재 사업장 연결")
             addAll(BizPermitCase.missing(r,c.profile))
+            if(!BizRegistryReconcile.current(t,r,c))add("법인 변경 대조표 및 증빙 재확인")
             if(r.draft.isBlank())add("내부 문서 저장")
             if(BizTools.missing(t,r).isNotEmpty())add("업무 입력 후보 확인")
             if(!BizAdOperationalPlan.ready(t,r.adData))add("광고 업무별 세부 설정 및 계산 확인")

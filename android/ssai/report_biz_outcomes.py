@@ -29,7 +29,7 @@ def main():
     args = parser.parse_args()
     tasks = json.loads(args.catalog.read_text(encoding="utf-8"))
     by_id = {t["id"]: t for t in tasks}
-    errors, cases, sequences = [], {}, {}
+    errors, cases, sequences, industries = [], {}, {}, {}
     for path in sorted(args.results.rglob("TEST-*.xml")):
         try:
             root = ET.parse(path).getroot()
@@ -38,6 +38,16 @@ def main():
             continue
         for case in root.iter("testcase"):
             name, cls = case.get("name", ""), case.get("classname", "")
+            if "BizPermitCaseMatrixTest" in cls:
+                match = re.search(r"\[([A-Z][A-Z0-9]{1,9}-[0-9]{4,6})\]", name) or re.search(r"\[([A-Z][A-Z0-9]{1,9}-[0-9]{4,6})\]", cls)
+                if not match:
+                    errors.append(f"Unrecognized industry test: {cls} {name}")
+                    continue
+                key = match.group(1)
+                if key in industries:
+                    errors.append(f"Duplicate industry test: {key}")
+                industries[key] = "FAILED" if case.find("failure") is not None or case.find("error") is not None else ("SKIPPED" if case.find("skipped") is not None else "PASSED")
+                continue
             if "BizPreparationFlowMatrixTest" in cls:
                 match = re.search(r"\[(B\d{3})\]", name) or re.search(r"\[(B\d{3})\]", cls)
                 if not match or match.group(1) not in by_id:
@@ -90,6 +100,9 @@ def main():
                "preparation_tasks_passed": sum(r["preparation_passed"] > 0 for r in rows),
                "handoff_tasks_passed": sum(r["handoff_passed"] > 0 for r in rows),
                "record_integrity_tasks_passed": sum(r["record_integrity_passed"] > 0 for r in rows),
+               "registry_reconciliations_passed": sum(v == "PASSED" and s == "registry-reconciliation" for (_,_,s),v in cases.items()),
+               "industry_case_tests_passed": sum(s == "PASSED" for s in industries.values()),
+               "industry_case_tests_failed": sum(s == "FAILED" for s in industries.values()),
                "specialized_ad_plans_passed": sum(v == "PASSED" and s == "ad-specialized-plan" for (_,_,s),v in cases.items()),
                "no_local_outcome_tasks": sum(r["outcome_passed"] == 0 for r in rows),
                "local_preparation_sequences_passed": sum(s == "PASSED" for s in sequences.values()),
@@ -107,6 +120,10 @@ def main():
         errors.append("Not every task passed its simulated local preparation sequence")
     if summary["specialized_ad_plans_passed"] != 6:
         errors.append("Not every specialized advertising planning scenario passed")
+    if summary["registry_reconciliations_passed"] != 7:
+        errors.append("Not every registry reconciliation passed")
+    if summary["industry_case_tests_passed"] != 899:
+        errors.append("Not all 899 industry case tests passed")
     if not summary["local_outcome_tasks_passed"]:
         errors.append("No local outcomes passed")
     if summary["failed"] or summary["skipped"]:

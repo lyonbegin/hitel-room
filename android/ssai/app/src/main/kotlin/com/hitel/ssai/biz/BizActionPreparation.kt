@@ -44,7 +44,7 @@ internal object BizActionPreparation{
         val items=c.collectionItems.filter{it.taskId==t.id}
         val missingCollection=BizCollection.missing(items,r,c.profile,c.evidence,c.relatedRecords)
         val collectionReady=items.isNotEmpty()&&missingCollection.isEmpty()
-        val specializedReady=BizAdOperationalPlan.ready(t,r.adData)&&BizPermitCase.missing(r,c.profile).isEmpty()
+        val specializedReady=BizAdOperationalPlan.ready(t,r.adData)&&BizPermitCase.missing(r,c.profile).isEmpty()&&BizRegistryReconcile.current(t,r,c)
         val scoped=r.permitCaseLink
         val scopedRoutes=BizPermitCase.routes(r)
         return mapOf("portal_id" to t.id,"portal_name" to (scoped?.let{BizIndustryPermit.rule(it.ruleId)?.title}?:route.name),"portal_mode" to (if(scoped!=null)"scoped_user_review" else route.mode),

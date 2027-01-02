@@ -201,6 +201,7 @@ import kotlinx.coroutines.launch
     val inputRequester=remember{BringIntoViewRequester()}
     val collectionRequester=remember{BringIntoViewRequester()}
     val specializedRequester=remember{BringIntoViewRequester()}
+    val registryRequester=remember{BringIntoViewRequester()}
     val draftRequester=remember{BringIntoViewRequester()}
     val reviewRequester=remember{BringIntoViewRequester()}
     val markRequester=remember{BringIntoViewRequester()}
@@ -241,6 +242,7 @@ import kotlinx.coroutines.launch
             BizPreparationFlow.Step.INPUT->inputRequester
             BizPreparationFlow.Step.COLLECTION->collectionRequester
             BizPreparationFlow.Step.SPECIALIZED->specializedRequester
+            BizPreparationFlow.Step.REGISTRY->registryRequester
             BizPreparationFlow.Step.DRAFT->draftRequester
             BizPreparationFlow.Step.REVIEW->reviewRequester
             BizPreparationFlow.Step.PORTAL->portalRequester
@@ -300,7 +302,7 @@ import kotlinx.coroutines.launch
     if("safety_translate" in task.allowed_tools)BizSafetyTranslatePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),translationData,model,busy,{translationData=it},{save(snapshot())})
     if(BizOccupationalRecords.enabled(task))BizOccupationalPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),occupationalData,busy,{occupationalData=it},{save(snapshot())})
     if("safety_label" in task.allowed_tools)BizSafetyLabelPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),safetyLabelData,busy,{safetyLabelData=it},{save(snapshot())})
-    if(BizDossier.enabled(task))BizDossierPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),dossierData,busy,{dossierData=it},{save(snapshot())})
+    if(BizDossier.enabled(task))Column(Modifier.bringIntoViewRequester(registryRequester)){BizDossierPanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),dossierData,busy,{dossierData=it},{save(snapshot())})}
     if(BizTimeline.enabled(task))BizTimelinePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),timelineData,busy,{timelineData=it},{save(snapshot())})
     BizEvidenceBundlePanel(task,snapshot(),BizContext(profiles.firstOrNull{it.id==businessRef},evidence),database,!busy)
     BizEdiFilePanel(task.id,!busy)
@@ -369,7 +371,7 @@ import kotlinx.coroutines.launch
     if(lastAnswer.isNotBlank())Secondary("최근 AI 응답을 초안으로 사용",!busy){draft="[AI 생성 검토용 초안 — 공식 서류/접수증 아님]\n"+lastAnswer;save(snapshot())}
     Column(Modifier.bringIntoViewRequester(draftRequester)){Section("검토용 문서")}
     Secondary("입력 자료로 준비 문서 만들기",!busy){
-        runCatching{if(record.permitCaseLink==null)BizTools.draft(task,snapshot()) else BizPermitCase.draft(task,snapshot(),flowContext.profile)}
+        runCatching{if(record.permitCaseLink!=null)BizPermitCase.draft(task,snapshot(),flowContext.profile) else if(task.id in BizRegistryReconcile.tasks){val snap=snapshot();val data=requireNotNull(snap.dossierData);BizDossier.confirmed(task,snap,flowContext,data);BizRegistryReconcile.render(task,snap,flowContext,data)} else BizTools.draft(task,snapshot())}
             .onSuccess{draft=it;save(snapshot())}.onFailure{notice=it.message?:"초안 생성 실패"}
     }
     if(draft.isNotBlank()){
