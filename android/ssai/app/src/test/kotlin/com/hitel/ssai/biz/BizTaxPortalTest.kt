@@ -41,4 +41,15 @@ class BizTaxPortalTest{
         assertTrue(BizPortals.provider(BizPortals.route("B077")!!)!!.publicLookup)
         assertNull(BizPortals.provider(BizPortalRoute("위장","https://hometax.go.kr.example.com/","")))
     }
+    @Test fun insuranceRegistryAndCourtUseSpecificOfficialWorkflows(){
+        assertTrue(BizPortals.route("B036")!!.guideUrl.endsWith("ap_02.html"))
+        assertTrue(BizPortals.route("B037")!!.guideUrl.endsWith("ap_03.html"))
+        assertTrue(BizPortals.route("B043")!!.guideUrl.endsWith("ap_11.html"))
+        val clearance=BizPortals.relatedLookup("B039").single()
+        assertEquals("사회보험통합징수포털",BizPortals.provider(clearance)!!.name)
+        assertEquals("lookup",clearance.mode)
+        assertEquals(7,(56..62).map{BizPortals.route("B%03d".format(java.util.Locale.ROOT,it))!!.instruction}.distinct().size)
+        assertTrue(BizPortals.route("B068")!!.url.contains("PSPA18M01"))
+        assertTrue(BizPortals.route("B067")!!.instruction.contains("채권압류"))
+    }
 }

@@ -35,10 +35,35 @@ internal object BizPortals {
         "B031"->tax("사업자등록 관련 메뉴에서 휴·폐업 신고를 찾으십시오. 폐업일·사업장·인허가 폐업 여부·미처리 세금신고를 확인하고 최종 접수는 직접 수행합니다.","https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7779&mi=2447")
         else->error("미등록 세무 경로")
     }
-    private val insurance=BizPortalRoute("4대사회보험 정보연계센터","https://www.4insure.or.kr/","사업장 인증 후 자격 취득·상실 또는 가입내역 확인 업무를 선택하십시오.")
-    private val edi=BizPortalRoute("건강보험 EDI","https://edi.nhis.or.kr/","사업장 인증 후 보험료 고지내역 조회 또는 보수월액 변경 서식을 확인하십시오.")
-    private val registry=BizPortalRoute("대법원 인터넷등기소","https://www.iros.go.kr/index.jsp","해당 등기 유형과 전자신청 가능 여부를 확인하십시오.")
-    private val court=BizPortalRoute("대한민국 법원 전자소송포털","https://ecfs.scourt.go.kr/psp/index.on?m=PSPJ02M10","전자소송 안내에서 사건 및 제출 서류 종류를 확인하십시오.")
+    private fun edi(instruction:String,guide:String)=BizPortalRoute("건강보험 EDI","https://edi.nhis.or.kr/",instruction,guide)
+    private fun registry(id:String):BizPortalRoute{
+        val detail=when(id){
+            "B056"->"설립 유형·발기인/설립자·정관·출자·임원 자료"
+            "B057"->"본점 이전 전후 소재지·결의·관할 변경 여부"
+            "B058"->"임원 취임·중임·퇴임 구분 및 결의·임기·승낙 자료"
+            "B059"->"변경 전후 상호·목적, 정관 및 결의 자료"
+            "B060"->"자본 변경 유형·주식/출자·결의·납입/감자 관련 자료"
+            "B061"->"설치·이전·폐지 유형과 지점 소재지·결의 자료"
+            "B062"->"해산·청산인·청산종결 중 실제 단계와 결의·정리 자료"
+            else->error("미등록 법인 등기")
+        }
+        return BizPortalRoute("대법원 인터넷등기소","https://www.iros.go.kr/index.jsp","법인등기 신청 → 실제 법인·등기 유형에 맞는 신청서 작성/제출 메뉴 → "+detail+" 대조 → 관할·권한·첨부 및 수수료를 확인하십시오. 전자신청 가능 여부는 공식 화면에서 확인하며 전자서명·제출은 직접 수행합니다.")
+    }
+    private fun court(id:String):BizPortalRoute{
+        val detail=when(id){
+            "B063"->"민사서류 → 민사본안 → 소장; 사건명·관할·당사자·청구취지·원인 및 증거 대조"
+            "B064"->"민사서류에서 답변서 검색; 기존 사건번호·송달 원문·답변 취지와 증거 대조"
+            "B065"->"민사서류에서 준비서면 검색; 해당 사건·쟁점·주장·증거 대조"
+            "B066"->"민사서류 → 지급명령(독촉)신청; 채권 내용·당사자·관할·소명자료 대조"
+            "B067"->"민사집행서류 → 채권압류 등; 집행권원·채무자·제3채무자 및 채권 특정 자료 대조"
+            "B068"->"민사집행서류 → 부동산 등 집행 → 부동산강제경매신청서; 집행권원·부동산·첨부자료 대조"
+            "B070"->"회생파산서류에서 개인회생 또는 파산 유형 선택; 실제 관할·당사자·재산/채무 자료 대조"
+            else->error("미등록 소송 유형")
+        }
+        return BizPortalRoute("대한민국 법원 전자소송포털",if(id=="B068")"https://ecfs.scourt.go.kr/psp/index.on?m=PSPA18M01" else "https://ecfs.scourt.go.kr/psp/index.on?m=PSPJ02M10",
+            "전자소송 사용자 등록 및 해당 사건의 권한 확인 → 서류제출 → "+detail+". 온라인 작성 지원 여부·서류 및 전자서명은 공식 화면에서 확인하십시오.",
+            "https://ecfs.scourt.go.kr/psp/help/ecfs_scourt_manual_v1.1.pdf")
+    }
     private val work=BizPortalRoute("고용24 구인신청 안내","https://www.work24.go.kr/cm/c/f/1100/selecSystInfo.do?currentPageNo=1&recordCountPerPage=9&systClId=SC00000109&systId=SI00000336&upprSystClId=","기업회원 로그인 후 채용지원 → 구인신청 → 구인신청 등록 메뉴를 확인하십시오.")
     private val commerce=BizPortalRoute("정부24 통신판매업 신고","https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000006&HighCtgCD=-","민원 신청 안내에서 신청 자격과 첨부서류를 확인하십시오.")
     private val taxIds=setOf("B003","B004","B005","B007","B008","B009","B010","B011","B012","B016","B017","B019","B021","B022","B025","B026","B028","B029","B030","B031","B015","B027")
@@ -50,7 +75,7 @@ internal object BizPortals {
     }
     /** Use only known official host boundaries, never unverified redirects or a task's free text. */
     private val providerHosts=linkedMapOf(
-        "hometax.go.kr" to "홈택스","nts.go.kr" to "홈택스","gov.kr" to "정부24",
+        "si4n.nhis.or.kr" to "사회보험통합징수포털","hometax.go.kr" to "홈택스","nts.go.kr" to "홈택스","gov.kr" to "정부24",
         "4insure.or.kr" to "4대사회보험","edi.nhis.or.kr" to "건강보험 EDI",
         "iros.go.kr" to "인터넷등기소","ecfs.scourt.go.kr" to "전자소송","ekt.scourt.go.kr" to "전자공탁",
         "work24.go.kr" to "고용24","labor.moel.go.kr" to "노동포털","total.comwel.or.kr" to "고용·산재보험 토탈서비스",
@@ -64,13 +89,25 @@ internal object BizPortals {
         val name=providerHosts.entries.firstOrNull{host==it.key||host.endsWith("."+it.key)}?.value?:return null
         return BizProviderAuth.guides.singleOrNull{it.name==name}
     }
+    fun relatedLookup(id:String):List<BizPortalRoute> = when(id){
+        "B039"->listOf(BizPortalRoute("사회보험통합징수포털 완납증명 발급","https://si4n.nhis.or.kr/jpba/JpBaa00101.do",
+            "사업장 로그인 → 제증명 발급 → 완납증명서에서 해당 보험 탭·발급용도·사업장관리번호 확인. 최근 납부는 즉시 반영되지 않을 수 있으므로 발급 결과를 대조하십시오.",
+            "https://si4n.nhis.or.kr/jpca/JpCab00105.do","lookup"))
+        "B038"->listOf(BizPortalRoute("사회보험통합징수포털 고지·산출내역","https://si4n.nhis.or.kr/jpba/JpBaa00101.do",
+            "사업장 로그인 → 보험료 산출내역 및 납부 결과 조회 → 보험 종류·고지월·금액을 대조하십시오.",
+            "https://si4n.nhis.or.kr/jpca/JpCab00101.do","lookup"))
+        else->emptyList()
+    }
     fun route(id:String):BizPortalRoute?=rawRoute(id)?.copy(mode=mode(id))
     private fun rawRoute(id:String):BizPortalRoute?=when{
         id in taxIds->taxRoute(id)
-        id in listOf("B036","B037","B039")->insurance
-        id in listOf("B038","B043")->edi
-        id in (56..62).map{"B%03d".format(java.util.Locale.ROOT,it)}->registry
-        id in listOf("B063","B064","B065","B066","B067","B068","B070")->court
+        id=="B036"->edi("사업장 인증 → 전체서식 → 신고/신청 → 4대 공통 신고 → 직장가입자 자격취득 신고서 → 대상 공단·취득일·보수 및 해당 조건을 대조. 개인 식별정보는 공식 화면에서만 직접 입력하십시오.","https://edi.nhis.or.kr/webedi/help/html/appli/ap_02.html")
+        id=="B037"->edi("사업장 인증 → 전체서식 → 신고/신청 → 4대 공통 신고 → 직장가입자 자격상실 신고서 → 대상 공단·상실일·사유 및 정산 자료 대조. 최종 전송은 직접 확인하십시오.","https://edi.nhis.or.kr/webedi/help/html/appli/ap_03.html")
+        id=="B039"->BizPortalRoute("4대사회보험 정보연계센터","https://www.4insure.or.kr/","사업장 회원 인증 → 증명서 발급 → 가입내역 확인 또는 사업장 가입자 명부 유형 선택. 완납증명은 아래 사회보험통합징수포털의 별도 발급 경로를 사용하십시오.")
+        id=="B038"->edi("사업장 인증 → 받은문서 → 개인별 고지·산출내역 → 해당 고지년월과 보험료·정산 자료 확인. 다른 보험 고지 금액은 통합징수포털 또는 해당 기관 자료와 대조하십시오.","https://edi.nhis.or.kr/webedi/file_sy/goji_sanchul.html")
+        id=="B043"->edi("사업장 인증 → 신고/신청 → 4대보험 공통신고 → 가입자 → 보수(소득)월액 변경신청서 → 대상 공단·변경 월·금액 및 지원 파일을 대조하십시오.","https://edi.nhis.or.kr/webedi/help/html/appli/ap_11.html")
+        id in (56..62).map{"B%03d".format(java.util.Locale.ROOT,it)}->registry(id)
+        id in listOf("B063","B064","B065","B066","B067","B068","B070")->court(id)
         id in listOf("B094","B100","B101")->work
         id=="B041"->BizPortalRoute("노동포털 취업규칙 신고","https://labor.moel.go.kr/minwonApply/minwonFormat.do?searchVal=SN004","기업회원 인증 후 신고서 작성 및 최종 제출은 직접 확인하십시오.")
         id=="B044"->BizPortalRoute("고용·산재보험 토탈서비스","https://total.comwel.or.kr/","사업장 로그인 후 보수총액 신고 메뉴를 확인하십시오.")
@@ -118,6 +155,12 @@ internal object BizPortals {
     if(route.guideUrl.isNotBlank()&&BizReferences.safeUrl(route.guideUrl)){
         Secondary("공식 업무 안내 보기",enabled){runCatching{uri.openUri(route.guideUrl)}.onFailure{error="안내 페이지를 열지 못했습니다."}}
     }
+    BizPortals.relatedLookup(task.id).forEach{alt->CardBlock{
+        Label(alt.name,14f,700);Hint(alt.instruction)
+        BizPortals.provider(alt)?.let{Hint(it.auth+" / "+it.registration)}
+        Secondary("별도 공식 조회·발급 경로 열기",enabled){runCatching{uri.openUri(alt.url)}.onFailure{error="공식 조회 경로 열기 실패"}}
+        Secondary("기관별 발급 안내",enabled){runCatching{uri.openUri(alt.guideUrl)}.onFailure{error="발급 안내 열기 실패"}}
+    }}
     Secondary(route.name+" 열기",enabled){confirm=true}
     if(confirm)Confirm("공식 사이트 열기","외부 브라우저에서 해당 사이트를 엽니다. 비즈의 업무 자료, 인증정보, 첨부파일은 자동 전송하지 않습니다. 본인이 공식 사이트에서 확인하고 처리해 주세요.",{confirm=false}){
         runCatching{uri.openUri(route.url)}.onFailure{error="공식 사이트를 열지 못했습니다."}
